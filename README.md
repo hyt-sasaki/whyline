@@ -14,3 +14,16 @@ mise run check      # cue vet、ルール検査、fixture テスト、型検査
 ```
 
 ライセンスは未定です。
+
+## 同梱している第三者のスキル
+
+`.claude/skills/` と `.agents/skills/` には、whyline を開発するエージェントが日本語の文書を書くときに使うスキルを置いています。
+APM（`apm.yml`、`apm.lock.yaml`）で取得したものをそのまま置いていて、whyline が配布するキットには含めません。
+
+| スキル | 取得元 | 版 | ライセンス |
+| --- | --- | --- | --- |
+| yomiyasu | [nanaism/yomiyasu](https://github.com/nanaism/yomiyasu) | v3.4.1 | MIT（Unicode のデータは Unicode License V3） |
+| tsuzuri | [MaryCache/tsuzuri](https://github.com/MaryCache/tsuzuri) | v1.1.2 | MIT |
+
+著作権は各スキルの作者にあります。ライセンスの全文は、それぞれのフォルダの `LICENSE` と `UNICODE-LICENSE.txt` にあります。
+上の「ライセンスは未定です」は whyline 自身のコードについての記述で、これらのスキルには及びません。
