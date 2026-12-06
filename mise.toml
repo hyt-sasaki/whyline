@@ -1,0 +1,19 @@
+[tools]
+node = "24"
+cue = "0.18"
+"aqua:aubepkg/aube" = "2"
+
+[settings]
+lockfile = true
+
+[tasks."check:ledger"]
+description = "cue vet + SPARQL rules on ledger/, then rule fixtures"
+run = ["node src/check.ts", "node --test 'fixtures/**/*.test.ts'"]
+
+[tasks."check:types"]
+description = "Type-check TypeScript (no emit)"
+run = "./node_modules/.bin/tsc -p ."
+
+[tasks.check]
+description = "All checks; must pass before pushing"
+depends = ["check:ledger", "check:types"]

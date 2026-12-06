@@ -1,0 +1,7 @@
+PREFIX : <urn:harness:>
+SELECT ?id ?message ?fix WHERE {
+  ?t a :Task ; :id ?id .
+  FILTER NOT EXISTS { ?t :spec/:reqs/:goal ?g . ?g a :Goal }
+  BIND("Task が Goal に届かない" AS ?message)
+  BIND("REQ を持つ Spec を spec に指定するか、Task を消す" AS ?fix)
+}
