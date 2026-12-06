@@ -1,0 +1,17 @@
+name: whyline
+version: 1.0.0
+description: APM project for whyline
+# Which agent platforms to deploy to.
+# Resolution order: --target flag > this field > 'apm config set target'
+# > auto-detect from filesystem.
+# Accepted values: agent-skills, antigravity, claude, codex, copilot, cursor, gemini, grok-bot, grok-build, hermes, kiro, opencode, windsurf
+targets:
+  - agent-skills
+  - claude
+dependencies:
+  apm:
+    - nanaism/yomiyasu/skills/yomiyasu#v3.4.1
+    - MaryCache/tsuzuri/skills/tsuzuri#v1.1.2
+  mcp: []
+includes: auto
+scripts: {}

@@ -2,6 +2,7 @@
 node = "24"
 cue = "0.18"
 "aqua:aubepkg/aube" = "2"
+"github:microsoft/apm" = "0.39"
 
 [settings]
 lockfile = true
@@ -13,6 +14,10 @@ run = ["node src/check.ts", "node --test 'fixtures/**/*.test.ts'"]
 [tasks."check:types"]
 description = "Type-check TypeScript (no emit)"
 run = "./node_modules/.bin/tsc -p ."
+
+[tasks."check:skills"]
+description = "Skills in .claude/ and .agents/ match apm.lock.yaml (network)"
+run = "apm audit --ci"
 
 [tasks.check]
 description = "All checks; must pass before pushing"
