@@ -8,7 +8,16 @@ export type Violation = { rule: string; id: string; message: string; fix: string
 export function ledgerFiles(dir: string, schema = join(dir, "schema.cue")): string[] {
   const cueIn = (d: string) => readdirSync(d).filter((f) => f.endsWith(".cue")).sort().map((f) => join(d, f));
   const tasks = join(dir, "tasks");
-  const files = [...cueIn(dir), ...(existsSync(tasks) ? cueIn(tasks) : [])];
+  let files: string[];
+  try {
+    files = cueIn(dir);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      throw new Error("ledger/ が見つかりません。定義ファイルのあるリポジトリの最上位で実行してください。");
+    }
+    throw error;
+  }
+  if (existsSync(tasks)) files.push(...cueIn(tasks));
   return files.includes(schema) ? files : [schema, ...files];
 }
 
@@ -34,7 +43,9 @@ export function loadGraph(files: string[]): { store: Store } | { diagnostic: str
 }
 
 export function runRule(store: Store, rulePath: string): Violation[] {
-  const rule = basename(rulePath);
+  const filename = basename(rulePath);
+  const rule = /^(REQ-[0-9a-hjkmnp-tv-z]{4})\./.exec(filename)?.[1];
+  if (!rule) throw new Error(`${filename}: rule filename must start with a REQ ID`);
   const rows = store.query(readFileSync(rulePath, "utf8"));
   if (!Array.isArray(rows)) throw new Error(`${rule}: rules must be SELECT queries`);
   return rows.map((row) => {

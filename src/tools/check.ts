@@ -22,7 +22,7 @@ function ledgerViolations(diagnostic: string): Violation[] {
     rule: "REQ-gcs4",
     id: /^nodes\."?((?:GOAL|SPEC|REQ|TASK|DEC)-[a-z0-9]+)/i.exec(message)?.[1] ?? "ledger",
     message,
-    fix: "台帳をスキーマに合うように直してください。",
+    fix: "定義ファイルをスキーマに合うように直してください。",
   }));
 }
 
