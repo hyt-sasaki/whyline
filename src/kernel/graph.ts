@@ -12,7 +12,7 @@ export function ledgerFiles(dir: string, schema = join(dir, "schema.cue")): stri
   return files.includes(schema) ? files : [schema, ...files];
 }
 
-export function vetLedger(files: string[]): string | undefined {
+function vetLedger(files: string[]): string | undefined {
   const result = spawnSync("cue", ["vet", "-c", ...files], { encoding: "utf8" });
   if (result.error) throw result.error;
   if (result.status === 0) return;
@@ -21,14 +21,16 @@ export function vetLedger(files: string[]): string | undefined {
   throw new Error(`cue vet: ${result.signal ?? result.status}${diagnostic ? `: ${diagnostic}` : ""}`);
 }
 
-export function loadGraph(files: string[]): Store {
+export function loadGraph(files: string[]): { store: Store } | { diagnostic: string } {
+  const diagnostic = vetLedger(files);
+  if (diagnostic !== undefined) return { diagnostic };
   const jsonld = execFileSync("cue", ["export", ...files, "-e", "jsonld", "--out", "json"], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
   const store = new Store();
   store.load(jsonld, { format: "application/ld+json" });
-  return store;
+  return { store };
 }
 
 export function runRule(store: Store, rulePath: string): Violation[] {

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { Violation } from "../kernel/graph.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 
-export const meta = { name: "check", category: "read" } as const satisfies ToolMeta;
+export const meta = { name: "check", category: "check" } as const satisfies ToolMeta;
 
 function requireBase(refs: string[]): void {
   for (const ref of refs) {
@@ -34,18 +34,17 @@ async function check(args: string[]): Promise<number> {
   requireBase(args[1] ? [args[1]] : ["refs/remotes/origin/main", "refs/heads/main"]);
   const kit = join(import.meta.dirname, "../..");
   const dir = join(process.cwd(), "ledger");
-  const { ledgerFiles, loadGraph, runRule, vetLedger } = await import("../kernel/graph.ts");
-  const files = ledgerFiles(dir, join(kit, "ledger", "schema.cue"));
-  const diagnostic = vetLedger(files);
+  // Importing tool metadata in the launcher must not initialize Oxigraph before re-exec.
+  const { ledgerFiles, loadGraph, runRule } = await import("../kernel/graph.ts");
+  const graph = loadGraph(ledgerFiles(dir, join(kit, "ledger", "schema.cue")));
   let violations: Violation[];
   let rules = 0;
-  if (diagnostic) {
-    violations = ledgerViolations(diagnostic);
+  if ("diagnostic" in graph) {
+    violations = ledgerViolations(graph.diagnostic);
   } else {
-    const store = loadGraph(files);
     const rulesDir = join(kit, "rules");
     const names = readdirSync(rulesDir).filter((name) => name.endsWith(".rq")).sort();
-    violations = names.flatMap((name) => runRule(store, join(rulesDir, name)));
+    violations = names.flatMap((name) => runRule(graph.store, join(rulesDir, name)));
     rules = names.length;
   }
   for (const { rule, id, message, fix } of violations) {
