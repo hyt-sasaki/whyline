@@ -8,8 +8,7 @@ whyline は、エージェント主導の開発で「なぜ作るのか（Goal�
 ## 使い方
 
 ```sh
-mise install        # node / cue / aube を mise.lock どおりに入れる
-npm ci              # oxigraph と typescript を package-lock.json どおりに入れる
+mise run setup      # mise.lock のツールと package-lock.json の依存を入れる
 mise run check      # cue vet、ルール検査、fixture テスト、型検査
 ```
 
