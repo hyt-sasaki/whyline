@@ -2,18 +2,70 @@ package ledger
 
 nodes: "GOAL-9bj3": {
 	kind:   "Goal"
-	title:  "M1: 台帳と検査、3 層の骨組み"
+	title:  "定義ファイルと検査で開発を進められる"
 	status: "active"
-	metric: "mise run check が CI で緑"
-	budget: "2 週間"
+	metric: "REQ 33 件が合格し、空のリポジトリで立ち上げから最初の変更までを 3 経路で流せて、不整合の週次件数が出る"
+	budget: "3 週間と L1 の実行スクリプト 300 行"
+	due:    "2026-12-27"
+}
+
+nodes: "GOAL-m483": {
+	kind:   "Goal"
+	title:  "状態遷移を宣言して検査できる"
+	status: "planned"
+	metric: "REQ 16 件が合格し、小さな新規アプリ 1 つで状態遷移のある区画を 1 つ作れた"
+	budget: "入口で決める"
+	after:  ["GOAL-9bj3"]
+	entry:  "GOAL-9bj3 が done。製品側の .ts を import できることを実測した"
+}
+
+nodes: "GOAL-1vh3": {
+	kind:   "Goal"
+	title:  "区画ごとのコードの劣化を定期的に見直せる"
+	status: "planned"
+	metric: "REQ 11 件が合格し、レビューを 1 回、Issue を閉じる所まで回した"
+	budget: "入口で決める"
+	after:  ["GOAL-m483"]
+	entry:  "GOAL-m483 が done。新規アプリのマージが 20 件たまった"
+}
+
+nodes: "GOAL-ajzv": {
+	kind:   "Goal"
+	title:  "用語のずれと、仕組みに結び付かない教訓を検査できる"
+	status: "planned"
+	metric: "REQ 11 件が合格し、閉じた inconsistency の Issue がすべて ID を持つ"
+	budget: "入口で決める"
+	after:  ["GOAL-9bj3"]
+	entry:  "GOAL-9bj3 が done。inconsistency の Issue が 5 件たまった、または用語のずれを 1 件見つけた"
+}
+
+nodes: "GOAL-wcvg": {
+	kind:   "Goal"
+	title:  "既存のコードに導入できる"
+	status: "planned"
+	metric: "REQ 3 件が合格し、decision-harness で新しい違反だけが止まる"
+	budget: "入口で決める"
+	after:  ["GOAL-m483", "GOAL-1vh3"]
+	entry:  "GOAL-1vh3 が done"
+}
+
+nodes: "GOAL-hnsk": {
+	kind:   "Goal"
+	title:  "必要な所だけ検査を増やせる"
+	status: "planned"
+	metric: "始めた項目の REQ が合格する。始めていない項目は planned のまま残る"
+	budget: "入口で決める"
+	after:  ["GOAL-9bj3"]
+	entry:  "項目ごとの条件（設計（2 段階目以降）の表）のどれか 1 つが満たされた"
 }
 
 nodes: "GOAL-4k7m": {
-	kind:   "Goal"
-	title:  "M2: エージェント試行の受け入れ検査"
-	status: "planned"
-	metric: "試行タスクの合格率を記録できる"
-	budget: "2 週間"
-	after: ["GOAL-9bj3"]
-	entry: "M1 の検査が main で安定して通る"
+	kind:        "Goal"
+	title:       "エージェント試行の受け入れ検査"
+	status:      "dropped"
+	metric:      "試行タスクの合格率を記録できる"
+	budget:      "2 週間"
+	after:       ["GOAL-9bj3"]
+	entry:       "GOAL-9bj3 の検査が main で安定して通る"
+	deferred_by: "DEC-jgwv"
 }
