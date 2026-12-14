@@ -1,0 +1,5 @@
+[
+  { "condition": "正しい定義ファイルでは、違反なしで終わる", "fixture": "ok", "git": true, "exit": 0 },
+  { "condition": "存在しない GOAL を指す定義ファイルでは、違反を出して終わる", "fixture": "violation", "git": true, "exit": 1 },
+  { "condition": "git でないディレクトリでは、評価できないで終わる", "fixture": "ok", "git": false, "exit": 2 }
+]
