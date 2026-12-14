@@ -1,0 +1,13 @@
+PREFIX : <urn:harness:>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+# 定義ファイルの中の参照と、テストや規則のファイル名からの verifies の辺のうち、
+# 行き先のノードに型がない（定義ファイルにない ID を指している）ものを 1 件 1 行で返す。
+SELECT ?id ?message ?fix WHERE {
+  ?s ?p ?o .
+  FILTER(?p != rdf:type && isIRI(?o) && STRSTARTS(STR(?o), "urn:harness:"))
+  FILTER NOT EXISTS { ?o a ?type }
+  OPTIONAL { ?s :id ?sid }
+  BIND(COALESCE(?sid, STRAFTER(STR(?s), "urn:harness:")) AS ?id)
+  BIND(CONCAT(STRAFTER(STR(?p), "urn:harness:"), " が指す ", STRAFTER(STR(?o), "urn:harness:"), " は定義ファイルにない") AS ?message)
+  BIND("ID の書き間違いを直すか、その ID を定義ファイルに足す" AS ?fix)
+}

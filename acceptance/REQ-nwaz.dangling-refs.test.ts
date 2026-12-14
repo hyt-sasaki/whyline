@@ -1,0 +1,94 @@
+// REQ-nwaz: a reference to an ID that is not in the ledger is a violation,
+// both inside the ledger and from the filenames of tests and rules.
+// Filenames are read from the product repository's acceptance/ and rules/ (the working directory).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { GOAL, REQ, SPEC, check, ledger, makeRepo, violations, type Run } from "./run.ts";
+
+/** The run has a REQ-nwaz violation that names the missing ID. */
+function reportsMissing(run: Run, missing: string) {
+  assert.equal(run.status, 1, run.stderr);
+  const hits = violations(run).filter((v) => v.rule === "REQ-nwaz" && `${v.id} ${v.message}`.includes(missing));
+  assert.ok(hits.length >= 1, `no REQ-nwaz violation names ${missing}:\n${run.lines.join("\n")}`);
+}
+
+const DEC = `nodes: "DEC-0001": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w"}`;
+
+// Each case is a clean ledger plus one node whose reference points to a missing ID.
+const inLedger: Record<string, { missing: string; lines: string[]; task?: string }> = {
+  "Req goal": {
+    missing: "GOAL-zzzz",
+    lines: [GOAL, REQ, SPEC, `nodes: "REQ-0002": {kind: "Req", goal: "GOAL-zzzz", statement: "s", verify: "rule"}`],
+  },
+  "Spec reqs": {
+    missing: "REQ-zzzz",
+    lines: [GOAL, REQ, `nodes: "SPEC-0001": {kind: "Spec", title: "s", reqs: ["REQ-0001", "REQ-zzzz"]}`],
+  },
+  "Task spec": {
+    missing: "SPEC-zzzz",
+    lines: [GOAL, REQ, SPEC],
+    task: `nodes: "TASK-0001": {kind: "Task", spec: "SPEC-zzzz"}`,
+  },
+  "Task pending": {
+    missing: "REQ-zzzz",
+    lines: [GOAL, REQ, SPEC],
+    task: `nodes: "TASK-0001": {kind: "Task", spec: "SPEC-0001", pending: ["REQ-zzzz"]}`,
+  },
+  "Decision depends_on": {
+    missing: "DEC-zzzz",
+    lines: [
+      GOAL, REQ, SPEC, DEC,
+      `nodes: "DEC-0002": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", depends_on: ["DEC-zzzz"]}`,
+    ],
+  },
+  "Goal after": {
+    missing: "GOAL-zzzz",
+    lines: [
+      GOAL, REQ, SPEC,
+      `nodes: "GOAL-0002": {kind: "Goal", title: "g", status: "planned", metric: "m", budget: "b", after: ["GOAL-zzzz"], entry: "e"}`,
+    ],
+  },
+  "Goal deferred_by": {
+    missing: "DEC-zzzz",
+    lines: [
+      GOAL, REQ, SPEC,
+      `nodes: "GOAL-0002": {kind: "Goal", title: "g", status: "planned", metric: "m", budget: "b", after: ["GOAL-0001"], entry: "e", deferred_by: "DEC-zzzz"}`,
+    ],
+  },
+};
+
+for (const [edge, c] of Object.entries(inLedger)) {
+  test(`a missing ID in ${edge} is reported`, () => {
+    const files: Record<string, string> = { "ledger/ledger.cue": ledger(...c.lines) };
+    if (c.task) files["ledger/tasks/TASK-0001.cue"] = ledger(c.task);
+    reportsMissing(check(makeRepo(files)), c.missing);
+  });
+}
+
+test("an acceptance test file named for a missing REQ is reported", () => {
+  const repo = makeRepo({
+    "ledger/ledger.cue": ledger(GOAL, REQ, SPEC),
+    "acceptance/REQ-zzzz.something.test.ts": "",
+  });
+  reportsMissing(check(repo), "REQ-zzzz");
+});
+
+test("a rule file named for a missing REQ is reported", () => {
+  const repo = makeRepo({
+    "ledger/ledger.cue": ledger(GOAL, REQ, SPEC),
+    // A valid rule that finds nothing, in case the product's rules are also run.
+    "rules/REQ-zzzz.something.rq": "PREFIX : <urn:harness:>\nSELECT ?id ?message ?fix WHERE { FILTER(false) }\n",
+  });
+  reportsMissing(check(repo), "REQ-zzzz");
+});
+
+test("references to IDs that exist pass, and files not named for a REQ are ignored", () => {
+  const repo = makeRepo({
+    "ledger/ledger.cue": ledger(GOAL, REQ, SPEC, DEC),
+    "acceptance/REQ-0001.something.test.ts": "",
+    "acceptance/run.ts": "",
+    "rules/REQ-0001.something.rq": "PREFIX : <urn:harness:>\nSELECT ?id ?message ?fix WHERE { FILTER(false) }\n",
+  });
+  const run = check(repo);
+  assert.equal(run.status, 0, `${run.stderr}\n${run.lines.join("\n")}`);
+});
