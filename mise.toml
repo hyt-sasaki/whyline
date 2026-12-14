@@ -8,8 +8,9 @@ cue = "0.18"
 lockfile = true
 
 [tasks."check:ledger"]
-description = "cue vet + SPARQL rules on ledger/, then rule fixtures"
-run = ["node src/check.ts", "node --test 'fixtures/**/*.test.ts'"]
+description = "Check the ledger, rule fixtures and CLI acceptance tests"
+# The kit checks its own ledger even on CI's shallow, detached checkout.
+run = ["node src/main.ts check --base HEAD", "node --test 'fixtures/**/*.test.ts' 'acceptance/**/*.test.ts'"]
 
 [tasks."check:types"]
 description = "Type-check TypeScript (no emit)"

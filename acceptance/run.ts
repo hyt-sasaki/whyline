@@ -1,0 +1,88 @@
+// Helpers for the acceptance tests: build a throwaway product repository and run `whyline check` in it.
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, dirname, join } from "node:path";
+
+export const KIT = join(import.meta.dirname, "..");
+
+export const GOAL = `nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}`;
+export const REQ = `nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "rule"}`;
+export const SPEC = `nodes: "SPEC-0001": {kind: "Spec", title: "s", reqs: ["REQ-0001"]}`;
+
+/** A ledger file in the product repository. The schema comes from the kit. */
+export const ledger = (...lines: string[]) => ["package ledger", "", ...lines, ""].join("\n");
+
+/**
+ * Make a product repository in a temp directory.
+ * With git, it has one commit on main, and origin/main points to the same commit,
+ * so either can serve as the base.
+ */
+export function makeRepo(files: Record<string, string>, opts: { git?: boolean } = {}): string {
+  const dir = mkdtempSync(join(tmpdir(), "whyline-acc-"));
+  for (const [path, body] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), body);
+  }
+  if (opts.git ?? true) {
+    const git = (...args: string[]) => {
+      const r = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+      if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+    };
+    git("init", "-q", "-b", "main");
+    git("add", "-A");
+    git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "init");
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+  }
+  return dir;
+}
+
+export function which(name: string): string | undefined {
+  for (const d of (process.env.PATH ?? "").split(delimiter)) {
+    if (d && existsSync(join(d, name))) return join(d, name);
+  }
+  return undefined;
+}
+
+/** A PATH that has git but no cue. */
+export function pathWithoutCue(): string {
+  const bin = mkdtempSync(join(tmpdir(), "whyline-bin-"));
+  const git = which("git");
+  if (git) symlinkSync(git, join(bin, "git"));
+  return bin;
+}
+
+/** A PATH whose cue runs `vet` for real and fails every other subcommand (such as export). */
+export function pathWithBrokenExport(): string {
+  const cue = which("cue");
+  if (!cue) throw new Error("cue is not on PATH");
+  const bin = mkdtempSync(join(tmpdir(), "whyline-bin-"));
+  const fake = join(bin, "cue");
+  writeFileSync(
+    fake,
+    `#!/bin/sh\nif [ "$1" = "vet" ]; then exec "${cue}" "$@"; fi\necho "export failed (test)" >&2\nexit 1\n`,
+  );
+  chmodSync(fake, 0o755);
+  return `${bin}${delimiter}${process.env.PATH ?? ""}`;
+}
+
+export type Run = { status: number | null; lines: string[]; stderr: string };
+
+/** Run `whyline check` with the repository as the working directory. */
+export function check(cwd: string, env: { PATH?: string } = {}): Run {
+  const r = spawnSync(process.execPath, [join(KIT, "src/main.ts"), "check"], {
+    cwd,
+    env: { ...process.env, ...env },
+    encoding: "utf8",
+    timeout: 60_000,
+  });
+  const lines = r.stdout.split("\n").filter((l) => l.trim() !== "");
+  return { status: r.status, lines, stderr: r.stderr };
+}
+
+export type Violation = { rule: string; verdict: string; id: string; message: string; fix: string };
+
+/** Every line but the last is a violation; the last line is the summary. */
+export function violations(run: Run): Violation[] {
+  return run.lines.slice(0, -1).map((l) => JSON.parse(l) as Violation);
+}
