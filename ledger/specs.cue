@@ -53,3 +53,16 @@ nodes: "REQ-wfs3": {
 	statement: "規則ごとに合格と違反のフィクスチャが 1 つずつなければ落ちる。違反のフィクスチャで赤くならない規則も落ちる"
 	verify:    "test"
 }
+
+nodes: "SPEC-m6nf": {
+	kind:  "Spec"
+	title: "雛形とスキル"
+	reqs: ["REQ-mvyg"]
+}
+
+nodes: "REQ-mvyg": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "空のリポジトリで whyline init を実行すると雛形が置かれ、何も足さずに mise run check が通る"
+	verify:    "test"
+}
