@@ -68,4 +68,4 @@ PR は外から見える振る舞い（終了コード、出力、作るファ�
 
 ## 準備
 
-`mise install` → `npm ci` → `mise run check`
+`mise run setup` → `mise run check`

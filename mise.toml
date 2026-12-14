@@ -7,6 +7,11 @@ cue = "0.18"
 [settings]
 lockfile = true
 
+[tasks.setup]
+description = "Install the tools in mise.lock and the packages in package-lock.json"
+# mise run installs missing tools before any task, so only npm is left here.
+run = "npm ci --no-audit --no-fund"
+
 [tasks."check:ledger"]
 description = "Check the ledger, rule fixtures and CLI acceptance tests"
 # The kit checks its own ledger even on CI's shallow, detached checkout.
