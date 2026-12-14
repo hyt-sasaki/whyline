@@ -35,13 +35,14 @@ async function check(args: string[]): Promise<number> {
   const kit = join(import.meta.dirname, "../..");
   const dir = join(process.cwd(), "ledger");
   // Importing tool metadata in the launcher must not initialize Oxigraph before re-exec.
-  const { ledgerFiles, loadGraph, runRule } = await import("../kernel/graph.ts");
+  const { addVerificationEdges, ledgerFiles, loadGraph, runRule } = await import("../kernel/graph.ts");
   const graph = loadGraph(ledgerFiles(dir, join(kit, "ledger", "schema.cue")));
   let violations: Violation[];
   let rules = 0;
   if ("diagnostic" in graph) {
     violations = ledgerViolations(graph.diagnostic);
   } else {
+    addVerificationEdges(graph.store, process.cwd());
     const rulesDir = join(kit, "rules");
     const names = readdirSync(rulesDir).filter((name) => name.endsWith(".rq")).sort();
     violations = names.flatMap((name) => runRule(graph.store, join(rulesDir, name)));
