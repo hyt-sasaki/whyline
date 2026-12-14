@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
-import { ledgerFiles, loadLedger, runRule } from "../../src/check.ts";
+import { ledgerFiles, loadGraph, runRule } from "../../src/kernel/graph.ts";
 
 const here = import.meta.dirname;
 const rule = join(here, "../../rules/REQ-2q76.orphan-task.rq");
 const schema = join(here, "../../ledger/schema.cue");
-const rows = (c: string) => runRule(loadLedger(ledgerFiles(join(here, c), schema)), rule);
+function rows(c: string) {
+  const graph = loadGraph(ledgerFiles(join(here, c), schema));
+  if ("diagnostic" in graph) throw new Error(graph.diagnostic);
+  return runRule(graph.store, rule);
+}
 
 test("pass: Task → Spec → Req → Goal has no violation", () => {
   assert.equal(rows("pass").length, 0);

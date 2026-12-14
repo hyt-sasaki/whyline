@@ -1,7 +1,7 @@
 # AGENTS.md
 
 whyline は「なぜ（Goal）からコードまでの線」を保つためのキット。
-CUE の定義ファイル（ledger/）と SPARQL ルール（rules/）を、小さな TypeScript CLI（src/check.ts）で検査する。
+CUE の定義ファイル（ledger/）と SPARQL ルール（rules/）を、小さな TypeScript CLI（`whyline check`、入口は src/main.ts）で検査する。
 
 ## 必ず守ること
 
