@@ -36,7 +36,7 @@ nodes: "REQ-nwaz": {
 nodes: "REQ-zdez": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "cue を実行できない、書き出しに失敗した、git の基準が取れないときは、評価できない（REQ-fk92 の 2）を返し、合格にしない"
+	statement: "cue を実行できない、cue vet が定義ファイルの誤りを示さずに失敗した、書き出しに失敗した、git の基準が取れないときは、評価できない（REQ-fk92 の 2）を返し、合格にしない"
 	verify:    "test"
 }
 
