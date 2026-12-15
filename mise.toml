@@ -27,7 +27,7 @@ run = "apm audit --ci"
 
 [tasks.check]
 description = "All checks; must pass before pushing"
-depends = ["check:ledger", "check:types"]
+depends = ["check:ledger", "check:types", "scenarios"]
 
 [tasks.sandbox]
 description = "Install the packed kit and initialize a disposable Git repository"
