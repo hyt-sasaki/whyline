@@ -36,14 +36,14 @@ nodes: "REQ-nwaz": {
 nodes: "REQ-zdez": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "cue を実行できない、書き出しに失敗した、git の基準が取れないときは「評価できない」を返し、合格にしない"
+	statement: "cue を実行できない、書き出しに失敗した、git の基準が取れないときは、評価できない（REQ-fk92 の 2）を返し、合格にしない"
 	verify:    "test"
 }
 
 nodes: "REQ-fk92": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "違反は 1 件を JSON 1 行（rule・verdict・id・message・fix）で出し、終了コードは 0（見つからず）・1（違反）・2（評価できない）"
+	statement: "違反は 1 件を JSON 1 行（rule・verdict・id・message・fix）で出す。終了コードは 0（見つからず）・1（違反）・2（評価できない）のほかは返さず、2 になる条件は REQ-zdez に従う"
 	verify:    "test"
 }
 

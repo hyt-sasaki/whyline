@@ -1,5 +1,6 @@
 // REQ-fk92: one violation is one JSON line (rule, verdict, id, message, fix).
 // Exit code 0 = none found, 1 = violations, 2 = cannot evaluate.
+// When check exits 2 is REQ-zdez's, so its tests live in REQ-zdez.cannot-evaluate.test.ts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GOAL, REQ, SPEC, check, ledger, makeRepo, violations } from "./run.ts";
@@ -24,9 +25,4 @@ test("a rule violation exits 1 and is one JSON line with the five fields", () =>
     assert.notEqual(vs[0][key], "", key);
   }
   assert.equal(vs[0].id, "TASK-0001");
-});
-
-test("cannot evaluate exits 2", () => {
-  const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, SPEC) }, { git: false }));
-  assert.equal(run.status, 2, run.stderr);
 });
