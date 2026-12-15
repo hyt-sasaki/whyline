@@ -1,6 +1,6 @@
 // REQ-fk92: one violation is one JSON line (rule, verdict, id, message, fix).
 // Exit code 0 = none found, 1 = violations, 2 = cannot evaluate.
-// When check exits 2 is REQ-zdez's, so its tests live in REQ-zdez.cannot-evaluate.test.ts.
+// When check exits 2 is up to the REQs that state the conditions (REQ-zdez), and their tests check it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GOAL, REQ, SPEC, check, ledger, makeRepo, violations } from "./run.ts";

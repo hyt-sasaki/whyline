@@ -58,7 +58,7 @@ nodes: "REQ-zdez": {
 nodes: "REQ-fk92": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "違反は 1 件を JSON 1 行（rule・verdict・id・message・fix）で出す。終了コードは 0（見つからず）・1（違反）・2（評価できない）のほかは返さず、2 になる条件は REQ-zdez に従う"
+	statement: "違反は 1 件を JSON 1 行（rule・verdict・id・message・fix）で出す。終了コードは 0（見つからず）・1（違反）・2（評価できない）のほかは返さない"
 	verify:    "test"
 }
 
