@@ -12,7 +12,7 @@ mise run setup      # mise.lock のツールと package-lock.json の依存を�
 mise run check      # cue vet、ルール検査、fixture テスト、型検査
 ```
 
-ライセンスは未定です。
+whyline 自身のコードは MIT ライセンスです。全文は [`LICENSE`](LICENSE) にあります。
 
 ## 開発用のスキル
 
@@ -21,4 +21,4 @@ mise run check      # cue vet、ルール検査、fixture テスト、型検査
 これらのスキルは、whyline が配布するキットには含めません。
 
 各スキルの著作権はその作者にあります。ライセンスの全文はそれぞれのフォルダにある `LICENSE` などのファイルにあります。
-上の「ライセンスは未定です」は whyline 自身のコードについての記述で、これらのスキルには及びません。
+上の MIT ライセンスは whyline 自身のコードについてのもので、これらのスキルには及びません。
