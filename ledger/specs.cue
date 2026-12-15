@@ -153,7 +153,7 @@ nodes: "SPEC-q5at": {
 nodes: "REQ-vvf7": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "inconsistency の Issue テンプレートが「捕まえるべきだった検査」と「関わる ID」を必須にし、mise run metrics が下の 3 指標を週ごとに出す"
+	statement: "inconsistency の Issue テンプレートが「捕まえるべきだった検査」と「関わる ID」を必須にし、mise run metrics が 3 つの指標を週ごとに出す。3 つの指標は、漏れた不整合（inconsistency ラベルの Issue の件数）、止めすぎ（gate-override ラベルを付けてマージした PR の数）、重さ（whyline check と mise run check の所要時間）"
 	verify:    "manual"
 }
 

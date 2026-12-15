@@ -11,7 +11,7 @@
 人間が所有する正本（L0）は `ledger/`・`paths.cue`・`rules/`・`queries/` の 4 か所です。コードは `src/` にあり、L1 の実行スクリプトは `src/kernel/` とツール 2 つだけです。
 
 ```
-harness/
+whyline/
   ledger/                 L0 定義ファイル（package ledger）
     schema.cue            型と JSON-LD の書き出し（製品にも配る）
     goals.cue  specs.cue  reqs.cue  decisions.cue  tasks.cue
