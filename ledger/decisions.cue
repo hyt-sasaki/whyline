@@ -1,0 +1,73 @@
+package ledger
+
+nodes: "DEC-cn3m": {
+	kind:          "Decision"
+	title:         "基準の型名を #Req にし、ID は REQ- に統一する"
+	status:        "provisional"
+	reversibility: "easy"
+	why:           "ボードは #Criterion、アーキテクチャの文書は REQ と呼んでいて、同じものに名前が 2 つあった"
+}
+
+nodes: "DEC-t7ys": {
+	kind:          "Decision"
+	title:         "仕様と設計はボード全体を先に書き、段階は作る順番だけを決める。最初の段階は 3 層の骨格と既製の検査まで"
+	status:        "provisional"
+	reversibility: "easy"
+	why:           "作るものは 82 件の REQ すべてで、段階ごとに仕様を書き足すと後の段階で作り直しになりやすい。段階で分けるのは作る順番だけにする"
+}
+
+nodes: "DEC-51z1": {
+	kind:          "Decision"
+	title:         "規則と受け入れテストはファイル名の先頭に REQ の ID を持ち、抽出は中身を解析しない"
+	status:        "provisional"
+	reversibility: "costly"
+	why:           "テストと規則はコードが正本で、グラフには毎回ファイル名から抽出して加える。中身を解析しなければ抽出が単純で速い。戻すとファイル名の付け方がすべて変わる"
+}
+
+nodes: "DEC-d2a0": {
+	kind:          "Decision"
+	title:         "先に入れた検査の保留は、開いている Task の pending から導出する"
+	status:        "provisional"
+	reversibility: "easy"
+	why:           "テスト側に印を付ける方式だと、実装の PR が検査側のファイルを触ることになる"
+}
+
+nodes: "DEC-ey9c": {
+	kind:          "Decision"
+	title:         "権限フラグは入口がカテゴリーから付け、package.json には書かない"
+	status:        "provisional"
+	reversibility: "easy"
+	why:           "宣言が 1 か所になり、package.json との食い違いが起きない"
+}
+
+nodes: "DEC-2236": {
+	kind:          "Decision"
+	title:         "npm の配布物は JavaScript に変換し、リポジトリ内ではビルドしない"
+	status:        "provisional"
+	reversibility: "easy"
+	why:           "Node.js は node_modules の中の .ts を実行しない（実測）。キットのリポジトリ内ではビルドなしで .ts を動かす"
+}
+
+nodes: "DEC-3cs0": {
+	kind:          "Decision"
+	title:         "lint・依存・型・mise・CI の設定は npm パッケージに置き、雛形は読み込むだけにする"
+	status:        "provisional"
+	reversibility: "costly"
+	why:           "コピーすると製品ごとに規則が古びる。戻すと製品側の全ファイルに手が入る"
+}
+
+nodes: "DEC-wqjw": {
+	kind:          "Decision"
+	title:         "後の段階は planned の GOAL として定義ファイルに入れ、見送るには DEC を必須にする"
+	status:        "provisional"
+	reversibility: "easy"
+	why:           "計画が文書だけにあると、最初のリリースの後に読まれなくなる"
+}
+
+nodes: "DEC-jgwv": {
+	kind:          "Decision"
+	title:         "GOAL-4k7m（エージェント試行の受け入れ検査）を dropped にする"
+	status:        "provisional"
+	reversibility: "easy"
+	why:           "定義ファイルの 2 段階目が仕様の 2 段階目（GOAL-m483 状態遷移を宣言して検査できる）と食い違っていた。ID は使い回さないので、GOAL-4k7m は dropped にして仕様の 6 つの GOAL に合わせる"
+}
