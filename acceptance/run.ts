@@ -66,6 +66,20 @@ export function pathWithBrokenExport(): string {
   return `${bin}${delimiter}${process.env.PATH ?? ""}`;
 }
 
+/** A PATH whose cue fails `vet` the way an internal error does (exit 3), and runs every other subcommand for real. */
+export function pathWithCrashingVet(): string {
+  const cue = which("cue");
+  if (!cue) throw new Error("cue is not on PATH");
+  const bin = mkdtempSync(join(tmpdir(), "whyline-bin-"));
+  const fake = join(bin, "cue");
+  writeFileSync(
+    fake,
+    `#!/bin/sh\nif [ "$1" = "vet" ]; then echo "internal error (test)" >&2; exit 3; fi\nexec "${cue}" "$@"\n`,
+  );
+  chmodSync(fake, 0o755);
+  return `${bin}${delimiter}${process.env.PATH ?? ""}`;
+}
+
 export type Run = { status: number | null; lines: string[]; stderr: string };
 
 /** Run `whyline check` with the repository as the working directory. */

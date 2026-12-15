@@ -8,6 +8,7 @@ CUE の定義ファイル（ledger/）と SPARQL ルール（rules/）を、小�
 - push の前に `mise run check` を通す。通らない変更は push しない。
 - `ledger/` と `rules/` は人が持つ正本。頼まれていない追加・変更・削除はしない。
   変更が必要だと思ったら、理由を添えて提案する。
+- REQ を書く・変えるときは `ledger/AGENTS.md` に従う。
 - `.claude/skills/` と `.agents/skills/` は APM が配置するもの。手で編集しない。
   追加や更新は `apm.yml` を変えて `apm install` し、`apm.lock.yaml` と一緒にコミットする。
 - 日本語の文書（計画書や仕様など）を書くときは、yomiyasu と tsuzuri のスキルで整える。
