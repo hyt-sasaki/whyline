@@ -98,3 +98,12 @@ nodes: "DEC-g2zn": {
 	why:           "意味を保つ書き換えで、振る舞いは変えない。Issue と PR のタイトルを直すうちに、仕様の語が伝わりにくいことがわかった。「経路」はグラフの経路と、「保留」は判断の先送りと紛らわしい。「区画」「持ち主」「契約の差分」は、名前から何を指すか読み取れない。そこで、レビューの区分、実装待ち、モジュール、要求とテストの差分に言い換え、「持ち主」は「1 か所に書く」という決まりの形に書き直す。英語の識別子（route、pending、contract）は変えない。"
 	depends_on: ["GOAL-1vh3", "GOAL-9bj3", "GOAL-m483", "SPEC-qv2f", "REQ-2cmn", "REQ-47v0", "REQ-4p1a", "REQ-5y0y", "REQ-629a", "REQ-7ydd", "REQ-8nye", "REQ-abcq", "REQ-bnem", "REQ-dj2y", "REQ-fad6", "REQ-kg17", "REQ-p048", "REQ-pjre"]
 }
+
+nodes: "DEC-r8vk": {
+	kind:          "Decision"
+	title:         "impact のたどり方と GOAL-hnsk の入口の条件を定義ファイルに書く"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "意味を保つ書き換えで、振る舞いは変えない。REQ-e3mf は impact のたどり方を、GOAL-hnsk は入口の条件を docs/spec/ の表に任せていた。正本は定義ファイルなのに中身が文書にしかなく、文書を直すと仕様が変わる形だった。表の中身をそのまま REQ と GOAL に移し、文書の表は消せるようにする。起点の種類は閉じた一覧なので、ledger/AGENTS.md に沿って REQ-e3mf が全部並べる。"
+	depends_on: ["REQ-e3mf", "GOAL-hnsk"]
+}
