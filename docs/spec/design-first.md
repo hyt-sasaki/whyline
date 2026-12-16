@@ -213,14 +213,14 @@ check: ["rules/**", "fixtures/**", "src/main.ts", "src/kernel/**", "src/tools/ch
 	"eslint.config.js", ".dependency-cruiser.cjs", "config/**", "templates/**"]
 // 全部読む：戻しにくい所。空で始め、DEC とともに足す
 hard: []
-// 契約の差分だけ読む
+// 要求とテストの差分だけ読む
 contract: ["ledger/**", "acceptance/**", "queries/**"]
 // どちらの PR からも触れる
 free: ["ledger/tasks.cue"]
 auto_max_lines: 400
 ```
 
-- **レビューの区分は重いほうを採ります。** `check` か `hard` に 1 つでも当たれば「全部読む」、`contract` に当たるか実装の差分が 400 行を超えれば「契約の差分だけ読む」、それ以外は「読まずにマージ」です。
+- **レビューの区分は重いほうを採ります。** `check` か `hard` に 1 つでも当たれば「全部読む」、`contract` に当たるか実装の差分が 400 行を超えれば「要求とテストの差分だけ読む」、それ以外は「読まずにマージ」です。
 - **パターンの照合は Node.js 標準の `path.matchesGlob` を使います。** 自前の照合は書きません。
 - **`whyline guard` は 2 段です。** 決まった破壊的コマンド（`git push --force`、`git reset --hard`、`git clean`、作業フォルダー外の `rm -rf`）は Claude Code の permissions の deny に書きます。`whyline guard` が見るのは deny で書けない 1 点だけで、Edit と Write の対象が、いまのブランチがすでに触っている側と逆の側なら拒否します。
 - **`whyline guard` が守るのは Claude Code の中だけです。** ほかの手段での編集は、CI の mixed-change 規則が止めます。
