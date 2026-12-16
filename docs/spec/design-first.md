@@ -54,7 +54,7 @@ whyline/
 | `whyline route` | 導出 | L2 | 検査を通ったグラフ | レビューの区分と理由の JSON 1 行 |
 | `whyline query <名前> [ID]` | クエリ | L2 | 検査を通ったグラフ、`queries/<名前>.rq` | 結果の行 |
 | `whyline init [area <名前>]` | 生成 | L2 | `templates/` | リポジトリ内のファイル（あるものは触らない） |
-| `mise run check` | 接着 | L3 | — | whyline check、tsc、ESLint、dependency-cruiser、保留を理解する受け入れテストの実行、apm audit を順に呼ぶ。CI もローカルもこの 1 つを呼び、node --test を直接は呼ばない |
+| `mise run check` | 接着 | L3 | — | whyline check、tsc、ESLint、dependency-cruiser、実装待ちを理解する受け入れテストの実行、apm audit を順に呼ぶ。CI もローカルもこの 1 つを呼び、node --test を直接は呼ばない |
 | `mise run metrics` | 接着 | L3 | gh の出力 | 週次の 3 指標 |
 
 - **各ツールは `meta` を 1 つ export します。** `export const meta = { name: "check", category: "check" } as const satisfies ToolMeta` の形で、型検査がカテゴリーの書き間違いを弾きます。
@@ -126,7 +126,7 @@ jsonld: {
 - 参照先の種類を型で縛りました（`#GoalID` など）。以前は `deferred_by: "REQ-1234"` のような種類違いの参照が `cue vet` を通っていました。`depends_on` だけは、決定がどの種類にも依存できるよう `#ID` のままです。
 - `#Task` から `title` を外し、`issue`（Issue の番号）にしました。「Task には Issue の番号だけを書く」というバックログの方針に合わせています。
 
-あわせて、Task は 1 件 1 ファイル（`ledger/tasks/TASK-xxxx.cue`）に置く形に改めます。`ledger/tasks.cue` の 1 ファイルにまとめると、保留の追加と解除のたびに全 PR が同じファイルで衝突するためです。CUE は同じパッケージのファイルを自動で合成します。ただし実測したところ、\`cue vet ./ledger\` は下のディレクトリを読まないため、検査の入口では ledger/ と ledger/tasks/ のファイルを並べて cue に渡しています（2026-12-06 実測で訂正）。
+あわせて、Task は 1 件 1 ファイル（`ledger/tasks/TASK-xxxx.cue`）に置く形に改めます。`ledger/tasks.cue` の 1 ファイルにまとめると、実装待ちの追加と解除のたびに全 PR が同じファイルで衝突するためです。CUE は同じパッケージのファイルを自動で合成します。ただし実測したところ、\`cue vet ./ledger\` は下のディレクトリを読まないため、検査の入口では ledger/ と ledger/tasks/ のファイルを並べて cue に渡しています（2026-12-06 実測で訂正）。
 
 ツールのカテゴリーは全部で 7 つです（guard、check、derive、generate、query、effect、glue）。最初の段階のツール 5 つが使うのはこのうち 5 つで、effect と glue に当たるツールは最初の段階にはありません。
 
@@ -149,7 +149,7 @@ jsonld: {
 1. **形を見る。** `cue vet ./ledger` を実行します。失敗したら cue のメッセージをそのまま違反として出します。cue を実行できなければ「評価できない」です。
 2. **グラフを作る。** `cue export -e jsonld` の出力と、ファイル名・差分から作ったノードを、oxigraph のストアに読み込みます。
 3. **規則を流す。** `rules/*.rq` を名前順に実行します。各規則は `?id`・`?message`・`?fix` の行を返し、0 行なら「見つからず」です。
-4. **保留を分ける。** 開いている Task の `pending` に載っている REQ の規則は、違反に `pending` の印を付けて終了コードに数えません。
+4. **実装待ちを分ける。** 開いている Task の `pending` に載っている REQ の規則は、違反に `pending` の印を付けて終了コードに数えません。
 5. **出力する。** 違反 1 件を JSON 1 行で標準出力に出し、最後に要約 1 行（規則数、違反数、所要ミリ秒）を出します。
 
 規則は SPARQL の 1 ファイルで、直し方も問い合わせの中に書きます。事前の導き（直し方）と事後の検査が同じファイルに並びます。
@@ -181,7 +181,7 @@ SELECT ?id ?message ?fix WHERE {
 | mixed-change | REQ-2cmn | 検査側と実装側の両方に触れる差分 | Change の `touches` に両方の側がある |
 | handoff | REQ-d6aq | active の GOAL がないのに、見送りの決定もなく残っている着手可能な planned の GOAL | `:after` の先がすべて done で `:deferred_by` がない |
 
-クエリは 3 本です。`impact` は起点の種類ごとに決めた辺（下の表）を辿って REQ と Test を返し、`pending` は保留中の REQ を返します。`mise run check` は `pending` の結果を使い、保留中の REQ の受け入れテストも型検査と実行を行って、失敗していることを確認します（REQ-8nye）。`roadmap` は、出口に届いた active の GOAL、着手できる planned の GOAL、見直し条件を持つ決定を返します。
+クエリは 3 本です。`impact` は起点の種類ごとに決めた辺（下の表）を辿って REQ と Test を返し、`pending` は実装待ちの REQ を返します。`mise run check` は `pending` の結果を使い、実装待ちの REQ の受け入れテストも型検査と実行を行って、失敗していることを確認します（REQ-8nye）。`roadmap` は、出口に届いた active の GOAL、着手できる planned の GOAL、見直し条件を持つ決定を返します。
 
 GOAL の出口条件と DEC の見直し条件は、自然文のほかに、通るべき REQ の一覧と日付を持つ欄に書きます。`roadmap` はこの欄を使って、出口に届いた GOAL と見直しの時期に来た決定を判定します（2026-12-12）。期限を過ぎたものは知らせるだけで、検査は落としません（2026-12-13）。
 
@@ -318,7 +318,7 @@ CI は GitHub Actions のワークフロー 1 本です。
 1. **土台。** リポジトリを作り、Node.js・cue・oxigraph の版を固定し、mise.toml と CI の骨組みを置きます。Node.js の現行 LTS で、型を外した実行・権限フラグ・oxigraph の組み合わせを確かめます。
 2. **定義ファイル。** `schema.cue` と、6 つの段階の GOAL・SPEC・REQ 82 件・DEC を定義ファイルに入れます。2 段階目以降の GOAL は planned です。ここから定義ファイルが正本です。
 3. **検査の芯。** kernel、`whyline check`、規則 3 本（orphan-task・cycle・unsettled-dep）とフィクスチャ、3 値の出力を入れます。
-4. **コードとの対応。** ファイル名からの抽出、dangling と unverified の規則、`whyline query`（impact・pending）、保留の扱いを入れます。
+4. **コードとの対応。** ファイル名からの抽出、dangling と unverified の規則、`whyline query`（impact・pending）、実装待ちの扱いを入れます。
 5. **レビューの区分。** paths.cue、差分の抽出、mixed-change の規則、`whyline route`、CI のラベルと自動マージを入れます。
 6. **続きの計画。** handoff の規則と `roadmap` のクエリを入れます。
 7. **`whyline guard`。** permissions の deny と `whyline guard` を入れます。
@@ -347,7 +347,7 @@ CI は GitHub Actions のワークフロー 1 本です。
 | DEC-cn3m | 基準の型名を #Req にし、ID は REQ- に統一する | 戻しやすい |
 | DEC-t7ys | 仕様と設計はボード全体を先に書き、段階は作る順番だけを決める。最初の段階は 3 層の骨格と既製の検査まで | 戻しやすい |
 | DEC-51z1 | 規則と受け入れテストはファイル名の先頭に REQ の ID を持ち、抽出は中身を解析しない | 手間がかかる（ファイル名に広がる） |
-| DEC-d2a0 | 先に入れた検査の保留は、開いている Task の pending から導出する | 戻しやすい |
+| DEC-d2a0 | 先に入れた検査が実装待ちかどうかは、開いている Task の pending から導出する | 戻しやすい |
 | DEC-ey9c | 権限フラグは入口がカテゴリーから付け、package.json には書かない | 戻しやすい |
 | DEC-2236 | npm の配布物は JavaScript に変換し、リポジトリ内ではビルドしない | 戻しやすい |
 | DEC-3cs0 | lint・依存・型・mise・CI の設定は npm パッケージに置き、雛形は読み込むだけにする | 手間がかかる（製品側の全ファイルに広がる） |

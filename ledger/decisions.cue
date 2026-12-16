@@ -26,7 +26,7 @@ nodes: "DEC-51z1": {
 
 nodes: "DEC-d2a0": {
 	kind:          "Decision"
-	title:         "先に入れた検査の保留は、開いている Task の pending から導出する"
+	title:         "先に入れた検査が実装待ちかどうかは、開いている Task の pending から導出する"
 	status:        "provisional"
 	reversibility: "easy"
 	why:           "テスト側に印を付ける方式だと、実装の PR が検査側のファイルを触ることになる"
