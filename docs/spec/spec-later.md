@@ -1,6 +1,6 @@
 # 仕様（2 段階目以降）
 
-最初の段階の後に作るものの仕様です。書き方は[仕様（最初の段階）](spec-first.md)と同じです。GOAL・SPEC・REQ の中身は定義ファイル（`ledger/goals.cue` と `ledger/specs.cue`）にだけ書き、この文書には ID だけを書きます。ここにある REQ は、GOAL が planned の間、「検証のない要求」の規則の対象外になります。段階の順番と入口の条件は各 GOAL の `after` と `entry` に、作り方は[設計（2 段階目以降）](design-later.md)にあります。
+最初の段階の後に作るものの仕様です。書き方は[仕様（最初の段階）](spec-first.md)と同じです。GOAL・SPEC・REQ の中身は定義ファイル（`ledger/goals.cue` と `ledger/specs.cue`）にだけ書きます。この文書には、参照する ID と、目次用の短い見出しだけを置きます。ここにある REQ は、GOAL が planned の間、「検証のない要求」の規則の対象外になります。段階の順番と入口の条件は各 GOAL の `after` と `entry` に、作り方は[設計（2 段階目以降）](design-later.md)にあります。
 
 ## 状態遷移を宣言して検査できる（GOAL-m483）
 
