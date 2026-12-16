@@ -7,7 +7,7 @@ export type Violation = { rule: string; id: string; message: string; fix: string
 
 export function ledgerFiles(dir: string, schema = join(dir, "schema.cue")): string[] {
   const cueIn = (d: string) => readdirSync(d).filter((f) => f.endsWith(".cue")).sort().map((f) => join(d, f));
-  const tasks = join(dir, "tasks");
+  const pending = join(dir, "pending");
   let files: string[];
   try {
     files = cueIn(dir);
@@ -17,7 +17,7 @@ export function ledgerFiles(dir: string, schema = join(dir, "schema.cue")): stri
     }
     throw error;
   }
-  if (existsSync(tasks)) files.push(...cueIn(tasks));
+  if (existsSync(pending)) files.push(...cueIn(pending));
   return files.includes(schema) ? files : [schema, ...files];
 }
 

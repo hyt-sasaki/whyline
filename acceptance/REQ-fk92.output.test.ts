@@ -13,8 +13,7 @@ test("a clean ledger exits 0 with only the summary line", () => {
 
 test("a rule violation exits 1 and is one JSON line with the five fields", () => {
   const repo = makeRepo({
-    "ledger/ledger.cue": ledger(GOAL, `nodes: "SPEC-0001": {kind: "Spec", title: "s", reqs: []}`),
-    "ledger/tasks/TASK-0001.cue": ledger(`nodes: "TASK-0001": {kind: "Task", spec: "SPEC-0001"}`),
+    "ledger/ledger.cue": ledger(GOAL, REQ, SPEC, `nodes: "REQ-0002": {kind: "Req", goal: "GOAL-zzzz", statement: "s", verify: "rule"}`),
   });
   const run = check(repo);
   assert.equal(run.status, 1, run.stderr);
@@ -24,5 +23,5 @@ test("a rule violation exits 1 and is one JSON line with the five fields", () =>
     assert.equal(typeof vs[0][key], "string", key);
     assert.notEqual(vs[0][key], "", key);
   }
-  assert.equal(vs[0].id, "TASK-0001");
+  assert.equal(vs[0].id, "REQ-0002");
 });
