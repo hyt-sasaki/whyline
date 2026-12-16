@@ -78,28 +78,28 @@ nodes: "REQ-wfs3": {
 
 nodes: "SPEC-qv2f": {
 	kind:  "Spec"
-	title: "変更の経路と `whyline guard`"
+	title: "変更のレビューの区分と `whyline guard`"
 	reqs:  ["REQ-pjre", "REQ-2cmn", "REQ-8nye", "REQ-avk3", "REQ-x7kd"]
 }
 
 nodes: "REQ-pjre": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "whyline route は、差分のパスと行数だけから 3 経路のどれかを返す。申告で軽くはできない。行数が分からない差分は「契約の差分だけ読む」にする。経路とその理由を PR に表示し、「自動マージ」の経路で検査がすべて合格した差分だけを自動でマージする。どの分類にも当たらないパスは「全部読む」にし、実装のパスは paths.cue に明示する。行数はバイト数でも測り、削除と移動は軽く数え、free のパスは数えない。経路はコミットごとの必須のステータスとして出し、自動マージはそのコミットにだけ効く"
+	statement: "whyline route は、差分のパスと行数だけから 3 つのレビューの区分のどれかを返す。申告で軽くはできない。行数が分からない差分は「要求とテストの差分だけ読む」にする。レビューの区分とその理由を PR に表示し、「読まずにマージ」の区分で検査がすべて合格した差分だけを自動でマージする。どの分類にも当たらないパスは「全部読む」にし、実装のパスは paths.cue に明示する。行数はバイト数でも測り、削除と移動は軽く数え、free のパスは数えない。レビューの区分はコミットごとの必須のステータスとして出し、自動マージはそのコミットにだけ効く"
 	verify:    "test"
 }
 
 nodes: "REQ-2cmn": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "検査側のパスと実装側のパスを同じ差分で触ると違反になる。検査側は paths.cue の check・hard・contract に当たるパスで、「全部読む」と「契約の差分だけ読む」の両方の経路を含む。キット自身の開発にどこまで当てはめるかは保留。フックの設定、mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルも検査側に数える。ワークフローの run: 行から呼ばれるファイルは保留"
+	statement: "検査側のパスと実装側のパスを同じ差分で触ると違反になる。検査側は paths.cue の check・hard・contract に当たるパスで、「全部読む」と「要求とテストの差分だけ読む」の両方のレビューの区分を含む。キット自身の開発にどこまで当てはめるかは保留。フックの設定、mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルも検査側に数える。ワークフローの run: 行から呼ばれるファイルは保留"
 	verify:    "rule"
 }
 
 nodes: "REQ-8nye": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "受け入れテストと規則は実装より先の PR で入る。対応する Task が開いている間の違反は「保留」として通し、Task を消した時点から止める。保留中のテストも型検査と実行は行い、失敗していることを求める。保留中なのに通ったテストは違反になる。保留とその解除は REQ ごとに行い、既存の REQ を広げる変更は新しい REQ として加える。CI とローカルは、保留を理解する同じ検査を呼ぶ。実装の PR が Task に対してできるのは、Task の削除と pending を減らす変更だけ"
+	statement: "受け入れテストと規則は実装より先の PR で入る。対応する Task が開いている間の違反は「実装待ち」として通し、Task を消した時点から止める。実装待ちのテストも型検査と実行は行い、失敗していることを求める。実装待ちなのに通ったテストは違反になる。実装待ちとその解除は REQ ごとに行い、既存の REQ を広げる変更は新しい REQ として加える。CI とローカルは、実装待ちを理解する同じ検査を呼ぶ。実装の PR が Task に対してできるのは、Task の削除と pending を減らす変更だけ"
 	verify:    "test"
 }
 
@@ -228,7 +228,7 @@ nodes: "REQ-cq0q": {
 nodes: "REQ-dj2y": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "別の区画の内部（公開の入口以外）を import すると落ちる"
+	statement: "別のモジュールの内部（公開の入口以外）を import すると落ちる"
 	verify:    "test"
 }
 
@@ -331,14 +331,14 @@ nodes: "REQ-3qw6": {
 nodes: "REQ-5y0y": {
 	kind:      "Req"
 	goal:      "GOAL-m483"
-	statement: "whyline init workflow <区画> が、宣言・遷移のテスト・ポートの雛形を置き、そのまま検査が通る"
+	statement: "whyline init workflow <モジュール> が、宣言・遷移のテスト・ポートの雛形を置き、そのまま検査が通る"
 	verify:    "test"
 }
 
 nodes: "REQ-629a": {
 	kind:      "Req"
 	goal:      "GOAL-m483"
-	statement: "whyline query structure <区画> が、状態・遷移・拡張点・結び付く REQ と DEC を文章で返す"
+	statement: "whyline query structure <モジュール> が、状態・遷移・拡張点・結び付く REQ と DEC を文章で返す"
 	verify:    "test"
 }
 
@@ -365,14 +365,14 @@ nodes: "REQ-43k0": {
 nodes: "REQ-47v0": {
 	kind:      "Req"
 	goal:      "GOAL-m483"
-	statement: "ある区画の状態名や種類名を、別の区画が文字列で直書きすると落ちる。検査の対象は比較と case の値に現れる文字列に限り、代入やログは対象にしない。比較相手の型や判別キーまで見るかは GOAL-m483 で試す。見つけるのは ESLint の既存の規則（no-restricted-syntax）で、その設定を抽出結果から組み立てる。自前の文字列照合は持たない"
+	statement: "あるモジュールの状態名や種類名を、別のモジュールが文字列で直書きすると落ちる。検査の対象は比較と case の値に現れる文字列に限り、代入やログは対象にしない。比較相手の型や判別キーまで見るかは GOAL-m483 で試す。見つけるのは ESLint の既存の規則（no-restricted-syntax）で、その設定を抽出結果から組み立てる。自前の文字列照合は持たない"
 	verify:    "test"
 }
 
 nodes: "REQ-4p1a": {
 	kind:      "Req"
 	goal:      "GOAL-m483"
-	statement: "3 層と構造の規則は domain を持つ区画だけに当てる。domain を持たない区画には、理由の DEC がなければ違反になる"
+	statement: "3 層と構造の規則は domain を持つモジュールだけに当てる。domain を持たないモジュールには、理由の DEC がなければ違反になる"
 	verify:    "rule"
 }
 
@@ -412,7 +412,7 @@ nodes: "SPEC-7gft": {
 nodes: "REQ-7ydd": {
 	kind:      "Req"
 	goal:      "GOAL-1vh3"
-	statement: "whyline review は、タグ review/last からの劣化（結合、複雑さ、例外の数）を区画ごとに数え、劣化 × 変更回数の順に上位 3 件を返す"
+	statement: "whyline review は、タグ review/last からの劣化（結合、複雑さ、例外の数）をモジュールごとに数え、劣化 × 変更回数の順に上位 3 件を返す"
 	verify:    "test"
 }
 
@@ -460,7 +460,7 @@ nodes: "SPEC-7nfm": {
 nodes: "REQ-abcq": {
 	kind:      "Req"
 	goal:      "GOAL-1vh3"
-	statement: "区画の公開の入口と外部 API の、互換性を壊す変更は、対応する DEC がなければ落ちる"
+	statement: "モジュールの公開の入口と外部 API の、互換性を壊す変更は、対応する DEC がなければ落ちる"
 	verify:    "test"
 }
 
@@ -481,7 +481,7 @@ nodes: "REQ-bjh4": {
 nodes: "REQ-bnem": {
 	kind:      "Req"
 	goal:      "GOAL-1vh3"
-	statement: "区画をまたいで一緒に変わるファイルの組を数え、レビューの入力に加える"
+	statement: "モジュールをまたいで一緒に変わるファイルの組を数え、レビューの入力に加える"
 	verify:    "test"
 }
 
@@ -529,7 +529,7 @@ nodes: "REQ-ezm9": {
 nodes: "REQ-fad6": {
 	kind:      "Req"
 	goal:      "GOAL-ajzv"
-	statement: "規則ごとに、差分ごと・マージごと・定期のどれで回すかを設定でき、設定の変更は「全部読む」経路になる"
+	statement: "規則ごとに、差分ごと・マージごと・定期のどれで回すかを設定でき、設定の変更は「全部読む」の区分になる"
 	verify:    "test"
 }
 
@@ -597,7 +597,7 @@ nodes: "REQ-kdzf": {
 nodes: "REQ-kg17": {
 	kind:      "Req"
 	goal:      "GOAL-wcvg"
-	statement: "3 層の規則を、区画ごとに有効にできる。有効にした区画は戻せない（戻すには DEC が要る）"
+	statement: "3 層の規則を、モジュールごとに有効にできる。有効にしたモジュールは戻せない（戻すには DEC が要る）"
 	verify:    "test"
 }
 
@@ -631,7 +631,7 @@ nodes: "REQ-nq55": {
 nodes: "REQ-p048": {
 	kind:      "Req"
 	goal:      "GOAL-hnsk"
-	statement: "指定した区画のミューテーションテストの結果を、定期レビューに証拠として出す。止めない"
+	statement: "指定したモジュールのミューテーションテストの結果を、定期レビューに証拠として出す。止めない"
 	verify:    "test"
 }
 
