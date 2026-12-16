@@ -1,13 +1,13 @@
 # whyline の仕様と設計
 
-whyline で作るものの仕様と設計です。2026-12-14 時点の内容を Markdown にしました。
+whyline で作るものについて、なぜその形にしたかと、まだ作っていない部分の設計を書いた文書です。
 
-- [仕様（最初の段階）](spec-first.md)：GOAL-9bj3 の REQ 33 件
-- [仕様（2 段階目以降）](spec-later.md)：GOAL-m483 から GOAL-hnsk までの REQ 49 件
+- [仕様（最初の段階）](spec-first.md)
+- [仕様（2 段階目以降）](spec-later.md)
 - [設計（最初の段階）](design-first.md)
 - [設計（2 段階目以降）](design-later.md)
 
-GOAL・SPEC・REQ・DEC の正本は定義ファイル（`ledger/*.cue`）です。この文書と食い違うときは定義ファイルに合わせます。段階の順番と入口の条件は、各 GOAL の `after` と `entry` にあります。
+GOAL・SPEC・REQ・DEC の中身は定義ファイル（`ledger/*.cue`）にだけ書き、この文書には ID だけを書きます。食い違うときは定義ファイルに合わせます。段階の順番と入口の条件は、各 GOAL の `after` と `entry` にあります。作り終えた部分については、コードと定義ファイルと検査が正本です。
 
 実際に作る順番は、段階ごとの Issue の依存で決めます。[設計（最初の段階）](design-first.md)の「実装の順序」にある 11 段は、部品どうしの依存の説明です。
 
