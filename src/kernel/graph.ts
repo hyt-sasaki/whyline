@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { namedNode, quad, Store } from "oxigraph";
+import { vetDiagnostic } from "./evaluability.ts";
 
 export type Violation = { rule: string; id: string; message: string; fix: string };
 
@@ -23,11 +24,7 @@ export function ledgerFiles(dir: string, schema = join(dir, "schema.cue")): stri
 
 function vetLedger(files: string[]): string | undefined {
   const result = spawnSync("cue", ["vet", "-c", ...files], { encoding: "utf8" });
-  if (result.error) throw result.error;
-  if (result.status === 0) return;
-  const diagnostic = result.stderr.trim();
-  if (result.status === 1 && diagnostic) return diagnostic;
-  throw new Error(`cue vet: ${result.signal ?? result.status}${diagnostic ? `: ${diagnostic}` : ""}`);
+  return vetDiagnostic(result);
 }
 
 export function loadGraph(files: string[]): { store: Store } | { diagnostic: string } {
