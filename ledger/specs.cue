@@ -65,7 +65,7 @@ nodes: "REQ-fk92": {
 nodes: "REQ-e3mf": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "whyline query impact <ID> は、指定した ID から逆向きに辿り、影響を受ける REQ と受け入れテストを列挙する。たどる辺は起点の種類ごとに決め、設計（最初の段階）の表に従う。Spec から Req への辺は正向きなので、一律に逆向きとはしない"
+	statement: "whyline query impact <ID> は、指定した ID から影響を受ける REQ と、その受け入れテストを列挙する。影響を受ける REQ は起点の種類ごとに次のとおり。GOAL：その GOAL を goal に持つ REQ と、after でその GOAL の後に来る GOAL の REQ。SPEC：その SPEC の reqs に並ぶ REQ。REQ：その REQ 自身。TASK：Task の pending にある REQ と、Task の spec の reqs に並ぶ REQ。DEC：deferred_by でその DEC を指す GOAL の REQ と、depends_on でその DEC を参照するものから辿った REQ"
 	verify:    "test"
 }
 
