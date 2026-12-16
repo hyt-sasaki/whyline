@@ -1,19 +1,22 @@
+#!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { join } from "node:path";
+import { extname, join } from "node:path";
 import { nodePermissions } from "./kernel/permissions.ts";
 import type { ToolMeta } from "./kernel/permissions.ts";
-import { meta } from "./tools/check.ts";
+import { meta as check } from "./tools/check.ts";
+import { meta as init } from "./tools/init.ts";
 
-const tools = { check: meta } satisfies Record<string, ToolMeta>;
+const tools = { check, init } satisfies Record<string, ToolMeta>;
 const [name, ...args] = process.argv.slice(2);
-if (name !== tools.check.name) {
-  console.error("Usage: whyline check [--base <ref>]");
+if (name !== "check" && name !== "init") {
+  console.error("Usage: whyline init | whyline check [--base <ref>]");
   process.exitCode = 2;
 } else {
   const kit = join(import.meta.dirname, "..");
+  const tool = tools[name];
   const { status, signal, error } = spawnSync(process.execPath, [
-    ...nodePermissions(tools.check.category, [process.cwd(), kit]),
-    join(import.meta.dirname, "tools", "check.ts"),
+    ...nodePermissions(tool.category, [process.cwd(), kit]),
+    join(import.meta.dirname, "tools", tool.name + extname(import.meta.filename)),
     ...args,
   ], { stdio: "inherit" });
   if (error || signal) console.error(`cannot evaluate: ${error?.message ?? signal}`);

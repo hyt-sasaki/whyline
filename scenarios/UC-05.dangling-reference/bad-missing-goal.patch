@@ -1,0 +1,7 @@
+diff --git a/ledger/uc05.cue b/ledger/uc05.cue
+--- a/ledger/uc05.cue
++++ b/ledger/uc05.cue
+@@ -4,2 +4,2 @@
+ nodes: "SPEC-0001": {kind: "Spec", title: "s", reqs: ["REQ-0001"]}
+-nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}
++nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0002", statement: "s", verify: "test"}
