@@ -89,3 +89,12 @@ nodes: "DEC-q4wm": {
 	why:           "仕様の追加。いまの実装もこの場合は評価できないを返すが、REQ にもテストにもなかったので、cue の失敗をすべて違反にする変更をどのテストも捕まえなかった（Grok Bot の公理的設計の PoC）。内部エラーを違反と取り違えると、定義ファイルが正しいのに直せと言われるので、REQ-zdez に書いてテストで守る。"
 	depends_on: ["REQ-zdez"]
 }
+
+nodes: "DEC-g2zn": {
+	kind:          "Decision"
+	title:         "仕様の語を、レビューの区分・実装待ち・モジュール・決める REQ に言い換える"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "意味を保つ書き換えで、振る舞いは変えない。Issue と PR のタイトルを直すうちに、仕様の語が伝わりにくいことがわかった。「経路」はグラフの経路と、「保留」は判断の先送りと紛らわしい。「区画」「持ち主」「契約の差分」は、名前から何を指すか読み取れない。そこで、レビューの区分、実装待ち、モジュール、決める REQ、要求とテストの差分に言い換える。英語の識別子（route、pending、contract）は変えない。"
+	depends_on: ["GOAL-1vh3", "GOAL-9bj3", "GOAL-m483", "SPEC-qv2f", "REQ-2cmn", "REQ-47v0", "REQ-4p1a", "REQ-5y0y", "REQ-629a", "REQ-7ydd", "REQ-8nye", "REQ-abcq", "REQ-bnem", "REQ-dj2y", "REQ-fad6", "REQ-kg17", "REQ-p048", "REQ-pjre"]
+}
