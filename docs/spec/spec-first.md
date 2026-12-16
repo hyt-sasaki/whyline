@@ -12,7 +12,7 @@
 | 規則と設定 | 検査の規則 7 本、クエリ 3 本、lint・依存・型の設定 | npm（製品側は読み込むだけ） |
 | スキル | 立ち上げ、上流の整理、変更の進め方、漏れの記録の 4 つ | APM |
 | フックと指示 | PreToolUse の `whyline guard`、セッション開始時の計画表示、permissions の deny、エージェント向けの指示 | APM |
-| 雛形 | 定義ファイルの骨組み、paths.cue、mise.toml、CI、Issue テンプレート、`src/<区画>/{domain,app,adapters}` | `whyline init` が置く |
+| 雛形 | 定義ファイルの骨組み、paths.cue、mise.toml、CI、Issue テンプレート、`src/<モジュール>/{domain,app,adapters}` | `whyline init` が置く |
 
 GOAL-m483 以降で作るものも、仕様と設計は書き終えています。状態遷移と拡張点の宣言・抽出は GOAL-m483、劣化の計測と定期レビューは GOAL-1vh3、用語集・教訓・前提は GOAL-ajzv、既存コードへの導入は GOAL-wcvg、PBT や TLA+ などは GOAL-hnsk です。
 
@@ -100,7 +100,7 @@ GOAL-m483 以降で作るものも、仕様と設計は書き終えています�
 | REQ-4h3p | `whyline init area <名前>` が `src/<名前>/{domain,app,adapters}` と公開の入口を置く | テスト |
 | REQ-a7jj | 依存が adapters → app → domain の向きに逆らう、または domain が I/O のモジュールを import すると落ちる | テスト |
 | REQ-cq0q | app と adapters の関数の複雑さが上限（2）を超えると落ちる | テスト |
-| REQ-dj2y | 別の区画の内部（公開の入口以外）を import すると落ちる | テスト |
+| REQ-dj2y | 別のモジュールの内部（公開の入口以外）を import すると落ちる | テスト |
 | REQ-1e1p | 判別共用体の分岐漏れが落ちる | テスト |
 
 ### SPEC-ew8p 続きの計画
@@ -149,7 +149,7 @@ GOAL-m483 以降で作るものも、仕様と設計は書き終えています�
 | --- | --- |
 | 依存は adapters → app → domain の一方向。domain は I/O を import しない | dependency-cruiser |
 | app と adapters に業務の分岐を書かない（複雑さの上限 2） | ESLint |
-| 区画の外からは公開の入口（`src/<区画>/index.ts`）だけを使う | dependency-cruiser |
+| モジュールの外からは公開の入口（`src/<モジュール>/index.ts`）だけを使う | dependency-cruiser |
 | 判別共用体の分岐を漏らさない | typescript-eslint と tsc |
 
 状態遷移そのもの（`defineWorkflow`、拡張点、構造の抽出、到達可能性）は GOAL-m483 です。最初の段階では、後から足せるように継ぎ目を 2 つ固定します。

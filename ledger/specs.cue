@@ -228,7 +228,7 @@ nodes: "REQ-cq0q": {
 nodes: "REQ-dj2y": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "別の区画の内部（公開の入口以外）を import すると落ちる"
+	statement: "別のモジュールの内部（公開の入口以外）を import すると落ちる"
 	verify:    "test"
 }
 
@@ -331,14 +331,14 @@ nodes: "REQ-3qw6": {
 nodes: "REQ-5y0y": {
 	kind:      "Req"
 	goal:      "GOAL-m483"
-	statement: "whyline init workflow <区画> が、宣言・遷移のテスト・ポートの雛形を置き、そのまま検査が通る"
+	statement: "whyline init workflow <モジュール> が、宣言・遷移のテスト・ポートの雛形を置き、そのまま検査が通る"
 	verify:    "test"
 }
 
 nodes: "REQ-629a": {
 	kind:      "Req"
 	goal:      "GOAL-m483"
-	statement: "whyline query structure <区画> が、状態・遷移・拡張点・結び付く REQ と DEC を文章で返す"
+	statement: "whyline query structure <モジュール> が、状態・遷移・拡張点・結び付く REQ と DEC を文章で返す"
 	verify:    "test"
 }
 
@@ -365,14 +365,14 @@ nodes: "REQ-43k0": {
 nodes: "REQ-47v0": {
 	kind:      "Req"
 	goal:      "GOAL-m483"
-	statement: "ある区画の状態名や種類名を、別の区画が文字列で直書きすると落ちる。検査の対象は比較と case の値に現れる文字列に限り、代入やログは対象にしない。比較相手の型や判別キーまで見るかは GOAL-m483 で試す。見つけるのは ESLint の既存の規則（no-restricted-syntax）で、その設定を抽出結果から組み立てる。自前の文字列照合は持たない"
+	statement: "あるモジュールの状態名や種類名を、別のモジュールが文字列で直書きすると落ちる。検査の対象は比較と case の値に現れる文字列に限り、代入やログは対象にしない。比較相手の型や判別キーまで見るかは GOAL-m483 で試す。見つけるのは ESLint の既存の規則（no-restricted-syntax）で、その設定を抽出結果から組み立てる。自前の文字列照合は持たない"
 	verify:    "test"
 }
 
 nodes: "REQ-4p1a": {
 	kind:      "Req"
 	goal:      "GOAL-m483"
-	statement: "3 層と構造の規則は domain を持つ区画だけに当てる。domain を持たない区画には、理由の DEC がなければ違反になる"
+	statement: "3 層と構造の規則は domain を持つモジュールだけに当てる。domain を持たないモジュールには、理由の DEC がなければ違反になる"
 	verify:    "rule"
 }
 
@@ -412,7 +412,7 @@ nodes: "SPEC-7gft": {
 nodes: "REQ-7ydd": {
 	kind:      "Req"
 	goal:      "GOAL-1vh3"
-	statement: "whyline review は、タグ review/last からの劣化（結合、複雑さ、例外の数）を区画ごとに数え、劣化 × 変更回数の順に上位 3 件を返す"
+	statement: "whyline review は、タグ review/last からの劣化（結合、複雑さ、例外の数）をモジュールごとに数え、劣化 × 変更回数の順に上位 3 件を返す"
 	verify:    "test"
 }
 
@@ -460,7 +460,7 @@ nodes: "SPEC-7nfm": {
 nodes: "REQ-abcq": {
 	kind:      "Req"
 	goal:      "GOAL-1vh3"
-	statement: "区画の公開の入口と外部 API の、互換性を壊す変更は、対応する DEC がなければ落ちる"
+	statement: "モジュールの公開の入口と外部 API の、互換性を壊す変更は、対応する DEC がなければ落ちる"
 	verify:    "test"
 }
 
@@ -481,7 +481,7 @@ nodes: "REQ-bjh4": {
 nodes: "REQ-bnem": {
 	kind:      "Req"
 	goal:      "GOAL-1vh3"
-	statement: "区画をまたいで一緒に変わるファイルの組を数え、レビューの入力に加える"
+	statement: "モジュールをまたいで一緒に変わるファイルの組を数え、レビューの入力に加える"
 	verify:    "test"
 }
 
@@ -597,7 +597,7 @@ nodes: "REQ-kdzf": {
 nodes: "REQ-kg17": {
 	kind:      "Req"
 	goal:      "GOAL-wcvg"
-	statement: "3 層の規則を、区画ごとに有効にできる。有効にした区画は戻せない（戻すには DEC が要る）"
+	statement: "3 層の規則を、モジュールごとに有効にできる。有効にしたモジュールは戻せない（戻すには DEC が要る）"
 	verify:    "test"
 }
 
@@ -631,7 +631,7 @@ nodes: "REQ-nq55": {
 nodes: "REQ-p048": {
 	kind:      "Req"
 	goal:      "GOAL-hnsk"
-	statement: "指定した区画のミューテーションテストの結果を、定期レビューに証拠として出す。止めない"
+	statement: "指定したモジュールのミューテーションテストの結果を、定期レビューに証拠として出す。止めない"
 	verify:    "test"
 }
 
