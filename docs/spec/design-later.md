@@ -92,7 +92,7 @@ export const paymentMethod = defineExtensionPoint({
 - **照合は check の最後に 1 回です。** 違反の（rule, target）が例外と一致し、対象の今のハッシュも一致すれば、その違反の verdict を `excepted` にして表示だけします。終了コードには数えません（REQ-4tqd）。
 - **対象が変わると失効します。** ハッシュが違えば例外は効かず、違反は止まります。メッセージに「例外 DEC-xxxx は対象の変更で失効」と出します（REQ-5vp6）。
 - **lint と依存の違反も同じ形にそろえます。** ESLint と dependency-cruiser の JSON 出力を、最初の段階の違反 1 行の形（rule・verdict・id・message・fix）に変換する薄い変換を check に足します。rule は対応する REQ の ID です。
-- **弱める抜け道は 2 か所で塞ぎます。** ESLint は `noInlineConfig` と `reportUnusedDisableDirectives` を有効にし、無効化コメントを効かなくします。`whyline guard` は、実装のブランチでの lint・依存・tsconfig の設定の編集を拒否します（REQ-5vw6）。これらの設定は最初の段階ですでに「全部読む」経路のパスです。
+- **弱める抜け道は 2 か所で塞ぎます。** ESLint は `noInlineConfig` と `reportUnusedDisableDirectives` を有効にし、無効化コメントを効かなくします。`whyline guard` は、実装のブランチでの lint・依存・tsconfig の設定の編集を拒否します（REQ-5vw6）。これらの設定は最初の段階ですでに「全部読む」の区分のパスです。
 
 ### 足すツールとスキル
 
@@ -168,7 +168,7 @@ Issue を開くのとタグを進めるのは外への作用なので、ツー�
 | REQ-drdf 却下した名前 | prh（文書）と ESLint の id-denylist（識別子） | どちらの設定も、定義ファイルの書き出しから実行時に組み立てる。設定ファイルはリポジトリに置かない |
 | REQ-dzt8 文書の中の ID とパス | check の中の正規表現 | Markdown から ID の書式に合う文字列と、バッククォートの中のパスを拾い、グラフとファイルの実在を確かめる |
 | REQ-ezm9 案内と検査の対 | SPARQL の規則 1 本 | `must: true` の Rule に、同じ REQ の ID を名前に持つ案内ファイル（`apm/instructions/rules/REQ-xxxx.md`）があること。逆も確かめる |
-| REQ-fad6 回す頻度 | check の `--stage` 引数 | 規則の `meta` の `stage`（diff・merge・periodic）で実行を絞る。モデルごとの上書きは `sensors.cue` に置き、「全部読む」経路のパスにする |
+| REQ-fad6 回す頻度 | check の `--stage` 引数 | 規則の `meta` の `stage`（diff・merge・periodic）で実行を絞る。モデルごとの上書きは `sensors.cue` に置き、「全部読む」の区分のパスにする |
 | REQ-gkbh 教訓の結び付き | 形の検査 | `enforced_by` が空なら cue vet が落とす。参照先の実在は「宙吊り参照」の規則 |
 | REQ-gvn8・gzfh 既知の失敗 | テスト用の関数と ESLint | キットの `knownFailure(issue, 期限, テスト)` で包む。期限を過ぎると、その関数が実行時に失敗する。素の skip と todo は ESLint で禁止する |
 | REQ-j8mc 崩れた前提 | SPARQL の規則 1 本 | status が refuted の Assumption に `assumes` で届く active の GOAL のうち、その前提を対象にした DEC がないものを返す |
