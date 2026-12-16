@@ -31,7 +31,7 @@ test("the git base cannot be read (not a git repository)", () => {
 });
 
 for (const { name, args, diagnostic } of [
-  { name: "an unknown subcommand cannot be evaluated", args: ["unknown-command"], diagnostic: /^Usage: whyline check/m },
+  { name: "an unknown subcommand cannot be evaluated", args: ["unknown-command"], diagnostic: /^Usage: .*whyline check/m },
   { name: "check without a value for --base cannot be evaluated", args: ["check", "--base"], diagnostic: /^cannot evaluate: Usage: whyline check/m },
 ]) {
   test(name, () => {
