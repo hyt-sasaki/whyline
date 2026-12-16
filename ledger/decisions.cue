@@ -107,3 +107,13 @@ nodes: "DEC-r8vk": {
 	why:           "意味を保つ書き換えで、振る舞いは変えない。REQ-e3mf は impact のたどり方を、GOAL-hnsk は入口の条件を docs/spec/ の表に任せていた。正本は定義ファイルなのに中身が文書にしかなく、文書を直すと仕様が変わる形だった。表の中身をそのまま REQ と GOAL に移し、文書の表は消せるようにする。起点の種類は閉じた一覧なので、ledger/AGENTS.md に沿って REQ-e3mf が全部並べる。"
 	depends_on: ["REQ-e3mf", "GOAL-hnsk"]
 }
+
+
+nodes: "DEC-j6p8": {
+	kind:          "Decision"
+	title:         "コマンドの指定を誤ったときと定義ファイルの置き場がないときは評価できないとする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "仕様の追加。知らないサブコマンドや不正な引数を渡したとき、または ledger/ がないときは、定義ファイルの違反を見つけたわけではない。現行の実装が返す「評価できない」を REQ-zdez に書き、違反と取り違えないことを受け入れテストで確かめる。実装は変えない。"
+	depends_on:    ["REQ-zdez"]
+}
