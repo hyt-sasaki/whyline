@@ -28,7 +28,3 @@ run = "apm audit --ci"
 [tasks.check]
 description = "All checks; must pass before pushing"
 depends = ["check:ledger", "check:types"]
-
-[tasks.verify]
-description = "Run whyline check on the scenes in verify/scenes.json and print each scene's result for the PR body (not part of check)"
-run = "node verify/run.ts"
