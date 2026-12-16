@@ -2,6 +2,8 @@
 
 whyline で作るものについて、なぜその形にしたかと、まだ作っていない部分の設計を書いた文書です。
 
+この文書は一時的に置いているもので、正本は定義ファイルと Issue です。各段階の設計を REQ・DEC・Issue に移し終えたら、その部分を消します。消す作業は [#77](https://github.com/hyt-sasaki/whyline/issues/77) で進めます。
+
 - [仕様（最初の段階）](spec-first.md)
 - [仕様（2 段階目以降）](spec-later.md)
 - [設計（最初の段階）](design-first.md)
