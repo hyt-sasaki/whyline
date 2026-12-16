@@ -1,4 +1,7 @@
 const permissions = {
+  init: ([project, kit]: string[]) => [
+    "--permission", `--allow-fs-read=${kit}`, `--allow-fs-read=${project}`, `--allow-fs-write=${project}`,
+  ],
   check: (roots: string[]) => [
     "--permission", ...roots.map((root) => `--allow-fs-read=${root}`), "--allow-child-process",
   ],

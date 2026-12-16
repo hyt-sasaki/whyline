@@ -1,0 +1,9 @@
+[tools]
+node = "24"
+cue = "0.18"
+
+[settings]
+lockfile = true
+
+[tasks.check]
+run = "./node_modules/.bin/whyline check"
