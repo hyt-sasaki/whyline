@@ -12,33 +12,16 @@
 
 ```
 whyline/
-  ledger/                 L0 定義ファイル（package ledger）
-    schema.cue            型と JSON-LD の書き出し（製品にも配る）
-    goals.cue  specs.cue  reqs.cue  decisions.cue  tasks.cue
-  paths.cue               L0 パスの分類
-  rules/                  L0 検査の規則（1 規則 1 ファイル、製品にも配る）
-    REQ-2q76.orphan-task.rq
-  queries/                L0 クエリ（impact.rq、pending.rq、roadmap.rq）
-  config/                 L0 製品に配る設定（eslint、dependency-cruiser、tsconfig、mise、CI）
-  templates/              init が置く雛形（人が書き足す場所と、config を読み込む薄いファイル）
-  fixtures/               規則ごとの合格と違反、3 層の検査用の小さなプロジェクト
-    REQ-2q76/pass.cue  fail.cue
-    project/
-  acceptance/             受け入れテスト
-    REQ-gcs4.shape.test.ts
-  src/
-    main.ts               入口。動詞からツールを選び、カテゴリーから権限を付ける
-    kernel/               L1 共通部（グラフを作る、3 値で出力する）
-    tools/
-      check.ts  guard.ts  L1
-      route.ts  query.ts  init.ts  L2
-  apm/                    APM パッケージ
-    skills/               whyline-start、whyline-upstream、whyline-change、whyline-inconsistency
-    hooks/                PreToolUse の `whyline guard`、セッション開始時の roadmap
-    instructions/         エージェント向けの指示
-  mise.toml  package.json  eslint.config.js  .dependency-cruiser.cjs
-  .github/workflows/check.yml
-  .github/ISSUE_TEMPLATE/inconsistency.yml
+  ledger/        L0 定義ファイル（package ledger）。型は schema.cue、Task は tasks/ に 1 件 1 ファイル
+  paths.cue      L0 パスの分類
+  rules/         L0 検査の規則（1 規則 1 ファイル、製品にも配る）
+  queries/       L0 クエリ
+  config/        L0 製品に配る設定（eslint、dependency-cruiser、tsconfig、mise、CI）
+  templates/     init が置く雛形（人が書き足す場所と、config を読み込む薄いファイル）
+  fixtures/      規則ごとの合格と違反、3 層の検査用の小さなプロジェクト
+  acceptance/    受け入れテスト
+  src/           入口の main.ts、L1 共通部の kernel/、ツールの tools/
+  apm/           APM パッケージ（スキル、フック、エージェント向けの指示）
 ```
 
 規則と受け入れテストは、ファイル名の先頭に REQ の ID を持ちます。抽出はファイル名だけを読み、ファイルの中身は解析しません。
@@ -65,68 +48,9 @@ whyline/
 
 ## 定義ファイルのスキーマとグラフの語彙
 
-型は閉じた定義で、余計な項目は `cue vet` が弾きます。JSON-LD は同じファイルから書き出し、変換コードは持ちません。下の形は実測で動作を確かめています。
+型は閉じた定義で、余計な項目は `cue vet` が弾きます。JSON-LD は同じファイルから書き出し、変換コードは持ちません。型と書き出しの正本は `ledger/schema.cue` です。GOAL の `after` は先行する GOAL、`entry` は入口の条件、`deferred_by` は見送りの決定（DEC）です。参照先の種類は型で縛ります（`#GoalID` など）。`depends_on` だけは、決定がどの種類にも依存できるよう `#ID` のままです。
 
-```cue
-package ledger
-
-import "strings"
-
-#ID:     =~"^(GOAL|SPEC|REQ|TASK|DEC)-[0-9a-hjkmnp-tv-z]{4}$"
-#GoalID: #ID & =~"^GOAL-"
-#SpecID: #ID & =~"^SPEC-"
-#ReqID:  #ID & =~"^REQ-"
-#DecID:  #ID & =~"^DEC-"
-
-#Goal: {
-	kind:         "Goal"
-	id:           #GoalID
-	title:        string
-	status:       "planned" | "active" | "done" | "dropped"
-	metric:       string
-	budget:       string
-	due?:         string
-	after:        [...#GoalID] | *[]   // 先行する GOAL
-	entry?:       string               // 入口の条件
-	deferred_by?: #DecID               // 見送りの決定（DEC）
-	if status == "planned" {after: [_, ...], entry: string}
-}
-#Spec: {kind: "Spec", id: #SpecID, title: string, reqs: [...#ReqID]}
-#Req: {kind: "Req", id: #ReqID, goal: #GoalID, statement: string, verify: "test" | "rule" | "manual"}
-#Task: {kind: "Task", id: #ID & =~"^TASK-", spec: #SpecID, issue?: int, pending: [...#ReqID] | *[]}
-#Decision: {
-	kind:          "Decision"
-	id:            #DecID
-	title:         string
-	status:        "agreed" | "provisional" | "superseded"
-	reversibility: "easy" | "costly" | "irreversible"
-	why:           string & strings.MaxRunes(300)
-	revisit_if?:   string
-	depends_on:    [...#ID] | *[]
-}
-#Node: #Goal | #Spec | #Req | #Task | #Decision
-
-nodes: [string]~(ID,_): #Node & {id: ID}
-
-jsonld: {
-	"@context": {
-		"@vocab": "urn:harness:"
-		kind:     "@type"
-		goal: {"@type": "@vocab"}, spec: {"@type": "@vocab"}, reqs: {"@type": "@vocab"}
-		pending: {"@type": "@vocab"}, depends_on: {"@type": "@vocab"}
-		after: {"@type": "@vocab"}, deferred_by: {"@type": "@vocab"}
-	}
-	"@graph": [for k, n in nodes {{for f, v in n {(f): v}}, "@id": "urn:harness:\(k)"}]
-}
-```
-
-**2026-12-06 の修正（外部レビューの指摘を確認して反映）。** 次の 3 点を直しました。修正後の形は 2026-12-06 に実測し、CUE 0.18.0 でそのまま通ること、\`after\` と \`deferred\_by\` が IRI になること、種類違いの参照を \`cue vet\` が拒否することを確かめました。
-
-- `@context` に `after` と `deferred_by` がなく、この 2 つが IRI ではなくただの文字列として出力される状態でした。そのままでは `handoff`（REQ-d6aq）と `dangling`（REQ-nwaz）がこの 2 つの辺を辿れません。グラフの辺にも `after` と `deferred_by` が加わります。
-- 参照先の種類を型で縛りました（`#GoalID` など）。以前は `deferred_by: "REQ-1234"` のような種類違いの参照が `cue vet` を通っていました。`depends_on` だけは、決定がどの種類にも依存できるよう `#ID` のままです。
-- `#Task` から `title` を外し、`issue`（Issue の番号）にしました。「Task には Issue の番号だけを書く」というバックログの方針に合わせています。
-
-あわせて、Task は 1 件 1 ファイル（`ledger/tasks/TASK-xxxx.cue`）に置く形に改めます。`ledger/tasks.cue` の 1 ファイルにまとめると、実装待ちの追加と解除のたびに全 PR が同じファイルで衝突するためです。CUE は同じパッケージのファイルを自動で合成します。ただし実測したところ、\`cue vet ./ledger\` は下のディレクトリを読まないため、検査の入口では ledger/ と ledger/tasks/ のファイルを並べて cue に渡しています（2026-12-06 実測で訂正）。
+Task は 1 件 1 ファイルで `ledger/tasks/` に置きます。1 ファイルにまとめると、実装待ちの追加と解除のたびに全 PR が同じファイルで衝突するためです。`cue vet ./ledger` は下のディレクトリを読まないので、検査の入口では `ledger/` と `ledger/tasks/` のファイルを並べて cue に渡します。
 
 ツールのカテゴリーは全部で 7 つです（guard、check、derive、generate、query、effect、glue）。最初の段階のツール 5 つが使うのはこのうち 5 つで、effect と glue に当たるツールは最初の段階にはありません。
 
@@ -134,7 +58,7 @@ jsonld: {
 
 | ノード | 出どころ | 辺 |
 | --- | --- | --- |
-| Goal・Spec・Req・Task・Decision | `cue export ./ledger -e jsonld` | Spec `reqs` Req、Req `goal` Goal、Task `spec` Spec、Task `pending` Req、Decision `depends_on` Decision |
+| Goal・Spec・Req・Task・Decision | 定義ファイルの `cue export -e jsonld` | Spec `reqs` Req、Req `goal` Goal、Goal `after` Goal、Goal `deferred_by` Decision、Task `spec` Spec、Task `pending` Req、Decision `depends_on` 任意のノード |
 | Test | `acceptance/` のファイル名 | Test `verifies` Req |
 | Rule | `rules/` のファイル名 | Rule `verifies` Req |
 | Change | `git diff --name-only <基準>` と paths.cue | Change `touches` パス。パスごとに側（検査・実装）と行数を持つ |
@@ -144,36 +68,13 @@ jsonld: {
 
 ## 検査の段取りと規則
 
-`whyline check` は 5 段で動きます。グラフは毎回メモリ上に作り直し、ファイルにもキャッシュにも残しません。
+`whyline check` は、形を見る（`cue vet`）、グラフを作る、規則を流す、実装待ちを分ける、出力するの順に動きます。グラフは毎回メモリ上に作り直し、ファイルにもキャッシュにも残しません。段取りの正本は `src/tools/check.ts` と `src/kernel/` です。出力の形は REQ-fk92、評価できないときの条件は REQ-zdez にあります。開いている Task の `pending` に載っている REQ の違反は、`pending` の印を付けて終了コードに数えません（REQ-8nye）。
 
-1. **形を見る。** `cue vet ./ledger` を実行します。失敗したら cue のメッセージをそのまま違反として出します。cue を実行できなければ「評価できない」です。
-2. **グラフを作る。** `cue export -e jsonld` の出力と、ファイル名・差分から作ったノードを、oxigraph のストアに読み込みます。
-3. **規則を流す。** `rules/*.rq` を名前順に実行します。各規則は `?id`・`?message`・`?fix` の行を返し、0 行なら「見つからず」です。
-4. **実装待ちを分ける。** 開いている Task の `pending` に載っている REQ の規則は、違反に `pending` の印を付けて終了コードに数えません。
-5. **出力する。** 違反 1 件を JSON 1 行で標準出力に出し、最後に要約 1 行（規則数、違反数、所要ミリ秒）を出します。
-
-規則は SPARQL の 1 ファイルで、直し方も問い合わせの中に書きます。事前の導き（直し方）と事後の検査が同じファイルに並びます。
-
-```sparql
-# rules/REQ-2q76.orphan-task.rq
-PREFIX : <urn:harness:>
-SELECT ?id ?message ?fix WHERE {
-  ?t a :Task ; :id ?id .
-  FILTER NOT EXISTS { ?t :spec/:reqs/:goal ?g . ?g a :Goal }
-  BIND("Task が Goal に届かない" AS ?message)
-  BIND("REQ を持つ Spec を spec に指定するか、Task を消す" AS ?fix)
-}
-```
-
-2026-12-06 の修正：経路を `(:spec|:reqs|:goal)+` から `:spec/:reqs/:goal` に改めました。以前の形は辺の順序を問わないため、Spec を経ない経路でも通ってしまいます。「Spec と REQ を経て Goal に届く」という REQ-2q76 の文言どおりにしました。
-
-```json
-{"rule":"REQ-2q76.orphan-task","verdict":"violation","id":"TASK-e5f6","message":"Task が Goal に届かない","fix":"REQ を持つ Spec を spec に指定するか、Task を消す"}
-```
+規則は SPARQL の 1 ファイルで、`?id`・`?message`・`?fix` の行を返し、0 行なら「見つからず」です。直し方も問い合わせの中に書くので、事前の導き（直し方）と事後の検査が同じファイルに並びます。書き方は `rules/` の各ファイルを見てください。
 
 | 規則 | REQ | 違反になるもの | 問い合わせの要点 |
 | --- | --- | --- | --- |
-| orphan-task | REQ-2q76 | Goal に届かない Task | `(:spec\|:reqs\|:goal)+` の先に Goal がない |
+| orphan-task | REQ-2q76 | Goal に届かない Task | `:spec/:reqs/:goal` の先に Goal がない |
 | cycle | REQ-mmw4 | 循環する決定 | `?d :depends_on+ ?d` |
 | unsettled-dep | REQ-zs6k | agreed 以外に依存する agreed の決定 | `:depends_on+` の先の `:status` |
 | dangling | REQ-nwaz | 存在しない ID への参照 | IRI を指す辺の先に型がない |
@@ -181,21 +82,11 @@ SELECT ?id ?message ?fix WHERE {
 | mixed-change | REQ-2cmn | 検査側と実装側の両方に触れる差分 | Change の `touches` に両方の側がある |
 | handoff | REQ-d6aq | active の GOAL がないのに、見送りの決定もなく残っている着手可能な planned の GOAL | `:after` の先がすべて done で `:deferred_by` がない |
 
-クエリは 3 本です。`impact` は起点の種類ごとに決めた辺（下の表）を辿って REQ と Test を返し、`pending` は実装待ちの REQ を返します。`mise run check` は `pending` の結果を使い、実装待ちの REQ の受け入れテストも型検査と実行を行って、失敗していることを確認します（REQ-8nye）。`roadmap` は、出口に届いた active の GOAL、着手できる planned の GOAL、見直し条件を持つ決定を返します。
+クエリは 3 本です。`impact` は起点の種類ごとに決めたたどり方（REQ-e3mf）で REQ と Test を返し、`pending` は実装待ちの REQ を返します。`mise run check` は `pending` の結果を使い、実装待ちの REQ の受け入れテストも型検査と実行を行って、失敗していることを確認します（REQ-8nye）。`roadmap` は、出口に届いた active の GOAL、着手できる planned の GOAL、見直し条件を持つ決定を返します。
 
-GOAL の出口条件と DEC の見直し条件は、自然文のほかに、通るべき REQ の一覧と日付を持つ欄に書きます。`roadmap` はこの欄を使って、出口に届いた GOAL と見直しの時期に来た決定を判定します（2026-12-12）。期限を過ぎたものは知らせるだけで、検査は落としません（2026-12-13）。
+GOAL の出口条件と DEC の見直し条件は、自然文のほかに、通るべき REQ の一覧と日付を持つ欄に書きます。`roadmap` はこの欄を使って、出口に届いた GOAL と見直しの時期に来た決定を判定します。期限を過ぎたものは知らせるだけで、検査は落としません。
 
-同梱の規則は製品でも実行しますが、その合格は製品の REQ の検証として数えません。製品の REQ を検証するのは、製品の rules/ と受け入れテストだけです（2026-12-12）。
-
-`impact` が辿る辺は、起点の種類ごとに次のとおりです（2026-12-12）。見つけた REQ ごとに、その受け入れテストも返します。
-
-| 起点 | 影響を受ける REQ |
-| --- | --- |
-| GOAL | その GOAL を goal に持つ REQ。after でその GOAL の後に来る GOAL の REQ も含める |
-| SPEC | その SPEC の reqs に並ぶ REQ |
-| REQ | その REQ 自身 |
-| TASK | Task の pending にある REQ と、Task の spec の reqs に並ぶ REQ |
-| DEC | deferred\_by でその DEC を指す GOAL の REQ と、depends\_on でその DEC を参照するものから辿った REQ |
+同梱の規則は製品でも実行しますが、その合格は製品の REQ の検証として数えません。製品の REQ を検証するのは、製品の rules/ と受け入れテストだけです。
 
 - **テストはフィクスチャだけです。** `fixtures/<REQ>/pass.cue` と `fail.cue` を置き、node:test の 1 本が全規則を流して、pass は 0 行、fail は 1 行以上を確かめます。規則を足してもテストのコードは増えません。
 - **新しい規則には実例が要ります。** 規則の PR は「全部読む」の区分なので、不整合の実例（inconsistency の Issue 番号）が本文にあるかを人間が確かめます。最初の 7 本は実例がまだないので、採用の決定（DEC）を根拠にします。
@@ -216,7 +107,7 @@ hard: []
 // 要求とテストの差分だけ読む
 contract: ["ledger/**", "acceptance/**", "queries/**"]
 // どちらの PR からも触れる
-free: ["ledger/tasks.cue"]
+free: ["ledger/tasks/**"]
 auto_max_lines: 400
 ```
 
@@ -224,15 +115,15 @@ auto_max_lines: 400
 - **パターンの照合は Node.js 標準の `path.matchesGlob` を使います。** 自前の照合は書きません。
 - **`whyline guard` は 2 段です。** 決まった破壊的コマンド（`git push --force`、`git reset --hard`、`git clean`、作業フォルダー外の `rm -rf`）は Claude Code の permissions の deny に書きます。`whyline guard` が見るのは deny で書けない 1 点だけで、Edit と Write の対象が、いまのブランチがすでに触っている側と逆の側なら拒否します。
 - **`whyline guard` が守るのは Claude Code の中だけです。** ほかの手段での編集は、CI の mixed-change 規則が止めます。
-- **`whyline guard` の速さ。** 上限は 100 ms です。試作では mise と Node.js の起動を含めて中央値 123 ms でした（2026-12-06）。`whyline guard` だけは mise を通さず、フックから Node.js を権限フラグ付きで直接起動します。上限を見直すかは、直接起動で測り直してから決めます（2026-12-12）。
-- **`whyline guard` は事故を止める役です。** Bash の入力を正規表現で調べるので、抜け道をすべては塞げません。試作では git -C を付けた強制 push と、+ を付けた push が最初は抜けました。強制 push を止める最後の守りは GitHub のルールセットに置きます（2026-12-12）。
-- **分類にないパスは「全部読む」にします。** 実装の側も paths.cue に `implementation` として書き、どれにも当たらないパス（ルートの CLAUDE.md など）は重いほうの区分に回します（2026-12-13）。
-- **paths.cue のパターンそのものも検査します。** 何にも当たらないパターンや書き方の誤りは `whyline check` が違反にし、照合の前にパスの書き方をそろえます（2026-12-13）。
-- **検査が呼ぶファイルも検査側です。** フックの設定、mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルを、`whyline check` がたどって検査側に加えます。ワークフローの run: 行から呼ばれるファイルは保留です（2026-12-13）。
-- **大きさは行数とバイト数の両方で見ます。** 削除と移動は軽く数え、free のパスは数えません。モジュールごとに 1 日の合計を知らせる仕組みは保留です（2026-12-13）。
-- **`whyline guard` が比べる元は PR の基点です。** 基点は作業の始めに 1 回だけ取得し、呼ばれるたびには取りに行きません。パスはリンクをたどった実体で判定し、対象から外すパスの一覧を持ちます（2026-12-13）。
-- **生成されたファイルは、生成元と同じ分類として扱います**（2026-12-13）。
-- **実装の PR が Task に対してできるのは、削除と pending を減らす変更だけです。** それ以外の変更は mixed-change の規則が止めます（2026-12-13）。
+- **`whyline guard` の速さ。** 上限は 100 ms です。試作では mise と Node.js の起動を含めて中央値 123 ms でした（2026-12-06）。`whyline guard` だけは mise を通さず、フックから Node.js を権限フラグ付きで直接起動します。上限を見直すかは、直接起動で測り直してから決めます。
+- **`whyline guard` は事故を止める役です。** Bash の入力を正規表現で調べるので、抜け道をすべては塞げません。試作では git -C を付けた強制 push と、+ を付けた push が最初は抜けました。強制 push を止める最後の守りは GitHub のルールセットに置きます。
+- **分類にないパスは「全部読む」にします。** 実装の側も paths.cue に `implementation` として書き、どれにも当たらないパス（ルートの CLAUDE.md など）は重いほうの区分に回します。
+- **paths.cue のパターンそのものも検査します。** 何にも当たらないパターンや書き方の誤りは `whyline check` が違反にし、照合の前にパスの書き方をそろえます。
+- **検査が呼ぶファイルも検査側です。** フックの設定、mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルを、`whyline check` がたどって検査側に加えます。ワークフローの run: 行から呼ばれるファイルは保留です。
+- **大きさは行数とバイト数の両方で見ます。** 削除と移動は軽く数え、free のパスは数えません。モジュールごとに 1 日の合計を知らせる仕組みは保留です。
+- **`whyline guard` が比べる元は PR の基点です。** 基点は作業の始めに 1 回だけ取得し、呼ばれるたびには取りに行きません。パスはリンクをたどった実体で判定し、対象から外すパスの一覧を持ちます。
+- **生成されたファイルは、生成元と同じ分類として扱います。**
+- **実装の PR が Task に対してできるのは、削除と pending を減らす変更だけです。** それ以外の変更は mixed-change の規則が止めます。
 
 ## 雛形と init
 
@@ -240,7 +131,7 @@ auto_max_lines: 400
 
 | 置くもの | 中身 |
 | --- | --- |
-| `ledger/{goals,specs,reqs,decisions,tasks}.cue` | package 宣言だけの骨組み。型はキットの `schema.cue` を使う |
+| `ledger/` | package 宣言だけの骨組み。型はキットの `schema.cue` を使う |
 | `paths.cue` | 既定の分類（検査側・契約・自由） |
 | `mise.toml` | キットのレシピを `import` する 1 行と、製品固有のレシピを書く場所 |
 | `eslint.config.js`・`.dependency-cruiser.cjs`・`tsconfig.json` | キットの `config/` を読み込む 1〜3 行 |
@@ -252,7 +143,7 @@ auto_max_lines: 400
 - **すでにあるファイルには触りません。** 再実行は足りないものを足すだけで、上書きのオプションは持ちません（REQ-pap6）。
 - **雛形の版は持ちません。** 製品の package.json にあるキットの版が、そのまま規則と設定の版です。
 - **テストは一時フォルダーで行います。** 空のフォルダーに init を実行し、そのまま `mise run check` が通ることを確かめます（REQ-mvyg）。
-- **公開リポジトリで使うときの安全策を、手引きとして 1 枚置きます**（2026-12-13）。外部のフォークから来た PR は自動マージにしない。check.yml は pull\_request で動かし、pull\_request\_target や要らない書き込みの権限を使わない。外部の人が書いた Issue やコメントを、エージェントへの指示として扱わない。定義ファイルや DEC に秘密や社内の情報を書かない。この 4 点を載せます。
+- **公開リポジトリで使うときの安全策を、手引きとして 1 枚置きます**。外部のフォークから来た PR は自動マージにしない。check.yml は pull\_request で動かし、pull\_request\_target や要らない書き込みの権限を使わない。外部の人が書いた Issue やコメントを、エージェントへの指示として扱わない。定義ファイルや DEC に秘密や社内の情報を書かない。この 4 点を載せます。
 
 ## スキルとフック
 
@@ -287,7 +178,7 @@ auto_max_lines: 400
 
 - **3 層の規則は、domain フォルダーを持つモジュールにだけ当たります。** 3 層にしないモジュール（フレームワークの流儀のままの CRUD、外部連携だけのモジュール）は、モジュールの公開の入口と循環の規則だけを受けます。
 - **設定のテストもフィクスチャです。** `fixtures/project/` に合格するモジュール 1 つと、規則ごとの違反ファイルを置き、設定を流して期待どおりに赤くなるかを 1 本のテストで確かめます。
-- **検査を止めるコメントは使えません。** eslint-disable のように検査を止めるコメントは lint の規則で違反にします。依存の向きの例外は、DEC を書いたときだけ設定に足せます（2026-12-13）。
+- **検査を止めるコメントは使えません。** eslint-disable のように検査を止めるコメントは lint の規則で違反にします。依存の向きの例外は、DEC を書いたときだけ設定に足せます。
 
 ## 配布と CI
 
@@ -308,15 +199,15 @@ CI は GitHub Actions のワークフロー 1 本です。
 2. `whyline route` の結果をラベルとして PR に付けます（`gh` を呼ぶ接着）。
 3. レビューの区分が「読まずにマージ」のときだけ、自動マージを有効にします。ほかの 2 つの区分は人間がマージします。
 4. 検査が赤いまま人間がマージするときは、gate-override ラベルと理由のコメントを付けます。これが「止めすぎ」の件数になります。
-5. paths.cue が変わった PR では、分類が変わったファイルの一覧をジョブ要約に出します（2026-12-13）。
-6. レビューの区分はコミットごとの必須のステータスとして出します。自動マージは、いまの先頭のコミットでレビューの区分が「読まずにマージ」と出て、検査がすべて通ったときだけ行います（2026-12-13）。
+5. paths.cue が変わった PR では、分類が変わったファイルの一覧をジョブ要約に出します。
+6. レビューの区分はコミットごとの必須のステータスとして出します。自動マージは、いまの先頭のコミットでレビューの区分が「読まずにマージ」と出て、検査がすべて通ったときだけ行います。
 
 ## 実装の順序
 
 ここの 11 段は部品どうしの依存の説明です。実際に作る順番は、各段階の Issue の依存で決めます。最初の段階は 11 の段に分け、段 3 からは「検査の PR、次に実装の PR」の順で入れます。ゲートができるまでの段 1〜2 は、すべて人間が読みます。
 
 1. **土台。** リポジトリを作り、Node.js・cue・oxigraph の版を固定し、mise.toml と CI の骨組みを置きます。Node.js の現行 LTS で、型を外した実行・権限フラグ・oxigraph の組み合わせを確かめます。
-2. **定義ファイル。** `schema.cue` と、6 つの段階の GOAL・SPEC・REQ 82 件・DEC を定義ファイルに入れます。2 段階目以降の GOAL は planned です。ここから定義ファイルが正本です。
+2. **定義ファイル。** `schema.cue` と、6 つの段階の GOAL・SPEC・REQ・DEC を定義ファイルに入れます。2 段階目以降の GOAL は planned です。ここから定義ファイルが正本です。
 3. **検査の芯。** kernel、`whyline check`、規則 3 本（orphan-task・cycle・unsettled-dep）とフィクスチャ、3 値の出力を入れます。
 4. **コードとの対応。** ファイル名からの抽出、dangling と unverified の規則、`whyline query`（impact・pending）、実装待ちの扱いを入れます。
 5. **レビューの区分。** paths.cue、差分の抽出、mixed-change の規則、`whyline route`、CI のラベルと自動マージを入れます。
@@ -325,9 +216,9 @@ CI は GitHub Actions のワークフロー 1 本です。
 8. **骨格の設定。** `config/` の dependency-cruiser・ESLint・tsconfig と、`fixtures/project/` を入れます。
 9. **雛形・スキル・配布。** `templates/`、`whyline init`、スキル 4 つ、フック、APM パッケージ、npm の配布物を入れます。
 10. **計測と予算。** Issue テンプレート、`mise run metrics`、300 行と 60 秒の検査を入れます。
-11. **出口の判定。** 空のリポジトリで whyline-start を実行し、最初の変更を 3 つのレビューの区分すべてで流します。REQ 33 件の合否と週次の件数を見て、GOAL-9bj3 を done にし、GOAL-m483 と GOAL-ajzv の入口を判定します。
+11. **出口の判定。** 空のリポジトリで whyline-start を実行し、最初の変更を 3 つのレビューの区分すべてで流します。GOAL-9bj3 の REQ の合否と週次の件数を見て、GOAL-9bj3 を done にし、GOAL-m483 と GOAL-ajzv の入口を判定します。
 
-## 実測の結果と決定の候補
+## 実測の結果
 
 設計の前提を 2026-12-06 に小さく試しました（Node.js 22.23、oxigraph 0.5.13、CUE 0.18.0）。試作のファイルはこのリポジトリには入れていません。
 
@@ -340,15 +231,4 @@ CI は GitHub Actions のワークフロー 1 本です。
 | 所要時間（ノード 8 個、規則 3 本） | `cue export` が約 10 ms、起動から出力までが約 0.14 秒 |
 | Node.js の現行 LTS での同じ組み合わせ | 未確認。実装の段 1 で確かめる |
 
-この文書で新しく決めたことは、定義ファイルに次の決定として入れます。どれも provisional で始めます。
-
-| ID | 決定 | 戻しやすさ |
-| --- | --- | --- |
-| DEC-cn3m | 基準の型名を #Req にし、ID は REQ- に統一する | 戻しやすい |
-| DEC-t7ys | 仕様と設計はボード全体を先に書き、段階は作る順番だけを決める。最初の段階は 3 層の骨格と既製の検査まで | 戻しやすい |
-| DEC-51z1 | 規則と受け入れテストはファイル名の先頭に REQ の ID を持ち、抽出は中身を解析しない | 手間がかかる（ファイル名に広がる） |
-| DEC-d2a0 | 先に入れた検査が実装待ちかどうかは、開いている Task の pending から導出する | 戻しやすい |
-| DEC-ey9c | 権限フラグは入口がカテゴリーから付け、package.json には書かない | 戻しやすい |
-| DEC-2236 | npm の配布物は JavaScript に変換し、リポジトリ内ではビルドしない | 戻しやすい |
-| DEC-3cs0 | lint・依存・型・mise・CI の設定は npm パッケージに置き、雛形は読み込むだけにする | 手間がかかる（製品側の全ファイルに広がる） |
-| DEC-wqjw | 後の段階は planned の GOAL として定義ファイルに入れ、見送るには DEC を必須にする | 戻しやすい |
+この文書で決めたことは、定義ファイル（`ledger/decisions.cue`）の DEC-cn3m・DEC-t7ys・DEC-51z1・DEC-d2a0・DEC-ey9c・DEC-2236・DEC-3cs0・DEC-wqjw にあります。
