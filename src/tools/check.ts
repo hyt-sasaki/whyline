@@ -1,21 +1,11 @@
-import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX, requireBase } from "../kernel/evaluability.ts";
 import type { Violation } from "../kernel/graph.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 
 export const meta = { name: "check", category: "check" } as const satisfies ToolMeta;
-
-function requireBase(refs: string[]): void {
-  for (const ref of refs) {
-    const result = spawnSync("git", ["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`], { encoding: "utf8" });
-    if (result.error) throw result.error;
-    if (result.status === 0) return;
-    if (result.status !== 1) throw new Error(result.stderr.trim() || "git rev-parse failed");
-  }
-  throw new Error(`git base not found: ${refs.join(", ")}`);
-}
 
 function ledgerViolations(diagnostic: string): Violation[] {
   return diagnostic.split(/\n(?=\S)/).map((message) => ({
@@ -59,7 +49,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     process.exitCode = await check(process.argv.slice(2));
   } catch (error) {
-    console.error("cannot evaluate:", error instanceof Error ? error.message : error);
-    process.exitCode = 2;
+    console.error(CANNOT_EVALUATE_PREFIX, error instanceof Error ? error.message : error);
+    process.exitCode = CANNOT_EVALUATE;
   }
 }
