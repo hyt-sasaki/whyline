@@ -90,6 +90,15 @@ nodes: "DEC-q4wm": {
 	depends_on: ["REQ-zdez"]
 }
 
+nodes: "DEC-heab": {
+	kind:          "Decision"
+	title:         "verdict の値と、最後に出す要約の行を出力の約束に入れる"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "仕様の追加。いまの実装も verdict に violation を入れ、最後に規則の数と違反の件数の行を出すが、REQ にもテストにもなかったので、verdict を大文字にする変更や件数を 1 増やす変更をどのテストも捕まえなかった（契約モデルの PoC）。verdict は値の閉じた一覧なので定義する REQ に並べる。所要時間は環境で変わるので約束に入れない。"
+	depends_on: ["REQ-fk92"]
+}
+
 nodes: "DEC-g2zn": {
 	kind:          "Decision"
 	title:         "仕様の語を、レビューの区分・実装待ち・モジュールなどに言い換える"
