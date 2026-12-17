@@ -652,7 +652,7 @@ nodes: "REQ-qw61": {
 nodes: "REQ-qyk0": {
 	kind:      "Req"
 	goal:      "GOAL-hnsk"
-	statement: "着手できる Issue を blocked by の順にクエリでき、エージェント間の引き継ぎが Issue に残る"
+	statement: "着手できる Issue を依存（blocked by）の順にクエリでき、エージェント間の引き継ぎが Issue に残る。Issue と依存の読み出し先は差し替えられ、特定のサービスに固定しない"
 	verify:    "test"
 }
 

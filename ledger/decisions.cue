@@ -126,3 +126,12 @@ nodes: "DEC-c5p5": {
 	why:           "仕様の変更。Task の spec は REQ の goal と、issue は GitHub の Issue と重なり、作業の単位は Issue が受け持っている。Task にしかない役目は先に入れた検査を実装待ちにする pending だけだった。そこで Task と、Goal に届かない Task を止める規則（REQ-2q76）をやめ、実装待ちの印を REQ ごとに ledger/pending/ に 1 ファイル置く。1 件 1 ファイルなのは、印の追加と解除で PR どうしが同じファイルを取り合わないため。REQ-qyk0 の作業の単位は Issue に読み替える。"
 	depends_on:    ["DEC-d2a0", "REQ-8nye", "REQ-e3mf", "REQ-qyk0"]
 }
+
+nodes: "DEC-m3kv": {
+	kind:          "Decision"
+	title:         "着手できる Issue の読み出し先を特定のサービスに固定しない"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "仕様の変更。REQ-qyk0 は残す。ただし Issue と依存を GitHub の API から直接読む形にすると、whyline が GitHub に縛られる。読み出し先は差し替えられる形にし、GitHub はその 1 つとする。どう差し替えるかは GOAL-hnsk を始めるときに決める。"
+	depends_on:    ["REQ-qyk0", "DEC-c5p5"]
+}
