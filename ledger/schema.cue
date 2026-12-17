@@ -22,7 +22,14 @@ import "strings"
 	if status == "planned" {after: [_, ...], entry: string}
 }
 #Spec: {kind: "Spec", id: #SpecID, title: string, reqs: [...#ReqID]}
-#Req: {kind: "Req", id: #ReqID, goal: #GoalID, statement: string, verify: "test" | "rule" | "manual"}
+#Req: {
+	kind:      "Req"
+	id:        #ReqID
+	goal:      #GoalID
+	statement: string
+	verify:    "test" | "rule" | "manual"
+	category?: "function" | "interface" | "quality" | "constraint"
+}
 #Task: {kind: "Task", id: #ID & =~"^TASK-", spec: #SpecID, issue?: int, pending: [...#ReqID] | *[]}
 #Decision: {
 	kind:          "Decision"
