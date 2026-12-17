@@ -132,6 +132,6 @@ nodes: "DEC-m3kv": {
 	title:         "着手できる Issue の読み出し先を特定のサービスに固定しない"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "仕様の変更。REQ-qyk0 は残す。ただし Issue と依存を GitHub の API から直接読む形にすると、whyline が GitHub に縛られる。読み出し先は差し替えられる形にし、GitHub はその 1 つとする。どう差し替えるかは GOAL-hnsk を始めるときに決める。"
+	why:           "仕様の変更。REQ-qyk0 は残す。ただし Issue と依存を GitHub の API から直接読む形にすると、whyline が GitHub に縛られる。読み出し先は差し替えられる形にし、GitHub はその 1 つとする。受け入れテストは GitHub を呼ばず、仮の読み出し先で確かめる。どう差し替えるかは GOAL-hnsk を始めるときに決める。"
 	depends_on:    ["REQ-qyk0", "DEC-c5p5"]
 }
