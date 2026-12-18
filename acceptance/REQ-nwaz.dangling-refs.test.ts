@@ -15,7 +15,7 @@ function reportsMissing(run: Run, missing: string) {
 const DEC = `nodes: "DEC-0001": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w"}`;
 
 // Each case is a clean ledger plus one node whose reference points to a missing ID.
-const inLedger: Record<string, { missing: string; lines: string[]; task?: string }> = {
+const inLedger: Record<string, { missing: string; lines: string[]; pending?: string }> = {
   "Req goal": {
     missing: "GOAL-zzzz",
     lines: [GOAL, REQ, SPEC, `nodes: "REQ-0002": {kind: "Req", goal: "GOAL-zzzz", statement: "s", verify: "rule"}`],
@@ -24,15 +24,10 @@ const inLedger: Record<string, { missing: string; lines: string[]; task?: string
     missing: "REQ-zzzz",
     lines: [GOAL, REQ, `nodes: "SPEC-0001": {kind: "Spec", title: "s", reqs: ["REQ-0001", "REQ-zzzz"]}`],
   },
-  "Task spec": {
-    missing: "SPEC-zzzz",
-    lines: [GOAL, REQ, SPEC],
-    task: `nodes: "TASK-0001": {kind: "Task", spec: "SPEC-zzzz"}`,
-  },
-  "Task pending": {
+  "pending marker": {
     missing: "REQ-zzzz",
     lines: [GOAL, REQ, SPEC],
-    task: `nodes: "TASK-0001": {kind: "Task", spec: "SPEC-0001", pending: ["REQ-zzzz"]}`,
+    pending: `pending: "REQ-zzzz": true`,
   },
   "Decision depends_on": {
     missing: "DEC-zzzz",
@@ -60,7 +55,7 @@ const inLedger: Record<string, { missing: string; lines: string[]; task?: string
 for (const [edge, c] of Object.entries(inLedger)) {
   test(`a missing ID in ${edge} is reported`, () => {
     const files: Record<string, string> = { "ledger/ledger.cue": ledger(...c.lines) };
-    if (c.task) files["ledger/tasks/TASK-0001.cue"] = ledger(c.task);
+    if (c.pending) files["ledger/pending/REQ-zzzz.cue"] = ledger(c.pending);
     reportsMissing(check(makeRepo(files)), c.missing);
   });
 }

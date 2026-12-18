@@ -3,7 +3,7 @@ package ledger
 nodes: "SPEC-ynxh": {
 	kind:  "Spec"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-2q76", "REQ-mmw4", "REQ-zs6k", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-wfs3"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-wfs3"]
 }
 
 nodes: "REQ-gcs4": {
@@ -11,13 +11,6 @@ nodes: "REQ-gcs4": {
 	goal:      "GOAL-9bj3"
 	statement: "定義ファイルに未定義の項目、型の誤り、書式に合わない ID があると、whyline check は違反を出す"
 	verify:    "test"
-}
-
-nodes: "REQ-2q76": {
-	kind:      "Req"
-	goal:      "GOAL-9bj3"
-	statement: "Spec と REQ を経て Goal に届かない Task は違反になる"
-	verify:    "rule"
 }
 
 nodes: "REQ-mmw4": {
@@ -65,7 +58,7 @@ nodes: "REQ-fk92": {
 nodes: "REQ-e3mf": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "whyline query impact <ID> は、指定した ID から影響を受ける REQ と、その受け入れテストを列挙する。影響を受ける REQ は起点の種類ごとに次のとおり。GOAL：その GOAL を goal に持つ REQ と、after でその GOAL の後に来る GOAL の REQ。SPEC：その SPEC の reqs に並ぶ REQ。REQ：その REQ 自身。TASK：Task の pending にある REQ と、Task の spec の reqs に並ぶ REQ。DEC：deferred_by でその DEC を指す GOAL の REQ と、depends_on でその DEC を参照するものから辿った REQ"
+	statement: "whyline query impact <ID> は、指定した ID から影響を受ける REQ と、その受け入れテストを列挙する。影響を受ける REQ は起点の種類ごとに次のとおり。GOAL：その GOAL を goal に持つ REQ と、after でその GOAL の後に来る GOAL の REQ。SPEC：その SPEC の reqs に並ぶ REQ。REQ：その REQ 自身。DEC：deferred_by でその DEC を指す GOAL の REQ と、depends_on でその DEC を参照するものから辿った REQ"
 	verify:    "test"
 }
 
@@ -99,7 +92,7 @@ nodes: "REQ-2cmn": {
 nodes: "REQ-8nye": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "受け入れテストと規則は実装より先の PR で入る。対応する Task が開いている間の違反は「実装待ち」として通し、Task を消した時点から止める。実装待ちのテストも型検査と実行は行い、失敗していることを求める。実装待ちなのに通ったテストは違反になる。実装待ちとその解除は REQ ごとに行い、既存の REQ を広げる変更は新しい REQ として加える。CI とローカルは、実装待ちを理解する同じ検査を呼ぶ。実装の PR が Task に対してできるのは、Task の削除と pending を減らす変更だけ"
+	statement: "受け入れテストと規則は実装より先の PR で入る。実装待ちの印（pending）がある REQ の違反は「実装待ち」として通し、印を消した時点から止める。実装待ちのテストも型検査と実行は行い、失敗していることを求める。実装待ちなのに通ったテストは違反になる。実装待ちとその解除は REQ ごとに行い、既存の REQ を広げる変更は新しい REQ として加える。CI とローカルは、実装待ちを理解する同じ検査を呼ぶ。実装の PR が実装待ちの印に対してできるのは、印を消すことだけ"
 	verify:    "test"
 }
 
@@ -659,7 +652,7 @@ nodes: "REQ-qw61": {
 nodes: "REQ-qyk0": {
 	kind:      "Req"
 	goal:      "GOAL-hnsk"
-	statement: "着手できる Task を依存の順にクエリでき、エージェント間の引き継ぎが Task に残る"
+	statement: "着手できる Issue を依存（blocked by）の順にクエリでき、エージェント間の引き継ぎが Issue に残る。Issue と依存の読み出し先は差し替えられ、特定のサービスに固定しない"
 	verify:    "test"
 }
 
