@@ -27,7 +27,7 @@ nodes: "DEC-51z1": {
 nodes: "DEC-d2a0": {
 	kind:          "Decision"
 	title:         "先に入れた検査が実装待ちかどうかは、開いている Task の pending から導出する"
-	status:        "provisional"
+	status:        "superseded"
 	reversibility: "easy"
 	why:           "テスト側に印を付ける方式だと、実装の PR が検査側のファイルを触ることになる"
 }
@@ -90,6 +90,15 @@ nodes: "DEC-q4wm": {
 	depends_on: ["REQ-zdez"]
 }
 
+nodes: "DEC-heab": {
+	kind:          "Decision"
+	title:         "verdict の値と、最後に出す要約の行を出力の約束に入れる"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "仕様の追加。いまの実装も verdict に violation を入れ、最後に規則の数と違反の件数の行を出すが、REQ にもテストにもなかったので、verdict を大文字にする変更や件数を 1 増やす変更をどのテストも捕まえなかった（契約モデルの PoC）。verdict は値の閉じた一覧なので定義する REQ に並べる。所要時間は環境で変わるので約束に入れない。"
+	depends_on: ["REQ-fk92"]
+}
+
 nodes: "DEC-g2zn": {
 	kind:          "Decision"
 	title:         "仕様の語を、レビューの区分・実装待ち・モジュールなどに言い換える"
@@ -116,4 +125,22 @@ nodes: "DEC-j6p8": {
 	reversibility: "easy"
 	why:           "仕様の追加。知らないサブコマンドや不正な引数を渡したとき、または ledger/ がないときは、定義ファイルの違反を見つけたわけではない。現行の実装が返す「評価できない」を REQ-zdez に書き、違反と取り違えないことを受け入れテストで確かめる。実装は変えない。"
 	depends_on:    ["REQ-zdez"]
+}
+
+nodes: "DEC-c5p5": {
+	kind:          "Decision"
+	title:         "Task をやめ、実装待ちの印だけを REQ ごとのファイルで残す"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "仕様の変更。Task の spec は REQ の goal と、issue は GitHub の Issue と重なり、作業の単位は Issue が受け持っている。Task にしかない役目は先に入れた検査を実装待ちにする pending だけだった。そこで Task と、Goal に届かない Task を止める規則（REQ-2q76）をやめ、実装待ちの印を REQ ごとに ledger/pending/ に 1 ファイル置く。1 件 1 ファイルなのは、印の追加と解除で PR どうしが同じファイルを取り合わないため。REQ-qyk0 の作業の単位は Issue に読み替える。"
+	depends_on:    ["DEC-d2a0", "REQ-8nye", "REQ-e3mf", "REQ-qyk0"]
+}
+
+nodes: "DEC-m3kv": {
+	kind:          "Decision"
+	title:         "着手できる Issue の読み出し先を特定のサービスに固定しない"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "仕様の変更。REQ-qyk0 は残す。ただし Issue と依存を GitHub の API から直接読む形にすると、whyline が GitHub に縛られる。読み出し先は差し替えられる形にし、GitHub はその 1 つとする。受け入れテストは GitHub を呼ばず、仮の読み出し先で確かめる。どう差し替えるかは GOAL-hnsk を始めるときに決める。"
+	depends_on:    ["REQ-qyk0", "DEC-c5p5"]
 }

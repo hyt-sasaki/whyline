@@ -10,7 +10,7 @@ export const meta = { name: "check", category: "check" } as const satisfies Tool
 function ledgerViolations(diagnostic: string): Violation[] {
   return diagnostic.split(/\n(?=\S)/).map((message) => ({
     rule: "REQ-gcs4",
-    id: /^nodes\."?((?:GOAL|SPEC|REQ|TASK|DEC)-[a-z0-9]+)/i.exec(message)?.[1] ?? "ledger",
+    id: /^(?:nodes|pending)\."?((?:GOAL|SPEC|REQ|DEC)-[a-z0-9]+)/i.exec(message)?.[1] ?? "ledger",
     message,
     fix: "定義ファイルをスキーマに合うように直してください。",
   }));

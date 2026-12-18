@@ -2,7 +2,7 @@ package ledger
 
 import "strings"
 
-#ID:     =~"^(GOAL|SPEC|REQ|TASK|DEC)-[0-9a-hjkmnp-tv-z]{4}$"
+#ID:     =~"^(GOAL|SPEC|REQ|DEC)-[0-9a-hjkmnp-tv-z]{4}$"
 #GoalID: #ID & =~"^GOAL-"
 #SpecID: #ID & =~"^SPEC-"
 #ReqID:  #ID & =~"^REQ-"
@@ -30,7 +30,6 @@ import "strings"
 	verify:    "test" | "rule" | "manual"
 	category?: "function" | "interface" | "quality" | "constraint"
 }
-#Task: {kind: "Task", id: #ID & =~"^TASK-", spec: #SpecID, issue?: int, pending: [...#ReqID] | *[]}
 #Decision: {
 	kind:          "Decision"
 	id:            #DecID
@@ -41,9 +40,13 @@ import "strings"
 	revisit_if?:   string
 	depends_on:    [...#ID] | *[]
 }
-#Node: #Goal | #Spec | #Req | #Task | #Decision
+#Node: #Goal | #Spec | #Req | #Decision
 
 nodes: [string]~(ID,_): #Node & {id: ID}
+
+// 実装待ちの印。REQ ごとに ledger/pending/ に 1 ファイル置き、実装の PR が消す（REQ-8nye）。
+#Pending: [#ReqID]: true
+pending: #Pending
 
 jsonld: {
 	"@context": {
@@ -53,5 +56,8 @@ jsonld: {
 		pending: {"@type": "@vocab"}, depends_on: {"@type": "@vocab"}
 		after: {"@type": "@vocab"}, deferred_by: {"@type": "@vocab"}
 	}
-	"@graph": [for k, n in nodes {{for f, v in n {(f): v}}, "@id": "urn:harness:\(k)"}]
+	"@graph": [
+		for k, n in nodes {{for f, v in n {(f): v}}, "@id": "urn:harness:\(k)"},
+		for r, _ in pending {"@id": "urn:harness:pending/\(r)", kind: "Pending", pending: r},
+	]
 }
