@@ -154,3 +154,12 @@ nodes: "DEC-r8t3": {
 	why:           "仕様の追加。置き換えた決定は新しい決定を採用する前提ではないので、depends_on と分けて supersedes で指す。REQ-zs6k は depends_on だけを辿り、置き換え済みの決定への依存が残っていれば違反とする。"
 	depends_on:    ["REQ-zs6k"]
 }
+
+nodes: "DEC-x7j4": {
+	kind:          "Decision"
+	title:         "置き換え済みの決定を見送りとして数えない"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "仕様の変更。置き換え済みの決定による見送りは撤回済みなので、REQ-d6aq では見送りの記録として数えない。仮の見送りは有効な記録として扱う。旧い見送りだけが残っている場合に、着手できる GOAL の放置を見逃さないため。"
+	depends_on:    ["REQ-d6aq"]
+}
