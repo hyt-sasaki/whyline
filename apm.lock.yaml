@@ -334,7 +334,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:776bf2041f2e59bdaa2769ba5f53ee47f7d78bb3ac6f2776c73bf5b524a6244d
+  content_hash: sha256:eb010892ae5512600826ed0ac74ffc8d35d2681aaef218dc9bd066aaaf2437f3
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/issue-pr-artifacts
@@ -982,7 +982,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:776bf2041f2e59bdaa2769ba5f53ee47f7d78bb3ac6f2776c73bf5b524a6244d
+  content_hash: sha256:eb010892ae5512600826ed0ac74ffc8d35d2681aaef218dc9bd066aaaf2437f3
 - kind: project-relative
   target: claude
   value: .claude/skills/issue-pr-artifacts
@@ -1623,7 +1623,7 @@ local_deployed_files:
 - .claude/skills/issue-pr-artifacts
 - .claude/skills/issue-pr-artifacts/SKILL.md
 local_deployed_file_hashes:
-  .agents/skills/design-matrix/SKILL.md: sha256:776bf2041f2e59bdaa2769ba5f53ee47f7d78bb3ac6f2776c73bf5b524a6244d
+  .agents/skills/design-matrix/SKILL.md: sha256:eb010892ae5512600826ed0ac74ffc8d35d2681aaef218dc9bd066aaaf2437f3
   .agents/skills/issue-pr-artifacts/SKILL.md: sha256:b1ed3550e2a1cada91ccb5929aae2fbefc76c9404439b1d5e9b71c53cb446be1
-  .claude/skills/design-matrix/SKILL.md: sha256:776bf2041f2e59bdaa2769ba5f53ee47f7d78bb3ac6f2776c73bf5b524a6244d
+  .claude/skills/design-matrix/SKILL.md: sha256:eb010892ae5512600826ed0ac74ffc8d35d2681aaef218dc9bd066aaaf2437f3
   .claude/skills/issue-pr-artifacts/SKILL.md: sha256:b1ed3550e2a1cada91ccb5929aae2fbefc76c9404439b1d5e9b71c53cb446be1
