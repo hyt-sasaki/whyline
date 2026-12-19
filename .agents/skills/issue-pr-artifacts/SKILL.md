@@ -50,6 +50,7 @@ GitHub は HTML を sandbox 付きの iframe で描く。公式の文書には�
   `<input>` を `<label>` の中に入れると、後ろの兄弟要素を選ぶ `~` が解説に届かない。`<input id="q1-a">`、`<label for="q1-a">`、解説の順に兄弟として並べる。
 - `<meta name="viewport" content="width=device-width">` を入れ、幅 360px でも横にはみ出さないようにする。
 - 文字コードは UTF-8。
+- `https://` などの外部の URL は、空白を挟まずに 150 文字を超えないようにする。Markdown の外部画像や長いリンクとみなされ、投稿が content filter に断られる。commit の SHA で固定したリンクは短い SHA（7 桁）にする。画像の `data:` URL はこの制約に当たらず、6,000 文字を超えても載せられた（どちらも 2026-12 に確かめた）。
 
 ## 動画と画像
 
@@ -84,9 +85,11 @@ gh pr-artifact publish <PR番号> --name walkthrough --body-file walkthrough.md 
 # HTML
 gh pr-artifact publish <PR番号> --name explainer explainer.html --commit "$(git rev-parse HEAD)"
 
-# 拡張がないとき（REST）
+# 拡張がないとき（REST）。type は HTML なら embedded_html、Markdown なら generic
 gh api -X PUT repos/hyt-sasaki/whyline/pulls/<PR番号>/artifacts/explainer \
   -f type=embedded_html -F body=@explainer.html -f commit_oid="$(git rev-parse HEAD)"
+gh api -X PUT repos/hyt-sasaki/whyline/pulls/<PR番号>/artifacts/verification \
+  -f type=generic -F body=@verification.md -f commit_oid="$(git rev-parse HEAD)"
 ```
 
 Issue に載せる。載せ直すときは artifact の番号を指定して更新する。前の内容はバージョンの履歴に残る。
