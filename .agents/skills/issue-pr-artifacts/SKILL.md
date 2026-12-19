@@ -85,9 +85,11 @@ gh pr-artifact publish <PR番号> --name walkthrough --body-file walkthrough.md 
 # HTML
 gh pr-artifact publish <PR番号> --name explainer explainer.html --commit "$(git rev-parse HEAD)"
 
-# 拡張がないとき（REST）
+# 拡張がないとき（REST）。type は HTML なら embedded_html、Markdown なら generic
 gh api -X PUT repos/hyt-sasaki/whyline/pulls/<PR番号>/artifacts/explainer \
   -f type=embedded_html -F body=@explainer.html -f commit_oid="$(git rev-parse HEAD)"
+gh api -X PUT repos/hyt-sasaki/whyline/pulls/<PR番号>/artifacts/verification \
+  -f type=generic -F body=@verification.md -f commit_oid="$(git rev-parse HEAD)"
 ```
 
 Issue に載せる。載せ直すときは artifact の番号を指定して更新する。前の内容はバージョンの履歴に残る。
