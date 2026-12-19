@@ -132,8 +132,9 @@ nodes: "DEC-c5p5": {
 	title:         "Task をやめ、実装待ちの印だけを REQ ごとのファイルで残す"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "仕様の変更。Task の spec は REQ の goal と、issue は GitHub の Issue と重なり、作業の単位は Issue が受け持っている。Task にしかない役目は先に入れた検査を実装待ちにする pending だけだった。そこで Task と、Goal に届かない Task を止める規則（REQ-2q76）をやめ、実装待ちの印を REQ ごとに ledger/pending/ に 1 ファイル置く。1 件 1 ファイルなのは、印の追加と解除で PR どうしが同じファイルを取り合わないため。REQ-qyk0 の作業の単位は Issue に読み替える。"
-	depends_on:    ["DEC-d2a0", "REQ-8nye", "REQ-e3mf", "REQ-qyk0"]
+	why:           "仕様の変更。Task の spec は REQ の goal と、issue は GitHub の Issue と重なる。作業の単位は Issue とし、REQ-qyk0 もそう読み替える。Task と、Goal に届かない Task を止める規則（REQ-2q76）は廃止する。実装待ちの印だけを REQ ごとに ledger/pending/ に分け、印の追加と解除で PR が同じファイルを取り合わないようにする。置き換えた決定は採用の前提ではないので、REQ-zs6k が辿る depends_on ではなく supersedes で指す。"
+	depends_on:    ["REQ-8nye", "REQ-e3mf", "REQ-qyk0", "REQ-zs6k"]
+	supersedes:    ["DEC-d2a0"]
 }
 
 nodes: "DEC-m3kv": {

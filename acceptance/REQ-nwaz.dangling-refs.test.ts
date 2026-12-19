@@ -36,6 +36,13 @@ const inLedger: Record<string, { missing: string; lines: string[]; pending?: str
       `nodes: "DEC-0002": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", depends_on: ["DEC-zzzz"]}`,
     ],
   },
+  "Decision supersedes": {
+    missing: "DEC-zzzz",
+    lines: [
+      GOAL, REQ, SPEC, DEC,
+      `nodes: "DEC-0002": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", supersedes: ["DEC-zzzz"]}`,
+    ],
+  },
   "Goal after": {
     missing: "GOAL-zzzz",
     lines: [
