@@ -28,6 +28,10 @@ import "strings"
 	goal:      #GoalID
 	statement: string
 	verify:    "test" | "rule" | "manual"
+	// function：入力や操作に対する振る舞い。whyline が違反を検出する振る舞いも含む。
+	// interface：終了コード、出力やファイルの形など、使う側との取り決め。
+	// quality：検査時間や出力の安定性など、振る舞いの良さ。
+	// constraint：whyline 自身の作り方や使う道具にかかる縛り。
 	category?: "function" | "interface" | "quality" | "constraint"
 }
 #Decision: {

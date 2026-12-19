@@ -75,7 +75,7 @@ nodes: "REQ-wfs3": {
 	goal:      "GOAL-9bj3"
 	statement: "規則ごとに合格と違反のフィクスチャが 1 つずつなければ落ちる。違反のフィクスチャで赤くならない規則も落ちる"
 	verify:    "test"
-	category:  "constraint"
+	category:  "function"
 }
 
 nodes: "SPEC-qv2f": {
@@ -97,7 +97,7 @@ nodes: "REQ-2cmn": {
 	goal:      "GOAL-9bj3"
 	statement: "検査側のパスと実装側のパスを同じ差分で触ると違反になる。検査側は paths.cue の check・hard・contract に当たるパスで、「全部読む」と「要求とテストの差分だけ読む」の両方のレビューの区分を含む。キット自身の開発にどこまで当てはめるかは保留。フックの設定、mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルも検査側に数える。ワークフローの run: 行から呼ばれるファイルは保留"
 	verify:    "rule"
-	category:  "constraint"
+	category:  "function"
 }
 
 nodes: "REQ-8nye": {
@@ -105,7 +105,7 @@ nodes: "REQ-8nye": {
 	goal:      "GOAL-9bj3"
 	statement: "受け入れテストと規則は実装より先の PR で入る。実装待ちの印（pending）がある REQ の違反は「実装待ち」として通し、印を消した時点から止める。実装待ちのテストも型検査と実行は行い、失敗していることを求める。実装待ちなのに通ったテストは違反になる。実装待ちとその解除は REQ ごとに行い、既存の REQ を広げる変更は新しい REQ として加える。CI とローカルは、実装待ちを理解する同じ検査を呼ぶ。実装の PR が実装待ちの印に対してできるのは、印を消すことだけ"
 	verify:    "test"
-	category:  "constraint"
+	category:  "function"
 }
 
 nodes: "REQ-avk3": {
@@ -135,7 +135,7 @@ nodes: "REQ-ndrt": {
 	goal:      "GOAL-9bj3"
 	statement: "どのツールも meta でカテゴリーを 1 つ宣言し、実行時の権限はカテゴリーから決まる。ツールが別のツールを import すると落ちる"
 	verify:    "test"
-	category:  "constraint"
+	category:  "function"
 }
 
 nodes: "REQ-tbfe": {
@@ -233,7 +233,7 @@ nodes: "REQ-a7jj": {
 	goal:      "GOAL-9bj3"
 	statement: "依存が adapters → app → domain の向きに逆らう、または domain が I/O のモジュールを import すると落ちる"
 	verify:    "test"
-	category:  "constraint"
+	category:  "function"
 }
 
 nodes: "REQ-cq0q": {
@@ -241,7 +241,7 @@ nodes: "REQ-cq0q": {
 	goal:      "GOAL-9bj3"
 	statement: "app と adapters の関数の複雑さが上限（2）を超えると落ちる"
 	verify:    "test"
-	category:  "constraint"
+	category:  "function"
 }
 
 nodes: "REQ-dj2y": {
@@ -249,7 +249,7 @@ nodes: "REQ-dj2y": {
 	goal:      "GOAL-9bj3"
 	statement: "別のモジュールの内部（公開の入口以外）を import すると落ちる"
 	verify:    "test"
-	category:  "constraint"
+	category:  "function"
 }
 
 nodes: "REQ-1e1p": {
@@ -341,7 +341,7 @@ nodes: "REQ-2sa6": {
 	goal:      "GOAL-m483"
 	statement: "状態の型は domain の外では組み立てられない（外で値を作ると型エラー）"
 	verify:    "test"
-	category:  "constraint"
+	category:  "function"
 }
 
 nodes: "REQ-3k90": {
@@ -349,7 +349,7 @@ nodes: "REQ-3k90": {
 	goal:      "GOAL-m483"
 	statement: "遷移の関数は同期で純粋である。domain で async、時刻、乱数、I/O を使うと落ちる"
 	verify:    "test"
-	category:  "constraint"
+	category:  "function"
 }
 
 nodes: "REQ-3qw6": {
@@ -395,7 +395,7 @@ nodes: "REQ-43k0": {
 	goal:      "GOAL-m483"
 	statement: "拡張点が持つ種類による分岐を、その拡張点の外に書くと落ちる"
 	verify:    "test"
-	category:  "constraint"
+	category:  "function"
 }
 
 nodes: "REQ-47v0": {
@@ -403,7 +403,7 @@ nodes: "REQ-47v0": {
 	goal:      "GOAL-m483"
 	statement: "あるモジュールの状態名や種類名を、別のモジュールが文字列で直書きすると落ちる。検査の対象は比較と case の値に現れる文字列に限り、代入やログは対象にしない。比較相手の型や判別キーまで見るかは GOAL-m483 で試す。見つけるのは ESLint の既存の規則（no-restricted-syntax）で、その設定を抽出結果から組み立てる。自前の文字列照合は持たない"
 	verify:    "test"
-	category:  "constraint"
+	category:  "function"
 }
 
 nodes: "REQ-4p1a": {
@@ -411,7 +411,7 @@ nodes: "REQ-4p1a": {
 	goal:      "GOAL-m483"
 	statement: "3 層と構造の規則は domain を持つモジュールだけに当てる。domain を持たないモジュールには、理由の DEC がなければ違反になる"
 	verify:    "rule"
-	category:  "constraint"
+	category:  "function"
 }
 
 nodes: "SPEC-0rab": {
@@ -579,7 +579,7 @@ nodes: "REQ-ezm9": {
 	goal:      "GOAL-ajzv"
 	statement: "必須の規則には、エージェント向けの案内と検査が対である。片方だけだと違反になる"
 	verify:    "rule"
-	category:  "constraint"
+	category:  "function"
 }
 
 nodes: "REQ-fad6": {
@@ -633,7 +633,7 @@ nodes: "REQ-jczd": {
 	goal:      "GOAL-ajzv"
 	statement: "inconsistency の Issue を閉じるには、足した規則・教訓・対処しない決定のどれかの ID が要る"
 	verify:    "test"
-	category:  "constraint"
+	category:  "function"
 }
 
 nodes: "REQ-jv5k": {
@@ -671,7 +671,7 @@ nodes: "REQ-kjyt": {
 	goal:      "GOAL-wcvg"
 	statement: "decision-harness に導入し、新しい違反だけが止まり、直した分の例外が失効することを確かめる"
 	verify:    "manual"
-	category:  "constraint"
+	category:  "function"
 }
 
 nodes: "SPEC-mcwb": {
@@ -693,7 +693,7 @@ nodes: "REQ-nq55": {
 	goal:      "GOAL-hnsk"
 	statement: "TLA+ の仕様は TLC で検査し、失敗すると落ちる。モデルからのコード生成は、ここだけ認める"
 	verify:    "test"
-	category:  "constraint"
+	category:  "function"
 }
 
 nodes: "REQ-p048": {
