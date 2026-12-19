@@ -50,6 +50,7 @@ GitHub は HTML を sandbox 付きの iframe で描く。公式の文書には�
   `<input>` を `<label>` の中に入れると、後ろの兄弟要素を選ぶ `~` が解説に届かない。`<input id="q1-a">`、`<label for="q1-a">`、解説の順に兄弟として並べる。
 - `<meta name="viewport" content="width=device-width">` を入れ、幅 360px でも横にはみ出さないようにする。
 - 文字コードは UTF-8。
+- 空白を挟まずに 150 文字を超える URL を書かない。Markdown の外部画像や長いリンクとみなされ、投稿が content filter に断られる（2026-12 に確かめた）。commit の SHA で固定したリンクは短い SHA（7 桁）にする。
 
 ## 動画と画像
 
