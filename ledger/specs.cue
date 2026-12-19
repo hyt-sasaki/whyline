@@ -285,7 +285,7 @@ nodes: "REQ-gw3j": {
 nodes: "REQ-d6aq": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "active の GOAL が 1 つもなく、先行がすべて done の planned の GOAL が残っているとき、その GOAL に見送りの決定（DEC）がなければ違反になる"
+	statement: "active の GOAL が 1 つもなく、先行がすべて done の planned の GOAL が残っているとき、その GOAL に見送りの決定（DEC）がなければ違反になる。見送りの決定が superseded なら、見送りの記録がないものとして扱う"
 	verify:    "rule"
 	category:  "function"
 }
