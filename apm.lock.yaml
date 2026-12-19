@@ -319,6 +319,24 @@ dependencies:
 deployments:
 - kind: project-relative
   target: agent-skills
+  value: .agents/skills/issue-pr-artifacts
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/issue-pr-artifacts/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:fe81a780318e2249424e246fc40ed3d90ad2b2608820037e95130b5cb6f4f3a0
+- kind: project-relative
+  target: agent-skills
   value: .agents/skills/ponytail
   runtime: null
   scope: project
@@ -931,6 +949,24 @@ deployments:
   content_hash: sha256:d536a6d2256c559e60ab4ca237eb9f6ac34f277e5b5c284bd5640b9c39171b53
 - kind: project-relative
   target: claude
+  value: .claude/skills/issue-pr-artifacts
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/issue-pr-artifacts/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:fe81a780318e2249424e246fc40ed3d90ad2b2608820037e95130b5cb6f4f3a0
+- kind: project-relative
+  target: claude
   value: .claude/skills/ponytail
   runtime: null
   scope: project
@@ -1541,3 +1577,11 @@ deployments:
   - nanaism/yomiyasu/skills/yomiyasu
   active_owner: nanaism/yomiyasu/skills/yomiyasu
   content_hash: sha256:d536a6d2256c559e60ab4ca237eb9f6ac34f277e5b5c284bd5640b9c39171b53
+local_deployed_files:
+- .agents/skills/issue-pr-artifacts
+- .agents/skills/issue-pr-artifacts/SKILL.md
+- .claude/skills/issue-pr-artifacts
+- .claude/skills/issue-pr-artifacts/SKILL.md
+local_deployed_file_hashes:
+  .agents/skills/issue-pr-artifacts/SKILL.md: sha256:fe81a780318e2249424e246fc40ed3d90ad2b2608820037e95130b5cb6f4f3a0
+  .claude/skills/issue-pr-artifacts/SKILL.md: sha256:fe81a780318e2249424e246fc40ed3d90ad2b2608820037e95130b5cb6f4f3a0
