@@ -31,3 +31,18 @@ test("the same ledger without the mistake passes", () => {
   const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, SPEC) }));
   assert.equal(run.status, 0, run.stderr);
 });
+
+test("a category outside the list is reported as a ledger shape violation", () => {
+  const categorized = REQ.replace(/}$/, ', category: "other"}');
+  const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, categorized, SPEC) }));
+  assert.equal(run.status, 1, run.stderr);
+  assert.ok(violations(run).some((violation) => violation.rule === "REQ-gcs4"));
+});
+
+test("each of the four allowed categories passes", () => {
+  for (const category of ["function", "interface", "quality", "constraint"]) {
+    const categorized = REQ.replace(/}$/, `, category: "${category}"}`);
+    const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, categorized, SPEC) }));
+    assert.equal(run.status, 0, `${category}: ${run.stderr}\n${run.lines.join("\n")}`);
+  }
+});
