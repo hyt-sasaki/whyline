@@ -72,9 +72,9 @@ function violations(file: string, required: Set<string>): string[] {
     const context = file === publisher.file && id === publisher.job ? publisher.context : name;
     const location = `${file}: job \`${name}\``;
     if (checksPr && !required.has(context)) {
-      problems.push(`${location} の \`${context}\` は必須の検査に入っていません。差分で判定できてマージを止める検査なら、管理者に ruleset への追加を頼んでください。それ以外は週1の点検に回してください（${guide}）。`);
+      problems.push(`${location} の \`${context}\` は必須の検査に入っていません。差分で判定できてマージを止める検査なら、管理者に ruleset への追加を頼んでください。それ以外はPR の CI に置かないでください（${guide}）。`);
     }
-    const reason = `に continue-on-error があります。必須の検査なら削除し、警告だけなら週1の点検に回してください（${guide}）。`;
+    const reason = `に continue-on-error があります。必須の検査なら削除し、警告だけならPR の CI に置かないでください（${guide}）。`;
     if (Object.hasOwn(job, "continue-on-error")) problems.push(`${location} ${reason}`);
     array(job.steps ?? [], `${location} の steps`).forEach((step, index) => {
       if (Object.hasOwn(record(step, `${location} の step ${index + 1}`), "continue-on-error")) {
