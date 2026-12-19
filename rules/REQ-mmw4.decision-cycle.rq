@@ -1,0 +1,7 @@
+PREFIX : <urn:harness:>
+SELECT DISTINCT ?id ?message ?fix WHERE {
+  ?decision a :Decision ; :id ?id ; :depends_on+ ?decision .
+  BIND("決定の depends_on が循環しています" AS ?message)
+  BIND("循環する依存を見直してください" AS ?fix)
+}
+ORDER BY ?id

@@ -1,0 +1,9 @@
+PREFIX : <urn:harness:>
+SELECT DISTINCT ?id ?message ?fix WHERE {
+  ?decision a :Decision ; :id ?id ; :status "agreed" ; :depends_on+ ?dependency .
+  ?dependency a :Decision ; :id ?dependencyId ; :status ?status .
+  FILTER(?status != "agreed")
+  BIND(CONCAT("合意済みの決定が ", ?dependencyId, "（", ?status, "）に依存しています") AS ?message)
+  BIND("依存先の決定を合意するか、依存関係を見直してください" AS ?fix)
+}
+ORDER BY ?id ?message
