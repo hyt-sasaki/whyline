@@ -1,0 +1,87 @@
+name: 相互レビューの判定
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted]
+  issue_comment:
+    types: [created, edited]
+
+permissions:
+  pull-requests: read
+  issues: read
+  statuses: write
+
+concurrency:
+  group: cross-review-pr-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  publish-status:
+    # fork 由来の PR/review イベントはトークンが読み取り専用。既定ブランチの
+    # issue_comment なら、fork のコードを実行せず管理側から判定を書き込める。
+    if: >-
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request) ||
+      (github.event_name != 'issue_comment' &&
+        github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            const bot = 'chatgpt-codex-connector[bot]';
+            const inspector = 'hyt-sasaki';
+            const number = context.payload.pull_request?.number ?? context.payload.issue?.number;
+            const repo = context.repo;
+            const args = { ...repo, pull_number: number };
+            const { pulls, issues, repos } = github.rest;
+            const { data: pr } = await pulls.get(args);
+            if (pr.state !== 'open') return;
+
+            const commits = await github.paginate(pulls.listCommits, { ...args, per_page: 100 });
+            if (commits.length !== pr.commits) {
+              throw new Error('PR のコミット一覧を確定できません。件数が変わったか、API の取得上限に達しました。');
+            }
+            const changes = commits.filter(commit => commit.parents.length < 2);
+            const needsBot = changes.some(commit => commit.commit.author?.email === 'noreply@anthropic.com');
+            const needsInspector = changes.some(commit => commit.commit.author?.email !== 'noreply@anthropic.com');
+            const reviews = await github.paginate(pulls.listReviews, { ...args, per_page: 100 });
+            const submitted = reviews.filter(review => ['APPROVED', 'COMMENTED', 'CHANGES_REQUESTED'].includes(review.state));
+            const hasInspector = submitted.some(review =>
+              review.user?.login === inspector &&
+              (review.body ?? '').split(/\r?\n/, 1)[0].startsWith('検査の担当のレビュー')
+            );
+            let hasBot = submitted.some(review => review.user?.login === bot);
+            if (needsBot && !hasBot) {
+              const comments = await github.paginate(issues.listComments, {
+                ...repo, issue_number: number, per_page: 100,
+              });
+              hasBot = comments.some(comment => {
+                if (comment.user?.login !== bot) return false;
+                const marker = (comment.body ?? '').match(/^<!-- codex-review-state:v1 ([^\r\n]+) -->\r?$/m);
+                if (!marker) return false;
+                try {
+                  return JSON.parse(marker[1])?.code_review?.status === 'completed';
+                } catch {
+                  return false;
+                }
+              });
+            }
+
+            const missing = [];
+            if (needsBot && !hasBot) missing.push('実装の担当のレビューなし。PR に @codex review とコメントしてください。');
+            if (needsInspector && !hasInspector) missing.push('検査の担当のレビューなし。「検査の担当のレビュー」で始まるレビューを依頼してください。');
+            const { data: latest } = await pulls.get(args);
+            if (latest.state !== 'open' || latest.head.sha !== pr.head.sha) return;
+            const description = missing.join(' ') || '必要な相互レビューがそろっています。';
+            core.info(description);
+            await repos.createCommitStatus({
+              ...repo,
+              sha: latest.head.sha,
+              context: 'cross-review',
+              state: missing.length ? 'failure' : 'success',
+              description,
+              target_url: `${context.serverUrl}/${repo.owner}/${repo.repo}/actions/runs/${context.runId}`,
+            });
