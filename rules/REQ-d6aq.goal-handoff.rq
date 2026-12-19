@@ -6,7 +6,11 @@ SELECT ?id ?message ?fix WHERE {
     ?goal :after ?predecessor .
     FILTER NOT EXISTS { ?predecessor a :Goal ; :status "done" }
   }
-  FILTER NOT EXISTS { ?goal :deferred_by ?decision . ?decision a :Decision }
+  FILTER NOT EXISTS {
+    ?goal :deferred_by ?decision .
+    ?decision a :Decision ; :status ?status .
+    FILTER(?status != "superseded")
+  }
   BIND("先行する GOAL がすべて完了しましたが、着手も見送りの記録もありません" AS ?message)
   BIND("この GOAL に着手するか、見送りの決定を記録してください" AS ?fix)
 }
