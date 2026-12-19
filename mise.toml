@@ -39,4 +39,4 @@ run = "node src/scenarios.ts"
 
 [tasks."check:workflows"]
 description = "Check PR workflows against required checks on main (network)"
-run = "ruby .github/workflows/check-workflows.rb"
+run = "node .github/workflows/check-workflows.ts"
