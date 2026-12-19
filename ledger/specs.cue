@@ -25,7 +25,7 @@ nodes: "REQ-mmw4": {
 nodes: "REQ-zs6k": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "agreed の決定から depends_on だけを辿り、agreed 以外（provisional または superseded）の決定に届くと違反になる。supersedes は辿らない"
+	statement: "agreed の決定から depends_on だけを辿り、agreed 以外の決定（superseded の決定も含む）に届くと違反になる。supersedes は辿らない"
 	verify:    "rule"
 	category:  "function"
 }

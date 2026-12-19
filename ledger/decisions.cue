@@ -132,8 +132,8 @@ nodes: "DEC-c5p5": {
 	title:         "Task をやめ、実装待ちの印だけを REQ ごとのファイルで残す"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "仕様の変更。Task の spec は REQ の goal と、issue は GitHub の Issue と重なる。作業の単位は Issue とし、REQ-qyk0 もそう読み替える。Task と、Goal に届かない Task を止める規則（REQ-2q76）は廃止する。実装待ちの印だけを REQ ごとに ledger/pending/ に分け、印の追加と解除で PR が同じファイルを取り合わないようにする。置き換えた決定は採用の前提ではないので、REQ-zs6k が辿る depends_on ではなく supersedes で指す。"
-	depends_on:    ["REQ-8nye", "REQ-e3mf", "REQ-qyk0", "REQ-zs6k"]
+	why:           "仕様の変更。Task の spec は REQ の goal と、issue は GitHub の Issue と重なり、作業の単位は Issue が受け持っている。Task にしかない役目は先に入れた検査を実装待ちにする pending だけだった。そこで Task と、Goal に届かない Task を止める規則（REQ-2q76）をやめ、実装待ちの印を REQ ごとに ledger/pending/ に 1 ファイル置く。1 件 1 ファイルなのは、印の追加と解除で PR どうしが同じファイルを取り合わないため。REQ-qyk0 の作業の単位は Issue に読み替える。"
+	depends_on:    ["REQ-8nye", "REQ-e3mf", "REQ-qyk0"]
 	supersedes:    ["DEC-d2a0"]
 }
 
@@ -144,4 +144,13 @@ nodes: "DEC-m3kv": {
 	reversibility: "easy"
 	why:           "仕様の変更。REQ-qyk0 は残す。ただし Issue と依存を GitHub の API から直接読む形にすると、whyline が GitHub に縛られる。読み出し先は差し替えられる形にし、GitHub はその 1 つとする。受け入れテストは GitHub を呼ばず、仮の読み出し先で確かめる。どう差し替えるかは GOAL-hnsk を始めるときに決める。"
 	depends_on:    ["REQ-qyk0", "DEC-c5p5"]
+}
+
+nodes: "DEC-r8t3": {
+	kind:          "Decision"
+	title:         "決定の置き換えを依存と分けて記録する"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "仕様の追加。置き換えた決定は新しい決定を採用する前提ではないので、depends_on と分けて supersedes で指す。REQ-zs6k は depends_on だけを辿り、置き換え済みの決定への依存が残っていれば違反とする。"
+	depends_on:    ["REQ-zs6k"]
 }
