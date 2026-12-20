@@ -4,6 +4,7 @@
 // Pending acceptance tests are still type-checked and run, and must fail: a pending test that passes is a violation.
 // `whyline check` handles the ledger and rules; `whyline test` runs the acceptance tests. CI and local call the same commands.
 import assert from "node:assert/strict";
+import { rmSync } from "node:fs";
 import { test } from "node:test";
 import { GOAL, REQ, SPEC, check, ledger, makeRepo, pendingMarker, runTests, violations, type Run } from "./run.ts";
 
@@ -81,4 +82,20 @@ test("without the marker a failing test fails and a passing test passes", () => 
   assert.ok(violations(fail).some((v) => v.id === "REQ-0003"), fail.lines.join("\n"));
   const pass = runTests(repoWith(passing, false));
   assert.equal(pass.status, 0, `${pass.stderr}\n${pass.lines.join("\n")}`);
+});
+
+test("a nested acceptance test counts as REQ coverage and is executed", (t) => {
+  const repo = makeRepo({
+    "ledger/ledger.cue": ledger(GOAL, REQ, SPEC, TREQ),
+    "acceptance/nested/REQ-0003.behaviour.test.ts": failing,
+  });
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+
+  const checked = check(repo);
+  assert.equal(checked.status, 0, checked.stderr + checked.lines.join("\n"));
+  assert.equal(summary(checked).violations, 0);
+
+  const tested = runTests(repo);
+  assert.equal(tested.status, 1, tested.stderr + tested.lines.join("\n"));
+  assert.ok(violations(tested).some((row) => row.rule === "REQ-8nye" && row.id === "REQ-0003"), tested.lines.join("\n"));
 });

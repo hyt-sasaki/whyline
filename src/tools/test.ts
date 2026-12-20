@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { TestEvent } from "node:test/reporters";
@@ -61,19 +61,13 @@ async function test(args: string[]): Promise<number> {
   const started = performance.now();
   const root = process.cwd();
   const kit = join(import.meta.dirname, "../..");
-  const { ledgerFiles, loadGraph, pendingRules, ruleReq } = await import("../kernel/graph.ts");
+  const { acceptanceTests, ledgerFiles, loadGraph, pendingRules } = await import("../kernel/graph.ts");
   const graph = loadGraph(ledgerFiles(join(root, "ledger"), join(kit, "ledger/schema.cue")));
   if ("diagnostic" in graph) return reportChecks(ledgerViolations(graph.diagnostic), 0, started);
   const pending = pendingRules(graph.store);
-  const dir = join(root, "acceptance");
   const entries: CheckEntry[] = [];
-  if (!existsSync(dir)) return reportChecks(entries, 0, started);
-  const files = readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((file) => file.isFile() && file.name.endsWith(".test.ts"))
-    .map((file) => join(file.parentPath, file.name)).sort();
-  for (const file of files) {
+  for (const { path: file, req } of acceptanceTests(root)) {
     const name = basename(file);
-    const req = ruleReq(name);
     const id = req ?? name;
     const waiting = req !== undefined && pending.has(req);
     const typeError = waiting ? typeCheck(file, kit) : undefined;
