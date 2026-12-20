@@ -44,31 +44,6 @@ export function neededArtifacts(paths: readonly string[], body: string): Artifac
   return required;
 }
 
-export function missingArtifacts(required: readonly ArtifactName[], head: string, artifacts: unknown): ArtifactName[] {
-  if (!Array.isArray(artifacts)) throw new Error("Artifacts の応答が一覧ではありません。");
-  return required.filter((name) => !artifacts.some((item: unknown) => {
-    if (typeof item !== "object" || item === null) return false;
-    const { name: found, type, commit_oid, body } = item as Record<string, unknown>;
-    return found === name && commit_oid === head && typeof body === "string" &&
-      (name === "verification" ? type === "generic" :
-        type === "embedded_html" && body.includes(`<!-- explainer-check: ok ${head} -->`));
-  }));
-}
-
-export function artifactsStatus(required: readonly ArtifactName[], head: string, artifacts: unknown): {
-  state: "pending" | "success";
-  description: string;
-} {
-  const missing = missingArtifacts(required, head, artifacts);
-  return missing.length ? {
-    state: "pending",
-    description: `待ち：${missing.join("、")}。AGENTS.md「Issue と PR の Artifacts」を参照。`,
-  } : {
-    state: "success",
-    description: required.length ? "必要な Artifacts がそろっています。" : "このPRに必要な Artifacts はありません。",
-  };
-}
-
 if (import.meta.main) {
   try {
     const [body, ...extra] = process.argv.slice(2);

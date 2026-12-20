@@ -34,6 +34,8 @@ type Fixture = {
   reviewFile?: boolean;
   baseRows?: unknown[];
   eventBaseRows?: unknown[];
+  workflowGuide?: string;
+  artifacts?: string;
 };
 
 function fixture(opts: Fixture = {}) {
@@ -46,7 +48,9 @@ function fixture(opts: Fixture = {}) {
     copyFileSync(tester, join(root, "src/check-instructions.ts"));
     const task = opts.task ?? "check";
     const job = opts.job ?? "unrelated";
-    write("AGENTS.md", rootGuide(opts.rule ?? mark(after)));
+    write("AGENTS.md", rootGuide(opts.rule ?? mark(after)) +
+      (opts.artifacts ? "\n\n## Issue と PR の Artifacts\n\n" + opts.artifacts : ""));
+    if (opts.workflowGuide !== undefined) write(".github/workflows/AGENTS.md", opts.workflowGuide);
     write("ledger/AGENTS.md", opts.ledger ?? "# REQ\n\n- 観点を読む。 <!-- RULE-b318 -->\n");
     write("package.json", '{"type":"module"}');
     write("mise.toml", '[tasks."' + task + '"]\nrun = "echo unused"\n');
@@ -183,4 +187,35 @@ test("基点と同数なら ID が入れ替わっても通り、減った場合�
   const fewer = fixture({ baseRows: [previous, todoRow], rows: [checkRow, viewRow, todoRow] });
   assert.equal(same.status, 0, same.stderr);
   assert.equal(fewer.status, 0, fewer.stderr);
+});
+
+const artifactsRule = { ...checkRow, id: "RULE-g6t8" };
+const workflowRule = { ...proseRow, id: "RULE-z9j4" };
+const workflowTable = (row: string) => "| 決まり | 理由 | 守らせる所 |\n| --- | --- | --- |\n" + row;
+const workflowRow = "| " + mark("資料は手元で確かめる。", workflowRule.id) + " | CI を増やさない | 人のレビュー |";
+
+test("workflow の表は印と一覧を照合し、片方だけの場合を拒む", () => {
+  const unlisted = fixture({ workflowGuide: workflowTable(workflowRow) });
+  assert.equal(unlisted.status, 1);
+  assert.match(unlisted.stderr, /workflows\/AGENTS\.md:3: RULE-z9j4:.*登録/);
+  const missing = fixture({ rows: [...defaultRules, workflowRule], workflowGuide: workflowTable("| 資料を確かめる | 省略 | レビュー |") });
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /RULE-z9j4: 指示ファイルに ID の付いた行を/);
+});
+
+test("同じ workflow の印を重複して置くと落ちる", () => {
+  const result = fixture({ rows: [...defaultRules, workflowRule], workflowGuide: workflowTable(workflowRow + "\n" + workflowRow) });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /workflows\/AGENTS\.md:4: RULE-z9j4:.*重複/);
+});
+
+test("Artifacts の節は印付きの規則だけ登録し、中身を説明する箇条は対象にしない", () => {
+  const unmarked = "- verification に実際の出力を載せる。";
+  const matching = fixture({
+    rows: [...defaultRules, artifactsRule, workflowRule],
+    workflowGuide: workflowTable(workflowRow),
+    artifacts: mark("- Artifacts の判定は `check` が守らせる。", artifactsRule.id) + "\n" + unmarked,
+  });
+  assert.equal(matching.status, 0, matching.stderr);
+  assert.match(matching.stdout, /5 件、違反 0 件/);
 });

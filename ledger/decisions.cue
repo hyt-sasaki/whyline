@@ -175,9 +175,9 @@ nodes: "DEC-t4v8": {
 
 nodes: "DEC-a8h4": {
 	kind:          "Decision"
-	title:         "説明資料のはみ出しの検査は手元の載せるタスクで走らせ、CI ではブラウザを動かさない"
+	title:         "PR の Artifacts の照合とはみ出しの検査は、手元のタスクとレビューで行い、CI では行わない"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "見逃しても読みにくくなるだけで致命的ではなく、CI の計算を割かない。載せるタスクを通さず API から直接載せる抜け道は、たまになら許す"
-	revisit_if:    "印のない説明資料や、はみ出しの残った説明資料が続けて見つかったとき"
+	why:           "Artifacts は判断を助けるもので、見逃しても致命的な欠陥にならず、CI の金額と時間に見合わない"
+	revisit_if:    "Artifacts のない PR や、はみ出しの残った説明資料が、レビューで続けて見つかったとき"
 }

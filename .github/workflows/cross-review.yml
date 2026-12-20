@@ -2,14 +2,13 @@ name: 相互レビューの判定
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, edited]
+    types: [opened, synchronize, reopened, ready_for_review]
   pull_request_review:
     types: [submitted, edited, dismissed]
   issue_comment:
     types: [created, edited]
 
 permissions:
-  contents: read
   pull-requests: read
   issues: read
   statuses: write
@@ -85,42 +84,4 @@ jobs:
               state: missing.length ? 'failure' : 'success',
               description,
               target_url: `${context.serverUrl}/${repo.owner}/${repo.repo}/actions/runs/${context.runId}`,
-            });
-
-      # The PR's files and body are API data; never load the PR's checkout or code.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
-      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
-        # The first rollout PR cannot yet load the adapter from the default branch.
-        if: ${{ hashFiles('.github/workflows/pr-metadata.ts') != '' }}
-        with:
-          script: |
-            const { join } = require('node:path');
-            const { pathToFileURL } = require('node:url');
-            const { publishArtifactsStatus } = await import(pathToFileURL(
-              join(process.env.GITHUB_WORKSPACE, '.github/workflows/pr-metadata.ts')).href);
-            const repo = context.repo;
-            const pull_number = context.payload.pull_request?.number ?? context.payload.issue?.number;
-            const args = { ...repo, pull_number };
-            await publishArtifactsStatus({
-              async readPull() {
-                const { data: pr } = await github.rest.pulls.get(args);
-                return { head: pr.head.sha, base: pr.base.sha, body: pr.body ?? '',
-                  open: pr.state === 'open', changedFileCount: pr.changed_files };
-              },
-              readFiles: () => github.paginate(github.rest.pulls.listFiles, { ...args, per_page: 100 }),
-              async readArtifacts(commit_oid) {
-                const { data } = await github.request(
-                  'GET /repos/{owner}/{repo}/pulls/{pull_number}/artifacts', { ...args, commit_oid });
-                return data;
-              },
-              async publish(sha, status) {
-                core.info(status.description);
-                await github.rest.repos.createCommitStatus({
-                  ...repo, sha, context: 'artifacts', ...status,
-                  target_url: `${context.serverUrl}/${repo.owner}/${repo.repo}/actions/runs/${context.runId}`,
-                });
-              },
             });

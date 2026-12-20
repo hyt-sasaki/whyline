@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { missingArtifacts } from "../.github/workflows/artifacts-needed.ts";
 
 const head = "a".repeat(40);
 const base = "b".repeat(40);
@@ -48,8 +47,6 @@ done`);
     const commit_oid = readFileSync(join(dir, "commit"), "utf8");
     assert.equal(body, `${html}\n<!-- explainer-check: ok ${head} -->\n`);
     assert.equal(commit_oid, head);
-    assert.deepEqual(missingArtifacts(["explainer"], head, [{ name: "explainer", type: "embedded_html",
-      commit_oid, body }]), []);
     assert.equal(readFileSync(file, "utf8"), html);
   } finally {
     rmSync(dir, { recursive: true, force: true });

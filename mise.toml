@@ -67,7 +67,7 @@ run = "node .github/workflows/check-workflows.ts"
 
 [tasks."artifacts:needed"]
 description = "List the PR Artifacts required by the change and PR body"
-run = "node .github/workflows/artifacts-needed.ts"
+run = "node src/artifacts-needed.ts"
 
 [tasks."artifacts:put"]
 description = "Check and upload a PR Artifact for its current head"
