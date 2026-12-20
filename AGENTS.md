@@ -123,6 +123,8 @@ Issue と PR の Artifacts 欄には本文だけでは伝わりにくい図、�
 PR の Artifacts は head にひも付け、push のたびに必要なものを載せ直す。
 
 - PR の必須 Artifacts の判定は `artifacts:needed` が守らせる。 <!-- RULE-g6t8 -->
+- `verification`（Markdown）：確かめたことの手順と、変更前後の実際の出力を並べる。
+- `explainer`（HTML）：構成と検査は `issue-pr-artifacts` スキルに従う。
 - 操作や時間の流れを見せる場合は、動画や画像を `walkthrough`（Markdown）に添付する。
 
 Issue には次を載せる。どれも Issue を立てた担当が載せる。計画が変わったら同じ名前で載せ直す。
