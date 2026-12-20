@@ -9,15 +9,19 @@ import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX } from "../kernel/evaluability.
 import type { ToolMeta } from "../kernel/permissions.ts";
 
 export const meta = { name: "test", category: "test" } as const satisfies ToolMeta;
-type Outcome = { name: string; result: "pass" | "fail" | "error"; detail?: string };
+type Outcome = { name: string; result: "pass" | "fail" | "error" | "skip" | "todo"; detail?: string };
 
 // As a Node test reporter, keep test output separate from whyline's JSON lines.
 export default async function* testReport(events: AsyncIterable<TestEvent>): AsyncGenerator<string> {
   for await (const { type, data } of events) {
-    if (type === "test:pass" && data.details.type === "test" && !data.skip && !data.todo) {
+    if ((type === "test:pass" || type === "test:fail") && (data.skip || data.todo)) {
+      yield JSON.stringify({ name: data.name, result: data.skip ? "skip" : "todo" }) + "\n";
+      continue;
+    }
+    if (type === "test:pass" && data.details.type === "test") {
       yield JSON.stringify({ name: data.name, result: "pass" }) + "\n";
     }
-    if (type === "test:fail" && !data.todo) {
+    if (type === "test:fail") {
       const error = data.details.error as Error & { failureType?: string; exitCode?: number };
       if (error.failureType === "subtestsFailed") continue;
       // A suite registration failure can also be reported as testCodeFailure.
@@ -69,7 +73,7 @@ function execute(file: string): Outcome[] {
   if (result.error) throw result.error;
   if (result.status === null) throw new Error(`受け入れテストが終了しませんでした: ${result.signal}`);
   const outcomes = result.stdout.trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as Outcome);
-  if (result.status !== 0 && !outcomes.some(({ result }) => result !== "pass")) {
+  if (result.status !== 0 && !outcomes.some(({ result }) => result === "fail" || result === "error")) {
     return [...outcomes, { name: file, result: "error", detail: result.stderr.trim() || `終了コード ${result.status}` }];
   }
   return outcomes;
@@ -99,7 +103,9 @@ async function test(args: string[]): Promise<number> {
       row("実際に失敗するテストがありません", "実装待ちの振る舞いを確かめるテストを実行してください");
     }
     for (const outcome of outcomes) {
-      if (outcome.result === "pass") {
+      if (outcome.result === "skip" || outcome.result === "todo") {
+        if (waiting) row(`実装待ちのテスト「${outcome.name}」が ${outcome.result} になっています`, "テストを実行し、未実装の振る舞いを確かめてください");
+      } else if (outcome.result === "pass") {
         if (waiting) row(`実装待ちのテスト「${outcome.name}」が通りました`, `実装済みなら ledger/pending/${id}.cue を削除し、未実装ならテストを直してください`);
       } else if (outcome.result === "fail" && waiting && typeError === undefined) {
         row(`実装待ちのテスト「${outcome.name}」が失敗しました: ${outcome.detail}`, "実装でテストを通し、実装待ちの印を外してください", "pending");

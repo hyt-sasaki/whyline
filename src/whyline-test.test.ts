@@ -92,3 +92,21 @@ describe("registered", () => { it("assertion failed", () => assert.equal(1, 2));
   assert.match(failedTest.output, /"rule":"REQ-8nye","verdict":"pending","id":"REQ-0003".*assertion failed/);
   assert.doesNotMatch(failedTest.output, /"verdict":"violation"/);
 });
+
+test("an actual failure cannot hide skipped or todo tests in a pending file", (t) => {
+  const root = fixture(t);
+  put(root, "ledger/pending/REQ-0003.cue", `package ledger\npending: "${req}": true\n`);
+  for (const flag of ["skip", "todo"]) {
+    put(root, nested, `import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+describe("mixed", () => {
+  it("ordinary assertion", () => assert.equal(1, 2));
+  it("deferred test", { ${flag}: true }, () => assert.equal(3, 4));
+});
+`);
+    const result = whyline(root, "test");
+    assert.equal(result.status, 1, flag + ": " + result.diagnostic);
+    assert.match(result.output, /"verdict":"pending","id":"REQ-0003".*ordinary assertion/);
+    assert.match(result.output, new RegExp(`"verdict":"violation","id":"REQ-0003".*deferred test.*${flag}`));
+  }
+});
