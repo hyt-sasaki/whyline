@@ -47,9 +47,12 @@ function taskPaths(mise: string, manifest: string): string[] {
   });
 }
 
-function checkDependencies(ref: string): Set<string> {
-  const files = new Set(nulList(git("ls-tree", "-rz", "--format=%(objectmode) %(path)", ref, "--"))
+function trackedFiles(ref: string): Set<string> {
+  return new Set(nulList(git("ls-tree", "-rz", "--format=%(objectmode) %(path)", ref, "--"))
     .filter((entry) => entry.startsWith("100644 ") || entry.startsWith("100755 ")).map((entry) => entry.slice(7)));
+}
+
+function checkDependencies(ref: string, files: Set<string>, eitherRef: Set<string>): Set<string> {
   const read = (path: string) => files.has(path) ? git("show", `${ref}:${path}`) : "";
   const result = new Set(taskPaths(read("mise.toml"), read("package.json")).filter((path) => files.has(path)));
   for (const test of files) {
@@ -58,10 +61,10 @@ function checkDependencies(ref: string): Set<string> {
       ?.filter((token) => !token.startsWith("//") && !token.startsWith("/*")) ?? [];
     for (const token of tokens) {
       // Whole literals cover both imports and fixture reads; snippets in strings are not parsed as code.
-      const literal = token.match(/^(["'])([^\r\n]+)\1$/)?.[2];
-      if (!literal || posix.isAbsolute(literal)) continue;
+      const literal = token.match(/^(["'\x60])([^\r\n]+)\1$/)?.[2];
+      if (!literal || (token[0] === "`" && literal.includes("${")) || posix.isAbsolute(literal)) continue;
       for (const path of [posix.normalize(literal), posix.join(posix.dirname(test), literal)]) {
-        if (files.has(path)) result.add(path);
+        if (eitherRef.has(path)) result.add(path);
       }
     }
   }
@@ -89,7 +92,10 @@ export function changedDefinition(files: string[], base: string): string {
   const prefixes = Object.entries(JSON.parse(execFileSync("cue", ["export", ...files, "-e", "paths", "--out", "json"], {
     encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
   })) as Record<string, PathClass>).sort(([a], [b]) => b.length - a.length);
-  const check = new Set([...checkDependencies(fork), ...checkDependencies("HEAD")]);
+  const before = trackedFiles(fork);
+  const after = trackedFiles("HEAD");
+  const eitherRef = new Set([...before, ...after]);
+  const check = new Set([...checkDependencies(fork, before, eitherRef), ...checkDependencies("HEAD", after, eitherRef)]);
   const changed: [string, Side][] = [];
   for (const path of paths) {
     if (check.has(path)) {

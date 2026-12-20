@@ -92,9 +92,10 @@ test("acceptance imports and whole literal fixture paths count, but not code sam
     'const example = "from \'../samples/ignored.ts\'";',
     '// readFileSync("data/comment.txt");',
     'const directory = "examples/";',
+    'readFileSync(`data/template.json`);',
   ].join("\n");
   for (const [path, status] of [
-    ["data/project.json", 1], ["sample/expected.json", 1], ["acceptance/flows/helper.ts", 1],
+    ["data/project.json", 1], ["sample/expected.json", 1], ["acceptance/flows/helper.ts", 1], ["data/template.json", 1],
     ["samples/ignored.ts", 0], ["data/comment.txt", 0], ["examples/other.ts", 0],
   ] as const) {
     await t.test(path, (sub) => {
@@ -109,6 +110,32 @@ test("acceptance imports and whole literal fixture paths count, but not code sam
       const run = repo.check();
       assert.equal(run.status, status, run.stderr + run.stdout);
       if (status) assert.ok(run.stdout.includes('"id":' + JSON.stringify(path)), run.stdout);
+    });
+  }
+});
+
+test("an acceptance path may be referenced in a different commit than the file", async (t) => {
+  const source = "acceptance/flow.test.ts";
+  const data = "data/example.json";
+  const withPath = 'readFileSync("data/example.json");\n';
+  const withoutPath = "// no fixture reference\n";
+  for (const added of [true, false]) {
+    await t.test(added ? "old reference, newly added file" : "new reference, deleted file", (sub) => {
+      const repo = project(sub, {
+        // Isolate the finding: an edit of the acceptance test itself must not trigger the rule.
+        "ledger/paths.cue": 'package ledger\npaths: {"acceptance/": "free", "src/": "impl"}\n',
+        [source]: added ? withPath : withoutPath,
+        ...(added ? {} : { [data]: "{}\n" }),
+        "src/work.ts": "\n",
+      });
+      repo.write(source, added ? withoutPath : withPath);
+      if (added) repo.write(data, "{}\n");
+      else unlinkSync(join(repo.cwd, data));
+      repo.write("src/work.ts", "// implementation change\n");
+      repo.commit();
+      const run = repo.check();
+      assert.equal(run.status, 1, run.stderr + run.stdout);
+      assert.match(run.stdout, /"id":"data\/example\.json"/);
     });
   }
 });
