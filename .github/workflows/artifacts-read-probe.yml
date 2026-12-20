@@ -1,0 +1,20 @@
+name: Read PR Artifacts once
+on:
+  push:
+    branches: [dot/whyline-116-artifacts-read-probe]
+permissions:
+  pull-requests: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          set -euo pipefail
+          test "$TARGET_REPO" = hyt-sasaki/whyline
+          head=$(gh api "repos/$TARGET_REPO/pulls/125" --jq '.head.sha')
+          gh api "repos/$TARGET_REPO/pulls/125/artifacts?commit_oid=$head" \
+            --jq 'map({name, type, commit_oid, body_readable: (.body | type == "string")})'
