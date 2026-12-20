@@ -9,8 +9,13 @@ function acceptancePaths(test: string, contents: string, resolve: (specifier: st
   if (errors.length) throw new Error(`受け入れテスト ${test} を構文解析できません: ${errors[0].message}`);
   const modules = new Map<number, string>();
   const strings = new Map<number, string>();
+  const literal = (node: Node | null | undefined) => {
+    if (node?.type === "Literal" && typeof node.value === "string") return node.value;
+    if (node?.type === "TemplateLiteral" && !node.expressions.length) return node.quasis[0].value.cooked ?? undefined;
+  };
   const module = (node: Node | null | undefined) => {
-    if (node?.type === "Literal" && typeof node.value === "string") modules.set(node.start, node.value);
+    const value = literal(node);
+    if (node && value !== undefined) modules.set(node.start, value);
   };
   new Visitor({
     ImportDeclaration: (node) => module(node.source),
@@ -23,6 +28,10 @@ function acceptancePaths(test: string, contents: string, resolve: (specifier: st
     },
     Literal: (node) => {
       if (typeof node.value === "string") strings.set(node.start, node.value);
+    },
+    TemplateLiteral: (node) => {
+      const value = literal(node);
+      if (value !== undefined) strings.set(node.start, value);
     },
   }).visit(program);
   const result = new Set<string>();

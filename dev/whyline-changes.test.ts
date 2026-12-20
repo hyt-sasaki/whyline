@@ -96,7 +96,7 @@ test("acceptance imports and whole literal fixture paths count, but not code sam
     'readFileSync(`data/template.json`);',
   ].join("\n");
   for (const [path, status] of [
-    ["data/project.json", 1], ["sample/expected.json", 1], ["acceptance/flows/helper.ts", 1], ["data/template.json", 0],
+    ["data/project.json", 1], ["sample/expected.json", 1], ["acceptance/flows/helper.ts", 1], ["data/template.json", 1],
     ["samples/ignored.ts", 0], ["data/comment.txt", 0], ["examples/other.ts", 0],
   ] as const) {
     await t.test(path, (sub) => {
@@ -195,18 +195,23 @@ test("extensionless requires resolve files and directory indexes from each track
   }
 });
 
-test("a working-tree file cannot hide a committed module from change evaluation", (t) => {
-  const repo = project(t, {
-    "acceptance/flow.test.ts": 'require("../support/helper");',
-    "src/work.ts": "\n",
-  });
-  repo.write("support/helper.js", "module.exports = 1;\n");
-  repo.write("src/work.ts", "// implementation\n");
-  repo.commit();
-  repo.write("support/helper", "untracked\n");
-  const run = repo.check();
-  assert.equal(run.status, 1, run.stderr + run.stdout);
-  assert.match(run.stdout, /"id":"support\/helper\.js"/);
+test("untracked and ignored working-tree files cannot hide a committed module", async (t) => {
+  for (const ignored of [false, true]) {
+    await t.test(ignored ? "ignored" : "untracked", (sub) => {
+      const repo = project(sub, {
+        "acceptance/flow.test.ts": 'require("../support/helper");',
+        "src/work.ts": "\n",
+        ...(ignored ? { ".gitignore": "support/helper\n" } : {}),
+      });
+      repo.write("support/helper.js", "module.exports = 1;\n");
+      repo.write("src/work.ts", "// implementation\n");
+      repo.commit();
+      repo.write("support/helper", "working tree only\n");
+      const run = repo.check();
+      assert.equal(run.status, 1, run.stderr + run.stdout);
+      assert.match(run.stdout, /"id":"support\/helper\.js"/);
+    });
+  }
 });
 
 test("the scan subprocess can read its snapshot but cannot write to it", (t) => {

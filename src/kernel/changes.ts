@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
-import { extname, join, posix } from "node:path";
+import { basename, extname, join, posix } from "node:path";
 import { nodePermissions } from "./permissions.ts";
 
 type Side = "check" | "impl";
@@ -62,15 +62,18 @@ function checkDependencies(ref: string, files: Set<string>, eitherRef: Set<strin
     .map((path) => [path, read(path)]);
   if (!tests.length) return result;
 
-  // Resolve only against the matching tree. A dirty HEAD also needs an isolated checkout.
-  const checkout = ref !== "HEAD" || Boolean(git("status", "--porcelain", "--untracked-files=normal"));
-  const dir = checkout ? join(tmpdir(), `whyline-resolve-${randomUUID()}`) : process.cwd();
-  if (checkout) git("-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", "--", dir, ref);
+  // Even an ignored file can shadow the committed target of an extensionless require.
+  const dir = join(tmpdir(), `whyline-resolve-${randomUUID()}`);
+  git("-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", "--", dir, ref);
   try {
     // Only this kit-owned process loads the native parser and resolver, never project code.
     const worker = join(import.meta.dirname, "source-paths" + extname(import.meta.filename));
+    const kit = join(import.meta.dirname, "../..");
+    const dependencies = join(kit, "../..");
+    // npm may hoist the published kit's native bindings alongside the scoped package.
+    const kitRoot = basename(dependencies) === "node_modules" ? dependencies : kit;
     const scanned = spawnSync(process.execPath, [
-      ...nodePermissions("scan", [dir, join(import.meta.dirname, "../..")]), worker, dir,
+      ...nodePermissions("scan", [dir, kitRoot]), worker, dir,
     ], {
       input: JSON.stringify({ tests, files: [...files] }), encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
     });
@@ -79,7 +82,7 @@ function checkDependencies(ref: string, files: Set<string>, eitherRef: Set<strin
     for (const path of JSON.parse(scanned.stdout) as string[]) if (eitherRef.has(path)) result.add(path);
     return result;
   } finally {
-    if (checkout) git("worktree", "remove", "--force", "--", dir);
+    git("worktree", "remove", "--force", "--", dir);
   }
 }
 
