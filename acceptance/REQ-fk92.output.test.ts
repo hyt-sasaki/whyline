@@ -23,8 +23,8 @@ test("two violations of the same rule exit 1 with one JSON line each and a final
   const repo = makeRepo({
     "ledger/ledger.cue": ledger(
       GOAL, REQ, SPEC,
-      `nodes: "REQ-0002": {kind: "Req", goal: "GOAL-zzzz", statement: "s", verify: "rule"}`,
-      `nodes: "REQ-0003": {kind: "Req", goal: "GOAL-yyyy", statement: "s", verify: "rule"}`,
+      `nodes: "REQ-0002": {kind: "Req", goal: "GOAL-zzzz", statement: "s", verify: "manual"}`,
+      `nodes: "REQ-0003": {kind: "Req", goal: "GOAL-yyyy", statement: "s", verify: "manual"}`,
     ),
   });
   const run = check(repo);
