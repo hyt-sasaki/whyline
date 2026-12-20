@@ -5,7 +5,7 @@ CUE の定義ファイル（ledger/）と SPARQL ルール（rules/）を、小�
 
 ## 必ず守ること
 
-- CI の必須検査は `check` が守らせる。 <!-- RULE-a7k2 -->
+- CI で変更が検査を通ることは `check` が守らせる。 <!-- RULE-a7k2 -->
 - `ledger/` と `rules/` は人が持つ正本。頼まれていない追加・変更・削除はしない。 <!-- RULE-r9c4 -->
   変更が必要だと思ったら、理由を添えて提案する。
 - REQ を書く・変えるときは `ledger/AGENTS.md` に従う。 <!-- RULE-q2j8 -->

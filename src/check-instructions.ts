@@ -66,7 +66,7 @@ function run(command: string, args: string[]): unknown {
 
 function checkNames(wanted: Set<string>): Set<string> {
   if (wanted.size === 0) return new Set();
-  const tasks = run("mise", ["tasks", "ls", "--json", "--no-global", "--hidden"]);
+  const tasks = run("mise", ["tasks", "ls", "--json", "--hidden"]);
   if (!array(tasks)) throw new Error("mise のタスク一覧を読み直してください。");
   const names = new Set<string>();
   for (const task of tasks) {

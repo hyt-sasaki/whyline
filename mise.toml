@@ -34,6 +34,7 @@ description = "Run tests for development tools"
 run = "node --test 'src/*.test.ts'"
 
 [tasks.check]
+run = "mise run check:instructions"
 description = "All checks; must pass before pushing"
 depends = ["check:ledger", "check:types", "check:dev-tools", "scenarios"]
 

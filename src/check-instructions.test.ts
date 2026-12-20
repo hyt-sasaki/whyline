@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 const tester = join(import.meta.dirname, "check-instructions.ts");
 const before = "- push の前に `mise run check` を通す。通らない変更は push しない。";
-const after = "- CI の必須検査は `check` が守らせる。";
+const after = "- CI で変更が検査を通ることは `check` が守らせる。";
 const id = "RULE-a7k2";
 const check = { kind: "check", name: "check" };
 const view = { kind: "viewpoint", path: "reviews/example.md" };
@@ -89,12 +89,4 @@ for (const { name, opts, diagnostic } of failures) {
 test("mise.toml にタスクがなくても実在する workflow の job 名を使える", () => {
   const result = fixture({ task: "other", job: "check" });
   assert.equal(result.status, 0, result.stderr);
-});
-
-
-test("リポジトリの指示と一覧の現物を照合する", () => {
-  const result = spawnSync(process.execPath, [tester], { encoding: "utf8", timeout: 30_000 });
-  assert.ifError(result.error);
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /違反 0 件/);
 });
