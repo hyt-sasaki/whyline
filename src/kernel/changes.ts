@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { extname, join, posix } from "node:path";
+import { nodePermissions } from "./permissions.ts";
 
 type Side = "check" | "impl";
 type PathClass = Side | "hard" | "contract" | "free";
@@ -69,7 +70,7 @@ function checkDependencies(ref: string, files: Set<string>, eitherRef: Set<strin
     // Only this kit-owned process loads the native parser and resolver, never project code.
     const worker = join(import.meta.dirname, "source-paths" + extname(import.meta.filename));
     const scanned = spawnSync(process.execPath, [
-      "--allow-addons", "--disable-warning=PERM0001", "--disable-warning=PERM0002", worker, dir,
+      ...nodePermissions("scan", [dir, join(import.meta.dirname, "../..")]), worker, dir,
     ], {
       input: JSON.stringify({ tests, files: [...files] }), encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
     });

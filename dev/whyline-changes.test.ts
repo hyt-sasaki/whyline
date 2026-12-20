@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { nodePermissions } from "../src/kernel/permissions.ts";
 
 const pending = "ledger/pending/REQ-0001.cue";
 const marker = 'package ledger\npending: "REQ-0001": true\n';
@@ -206,4 +207,24 @@ test("a working-tree file cannot hide a committed module from change evaluation"
   const run = repo.check();
   assert.equal(run.status, 1, run.stderr + run.stdout);
   assert.match(run.stdout, /"id":"support\/helper\.js"/);
+});
+
+test("the scan subprocess can read its snapshot but cannot write to it", (t) => {
+  const repo = project(t, { "support/input.txt": "fixture" });
+  const input = join(repo.cwd, "support/input.txt");
+  const output = join(repo.cwd, "support/output.txt");
+  const kit = join(import.meta.dirname, "..");
+  const child = spawnSync(process.execPath, [
+    ...nodePermissions("scan", [repo.cwd, kit]),
+    "--input-type=module", "-e",
+    `import { readFileSync, writeFileSync } from "node:fs";
+     console.log(readFileSync(process.argv[1], "utf8"));
+     writeFileSync(process.argv[2], "not allowed");`,
+    input, output,
+  ], { cwd: repo.cwd, encoding: "utf8", timeout: 30_000 });
+  assert.ifError(child.error);
+  assert.equal(child.stdout.trim(), "fixture");
+  assert.equal(child.status, 1, child.stderr);
+  assert.match(child.stderr, /ERR_ACCESS_DENIED/);
+  assert.equal(existsSync(output), false);
 });
