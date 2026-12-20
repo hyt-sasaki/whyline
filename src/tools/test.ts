@@ -20,7 +20,9 @@ export default async function* testReport(events: AsyncIterable<TestEvent>): Asy
     if (type === "test:fail" && !data.todo) {
       const error = data.details.error as Error & { failureType?: string; exitCode?: number };
       if (error.failureType === "subtestsFailed") continue;
-      const result = error.failureType === "testCodeFailure" && error.exitCode === undefined ? "fail" : "error";
+      // A suite registration failure can also be reported as testCodeFailure.
+      const result = data.details.type === "test" && error.failureType === "testCodeFailure" &&
+        error.exitCode === undefined ? "fail" : "error";
       yield JSON.stringify({ name: data.name, result, detail: error.message }) + "\n";
     }
   }

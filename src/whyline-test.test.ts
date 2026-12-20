@@ -71,3 +71,24 @@ test("pending acceptance is type-checked and run with a real TypeScript 5 compil
   assert.equal(error.status, 1, error.diagnostic);
   assert.match(error.output, /"rule":"REQ-8nye","verdict":"violation","id":"REQ-0003".*TS2322/);
 });
+
+test("a pending test rejects a suite that throws before registering a child", (t) => {
+  const root = fixture(t);
+  put(root, "ledger/pending/REQ-0003.cue", `package ledger\npending: "${req}": true\n`);
+  put(root, nested, `import { describe } from "node:test";
+describe("cannot register", () => { throw new Error("suite registration failed"); });
+`);
+  const failedSuite = whyline(root, "test");
+  assert.equal(failedSuite.status, 1, failedSuite.diagnostic);
+  assert.match(failedSuite.output, /"rule":"REQ-8nye","verdict":"violation","id":"REQ-0003".*suite registration failed/);
+  assert.doesNotMatch(failedSuite.output, /"verdict":"pending"/);
+
+  put(root, nested, `import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+describe("registered", () => { it("assertion failed", () => assert.equal(1, 2)); });
+`);
+  const failedTest = whyline(root, "test");
+  assert.equal(failedTest.status, 0, failedTest.diagnostic);
+  assert.match(failedTest.output, /"rule":"REQ-8nye","verdict":"pending","id":"REQ-0003".*assertion failed/);
+  assert.doesNotMatch(failedTest.output, /"verdict":"violation"/);
+});
