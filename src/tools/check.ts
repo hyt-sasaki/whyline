@@ -4,17 +4,9 @@ import { fileURLToPath } from "node:url";
 import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX, requireBase } from "../kernel/evaluability.ts";
 import type { Violation } from "../kernel/graph.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
+import { reportChecks, ledgerViolations } from "../kernel/check-output.ts";
 
 export const meta = { name: "check", category: "check" } as const satisfies ToolMeta;
-
-function ledgerViolations(diagnostic: string): Violation[] {
-  return diagnostic.split(/\n(?=\S)/).map((message) => ({
-    rule: "REQ-gcs4",
-    id: /^(?:nodes|pending)\."?((?:GOAL|SPEC|REQ|DEC)-[a-z0-9]+)/i.exec(message)?.[1] ?? "ledger",
-    message,
-    fix: "定義ファイルをスキーマに合うように直してください。",
-  }));
-}
 
 async function check(args: string[]): Promise<number> {
   if (args.length !== 0 && (args.length !== 2 || args[0] !== "--base" || !args[1])) {
@@ -24,27 +16,24 @@ async function check(args: string[]): Promise<number> {
   const kit = join(import.meta.dirname, "../..");
   const dir = join(process.cwd(), "ledger");
   // Importing tool metadata in the launcher must not initialize Oxigraph before re-exec.
-  const { addVerificationEdges, ledgerFiles, loadGraph, runRule } = await import("../kernel/graph.ts");
+  const { addVerificationEdges, ledgerFiles, loadGraph, pendingRules, runRule } = await import("../kernel/graph.ts");
   const graph = loadGraph(ledgerFiles(dir, join(kit, "ledger", "schema.cue")));
   let violations: Violation[];
   let rules = 0;
+  let pending = new Set<string>();
   if ("diagnostic" in graph) {
     violations = ledgerViolations(graph.diagnostic);
   } else {
+    pending = pendingRules(graph.store);
     addVerificationEdges(graph.store, process.cwd());
     const rulesDir = join(kit, "rules");
     const names = readdirSync(rulesDir).filter((name) => name.endsWith(".rq")).sort();
     violations = names.flatMap((name) => runRule(graph.store, join(rulesDir, name)));
     rules = names.length;
   }
-  const key = ({ rule, id, message, fix }: Violation) => JSON.stringify([rule, id, message, fix]);
-  const ordered = violations.map((violation) => [key(violation), violation] as const)
-    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-  for (const [, { rule, id, message, fix }] of ordered) {
-    console.log(JSON.stringify({ rule, verdict: "violation", id, message, fix }));
-  }
-  console.log(JSON.stringify({ rules, violations: violations.length }));
-  return violations.length ? 1 : 0;
+  return reportChecks(violations.map((entry) => ({
+    ...entry, verdict: pending.has(entry.rule) ? "pending" : "violation",
+  })), rules);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

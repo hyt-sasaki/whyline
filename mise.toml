@@ -19,7 +19,7 @@ run = "npm ci --no-audit --no-fund"
 [tasks."check:ledger"]
 description = "Check the ledger, rule fixtures and CLI acceptance tests"
 # The kit checks its own ledger even on CI's shallow, detached checkout.
-run = ["node src/main.ts check --base HEAD", "node --test 'fixtures/**/*.test.ts' 'acceptance/**/*.test.ts'"]
+run = ["node src/main.ts check --base HEAD", "node --test 'fixtures/**/*.test.ts'", "node src/main.ts test"]
 
 [tasks."check:types"]
 description = "Type-check TypeScript (no emit)"
