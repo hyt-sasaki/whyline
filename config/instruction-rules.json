@@ -18,5 +18,8 @@
   {"id": "RULE-m2p9", "enforcer": {"kind": "prose"}, "category": "進め方", "why_prose": "機械では決められない", "broken": []},
   {"id": "RULE-s6y3", "enforcer": {"kind": "prose"}, "category": "正本", "why_prose": "検査をまだ書いていない", "next": "置き換え関係の両端の状態と、置き換え先に depends_on がないことを検査する。", "broken": [89]},
   {"id": "RULE-v4c8", "enforcer": {"kind": "prose"}, "category": "正本", "why_prose": "機械では決められない", "broken": []},
-  {"id": "RULE-z7h5", "enforcer": {"kind": "prose"}, "category": "書き方", "why_prose": "検査をまだ書いていない", "next": "REQ の category の有無と、設計行列の行が function / interface だけかを別々に確かめる。", "broken": []}
+  {"id": "RULE-z7h5", "enforcer": {"kind": "prose"}, "category": "書き方", "why_prose": "検査をまだ書いていない", "next": "REQ の category の有無と、設計行列の行が function / interface だけかを別々に確かめる。", "broken": []},
+  {"id": "RULE-g6t8", "enforcer": {"kind": "check", "name": "artifacts:needed"}, "category": "進め方", "broken": [104]},
+  {"id": "RULE-q7n2", "enforcer": {"kind": "prose"}, "category": "安全", "why_prose": "機械では決められない", "broken": []},
+  {"id": "RULE-z9j4", "enforcer": {"kind": "prose"}, "category": "進め方", "why_prose": "機械では決められない", "broken": []}
 ]
