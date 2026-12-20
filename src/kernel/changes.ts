@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { posix } from "node:path";
 
 type Side = "check" | "impl";
@@ -48,24 +48,35 @@ function taskPaths(mise: string, manifest: string): string[] {
 }
 
 function checkDependencies(ref: string): Set<string> {
-  const files = new Set(nulList(git("ls-tree", "-rz", "--name-only", ref, "--")));
+  const files = new Set(nulList(git("ls-tree", "-rz", "--format=%(objectmode) %(path)", ref, "--"))
+    .filter((entry) => entry.startsWith("100644 ") || entry.startsWith("100755 ")).map((entry) => entry.slice(7)));
   const read = (path: string) => files.has(path) ? git("show", `${ref}:${path}`) : "";
   const result = new Set(taskPaths(read("mise.toml"), read("package.json")).filter((path) => files.has(path)));
   for (const test of files) {
     if (!test.startsWith("acceptance/") || !test.endsWith(".test.ts")) continue;
     const tokens = read(test).match(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60|[\w$]+|[^\s]/g)
       ?.filter((token) => !token.startsWith("//") && !token.startsWith("/*")) ?? [];
-    for (const [i, token] of tokens.entries()) {
-      if (token !== "from" && token !== "import" && token !== "require") continue;
-      const call = token !== "from" && tokens[i + 1] === "(";
-      if (token === "require" && !call) continue;
-      const specifier = tokens[i + (call ? 2 : 1)]?.match(/^["'](\.\.?\/[^"']+)["']$/)?.[1];
-      if (!specifier) continue;
-      const path = posix.join(posix.dirname(test), specifier);
-      if (files.has(path)) result.add(path);
+    for (const token of tokens) {
+      // Whole literals cover both imports and fixture reads; snippets in strings are not parsed as code.
+      const literal = token.match(/^(["'])([^\r\n]+)\1$/)?.[2];
+      if (!literal || posix.isAbsolute(literal)) continue;
+      for (const path of [posix.normalize(literal), posix.join(posix.dirname(test), literal)]) {
+        if (files.has(path)) result.add(path);
+      }
     }
   }
   return result;
+}
+
+function isPendingMarker(ref: string, path: string): boolean {
+  const req = /^ledger\/pending\/(REQ-[0-9a-hjkmnp-tv-z]{4})\.cue$/.exec(path)?.[1];
+  if (!req) return false;
+  const result = spawnSync("cue", ["export", "cue:", "-", "--out", "json"], {
+    input: git("show", ref + ":" + path), encoding: "utf8",
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) return false;
+  return JSON.stringify(JSON.parse(result.stdout)) === JSON.stringify({ pending: { [req]: true } });
 }
 
 export function changedDefinition(files: string[], base: string): string {
@@ -73,7 +84,7 @@ export function changedDefinition(files: string[], base: string): string {
   const diff = nulList(git("diff", "--name-status", "--no-renames", "-z", fork, "HEAD", "--"));
   // REQ-8nye permits implementation to remove a pending marker, but not add or edit it.
   const paths = diff.filter((path, i) =>
-    i % 2 === 1 && !(diff[i - 1] === "D" && path.startsWith("ledger/pending/")));
+    i % 2 === 1 && !(diff[i - 1] === "D" && isPendingMarker(fork, path)));
   if (!paths.length) return "";
   const prefixes = Object.entries(JSON.parse(execFileSync("cue", ["export", ...files, "-e", "paths", "--out", "json"], {
     encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],

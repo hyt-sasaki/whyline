@@ -38,13 +38,23 @@ function project(t: TestContext, files: Record<string, string>) {
 }
 
 test("only deletion of a pending marker can accompany implementation changes", async (t) => {
-  for (const [operation, status] of [["remove", 0], ["add", 1], ["edit", 1], ["other ledger deletion", 1]] as const) {
+  for (const [operation, status] of [["remove", 0], ["add", 1], ["edit", 1], ["other ledger deletion", 1],
+    ["nonmarker inside pending", 1], ["other REQ marker content", 1], ["marker plus definition", 1]] as const) {
     await t.test(operation, (sub) => {
       const files: Record<string, string> = { "src/work.ts": "\n", "ledger/other.cue": "package ledger\n" };
       if (operation !== "add") files[pending] = marker;
+      if (operation === "nonmarker inside pending") files["ledger/pending/paths.cue"] = 'package ledger\npaths: "data/": "contract"\n';
+      if (operation === "other REQ marker content") {
+        files["ledger/pending/REQ-0002.cue"] = files[pending];
+        delete files[pending];
+      }
+      if (operation === "marker plus definition") files[pending] += 'paths: "data/": "contract"\n';
       const repo = project(sub, files);
       repo.write("src/work.ts", "// change\n");
       if (operation === "remove") unlinkSync(join(repo.cwd, pending));
+      else if (operation === "nonmarker inside pending") unlinkSync(join(repo.cwd, "ledger/pending/paths.cue"));
+      else if (operation === "other REQ marker content") unlinkSync(join(repo.cwd, "ledger/pending/REQ-0002.cue"));
+      else if (operation === "marker plus definition") unlinkSync(join(repo.cwd, pending));
       else if (operation === "other ledger deletion") unlinkSync(join(repo.cwd, "ledger/other.cue"));
       else repo.write(pending, marker + "// change\n");
       repo.commit();
@@ -69,6 +79,36 @@ test("mise detects a literal script in a TOML multiline string and array", async
       const result = repo.check();
       assert.equal(result.status, 1, result.stderr + result.stdout);
       assert.match(result.stdout, /"rule":"REQ-2cmn".*"id":"tools\/lint\.ts"/);
+    });
+  }
+});
+
+test("acceptance imports and whole literal fixture paths count, but not code samples or folders", async (t) => {
+  const read = [
+    'import { readFileSync } from "node:fs";',
+    'import "./helper.ts";',
+    'readFileSync("data/project.json", "utf8");',
+    'readFileSync(new URL("../../sample/expected.json", import.meta.url), "utf8");',
+    'const example = "from \'../samples/ignored.ts\'";',
+    '// readFileSync("data/comment.txt");',
+    'const directory = "examples/";',
+  ].join("\n");
+  for (const [path, status] of [
+    ["data/project.json", 1], ["sample/expected.json", 1], ["acceptance/flows/helper.ts", 1],
+    ["samples/ignored.ts", 0], ["data/comment.txt", 0], ["examples/other.ts", 0],
+  ] as const) {
+    await t.test(path, (sub) => {
+      const repo = project(sub, {
+        "acceptance/flows/read.test.ts": read,
+        [path]: "\n",
+        "src/work.ts": "\n",
+      });
+      repo.write(path, "// dependency change\n");
+      repo.write("src/work.ts", "// implementation change\n");
+      repo.commit();
+      const run = repo.check();
+      assert.equal(run.status, status, run.stderr + run.stdout);
+      if (status) assert.ok(run.stdout.includes('"id":' + JSON.stringify(path)), run.stdout);
     });
   }
 });
