@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 
-const tester = join(import.meta.dirname, "../src/check-instructions.ts");
+const tester = join(import.meta.dirname, "check-instructions.ts");
 const before = "- push の前に `mise run check` を通す。通らない変更は push しない。";
-const after = "- PR の検査は `check` が守らせる。";
+const after = "- CI の必須検査は `check` が守らせる。";
 const id = "RULE-a7k2";
 const check = { kind: "check", name: "check" };
 const view = { kind: "viewpoint", path: "reviews/example.md" };
@@ -74,7 +74,7 @@ const failures: Array<{ name: string; opts: Fixture; diagnostic: RegExp }> = [
   { name: "指示ファイルにない ID", opts: { rows: [...defaultRules, { id: "RULE-zz99", enforcer: prose }] }, diagnostic: /config\/instruction-rules\.json:5: RULE-zz99:.*一覧から ID を除/ },
   { name: "指示ファイルをまたぐ重複 ID", opts: { ledger: "- 観点を読む。 <!-- RULE-b318 -->\n" + mark(after) + "\n" }, diagnostic: /ledger\/AGENTS\.md:2: RULE-a7k2: AGENTS\.md:5 と重複/ },
   { name: "一覧の重複 ID", opts: { rows: [...defaultRules, { id, enforcer: prose }] }, diagnostic: /config\/instruction-rules\.json:5: RULE-a7k2:.*1件だけ/ },
-  { name: "検査名が違う案内", opts: { rule: mark("- PR の検査は `other` が守らせる。") }, diagnostic: /AGENTS\.md:5: RULE-a7k2:.*`check`.*1行/ },
+  { name: "検査名が違う案内", opts: { rule: mark("- CI の必須検査は `other` が守らせる。") }, diagnostic: /AGENTS\.md:5: RULE-a7k2:.*`check`.*1行/ },
   { name: "案内に続く段落", opts: { rule: mark(after) + "\n\n  テストを通すまで push しない。" }, diagnostic: /AGENTS\.md:5: RULE-a7k2:.*続きの行/ },
   { name: "タスクにも job にもない名前", opts: { task: "other" }, diagnostic: /AGENTS\.md:5: RULE-a7k2:.*タスク名か workflow の job 名/ },
   { name: "実在しないレビューの観点", opts: { reviewFile: false }, diagnostic: /ledger\/AGENTS\.md:3: RULE-b318:.*reviews\/example\.md がありません/ },
@@ -89,4 +89,12 @@ for (const { name, opts, diagnostic } of failures) {
 test("mise.toml にタスクがなくても実在する workflow の job 名を使える", () => {
   const result = fixture({ task: "other", job: "check" });
   assert.equal(result.status, 0, result.stderr);
+});
+
+
+test("リポジトリの指示と一覧の現物を照合する", () => {
+  const result = spawnSync(process.execPath, [tester], { encoding: "utf8", timeout: 30_000 });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /違反 0 件/);
 });
