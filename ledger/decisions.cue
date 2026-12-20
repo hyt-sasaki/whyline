@@ -217,3 +217,12 @@ nodes: "DEC-0g6f": {
 	why:           "実装待ちの印だけで判定すると、人が確かめる REQ（manual）を完了条件に入れられない。完了条件の欄に通るべき REQ を並べ、manual の REQ は人が確かめて confirmed に書いたものだけを通ったとする。期日は GOAL の due を使い、欄を増やさない"
 	depends_on:    ["REQ-gw3j"]
 }
+
+nodes: "DEC-qyj1": {
+	kind:          "Decision"
+	title:         "変更の種類（製品・仕様・開発）を paths.cue の欄から決め、whyline route が返す"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "本機能と開発者体験の 2 本の流れを PR ごとに見分けるため、開発者体験で要った仕組みを本機能に取り込む（管理者が決めた）。パスの分け方を仮のファイルと paths.cue の 2 か所に持つと食い違うので paths.cue に置く。レビューの区分は whyline 自身の rules/ のように検査側でも製品になるパスがあり、区分からは種類が決まらないので別の欄にする。2 種類以上に当たれば全部返し、混ざっていることを見えるようにする"
+	depends_on:    ["REQ-3aqd"]
+}
