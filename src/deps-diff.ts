@@ -56,7 +56,15 @@ function diagram(edges: Edge[], changed: Set<string>, touched: Set<string>, colo
   const shown = [...relevant].sort(byKey).map(([, value]) => value);
   const nodes = [...new Set([...touched].filter(local).concat(shown.flatMap(({ edge }) => [...edge])))].sort();
   const ids = new Map(nodes.map((node, index) => [node, "n" + index]));
-  const labels = nodes.map((node) => "  " + ids.get(node) + '["' + node.replace(/[&"<>\x00-\x1f]/g, (c) => "&#" + c.charCodeAt(0) + ";") + '"]');
+  const escape = (label: string) => label.replace(/[&"<>\x00-\x1f]/g, (c) => "&#" + c.charCodeAt(0) + ";");
+  const groups = Map.groupBy(nodes, (node) => local(node)
+    ? node.slice(0, node.lastIndexOf("/"))
+    : node.startsWith("node:") ? "Node.js 組み込み" : "パッケージ");
+  const labels = [...groups].sort(byKey).flatMap(([group, members], index) => [
+    '  subgraph g' + index + '["' + escape(group) + '"]',
+    ...members.map((node) => "    " + ids.get(node) + '["' + escape(node) + '"]'),
+    "  end",
+  ]);
   const links = shown.map(({ edge: [a, b] }) => "  " + ids.get(a) + " --> " + ids.get(b));
   const styles = shown.flatMap(({ changed }, index) => changed ?
     ["  linkStyle " + index + " stroke:" + color + ",stroke-width:3px"] : []);

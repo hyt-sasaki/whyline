@@ -99,12 +99,14 @@ test("zero analyzed modules fail without reporting a no-change graph", (t) => {
   assert.equal(result.stdout, "");
 });
 
-test("the list and diagrams use stable names for changed externals without expanding from them", (t) => {
+test("the list keeps stable external names and the diagrams group nodes without expanding from externals", (t) => {
   const initial = {
     ...files,
     "src/source.ts": 'import fs from "node:fs";\nexport { fs };',
     "src/unrelated.ts": 'export { readFile } from "node:fs";',
     "src/neighbor.ts": 'export { fs } from "./source.ts";\nexport { dirname } from "node:path";',
+    "src/kernel/data.ts": 'export { fs } from "../source.ts";',
+    "src/tools/read.ts": 'export { fs } from "../source.ts";',
   };
   const dir = makeRepo(initial);
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -115,12 +117,19 @@ test("the list and diagrams use stable names for changed externals without expan
   const result = diff(dir, "HEAD~1", "HEAD");
   assert.equal(result.status, 0, result.stderr);
   const [list, diagrams] = result.stdout.split("\n変更前\n");
-  assert.match(list, /^src\/source\.ts → oxigraph$/m);
-  assert.match(list, /^src\/source\.ts → node:fs$/m);
-  assert.doesNotMatch(list, /node_modules/);
-  assert.match(diagrams, /\["node:fs"\]/);
-  assert.match(diagrams, /\["oxigraph"\]/);
-  assert.match(diagrams, /src\/neighbor\.ts/);
+  assert.equal(list, "増えた依存\nsrc/source.ts → oxigraph\n\n消えた依存\nsrc/source.ts → node:fs\n");
+  const [before, after] = diagrams.split("\n変更後\n");
+  function groups(diagram: string) {
+    return Object.fromEntries([...diagram.matchAll(/^  subgraph g\d+\["([^"]+)"\]\n([\s\S]*?)^  end$/gm)]
+      .map(([, group, body]) => [group, [...body.matchAll(/^    n\d+\["([^"]+)"\]$/gm)].map(([, label]) => label)]));
+  }
+  const internal = {
+    src: ["src/neighbor.ts", "src/source.ts"],
+    "src/kernel": ["src/kernel/data.ts"],
+    "src/tools": ["src/tools/read.ts"],
+  };
+  assert.deepEqual(groups(before), { ...internal, "Node.js 組み込み": ["node:fs"] });
+  assert.deepEqual(groups(after), { ...internal, "パッケージ": ["oxigraph"] });
   assert.doesNotMatch(diagrams, /node_modules|unrelated\.ts|node:path/);
 
   const kit = copyKit(t);
