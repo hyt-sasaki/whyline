@@ -57,18 +57,6 @@ for (const withViolations of [false, true]) {
   });
 }
 
-test("check only suppresses the expected permission warning, not other SecurityWarnings", (t) => {
-  const repo = makeRepo({
-    "ledger/ledger.cue": ledger(GOAL, SPEC, req("REQ-0001")),
-  });
-  t.after(() => rmSync(repo, { recursive: true, force: true }));
-  const preload = encodeURIComponent('if (process.argv[1]?.endsWith("/tools/check.ts")) process.emitWarning("keep this warning", { type: "SecurityWarning", code: "WHYLINE_WARNING" });');
-  const run = checkRaw(repo, { ...process.env, NODE_OPTIONS: `--import=data:text/javascript,${preload}` });
-  assert.equal(run.status, 0, run.stderr.toString() + run.stdout.toString());
-  assert.match(run.stderr.toString(), /\[WHYLINE_WARNING\] SecurityWarning: keep this warning/);
-  assert.doesNotMatch(run.stderr.toString(), /PERM0002/);
-});
-
 test("the check implementation does not read a clock or random numbers", () => {
   const forbidden = /\b(?:Date\s*\.\s*now\s*\(|new\s+Date\s*\(|Math\s*\.\s*random\s*\(|performance\s*\.\s*now\s*\()/;
   for (const folder of ["src/kernel", "src/tools"]) {

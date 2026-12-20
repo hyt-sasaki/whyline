@@ -17,8 +17,6 @@ if (name !== "check" && name !== "init" && name !== "test") {
   const kit = join(import.meta.dirname, "..");
   const tool = tools[name];
   const { status, signal, error } = spawnSync(process.execPath, [
-    // This warning describes check’s configured permissions and includes a different PID on every run.
-    ...(name === "check" ? ["--disable-warning=PERM0002"] : []),
     ...nodePermissions(tool.category, [process.cwd(), kit]),
     join(import.meta.dirname, "tools", tool.name + extname(import.meta.filename)),
     ...args,
