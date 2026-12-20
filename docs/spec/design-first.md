@@ -81,9 +81,9 @@ whyline/
 | mixed-change | REQ-2cmn | 検査側と実装側の両方に触れる差分 | Change の `touches` に両方の側がある |
 | handoff | REQ-d6aq | active の GOAL がないのに、見送りの決定もなく残っている着手可能な planned の GOAL | `:after` の先がすべて done で `:deferred_by` がない |
 
-クエリのうち、`impact` のたどり方は[要求の定義](../../ledger/specs.cue)の REQ-e3mf に移しました（[#38](https://github.com/hyt-sasaki/whyline/issues/38)）。`pending` は実装待ちの REQ を返す案です。実装済みの検査では、このクエリを経由しません。`roadmap` は、出口に届いた active の GOAL、着手できる planned の GOAL、見直し条件を持つ決定を返す案です。
+クエリのうち、`impact` のたどり方は[要求の定義](../../ledger/specs.cue)の REQ-e3mf に移しました（[#38](https://github.com/hyt-sasaki/whyline/issues/38)）。`pending` は実装待ちの REQ を返す案です。実装済みの検査では、このクエリを経由しません。`roadmap` は、完了条件を満たした active の GOAL、着手できる planned の GOAL、見直し条件を持つ決定を返す案です。
 
-GOAL の出口条件と DEC の見直し条件は、自然文のほかに、通るべき REQ の一覧と日付を持つ欄に書きます。`roadmap` はこの欄を使って、出口に届いた GOAL と見直しの時期に来た決定を判定します。期限を過ぎたものは知らせるだけで、検査は落としません。
+GOAL の完了条件と DEC の見直し条件は、自然文のほかに、通るべき REQ の一覧と日付を持つ欄に書きます。`roadmap` はこの欄を使って、完了条件を満たした GOAL と見直しの時期に来た決定を判定します。期限を過ぎたものは知らせるだけで、検査は落としません。
 
 同梱の規則は製品でも実行しますが、その合格は製品の REQ の検証として数えません。製品の REQ を検証するのは、製品の rules/ と受け入れテストだけです。
 
@@ -213,7 +213,7 @@ CI は GitHub Actions のワークフロー 1 本です。
 8. **骨格の設定。** `config/` の dependency-cruiser・ESLint・tsconfig と、`fixtures/project/` を入れます。
 9. **雛形・スキル・配布。** `templates/`、`whyline init`、スキル 4 つ、フック、APM パッケージ、npm の配布物を入れます。
 10. **計測と予算。** Issue テンプレート、`mise run metrics`、300 行と 60 秒の検査を入れます。
-11. **出口の判定。** 空のリポジトリで whyline-start を実行し、最初の変更を 3 つのレビューの区分すべてで流します。GOAL-9bj3 の REQ の合否と週次の件数を見て、GOAL-9bj3 を done にし、GOAL-m483 と GOAL-ajzv の入口を判定します。
+11. **完了条件の判定。** 空のリポジトリで whyline-start を実行し、最初の変更を 3 つのレビューの区分すべてで流します。GOAL-9bj3 の REQ の合否と週次の件数を見て、GOAL-9bj3 を done にし、GOAL-m483 と GOAL-ajzv の着手条件を判定します。
 
 ## 実測の結果
 
