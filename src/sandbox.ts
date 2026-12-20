@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CANNOT_EVALUATE } from "./kernel/evaluability.ts";
 
 const kit = join(import.meta.dirname, "..");
 
@@ -33,7 +34,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   if (args.length > 1 || (args.length === 1 && args[0] !== "--keep")) {
     console.error("Usage: mise run sandbox [--keep]");
-    process.exitCode = 2;
+    process.exitCode = CANNOT_EVALUATE;
   } else {
     const keep = args[0] === "--keep";
     sandbox((dir) => {

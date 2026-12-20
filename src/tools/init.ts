@@ -1,6 +1,7 @@
 import { constants, copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CANNOT_EVALUATE } from "../kernel/evaluability.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 
 export const meta = { name: "init", category: "init" } as const satisfies ToolMeta;
@@ -23,6 +24,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
-    process.exitCode = 2;
+    process.exitCode = CANNOT_EVALUATE;
   }
 }

@@ -1,9 +1,12 @@
 // REQ-zdez: when cue cannot run, cue vet fails without pointing at the ledger, the export fails,
-// the git base cannot be read, CLI input is invalid, or ledger/ is missing,
+// the git base cannot be read, CLI input is invalid, ledger/ is missing,
+// a rule omits a required field, or the check process is stopped by a signal,
 // whyline returns "cannot evaluate" (REQ-fk92's exit code 2) and never passes.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { join } from "node:path";
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { GOAL, KIT, REQ, SPEC, check, ledger, makeRepo, pathWithBrokenExport, pathWithCrashingVet, pathWithoutCue } from "./run.ts";
 
@@ -51,5 +54,33 @@ test("a valid git repository without ledger cannot be evaluated", () => {
   const run = check(makeRepo({ "README.md": "No ledger in this repository.\n" }));
   assert.equal(run.status, 2, run.stderr);
   assert.match(run.stderr, /^cannot evaluate: ledger\/ が見つかりません/m);
+  assert.ok(!run.lines.some((line) => /"verdict"\s*:\s*"violation"/.test(line)), "no violation lines");
+});
+
+test("a rule that omits ?message cannot be evaluated", (t) => {
+  // The CLI reads rules from its own kit, not from the product repository.
+  const kit = realpathSync(mkdtempSync(join(tmpdir(), "whyline-kit-")));
+  t.after(() => rmSync(kit, { recursive: true, force: true }));
+  cpSync(join(KIT, "src"), join(kit, "src"), { recursive: true });
+  mkdirSync(join(kit, "ledger"));
+  cpSync(join(KIT, "ledger/schema.cue"), join(kit, "ledger/schema.cue"));
+  cpSync(join(KIT, "node_modules/oxigraph"), join(kit, "node_modules/oxigraph"), { recursive: true });
+  mkdirSync(join(kit, "rules"));
+  writeFileSync(join(kit, "rules/REQ-0001.missing-message.rq"),
+    'SELECT ?id ?fix WHERE { VALUES (?id ?fix) { ("REQ-0001" "repair") } }\n');
+  const run = check(makeRepo(clean), {}, kit);
+  assert.equal(run.status, 2, run.stderr);
+  assert.match(run.stderr, /^cannot evaluate: REQ-0001: missing \?message$/m);
+  assert.ok(!run.lines.some((line) => /"verdict"\s*:\s*"violation"/.test(line)), "no violation lines");
+});
+
+test("a check process stopped by SIGKILL cannot be evaluated", (t) => {
+  const bin = mkdtempSync(join(tmpdir(), "whyline-bin-"));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  // The fake cue is only on this run's PATH; its parent is the disposable check subprocess.
+  writeFileSync(join(bin, "cue"), '#!/bin/sh\nkill -KILL "$PPID"\n', { mode: 0o755 });
+  const run = check(makeRepo(clean), { PATH: [bin, process.env.PATH ?? ""].join(delimiter) });
+  assert.equal(run.status, 2, run.stderr);
+  assert.match(run.stderr, /^cannot evaluate: SIGKILL$/m);
   assert.ok(!run.lines.some((line) => /"verdict"\s*:\s*"violation"/.test(line)), "no violation lines");
 });
