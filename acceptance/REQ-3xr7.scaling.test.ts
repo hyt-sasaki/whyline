@@ -33,7 +33,8 @@ test("doubling the number of REQs between 2, 4 and 8 copies takes at most 2.5 ti
     while (generated < (scale - 1) * reqs.length) {
       const id = idAt(serial++);
       if (id in nodes) continue;
-      extras[id] = { ...reqs[generated++ % reqs.length], id };
+      // Synthetic rows add size, not new acceptance obligations for the original requirements.
+      extras[id] = { ...reqs[generated++ % reqs.length], id, verify: "manual" };
     }
     writeFileSync(join(root, "ledger/scale.cue"), "package ledger\nnodes: " + JSON.stringify(extras));
     const trialsMs = Array.from({ length: 3 }, () => {
@@ -44,6 +45,10 @@ test("doubling the number of REQs between 2, 4 and 8 copies takes at most 2.5 ti
       const ms = performance.now() - started;
       assert.ifError(result.error);
       assert.equal(result.status, 0, result.stderr + result.stdout.slice(0, 1000));
+      for (const line of result.stdout.trimEnd().split("\n")) {
+        const { id } = JSON.parse(line) as { id?: string };
+        assert.ok(id === undefined || !(id in extras), `synthetic REQ ${id} produced a finding`);
+      }
       return ms;
     });
     times.push({ count: scale * reqs.length, medianMs: [...trialsMs].sort((a, b) => a - b)[1], trialsMs });
