@@ -44,8 +44,8 @@ function fixture(opts: Fixture = {}) {
     writeFileSync(join(root, path), contents);
   }
   try {
-    for (const folder of ["src", "ledger", "config", "reviews", ".github/workflows"]) mkdirSync(join(root, folder), { recursive: true });
-    copyFileSync(tester, join(root, "src/check-instructions.ts"));
+    for (const folder of ["dev", "ledger", "config", "reviews", ".github/workflows"]) mkdirSync(join(root, folder), { recursive: true });
+    copyFileSync(tester, join(root, "dev/check-instructions.ts"));
     const task = opts.task ?? "check";
     const job = opts.job ?? "unrelated";
     write("AGENTS.md", rootGuide(opts.rule ?? mark(after)) +
@@ -72,7 +72,7 @@ function fixture(opts: Fixture = {}) {
     writeRules(opts.rows ?? defaultRules);
     if (opts.reviewFile !== false) write(view.path, "レビューの観点\n");
     const trusted = [process.env.MISE_TRUSTED_CONFIG_PATHS, join(root, "mise.toml")].filter(Boolean).join(delimiter);
-    const result = spawnSync(process.execPath, [join(root, "src/check-instructions.ts")], {
+    const result = spawnSync(process.execPath, [join(root, "dev/check-instructions.ts")], {
       cwd: root, encoding: "utf8", timeout: 30_000,
       env: {
         ...process.env, MISE_TRUSTED_CONFIG_PATHS: trusted,
