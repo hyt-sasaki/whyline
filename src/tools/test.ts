@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { TestEvent } from "node:test/reporters";
@@ -31,13 +32,29 @@ function typeCheck(file: string, kit: string): string | undefined {
   const local = join(project, "node_modules/typescript/bin/tsc");
   const compiler = existsSync(local) ? local : join(kit, "node_modules/typescript/bin/tsc");
   if (!existsSync(compiler)) throw new Error("実装待ちのテストの型検査には TypeScript が必要です");
-  const result = spawnSync(process.execPath, [compiler, "--ignoreConfig", "--noEmit", "--strict", "--skipLibCheck",
-    "--module", "nodenext", "--target", "esnext", "--allowImportingTsExtensions",
-    "--types", "node", "--typeRoots", [project, kit].map((root) => join(root, "node_modules/@types")).join(","), file,
-  ], { encoding: "utf8" });
-  if (result.error) throw result.error;
-  if (result.status === null) throw new Error(`型検査が終了しませんでした: ${result.signal}`);
-  if (result.status !== 0) return (result.stdout + result.stderr).trim() || `終了コード ${result.status}`;
+  // Use an isolated config so TS 5 and 7 compile this file, regardless of the project's include list.
+  const dir = mkdtempSync(join(tmpdir(), "whyline-typecheck-"));
+  try {
+    const config = join(dir, "tsconfig.json");
+    writeFileSync(config, JSON.stringify({
+      files: [file],
+      compilerOptions: {
+        noEmit: true, strict: true, skipLibCheck: true, module: "nodenext", target: "esnext",
+        allowImportingTsExtensions: true, types: ["node"],
+        typeRoots: [project, kit].map((root) => join(root, "node_modules/@types")),
+      },
+    }));
+    const result = spawnSync(process.execPath, [compiler, "--project", config], { encoding: "utf8" });
+    if (result.error) throw result.error;
+    if (result.status === null) throw new Error(`型検査が終了しませんでした: ${result.signal}`);
+    if (result.status !== 0) {
+      const diagnostic = (result.stdout + result.stderr).trim();
+      if (!/\berror TS\d+:/.test(diagnostic)) throw new Error(`型検査を実行できません: ${diagnostic || result.status}`);
+      return diagnostic;
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 function execute(file: string): Outcome[] {
