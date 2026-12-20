@@ -124,6 +124,11 @@ function related(seed: Seed, issues: Issue[]) {
     .slice(0, 3).map(x => x.issue);
 }
 
+// Collect the full input's references before choosing the latest row for each ID.
+export function privateRefs(seeds: readonly Seed[]): readonly string[] {
+  return [...new Set(seeds.flatMap(seed => seed.privateRef ? [seed.privateRef] : []))];
+}
+
 export function collect(seeds: Seed[], issues: Issue[], today: string, expiresDays: number) {
   const at = Date.parse(date(today, "today"));
   const byId = new Map<string, { seed: Seed; sightings: number }>();
@@ -144,8 +149,8 @@ export function collect(seeds: Seed[], issues: Issue[], today: string, expiresDa
     || b.seed.lastSeen.localeCompare(a.seed.lastSeen) || a.seed.id.localeCompare(b.seed.id));
 }
 
-export function render(rows: ReturnType<typeof collect>, milestones: string[], today: string, privateHosts: string[]): string {
-  const privateRefs = rows.map(({ seed }) => seed.privateRef);
+export function render(rows: ReturnType<typeof collect>, milestones: string[], today: string,
+  privateHosts: string[], privateRefs: readonly string[]): string {
   const inline = (text: string) => {
     const line = text.replace(/[\r\n]+/gu, " ");
     ensurePlainText(line, privateHosts, privateRefs);
@@ -174,18 +179,18 @@ function decision(raw: unknown): Decision {
 
 const privateWarning = "非公開の参照があります。種、仕分け結果、似た Issue、マイルストーンを確認してください。";
 
-function ensurePublic(text: string, privateHosts: string[], privateRefs: (string | undefined)[]): void {
+function ensurePublic(text: string, privateHosts: string[], privateRefs: readonly string[]): void {
   const content = text.normalize("NFKC").toLowerCase().replace(/\\([.\/:])/gu, "$1");
   const privateMention = privateHosts.some(host => {
     const escaped = host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return new RegExp(`(?:^|[^a-z0-9-])${escaped}\\.?(?=$|[^a-z0-9.-])`, "u").test(content);
   });
-  if (privateMention || privateRefs.some(ref => ref && content.includes(ref.normalize("NFKC").toLowerCase()))) {
+  if (privateMention || privateRefs.some(ref => content.includes(ref.normalize("NFKC").toLowerCase()))) {
     throw new Error(privateWarning);
   }
 }
 
-function ensurePlainText(text: string, privateHosts: string[], privateRefs: (string | undefined)[]): void {
+function ensurePlainText(text: string, privateHosts: string[], privateRefs: readonly string[]): void {
   // Reject link syntax without interpreting Markdown or guessing where a URL ends.
   if (/\/\/|\]\(|<|%[0-9a-f]{2}|https?:\S/iu.test(text) || characterReference.test(text)) {
     throw new Error("文章欄にリンクの記号があります。非公開の参照を除き、URL は publicRefs に書くようにしてください。");
@@ -193,13 +198,13 @@ function ensurePlainText(text: string, privateHosts: string[], privateRefs: (str
   ensurePublic(text, privateHosts, privateRefs);
 }
 
-function publicMaterials(level: "##" | "###", refs: string[], privateHosts: string[], privateRefs: (string | undefined)[]) {
+function publicMaterials(level: "##" | "###", refs: string[], privateHosts: string[], privateRefs: readonly string[]) {
   if (!refs.length) return [];
   const items = refs.map(ref => {
     const url = webUrl(ref);
     const host = url.hostname.replace(/\.+$/u, "");
     if (privateHosts.some(name => host === name || host.endsWith("." + name))
-      || privateRefs.some(value => value && URL.parse(value)?.href === url.href)) {
+      || privateRefs.some(value => URL.parse(value)?.href === url.href)) {
       throw new Error(privateWarning);
     }
     ensurePublic(ref + "\n" + url.href, privateHosts, privateRefs);
@@ -208,13 +213,14 @@ function publicMaterials(level: "##" | "###", refs: string[], privateHosts: stri
   return ["", `${level} 公開資料`, ...items];
 }
 
-export function issueDraft(seed: Seed, choice: Decision, privateHosts: string[], devMilestone: string) {
+export function issueDraft(seed: Seed, choice: Decision, privateHosts: string[], devMilestone: string,
+  privateRefs: readonly string[]) {
   const title = seed.title;
   const lines = [seed.summary, "", "## 仕分けの記録", "", `- 理由: ${choice.reason}`, `- 観点: ${choice.viewpoint}`,
     ...(choice.track === "dev" && seed.targets.length ? [`- 改善したい指標: ${seed.targets.join("、")}`] : []),
   ];
-  ensurePlainText([title, ...lines, choice.track === "dev" ? devMilestone : ""].join("\n"), privateHosts, [seed.privateRef]);
-  const body = [...lines, ...publicMaterials("##", seed.publicRefs, privateHosts, [seed.privateRef])].join("\n");
+  ensurePlainText([title, ...lines, choice.track === "dev" ? devMilestone : ""].join("\n"), privateHosts, privateRefs);
+  const body = [...lines, ...publicMaterials("##", seed.publicRefs, privateHosts, privateRefs)].join("\n");
   return { title, body, labels: ["from:seed", ...(choice.track === "product" ? ["kind:decision"] : [])],
     ...(choice.track === "dev" ? { milestone: devMilestone } : {}) };
 }
@@ -243,12 +249,13 @@ function main(args: string[]): void {
   const c = setting(JSON.parse(readFileSync(config, "utf8")));
   if (publish && (process.env.CI || process.env.GITHUB_ACTIONS)) throw new Error("Issue の公開は手元で確認してから行ってください。");
   const seeds = jsonLines(run(c.read, { purpose: "種の読み取り", adapter: true }), "アダプタの出力", parseSeed);
+  const refs = privateRefs(seeds);
   const issues = pages(c.repository, "issues?state=all&per_page=100").filter(item => !record(item).pull_request).map(parseIssue);
   const milestones = pages(c.repository, "milestones?state=open&per_page=100").map(raw => required(record(raw).title, "milestone.title"));
   const today = new Date().toISOString().slice(0, 10);
   const rows = collect(seeds, issues, today, c.expiresDays);
   if (!result) {
-    console.log(render(rows, milestones, today, c.privateHosts));
+    console.log(render(rows, milestones, today, c.privateHosts, refs));
     return;
   }
   const choices = jsonLines(readFileSync(result, "utf8"), "仕分け結果", decision);
@@ -261,7 +268,7 @@ function main(args: string[]): void {
     if (choice.action !== "promote") return [];
     if (row.remaining <= 0) throw new Error("期限切れの種は昇格できません。再度出てきたときに入力へ戻してください。");
     if (choice.track === "dev" && !milestones.includes(c.devMilestone)) throw new Error("開発用のマイルストーンが開いていません。設定を確認してください。");
-    const draft = issueDraft(row.seed, choice, c.privateHosts, c.devMilestone);
+    const draft = issueDraft(row.seed, choice, c.privateHosts, c.devMilestone, refs);
     if (issues.some(i => i.title === draft.title && i.body?.trim() === draft.body.trim())) {
       // A previous run may have created the Issue before write-back failed.
       throw new Error("同じタイトルと本文の Issue がすでにあります。番号を確かめてアダプタに記録してください。");
