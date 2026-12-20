@@ -12,10 +12,10 @@ const dec = (id: string, extra = "") =>
 const planned = (id: string, after: string) => goal(id, "planned", `, after: ["${after}"], entry: "e"`);
 
 /**
- * GOAL-0001（active）：出口の REQ がすべて通っている。
- * GOAL-0002（active）：出口の REQ-0003 に実装待ちの印がある。
- * GOAL-0003（active）：出口の manual の REQ-0005 が confirmed にない。
- * GOAL-0004（active）：出口の欄がない。
+ * GOAL-0001（active）：完了条件の REQ がすべて通っている。
+ * GOAL-0002（active）：完了条件の REQ-0003 に実装待ちの印がある。
+ * GOAL-0003（active）：完了条件の manual の REQ-0005 が confirmed にない。
+ * GOAL-0004（active）：完了条件の欄がない。
  * GOAL-0005（planned）：先行の GOAL-0006 が done。GOAL-0007（planned）：先行の GOAL-0001 が active。
  * DEC-000a は見直し条件を持ち、DEC-000b は持たない。
  */
@@ -37,7 +37,7 @@ const repo = makeRepo({
   "ledger/pending/REQ-0003.cue": pendingMarker("REQ-0003"),
 });
 
-test("query roadmap は、出口に届いた GOAL、着手できる GOAL、見直し条件を持つ決定を、この順に 1 行 1 件で出す", () => {
+test("query roadmap は、完了条件を満たした GOAL、着手できる GOAL、見直し条件を持つ決定を、この順に 1 行 1 件で出す", () => {
   const result = query(repo, "roadmap");
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(result.lines.map((l) => JSON.parse(l)), [

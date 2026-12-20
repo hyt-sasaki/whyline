@@ -21,7 +21,7 @@ import "strings"
 	after:        [...#GoalID] | *[]
 	entry?:       string
 	deferred_by?: #DecID
-	// 出口（REQ-gw3j）：exit に並ぶ REQ がすべて通れば出口に届いた。verify が manual の REQ は、
+	// 完了条件（REQ-gw3j）：exit に並ぶ REQ がすべて通れば完了条件を満たしたとする。verify が manual の REQ は、
 	// 人が確かめて confirmed に書いたものだけを通ったとする。期日は due に書く
 	exit?:      [#ReqID, ...#ReqID]
 	confirmed?: [...#ReqID]
