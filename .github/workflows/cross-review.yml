@@ -9,6 +9,7 @@ on:
     types: [created, edited]
 
 permissions:
+  contents: read
   pull-requests: read
   issues: read
   statuses: write
@@ -73,6 +74,19 @@ jobs:
             const missing = [];
             if (needsBot && !hasBot) missing.push('実装の担当のレビューなし。PR に @codex review とコメントしてください。');
             if (needsInspector && !hasInspector) missing.push('検査の担当のレビューなし。「検査の担当のレビュー」で始まるレビューを依頼してください。');
+            // Read data from the commit that supplied this workflow, not from the PR head.
+            const ref = process.env.GITHUB_WORKFLOW_SHA;
+            if (!ref) throw new Error('workflow のコミットを確かめられません。');
+            const { data: settings } = await repos.getContent({
+              ...repo, path: '.github/workflows/required-checks.json', ref,
+            });
+            if (settings.type !== 'file' || settings.encoding !== 'base64') {
+              throw new Error('必須チェックの設定を読めません。');
+            }
+            const { reviewStatus } = JSON.parse(Buffer.from(settings.content, 'base64').toString('utf8'));
+            if (typeof reviewStatus !== 'string' || !reviewStatus.trim()) {
+              throw new Error('必須にする相互レビューの名前がありません。');
+            }
             const { data: latest } = await pulls.get(args);
             if (latest.state !== 'open' || latest.head.sha !== pr.head.sha) return;
             const description = missing.join(' ') || '必要な相互レビューがそろっています。';
@@ -80,7 +94,7 @@ jobs:
             await repos.createCommitStatus({
               ...repo,
               sha: latest.head.sha,
-              context: 'cross-review',
+              context: reviewStatus,
               state: missing.length ? 'failure' : 'success',
               description,
               target_url: `${context.serverUrl}/${repo.owner}/${repo.repo}/actions/runs/${context.runId}`,

@@ -3,7 +3,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const guide = ".github/workflows/AGENTS.md";
-const publisher = { file: "cross-review.yml", job: "publish-status", context: "cross-review" };
+const publisher = { file: "cross-review.yml", job: "publish-status" };
+const check = { file: "check.yml", job: "check" };
+type RequiredNames = { checkJob: string; reviewStatus: string };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -17,6 +19,16 @@ function record(value: unknown, label: string): Record<string, unknown> {
 function array(value: unknown, label: string): unknown[] {
   if (!Array.isArray(value)) throw new Error(`${label} が一覧ではありません`);
   return value;
+}
+
+function requiredNames(): RequiredNames {
+  const file = "required-checks.json";
+  const { checkJob, reviewStatus } = record(JSON.parse(readFileSync(join(import.meta.dirname, file), "utf8")), file);
+  if (typeof checkJob !== "string" || !checkJob.trim() || typeof reviewStatus !== "string" || !reviewStatus.trim()) {
+    throw new Error(file + " に必須チェックの名前がありません");
+  }
+  if (checkJob === reviewStatus) throw new Error(file + " の必須チェックの名前が重複しています");
+  return { checkJob, reviewStatus };
 }
 
 async function branchRules(args: string[]): Promise<unknown> {
@@ -57,20 +69,29 @@ function prWorkflow(value: unknown): boolean {
   return events.includes("pull_request") || events.includes("pull_request_review");
 }
 
-function violations(file: string, required: Set<string>): string[] {
+function violations(file: string, required: Set<string>, names: RequiredNames): string[] {
   const json = execFileSync("cue", ["export", "--out", "json", join(import.meta.dirname, file)], {
     encoding: "utf8", timeout: 15_000, stdio: ["ignore", "pipe", "pipe"],
   });
   const workflow = record(JSON.parse(json), file);
   const checksPr = prWorkflow(workflow.on);
   const problems: string[] = [];
-  for (const [id, value] of Object.entries(record(workflow.jobs, `${file} の jobs`))) {
+  const jobs = record(workflow.jobs, file + " の jobs");
+  for (const entry of [check, publisher]) {
+    if (file === entry.file && (!checksPr || !Object.hasOwn(jobs, entry.job))) {
+      problems.push('必須チェックを出す job が見つかりません: ' + entry.file + '/' + entry.job);
+    }
+  }
+  for (const [id, value] of Object.entries(jobs)) {
     const job = record(value, `${file} の job ${id}`);
     const name = job.name ?? id;
     if (typeof name !== "string") throw new Error(`${file} の job ${id} の name が文字列ではありません`);
     // publish-status の check run は、状態を書いたかだけを示す。
-    const context = file === publisher.file && id === publisher.job ? publisher.context : name;
+    const context = file === publisher.file && id === publisher.job ? names.reviewStatus : name;
     const location = `${file}: job \`${name}\``;
+    if (file === check.file && id === check.job && name !== names.checkJob) {
+      problems.push(location + " の名前は required-checks.json の " + names.checkJob + " と一致しません。");
+    }
     if (checksPr && !required.has(context)) {
       problems.push(`${location} の \`${context}\` は必須の検査に入っていません。差分で判定できてマージを止める検査なら、管理者に ruleset への追加を頼んでください。それ以外はPR の CI に置かないでください（${guide}）。`);
     }
@@ -88,9 +109,12 @@ function violations(file: string, required: Set<string>): string[] {
 try {
   const required = requiredContexts(await branchRules(process.argv.slice(2)));
   const files = readdirSync(import.meta.dirname).filter((name) => /\.ya?ml$/.test(name)).sort();
-  if (files.length === 0) throw new Error("workflow が見つかりません");
+  if (!files.includes(check.file) || !files.includes(publisher.file)) {
+    throw new Error("必須チェックを出す workflow が見つかりません");
+  }
+  const names = requiredNames();
 
-  const problems = files.flatMap((file) => violations(file, required));
+  const problems = files.flatMap((file) => violations(file, required, names));
   for (const line of problems) console.error(line);
   if (problems.length === 0) console.log(`workflow の照合: ${files.length} 件、違反 0 件`);
   process.exitCode = problems.length === 0 ? 0 : 1;
