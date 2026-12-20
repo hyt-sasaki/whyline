@@ -36,3 +36,7 @@ run = "node src/sandbox.ts"
 [tasks.scenarios]
 description = "Run the scenarios against the packed kit"
 run = "node src/scenarios.ts"
+
+[tasks."check:workflows"]
+description = "Check PR workflows against required checks on main (network)"
+run = "node .github/workflows/check-workflows.ts"
