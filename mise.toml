@@ -7,6 +7,10 @@ cue = "0.18"
 [settings]
 lockfile = true
 
+[tasks."check:instructions"]
+description = "Check rule markers and how instruction files are enforced"
+run = "node src/check-instructions.ts"
+
 [tasks.setup]
 description = "Install the tools in mise.lock and the packages in package-lock.json"
 # mise run installs missing tools before any task, so only npm is left here.
@@ -30,6 +34,7 @@ description = "Run tests for development tools"
 run = "node --test 'src/*.test.ts'"
 
 [tasks.check]
+run = "mise run check:instructions"
 description = "All checks; must pass before pushing"
 depends = ["check:ledger", "check:types", "check:dev-tools", "scenarios"]
 
