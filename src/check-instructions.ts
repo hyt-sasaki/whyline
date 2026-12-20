@@ -5,6 +5,7 @@ import { isAbsolute, join, relative } from "node:path";
 const root = realpathSync(join(import.meta.dirname, ".."));
 const config = "config/instruction-rules.json";
 const marker = /<!-- (RULE-[a-z0-9]{4}) -->$/;
+const workflowGuide = ".github/workflows/AGENTS.md";
 const bullet = /^[-*+]\s+/;
 const categories = ["安全", "正本", "道具", "進め方", "書き方"];
 const unwritten = "検査をまだ書いていない";
@@ -165,18 +166,27 @@ function verify(): void {
   const seen = new Map<string, Location>();
   const wanted = new Set([...entries.values()].flatMap(({ enforcer: e }) => e.kind === "check" ? [e.name] : []));
   const names = checkNames(wanted);
-  for (const file of ["AGENTS.md", "ledger/AGENTS.md"]) {
+  const files = ["AGENTS.md", "ledger/AGENTS.md"];
+  if (lstatSync(join(root, workflowGuide), { throwIfNoEntry: false })?.isFile()) files.push(workflowGuide);
+  for (const file of files) {
     const source = lines(file);
     // ledger/AGENTS.md は見出しを置かず、先頭の箇条が規則になっている。
     let managed = file === "ledger/AGENTS.md";
+    let artifacts = false;
     for (const [i, text] of source.entries()) {
       if (file === "AGENTS.md") {
-        if (text.startsWith("#")) managed = text === "## 必ず守ること";
+        if (text.startsWith("#")) {
+          managed = text === "## 必ず守ること";
+          artifacts = text === "## Issue と PR の Artifacts";
+        }
         if (text.startsWith("どの単位も Issue の終わりの条件")) managed = true;
       }
-      if (!managed || !bullet.test(text)) continue;
+      const workflowMarker = file === workflowGuide && text.startsWith("| ")
+        ? marker.exec(text.split("|")[1]?.trimEnd() ?? "")?.[1]
+        : undefined;
+      const id = workflowMarker ?? marker.exec(text)?.[1];
+      if (!workflowMarker && (!(managed || ((artifacts || file === workflowGuide) && id)) || !bullet.test(text))) continue;
       const where = { file, line: i + 1 };
-      const id = marker.exec(text)?.[1];
       if (!id) {
         failAt("RULE-未指定", where, "この行を消すか、一覧に登録して末尾に <!-- RULE-xxxx --> を付けてください。");
         continue;
