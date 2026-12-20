@@ -55,6 +55,17 @@ nodes: [string]~(ID,_): #Node & {id: ID}
 #Pending: [#ReqID]: true
 pending: #Pending
 
+// パスの分類（REQ-pjre、REQ-2cmn）。ledger/paths.cue に書く。値はパスの先頭で、"/" で終われば
+// そのディレクトリの下、そうでなければそのファイルに当たる。2 つ以上に当たるときは長く当たった方を使う。
+// check・hard・contract に当たるパスが検査側、impl が実装側、free は数えない。
+#PathClass: "check" | "hard" | "contract" | "impl" | "free"
+paths: [#PathClass]: [...string]
+
+// 差分で変わったパスと、その側（REQ-2cmn）。whyline check が git の差分と paths.cue から入れ、
+// 定義ファイルには書かない。分類に当たらないパスは入れない。
+#Side: "check" | "impl"
+changed: [string]: #Side
+
 jsonld: {
 	"@context": {
 		"@vocab":    "urn:harness:"
@@ -71,5 +82,6 @@ jsonld: {
 	"@graph": [
 		for k, n in nodes {{for f, v in n {(f): v}}, "@id": "urn:harness:\(k)"},
 		for r, _ in pending {"@id": "urn:harness:pending/\(r)", kind: "Pending", pending: r},
+		for p, side in changed {kind: "Change", path: p, "side": side},
 	]
 }

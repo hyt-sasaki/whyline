@@ -1,0 +1,15 @@
+PREFIX : <urn:harness:>
+# 1 つの差分が検査側のパスと実装側のパスの両方を変えていれば、1 件だけ返す。
+# どちらの側も、辞書順で最初のパスを例として示す。
+SELECT ?id ?message ?fix WHERE {
+  {
+    SELECT (MIN(?c) AS ?check) (MIN(?i) AS ?impl) WHERE {
+      ?a a :Change ; :side "check" ; :path ?c .
+      ?b a :Change ; :side "impl" ; :path ?i .
+    }
+  }
+  FILTER(BOUND(?check))
+  BIND(?check AS ?id)
+  BIND(CONCAT("検査側の ", ?check, " と実装側の ", ?impl, " を同じ差分で変えている") AS ?message)
+  BIND("検査側（規則、受け入れテスト、定義ファイルの型、検査から呼ばれるファイルなど）の変更を先の PR に分け、マージしてから実装の PR を出す" AS ?fix)
+}
