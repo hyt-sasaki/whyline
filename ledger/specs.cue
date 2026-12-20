@@ -9,7 +9,7 @@ nodes: "SPEC-ynxh": {
 nodes: "REQ-t6kc": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "名前が VIEW- と ID で始まる観点のファイル（.apm/skills/design-viewpoints/viewpoints/VIEW-xxxx.<名前>.md）を、whyline check はファイル名から観点としてグラフに加える。中身は読まない。観点を指す参照は、そのファイルがあれば行き先のない参照（REQ-nwaz）にならず、なければなる"
+	statement: "名前が VIEW- と ID で始まる観点のファイル（.apm/skills/design-viewpoints/viewpoints/VIEW-xxxx.<名前>.md）を、whyline check はファイル名から観点としてグラフに加え、中身は読まない。観点を指す参照の扱いは REQ-nwaz に従う"
 	verify:    "test"
 	category:  "function"
 }
