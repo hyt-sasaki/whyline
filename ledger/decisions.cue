@@ -181,3 +181,12 @@ nodes: "DEC-4r7m": {
 	why:           "別のプロジェクトの件数はまだ分からないので、固定件数の速さではなく、件数を倍にしたときの伸び方を守る。check は作業ツリーを書き換えず、同じ入力から同じ結果を返す。実行時間と Node の権限警告に含まれるプロセス ID が実行ごとに変わっていたため、計測値とその警告だけを出力から外し、加工しない標準出力・標準エラー・終了コードを比べる"
 	depends_on:    ["REQ-3xr7", "REQ-w6k2", "REQ-fk92"]
 }
+
+nodes: "DEC-a8h4": {
+	kind:          "Decision"
+	title:         "PR の Artifacts の照合とはみ出しの検査は、手元のタスクとレビューで行い、CI では行わない"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "Artifacts は判断を助けるもので、見逃しても致命的な欠陥にならず、CI の金額と時間に見合わない"
+	revisit_if:    "Artifacts のない PR や、はみ出しの残った説明資料が、レビューで続けて見つかったとき"
+}
