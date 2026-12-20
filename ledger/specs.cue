@@ -105,7 +105,7 @@ nodes: "REQ-w6k2": {
 nodes: "SPEC-qv2f": {
 	kind:  "Spec"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-2cmn", "REQ-8nye", "REQ-avk3", "REQ-x7kd"]
+	reqs:  ["REQ-pjre", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-x7kd"]
 }
 
 nodes: "REQ-pjre": {
@@ -119,8 +119,16 @@ nodes: "REQ-pjre": {
 nodes: "REQ-2cmn": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "検査側のパスと実装側のパスを同じ差分で触ると違反になる。検査側は paths.cue の check・hard・contract に当たるパスで、「全部読む」と「要求とテストの差分だけ読む」の両方のレビューの区分を含む。キット自身の開発にどこまで当てはめるかは保留。フックの設定、mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルも検査側に数える。ワークフローの run: 行から呼ばれるファイルは保留"
+	statement: "検査側のパスと実装側のパスを同じ差分で触ると違反になる。検査側は paths.cue の check・hard・contract に当たるパスで、「全部読む」と「要求とテストの差分だけ読む」の両方のレビューの区分を含む。キット自身の開発にどこまで当てはめるかは保留。mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルも検査側に数える。フックの設定から呼ばれるファイルは REQ-2vgv で数える。ワークフローの run: 行から呼ばれるファイルは保留"
 	verify:    "rule"
+	category:  "function"
+}
+
+nodes: "REQ-2vgv": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "フックの設定から呼ばれるファイルも、REQ-2cmn の検査側に数える。どのフックの設定を読むかは保留"
+	verify:    "test"
 	category:  "function"
 }
 
