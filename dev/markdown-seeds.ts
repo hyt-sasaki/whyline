@@ -21,7 +21,7 @@ try {
       } catch { throw new Error("先頭の YAML プロパティの書式を直してください。"); }
       return parseSeed(JSON.parse(json));
     } catch (error) {
-      // Never echo a filename or a note body to a scheduled run log.
+      // Keep filenames and note bodies out of error messages.
       throw new Error(`Markdown アダプタの ${index + 1} 件目（ファイル名順）の先頭: ${(error as Error).message}`);
     }
   });

@@ -222,7 +222,7 @@ function main(args: string[]): void {
   const c = setting(JSON.parse(readFileSync(config, "utf8")));
   if (publish && (process.env.CI || process.env.GITHUB_ACTIONS)) throw new Error("Issue の公開は手元で確認してから行ってください。");
   if (process.env.GITHUB_ACTIONS && c.repository !== process.env.GITHUB_REPOSITORY) {
-    throw new Error("週次の設定では、この workflow のリポジトリを指定してください。");
+    throw new Error("設定の repository に GITHUB_REPOSITORY と同じ値を指定してください。");
   }
   const seeds = jsonLines(run(c.read, { purpose: "種の読み取り", adapter: true }), "アダプタの出力", parseSeed);
   const issues = pages(c.repository, "issues?state=all&per_page=100").filter(item => !record(item).pull_request).map(parseIssue);
