@@ -15,10 +15,13 @@
 
 `id`（置き場で安定）、`title`（一行・256文字以内）、`summary`、`firstSeen`、`lastSeen` は必須。日付は UTC の YYYY-MM-DD。 `candidate` は `product / dev / drop`、`origin` は `usage / idea`。どちらも無くてよい。 `publicRefs` はアクセス制限や秘密を含まない URL の配列、`privateRef` は置き場の参照、`targets` は dev の見直し指標名の配列で、いずれも省略できる。 `privateRef` は資料や Issue に転記しない。
 
-仕分け資料と投稿案に載せる HTTP・HTTPS の URL は、種ごとに `publicRefs` に登録する。
-上の例では `https://example.com/time` を使えるが、同じホストでもパスやクエリが違えば別の URL として扱う。
-未登録の URL、`privateRef` の値、`privateHosts` のホストやそのサブドメインが出力に含まれると、資料や投稿案を表示する前に処理が止まる。
-非公開の参照は `publicRefs` に登録しても使えない。
+タイトル・要約・理由・観点にはリンクを書かず、公開する URL は種ごとに `publicRefs` に1件ずつ書く。
+上の例では、仕分け資料と投稿案の「公開資料」に `https://example.com/time` が載る。
+
+文章に `//`、`](`、`<`、`%2e` などのパーセント符号化、`&sol;` などの文字参照があると、表示前に処理が止まる。
+`publicRefs` に登録済みの URL も文章からは外す。
+`privateRef` の値や `privateHosts` のホストとそのサブドメインは、文章にも「公開資料」にも載せない。
+コマンドは `publicRefs` の URL を正規化してから、非公開の参照に当たらないかを確かめる。
 
 `writeBack` は Issue 作成後、標準入力で次の 1 行を受け取る。終了 0 なら成功、終了 1（またはその他の非 0）なら失敗。失敗しても GitHub の Issue は消さない。公開時の出力に出た番号を書き戻し、同じ入力をそのまま再送しないこと。 stdout は使わない。
 

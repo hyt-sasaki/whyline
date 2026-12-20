@@ -36,10 +36,12 @@ function date(value: unknown, name: string): string {
   }
   return raw;
 }
+const characterReference = /&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);/iu;
 function webUrl(value: string): URL {
   const url = URL.parse(value);
-  if (!url || !["https:", "http:"].includes(url.protocol) || url.username || url.password) {
-    throw new Error("publicRefs には認証情報を含まない HTTP または HTTPS の URL を指定してください。");
+  if (!url || !["https:", "http:"].includes(url.protocol) || url.username || url.password
+    || /[\s<>\\]|\]\(/u.test(value) || characterReference.test(value) || /https?:\S/iu.test(url.pathname + url.search + url.hash)) {
+    throw new Error("publicRefs には認証情報や Markdown を含まない HTTP または HTTPS の URL を1件ずつ指定してください。");
   }
   return url;
 }
@@ -143,20 +145,20 @@ export function collect(seeds: Seed[], issues: Issue[], today: string, expiresDa
 }
 
 export function render(rows: ReturnType<typeof collect>, milestones: string[], today: string, privateHosts: string[]): string {
-  const inline = (text: string) => text.replace(/[\r\n]+/gu, " ").replace(/[<>]/g, c => c === "<" ? "&lt;" : "&gt;");
   const privateRefs = rows.map(({ seed }) => seed.privateRef);
-  const header = `# 種の仕分け（${today}）\n\n開いているマイルストーン: ${milestones.map(inline).join("、") || "なし"}\n`;
-  ensurePublic(header, privateHosts, privateRefs, rows.flatMap(({ seed }) => seed.publicRefs));
-  const sections = rows.map(({ seed, sightings, remaining, related }) => {
-    const section = [
-      `## ${inline(seed.title)}`,
-      `- ID: ${inline(seed.id)} / 分類候補: ${seed.candidate ?? "未指定"} / 出た回数: ${sightings} / ${remaining > 0 ? `残り ${remaining} 日` : "期限切れ"}`,
-      `- ${inline(seed.summary)}`,
-      `- 似た Issue: ${related.map(i => `#${i.number}（${i.state === "open" ? "未完了" : "終了"}）${inline(i.title)}`).join("、") || "なし"}`, "",
-    ].join("\n");
-    ensurePublic(section, privateHosts, privateRefs, seed.publicRefs);
-    return section;
-  });
+  const inline = (text: string) => {
+    const line = text.replace(/[\r\n]+/gu, " ");
+    ensurePlainText(line, privateHosts, privateRefs);
+    return line.replace(/>/gu, "&gt;");
+  };
+  const header = `# 種の仕分け（${inline(today)}）\n\n開いているマイルストーン: ${milestones.map(inline).join("、") || "なし"}\n`;
+  const sections = rows.map(({ seed, sightings, remaining, related }) => [
+    `## ${inline(seed.title)}`,
+    `- ID: ${inline(seed.id)} / 分類候補: ${seed.candidate ?? "未指定"} / 出た回数: ${sightings} / ${remaining > 0 ? `残り ${remaining} 日` : "期限切れ"}`,
+    `- ${inline(seed.summary)}`,
+    `- 似た Issue: ${related.map(i => `#${i.number}（${i.state === "open" ? "未完了" : "終了"}）${inline(i.title)}`).join("、") || "なし"}`,
+    ...publicMaterials("###", seed.publicRefs, privateHosts, privateRefs), "",
+  ].join("\n"));
   return [header, ...sections].join("\n");
 }
 
@@ -170,59 +172,49 @@ function decision(raw: unknown): Decision {
     track: track === "product" || track === "dev" ? track : undefined };
 }
 
-// Keep balanced parentheses in a URL, but leave the closing Markdown delimiter out.
-function* links(text: string, allowed: Set<string>) {
-  for (const { index } of text.matchAll(/https?:(?=\S)/giu)) {
-    const enclosed = text[index - 1] === "<" || text.slice(index - 2, index) === "](";
-    let depth = 0, end = index;
-    for (; end < text.length; end++) {
-      const c = text[end];
-      if (/[\s<>"`]/u.test(c) || (!enclosed && /[、！？「」『』（）]/u.test(c))) break;
-      if (c === "(") depth++;
-      if (c === ")") {
-        if (!depth) break;
-        depth--;
-      }
-    }
-    const raw = text.slice(index, end);
-    // Punctuation can belong to a listed path or query, especially in an explicit link.
-    const url = URL.parse(raw);
-    if (enclosed || (url && allowed.has(url.href))) yield url;
-    else yield URL.parse(raw.replace(/[。.,;:!?'\]}]+$/u, ""));
-  }
-}
+const privateWarning = "非公開の参照があります。種、仕分け結果、似た Issue、マイルストーンを確認してください。";
 
-function ensurePublic(output: string, privateHosts: string[], privateRefs: (string | undefined)[], publicRefs: string[]): void {
-  const text = output.replace(/&(?:#([0-9]{1,7})|#x([0-9a-f]{1,6})|(period|colon|sol|lt|gt|amp));/giu,
-    (original: string, decimal?: string, hex?: string, named?: string) => {
-      if (named) return ({ period: ".", colon: ":", sol: "/", lt: "<", gt: ">", amp: "&" })[named.toLowerCase()] ?? original;
-      const value = Number.parseInt(decimal ?? hex ?? "", decimal ? 10 : 16);
-      return value <= 0x10ffff ? String.fromCodePoint(value) : original;
-    }).replace(/\\([.\/:])/gu, "$1");
-  const content = text.normalize("NFKC").toLowerCase();
-  // Block an exact private reference, and configured names even in Markdown destinations or bare links.
+function ensurePublic(text: string, privateHosts: string[], privateRefs: (string | undefined)[]): void {
+  const content = text.normalize("NFKC").toLowerCase().replace(/\\([.\/:])/gu, "$1");
   const privateMention = privateHosts.some(host => {
     const escaped = host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return new RegExp(`(?:^|[^a-z0-9-])${escaped}\\.?(?=$|[^a-z0-9.-])`, "u").test(content);
   });
-  const blocked = "非公開の参照があります。種、仕分け結果、似た Issue、マイルストーンを確認してください。";
-  if (privateMention || privateRefs.some(ref => ref && content.includes(ref.normalize("NFKC").toLowerCase()))) throw new Error(blocked);
-  const allowed = new Set(publicRefs.map(ref => webUrl(ref).href));
-  for (const url of links(text, allowed)) {
-    const host = url?.hostname.replace(/\.$/, "");
-    if (host && privateHosts.some(name => host === name || host.endsWith("." + name))) throw new Error(blocked);
-    if (!url || !allowed.has(url.href)) throw new Error("publicRefs にない URL があります。公開できる URL だけを登録してください。");
-    if (privateRefs.some(ref => ref && URL.parse(ref)?.href === url.href)) throw new Error(blocked);
+  if (privateMention || privateRefs.some(ref => ref && content.includes(ref.normalize("NFKC").toLowerCase()))) {
+    throw new Error(privateWarning);
   }
+}
+
+function ensurePlainText(text: string, privateHosts: string[], privateRefs: (string | undefined)[]): void {
+  // Reject link syntax without interpreting Markdown or guessing where a URL ends.
+  if (/\/\/|\]\(|<|%[0-9a-f]{2}|https?:\S/iu.test(text) || characterReference.test(text)) {
+    throw new Error("文章欄にリンクの記号があります。非公開の参照を除き、URL は publicRefs に書くようにしてください。");
+  }
+  ensurePublic(text, privateHosts, privateRefs);
+}
+
+function publicMaterials(level: "##" | "###", refs: string[], privateHosts: string[], privateRefs: (string | undefined)[]) {
+  if (!refs.length) return [];
+  const items = refs.map(ref => {
+    const url = webUrl(ref);
+    const host = url.hostname.replace(/\.+$/u, "");
+    if (privateHosts.some(name => host === name || host.endsWith("." + name))
+      || privateRefs.some(value => value && URL.parse(value)?.href === url.href)) {
+      throw new Error(privateWarning);
+    }
+    ensurePublic(ref + "\n" + url.href, privateHosts, privateRefs);
+    return `- ${url.href}`;
+  });
+  return ["", `${level} 公開資料`, ...items];
 }
 
 export function issueDraft(seed: Seed, choice: Decision, privateHosts: string[], devMilestone: string) {
   const title = seed.title;
-  const body = [seed.summary, "", "## 仕分けの記録", "", `- 理由: ${choice.reason}`, `- 観点: ${choice.viewpoint}`,
+  const lines = [seed.summary, "", "## 仕分けの記録", "", `- 理由: ${choice.reason}`, `- 観点: ${choice.viewpoint}`,
     ...(choice.track === "dev" && seed.targets.length ? [`- 改善したい指標: ${seed.targets.join("、")}`] : []),
-    ...(seed.publicRefs.length ? ["", "## 公開資料", ...seed.publicRefs.map(url => `- ${url}`)] : []),
-  ].join("\n");
-  ensurePublic([title, body, choice.track === "dev" ? devMilestone : ""].join("\n"), privateHosts, [seed.privateRef], seed.publicRefs);
+  ];
+  ensurePlainText([title, ...lines, choice.track === "dev" ? devMilestone : ""].join("\n"), privateHosts, [seed.privateRef]);
+  const body = [...lines, ...publicMaterials("##", seed.publicRefs, privateHosts, [seed.privateRef])].join("\n");
   return { title, body, labels: ["from:seed", ...(choice.track === "product" ? ["kind:decision"] : [])],
     ...(choice.track === "dev" ? { milestone: devMilestone } : {}) };
 }

@@ -13,6 +13,12 @@ const [seed] = jsonLines(seedExample, "契約の例", parseSeed);
 const now = "2026-12-20";
 const privateHosts = ["notes.example.org"];
 const product = { id: seed.id, action: "promote" as const, track: "product" as const, reason: "確認を楽にする", viewpoint: "使う人が多い" };
+const moveUrl = /URL は publicRefs に書く/;
+const disguisedLinks = [
+  '[資料](<https://example.com"@notes%2eexample.org/secret>)',
+  '["資料"](https://example.com/)',
+  "[資料](//notes%2eexample.org/secret)",
+];
 const issues = [
   { number: 1, title: "出力形式", body: "期限を表示する", state: "closed" as const },
   { number: 2, title: "期限を表示する", body: "", state: "open" as const },
@@ -71,15 +77,40 @@ for (const [name, output] of [
     assert.throws(() => output({ ...seed, summary: `[メモ](${ref})`, publicRefs: [ref] }), /非公開の参照/);
   });
 
-  test(`${name}に書ける URL はその種の publicRefs にあるものだけ`, () => {
-    for (const summary of ["[資料](https://EXAMPLE.com/time)を見る。", "https://example.com/time、次へ。", "https://example.com/time."]) {
-      assert.ok(output({ ...seed, summary }).includes(summary));
+  test(`${name}では引用符を含むリンクとプロトコルを省いたリンクを拒む`, () => {
+    for (const summary of disguisedLinks) {
+      assert.throws(() => output({ ...seed, publicRefs: ["https://example.com/"], summary }), moveUrl);
     }
-    for (const ref of ["https://example.com/Time_(UTC)", "https://example.com/time!"]) {
-      assert.ok(output({ ...seed, summary: `[時刻](${ref})。`, publicRefs: [ref] }).includes(ref));
+  });
+
+  test(`${name}の文章に登録済みの URL やリンクの記号を入れても出力しない`, () => {
+    for (const summary of ["[資料](https://EXAMPLE.com/time)を見る。", "https://example.com/time、次へ。", "https://example.com/time."]) {
+      assert.throws(() => output({ ...seed, summary }), moveUrl);
+    }
+    for (const marker of ["//", "](", "<", "%2E", "&sol;", "&#47;", "&#x2f;", "&lt;", "https:example.com"]) {
+      assert.throws(() => output({ ...seed, title: "確認 " + marker }), moveUrl);
+      assert.throws(() => output({ ...seed, summary: "確認 " + marker }), moveUrl);
     }
     for (const summary of ["[別の資料](https://example.com/Time)", "https://example.com/time?secret=1。", "http://elsewhere.example/", "https://%zz"]) {
       assert.throws(() => output({ ...seed, summary }), /publicRefs/);
+    }
+  });
+
+  test(`${name}で URL は正規化した publicRefs からだけ公開資料に並べる`, () => {
+    const summary = "R&D の確認時間を 10% 短縮する。";
+    const publicRefs = ["https://EXAMPLE.com:443/Time_(UTC)", "https://example.com/time!", "https://example.com/a%20b?x=1&y=2"];
+    const text = output({ ...seed, summary, publicRefs });
+    assert.ok(text.includes(summary));
+    const [prose, refs] = text.split(/\n#{2,3} 公開資料\n/);
+    assert.doesNotMatch(prose, /https?:/);
+    assert.equal(refs.trim(), "- https://example.com/Time_(UTC)\n- https://example.com/time!\n- https://example.com/a%20b?x=1&y=2");
+    assert.doesNotMatch(output({ ...seed, publicRefs: [] }), /公開資料/);
+    for (const ref of ["https://notes%2eexample.org", "http://team.NOTES.example.org.:80/x", "https://example%2ecom/time"]) {
+      assert.throws(() => output({ ...seed, privateRef: "https://example.com/time", publicRefs: [ref] }), /非公開の参照/);
+    }
+    for (const ref of ["//notes.example.org", "https://name@example.com", "file:///tmp/note", "https://%zz",
+      "https://example.com/[x](//notes%2eexample.org)", "https://example.com/?next=https://notes%2eexample.org"]) {
+      assert.throws(() => output({ ...seed, publicRefs: [ref] }), /publicRefs/);
     }
   });
 }
@@ -101,6 +132,10 @@ test("投稿案の理由、観点、指標、マイルストーンにも未登�
   assert.throws(() => issueDraft(seed, { ...product, viewpoint: link }, privateHosts, ""), /publicRefs/);
   assert.throws(() => issueDraft({ ...seed, targets: [link] }, dev, privateHosts, "開発者体験"), /publicRefs/);
   assert.throws(() => issueDraft(seed, dev, privateHosts, link), /publicRefs/);
+  for (const value of [...disguisedLinks, seed.publicRefs[0]]) {
+    assert.throws(() => issueDraft(seed, { ...product, reason: value }, privateHosts, ""), moveUrl);
+    assert.throws(() => issueDraft(seed, { ...product, viewpoint: value }, privateHosts, ""), moveUrl);
+  }
 });
 
 test("既定の Markdown アダプタから3件の仕分け資料が出る", () => {
