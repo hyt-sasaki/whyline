@@ -17,7 +17,6 @@ function ledgerViolations(diagnostic: string): Violation[] {
 }
 
 async function check(args: string[]): Promise<number> {
-  const started = performance.now();
   if (args.length !== 0 && (args.length !== 2 || args[0] !== "--base" || !args[1])) {
     throw new Error("Usage: whyline check [--base <ref>]");
   }
@@ -38,10 +37,13 @@ async function check(args: string[]): Promise<number> {
     violations = names.flatMap((name) => runRule(graph.store, join(rulesDir, name)));
     rules = names.length;
   }
-  for (const { rule, id, message, fix } of violations) {
+  const key = ({ rule, id, message, fix }: Violation) => JSON.stringify([rule, id, message, fix]);
+  const ordered = violations.map((violation) => [key(violation), violation] as const)
+    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  for (const [, { rule, id, message, fix }] of ordered) {
     console.log(JSON.stringify({ rule, verdict: "violation", id, message, fix }));
   }
-  console.log(JSON.stringify({ rules, violations: violations.length, elapsedMs: Math.round(performance.now() - started) }));
+  console.log(JSON.stringify({ rules, violations: violations.length }));
   return violations.length ? 1 : 0;
 }
 
