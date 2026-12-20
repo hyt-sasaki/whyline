@@ -35,8 +35,8 @@ function makeRepo(files: Record<string, string>): string {
   return dir;
 }
 
-function diff(cwd: string, base: string, head: string, kit = KIT) {
-  const result = spawnSync(process.execPath, [join(kit, "src/deps-diff.ts"), base, head], {
+function diff(cwd: string, base: string, head: string, kit = KIT, ...flags: string[]) {
+  const result = spawnSync(process.execPath, [join(kit, "src/deps-diff.ts"), base, head, ...flags], {
     cwd, encoding: "utf8", timeout: 60_000,
   });
   assert.ifError(result.error);
@@ -62,6 +62,16 @@ test("compares committed type imports, colors both diagrams, and stops at one ho
   assert.equal(result.stdout.match(/flowchart LR/g)?.length, 2);
   assert.match(result.stdout, /変更前\n[\s\S]*stroke:#b91c1c[\s\S]*変更後\n[\s\S]*stroke:#15803d/);
   assert.match(result.stdout, /src\/neighbor\.ts/);
+  const json = diff(dir, "HEAD~1", "HEAD", KIT, "--json");
+  assert.equal(json.status, 0, json.stderr);
+  assert.deepEqual(JSON.parse(json.stdout), {
+    nodes: ["neighbor", "new", "old", "source"].map((name) => ({ id: `src/${name}.ts`, group: "src" })),
+    edges: [
+      { from: "src/neighbor.ts", to: "src/old.ts", change: "unchanged" },
+      { from: "src/source.ts", to: "src/new.ts", change: "added" },
+      { from: "src/source.ts", to: "src/old.ts", change: "removed" },
+    ],
+  });
   assert.doesNotMatch(result.stdout, /two-hops/);
   assert.deepEqual(["status --porcelain", "diff", "diff --cached", "rev-parse HEAD"].map((s) => git(dir, ...s.split(" "))), before);
 });
@@ -73,6 +83,9 @@ test("different commits with the same graph print only the no-change line", (t) 
   const result = diff(dir, "HEAD~1", "HEAD");
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, "依存の変化なし\n");
+  const json = diff(dir, "HEAD~1", "HEAD", KIT, "--json");
+  assert.equal(json.status, 0, json.stderr);
+  assert.deepEqual(JSON.parse(json.stdout), { nodes: [], edges: [] });
 });
 
 function copyKit(t: TestContext): string {
@@ -144,5 +157,13 @@ test("the list keeps stable external names and the diagrams group nodes without 
   const relocated = diff(dir, "HEAD~1", "HEAD", kit);
   assert.equal(relocated.status, 0, relocated.stderr);
   assert.equal(relocated.stdout, result.stdout);
+  const json = diff(dir, "HEAD~1", "HEAD", KIT, "--json");
+  const relocatedJson = diff(dir, "HEAD~1", "HEAD", kit, "--json");
+  assert.equal(json.status, 0, json.stderr);
+  assert.equal(relocatedJson.status, 0, relocatedJson.stderr);
+  assert.equal(relocatedJson.stdout, json.stdout);
+  assert.doesNotMatch(json.stdout, /node_modules|unrelated\.ts|node:path/);
+  assert.match(json.stdout, /"id": "oxigraph",\s+"group": "パッケージ"/);
+  assert.match(json.stdout, /"id": "node:fs",\s+"group": "Node.js 組み込み"/);
 
 });

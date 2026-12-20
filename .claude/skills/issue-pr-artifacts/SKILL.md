@@ -42,6 +42,9 @@ description: whyline の Issue と PR の Artifacts 欄に、図や前後比較�
 
 「結論と筋書き → 図 → 決めたこと → 問い」を基本にする。節の名前や数は固定しない。図は手書きのインライン SVG とし、何が何に働きかけ、どこで食い違うと困るか、変更の前後で何が変わるかを形と線で示す。描く相手はファイルに限らず、GitHub の ruleset や commit status、マージする管理者など、筋書きに出てくるものを含める。要素を並べただけで関係の読めない図にしない。根拠を確かめる順にコードへ案内する。判断に不要な範囲は必要に応じて示す。
 
+変更の地図は `mise run deps:diff -- <base> <head> --json` をもとに描き、SVG に `data-deps-map`、照合する依存の線に `data-from`・`data-to`・`data-change`（`added`／`removed`／`unchanged`）を付ける。
+同じ基点と変更後の commit を `mise run explainer:check -- <file> --deps <base> <head>` に渡し、地図と差分の食い違いを確かめる。
+
 ### 検査
 
 1. `mise run explainer:check -- <file>` で幅 360px と 900px に描く。ページの横はみ出しと、SVG の文字が viewBox や文字を囲む図形からはみ出す箇所を表示して失敗にする。図形も確かめたい文字には `<text data-explainer-shape="図形のid">` を使う。指定がない文字も viewBox を検査し、四角形の中にあることが明らかな書き方なら、その図形も推定する。通常と SVG の文字サイズ 110% の両方で確かめる。

@@ -1,5 +1,8 @@
+import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import type { DependencyDiff } from "./deps-diff.ts";
 
 const widths = [360, 900];
 
@@ -75,14 +78,60 @@ function violations(): string[] {
   return errors;
 }
 
+function mapViolations(diff: DependencyDiff | null): string[] {
+  const maps = document.querySelectorAll("svg[data-deps-map]");
+  const marked = [...document.querySelectorAll("svg :is([data-from], [data-to], [data-change])")];
+  if (!diff) {
+    return maps.length || marked.length ? ["依存の地図を照合するには --deps <base> <head> を指定してください"] : [];
+  }
+  if (maps.length !== 1) return ["依存の地図を示す svg[data-deps-map] を1つ置いてください"];
+  const map = maps[0];
+  const key = (from: string, to: string) => JSON.stringify([from, to]);
+  const expected = new Map(diff.edges.map((edge) => [key(edge.from, edge.to), edge.change]));
+  const drawn = new Set<string>();
+  const errors: string[] = [];
+  for (const line of marked) {
+    const from = line.getAttribute("data-from");
+    const to = line.getAttribute("data-to");
+    const change = line.getAttribute("data-change");
+    const name = (from ?? "?") + " → " + (to ?? "?");
+    if (!(line instanceof SVGGeometryElement) || line.ownerSVGElement !== map ||
+        !line.matches("line, path, polyline") || !line.getClientRects().length ||
+        getComputedStyle(line).visibility !== "visible" || line.getTotalLength() === 0) {
+      errors.push(name + "（変更の地図の見える線に指定してください）");
+      continue;
+    }
+    if (!from || !to || !change) {
+      errors.push(name + "（data-from・data-to・data-change をすべて指定してください）");
+      continue;
+    }
+    const id = key(from, to);
+    const wanted = expected.get(id);
+    if (!wanted) errors.push(name + "（依存差分の JSON にない辺）");
+    else if (wanted !== change) errors.push(name + `（data-change は ${wanted}、図は ${change}）`);
+    if (drawn.has(id)) errors.push(name + "（同じ辺が重複）");
+    drawn.add(id);
+  }
+  for (const { from, to, change } of diff.edges) {
+    if (change !== "unchanged" && !drawn.has(key(from, to))) errors.push(`${from} → ${to}（${change} の辺が図にない）`);
+  }
+  return errors;
+}
+
 async function main(): Promise<void> {
-  const file = process.argv[2];
-  if (!file || process.argv.length !== 3) throw new Error("使い方: mise run explainer:check -- <file.html>");
+  const [file, flag, base, head, ...extra] = process.argv.slice(2);
+  if (!file || (flag !== undefined && (flag !== "--deps" || !base || !head || extra.length))) {
+    throw new Error("使い方: mise run explainer:check -- <file.html> [--deps <base> <head>]");
+  }
   const root = process.getuid?.() === 0;
   if (root && process.env.EXPLAINER_ALLOW_UNSANDBOXED !== "1") {
     throw new Error("root では、非 root で起動し直してください。隔離環境の信頼できる HTML に限り EXPLAINER_ALLOW_UNSANDBOXED=1 で明示的に実行できます。");
   }
   const html = await readFile(file, "utf8");
+  const diff = base && head ? JSON.parse(execFileSync(process.execPath,
+    [fileURLToPath(new URL("./deps-diff.ts", import.meta.url)), base, head, "--json"], {
+      encoding: "utf8", maxBuffer: 32 * 1024 * 1024,
+    })) as DependencyDiff : null;
   const browser = await chromium.launch({
     executablePath: process.env.EXPLAINER_CHROMIUM,
     chromiumSandbox: !root,
@@ -96,7 +145,7 @@ async function main(): Promise<void> {
       await page.setViewportSize({ width, height: 900 });
       await page.setContent(html, { waitUntil: "load", timeout: 10_000 });
       await page.evaluate(() => document.fonts.ready);
-      const errors = await page.evaluate(violations);
+      const errors = [...await page.evaluate(violations), ...await page.evaluate(mapViolations, diff)];
       // A narrow fit with one platform's system font can overflow with wider glyphs.
       await page.evaluate(() => {
         const sizes = [...document.querySelectorAll<SVGElement>("svg text, svg tspan, svg textPath")]

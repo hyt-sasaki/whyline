@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
 const check = join(import.meta.dirname, "explainer-check.ts");
 
-function run(file: string) {
-  const result = spawnSync(process.execPath, [check, file], { encoding: "utf8", timeout: 45_000 });
+function run(file: string, ...flags: string[]) {
+  const result = spawnSync(process.execPath, [check, file, ...flags], { encoding: "utf8", timeout: 45_000 });
   assert.ifError(result.error);
   return result;
 }
@@ -50,4 +50,49 @@ test("図形の指定・viewBox・360px だけのページのはみ出しを区�
   assert.match(result.stderr, /circle!.*図形 #round.*はみ出/);
   assert.match(result.stderr, /view only overflow.*viewBox.*はみ出/);
   assert.match(result.stderr, /invalid binding.*図形 #missing が見つかりません/);
+});
+
+
+const history = join(import.meta.dirname, "explainer-check-fixtures/evaluability-map.html");
+const refs = ["--deps", "a4e10c8", "be17e7a"];
+
+test("evaluability.ts の切り出しの地図は依存差分と一致する", () => {
+  const result = run(history, ...refs);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /900px: はみ出しなし/);
+});
+
+const edge = /<path data-from="src\/main\.ts" data-to="src\/kernel\/evaluability\.ts"[^>]*\/>/;
+for (const [title, change, diagnostic] of [
+  ["増えた辺がない地図を拒否する", (html: string) => html.replace(edge, ""),
+    "src/main.ts → src/kernel/evaluability.ts（added の辺が図にない）"],
+  ["依存差分にない辺を描いた地図を拒否する", (html: string) => html.replace("</svg>",
+    '<line data-from="src/main.ts" data-to="src/sandbox.ts" data-change="added" x1="6" y1="6" x2="8" y2="8" stroke="green"/>\n</svg>'),
+    "src/main.ts → src/sandbox.ts（依存差分の JSON にない辺）"],
+  ["増えた辺に removed と書いた地図を拒否する", (html: string) => html.replace(edge,
+    (path) => path.replace('data-change="added"', 'data-change="removed"')),
+    "src/main.ts → src/kernel/evaluability.ts（data-change は added、図は removed）"],
+  ["依存の向きが逆の地図を拒否する", (html: string) => html.replace(edge,
+    (path) => path.replace('data-from="src/main.ts" data-to="src/kernel/evaluability.ts"',
+      'data-from="src/kernel/evaluability.ts" data-to="src/main.ts"')),
+    "src/kernel/evaluability.ts → src/main.ts（依存差分の JSON にない辺）"],
+] as const) {
+  test(title, (t) => {
+    const dir = mkdtempSync(join(tmpdir(), "whyline-deps-map-"));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const html = readFileSync(history, "utf8");
+    const file = join(dir, "map.html");
+    const updated = change(html);
+    assert.notEqual(updated, html);
+    writeFileSync(file, updated);
+    const result = run(file, ...refs);
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes(diagnostic), result.stderr);
+  });
+}
+
+test("照合する基点と変更後を渡さずに依存の地図を検査すると失敗する", () => {
+  const result = run(history);
+  assert.equal(result.status, 1, result.stderr);
+  assert.ok(result.stderr.includes("--deps <base> <head>"));
 });

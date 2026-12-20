@@ -8,6 +8,10 @@ import { pathToFileURL } from "node:url";
 const kit = join(import.meta.dirname, "..");
 const config = join(kit, "config/dependency-cruiser.cjs");
 type Edge = readonly [from: string, to: string];
+export type DependencyDiff = {
+  nodes: { id: string; group: string }[];
+  edges: { from: string; to: string; change: "added" | "removed" | "unchanged" }[];
+};
 type Module = { source: string; dependencies: { resolved: string }[] };
 const key = (edge: Edge) => JSON.stringify(edge);
 const byKey = ([a]: readonly [string, unknown], [b]: readonly [string, unknown]) => a < b ? -1 : a > b ? 1 : 0;
@@ -42,8 +46,32 @@ function dependencyLabel(path: string): string {
   return packagePath.split("/").slice(0, packagePath.startsWith("@") ? 2 : 1).join("/");
 }
 
+const local = (path: string) => path.startsWith("src/");
+const groupOf = (node: string) => local(node)
+  ? node.slice(0, node.lastIndexOf("/"))
+  : node.startsWith("node:") ? "Node.js 組み込み" : "パッケージ";
+
+function jsonDiagram(base: Edge[], head: Edge[]): DependencyDiff {
+  const normalized = (edges: Edge[]) => new Map(edges.map(([from, to]) => {
+    const edge: Edge = [from, dependencyLabel(to)];
+    return [key(edge), edge];
+  }));
+  const before = normalized(base);
+  const after = normalized(head);
+  const both = [...new Map([...before, ...after])].sort(byKey);
+  const touched = new Set(both.filter(([id]) => before.has(id) !== after.has(id)).flatMap(([, edge]) => edge));
+  const edges: DependencyDiff["edges"] = [];
+  for (const [id, [from, to]] of both) {
+    const change = !before.has(id) ? "added" : !after.has(id) ? "removed" : "unchanged";
+    if (change !== "unchanged" || (local(from) && local(to) && (touched.has(from) || touched.has(to)))) {
+      edges.push({ from, to, change });
+    }
+  }
+  const nodes = [...new Set(edges.flatMap(({ from, to }) => [from, to]))].sort().map((id) => ({ id, group: groupOf(id) }));
+  return { nodes, edges };
+}
+
 function diagram(edges: Edge[], changed: Set<string>, touched: Set<string>, color: string): string {
-  const local = (path: string) => path.startsWith("src/");
   const relevant = new Map<string, { edge: Edge; changed: boolean }>();
   for (const edge of edges) {
     const [a, b] = edge;
@@ -57,9 +85,7 @@ function diagram(edges: Edge[], changed: Set<string>, touched: Set<string>, colo
   const nodes = [...new Set([...touched].filter(local).concat(shown.flatMap(({ edge }) => [...edge])))].sort();
   const ids = new Map(nodes.map((node, index) => [node, "n" + index]));
   const escape = (label: string) => label.replace(/[&"<>\x00-\x1f]/g, (c) => "&#" + c.charCodeAt(0) + ";");
-  const groups = Map.groupBy(nodes, (node) => local(node)
-    ? node.slice(0, node.lastIndexOf("/"))
-    : node.startsWith("node:") ? "Node.js 組み込み" : "パッケージ");
+  const groups = Map.groupBy(nodes, groupOf);
   const labels = [...groups].sort(byKey).flatMap(([group, members], index) => [
     '  subgraph g' + index + '["' + escape(group) + '"]',
     ...members.map((node) => "    " + ids.get(node) + '["' + escape(node) + '"]'),
@@ -87,9 +113,20 @@ if (process.argv[2] === "--cruise") {
   process.argv.splice(1, 2, cli);
   await import(pathToFileURL(cli).href);
 } else try {
-  const refs = process.argv.slice(2);
-  if (refs.length !== 2) throw new Error("使い方: mise run deps:diff -- <base> <head>");
-  const [base, head] = refs.map(inspect);
+  const [baseRef, headRef, format, ...extra] = process.argv.slice(2);
+  if (!baseRef || !headRef || (format !== undefined && format !== "--json") || extra.length) {
+    throw new Error("使い方: mise run deps:diff -- <base> <head> [--json]");
+  }
+  const base = inspect(baseRef);
+  const head = inspect(headRef);
+  if (format === "--json") console.log(JSON.stringify(jsonDiagram(base, head), null, 2));
+  else printTextDiff(base, head);
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+}
+
+function printTextDiff(base: Edge[], head: Edge[]): void {
   const baseKeys = new Set(base.map(key));
   const headKeys = new Set(head.map(key));
   const added = head.filter((edge) => !baseKeys.has(key(edge)));
@@ -102,7 +139,4 @@ if (process.argv[2] === "--cruise") {
     console.log("\n変更前\n" + diagram(base, new Set(removed.map(key)), touched, "#b91c1c"));
     console.log("\n変更後\n" + diagram(head, new Set(added.map(key)), touched, "#15803d"));
   }
-} catch (error) {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
 }
