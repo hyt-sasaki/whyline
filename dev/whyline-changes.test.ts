@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -95,7 +95,7 @@ test("acceptance imports and whole literal fixture paths count, but not code sam
     'readFileSync(`data/template.json`);',
   ].join("\n");
   for (const [path, status] of [
-    ["data/project.json", 1], ["sample/expected.json", 1], ["acceptance/flows/helper.ts", 1], ["data/template.json", 1],
+    ["data/project.json", 1], ["sample/expected.json", 1], ["acceptance/flows/helper.ts", 1], ["data/template.json", 0],
     ["samples/ignored.ts", 0], ["data/comment.txt", 0], ["examples/other.ts", 0],
   ] as const) {
     await t.test(path, (sub) => {
@@ -140,7 +140,7 @@ test("an acceptance path may be referenced in a different commit than the file",
   }
 });
 
-test("TypeScript parses references after regexes and resolves module specifiers only from the test folder", async (t) => {
+test("the parser reads references after regexes and resolves module specifiers only from the test folder", async (t) => {
   const contents = 'import "./src/module.ts";\nrequire("./src/common.ts");\n';
   for (const [file, status] of [
     ["data/expected.json", 1], ["src/module.ts", 0], ["src/common.ts", 0],
@@ -168,23 +168,42 @@ test("TypeScript parses references after regexes and resolves module specifiers 
   }
 });
 
-test("the project TypeScript parser works; without any parser change evaluation exits 2", (t) => {
-  const repo = project(t, { "acceptance/flow.test.ts": 'readFileSync("src/work.ts");', "src/work.ts": "\n" });
-  repo.write("src/work.ts", "// changed\n");
-  repo.commit();
-  const minimal = mkdtempSync(join(tmpdir(), "whyline-without-parser-"));
-  t.after(() => rmSync(minimal, { recursive: true, force: true }));
-  const kit = join(import.meta.dirname, "..");
-  for (const name of ["src", "package.json", "rules", "ledger/schema.cue", "node_modules/oxigraph"]) {
-    cpSync(join(kit, name), join(minimal, name), { recursive: true });
+test("extensionless requires resolve files and directory indexes from each tracked snapshot", async (t) => {
+  for (const [path, remove] of [["support/helper.js", false], ["support/group/index.js", true]] as const) {
+    await t.test(path, (sub) => {
+      const repo = project(sub, {
+        "acceptance/flow.test.ts": [
+          'import { createRequire } from "node:module";',
+          'const require = createRequire(import.meta.url);',
+          'require("../support/helper");',
+          'require("../support/group");',
+        ].join("\n"),
+        [path]: "module.exports = 1;\n",
+        "src/work.ts": "\n",
+      });
+      if (remove) unlinkSync(join(repo.cwd, path));
+      else repo.write(path, "module.exports = 2;\n");
+      repo.write("src/work.ts", "// implementation\n");
+      repo.commit();
+      const run = repo.check();
+      assert.equal(run.status, 1, run.stderr + run.stdout);
+      assert.ok(run.stdout.includes('"id":' + JSON.stringify(path)), run.stdout);
+      const worktrees = execFileSync("git", ["worktree", "list", "--porcelain"], { cwd: repo.cwd, encoding: "utf8" });
+      assert.equal(worktrees.split("\n").filter((line) => line.startsWith("worktree ")).length, 1, worktrees);
+    });
   }
-  const run = repo.check(join(minimal, "src/main.ts"));
-  assert.equal(run.status, 2, run.stderr + run.stdout);
-  assert.equal(run.stdout, "");
-  assert.match(run.stderr, /^cannot evaluate:.*TypeScript のパーサーが必要/m);
+});
 
-  cpSync(join(kit, "node_modules/typescript-for-deps"), join(repo.cwd, "node_modules/typescript"), { recursive: true });
-  const withProject = repo.check(join(minimal, "src/main.ts"));
-  assert.equal(withProject.status, 0, withProject.stderr + withProject.stdout);
-  assert.equal(withProject.stderr, "");
+test("a working-tree file cannot hide a committed module from change evaluation", (t) => {
+  const repo = project(t, {
+    "acceptance/flow.test.ts": 'require("../support/helper");',
+    "src/work.ts": "\n",
+  });
+  repo.write("support/helper.js", "module.exports = 1;\n");
+  repo.write("src/work.ts", "// implementation\n");
+  repo.commit();
+  repo.write("support/helper", "untracked\n");
+  const run = repo.check();
+  assert.equal(run.status, 1, run.stderr + run.stdout);
+  assert.match(run.stdout, /"id":"support\/helper\.js"/);
 });

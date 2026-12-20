@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { posix } from "node:path";
-import { acceptancePathReader } from "./source-paths.ts";
+import { randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
+import { extname, join, posix } from "node:path";
 
 type Side = "check" | "impl";
 type PathClass = Side | "hard" | "contract" | "free";
@@ -56,15 +57,29 @@ function trackedFiles(ref: string): Set<string> {
 function checkDependencies(ref: string, files: Set<string>, eitherRef: Set<string>): Set<string> {
   const read = (path: string) => files.has(path) ? git("show", `${ref}:${path}`) : "";
   const result = new Set(taskPaths(read("mise.toml"), read("package.json")).filter((path) => files.has(path)));
-  let readPaths: ReturnType<typeof acceptancePathReader> | undefined;
-  for (const test of files) {
-    if (!test.startsWith("acceptance/") || !test.endsWith(".test.ts")) continue;
-    readPaths ??= acceptancePathReader();
-    for (const path of readPaths(test, read(test))) {
-      if (eitherRef.has(path)) result.add(path);
-    }
+  const tests = [...files].filter((path) => path.startsWith("acceptance/") && path.endsWith(".test.ts"))
+    .map((path) => [path, read(path)]);
+  if (!tests.length) return result;
+
+  // Resolve only against the matching tree. A dirty HEAD also needs an isolated checkout.
+  const checkout = ref !== "HEAD" || Boolean(git("status", "--porcelain", "--untracked-files=normal"));
+  const dir = checkout ? join(tmpdir(), `whyline-resolve-${randomUUID()}`) : process.cwd();
+  if (checkout) git("-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", "--", dir, ref);
+  try {
+    // Only this kit-owned process loads the native parser and resolver, never project code.
+    const worker = join(import.meta.dirname, "source-paths" + extname(import.meta.filename));
+    const scanned = spawnSync(process.execPath, [
+      "--allow-addons", "--disable-warning=PERM0001", "--disable-warning=PERM0002", worker, dir,
+    ], {
+      input: JSON.stringify({ tests, files: [...files] }), encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
+    });
+    if (scanned.error) throw scanned.error;
+    if (scanned.status !== 0) throw new Error(scanned.stderr.trim() || "受け入れテストの参照を調べられません");
+    for (const path of JSON.parse(scanned.stdout) as string[]) if (eitherRef.has(path)) result.add(path);
+    return result;
+  } finally {
+    if (checkout) git("worktree", "remove", "--force", "--", dir);
   }
-  return result;
 }
 
 function isPendingMarker(ref: string, path: string): boolean {

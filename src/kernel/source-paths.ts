@@ -1,51 +1,59 @@
-import { createRequire } from "node:module";
-import { join, posix } from "node:path";
-import type * as TypeScript from "typescript-for-deps";
+import { readFileSync } from "node:fs";
+import { dirname, join, posix, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseSync, Visitor, type Node } from "oxc-parser";
+import { ResolverFactory } from "oxc-resolver";
 
-type Parser = Pick<typeof TypeScript,
-  "createSourceFile" | "forEachChild" | "isCallExpression" | "isExportDeclaration" | "isExternalModuleReference" |
-  "isIdentifier" | "isImportDeclaration" | "isStringLiteralLike" | "ScriptTarget" | "ScriptKind" | "SyntaxKind">;
-
-function loadParser(): Parser {
-  const project = createRequire(join(process.cwd(), "package.json"));
-  const kit = createRequire(import.meta.url);
-  const candidates = [[project, "typescript"], [kit, "typescript"], [kit, "typescript-for-deps"]] as const;
-  const functions = ["createSourceFile", "forEachChild", "isCallExpression", "isExportDeclaration",
-    "isExternalModuleReference", "isIdentifier", "isImportDeclaration", "isStringLiteralLike"];
-  for (const [require, name] of candidates) {
-    let candidate: Partial<Parser> | null;
-    try {
-      candidate = require(name) as Partial<Parser> | null;
-    } catch (error) {
-      if (error instanceof Error && "code" in error && error.code === "MODULE_NOT_FOUND") continue;
-      throw error;
+function acceptancePaths(test: string, contents: string, resolve: (specifier: string) => string | undefined): string[] {
+  const { program, errors } = parseSync(test, contents);
+  if (errors.length) throw new Error(`受け入れテスト ${test} を構文解析できません: ${errors[0].message}`);
+  const modules = new Map<number, string>();
+  const strings = new Map<number, string>();
+  const module = (node: Node | null | undefined) => {
+    if (node?.type === "Literal" && typeof node.value === "string") modules.set(node.start, node.value);
+  };
+  new Visitor({
+    ImportDeclaration: (node) => module(node.source),
+    ExportNamedDeclaration: (node) => module(node.source),
+    ExportAllDeclaration: (node) => module(node.source),
+    ImportExpression: (node) => module(node.source),
+    TSExternalModuleReference: (node) => module(node.expression),
+    CallExpression: (node) => {
+      if (node.callee.type === "Identifier" && node.callee.name === "require") module(node.arguments[0]);
+    },
+    Literal: (node) => {
+      if (typeof node.value === "string") strings.set(node.start, node.value);
+    },
+  }).visit(program);
+  const result = new Set<string>();
+  for (const [start, value] of strings) {
+    if (!value || posix.isAbsolute(value)) continue;
+    if (modules.has(start)) {
+      if (!/^\.\.?\//.test(value)) continue;
+      const path = resolve(value);
+      if (path) result.add(path);
+      continue;
     }
-    if (candidate && candidate.ScriptTarget && candidate.ScriptKind && candidate.SyntaxKind &&
-      functions.every((fn) => typeof candidate?.[fn as keyof Parser] === "function")) return candidate as Parser;
+    result.add(posix.join(posix.dirname(test), value));
+    result.add(posix.normalize(value));
   }
-  throw new Error("受け入れテストのファイル参照を調べるには TypeScript のパーサーが必要です");
+  return [...result];
 }
 
-export function acceptancePathReader(): (test: string, contents: string) => string[] {
-  const ts = loadParser();
-  return (test, contents) => {
-    const path = posix.dirname(test);
-    const result = new Set<string>();
-    const source = ts.createSourceFile(test, contents, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-    const visit = (node: TypeScript.Node): void => {
-      if (ts.isStringLiteralLike(node) && node.text && !posix.isAbsolute(node.text)) {
-        const owner = node.parent;
-        const moduleSpecifier = ((ts.isImportDeclaration(owner) || ts.isExportDeclaration(owner)) && owner.moduleSpecifier === node) ||
-          (ts.isExternalModuleReference(owner) && owner.expression === node) ||
-          (ts.isCallExpression(owner) && owner.arguments[0] === node &&
-            (owner.expression.kind === ts.SyntaxKind.ImportKeyword ||
-              (ts.isIdentifier(owner.expression) && owner.expression.text === "require")));
-        if (!moduleSpecifier || /^\.\.?\//.test(node.text)) result.add(posix.join(path, node.text));
-        if (!moduleSpecifier) result.add(posix.normalize(node.text));
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
-    return [...result];
-  };
+if (fileURLToPath(import.meta.url) === process.argv[1]) {
+  const root = process.argv[2];
+  const { tests, files } = JSON.parse(readFileSync(0, "utf8")) as { tests: [string, string][]; files: string[] };
+  const tracked = new Set(files);
+  const resolver = new ResolverFactory({
+    extensions: [".js", ".json", ".node", ".ts", ".tsx"],
+    conditionNames: ["node", "require"],
+    symlinks: false,
+  });
+  const paths = tests.flatMap(([test, contents]) => acceptancePaths(test, contents, (specifier) => {
+    const resolved = resolver.sync(dirname(join(root, test)), specifier).path;
+    if (!resolved) return;
+    const path = relative(root, resolved);
+    return tracked.has(path) ? path : undefined;
+  }));
+  console.log(JSON.stringify(paths));
 }
