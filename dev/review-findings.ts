@@ -30,18 +30,20 @@ const optional = /(?:^|[（(【])(?:任意(?:[・:：）)】]|$)|止めない|�
 
 // 「直してほしいこと」節の箇条と単独の「要修正」を拾う。引用や記入例は欄に数えない。
 function findings(body: string, reply: boolean): Finding[] {
-  const lines = body.replace(/<!--[^]*?(?:-->|$)/g, "").split(/\r?\n/);
+  const lines = body.replace(/<!--[^]*?(?:-->|$)/g, comment => comment.replace(/[^\n]/g, "")).split(/\r?\n/);
   const first = lines[0];
   lines[0] = reply ? first.slice("検査の担当：".length) : "";
   const result: Finding[] = [];
   let source = sourceOf(first);
   let active = reply || requested(first);
   let fallback = active ? 1 : 0;
+  let prose = false;
   let level = 0;
   let indent: number | undefined;
   let current: Finding | undefined;
   let fence: string | undefined;
   function start(line: number, title: string) {
+    fallback = 0;
     current = { line, source: sourceOf(title) ?? source, fields: new Map() };
     result.push(current);
   }
@@ -58,7 +60,7 @@ function findings(body: string, reply: boolean): Finding[] {
     const line = index + 1;
     const field = /^(?:[-*+]\s+)?(種類|防ぎ方|見逃した理由|採らない)\s*[:：]\s*(.*)$/.exec(text);
     if (field) {
-      if (!current && active && indent === undefined) start(fallback, "");
+      if (active && fallback) start(fallback, "");
       if (current) current.fields.set(field[1], current.fields.has(field[1]) ? "" : field[2]);
       continue;
     }
@@ -70,25 +72,34 @@ function findings(body: string, reply: boolean): Finding[] {
     const depth = raw.length - raw.trimStart().length;
     if (list && indent !== undefined && depth > indent) continue;
     const request = !reply && requested(title);
+    const none = !reply && (list || fallback > 0) && /^(?:特に)?(?:なし|ありません|[0０]件)[。.]?$/.test(item);
     const section = heading && (!active || heading[1].length <= level || request);
     if (!reply && !list && (section || /^(?:直してほしい|要修正|任意|提案|次の\s*Issue)/.test(title))) {
+      // 1 行目の予告と、小見出しをまとめるだけの親の見出しは指摘に数えない。
+      if (fallback > 1) {
+        if (prose || (heading ? heading[1].length <= level : !level)) start(fallback, "");
+        else fallback = 0;
+      }
       active = request && !optional.test(title);
       if (active) fallback = line;
+      prose = false;
       level = heading?.[1].length ?? 0;
       indent = undefined;
       current = undefined;
-    } else if (list || heading || request) {
+    } else if (list || heading || request || none) {
       indent = depth;
       current = undefined;
       if (active || request) {
         fallback = 0;
-        if (reply || !optional.test(item)) start(line, item);
+        if (reply || (!none && !optional.test(item))) start(line, item);
       }
     } else if (reply && !current) {
       source ??= sourceOf(text);
+    } else if (active) {
+      prose = true;
     }
   }
-  if (fallback && !result.length) start(fallback, "");
+  if (fallback) start(fallback, "");
   return result;
 }
 

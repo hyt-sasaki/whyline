@@ -34,10 +34,24 @@ test("#125 の修正要求なしと次の Issue の候補は対象外", () => {
 
 test("「なし」と任意の提案を除き、番号付きの要修正の見出しも別々に確かめる", () => {
   assert.deepEqual(checkFindings(review + "\n## 直してほしいこと（なし）"), []);
+  assert.deepEqual(checkFindings(request + "なし。\n## 次の Issue の候補\n- 提案"), []);
+  assert.deepEqual(checkFindings(request + "- 特になし"), []);
   assert.deepEqual(checkFindings(request + "- 本文（任意）\n- 任意：見本"), []);
   assert.equal(checkFindings(request + "- 任意の文字列を認めている\n- 次の指摘\n" + fields).length, 1);
   const headings = review + "\n## 1. 本文（要修正）\n## 2. テスト（要修正）\n" + fields;
   assert.match(checkFindings(headings)[0], /^2 行目/);
+});
+
+test("箇条書きのない修正要求も節ごとに確かめ、コメントで元の行番号をずらさない", () => {
+  const first = request + "説明を直してください。\n";
+  const second = "## 要修正\nテストを直してください。\n";
+  assert.equal(checkFindings(first + second).length, 2);
+  assert.match(checkFindings(first + second + fields)[0], /^2 行目/);
+  assert.match(checkFindings(first + fields + "\n<!--\n補足\n-->\n" + second)[0], /^9 行目/);
+  assert.deepEqual(checkFindings(first + fields + "\n" + second + fields), []);
+  assert.deepEqual(checkFindings(request + "### 本文（要修正）\n" + fields + "\n### テスト（要修正）\n" + fields), []);
+  assert.deepEqual(checkFindings(request + "要修正：本文\n" + fields), []);
+  assert.deepEqual(checkFindings(request + "### 任意\n- メモ"), []);
 });
 
 test("同じ節の別の指摘や次の節の欄、任意の提案を流用しない", () => {
