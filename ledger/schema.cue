@@ -2,11 +2,13 @@ package ledger
 
 import "strings"
 
-#ID:     =~"^(GOAL|SPEC|REQ|DEC)-[0-9a-hjkmnp-tv-z]{4}$"
+#ID:     =~"^(GOAL|SPEC|REQ|DEC|VIEW)-[0-9a-hjkmnp-tv-z]{4}$"
 #GoalID: #ID & =~"^GOAL-"
 #SpecID: #ID & =~"^SPEC-"
 #ReqID:  #ID & =~"^REQ-"
 #DecID:  #ID & =~"^DEC-"
+// 観点（レビューで何をどう見るかの文章）。定義ファイルには書かず、観点のファイル名から抽出する
+#ViewID: #ID & =~"^VIEW-"
 
 #Goal: {
 	kind:         "Goal"
