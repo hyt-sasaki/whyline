@@ -9,7 +9,6 @@ on:
     types: [created, edited]
 
 permissions:
-  contents: read
   pull-requests: read
   issues: read
   statuses: write
@@ -20,6 +19,8 @@ concurrency:
 
 jobs:
   publish-status:
+    env:
+      REVIEW_STATUS: cross-review
     # fork 由来の PR/review イベントはトークンが読み取り専用。既定ブランチの
     # issue_comment なら、fork のコードを実行せず管理側から判定を書き込める。
     if: >-
@@ -74,16 +75,7 @@ jobs:
             const missing = [];
             if (needsBot && !hasBot) missing.push('実装の担当のレビューなし。PR に @codex review とコメントしてください。');
             if (needsInspector && !hasInspector) missing.push('検査の担当のレビューなし。「検査の担当のレビュー」で始まるレビューを依頼してください。');
-            // Read data from the commit that supplied this workflow, not from the PR head.
-            const ref = process.env.GITHUB_WORKFLOW_SHA;
-            if (!ref) throw new Error('workflow のコミットを確かめられません。');
-            const { data: settings } = await repos.getContent({
-              ...repo, path: '.github/workflows/required-checks.json', ref,
-            });
-            if (settings.type !== 'file' || settings.encoding !== 'base64') {
-              throw new Error('必須チェックの設定を読めません。');
-            }
-            const { reviewStatus } = JSON.parse(Buffer.from(settings.content, 'base64').toString('utf8'));
+            const reviewStatus = process.env.REVIEW_STATUS;
             if (typeof reviewStatus !== 'string' || !reviewStatus.trim()) {
               throw new Error('必須にする相互レビューの名前がありません。');
             }
