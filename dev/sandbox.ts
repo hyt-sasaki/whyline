@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CANNOT_EVALUATE } from "./kernel/evaluability.ts";
+import { CANNOT_EVALUATE } from "../src/kernel/evaluability.ts";
 
 const kit = join(import.meta.dirname, "..");
 

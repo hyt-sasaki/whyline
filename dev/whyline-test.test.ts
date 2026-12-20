@@ -31,7 +31,7 @@ function put(root: string, file: string, data: string): void {
 }
 
 function whyline(root: string, command: string) {
-  const run = spawnSync(process.execPath, [join(import.meta.dirname, "main.ts"), command], {
+  const run = spawnSync(process.execPath, [join(import.meta.dirname, "../src/main.ts"), command], {
     cwd: root, encoding: "utf8", timeout: 30_000,
   });
   assert.ifError(run.error);

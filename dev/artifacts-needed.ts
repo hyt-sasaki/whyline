@@ -6,7 +6,7 @@ const verificationHeadings = new Set([
   "外から見える振る舞いが変わるか、自動の検査のほかに確かめたこと",
   "外から見える振る舞い／自動の検査のほかに確かめたこと",
 ]);
-const explainerPaths = /^(?:(?:src|acceptance|rules|fixtures|ledger|config|\.github\/workflows)\/|(?:mise\.toml|package\.json)$)/;
+const explainerPaths = /^(?:(?:src|dev|acceptance|rules|fixtures|ledger|config|\.github\/workflows)\/|(?:mise\.toml|package\.json)$)/;
 
 export type ArtifactName = "verification" | "explainer";
 

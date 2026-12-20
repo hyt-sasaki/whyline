@@ -36,7 +36,7 @@ function makeRepo(files: Record<string, string>): string {
 }
 
 function diff(cwd: string, base: string, head: string, kit = KIT, ...flags: string[]) {
-  const result = spawnSync(process.execPath, [join(kit, "src/deps-diff.ts"), base, head, ...flags], {
+  const result = spawnSync(process.execPath, [join(kit, "dev/deps-diff.ts"), base, head, ...flags], {
     cwd, encoding: "utf8", timeout: 60_000,
   });
   assert.ifError(result.error);
@@ -91,9 +91,9 @@ test("different commits with the same graph print only the no-change line", (t) 
 function copyKit(t: TestContext): string {
   const kit = mkdtempSync(join(tmpdir(), "whyline-cruise-kit-"));
   t.after(() => rmSync(kit, { recursive: true, force: true }));
-  mkdirSync(join(kit, "src"));
+  mkdirSync(join(kit, "dev"));
   mkdirSync(join(kit, "config"));
-  for (const file of ["src/deps-diff.ts", "config/dependency-cruiser.cjs", "package.json"]) {
+  for (const file of ["dev/deps-diff.ts", "config/dependency-cruiser.cjs", "package.json"]) {
     copyFileSync(join(KIT, file), join(kit, file));
   }
   return kit;
