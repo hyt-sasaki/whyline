@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, relative } from "node:path";
 import { namedNode, quad, Store } from "oxigraph";
 import { vetDiagnostic } from "./evaluability.ts";
 
@@ -39,24 +39,41 @@ export function loadGraph(files: string[]): { store: Store } | { diagnostic: str
   return { store };
 }
 
+export function pendingRules(store: Store): Set<string> {
+  const namespace = "urn:harness:";
+  return new Set(store.match(null, namedNode(namespace + "pending"), null)
+    .map(({ object }) => object.value.slice(namespace.length)));
+}
+
 export function ruleReq(filename: string): string | undefined {
   return /^(REQ-[0-9a-hjkmnp-tv-z]{4})\./.exec(filename)?.[1];
 }
 
+export function acceptanceTests(root: string): { path: string; req: string | undefined }[] {
+  const dir = join(root, "acceptance");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((file) => file.isFile() && file.name.endsWith(".test.ts"))
+    .map((file) => join(file.parentPath, file.name)).sort()
+    .map((path) => ({ path, req: ruleReq(basename(path)) }));
+}
+
 export function addVerificationEdges(store: Store, root: string): void {
-  for (const [folder, suffix] of [["acceptance", ".test.ts"], ["rules", ".rq"]] as const) {
-    const dir = join(root, folder);
-    if (!existsSync(dir)) continue;
-    for (const file of readdirSync(dir, { withFileTypes: true })) {
-      if (!file.isFile() || !file.name.endsWith(suffix)) continue;
-      const req = ruleReq(file.name);
-      if (!req) continue;
-      store.add(quad(
-        namedNode(`urn:harness:${folder}/${encodeURIComponent(file.name)}`),
-        namedNode("urn:harness:verifies"),
-        namedNode(`urn:harness:${req}`),
-      ));
-    }
+  const add = (file: string, req: string) => store.add(quad(
+    namedNode(`urn:harness:${file}`),
+    namedNode("urn:harness:verifies"),
+    namedNode(`urn:harness:${req}`),
+  ));
+  const acceptance = join(root, "acceptance");
+  for (const { path, req } of acceptanceTests(root)) {
+    if (req) add(`acceptance/${encodeURIComponent(relative(acceptance, path))}`, req);
+  }
+  const rules = join(root, "rules");
+  if (!existsSync(rules)) return;
+  for (const file of readdirSync(rules, { withFileTypes: true })) {
+    if (!file.isFile() || !file.name.endsWith(".rq")) continue;
+    const req = ruleReq(file.name);
+    if (req) add(`rules/${encodeURIComponent(file.name)}`, req);
   }
 }
 

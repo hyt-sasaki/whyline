@@ -1,0 +1,16 @@
+PREFIX : <urn:harness:>
+# active か done の GOAL に属する REQ のうち、確かめ方が test なのに acceptance/ に受け入れテストがないもの、
+# rule なのに rules/ に規則ファイルがないものを 1 件 1 行で返す。ファイルとの辺はファイル名の REQ の ID から作る。
+SELECT ?id ?message ?fix WHERE {
+  ?req a :Req ; :id ?id ; :verify ?verify ; :goal ?goal .
+  ?goal :status ?status .
+  FILTER(?status IN ("active", "done") && ?verify IN ("test", "rule"))
+  BIND(IF(?verify = "test", "urn:harness:acceptance/", "urn:harness:rules/") AS ?folder)
+  FILTER NOT EXISTS { ?file :verifies ?req . FILTER(STRSTARTS(STR(?file), ?folder)) }
+  BIND(IF(?verify = "test",
+    CONCAT(?id, " は確かめ方が test だが、acceptance/ に受け入れテストがない"),
+    CONCAT(?id, " は確かめ方が rule だが、rules/ に規則ファイルがない")) AS ?message)
+  BIND(IF(?verify = "test",
+    CONCAT("acceptance/", ?id, ".<確かめること>.test.ts を置く"),
+    CONCAT("rules/", ?id, ".<確かめること>.rq とフィクスチャを置く")) AS ?fix)
+}

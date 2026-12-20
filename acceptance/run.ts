@@ -7,7 +7,8 @@ import { delimiter, dirname, join } from "node:path";
 export const KIT = join(import.meta.dirname, "..");
 
 export const GOAL = `nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}`;
-export const REQ = `nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "rule"}`;
+// verify is "manual": with "rule" or "test" and no rule file or acceptance test, REQ-0001 would be a REQ-f8py violation.
+export const REQ = `nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}`;
 export const SPEC = `nodes: "SPEC-0001": {kind: "Spec", title: "s", reqs: ["REQ-0001"]}`;
 
 /** A ledger file in the product repository. The schema comes from the kit. */
@@ -93,6 +94,21 @@ export function check(cwd: string, env: { PATH?: string } = {}, kit = KIT): Run 
   const lines = r.stdout.split("\n").filter((l) => l.trim() !== "");
   return { status: r.status, lines, stderr: r.stderr };
 }
+
+/** Run `whyline test` (the acceptance tests of the product repository, aware of the pending markers). */
+export function runTests(cwd: string, kit = KIT): Run {
+  const r = spawnSync(process.execPath, [join(kit, "src/main.ts"), "test"], {
+    cwd,
+    env: process.env,
+    encoding: "utf8",
+    timeout: 120_000,
+  });
+  const lines = r.stdout.split("\n").filter((l) => l.trim() !== "");
+  return { status: r.status, lines, stderr: r.stderr };
+}
+
+/** The pending marker for one REQ, as a file of its own under ledger/pending/. */
+export const pendingMarker = (req: string) => ledger(`pending: "${req}": true`);
 
 export type Violation = { rule: string; verdict: string; id: string; message: string; fix: string };
 
