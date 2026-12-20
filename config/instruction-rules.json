@@ -2,6 +2,7 @@
   {"id": "RULE-a7k2", "enforcer": {"kind": "check", "name": "check"}},
   {"id": "RULE-r9c4", "enforcer": {"kind": "prose"}},
   {"id": "RULE-q2j8", "enforcer": {"kind": "prose"}},
+  {"id": "RULE-w3f6", "enforcer": {"kind": "prose"}},
   {"id": "RULE-u6v3", "enforcer": {"kind": "prose"}},
   {"id": "RULE-h3s5", "enforcer": {"kind": "prose"}},
   {"id": "RULE-f4m7", "enforcer": {"kind": "prose"}},
