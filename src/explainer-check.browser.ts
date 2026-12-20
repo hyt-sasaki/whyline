@@ -13,19 +13,19 @@ function run(file: string) {
   return result;
 }
 
-test("箱からはみ出す長い見出しを両幅で報告する", () => {
-  const result = run(join(import.meta.dirname, "explainer-check-fixtures/text-overflows-box.html"));
+test("図形からはみ出す長い見出しを両幅で報告する", () => {
+  const result = run(join(import.meta.dirname, "explainer-check-fixtures/text-overflows-shape.html"));
   assert.equal(result.status, 1, result.stderr);
-  for (const width of [360, 900]) assert.match(result.stderr, new RegExp(`${width}px: SVG .*publish-status.*箱.*はみ出`));
+  for (const width of [360, 900]) assert.match(result.stderr, new RegExp(`${width}px: SVG .*publish-status.*図形.*はみ出`));
 });
 
-test("見出しが箱に収まると両幅で通る", () => {
-  const result = run(join(import.meta.dirname, "explainer-check-fixtures/text-fits-box.html"));
+test("見出しが図形に収まると両幅で通る", () => {
+  const result = run(join(import.meta.dirname, "explainer-check-fixtures/text-fits-shape.html"));
   assert.equal(result.status, 0, result.stderr);
   for (const width of [360, 900]) assert.match(result.stdout, new RegExp(`${width}px: はみ出しなし`));
 });
 
-test("箱の指定・viewBox・360px だけのページのはみ出しを区別する", (t) => {
+test("図形の指定・viewBox・360px だけのページのはみ出しを区別する", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "whyline-explainer-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, "overflow.html");
@@ -34,20 +34,20 @@ test("箱の指定・viewBox・360px だけのページのはみ出しを区別�
       <svg id="sample" viewBox="0 0 250 110" width="250">
         <g transform="translate(10 10)">
           <rect id="named" x="12" y="5" width="40" height="45"/>
-          <text data-explainer-box="named" x="15" y="30">named box overflow</text>
+          <text data-explainer-shape="named" x="15" y="30">named shape overflow</text>
         </g>
         <circle id="round" cx="125" cy="45" r="32"/>
-        <text data-explainer-box="round" x="98" y="24" font-size="16">circle!</text>
+        <text data-explainer-shape="round" x="98" y="24" font-size="16">circle!</text>
         <text x="245" y="80">view only overflow</text>
-        <text data-explainer-box="missing" x="10" y="100">invalid binding</text>
+        <text data-explainer-shape="missing" x="10" y="100">invalid binding</text>
       </svg>
     </div>`);
   const result = run(file);
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stderr, /360px: ページの横幅/);
   assert.doesNotMatch(result.stderr, /900px: ページの横幅/);
-  assert.match(result.stderr, /named box overflow.*箱 #named.*はみ出/);
-  assert.match(result.stderr, /circle!.*箱 #round.*はみ出/);
+  assert.match(result.stderr, /named shape overflow.*図形 #named.*はみ出/);
+  assert.match(result.stderr, /circle!.*図形 #round.*はみ出/);
   assert.match(result.stderr, /view only overflow.*viewBox.*はみ出/);
-  assert.match(result.stderr, /invalid binding.*箱 #missing が見つかりません/);
+  assert.match(result.stderr, /invalid binding.*図形 #missing が見つかりません/);
 });

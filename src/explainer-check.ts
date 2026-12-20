@@ -25,7 +25,7 @@ function violations(): string[] {
       point.y >= rect.y - margin && point.y <= rect.y + rect.height + margin;
   }
 
-  function inferredBox(text: SVGTextElement, svg: SVGSVGElement): SVGRectElement | undefined {
+  function inferredRect(text: SVGTextElement, svg: SVGSVGElement): SVGRectElement | undefined {
     if (text.getNumberOfChars() === 0) return;
     const start = text.getStartPositionOfChar(0);
     const x = text.x.baseVal.length ? text.x.baseVal.getItem(0).value : start.x;
@@ -59,17 +59,17 @@ function violations(): string[] {
       errors.push(`${place} が viewBox からはみ出しています`);
     }
 
-    const target = text.getAttribute("data-explainer-box");
+    const target = text.getAttribute("data-explainer-shape");
     const explicit = target === null ? null : document.getElementById(target);
     if (target !== null && (!(explicit instanceof SVGGeometryElement) || explicit.ownerSVGElement !== svg)) {
-      errors.push(`${place}: 同じ図で箱 #${target} が見つかりません`);
+      errors.push(`${place}: 同じ図で図形 #${target} が見つかりません`);
       continue;
     }
-    const box = explicit instanceof SVGGeometryElement ? explicit : inferredBox(text, svg);
-    if (box && !inFrame(text, box).every((point) =>
-      contains(box.getBBox(), point, 0.5) && (box instanceof SVGRectElement || box.isPointInFill(point)))) {
-      const id = box.id ? "#" + box.id : `(${box.getBBox().x}, ${box.getBBox().y})`;
-      errors.push(`${place} が箱 ${id} からはみ出しています`);
+    const shape = explicit instanceof SVGGeometryElement ? explicit : inferredRect(text, svg);
+    if (shape && !inFrame(text, shape).every((point) =>
+      contains(shape.getBBox(), point, 0.5) && (shape instanceof SVGRectElement || shape.isPointInFill(point)))) {
+      const id = shape.id ? "#" + shape.id : `(${shape.getBBox().x}, ${shape.getBBox().y})`;
+      errors.push(`${place} が図形 ${id} からはみ出しています`);
     }
   }
   return errors;
