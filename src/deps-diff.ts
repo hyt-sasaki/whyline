@@ -32,7 +32,7 @@ function inspect(ref: string): Edge[] {
   }
 }
 
-function diagramLabel(path: string): string {
+function dependencyLabel(path: string): string {
   if (isBuiltin(path)) return path.startsWith("node:") ? path : "node:" + path;
   const marker = "node_modules/";
   const index = path.lastIndexOf("/" + marker);
@@ -49,7 +49,7 @@ function diagram(edges: Edge[], changed: Set<string>, touched: Set<string>, colo
     const [a, b] = edge;
     const changedHere = changed.has(key(edge));
     if (!changedHere && !(local(a) && local(b) && (touched.has(a) || touched.has(b)))) continue;
-    const labeled: Edge = [diagramLabel(a), diagramLabel(b)];
+    const labeled: Edge = [dependencyLabel(a), dependencyLabel(b)];
     const labelKey = key(labeled);
     relevant.set(labelKey, { edge: labeled, changed: changedHere || (relevant.get(labelKey)?.changed ?? false) });
   }
@@ -89,7 +89,7 @@ if (process.argv[2] === "--cruise") {
   const touched = new Set([...added, ...removed].flat());
   if (!touched.size) console.log("依存の変化なし");
   else {
-    const list = (edges: Edge[]) => edges.length ? edges.map(([a, b]) => a + " → " + b).join("\n") : "なし";
+    const list = (edges: Edge[]) => edges.length ? edges.map(([a, b]) => a + " → " + dependencyLabel(b)).sort().join("\n") : "なし";
     console.log("増えた依存\n" + list(added) + "\n\n消えた依存\n" + list(removed));
     console.log("\n変更前\n" + diagram(base, new Set(removed.map(key)), touched, "#b91c1c"));
     console.log("\n変更後\n" + diagram(head, new Set(added.map(key)), touched, "#15803d"));

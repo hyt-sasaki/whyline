@@ -99,7 +99,7 @@ test("zero analyzed modules fail without reporting a no-change graph", (t) => {
   assert.equal(result.stdout, "");
 });
 
-test("diagrams name changed externals without expanding from them or drawing unrelated external edges", (t) => {
+test("the list and diagrams use stable names for changed externals without expanding from them", (t) => {
   const initial = {
     ...files,
     "src/source.ts": 'import fs from "node:fs";\nexport { fs };',
@@ -115,8 +115,9 @@ test("diagrams name changed externals without expanding from them or drawing unr
   const result = diff(dir, "HEAD~1", "HEAD");
   assert.equal(result.status, 0, result.stderr);
   const [list, diagrams] = result.stdout.split("\n変更前\n");
-  assert.match(list, /src\/source\.ts → .*node_modules\/oxigraph\//);
-  assert.match(list, /src\/source\.ts → fs/);
+  assert.match(list, /^src\/source\.ts → oxigraph$/m);
+  assert.match(list, /^src\/source\.ts → node:fs$/m);
+  assert.doesNotMatch(list, /node_modules/);
   assert.match(diagrams, /\["node:fs"\]/);
   assert.match(diagrams, /\["oxigraph"\]/);
   assert.match(diagrams, /src\/neighbor\.ts/);
@@ -133,8 +134,6 @@ test("diagrams name changed externals without expanding from them or drawing unr
   }
   const relocated = diff(dir, "HEAD~1", "HEAD", kit);
   assert.equal(relocated.status, 0, relocated.stderr);
-  const [relocatedList, relocatedDiagrams] = relocated.stdout.split("\n変更前\n");
-  assert.notEqual(relocatedList, list, "the package really resolved to a different checkout location");
-  assert.equal(relocatedDiagrams, diagrams);
+  assert.equal(relocated.stdout, result.stdout);
 
 });
