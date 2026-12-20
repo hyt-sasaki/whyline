@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -32,6 +32,8 @@ type Fixture = {
   task?: string;
   job?: string;
   reviewFile?: boolean;
+  baseRows?: unknown[];
+  eventBaseRows?: unknown[];
 };
 
 function fixture(opts: Fixture = {}) {
@@ -49,12 +51,30 @@ function fixture(opts: Fixture = {}) {
     write("package.json", '{"type":"module"}');
     write("mise.toml", '[tasks."' + task + '"]\nrun = "echo unused"\n');
     write(".github/workflows/check.yml", "jobs:\n  fixture:\n    name: " + job + "\n");
-    write("config/instruction-rules.json", "[\n" + (opts.rows ?? defaultRules).map((row) => JSON.stringify(row)).join(",\n") + "\n]");
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: "pipe" }).trim();
+    const writeRules = (rows: unknown[]) => write("config/instruction-rules.json", "[\n" + rows.map((row) => JSON.stringify(row)).join(",\n") + "\n]\n");
+    function base(rows: unknown[] | undefined): string {
+      if (rows) {
+        writeRules(rows);
+        git("add", "config/instruction-rules.json");
+      }
+      git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "base", "--allow-empty");
+      return git("rev-parse", "HEAD");
+    }
+    git("init", "-q", "-b", "main");
+    const eventBase = opts.eventBaseRows ? base(opts.eventBaseRows) : undefined;
+    base(opts.baseRows);
+    if (eventBase) write("event.json", JSON.stringify({ pull_request: { base: { sha: eventBase } } }));
+    writeRules(opts.rows ?? defaultRules);
     if (opts.reviewFile !== false) write(view.path, "レビューの観点\n");
     const trusted = [process.env.MISE_TRUSTED_CONFIG_PATHS, join(root, "mise.toml")].filter(Boolean).join(delimiter);
     const result = spawnSync(process.execPath, [join(root, "src/check-instructions.ts")], {
       cwd: root, encoding: "utf8", timeout: 30_000,
-      env: { ...process.env, MISE_TRUSTED_CONFIG_PATHS: trusted },
+      env: {
+        ...process.env, MISE_TRUSTED_CONFIG_PATHS: trusted,
+        GITHUB_EVENT_NAME: eventBase ? "pull_request" : "test",
+        GITHUB_EVENT_PATH: join(root, "event.json"),
+      },
     });
     assert.ifError(result.error);
     return result;
@@ -101,7 +121,7 @@ test("理由ごとの項目と、実際の不備への参照を受け入れる",
     { ...checkRow, broken: [19, 20] },
     viewRow,
     { ...todoRow, broken: [21] },
-  ] });
+  ], baseRows: [todoRow] });
   assert.equal(result.status, 0, result.stderr);
   const external = fixture({ rows: [checkRow, viewRow, { ...proseRow, why_prose: "リポジトリの外で守っている" }] });
   assert.equal(external.status, 0, external.stderr);
@@ -113,10 +133,10 @@ const metadataFailures = [
   { name: "prose の理由なし", rows: [checkRow, viewRow, { ...proseRow, why_prose: undefined }], diagnostic: /why_prose.*機械では決められない・検査をまだ書いていない・リポジトリの外で守っている/ },
   { name: "未知の prose の理由", rows: [checkRow, viewRow, { ...proseRow, why_prose: "その他" }], diagnostic: /why_prose.*いずれか/ },
   { name: "検査に prose の理由", rows: [{ ...checkRow, why_prose: "機械では決められない" }, viewRow, proseRow], diagnostic: /why_prose.*prose の規則だけ/ },
-  { name: "検査をまだ書いていないで道筋なし", rows: [checkRow, viewRow, { ...todoRow, next: undefined }], diagnostic: /next.*空欄でない1行/ },
-  { name: "検査をまだ書いていないで空白だけの道筋", rows: [checkRow, viewRow, { ...todoRow, next: "  " }], diagnostic: /next.*空欄でない1行/ },
-  { name: "検査をまだ書いていないで複数行の道筋", rows: [checkRow, viewRow, { ...todoRow, next: "まず\n次に" }], diagnostic: /next.*空欄でない1行/ },
-  { name: "検査をまだ書いていないでない規則に道筋", rows: [checkRow, viewRow, { ...proseRow, next: "次へ" }], diagnostic: /next.*検査をまだ書いていない.*だけ/ },
+  { name: "「検査をまだ書いていない」で道筋なし", rows: [checkRow, viewRow, { ...todoRow, next: undefined }], diagnostic: /next.*空欄でない1行/ },
+  { name: "「検査をまだ書いていない」で空白だけの道筋", rows: [checkRow, viewRow, { ...todoRow, next: "  " }], diagnostic: /next.*空欄でない1行/ },
+  { name: "「検査をまだ書いていない」で複数行の道筋", rows: [checkRow, viewRow, { ...todoRow, next: "まず\n次に" }], diagnostic: /next.*空欄でない1行/ },
+  { name: "「検査をまだ書いていない」以外の規則に道筋", rows: [checkRow, viewRow, { ...proseRow, next: "次へ" }], diagnostic: /next.*検査をまだ書いていない.*だけ/ },
   { name: "broken なし", rows: [{ ...checkRow, broken: undefined }, viewRow, proseRow], diagnostic: /broken.*不明なら \[\]/ },
   { name: "broken に文字列の番号", rows: [checkRow, viewRow, { ...proseRow, broken: ["#20"] }], diagnostic: /broken.*正の整数/ },
   { name: "broken に正の整数でない番号", rows: [checkRow, viewRow, { ...proseRow, broken: [0, 1.5] }], diagnostic: /broken.*正の整数/ },
@@ -128,3 +148,39 @@ for (const { name, rows, diagnostic } of metadataFailures) {
     assert.match(result.stderr, diagnostic);
   });
 }
+
+
+test("基点に規則一覧がない初回は件数を比較しない", () => {
+  const initial = fixture({ rows: [checkRow, viewRow, todoRow] });
+  assert.equal(initial.status, 0, initial.stderr);
+  assert.match(initial.stdout, /3 件、違反 0 件/);
+
+  const invalid = fixture({ rows: [checkRow, viewRow, { ...todoRow, next: undefined }] });
+  assert.equal(invalid.status, 1, invalid.stderr);
+  assert.match(invalid.stderr, /next.*空欄でない1行/);
+});
+
+test("基点の件数より増えると新しいIDを指して失敗する", () => {
+  const previous = { ...todoRow, id: "RULE-r555" };
+  const result = fixture({
+    baseRows: [previous],
+    rows: [checkRow, viewRow, previous, todoRow],
+    ledger: "- 観点を読む。 <!-- RULE-b318 -->\n- 以前から文章で守る。 <!-- RULE-r555 -->\n",
+  });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /: RULE-c627:.*基点の 1 件から 2 件/);
+  assert.doesNotMatch(result.stderr, /RULE-r555/);
+
+  // In CI the event's base can differ from the current local main.
+  const ci = fixture({ eventBaseRows: [checkRow], baseRows: [todoRow], rows: [checkRow, viewRow, todoRow] });
+  assert.equal(ci.status, 1, ci.stderr);
+  assert.match(ci.stderr, /RULE-c627:.*基点の 0 件から 1 件/);
+});
+
+test("基点と同数なら ID が入れ替わっても通り、減った場合も通る", () => {
+  const previous = { ...todoRow, id: "RULE-r555" };
+  const same = fixture({ baseRows: [previous], rows: [checkRow, viewRow, todoRow] });
+  const fewer = fixture({ baseRows: [previous, todoRow], rows: [checkRow, viewRow, todoRow] });
+  assert.equal(same.status, 0, same.stderr);
+  assert.equal(fewer.status, 0, fewer.stderr);
+});

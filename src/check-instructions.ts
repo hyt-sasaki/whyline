@@ -7,9 +7,10 @@ const config = "config/instruction-rules.json";
 const marker = /<!-- (RULE-[a-z0-9]{4}) -->$/;
 const bullet = /^[-*+]\s+/;
 const categories = ["安全", "正本", "道具", "進め方", "書き方"];
-const whyProseValues = ["機械では決められない", "検査をまだ書いていない", "リポジトリの外で守っている"];
+const unwritten = "検査をまだ書いていない";
+const whyProseValues = ["機械では決められない", unwritten, "リポジトリの外で守っている"];
 type Enforcer = { kind: "check"; name: string } | { kind: "viewpoint"; path: string } | { kind: "prose" };
-type Rule = { id: string; enforcer: Enforcer; line: number };
+type Rule = { id: string; enforcer: Enforcer; line: number; unwritten: boolean };
 type Location = { file: string; line: number };
 
 function lines(file: string): string[] {
@@ -42,9 +43,9 @@ function verifyMetadata(value: Record<string, unknown>, enforcer: Enforcer, id: 
   } else if (Object.hasOwn(value, "why_prose")) {
     failAt(id, where, "why_prose は prose の規則だけに残してください。");
   }
-  if (enforcer.kind === "prose" && reason === "検査をまだ書いていない") {
+  if (enforcer.kind === "prose" && reason === unwritten) {
     if (typeof next !== "string" || !next.trim() || /[\r\n\u2028\u2029]/.test(next)) {
-      failAt(id, where, "検査をまだ書いていないの規則は next に検査へ移す道筋を空欄でない1行で書いてください。");
+      failAt(id, where, "「検査をまだ書いていない」の規則は next に検査へ移す道筋を空欄でない1行で書いてください。");
     }
   } else if (Object.hasOwn(value, "next")) {
     failAt(id, where, "next は why_prose が「検査をまだ書いていない」の prose にだけ書いてください。");
@@ -82,10 +83,49 @@ function rules(): Map<string, Rule> {
       failAt(id, { file: config, line }, "一覧では同じ ID を1件だけ残してください。");
     } else {
       verifyMetadata(value, enforcer, id, line);
-      entries.set(id, { id, enforcer, line });
+      entries.set(id, { id, enforcer, line, unwritten: enforcer.kind === "prose" && value.why_prose === unwritten });
     }
   }
   return entries;
+}
+
+function git(...args: string[]): string {
+  return execFileSync("git", args, { cwd: root, encoding: "utf8", timeout: 15_000 }).trim();
+}
+
+function baseCommit(): string {
+  if (process.env.GITHUB_EVENT_NAME === "pull_request") {
+    const path = process.env.GITHUB_EVENT_PATH;
+    if (!path) throw new Error("PR イベントを読めません。");
+    const event: unknown = JSON.parse(readFileSync(path, "utf8"));
+    const base = object(event) && object(event.pull_request) && event.pull_request.base;
+    const sha = object(base) ? base.sha : undefined;
+    if (typeof sha !== "string" || !/^[a-f0-9]{40}$/.test(sha)) throw new Error("PR の基点の SHA がありません。");
+    return git("rev-parse", "--verify", sha + "^{commit}");
+  }
+  const remote = git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/main");
+  return git("merge-base", "HEAD", remote || "refs/heads/main");
+}
+
+function verifyUnwritten(entries: Map<string, Rule>): void {
+  const base = baseCommit();
+  // The PR that introduces the registry establishes the first baseline.
+  if (!git("ls-tree", base, "--", config)) return;
+  const previous = new Set<string>();
+  const rows: unknown = JSON.parse(git("show", base + ":" + config));
+  if (!array(rows)) throw new Error(`基点の ${config} は配列ではありません。`);
+  for (const row of rows) {
+    if (object(row) && object(row.enforcer) && row.enforcer.kind === "prose" && row.why_prose === unwritten) {
+      if (typeof row.id !== "string") throw new Error(`基点の ${config} に ID のない規則があります。`);
+      previous.add(row.id);
+    }
+  }
+  const next = [...entries.values()].filter((rule) => rule.unwritten);
+  if (next.length <= previous.size) return;
+  const added = next.filter((rule) => !previous.has(rule.id));
+  const first = added[0];
+  failAt(added.map(({ id }) => id).join(", "), { file: config, line: first?.line ?? 1 },
+    `「${unwritten}」が基点の ${previous.size} 件から ${next.length} 件に増えました。検査と一緒に入れるか、別の「${unwritten}」行を減らしてください。`);
 }
 
 function run(command: string, args: string[]): unknown {
@@ -172,6 +212,7 @@ function verify(): void {
       failAt(rule.id, { file: config, line: rule.line }, "指示ファイルに ID の付いた行を置くか、一覧から ID を除いてください。");
     }
   }
+  if (!process.exitCode) verifyUnwritten(entries);
   if (!process.exitCode) console.log(`指示ファイルの照合: ${seen.size} 件、違反 0 件`);
 }
 
