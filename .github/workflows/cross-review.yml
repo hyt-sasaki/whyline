@@ -15,7 +15,8 @@ permissions:
 
 concurrency:
   group: cross-review-pr-${{ github.event.pull_request.number || github.event.issue.number }}
-  cancel-in-progress: true
+  # 同じ PR の書き込みを直列にし、後から届いたレビューで待機中の判定を取り消さない。
+  queue: max
 
 jobs:
   publish-status:
