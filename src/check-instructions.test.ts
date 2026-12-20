@@ -12,7 +12,11 @@ const id = "RULE-a7k2";
 const check = { kind: "check", name: "check" };
 const view = { kind: "viewpoint", path: "reviews/example.md" };
 const prose = { kind: "prose" };
-const defaultRules = [{ id, enforcer: check }, { id: "RULE-b318", enforcer: view }, { id: "RULE-c627", enforcer: prose }];
+const checkRow = { id, enforcer: check, category: "安全", broken: [] };
+const viewRow = { id: "RULE-b318", enforcer: view, category: "進め方", broken: [] };
+const proseRow = { id: "RULE-c627", enforcer: prose, category: "書き方", prose_reason: "判断が要る", broken: [] };
+const todoRow = { ...proseRow, prose_reason: "未着手", next: "手作業の一部を検査へ移す。" };
+const defaultRules = [checkRow, viewRow, proseRow];
 const mark = (line: string, rule = id) => line + " <!-- " + rule + " -->";
 const rootGuide = (rule: string) => [
   "# Guide", "", "## 必ず守ること", "", rule, "", "## 進め方", "",
@@ -71,9 +75,9 @@ test("main に残っていた push 前の指示は ID を付けても通らず�
 const failures: Array<{ name: string; opts: Fixture; diagnostic: RegExp }> = [
   { name: "印のない箇条", opts: { rule: before }, diagnostic: /AGENTS\.md:5: RULE-未指定:.*<!-- RULE-xxxx -->/ },
   { name: "一覧にない ID", opts: { rule: mark(after, "RULE-zz99") }, diagnostic: /AGENTS\.md:5: RULE-zz99:.*登録/ },
-  { name: "指示ファイルにない ID", opts: { rows: [...defaultRules, { id: "RULE-zz99", enforcer: prose }] }, diagnostic: /config\/instruction-rules\.json:5: RULE-zz99:.*一覧から ID を除/ },
+  { name: "指示ファイルにない ID", opts: { rows: [...defaultRules, { ...proseRow, id: "RULE-zz99" }] }, diagnostic: /config\/instruction-rules\.json:5: RULE-zz99:.*一覧から ID を除/ },
   { name: "指示ファイルをまたぐ重複 ID", opts: { ledger: "- 観点を読む。 <!-- RULE-b318 -->\n" + mark(after) + "\n" }, diagnostic: /ledger\/AGENTS\.md:2: RULE-a7k2: AGENTS\.md:5 と重複/ },
-  { name: "一覧の重複 ID", opts: { rows: [...defaultRules, { id, enforcer: prose }] }, diagnostic: /config\/instruction-rules\.json:5: RULE-a7k2:.*1件だけ/ },
+  { name: "一覧の重複 ID", opts: { rows: [...defaultRules, { ...proseRow, id }] }, diagnostic: /config\/instruction-rules\.json:5: RULE-a7k2:.*1件だけ/ },
   { name: "検査名が違う案内", opts: { rule: mark("- CI の必須検査は `other` が守らせる。") }, diagnostic: /AGENTS\.md:5: RULE-a7k2:.*`check`.*1行/ },
   { name: "案内に続く段落", opts: { rule: mark(after) + "\n\n  テストを通すまで push しない。" }, diagnostic: /AGENTS\.md:5: RULE-a7k2:.*続きの行/ },
   { name: "タスクにも job にもない名前", opts: { task: "other" }, diagnostic: /AGENTS\.md:5: RULE-a7k2:.*タスク名か workflow の job 名/ },
@@ -90,3 +94,37 @@ test("mise.toml にタスクがなくても実在する workflow の job 名を�
   const result = fixture({ task: "other", job: "check" });
   assert.equal(result.status, 0, result.stderr);
 });
+
+
+test("理由ごとの項目と、実際の不備への参照を受け入れる", () => {
+  const result = fixture({ rows: [
+    { ...checkRow, broken: [19, 20] },
+    viewRow,
+    { ...todoRow, broken: [21] },
+  ] });
+  assert.equal(result.status, 0, result.stderr);
+  const external = fixture({ rows: [checkRow, viewRow, { ...proseRow, prose_reason: "外の仕組み" }] });
+  assert.equal(external.status, 0, external.stderr);
+});
+
+const metadataFailures = [
+  { name: "分類なし", rows: [{ ...checkRow, category: undefined }, viewRow, proseRow], diagnostic: /category.*安全・正本・道具・進め方・書き方/ },
+  { name: "未知の分類", rows: [{ ...checkRow, category: "品質" }, viewRow, proseRow], diagnostic: /category.*いずれか/ },
+  { name: "prose の理由なし", rows: [checkRow, viewRow, { ...proseRow, prose_reason: undefined }], diagnostic: /prose_reason.*判断が要る・未着手・外の仕組み/ },
+  { name: "未知の prose の理由", rows: [checkRow, viewRow, { ...proseRow, prose_reason: "その他" }], diagnostic: /prose_reason.*いずれか/ },
+  { name: "検査に prose の理由", rows: [{ ...checkRow, prose_reason: "判断が要る" }, viewRow, proseRow], diagnostic: /prose_reason.*prose の規則だけ/ },
+  { name: "未着手で道筋なし", rows: [checkRow, viewRow, { ...todoRow, next: undefined }], diagnostic: /next.*空欄でない1行/ },
+  { name: "未着手で空白だけの道筋", rows: [checkRow, viewRow, { ...todoRow, next: "  " }], diagnostic: /next.*空欄でない1行/ },
+  { name: "未着手で複数行の道筋", rows: [checkRow, viewRow, { ...todoRow, next: "まず\n次に" }], diagnostic: /next.*空欄でない1行/ },
+  { name: "未着手でない規則に道筋", rows: [checkRow, viewRow, { ...proseRow, next: "次へ" }], diagnostic: /next.*未着手.*だけ/ },
+  { name: "broken なし", rows: [{ ...checkRow, broken: undefined }, viewRow, proseRow], diagnostic: /broken.*不明なら \[\]/ },
+  { name: "broken に文字列の番号", rows: [checkRow, viewRow, { ...proseRow, broken: ["#20"] }], diagnostic: /broken.*正の整数/ },
+  { name: "broken に正の整数でない番号", rows: [checkRow, viewRow, { ...proseRow, broken: [0, 1.5] }], diagnostic: /broken.*正の整数/ },
+];
+for (const { name, rows, diagnostic } of metadataFailures) {
+  test(`${name}の一覧を拒否する`, () => {
+    const result = fixture({ rows });
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, diagnostic);
+  });
+}

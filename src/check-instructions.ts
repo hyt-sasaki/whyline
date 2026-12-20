@@ -6,6 +6,8 @@ const root = realpathSync(join(import.meta.dirname, ".."));
 const config = "config/instruction-rules.json";
 const marker = /<!-- (RULE-[a-z0-9]{4}) -->$/;
 const bullet = /^[-*+]\s+/;
+const categories = ["安全", "正本", "道具", "進め方", "書き方"];
+const proseReasons = ["判断が要る", "未着手", "外の仕組み"];
 type Enforcer = { kind: "check"; name: string } | { kind: "viewpoint"; path: string } | { kind: "prose" };
 type Rule = { id: string; enforcer: Enforcer; line: number };
 type Location = { file: string; line: number };
@@ -25,6 +27,31 @@ function object(value: unknown): value is Record<string, unknown> {
 function failAt(id: string, { file, line }: Location, fix: string): void {
   console.error(`${file}:${line}: ${id}: ${fix}`);
   process.exitCode = 1;
+}
+
+function verifyMetadata(value: Record<string, unknown>, enforcer: Enforcer, id: string, line: number): void {
+  const where = { file: config, line };
+  const { category, prose_reason: reason, next, broken } = value;
+  if (typeof category !== "string" || !categories.includes(category)) {
+    failAt(id, where, `category を ${categories.join("・")} のいずれかにしてください。`);
+  }
+  if (enforcer.kind === "prose") {
+    if (typeof reason !== "string" || !proseReasons.includes(reason)) {
+      failAt(id, where, `prose_reason を ${proseReasons.join("・")} のいずれかにしてください。`);
+    }
+  } else if (Object.hasOwn(value, "prose_reason")) {
+    failAt(id, where, "prose_reason は prose の規則だけに残してください。");
+  }
+  if (enforcer.kind === "prose" && reason === "未着手") {
+    if (typeof next !== "string" || !next.trim() || /[\r\n\u2028\u2029]/.test(next)) {
+      failAt(id, where, "未着手の規則は next に検査へ移す道筋を空欄でない1行で書いてください。");
+    }
+  } else if (Object.hasOwn(value, "next")) {
+    failAt(id, where, "next は prose_reason が「未着手」の prose にだけ書いてください。");
+  }
+  if (!array(broken) || !broken.every((number) => typeof number === "number" && Number.isSafeInteger(number) && number > 0)) {
+    failAt(id, where, "broken には Issue または PR の正の整数の番号を配列で書いてください。不明なら [] にしてください。");
+  }
 }
 
 function rules(): Map<string, Rule> {
@@ -49,11 +76,12 @@ function rules(): Map<string, Rule> {
         enforcer = { kind: "prose" };
       }
     }
-    if (!/^RULE-[a-z0-9]{4}$/.test(id) || !enforcer) {
+    if (!object(value) || !/^RULE-[a-z0-9]{4}$/.test(id) || !enforcer) {
       failAt(id, { file: config, line }, "RULE- と英小文字・数字4文字の ID、および check・viewpoint・prose の守らせ方を指定してください。");
     } else if (entries.has(id)) {
       failAt(id, { file: config, line }, "一覧では同じ ID を1件だけ残してください。");
     } else {
+      verifyMetadata(value, enforcer, id, line);
       entries.set(id, { id, enforcer, line });
     }
   }
