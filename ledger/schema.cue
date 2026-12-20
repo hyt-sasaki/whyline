@@ -21,8 +21,10 @@ import "strings"
 	after:        [...#GoalID] | *[]
 	entry?:       string
 	deferred_by?: #DecID
-	// 出口（REQ-gw3j）：reqs がすべて通れば出口に届いた。verify が manual の REQ は、人が確かめて confirmed に書いたものだけを通ったとする。期日は due に書く
-	exit?: {reqs: [#ReqID, ...#ReqID], confirmed: [...#ReqID] | *[]}
+	// 出口（REQ-gw3j）：exit に並ぶ REQ がすべて通れば出口に届いた。verify が manual の REQ は、
+	// 人が確かめて confirmed に書いたものだけを通ったとする。期日は due に書く
+	exit?:      [#ReqID, ...#ReqID]
+	confirmed?: [...#ReqID]
 	if status == "planned" {after: [_, ...], entry: string}
 }
 #Spec: {kind: "Spec", id: #SpecID, title: string, reqs: [...#ReqID]}
@@ -81,6 +83,8 @@ jsonld: {
 		supersedes:  {"@type": "@vocab"}
 		after:       {"@type": "@vocab"}
 		deferred_by: {"@type": "@vocab"}
+		exit:        {"@type": "@vocab"}
+		confirmed:   {"@type": "@vocab"}
 	}
 	"@graph": [
 		for k, n in nodes {{for f, v in n {(f): v}}, "@id": "urn:harness:\(k)"},

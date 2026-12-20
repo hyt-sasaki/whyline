@@ -21,9 +21,9 @@ const planned = (id: string, after: string) => goal(id, "planned", `, after: ["$
  */
 const repo = makeRepo({
   "ledger/goals.cue": ledger(
-    goal("GOAL-0001", "active", `, exit: {reqs: ["REQ-0001", "REQ-0002"], confirmed: ["REQ-0002"]}`),
-    goal("GOAL-0002", "active", `, exit: {reqs: ["REQ-0003"]}`),
-    goal("GOAL-0003", "active", `, exit: {reqs: ["REQ-0004", "REQ-0005"]}`),
+    goal("GOAL-0001", "active", `, exit: ["REQ-0001", "REQ-0002"], confirmed: ["REQ-0002"]`),
+    goal("GOAL-0002", "active", `, exit: ["REQ-0003"]`),
+    goal("GOAL-0003", "active", `, exit: ["REQ-0004", "REQ-0005"]`),
     goal("GOAL-0004", "active"),
     planned("GOAL-0005", "GOAL-0006"),
     goal("GOAL-0006", "done"),
