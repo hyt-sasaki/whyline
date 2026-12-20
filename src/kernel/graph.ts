@@ -58,7 +58,22 @@ export function acceptanceTests(root: string): { path: string; req: string | und
     .map((path) => ({ path, req: ruleReq(basename(path)) }));
 }
 
+function addViewpoints(store: Store, root: string): void {
+  const dir = join(root, ".apm", "skills", "design-viewpoints", "viewpoints");
+  if (!existsSync(dir)) return;
+  for (const file of readdirSync(dir, { withFileTypes: true })) {
+    const id = file.isFile() ? /^(VIEW-[0-9a-hjkmnp-tv-z]{4})\.[^.].*\.md$/.exec(file.name)?.[1] : undefined;
+    if (!id) continue;
+    store.add(quad(
+      namedNode(`urn:harness:${id}`),
+      namedNode("http://www.w3.org/1999/02/22-rdf-syntax-ns#type"),
+      namedNode("urn:harness:View"),
+    ));
+  }
+}
+
 export function addVerificationEdges(store: Store, root: string): void {
+  addViewpoints(store, root);
   const add = (file: string, req: string) => store.add(quad(
     namedNode(`urn:harness:${file}`),
     namedNode("urn:harness:verifies"),
