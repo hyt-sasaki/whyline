@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import type { TestContext } from "node:test";
+
+const KIT = join(import.meta.dirname, "..");
+
+const files = {
+  "package.json": '{"type":"module"}',
+  "tsconfig.json": "{}",
+  "src/source.ts": 'import type { Old } from "./old.ts";\nexport type Data = Old;\n',
+  "src/old.ts": "export type Old = string;",
+  "src/new.ts": "export type New = number;",
+  "src/neighbor.ts": 'export type { Old } from "./old.ts";',
+  "src/two-hops.ts": 'export type { Old } from "./neighbor.ts";',
+};
+
+function git(cwd: string, ...args: string[]): string {
+  return execFileSync("git", args, { cwd, encoding: "utf8" });
+}
+
+function makeRepo(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), "whyline-deps-test-"));
+  for (const [path, contents] of Object.entries(files)) {
+    const target = join(dir, path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, contents);
+  }
+  git(dir, "init", "-q", "-b", "main");
+  git(dir, "add", "-A");
+  git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "init");
+  return dir;
+}
+
+function diff(cwd: string, base: string, head: string, kit = KIT) {
+  const result = spawnSync(process.execPath, [join(kit, "src/deps-diff.ts"), base, head], {
+    cwd, encoding: "utf8", timeout: 60_000,
+  });
+  assert.ifError(result.error);
+  return result;
+}
+
+test("compares committed type imports, colors both diagrams, and stops at one hop without changing worktree or index", (t) => {
+  const dir = makeRepo(files);
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const source = join(dir, "src/source.ts");
+  writeFileSync(source, 'import type { New } from "./new.ts";\nexport type Data = New;\n');
+  git(dir, "add", ".");
+  git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "change");
+  writeFileSync(source, "// staged edit\n");
+  git(dir, "add", ".");
+  writeFileSync(source, "// unstaged edit\n");
+  writeFileSync(join(dir, "untracked"), "keep");
+  const before = ["status --porcelain", "diff", "diff --cached", "rev-parse HEAD"].map((s) => git(dir, ...s.split(" ")));
+
+  const result = diff(dir, "HEAD~1", "HEAD");
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^増えた依存\nsrc\/source\.ts → src\/new\.ts\n\n消えた依存\nsrc\/source\.ts → src\/old\.ts\n/);
+  assert.equal(result.stdout.match(/flowchart LR/g)?.length, 2);
+  assert.match(result.stdout, /変更前\n[\s\S]*stroke:#b91c1c[\s\S]*変更後\n[\s\S]*stroke:#15803d/);
+  assert.match(result.stdout, /src\/neighbor\.ts/);
+  assert.doesNotMatch(result.stdout, /two-hops/);
+  assert.deepEqual(["status --porcelain", "diff", "diff --cached", "rev-parse HEAD"].map((s) => git(dir, ...s.split(" "))), before);
+});
+
+test("different commits with the same graph print only the no-change line", (t) => {
+  const dir = makeRepo(files);
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--allow-empty", "-qm", "no edge changes");
+  const result = diff(dir, "HEAD~1", "HEAD");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, "依存の変化なし\n");
+});
+
+function copyKit(t: TestContext): string {
+  const kit = mkdtempSync(join(tmpdir(), "whyline-cruise-kit-"));
+  t.after(() => rmSync(kit, { recursive: true, force: true }));
+  mkdirSync(join(kit, "src"));
+  mkdirSync(join(kit, "config"));
+  for (const file of ["src/deps-diff.ts", "config/dependency-cruiser.cjs", "package.json"]) {
+    copyFileSync(join(KIT, file), join(kit, file));
+  }
+  return kit;
+}
+
+test("zero analyzed modules fail without reporting a no-change graph", (t) => {
+  const dir = makeRepo(files);
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const kit = copyKit(t);
+  writeFileSync(join(kit, "config/dependency-cruiser.cjs"), 'module.exports = { options: { includeOnly: "^no-such-folder/" } };');
+  symlinkSync(join(KIT, "node_modules"), join(kit, "node_modules"), "dir");
+
+  const result = diff(dir, "HEAD", "HEAD", kit);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /解析したモジュールが 0 件/);
+  assert.equal(result.stdout, "");
+});
+
+test("the list keeps stable external names and the diagrams group nodes without expanding from externals", (t) => {
+  const initial = {
+    ...files,
+    "src/source.ts": 'import fs from "node:fs";\nexport { fs };',
+    "src/unrelated.ts": 'export { readFile } from "node:fs";',
+    "src/neighbor.ts": 'export { fs } from "./source.ts";\nexport { dirname } from "node:path";',
+    "src/kernel/data.ts": 'export { fs } from "../source.ts";',
+    "src/tools/read.ts": 'export { fs } from "../source.ts";',
+  };
+  const dir = makeRepo(initial);
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, "src/source.ts"), 'export { Store } from "oxigraph";');
+  git(dir, "add", ".");
+  git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "external switch");
+
+  const result = diff(dir, "HEAD~1", "HEAD");
+  assert.equal(result.status, 0, result.stderr);
+  const [list, diagrams] = result.stdout.split("\n変更前\n");
+  assert.equal(list, "増えた依存\nsrc/source.ts → oxigraph\n\n消えた依存\nsrc/source.ts → node:fs\n");
+  const [before, after] = diagrams.split("\n変更後\n");
+  function groups(diagram: string) {
+    return Object.fromEntries([...diagram.matchAll(/^  subgraph g\d+\["([^"]+)"\]\n([\s\S]*?)^  end$/gm)]
+      .map(([, group, body]) => [group, [...body.matchAll(/^    n\d+\["([^"]+)"\]$/gm)].map(([, label]) => label)]));
+  }
+  const internal = {
+    src: ["src/neighbor.ts", "src/source.ts"],
+    "src/kernel": ["src/kernel/data.ts"],
+    "src/tools": ["src/tools/read.ts"],
+  };
+  assert.deepEqual(groups(before), { ...internal, "Node.js 組み込み": ["node:fs"] });
+  assert.deepEqual(groups(after), { ...internal, "パッケージ": ["oxigraph"] });
+  assert.doesNotMatch(diagrams, /node_modules|unrelated\.ts|node:path/);
+
+  const kit = copyKit(t);
+  const modules = join(kit, "node_modules");
+  mkdirSync(modules);
+  for (const entry of readdirSync(join(KIT, "node_modules"))) {
+    const source = join(KIT, "node_modules", entry);
+    const target = join(modules, entry);
+    if (entry === "oxigraph") cpSync(source, target, { recursive: true });
+    else symlinkSync(source, target, "dir");
+  }
+  const relocated = diff(dir, "HEAD~1", "HEAD", kit);
+  assert.equal(relocated.status, 0, relocated.stderr);
+  assert.equal(relocated.stdout, result.stdout);
+
+});

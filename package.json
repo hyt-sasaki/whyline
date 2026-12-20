@@ -5,8 +5,10 @@
   "type": "module",
   "devDependencies": {
     "@types/node": "^24.19.4",
+    "dependency-cruiser": "18.9.1",
     "playwright-core": "1.57.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "typescript-for-deps": "npm:typescript@5.9.3"
   },
   "version": "0.0.0",
   "bin": {
@@ -19,7 +21,7 @@
     "ledger/schema.cue"
   ],
   "scripts": {
-    "prepack": "tsc -p src/tsconfig.build.json"
+    "prepack": "node node_modules/typescript/bin/tsc -p src/tsconfig.build.json"
   },
   "dependencies": {
     "oxigraph": "0.5.13"

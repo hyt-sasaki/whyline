@@ -22,3 +22,6 @@ jobs:
       - run: mise run setup
       - run: mise run check
       - run: mise run check:skills
+      - run: mise run check:workflows
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
