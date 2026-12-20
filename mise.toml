@@ -19,7 +19,7 @@ run = ["node src/main.ts check --base HEAD", "node --test 'fixtures/**/*.test.ts
 
 [tasks."check:types"]
 description = "Type-check TypeScript (no emit)"
-run = "./node_modules/.bin/tsc -p ."
+run = "node node_modules/typescript/bin/tsc -p ."
 
 [tasks."check:skills"]
 description = "Skills in .claude/ and .agents/ match apm.lock.yaml (network)"
@@ -36,3 +36,7 @@ run = "node src/sandbox.ts"
 [tasks.scenarios]
 description = "Run the scenarios against the packed kit"
 run = "node src/scenarios.ts"
+
+[tasks."deps:diff"]
+description = "Compare src import dependencies in two commits"
+run = "node src/deps-diff.ts"
