@@ -185,7 +185,7 @@ function verify(): void {
         ? marker.exec(text.split("|")[1]?.trimEnd() ?? "")?.[1]
         : undefined;
       const id = workflowMarker ?? marker.exec(text)?.[1];
-      if (!workflowMarker && (!(managed || (artifacts && id)) || !bullet.test(text))) continue;
+      if (!workflowMarker && (!(managed || ((artifacts || file === workflowGuide) && id)) || !bullet.test(text))) continue;
       const where = { file, line: i + 1 };
       if (!id) {
         failAt("RULE-未指定", where, "この行を消すか、一覧に登録して末尾に <!-- RULE-xxxx --> を付けてください。");

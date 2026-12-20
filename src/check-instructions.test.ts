@@ -219,3 +219,12 @@ test("Artifacts の節は印付きの規則だけ登録し、中身を説明す�
   assert.equal(matching.status, 0, matching.stderr);
   assert.match(matching.stdout, /5 件、違反 0 件/);
 });
+
+test("workflow の冒頭の基準も、印を付けた箇条は規則の一覧と照合する", () => {
+  const result = fixture({
+    rows: [...defaultRules, workflowRule],
+    workflowGuide: "# CI に置く検査\n\n" + mark("- CI で止めなければ何が起きるか。", workflowRule.id),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /4 件、違反 0 件/);
+});
