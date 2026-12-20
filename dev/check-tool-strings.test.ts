@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -38,7 +38,7 @@ function fixture(t: TestContext) {
   copyFileSync(join(import.meta.dirname, "..", registry), join(cwd, registry));
   write(file, line);
   write(exceptions, JSON.stringify({ [file]: line }));
-  return { write, commit, run, dropList: () => rmSync(join(cwd, exceptions)) };
+  return { cwd, write, commit, run, dropList: () => rmSync(join(cwd, exceptions)) };
 }
 
 test("許可したファイル以外では Node の名前を行ごとに指し、似た名前と対象外の場所は数えない", (t) => {
@@ -58,6 +58,19 @@ test("許可したファイル以外では Node の名前を行ごとに指し�
   assert.equal(result.stderr.trim().split("\n").length, names.length + 1);
   assert.match(result.stderr, /acceptance\/nested\/test.ts:12: emitWarning/);
   assert.match(result.stderr, /permissions.ts.bak:1: --disable-warning・PERM0002: Node.*src\/kernel\/permissions.ts.*移し/);
+});
+
+test("ファイルとディレクトリのシンボリックリンクをたどらず、相対パスと直し方を示す", (t) => {
+  const { cwd, write, commit, run } = fixture(t);
+  commit();
+  write("dev/example.ts", "NODE_OPTIONS");
+  symlinkSync("../dev/example.ts", join(cwd, "src/link.ts"), "file");
+  symlinkSync("../../dev", join(cwd, "acceptance/nested/link"), "dir");
+  const result = run();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /^src\/link\.ts: シンボリックリンク.*置き換えてください/m);
+  assert.match(result.stderr, /^acceptance\/nested\/link: シンボリックリンク.*置き換えてください/m);
+  assert.doesNotMatch(result.stderr, /NODE_OPTIONS|example\.ts/);
 });
 
 test("道具を1行足すと、その道具にだけディレクトリを許可できる", (t) => {

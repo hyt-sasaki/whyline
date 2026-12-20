@@ -33,7 +33,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # ステータスを書く権限で読む判定と種類の一覧は main に限る。
+      # 判定コードと種類の一覧は main から読む。イベントによっては
+      # この workflow の定義自体は PR 側の版が動く。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/heads/main

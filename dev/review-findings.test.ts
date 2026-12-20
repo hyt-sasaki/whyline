@@ -6,24 +6,21 @@ import { checkFindings, guidance } from "./review-findings.ts";
 const review = "検査の担当のレビュー";
 const reply = "検査の担当：";
 const fields = "種類: 手順の抜け\n防ぎ方: 文章 #142";
-const request = `${review}\n## 直してほしいこと\n`;
+const request = review + "\n- 要修正: 本文\n";
 
-// 当時の項目と、直さなくてよい箇所を区別するのに必要な抜粋だけを残す。
-for (const [pr, before, after] of [
-  [91, `${review}。\n直してほしいのは 1 の本文だけ。2〜4 は任意。\n**1. 本文：外から見える振る舞いの分け方（要修正）**`,
-    "**2. `deferred_by` が指す決定の status（任意・質問）**"],
-  [115, review + "：直してほしい点が 1 件あります（ほかは問題ありません）\n## 直してほしいこと（1 件）\n1. **使いにくさ：`explainer` が載っていない。**",
-    "## 問題ないと判断したこと"],
-  [119, `${review}（87e05da）\n## 使いにくさ（直してほしい）\n1. **root で動く環境では検査が起動しません。**`,
-    "## 提案（止めない）\n2. `explainer:check:test` は `mise run check` にも CI にも入っていないので、壊れても気づけません。"],
-  [129, review + "：直してほしい点が 1 件あります（ほかは問題ありません）\n## 直してほしいこと（1 件）\n1. **使いにくさ：AGENTS.md から、Artifacts に何を書くかが消えた。**\n   - `explainer`：構成と検査は `issue-pr-artifacts` スキルに従う。",
-    "## 問題ないと判断したこと"],
+// 固定形式より前の抜粋と、実際に修正を求めた項目だけを新形式に写した例を分ける。
+for (const [pr, title, item] of [
+  [91, "直してほしいのは 1 の本文だけ。2〜4 は任意。", "**1. 本文：外から見える振る舞いの分け方（要修正）**"],
+  [115, "## 直してほしいこと（1 件）", "1. **使いにくさ：`explainer` が載っていない。**"],
+  [119, "## 使いにくさ（直してほしい）", "1. **root で動く環境では検査が起動しません。**"],
+  [129, "## 直してほしいこと（1 件）", "1. **使いにくさ：AGENTS.md から、Artifacts に何を書くかが消えた。**"],
 ] as const) {
-  test(`#${pr} の要修正は1件。その項目にだけ種類と防ぎ方を足せば通る`, () => {
-    const errors = checkFindings(`${before}\n\n${after}`);
-    assert.equal(errors.length, 1);
-    assert.match(errors[0], /種類・防ぎ方/);
-    assert.deepEqual(checkFindings(`${before}\n${fields}\n\n${after}`), []);
+  test(`#${pr} の抜粋は対象外。修正要求を明示した項目には種類と防ぎ方が必要`, () => {
+    const original = `${review}\n${title}\n${item}`;
+    const marked = `${review}\n${title}\n- 要修正: ${item}`;
+    assert.deepEqual(checkFindings(original), []);
+    assert.deepEqual(checkFindings(marked), ["3 行目の指摘: 種類・防ぎ方を確認してください。"]);
+    assert.deepEqual(checkFindings(marked + "\n  種類: 手順の抜け\n  防ぎ方: 文章 #142"), []);
   });
 }
 
@@ -32,50 +29,57 @@ test("#125 の修正要求なしと次の Issue の候補は対象外", () => {
   assert.deepEqual(checkFindings(body), []);
 });
 
-test("「なし」と任意の提案を除き、番号付きの要修正の見出しも別々に確かめる", () => {
-  assert.deepEqual(checkFindings(review + "\n## 直してほしいこと（なし）"), []);
-  assert.deepEqual(checkFindings(request + "なし。\n## 次の Issue の候補\n- 提案"), []);
-  assert.deepEqual(checkFindings(request + "- 特になし"), []);
-  assert.deepEqual(checkFindings(request + "- 本文（任意）\n- 任意：見本"), []);
-  assert.equal(checkFindings(request + "- 任意の文字列を認めている\n- 次の指摘\n" + fields).length, 1);
-  const headings = review + "\n## 1. 本文（要修正）\n## 2. テスト（要修正）\n" + fields;
-  assert.match(checkFindings(headings)[0], /^2 行目/);
+test("見出し・同義語・任意の説明から推測せず、行頭の「- 要修正:」だけで決める", () => {
+  const old = [
+    review + "：直してほしい点が 1 件あります", "## 直してほしいこと", "1. 説明", "### 本文（要修正）",
+    "- 直してほしい: 説明", "- 要修正：全角", "要修正: 説明", "例は - 要修正: 説明", "- 提案（任意）",
+  ].join("\n");
+  assert.deepEqual(checkFindings(old), []);
+  assert.match(checkFindings(review + "\n## 提案（任意）\n- 要修正: タイトルは任意。")[0], /^3 行目/);
+  assert.match(guidance, /- 要修正:/);
 });
 
-test("箇条書きのない修正要求も節ごとに確かめ、コメントで元の行番号をずらさない", () => {
-  const first = request + "説明を直してください。\n";
-  const second = "## 要修正\nテストを直してください。\n";
-  assert.equal(checkFindings(first + second).length, 2);
-  assert.match(checkFindings(first + second + fields)[0], /^2 行目/);
-  assert.match(checkFindings(first + fields + "\n<!--\n補足\n-->\n" + second)[0], /^9 行目/);
-  assert.deepEqual(checkFindings(first + fields + "\n" + second + fields), []);
-  assert.deepEqual(checkFindings(request + "### 本文（要修正）\n" + fields + "\n### テスト（要修正）\n" + fields), []);
-  assert.deepEqual(checkFindings(request + "要修正：本文\n" + fields), []);
-  assert.deepEqual(checkFindings(request + "### 任意\n- メモ"), []);
-});
-
-test("同じ節の別の指摘や次の節の欄、任意の提案を流用しない", () => {
-  const body = request + "1. 本文\n   種類: 手順の抜け\n2. テスト\n   防ぎ方: テスト #142\n3. 補足（任意）\n" +
-    fields + "\n## 確かめたこと\n" + fields;
-  const errors = checkFindings(body);
+test("項目直下の欄だけを数え、次の指摘・別の箇条・見出しの欄を流用しない", () => {
+  const two = request + "  種類: 手順の抜け\n- 要修正: テスト\n  防ぎ方: テスト #142";
+  const errors = checkFindings(two);
   assert.equal(errors.length, 2);
-  assert.match(errors[0], /^3 行目.*防ぎ方/);
-  assert.match(errors[1], /^5 行目.*種類/);
-  assert.deepEqual(checkFindings(request + "- 本文\r\n  - **種類：** 境界の漏れ\r\n  - 防ぎ方：構造 #131\r\n- 提案（任意）"), []);
+  assert.match(errors[0], /^2 行目.*防ぎ方/);
+  assert.match(errors[1], /^4 行目.*種類/);
+  for (const boundary of ["- 補足", "## 提案", "別の説明", ""]) {
+    assert.match(checkFindings(request + boundary + "\n" + fields)[0], /種類・防ぎ方/);
+  }
+  assert.deepEqual(checkFindings(request + fields + "\n- 要修正: テスト\n" + fields), []);
+  assert.deepEqual(checkFindings(review + "\r\n- 要修正: 本文\r\n  - **種類：** 境界の漏れ\r\n  - 防ぎ方：構造 #131"), []);
+  assert.match(checkFindings(request + fields + "\n種類: 手順の抜け")[0], /種類/);
+});
+
+test("署名のない指摘と引用・コード例・コメント内の項目や欄を数えず、行番号を保つ", () => {
+  assert.deepEqual(checkFindings("説明\n" + request), []);
+  for (const example of [
+    "> - 要修正: 例\n> 種類: 手順の抜け\n> 防ぎ方: 型 #1",
+    "````md\n- 要修正: 例\n```\n" + fields + "\n````",
+    "~~~\n- 要修正: 例\n" + fields + "\n~~~",
+    "    - 要修正: 例\n    種類: 手順の抜け\n    防ぎ方: 型 #1",
+    "<!--\n- 要修正: 例\n" + fields + "\n-->",
+  ]) {
+    assert.deepEqual(checkFindings(review + "\n" + example), []);
+    assert.deepEqual(checkFindings(request + example), ["2 行目の指摘: 種類・防ぎ方を確認してください。"]);
+  }
+  assert.match(checkFindings(review + "\n<!--\n補足\n-->\n- 要修正: 本文")[0], /^5 行目/);
 });
 
 test("種類の一覧、説明、理由、Issue 番号を指摘ごとに確かめる", () => {
   const { kinds } = JSON.parse(readFileSync(new URL("../config/review-kinds.json", import.meta.url), "utf8"));
   for (const kind of [...kinds, "その他（表示の乱れ）"]) {
     for (const method of ["構造", "型", "検査", "テスト", "文章", "仕組みにしない（都度判断が必要）"]) {
-      assert.deepEqual(checkFindings(request + `1. 本文\n種類: ${kind}\n防ぎ方: ${method} #142`), []);
+      assert.deepEqual(checkFindings(request + `種類: ${kind}\n防ぎ方: ${method} #142`), []);
     }
   }
   for (const kind of ["", "未分類", "その他", "その他（ ）"]) {
-    assert.equal(checkFindings(request + `- 本文\n種類: ${kind}\n防ぎ方: 型 #1`).length, 1);
+    assert.equal(checkFindings(request + `種類: ${kind}\n防ぎ方: 型 #1`).length, 1);
   }
   for (const method of ["", "検査", "検査 #0", "仕組みにしない #1", "仕組みにしない（ ） #1", "未定 #1"]) {
-    assert.equal(checkFindings(request + `- 本文\n種類: 手順の抜け\n防ぎ方: ${method}`).length, 1);
+    assert.equal(checkFindings(request + `種類: 手順の抜け\n防ぎ方: ${method}`).length, 1);
   }
   assert.match(guidance, /その他（説明）/);
   assert.match(guidance, /Issue 番号/);
@@ -90,8 +94,14 @@ test("返信のうち管理者の指摘にだけ見逃した理由が必要で�
   assert.match(checkFindings(`${reply}自動レビュー\n${fields}`, "manager")[0], /見逃した理由/);
   assert.equal(checkFindings(reply).length, 1);
   assert.match(checkFindings(`${reply}\n管理者からの指摘\n${fields}`)[0], /見逃した理由/);
-  const mixed = `${reply}\n1. 管理者の指摘\n${fields}\n見逃した理由: 確認が足りなかった\n2. 自動レビュー\n採らない: 再現しない`;
+});
+
+test("複数の指摘への返信では、採らない理由や見逃した理由を別の項目に使わない", () => {
+  const mixed = `${reply}\n- 要修正: 管理者の指摘\n${fields}\n見逃した理由: 確認が足りなかった\n- 要修正: 自動レビュー\n採らない: 再現しない`;
   assert.deepEqual(checkFindings(mixed), []);
+  assert.match(checkFindings(mixed + "\n- 要修正: 管理者の指摘\n" + fields)[0], /^8 行目.*見逃した理由/);
+  assert.match(checkFindings(mixed + "\n- 要修正: 自動レビュー")[0], /^8 行目.*種類・防ぎ方/);
+  assert.match(checkFindings(mixed, "manager")[0], /^6 行目.*見逃した理由/);
 });
 
 test("自動レビューの指摘だけを理由つきで採らないことができる", () => {
@@ -101,13 +111,6 @@ test("自動レビューの指摘だけを理由つきで採らないことが�
   assert.deepEqual(checkFindings(`${reply}\n${declined}`, "agent"), []);
   assert.equal(checkFindings(`${reply}自動レビュー\n採らない:  `).length, 1);
   assert.equal(checkFindings(`${reply}\n${declined}`, "manager").length, 1);
-  assert.equal(checkFindings(request + "1. 本文\n" + declined).length, 1);
-  assert.equal(checkFindings(`${reply}自動レビュー\n1. 本文\n${declined}\n2. 実装`).length, 1);
-});
-
-test("署名のない本文を対象にせず、引用やコード例やコメントの欄を数えない", () => {
-  assert.deepEqual(checkFindings("説明\n" + request + "- 本文"), []);
-  for (const example of ["> 種類: 手順の抜け\n> 防ぎ方: 型 #1", `~~~md\n${fields}\n~~~`, `<!--\n${fields}\n-->`]) {
-    assert.equal(checkFindings(request + "- 本文\n" + example).length, 1);
-  }
+  assert.equal(checkFindings(request + declined).length, 1);
+  assert.equal(checkFindings(`${reply}自動レビュー\n- 要修正: 本文\n${declined}\n- 要修正: 実装`).length, 1);
 });

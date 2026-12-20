@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
-import { join, sep } from "node:path";
+import { lstatSync, readFileSync, readdirSync } from "node:fs";
 
 const registry = "config/tool-strings.json";
 const exceptions = "config/tool-string-exceptions.json";
@@ -20,6 +19,19 @@ function baseCommit(): string {
   }
   const remote = git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/main");
   return git("merge-base", "HEAD", remote || "refs/heads/main");
+}
+
+// 再帰的な readdirSync はディレクトリへのリンクをたどるため、降りる前に調べる。
+function* files(path: string): Generator<string> {
+  const entry = lstatSync(path);
+  if (entry.isSymbolicLink()) {
+    console.error(`${path}: シンボリックリンクは使えません。通常のファイルかディレクトリに置き換えてください。`);
+    process.exitCode = 1;
+  } else if (entry.isDirectory()) {
+    for (const name of readdirSync(path)) yield* files(`${path}/${name}`);
+  } else if (entry.isFile()) {
+    yield path;
+  }
 }
 
 function check(): void {
@@ -46,9 +58,7 @@ function check(): void {
   }
 
   for (const dir of ["src", "acceptance"]) {
-    for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
-      if (!entry.isFile()) continue;
-      const path = join(entry.parentPath, entry.name).split(sep).join("/");
+    for (const path of files(dir)) {
       const lines = readFileSync(path, "utf8").split(/\r?\n/);
       for (const { name, allow, pattern, where } of tools) {
         if (allow.some((p) => p.endsWith("/") ? path.startsWith(p) : path === p)) continue;

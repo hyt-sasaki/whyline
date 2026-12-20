@@ -4,9 +4,11 @@ const { kinds, other }: { kinds: string[]; other: string } =
   JSON.parse(readFileSync(new URL("../config/review-kinds.json", import.meta.url), "utf8"));
 const methods = ["構造", "型", "検査", "テスト", "文章"];
 const noAction = "仕組みにしない";
+const marker = "- 要修正:";
 
 export const guidance = [
-  "「直してほしいこと」の各項目と「検査の担当：」で始まる返信には、指摘ごとに次の欄を1行ずつ書いてください。",
+  `レビューの修正要求は行頭の「${marker}」で始め、直下に次の欄を1行ずつ続けてください。`,
+  `「検査の担当：」で始まる返信にも同じ欄が必要です。複数の指摘に返信するときは「${marker}」で分けてください。`,
   `種類: ${kinds.join("／")}／${other}（説明） のいずれか`,
   `防ぎ方: ${methods.join("／")}／${noAction}（理由） のいずれかと Issue 番号（例: 検査 #142）`,
   "管理者の指摘には「見逃した理由: 理由」も必要です。自動レビューなどの指摘を採らないときは「採らない: 理由」だけで構いません。",
@@ -20,87 +22,39 @@ function sourceOf(text: string): Source | undefined {
   if (source) return source === "管理者" ? "manager" : "agent";
 }
 
-function requested(text: string): boolean {
-  const title = text.replace(/\s/g, "");
-  return /直してほしい|要修正/.test(title) &&
-    !/直してほしい(?:点|こと|所|箇所)?[はが:：（(]?(?:特に)?(?:ありません|ない|なし|[0０]件)/.test(title);
-}
-
-const optional = /(?:^|[（(【])(?:任意(?:[・:：）)】]|$)|止めない|次の\s*Issue\s*の候補)|直さなくてよい|は任意(?:。|$)/;
-
-// 「直してほしいこと」節の箇条と単独の「要修正」を拾う。引用や記入例は欄に数えない。
 function findings(body: string, reply: boolean): Finding[] {
+  // コメントの改行を残し、診断は元の本文の行番号で示す。
   const lines = body.replace(/<!--[^]*?(?:-->|$)/g, comment => comment.replace(/[^\n]/g, "")).split(/\r?\n/);
-  const first = lines[0];
-  lines[0] = reply ? first.slice("検査の担当：".length) : "";
-  const result: Finding[] = [];
-  let source = sourceOf(first);
-  let active = reply || requested(first);
-  let fallback = active ? 1 : 0;
-  let prose = false;
-  let level = 0;
-  let indent: number | undefined;
-  let current: Finding | undefined;
+  const single: Finding = { line: 1, source: sourceOf(lines[0]), fields: new Map() };
+  if (reply) lines[0] = lines[0].slice("検査の担当：".length);
+  const items: Finding[] = [];
+  let current: Finding | undefined = reply ? single : undefined;
   let fence: string | undefined;
-  function start(line: number, title: string) {
-    fallback = 0;
-    current = { line, source: sourceOf(title) ?? source, fields: new Map() };
-    result.push(current);
-  }
 
   for (const [index, raw] of lines.entries()) {
-    const text = raw.trim().replaceAll("**", "");
-    const marker = /^(\x60{3,}|~{3,})/.exec(text)?.[1];
+    const delimiter = /^ {0,3}(\x60{3,}|~{3,})/.exec(raw)?.[1];
     if (fence) {
-      if (marker?.startsWith(fence) && marker === text) fence = undefined;
+      if (delimiter?.startsWith(fence) && delimiter === raw.trim()) fence = undefined;
       continue;
     }
-    if (marker) fence = marker;
-    if (marker || !text || text.startsWith(">")) continue;
-    const line = index + 1;
-    const field = /^(?:[-*+]\s+)?(種類|防ぎ方|見逃した理由|採らない)\s*[:：]\s*(.*)$/.exec(text);
+    fence = delimiter;
+    if (index > 0 && raw.startsWith(marker)) {
+      current = { line: index + 1, source: sourceOf(raw) ?? single.source, fields: new Map() };
+      items.push(current);
+      continue;
+    }
+    if (!current) continue;
+    const field = /^ {0,3}(?:[-*+]\s+)?(種類|防ぎ方|見逃した理由|採らない)\s*[:：]\s*(.*)$/.exec(raw.replaceAll("**", ""));
     if (field) {
-      if (active && fallback) start(fallback, "");
-      if (current) current.fields.set(field[1], current.fields.has(field[1]) ? "" : field[2]);
-      continue;
-    }
-
-    const heading = /^(#{1,6})\s+(.+)/.exec(text);
-    const title = heading?.[2] ?? text;
-    const item = title.replace(/^(?:\d+[.)、]|[-*+])\s+/, "");
-    const list = item !== title;
-    const depth = raw.length - raw.trimStart().length;
-    if (list && indent !== undefined && depth > indent) continue;
-    const request = !reply && requested(title);
-    const none = !reply && (list || fallback > 0) && /^(?:特に)?(?:なし|ありません|[0０]件)[。.]?$/.test(item);
-    const section = heading && (!active || heading[1].length <= level || request);
-    if (!reply && !list && (section || /^(?:直してほしい|要修正|任意|提案|次の\s*Issue)/.test(title))) {
-      // 1 行目の予告と、小見出しをまとめるだけの親の見出しは指摘に数えない。
-      if (fallback > 1) {
-        if (prose || (heading ? heading[1].length <= level : !level)) start(fallback, "");
-        else fallback = 0;
-      }
-      active = request && !optional.test(title);
-      if (active) fallback = line;
-      prose = false;
-      level = heading?.[1].length ?? 0;
-      indent = undefined;
+      current.fields.set(field[1], current.fields.has(field[1]) ? "" : field[2].trim());
+    } else if (current === single && !current.fields.size) {
+      if (!fence && !/^(?:\s*>|    |\t)/.test(raw)) single.source ??= sourceOf(raw);
+    } else {
+      // 欄以外の行が来たら、その先の欄をこの項目には使わない。
       current = undefined;
-    } else if (list || heading || request || none) {
-      indent = depth;
-      current = undefined;
-      if (active || request) {
-        fallback = 0;
-        if (reply || (!none && !optional.test(item))) start(line, item);
-      }
-    } else if (reply && !current) {
-      source ??= sourceOf(text);
-    } else if (active) {
-      prose = true;
     }
   }
-  if (fallback) start(fallback, "");
-  return result;
+  return reply && !items.length ? [single] : items;
 }
 
 function explained(text: string, label: string): boolean {
