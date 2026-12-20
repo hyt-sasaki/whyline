@@ -2,6 +2,7 @@
 // implementation-side path is a violation. The check side is check, hard and contract in
 // ledger/paths.cue, plus files called from mise tasks or package.json scripts and files that
 // acceptance tests import or read. When several prefixes match, the longest one wins.
+// Files called from hook settings are REQ-2vgv.
 // One test on purpose: while REQ-2cmn is pending, every pending test must fail, and the
 // "no violation" cases alone already pass today.
 import assert from "node:assert/strict";
@@ -23,7 +24,9 @@ const BASE = {
   "ledger/paths.cue": PATHS,
   "mise.toml": `[tasks.lint]\nrun = "node tools/lint.ts"\n`,
   "package.json": `{"type":"module","scripts":{"fmt":"node scripts/fmt.ts"}}\n`,
-  "acceptance/REQ-0001.flow.test.ts": `import { helper } from "../support/helper.ts";\nhelper();\n`,
+  "acceptance/REQ-0001.flow.test.ts":
+    `import { readFileSync } from "node:fs";\nimport { helper } from "../support/helper.ts";\nhelper();\nreadFileSync("data/expected.json", "utf8");\n`,
+  "data/expected.json": "{}\n",
   "support/helper.ts": "export function helper() {}\n",
   "tools/lint.ts": "\n",
   "scripts/fmt.ts": "\n",
@@ -54,8 +57,8 @@ const mixed = (run: Run) => violations(run).filter((v) => v.rule === "REQ-2cmn")
 
 test("a diff that touches both the check side and the implementation side is a violation", () => {
   // Mixed diffs: a rule, a contract path (longer than src/), a file a mise task or a
-  // package.json script runs, and a file an acceptance test imports, each with src/a.ts.
-  for (const checkSide of ["rules/x.rq", "src/contract/api.ts", "tools/lint.ts", "scripts/fmt.ts", "support/helper.ts"]) {
+  // package.json script runs, a file an acceptance test imports, and a file it reads, each with src/a.ts.
+  for (const checkSide of ["rules/x.rq", "src/contract/api.ts", "tools/lint.ts", "scripts/fmt.ts", "support/helper.ts", "data/expected.json"]) {
     const run = changed([checkSide, "src/a.ts"]);
     assert.equal(run.status, 1, `${checkSide}: ${run.stderr}\n${run.lines.join("\n")}`);
     const hits = mixed(run);
