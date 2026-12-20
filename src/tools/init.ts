@@ -19,6 +19,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       ["mise.toml", "mise.toml"],
       ["mise.lock", "mise.lock"],
       ["project.cue", "ledger/project.cue"],
+      ["paths.cue", "ledger/paths.cue"],
     ]) {
       copyFileSync(join(template, source), target, constants.COPYFILE_EXCL);
     }

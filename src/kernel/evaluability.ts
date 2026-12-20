@@ -11,11 +11,11 @@ export function vetDiagnostic(result: SpawnSyncReturns<string>): string | undefi
   throw new Error(`cue vet: ${result.signal ?? result.status}${diagnostic ? `: ${diagnostic}` : ""}`);
 }
 
-export function requireBase(refs: string[]): void {
+export function requireBase(refs: string[]): string {
   for (const ref of refs) {
     const result = spawnSync("git", ["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`], { encoding: "utf8" });
     if (result.error) throw result.error;
-    if (result.status === 0) return;
+    if (result.status === 0) return result.stdout.trim();
     if (result.status !== 1) throw new Error(result.stderr.trim() || "git rev-parse failed");
   }
   throw new Error(`git base not found: ${refs.join(", ")}`);
