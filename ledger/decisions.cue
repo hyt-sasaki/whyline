@@ -208,3 +208,12 @@ nodes: "DEC-3tm3": {
 	why:           "意味を保つ分け方で、作るものの範囲は変えない。フックの設定は道具ごとに形が違い、どれを読むかがまだ決まっていない。実装待ちの印は REQ ごとに外すので、決まっている残りを先に実装済みにできるよう、決まっていない部分だけを別の REQ にする"
 	depends_on:    ["REQ-2cmn", "REQ-2vgv"]
 }
+
+nodes: "DEC-0g6f": {
+	kind:          "Decision"
+	title:         "GOAL が完了条件を満たしたかは、GOAL に足す完了条件の欄（通るべき REQ の一覧）で判定する"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "実装待ちの印だけで判定すると、人が確かめる REQ（manual）を完了条件に入れられない。完了条件の欄に通るべき REQ を並べ、manual の REQ は人が確かめて confirmed に書いたものだけを通ったとする。期日は GOAL の due を使い、欄を増やさない"
+	depends_on:    ["REQ-gw3j"]
+}
