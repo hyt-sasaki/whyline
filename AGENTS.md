@@ -3,6 +3,8 @@
 whyline は「なぜ（Goal）からコードまでの線」を保つためのキット。
 CUE の定義ファイル（ledger/）と SPARQL ルール（rules/）を、小さな TypeScript CLI（`whyline check`、入口は src/main.ts）で検査する。
 
+`src/` は配る製品、`dev/` はこのリポジトリの開発用の道具を置く。
+
 ## 必ず守ること
 
 - CI で変更が検査を通ることは `check` が守らせる。 <!-- RULE-a7k2 -->

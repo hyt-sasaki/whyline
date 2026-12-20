@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "fixtures", "acceptance", ".github/workflows"]
+  "include": ["src", "dev", "fixtures", "acceptance", ".github/workflows"]
 }

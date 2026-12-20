@@ -9,7 +9,7 @@ lockfile = true
 
 [tasks."check:instructions"]
 description = "Check rule markers and how instruction files are enforced"
-run = "node src/check-instructions.ts"
+run = "node dev/check-instructions.ts"
 
 [tasks.setup]
 description = "Install the tools in mise.lock and the packages in package-lock.json"
@@ -31,7 +31,7 @@ run = "apm audit --ci"
 
 [tasks."check:dev-tools"]
 description = "Run tests for development tools"
-run = "node --test 'src/*.test.ts'"
+run = "node --test 'dev/*.test.ts'"
 
 [tasks.check]
 run = "mise run check:instructions"
@@ -40,26 +40,26 @@ depends = ["check:ledger", "check:types", "check:dev-tools", "scenarios"]
 
 [tasks.sandbox]
 description = "Install the packed kit and initialize a disposable Git repository"
-run = "node src/sandbox.ts"
+run = "node dev/sandbox.ts"
 
 [tasks.scenarios]
 description = "Run the scenarios against the packed kit"
-run = "node src/scenarios.ts"
+run = "node dev/scenarios.ts"
 
 # Keep the Chromium sandbox by default. Only isolated root environments checking trusted HTML
 # may opt in with EXPLAINER_ALLOW_UNSANDBOXED=1.
 [tasks."explainer:check"]
 description = "Check explainer SVG and page overflow at 360px and 900px"
-run = "node src/explainer-check.ts"
+run = "node dev/explainer-check.ts"
 
 # Run separately: measuring SVG glyphs and page layout requires an installed Chromium.
 [tasks."explainer:check:test"]
 description = "Test explainer overflow checks in installed Chromium"
-run = "node --test src/explainer-check.browser.ts"
+run = "node --test dev/explainer-check.browser.ts"
 
 [tasks."deps:diff"]
 description = "Compare src import dependencies in two commits"
-run = "node src/deps-diff.ts"
+run = "node dev/deps-diff.ts"
 
 [tasks."check:workflows"]
 description = "Check PR workflows against required checks on main (network)"
@@ -67,8 +67,8 @@ run = "node .github/workflows/check-workflows.ts"
 
 [tasks."artifacts:needed"]
 description = "List the PR Artifacts required by the change and PR body"
-run = "node src/artifacts-needed.ts"
+run = "node dev/artifacts-needed.ts"
 
 [tasks."artifacts:put"]
 description = "Check and upload a PR Artifact for its current head"
-run = "node src/artifacts-put.ts"
+run = "node dev/artifacts-put.ts"
