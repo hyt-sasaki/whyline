@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { array, readYaml, record, registry, requiredSources } from "./required-checks.ts";
+import { array, readYaml, record, registry, repo as defaultRepo, requiredSources } from "./required-checks.ts";
 
 const guide = ".github/workflows/AGENTS.md";
 async function branchRules(args: string[]): Promise<unknown> {
@@ -10,7 +10,7 @@ async function branchRules(args: string[]): Promise<unknown> {
   }
   if (args.length !== 0) throw new Error("使い方: check-workflows.ts [--rules <API 応答の JSON>]");
 
-  const repo = process.env.GITHUB_REPOSITORY ?? "hyt-sasaki/whyline";
+  const repo = process.env.GITHUB_REPOSITORY ?? defaultRepo;
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error("GITHUB_REPOSITORY は owner/repo の形にしてください");
   const headers = new Headers({ Accept: "application/vnd.github+json" });
   const token = process.env.GITHUB_TOKEN;

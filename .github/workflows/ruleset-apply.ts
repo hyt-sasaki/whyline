@@ -1,8 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { isDeepStrictEqual } from "node:util";
-import { array, record, registry, requiredSources } from "./required-checks.ts";
+import { array, record, registry, repo, requiredSources } from "./required-checks.ts";
 
-const repo = "hyt-sasaki/whyline";
 const apiRoot = `repos/${repo}`;
 const required = "required_status_checks";
 
@@ -10,7 +9,7 @@ export type Api = (method: "GET" | "PUT", endpoint: string, body?: unknown) => u
 
 export function applyRequiredChecks(
   names: readonly string[], yes: boolean, api: Api, print: (line: string) => void,
-  confirmMain?: () => void,
+  confirmSource: () => void,
 ): void {
   if (names.length === 0) throw new Error(`${registry} が空です。必須チェックをすべて外す操作は扱いません。`);
   const branchRules = () => array(api("GET", `${apiRoot}/rules/branches/main`), "main の規則")
@@ -57,7 +56,7 @@ export function applyRequiredChecks(
     return;
   }
 
-  confirmMain?.();
+  confirmSource();
   if (!isDeepStrictEqual(branchRules(), checked) || !isDeepStrictEqual(api("GET", endpoint), current)) {
     throw new Error("確認中に ruleset が変わりました。差分を確認し直してください。");
   }
@@ -74,22 +73,42 @@ const gh: Api = (method, endpoint, body) => JSON.parse(execFileSync("gh", [
   "api", "--hostname", "github.com", "--method", method, endpoint, ...(method === "PUT" ? ["--input", "-"] : []),
 ], { encoding: "utf8", input: body === undefined ? undefined : JSON.stringify(body), timeout: 20_000 }));
 
-function confirmMain(): void {
-  const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8", timeout: 10_000 }).trim();
-  const head = record(record(gh("GET", `${apiRoot}/git/ref/heads/main`), "GitHub の main").object, "main のコミット").sha;
-  if (git("branch", "--show-current") !== "main" || git("rev-parse", "HEAD") !== head
-      || git("status", "--porcelain", "--", registry) !== "") {
-    throw new Error("反映には、GitHub と同じコミットの main と、未編集の必須チェック一覧が必要です。");
+export function confirmSource(api: Api, git: (...args: string[]) => string, pr: string | undefined): void {
+  const local = git("rev-parse", "HEAD");
+  const dirty = git("status", "--porcelain", "--", registry) !== "";
+  if (pr !== undefined) {
+    const pull = record(api("GET", `${apiRoot}/pulls/${pr}`), "PR");
+    const base = record(pull.base, "PR の base");
+    const head = record(pull.head, "PR の head");
+    if (pull.state !== "open" || base.ref !== "main" || record(base.repo, "PR の base リポジトリ").full_name !== repo
+        || record(head.repo, "PR の head リポジトリ").full_name !== repo || head.sha !== local || dirty) {
+      throw new Error("反映には、このリポジトリの main 宛ての開いた PR と同じ head、未編集の一覧が必要です。");
+    }
+    return;
   }
+  const head = record(record(api("GET", `${apiRoot}/git/ref/heads/main`), "GitHub の main").object, "main のコミット").sha;
+  if (git("branch", "--show-current") !== "main" || local !== head || dirty) {
+    throw new Error("反映には GitHub と同じコミットの main、または --pr <番号> とその PR の head、未編集の一覧が必要です。");
+  }
+}
+
+function parseArgs(args: string[]): { yes: boolean; pr?: string } {
+  let yes = false;
+  let pr: string | undefined;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--yes" && !yes) yes = true;
+    else if (args[i] === "--pr" && pr === undefined && /^[1-9][0-9]*$/.test(args[i + 1] ?? "")) pr = args[++i];
+    else throw new Error("使い方: mise run ruleset:apply -- [--pr <番号>] [--yes]");
+  }
+  return { yes, pr };
 }
 
 if (import.meta.main) {
   try {
-    const args = process.argv.slice(2);
-    const yes = args.length === 1 && args[0] === "--yes";
-    if (args.length && !yes) throw new Error("使い方: mise run ruleset:apply -- [--yes]");
+    const { yes, pr } = parseArgs(process.argv.slice(2));
     if (process.env.CI || process.env.GITHUB_ACTIONS) throw new Error("ruleset:apply は管理者の手元でだけ実行してください。");
-    applyRequiredChecks([...requiredSources().keys()], yes, gh, console.log, confirmMain);
+    const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8", timeout: 10_000 }).trim();
+    applyRequiredChecks([...requiredSources().keys()], yes, gh, console.log, () => confirmSource(gh, git, pr));
   } catch (error) {
     console.error(`必須チェックを反映できません: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 2;

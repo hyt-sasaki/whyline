@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
+export const repo = "hyt-sasaki/whyline";
 export const registry = ".github/required-checks.yml";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -24,8 +25,8 @@ export function readYaml(path: string, label: string): Record<string, unknown> {
   return record(JSON.parse(json), label);
 }
 
-export function requiredSources(): Map<string, { kind: string; source: string }> {
-  const entries = readYaml(join(import.meta.dirname, "..", "required-checks.yml"), registry);
+export function requiredSources(path = join(import.meta.dirname, "..", "required-checks.yml")): Map<string, { kind: string; source: string }> {
+  const entries = readYaml(path, registry);
   return new Map(Object.entries(entries).map(([name, value]) => {
     const [entry, ...rest] = Object.entries(record(value, `${registry}: ${name}`));
     const [kind, source] = entry ?? [];
