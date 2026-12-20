@@ -12,7 +12,7 @@
 
 ```
 whyline/
-  ledger/        L0 定義ファイル（package ledger）。型は schema.cue、Task は tasks/ に 1 件 1 ファイル
+  ledger/        L0 定義ファイル（package ledger）。型は schema.cue
   paths.cue      L0 パスの分類
   rules/         L0 検査の規則（1 規則 1 ファイル、製品にも配る）
   queries/       L0 クエリ
@@ -24,7 +24,7 @@ whyline/
   apm/           APM パッケージ（スキル、フック、エージェント向けの指示）
 ```
 
-規則と受け入れテストは、ファイル名の先頭に REQ の ID を持ちます。抽出はファイル名だけを読み、ファイルの中身は解析しません。
+規則と受け入れテストの抽出元は[決定の定義](../../ledger/decisions.cue)の DEC-51z1 を参照してください。
 
 ## ツールの一覧と権限
 
@@ -41,7 +41,7 @@ whyline/
 | `mise run metrics` | 接着 | L3 | gh の出力 | 週次の 3 指標 |
 
 - **各ツールは `meta` を 1 つ export します。** `export const meta = { name: "check", category: "check" } as const satisfies ToolMeta` の形で、型検査がカテゴリーの書き間違いを弾きます。
-- **権限は入口が付けます。** `main.ts` は権限なしで起動し、動詞からツールの `meta` を読み、カテゴリーに対応する Node.js の権限フラグを付けて本体を起動し直します。対応表は kernel の 1 か所にだけ置きます。
+- **ツールの権限の決め方**は[決定の定義](../../ledger/decisions.cue)の DEC-ey9c と[要求の定義](../../ledger/specs.cue)の REQ-ndrt、実際の対応は[権限の定義](../../src/kernel/permissions.ts)を参照してください。
 - **読むだけの 4 つは同じ権限です。** リポジトリの読み取りと、cue・git の実行だけを許します（`--permission --allow-fs-read=<リポジトリ> --allow-child-process`）。生成の `init` だけ、リポジトリの中への書き込みが加わります。通信が要るツールは最初の段階にありません。
 - **子プロセスの許可は抜け道になりえます。** Node.js の権限は子プロセスに及ばないので、これは誤操作を防ぐ仕切りであり、悪意あるコードは防げません。
 - **L2 のツールは kernel の `loadGraph()` だけからグラフを受け取ります。** `loadGraph()` は cue vet が落ちていれば「評価できない」を返すので、検査を通っていない定義ファイルから導出することはありません。`init` はグラフを読みません。
@@ -50,7 +50,7 @@ whyline/
 
 型は閉じた定義で、余計な項目は `cue vet` が弾きます。JSON-LD は同じファイルから書き出し、変換コードは持ちません。型と書き出しの正本は `ledger/schema.cue` です。GOAL の `after` は先行する GOAL、`entry` は入口の条件、`deferred_by` は見送りの決定（DEC）です。参照先の種類は型で縛ります（`#GoalID` など）。`depends_on` だけは、決定がどの種類にも依存できるよう `#ID` のままです。
 
-Task は 1 件 1 ファイルで `ledger/tasks/` に置きます。1 ファイルにまとめると、実装待ちの追加と解除のたびに全 PR が同じファイルで衝突するためです。`cue vet ./ledger` は下のディレクトリを読まないので、検査の入口では `ledger/` と `ledger/tasks/` のファイルを並べて cue に渡します。
+実装待ちの印の置き方と、1 件 1 ファイルにする理由は[決定の定義](../../ledger/decisions.cue)の DEC-c5p5 を参照してください。`cue vet ./ledger` は下のディレクトリを読まないので、検査の入口では `ledger/` と `ledger/pending/` のファイルを並べて cue に渡します（[ファイルの集め方](../../src/kernel/graph.ts)）。
 
 ツールのカテゴリーは全部で 7 つです（guard、check、derive、generate、query、effect、glue）。最初の段階のツール 5 つが使うのはこのうち 5 つで、effect と glue に当たるツールは最初の段階にはありません。
 
@@ -58,7 +58,7 @@ Task は 1 件 1 ファイルで `ledger/tasks/` に置きます。1 ファイ�
 
 | ノード | 出どころ | 辺 |
 | --- | --- | --- |
-| Goal・Spec・Req・Task・Decision | 定義ファイルの `cue export -e jsonld` | Spec `reqs` Req、Req `goal` Goal、Goal `after` Goal、Goal `deferred_by` Decision、Task `spec` Spec、Task `pending` Req、Decision `depends_on` 任意のノード |
+| Goal・Spec・Req・Decision | 定義ファイルの `cue export -e jsonld` | Spec `reqs` Req、Req `goal` Goal、Goal `after` Goal、Goal `deferred_by` Decision、Decision `depends_on` 任意のノード |
 | Test | `acceptance/` のファイル名 | Test `verifies` Req |
 | Rule | `rules/` のファイル名 | Rule `verifies` Req |
 | Change | `git diff --name-only <基準>` と paths.cue | Change `touches` パス。パスごとに側（検査・実装）と行数を持つ |
@@ -68,13 +68,12 @@ Task は 1 件 1 ファイルで `ledger/tasks/` に置きます。1 ファイ�
 
 ## 検査の段取りと規則
 
-`whyline check` は、形を見る（`cue vet`）、グラフを作る、規則を流す、実装待ちを分ける、出力するの順に動きます。グラフは毎回メモリ上に作り直し、ファイルにもキャッシュにも残しません。段取りの正本は `src/tools/check.ts` と `src/kernel/` です。出力の形は REQ-fk92、評価できないときの条件は REQ-zdez にあります。開いている Task の `pending` に載っている REQ の違反は、`pending` の印を付けて終了コードに数えません（REQ-8nye）。
+検査の流れは [`whyline check` の実装](../../src/tools/check.ts)を参照してください。グラフは毎回メモリ上に作り直し、ファイルやキャッシュに残しません。出力の形、評価できないときの条件、実装待ちの扱いは[要求の定義](../../ledger/specs.cue)の REQ-fk92・REQ-zdez・REQ-8nye にあります。受け入れテストの実行は [#21](https://github.com/hyt-sasaki/whyline/issues/21) にあります。
 
 規則は SPARQL の 1 ファイルで、`?id`・`?message`・`?fix` の行を返し、0 行なら「見つからず」です。直し方も問い合わせの中に書くので、事前の導き（直し方）と事後の検査が同じファイルに並びます。書き方は `rules/` の各ファイルを見てください。
 
 | 規則 | REQ | 違反になるもの | 問い合わせの要点 |
 | --- | --- | --- | --- |
-| orphan-task | REQ-2q76 | Goal に届かない Task | `:spec/:reqs/:goal` の先に Goal がない |
 | cycle | REQ-mmw4 | 循環する決定 | `?d :depends_on+ ?d` |
 | unsettled-dep | REQ-zs6k | agreed 以外に依存する agreed の決定 | `:depends_on+` の先の `:status` |
 | dangling | REQ-nwaz | 存在しない ID への参照 | IRI を指す辺の先に型がない |
@@ -82,7 +81,7 @@ Task は 1 件 1 ファイルで `ledger/tasks/` に置きます。1 ファイ�
 | mixed-change | REQ-2cmn | 検査側と実装側の両方に触れる差分 | Change の `touches` に両方の側がある |
 | handoff | REQ-d6aq | active の GOAL がないのに、見送りの決定もなく残っている着手可能な planned の GOAL | `:after` の先がすべて done で `:deferred_by` がない |
 
-クエリは 3 本です。`impact` は起点の種類ごとに決めたたどり方（REQ-e3mf）で REQ と Test を返し、`pending` は実装待ちの REQ を返します。`mise run check` は `pending` の結果を使い、実装待ちの REQ の受け入れテストも型検査と実行を行って、失敗していることを確認します（REQ-8nye）。`roadmap` は、出口に届いた active の GOAL、着手できる planned の GOAL、見直し条件を持つ決定を返します。
+クエリのうち、`impact` のたどり方は[要求の定義](../../ledger/specs.cue)の REQ-e3mf に移しました（[#38](https://github.com/hyt-sasaki/whyline/issues/38)）。`pending` は実装待ちの REQ を返す案です。実装済みの検査では、このクエリを経由しません。`roadmap` は、出口に届いた active の GOAL、着手できる planned の GOAL、見直し条件を持つ決定を返す案です。
 
 GOAL の出口条件と DEC の見直し条件は、自然文のほかに、通るべき REQ の一覧と日付を持つ欄に書きます。`roadmap` はこの欄を使って、出口に届いた GOAL と見直しの時期に来た決定を判定します。期限を過ぎたものは知らせるだけで、検査は落としません。
 
@@ -106,8 +105,6 @@ check: ["rules/**", "fixtures/**", "src/main.ts", "src/kernel/**", "src/tools/ch
 hard: []
 // 要求とテストの差分だけ読む
 contract: ["ledger/**", "acceptance/**", "queries/**"]
-// どちらの PR からも触れる
-free: ["ledger/tasks/**"]
 auto_max_lines: 400
 ```
 
@@ -120,10 +117,10 @@ auto_max_lines: 400
 - **分類にないパスは「全部読む」にします。** 実装の側も paths.cue に `implementation` として書き、どれにも当たらないパス（ルートの CLAUDE.md など）は重いほうの区分に回します。
 - **paths.cue のパターンそのものも検査します。** 何にも当たらないパターンや書き方の誤りは `whyline check` が違反にし、照合の前にパスの書き方をそろえます。
 - **検査が呼ぶファイルも検査側です。** フックの設定、mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルを、`whyline check` がたどって検査側に加えます。ワークフローの run: 行から呼ばれるファイルは保留です。
-- **大きさは行数とバイト数の両方で見ます。** 削除と移動は軽く数え、free のパスは数えません。モジュールごとに 1 日の合計を知らせる仕組みは保留です。
+- **大きさは行数とバイト数の両方で見ます。** 削除と移動は軽く数えます。モジュールごとに 1 日の合計を知らせる仕組みは保留です。
 - **`whyline guard` が比べる元は PR の基点です。** 基点は作業の始めに 1 回だけ取得し、呼ばれるたびには取りに行きません。パスはリンクをたどった実体で判定し、対象から外すパスの一覧を持ちます。
 - **生成されたファイルは、生成元と同じ分類として扱います。**
-- **実装の PR が Task に対してできるのは、削除と pending を減らす変更だけです。** それ以外の変更は mixed-change の規則が止めます。
+- **実装の PR が実装待ちの印に対してできること**は、[要求の定義](../../ledger/specs.cue)の REQ-8nye を参照してください。
 
 ## 雛形と init
 
@@ -151,9 +148,9 @@ auto_max_lines: 400
 
 | スキル | 使う場面 | 進め方 |
 | --- | --- | --- |
-| whyline-start | 新しいプロジェクトの最初 | 目的・制約・譲れない点を聞く。npm と APM でキットを入れ、`whyline init` を実行する。最初の GOAL・SPEC・REQ・Task を定義ファイルに入れ、`mise run check` を通す |
+| whyline-start | 新しいプロジェクトの最初 | 目的・制約・譲れない点を聞く。npm と APM でキットを入れ、`whyline init` を実行する。最初の GOAL・SPEC・REQ を定義ファイルに入れ、`mise run check` を通す |
 | whyline-upstream | 作りたいものが出たとき | GOAL・SPEC・REQ・DEC に落とす。REQ は観測できる形で書き、DEC には戻しやすさと見直し条件を書く。検査の PR として出す |
-| whyline-change | Task を進めるとき | roadmap と Task を確かめる。検査の PR（REQ、テストか規則、pending）を先に出し、次に実装の PR を出して Task を消す。落ちたら 3 手（コードを直す、意図を直す、DEC 付きの例外）から選ぶ |
+| whyline-change | Issue を進めるとき | roadmap と対象の Issue を確かめる。検査の PR（REQ、テストか規則、REQ ごとの実装待ちの印）を先に出し、次に実装の PR を出して対象の印を外す（[DEC-c5p5](../../ledger/decisions.cue)）。落ちたら 3 手（コードを直す、意図を直す、DEC 付きの例外）から選ぶ |
 | whyline-inconsistency | マージ後に不整合を見つけたとき | テンプレートで Issue を開き、捕まえるべきだった検査と関わる ID を書く。規則にできるなら検査の PR を出す |
 
 | フックと設定 | 働き |
@@ -189,7 +186,7 @@ auto_max_lines: 400
 | npm | CLI（`whyline`）、`ledger/schema.cue`、`rules/`、`queries/`、`config/`、`templates/` | package.json に git のコミットを指定し、package-lock.json で固定 |
 | APM | `apm/` 以下のスキル、フック、エージェント向けの指示 | apm.yml と apm.lock.yaml。`apm audit --ci` を `mise run check` に入れる |
 
-- **npm の配布物は JavaScript に変換します。** Node.js は node\_modules の中の .ts を実行しないためです。`prepare` スクリプトで tsc を 1 回流すだけにし、ハーネスのリポジトリ内ではビルドなしで .ts を動かします。
+- **npm の配布形式と理由**は[決定の定義](../../ledger/decisions.cue)の DEC-2236、実際の組み立て方は[`package.json`](../../package.json)の `prepack` を参照してください（[#20](https://github.com/hyt-sasaki/whyline/issues/20)）。
 - **製品側の定義ファイルは、型を npm パッケージから借ります。** `whyline check` が cue に、パッケージの `schema.cue` と製品の `ledger/*.cue` を並べて渡します。最初の段階の最後に空のリポジトリで確かめます（REQ-amv5）。
 - **版を固定する依存は Node.js・typescript・cue・oxigraph の 4 つです。** 開発用に ESLint・dependency-cruiser・mise・APM の CLI が加わります。
 
@@ -208,7 +205,7 @@ CI は GitHub Actions のワークフロー 1 本です。
 
 1. **土台。** リポジトリを作り、Node.js・cue・oxigraph の版を固定し、mise.toml と CI の骨組みを置きます。Node.js の現行 LTS で、型を外した実行・権限フラグ・oxigraph の組み合わせを確かめます。
 2. **定義ファイル。** `schema.cue` と、6 つの段階の GOAL・SPEC・REQ・DEC を定義ファイルに入れます。2 段階目以降の GOAL は planned です。ここから定義ファイルが正本です。
-3. **検査の芯。** kernel、`whyline check`、規則 3 本（orphan-task・cycle・unsettled-dep）とフィクスチャ、3 値の出力を入れます。
+3. **検査の芯。** kernel、`whyline check`、決定の循環と依存を調べる規則とフィクスチャ、3 値の出力を入れます。
 4. **コードとの対応。** ファイル名からの抽出、dangling と unverified の規則、`whyline query`（impact・pending）、実装待ちの扱いを入れます。
 5. **レビューの区分。** paths.cue、差分の抽出、mixed-change の規則、`whyline route`、CI のラベルと自動マージを入れます。
 6. **続きの計画。** handoff の規則と `roadmap` のクエリを入れます。
