@@ -11,13 +11,17 @@ const nulList = (value: string) => value.split("\0").filter(Boolean);
 // Inspect literal run strings and arrays of strings, never executing repository tasks.
 // Shell expansion, inline code and arbitrary interpreter options are not resolved.
 function taskPaths(mise: string, manifest: string): string[] {
-  const tables = mise.split(/^\s*\[([^\]\n]+)\]\s*(?:#[^\n]*)?$/m);
-  const commands = tables.flatMap((table, i) => {
-    if (i % 2 !== 0 || !tables[i - 1]?.startsWith("tasks.")) return [];
-    const run = table.match(/^\s*run\s*=\s*(\[(?:[^"'\]]|"[^"]*"|'[^']*')*\]|[^\n]+)/m)?.[1];
-    return run ? Array.from(run.matchAll(/"((?:\\.|[^"\\])*)"|'([^']*)'/g), (match) =>
-      match[2] ?? JSON.parse(match[0]) as string) : [];
-  });
+  const commands: string[] = [];
+  if (mise) {
+    const config = JSON.parse(execFileSync("cue", ["export", "toml:", "-", "--out", "json"], {
+      input: mise, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"],
+    })) as { tasks?: Record<string, { run?: unknown }> };
+    for (const task of Object.values(config.tasks ?? {})) {
+      const run = task?.run;
+      if (typeof run === "string") commands.push(run);
+      else if (Array.isArray(run)) commands.push(...run.filter((item): item is string => typeof item === "string"));
+    }
+  }
   if (manifest) {
     const pkg = JSON.parse(manifest) as { scripts?: Record<string, unknown> };
     commands.push(...Object.values(pkg.scripts ?? {}).filter((item): item is string => typeof item === "string"));
@@ -66,7 +70,10 @@ function checkDependencies(ref: string): Set<string> {
 
 export function changedDefinition(files: string[], base: string): string {
   const fork = git("merge-base", base, "HEAD").trim();
-  const paths = nulList(git("diff", "--name-only", "--no-renames", "-z", fork, "HEAD", "--"));
+  const diff = nulList(git("diff", "--name-status", "--no-renames", "-z", fork, "HEAD", "--"));
+  // REQ-8nye permits implementation to remove a pending marker, but not add or edit it.
+  const paths = diff.filter((path, i) =>
+    i % 2 === 1 && !(diff[i - 1] === "D" && path.startsWith("ledger/pending/")));
   if (!paths.length) return "";
   const prefixes = Object.entries(JSON.parse(execFileSync("cue", ["export", ...files, "-e", "paths", "--out", "json"], {
     encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],

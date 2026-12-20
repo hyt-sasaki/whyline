@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test, type TestContext } from "node:test";
+
+const pending = "ledger/pending/REQ-0001.cue";
+const marker = 'package ledger\npending: "REQ-0001": true\n';
+const cli = join(import.meta.dirname, "../src/main.ts");
+
+function project(t: TestContext, files: Record<string, string>) {
+  const cwd = mkdtempSync(join(tmpdir(), "whyline-changes-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args: string[]) => execFileSync("git", args, { cwd });
+  const write = (path: string, contents: string) => {
+    mkdirSync(dirname(join(cwd, path)), { recursive: true });
+    writeFileSync(join(cwd, path), contents);
+  };
+  const commit = () => {
+    git("add", "-A");
+    git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "fixture");
+  };
+  const check = () => {
+    const result = spawnSync(process.execPath, [cli, "check"], { cwd, encoding: "utf8", timeout: 30_000 });
+    assert.ifError(result.error);
+    return result;
+  };
+  git("init", "-qb", "main");
+  execFileSync(process.execPath, [cli, "init"], { cwd });
+  write("ledger/project.cue", 'package ledger\n'
+    + 'nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}\n'
+    + 'nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}\n');
+  for (const [name, body] of Object.entries(files)) write(name, body);
+  commit();
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  return { cwd, write, commit, check };
+}
+
+test("only deletion of a pending marker can accompany implementation changes", async (t) => {
+  for (const [operation, status] of [["remove", 0], ["add", 1], ["edit", 1], ["other ledger deletion", 1]] as const) {
+    await t.test(operation, (sub) => {
+      const files: Record<string, string> = { "src/work.ts": "\n", "ledger/other.cue": "package ledger\n" };
+      if (operation !== "add") files[pending] = marker;
+      const repo = project(sub, files);
+      repo.write("src/work.ts", "// change\n");
+      if (operation === "remove") unlinkSync(join(repo.cwd, pending));
+      else if (operation === "other ledger deletion") unlinkSync(join(repo.cwd, "ledger/other.cue"));
+      else repo.write(pending, marker + "// change\n");
+      repo.commit();
+      const run = repo.check();
+      assert.equal(run.status, status, run.stderr + run.stdout);
+      if (status) assert.match(run.stdout, /"rule":"REQ-2cmn".*"verdict":"violation"/);
+    });
+  }
+});
+
+test("mise detects a literal script in a TOML multiline string and array", async (t) => {
+  for (const [form, run] of [["string", '"""\nnode tools/lint.ts\n"""'], ["array", '[\n "echo ignore",\n "node tools/lint.ts",\n]']]) {
+    await t.test(form, (sub) => {
+      const repo = project(sub, {
+        "mise.toml": '[tasks.lint]\nrun = ' + run + "\n",
+        "tools/lint.ts": "\n",
+        "src/work.ts": "\n",
+      });
+      repo.write("tools/lint.ts", "// check\n");
+      repo.write("src/work.ts", "// implementation\n");
+      repo.commit();
+      const result = repo.check();
+      assert.equal(result.status, 1, result.stderr + result.stdout);
+      assert.match(result.stdout, /"rule":"REQ-2cmn".*"id":"tools\/lint\.ts"/);
+    });
+  }
+});
