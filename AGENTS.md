@@ -121,7 +121,7 @@ Issue と PR の Artifacts 欄には本文だけでは伝わりにくい図、�
 PR には次を載せる。どれも PR を出した担当が載せ、PR の head の commit にひも付ける。push のたびに載せ直す。
 
 - `verification`（Markdown）：外から見える振る舞いが変わる PR で、確かめたことの手順と、変更前後の実際の出力を並べる。
-- `explainer`（HTML）：ファイルの役割や依存、処理の流れが変わる PR に載せる。
+- `explainer`（HTML）：ファイルの役割や依存、処理の流れが変わる PR に載せる。構成と検査は `issue-pr-artifacts` スキルに従う。
 - `walkthrough`（Markdown）：操作や時間の流れを見せたいときに、動画や画像を添付する。
 
 Issue には次を載せる。どれも Issue を立てた担当が載せる。計画が変わったら同じ名前で載せ直す。

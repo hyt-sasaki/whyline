@@ -334,7 +334,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:2691d44bb952b7a6185c42ba848b1c3bb1388354ec6fb8d0a4a410a75e178a03
+  content_hash: sha256:27a7aba7f060dce1a4da5b1c293de12959f0e9f1a4982e38ef77105a2021a026
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/ponytail
@@ -964,7 +964,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:2691d44bb952b7a6185c42ba848b1c3bb1388354ec6fb8d0a4a410a75e178a03
+  content_hash: sha256:27a7aba7f060dce1a4da5b1c293de12959f0e9f1a4982e38ef77105a2021a026
 - kind: project-relative
   target: claude
   value: .claude/skills/ponytail
@@ -1583,5 +1583,5 @@ local_deployed_files:
 - .claude/skills/issue-pr-artifacts
 - .claude/skills/issue-pr-artifacts/SKILL.md
 local_deployed_file_hashes:
-  .agents/skills/issue-pr-artifacts/SKILL.md: sha256:2691d44bb952b7a6185c42ba848b1c3bb1388354ec6fb8d0a4a410a75e178a03
-  .claude/skills/issue-pr-artifacts/SKILL.md: sha256:2691d44bb952b7a6185c42ba848b1c3bb1388354ec6fb8d0a4a410a75e178a03
+  .agents/skills/issue-pr-artifacts/SKILL.md: sha256:27a7aba7f060dce1a4da5b1c293de12959f0e9f1a4982e38ef77105a2021a026
+  .claude/skills/issue-pr-artifacts/SKILL.md: sha256:27a7aba7f060dce1a4da5b1c293de12959f0e9f1a4982e38ef77105a2021a026

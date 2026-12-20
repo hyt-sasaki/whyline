@@ -1,0 +1,122 @@
+import { readFile } from "node:fs/promises";
+import { chromium } from "playwright-core";
+
+const widths = [360, 900];
+
+function violations(): string[] {
+  const errors: string[] = [];
+  const root = document.documentElement;
+  const width = root.clientWidth;
+  const contentWidth = Math.max(root.scrollWidth, document.body.scrollWidth);
+  if (contentWidth > width) errors.push(`ページの横幅: ${contentWidth}px が ${width}px を超えています`);
+
+  function inFrame(text: SVGTextElement, frame: SVGGraphicsElement): DOMPoint[] {
+    const { x, y, width, height } = text.getBBox();
+    const textMatrix = text.getScreenCTM();
+    const frameMatrix = frame.getScreenCTM();
+    if (!textMatrix || !frameMatrix) throw new Error("SVG の座標を取得できません");
+    const transform = frameMatrix.inverse().multiply(textMatrix);
+    return [new DOMPoint(x, y), new DOMPoint(x + width, y), new DOMPoint(x, y + height), new DOMPoint(x + width, y + height)]
+      .map((point) => point.matrixTransform(transform));
+  }
+
+  function contains(rect: DOMRect, point: DOMPoint, margin = 0): boolean {
+    return point.x >= rect.x - margin && point.x <= rect.x + rect.width + margin &&
+      point.y >= rect.y - margin && point.y <= rect.y + rect.height + margin;
+  }
+
+  function inferredRect(text: SVGTextElement, svg: SVGSVGElement): SVGRectElement | undefined {
+    if (text.getNumberOfChars() === 0) return;
+    const start = text.getStartPositionOfChar(0);
+    const x = text.x.baseVal.length ? text.x.baseVal.getItem(0).value : start.x;
+    const y = text.y.baseVal.length ? text.y.baseVal.getItem(0).value : start.y;
+    const anchor = new DOMPoint(x, y).matrixTransform(text.getScreenCTM() ?? new DOMMatrix());
+    const candidates = [...svg.querySelectorAll("rect")].filter((rect) => {
+      const matrix = rect.getScreenCTM();
+      return rect.ownerSVGElement === svg && rect.getClientRects().length > 0 &&
+        matrix !== null && contains(rect.getBBox(), anchor.matrixTransform(matrix.inverse()));
+    });
+    return candidates.sort((a, b) => area(a) - area(b))[0];
+  }
+
+  function area(shape: SVGGraphicsElement): number {
+    const box = shape.getBoundingClientRect();
+    return box.width * box.height;
+  }
+
+  const svgs = [...document.querySelectorAll("svg")];
+  for (const text of document.querySelectorAll<SVGTextElement>("svg text")) {
+    const svg = text.ownerSVGElement;
+    const label = text.textContent?.replace(/\s+/g, " ").trim();
+    if (!svg || !label || !text.getClientRects().length || getComputedStyle(text).visibility === "hidden") continue;
+
+    const place = `SVG ${svg.id ? "#" + svg.id : svgs.indexOf(svg) + 1} の文字「${label}」`;
+    const view = svg.viewBox.baseVal;
+    const bounds = view.width && view.height
+      ? new DOMRect(view.x, view.y, view.width, view.height)
+      : new DOMRect(0, 0, svg.width.baseVal.value, svg.height.baseVal.value);
+    if (!inFrame(text, svg).every((point) => contains(bounds, point, 0.5))) {
+      errors.push(`${place} が viewBox からはみ出しています`);
+    }
+
+    const target = text.getAttribute("data-explainer-shape");
+    const explicit = target === null ? null : document.getElementById(target);
+    if (target !== null && (!(explicit instanceof SVGGeometryElement) || explicit.ownerSVGElement !== svg)) {
+      errors.push(`${place}: 同じ図で図形 #${target} が見つかりません`);
+      continue;
+    }
+    const shape = explicit instanceof SVGGeometryElement ? explicit : inferredRect(text, svg);
+    if (shape && !inFrame(text, shape).every((point) =>
+      contains(shape.getBBox(), point, 0.5) && (shape instanceof SVGRectElement || shape.isPointInFill(point)))) {
+      const id = shape.id ? "#" + shape.id : `(${shape.getBBox().x}, ${shape.getBBox().y})`;
+      errors.push(`${place} が図形 ${id} からはみ出しています`);
+    }
+  }
+  return errors;
+}
+
+async function main(): Promise<void> {
+  const file = process.argv[2];
+  if (!file || process.argv.length !== 3) throw new Error("使い方: mise run explainer:check -- <file.html>");
+  const root = process.getuid?.() === 0;
+  if (root && process.env.EXPLAINER_ALLOW_UNSANDBOXED !== "1") {
+    throw new Error("root では、非 root で起動し直してください。隔離環境の信頼できる HTML に限り EXPLAINER_ALLOW_UNSANDBOXED=1 で明示的に実行できます。");
+  }
+  const html = await readFile(file, "utf8");
+  const browser = await chromium.launch({
+    executablePath: process.env.EXPLAINER_CHROMIUM,
+    chromiumSandbox: !root,
+    timeout: 15_000,
+  });
+  try {
+    const context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block", acceptDownloads: false });
+    await context.route("**/*", (route) => route.abort());
+    const page = await context.newPage();
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.setContent(html, { waitUntil: "load", timeout: 10_000 });
+      await page.evaluate(() => document.fonts.ready);
+      const errors = await page.evaluate(violations);
+      // A narrow fit with one platform's system font can overflow with wider glyphs.
+      await page.evaluate(() => {
+        const sizes = [...document.querySelectorAll<SVGElement>("svg text, svg tspan, svg textPath")]
+          .map((label) => ({ label, size: Number.parseFloat(getComputedStyle(label).fontSize) }));
+        for (const { label, size } of sizes) label.style.setProperty("font-size", `${size * 1.1}px`, "important");
+      });
+      const wideTextErrors = (await page.evaluate(violations)).filter((error) => !errors.includes(error));
+      for (const error of errors) console.error(`${file}:${width}px: ${error}`);
+      for (const error of wideTextErrors) console.error(`${file}:${width}px: ${error}（文字サイズ110%）`);
+      if (errors.length || wideTextErrors.length) process.exitCode = 1;
+      else console.log(`${file}:${width}px: はみ出しなし`);
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
+try {
+  await main();
+} catch (error) {
+  console.error("explainer を検査できません: " + (error instanceof Error ? error.message : String(error)));
+  process.exitCode = 2;
+}

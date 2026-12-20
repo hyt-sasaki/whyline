@@ -6,6 +6,7 @@
   "devDependencies": {
     "@types/node": "^24.19.4",
     "dependency-cruiser": "18.9.1",
+    "playwright-core": "1.57.0",
     "typescript": "^7.0.2",
     "typescript-for-deps": "npm:typescript@5.9.3"
   },
