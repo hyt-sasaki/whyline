@@ -1,0 +1,21 @@
+[
+  {"id": "RULE-a7k2", "enforcer": {"kind": "check", "name": "check"}},
+  {"id": "RULE-r9c4", "enforcer": {"kind": "prose"}},
+  {"id": "RULE-q2j8", "enforcer": {"kind": "prose"}},
+  {"id": "RULE-u6v3", "enforcer": {"kind": "prose"}},
+  {"id": "RULE-h3s5", "enforcer": {"kind": "prose"}},
+  {"id": "RULE-f4m7", "enforcer": {"kind": "prose"}},
+  {"id": "RULE-p8w2", "enforcer": {"kind": "prose"}},
+  {"id": "RULE-e6n9", "enforcer": {"kind": "prose"}},
+  {"id": "RULE-c5z3", "enforcer": {"kind": "prose"}},
+  {"id": "RULE-k4b8", "enforcer": {"kind": "prose"}},
+  {"id": "RULE-d7s6", "enforcer": {"kind": "prose"}},
+  {"id": "RULE-x9v4", "enforcer": {"kind": "prose"}},
+  {"id": "RULE-b3m6", "enforcer": {"kind": "prose"}},
+  {"id": "RULE-g8q2", "enforcer": {"kind": "prose"}},
+  {"id": "RULE-j5n7", "enforcer": {"kind": "prose"}},
+  {"id": "RULE-m2p9", "enforcer": {"kind": "prose"}},
+  {"id": "RULE-s6y3", "enforcer": {"kind": "prose"}},
+  {"id": "RULE-v4c8", "enforcer": {"kind": "prose"}},
+  {"id": "RULE-z7h5", "enforcer": {"kind": "prose"}}
+]

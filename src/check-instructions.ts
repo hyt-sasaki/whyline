@@ -1,0 +1,155 @@
+import { execFileSync } from "node:child_process";
+import { lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { isAbsolute, join, relative } from "node:path";
+
+const root = realpathSync(join(import.meta.dirname, ".."));
+const config = "config/instruction-rules.json";
+const marker = /<!-- (RULE-[a-z0-9]{4}) -->$/;
+const bullet = /^[-*+]\s+/;
+type Enforcer = { kind: "check"; name: string } | { kind: "viewpoint"; path: string } | { kind: "prose" };
+type Rule = { id: string; enforcer: Enforcer; line: number };
+type Location = { file: string; line: number };
+
+function lines(file: string): string[] {
+  return readFileSync(join(root, file), "utf8").split(/\r?\n/);
+}
+
+function array(value: unknown): value is unknown[] {
+  return Array.isArray(value);
+}
+
+function object(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function failAt(id: string, { file, line }: Location, fix: string): void {
+  console.error(`${file}:${line}: ${id}: ${fix}`);
+  process.exitCode = 1;
+}
+
+function rules(): Map<string, Rule> {
+  const source = lines(config);
+  const data: unknown = JSON.parse(source.join("\n"));
+  if (!array(data)) throw new Error(`${config}:1: 規則を配列にしてください。`);
+  const entries = new Map<string, Rule>();
+  let previousLine = -1;
+  for (const value of data) {
+    const id = object(value) && typeof value.id === "string" ? value.id : "RULE-未指定";
+    const row = source.findIndex((text, n) => n > previousLine && text.includes(JSON.stringify(id)));
+    if (row >= 0) previousLine = row;
+    const line = row < 0 ? 1 : row + 1;
+    const e = object(value) ? value.enforcer : undefined;
+    let enforcer: Enforcer | undefined;
+    if (object(e)) {
+      if (e.kind === "check" && typeof e.name === "string" && e.name.trim() === e.name && e.name) {
+        enforcer = { kind: "check", name: e.name };
+      } else if (e.kind === "viewpoint" && typeof e.path === "string" && e.path) {
+        enforcer = { kind: "viewpoint", path: e.path };
+      } else if (e.kind === "prose") {
+        enforcer = { kind: "prose" };
+      }
+    }
+    if (!/^RULE-[a-z0-9]{4}$/.test(id) || !enforcer) {
+      failAt(id, { file: config, line }, "RULE- と英小文字・数字4文字の ID、および check・viewpoint・prose の守らせ方を指定してください。");
+    } else if (entries.has(id)) {
+      failAt(id, { file: config, line }, "一覧では同じ ID を1件だけ残してください。");
+    } else {
+      entries.set(id, { id, enforcer, line });
+    }
+  }
+  return entries;
+}
+
+function run(command: string, args: string[]): unknown {
+  return JSON.parse(execFileSync(command, args, { cwd: root, encoding: "utf8", timeout: 15_000 }));
+}
+
+function checkNames(wanted: Set<string>): Set<string> {
+  if (wanted.size === 0) return new Set();
+  const tasks = run("mise", ["tasks", "ls", "--json", "--no-global", "--hidden"]);
+  if (!array(tasks)) throw new Error("mise のタスク一覧を読み直してください。");
+  const names = new Set<string>();
+  for (const task of tasks) {
+    if (object(task) && task.source === join(root, "mise.toml") && typeof task.name === "string") names.add(task.name);
+  }
+  if ([...wanted].every((name) => names.has(name))) return names;
+  const dir = ".github/workflows";
+  for (const file of readdirSync(join(root, dir)).sort()) {
+    if (!/\.ya?ml$/.test(file)) continue;
+    const workflow = run("cue", ["export", "--out", "json", join(dir, file)]);
+    if (!object(workflow) || !object(workflow.jobs)) throw new Error(`${dir}/${file}: jobs を確認してください。`);
+    for (const [id, job] of Object.entries(workflow.jobs)) {
+      names.add(object(job) && typeof job.name === "string" ? job.name : id);
+    }
+  }
+  return names;
+}
+
+function viewpointExists(path: string): boolean {
+  if (isAbsolute(path) || path.split("/").includes("..")) return false;
+  const local = join(root, path);
+  if (!lstatSync(local, { throwIfNoEntry: false })?.isFile()) return false;
+  return !relative(root, realpathSync(local)).startsWith("../");
+}
+
+function verify(): void {
+  const entries = rules();
+  const seen = new Map<string, Location>();
+  const wanted = new Set([...entries.values()].flatMap(({ enforcer: e }) => e.kind === "check" ? [e.name] : []));
+  const names = checkNames(wanted);
+  for (const file of ["AGENTS.md", "ledger/AGENTS.md"]) {
+    const source = lines(file);
+    // ledger/AGENTS.md は見出しを置かず、先頭の箇条が規則になっている。
+    let managed = file === "ledger/AGENTS.md";
+    for (const [i, text] of source.entries()) {
+      if (file === "AGENTS.md") {
+        if (text.startsWith("#")) managed = text === "## 必ず守ること";
+        if (text.startsWith("どの単位も Issue の終わりの条件")) managed = true;
+      }
+      if (!managed || !bullet.test(text)) continue;
+      const where = { file, line: i + 1 };
+      const id = marker.exec(text)?.[1];
+      if (!id) {
+        failAt("RULE-未指定", where, "この行を消すか、一覧に登録して末尾に <!-- RULE-xxxx --> を付けてください。");
+        continue;
+      }
+      const first = seen.get(id);
+      if (first) failAt(id, where, `${first.file}:${first.line} と重複しています。規則の行を1か所だけ残してください。`);
+      seen.set(id, where);
+      const rule = entries.get(id);
+      if (!rule) {
+        failAt(id, where, `この行を消すか、${config} に ID と守らせ方を登録してください。`);
+        continue;
+      }
+      const e = rule.enforcer;
+      if (e.kind === "check") {
+        const prose = text.replace(marker, "").replace(bullet, "").trimEnd();
+        const ending = "は `" + e.name + "` が守らせる。";
+        const label = prose.endsWith(ending) ? prose.slice(0, -ending.length) : "";
+        const next = source[i + 1] ?? "";
+        const firstNonblank = source.slice(i + 1).find((line) => line.trim()) ?? "";
+        const continued = /^\s/.test(firstNonblank) ||
+          (next.trim() !== "" && !bullet.test(next) && !next.startsWith("#"));
+        if (!label.trim() || /[。！？]/.test(label) || continued) {
+          failAt(id, where, "この行を消すか、`" + e.name + "` を名指しする1行の案内「〜" + ending + "」にし、続きの行を消してください。");
+        }
+        if (!names.has(e.name)) failAt(id, where, "mise.toml のタスク名か workflow の job 名を確かめ、一覧の `" + e.name + "` を直してください。");
+      } else if (e.kind === "viewpoint" && !viewpointExists(e.path)) {
+        failAt(id, where, `${e.path} がありません。一覧を実在するレビュー観点のファイルへ向けてください。`);
+      }
+    }
+  }
+  for (const rule of entries.values()) {
+    if (!seen.has(rule.id)) {
+      failAt(rule.id, { file: config, line: rule.line }, "指示ファイルに ID の付いた行を置くか、一覧から ID を除いてください。");
+    }
+  }
+  if (!process.exitCode) console.log(`指示ファイルの照合: ${seen.size} 件、違反 0 件`);
+}
+
+try {
+  verify();
+} catch (error) {
+  console.error("指示ファイルを照合できません: " + (error instanceof Error ? error.message : String(error)));
+  process.exitCode = 2;
+}

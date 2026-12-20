@@ -27,7 +27,11 @@ run = "apm audit --ci"
 
 [tasks.check]
 description = "All checks; must pass before pushing"
-depends = ["check:ledger", "check:types", "scenarios"]
+depends = ["check:ledger", "check:types", "check:instructions", "scenarios"]
+
+[tasks."check:instructions"]
+description = "Check rule markers and how instruction files are enforced"
+run = "node src/check-instructions.ts"
 
 [tasks.sandbox]
 description = "Install the packed kit and initialize a disposable Git repository"
