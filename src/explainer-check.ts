@@ -78,10 +78,14 @@ function violations(): string[] {
 async function main(): Promise<void> {
   const file = process.argv[2];
   if (!file || process.argv.length !== 3) throw new Error("使い方: mise run explainer:check -- <file.html>");
+  const root = process.getuid?.() === 0;
+  if (root && process.env.EXPLAINER_ALLOW_UNSANDBOXED !== "1") {
+    throw new Error("root では、非 root で起動し直してください。隔離環境の信頼できる HTML に限り EXPLAINER_ALLOW_UNSANDBOXED=1 で明示的に実行できます。");
+  }
   const html = await readFile(file, "utf8");
   const browser = await chromium.launch({
     executablePath: process.env.EXPLAINER_CHROMIUM,
-    chromiumSandbox: true,
+    chromiumSandbox: !root,
     timeout: 15_000,
   });
   try {

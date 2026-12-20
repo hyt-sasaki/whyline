@@ -41,6 +41,8 @@ run = "node src/sandbox.ts"
 description = "Run the scenarios against the packed kit"
 run = "node src/scenarios.ts"
 
+# Keep the Chromium sandbox by default. Only isolated root environments checking trusted HTML
+# may opt in with EXPLAINER_ALLOW_UNSANDBOXED=1.
 [tasks."explainer:check"]
 description = "Check explainer SVG and page overflow at 360px and 900px"
 run = "node src/explainer-check.ts"
