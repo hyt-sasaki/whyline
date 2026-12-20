@@ -72,3 +72,7 @@ run = "node dev/artifacts-needed.ts"
 [tasks."artifacts:put"]
 description = "Check and upload a PR Artifact for its current head"
 run = "node dev/artifacts-put.ts"
+
+[tasks."ideas:triage"]
+description = "Prepare idea triage, or preview the Issues selected for publication"
+run = "node dev/idea-seeds.ts"
