@@ -83,8 +83,8 @@ export function pathWithCrashingVet(): string {
 export type Run = { status: number | null; lines: string[]; stderr: string };
 
 /** Run `whyline check` with the repository as the working directory. */
-export function check(cwd: string, env: { PATH?: string } = {}): Run {
-  const r = spawnSync(process.execPath, [join(KIT, "src/main.ts"), "check"], {
+export function check(cwd: string, env: { PATH?: string } = {}, kit = KIT): Run {
+  const r = spawnSync(process.execPath, [join(kit, "src/main.ts"), "check"], {
     cwd,
     env: { ...process.env, ...env },
     encoding: "utf8",

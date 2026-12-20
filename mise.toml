@@ -44,3 +44,7 @@ run = "node src/scenarios.ts"
 [tasks."deps:diff"]
 description = "Compare src import dependencies in two commits"
 run = "node src/deps-diff.ts"
+
+[tasks."check:workflows"]
+description = "Check PR workflows against required checks on main (network)"
+run = "node .github/workflows/check-workflows.ts"
