@@ -36,3 +36,11 @@ run = "node src/sandbox.ts"
 [tasks.scenarios]
 description = "Run the scenarios against the packed kit"
 run = "node src/scenarios.ts"
+
+[tasks."explainer:check"]
+description = "Check explainer SVG and page overflow at 360px and 900px"
+run = "node scripts/explainer-check.ts"
+
+[tasks."explainer:check:test"]
+description = "Test explainer overflow checks in installed Chromium"
+run = "node --test scripts/explainer-check.test.ts"
