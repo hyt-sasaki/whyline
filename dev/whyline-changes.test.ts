@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -21,8 +21,8 @@ function project(t: TestContext, files: Record<string, string>) {
     git("add", "-A");
     git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "fixture");
   };
-  const check = () => {
-    const result = spawnSync(process.execPath, [cli, "check"], { cwd, encoding: "utf8", timeout: 30_000 });
+  const check = (entry = cli) => {
+    const result = spawnSync(process.execPath, [entry, "check"], { cwd, encoding: "utf8", timeout: 30_000 });
     assert.ifError(result.error);
     return result;
   };
@@ -138,4 +138,53 @@ test("an acceptance path may be referenced in a different commit than the file",
       assert.match(run.stdout, /"id":"data\/example\.json"/);
     });
   }
+});
+
+test("TypeScript parses references after regexes and resolves module specifiers only from the test folder", async (t) => {
+  const contents = 'import "./src/module.ts";\nrequire("./src/common.ts");\n';
+  for (const [file, status] of [
+    ["data/expected.json", 1], ["src/module.ts", 0], ["src/common.ts", 0],
+    ["acceptance/src/module.ts", 1], ["acceptance/src/common.ts", 1],
+  ] as const) {
+    await t.test(file, (sub) => {
+      const repo = project(sub, {
+        "ledger/paths.cue": 'package ledger\npaths: {"acceptance/": "free", "src/": "impl"}\n',
+        "acceptance/flow.test.ts": file === "data/expected.json"
+          ? 'const quote = /"/;\nreadFileSync("data/expected.json", "utf8");' : contents,
+        "acceptance/src/module.ts": "\n",
+        "acceptance/src/common.ts": "\n",
+        "src/module.ts": "\n",
+        "src/common.ts": "\n",
+        "data/expected.json": "{}\n",
+        "src/work.ts": "\n",
+      });
+      repo.write(file, "// changed\n");
+      repo.write("src/work.ts", "// implementation\n");
+      repo.commit();
+      const run = repo.check();
+      assert.equal(run.status, status, run.stderr + run.stdout);
+      if (status) assert.ok(run.stdout.includes('"id":' + JSON.stringify(file)), run.stdout);
+    });
+  }
+});
+
+test("the project TypeScript parser works; without any parser change evaluation exits 2", (t) => {
+  const repo = project(t, { "acceptance/flow.test.ts": 'readFileSync("src/work.ts");', "src/work.ts": "\n" });
+  repo.write("src/work.ts", "// changed\n");
+  repo.commit();
+  const minimal = mkdtempSync(join(tmpdir(), "whyline-without-parser-"));
+  t.after(() => rmSync(minimal, { recursive: true, force: true }));
+  const kit = join(import.meta.dirname, "..");
+  for (const name of ["src", "package.json", "rules", "ledger/schema.cue", "node_modules/oxigraph"]) {
+    cpSync(join(kit, name), join(minimal, name), { recursive: true });
+  }
+  const run = repo.check(join(minimal, "src/main.ts"));
+  assert.equal(run.status, 2, run.stderr + run.stdout);
+  assert.equal(run.stdout, "");
+  assert.match(run.stderr, /^cannot evaluate:.*TypeScript のパーサーが必要/m);
+
+  cpSync(join(kit, "node_modules/typescript-for-deps"), join(repo.cwd, "node_modules/typescript"), { recursive: true });
+  const withProject = repo.check(join(minimal, "src/main.ts"));
+  assert.equal(withProject.status, 0, withProject.stderr + withProject.stdout);
+  assert.equal(withProject.stderr, "");
 });

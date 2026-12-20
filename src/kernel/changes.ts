@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { posix } from "node:path";
+import { acceptancePathReader } from "./source-paths.ts";
 
 type Side = "check" | "impl";
 type PathClass = Side | "hard" | "contract" | "free";
@@ -55,17 +56,12 @@ function trackedFiles(ref: string): Set<string> {
 function checkDependencies(ref: string, files: Set<string>, eitherRef: Set<string>): Set<string> {
   const read = (path: string) => files.has(path) ? git("show", `${ref}:${path}`) : "";
   const result = new Set(taskPaths(read("mise.toml"), read("package.json")).filter((path) => files.has(path)));
+  let readPaths: ReturnType<typeof acceptancePathReader> | undefined;
   for (const test of files) {
     if (!test.startsWith("acceptance/") || !test.endsWith(".test.ts")) continue;
-    const tokens = read(test).match(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60|[\w$]+|[^\s]/g)
-      ?.filter((token) => !token.startsWith("//") && !token.startsWith("/*")) ?? [];
-    for (const token of tokens) {
-      // Whole literals cover both imports and fixture reads; snippets in strings are not parsed as code.
-      const literal = token.match(/^(["'\x60])([^\r\n]+)\1$/)?.[2];
-      if (!literal || (token[0] === "`" && literal.includes("${")) || posix.isAbsolute(literal)) continue;
-      for (const path of [posix.normalize(literal), posix.join(posix.dirname(test), literal)]) {
-        if (eitherRef.has(path)) result.add(path);
-      }
+    readPaths ??= acceptancePathReader();
+    for (const path of readPaths(test, read(test))) {
+      if (eitherRef.has(path)) result.add(path);
     }
   }
   return result;
