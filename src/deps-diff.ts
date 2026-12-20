@@ -9,7 +9,7 @@ const kit = join(import.meta.dirname, "..");
 const config = join(kit, "config/dependency-cruiser.cjs");
 type Edge = readonly [from: string, to: string];
 export type DependencyDiff = {
-  nodes: { id: string; group: string }[];
+  nodes: { id: string; label: string; group: string }[];
   edges: { from: string; to: string; change: "added" | "removed" | "unchanged" }[];
 };
 type Module = { source: string; dependencies: { resolved: string }[] };
@@ -36,14 +36,22 @@ function inspect(ref: string): Edge[] {
   }
 }
 
-function dependencyLabel(path: string): string {
+function dependencyId(path: string): string {
   if (isBuiltin(path)) return path.startsWith("node:") ? path : "node:" + path;
   const marker = "node_modules/";
   const index = path.lastIndexOf("/" + marker);
   const packagePath = path.startsWith(marker) ? path.slice(marker.length)
     : index >= 0 ? path.slice(index + marker.length + 1) : undefined;
-  if (!packagePath) return path;
-  return packagePath.split("/").slice(0, packagePath.startsWith("@") ? 2 : 1).join("/");
+  return packagePath ?? path;
+}
+
+function shortPackageName(id: string): string {
+  return id.split("/").slice(0, id.startsWith("@") ? 2 : 1).join("/");
+}
+
+function dependencyLabel(path: string): string {
+  const id = dependencyId(path);
+  return id === path || id.startsWith("node:") ? id : shortPackageName(id);
 }
 
 const local = (path: string) => path.startsWith("src/");
@@ -53,7 +61,7 @@ const groupOf = (node: string) => local(node)
 
 function jsonDiagram(base: Edge[], head: Edge[]): DependencyDiff {
   const normalized = (edges: Edge[]) => new Map(edges.map(([from, to]) => {
-    const edge: Edge = [from, dependencyLabel(to)];
+    const edge: Edge = [from, dependencyId(to)];
     return [key(edge), edge];
   }));
   const before = normalized(base);
@@ -67,7 +75,7 @@ function jsonDiagram(base: Edge[], head: Edge[]): DependencyDiff {
       edges.push({ from, to, change });
     }
   }
-  const nodes = [...new Set(edges.flatMap(({ from, to }) => [from, to]))].sort().map((id) => ({ id, group: groupOf(id) }));
+  const nodes = [...new Set(edges.flatMap(({ from, to }) => [from, to]))].sort().map((id) => ({ id, label: local(id) || id.startsWith("node:") ? id : shortPackageName(id), group: groupOf(id) }));
   return { nodes, edges };
 }
 

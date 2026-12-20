@@ -42,7 +42,7 @@ description: whyline の Issue と PR の Artifacts 欄に、図や前後比較�
 
 「結論と筋書き → 図 → 決めたこと → 問い」を基本にする。節の名前や数は固定しない。図は手書きのインライン SVG とし、何が何に働きかけ、どこで食い違うと困るか、変更の前後で何が変わるかを形と線で示す。描く相手はファイルに限らず、GitHub の ruleset や commit status、マージする管理者など、筋書きに出てくるものを含める。要素を並べただけで関係の読めない図にしない。根拠を確かめる順にコードへ案内する。判断に不要な範囲は必要に応じて示す。
 
-変更の地図は `mise run deps:diff -- <base> <head> --json` をもとに描き、SVG に `data-deps-map`、照合する依存の線に `data-from`・`data-to`・`data-change`（`added`／`removed`／`unchanged`）を付ける。
+変更の地図は `mise run deps:diff -- <base> <head> --json` をもとに描き、SVG に `data-deps-map`、照合する依存の線に JSON の ID で `data-from`・`data-to` と、`data-change`（`added`／`removed`／`unchanged`）を付ける。
 同じ基点と変更後の commit を `mise run explainer:check -- <file> --deps <base> <head>` に渡し、地図と差分の食い違いを確かめる。
 
 ### 検査

@@ -65,7 +65,7 @@ test("compares committed type imports, colors both diagrams, and stops at one ho
   const json = diff(dir, "HEAD~1", "HEAD", KIT, "--json");
   assert.equal(json.status, 0, json.stderr);
   assert.deepEqual(JSON.parse(json.stdout), {
-    nodes: ["neighbor", "new", "old", "source"].map((name) => ({ id: `src/${name}.ts`, group: "src" })),
+    nodes: ["neighbor", "new", "old", "source"].map((name) => ({ id: `src/${name}.ts`, label: `src/${name}.ts`, group: "src" })),
     edges: [
       { from: "src/neighbor.ts", to: "src/old.ts", change: "unchanged" },
       { from: "src/source.ts", to: "src/new.ts", change: "added" },
@@ -163,7 +163,32 @@ test("the list keeps stable external names and the diagrams group nodes without 
   assert.equal(relocatedJson.status, 0, relocatedJson.stderr);
   assert.equal(relocatedJson.stdout, json.stdout);
   assert.doesNotMatch(json.stdout, /node_modules|unrelated\.ts|node:path/);
-  assert.match(json.stdout, /"id": "oxigraph",\s+"group": "パッケージ"/);
-  assert.match(json.stdout, /"id": "node:fs",\s+"group": "Node.js 組み込み"/);
+  assert.match(json.stdout, /"id": "oxigraph\/[^"]+",\s+"label": "oxigraph",\s+"group": "パッケージ"/);
+  assert.match(json.stdout, /"id": "node:fs",\s+"label": "node:fs",\s+"group": "Node.js 組み込み"/);
 
+});
+
+
+test("JSON keeps two subpaths separate when they have the same package label", (t) => {
+  const kit = copyKit(t);
+  const modules = join(kit, "node_modules");
+  mkdirSync(modules);
+  for (const entry of readdirSync(join(KIT, "node_modules"))) {
+    symlinkSync(join(KIT, "node_modules", entry), join(modules, entry), "dir");
+  }
+  const pkg = join(modules, "fixture-pkg");
+  mkdirSync(pkg);
+  writeFileSync(join(pkg, "package.json"), '{"type":"module","exports":{"./old":"./old.js","./new":"./new.js"}}');
+  for (const name of ["old", "new"]) writeFileSync(join(pkg, name + ".js"), "export const value = 1;");
+  const dir = makeRepo({ ...files, "src/source.ts": 'export { value } from "fixture-pkg/old";' });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, "src/source.ts"), 'export { value } from "fixture-pkg/new";');
+  git(dir, "add", ".");
+  git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "switch subpath");
+  const json = diff(dir, "HEAD~1", "HEAD", kit, "--json");
+  assert.equal(json.status, 0, json.stderr);
+  assert.deepEqual(JSON.parse(json.stdout).edges, [
+    { from: "src/source.ts", to: "fixture-pkg/new.js", change: "added" },
+    { from: "src/source.ts", to: "fixture-pkg/old.js", change: "removed" },
+  ]);
 });
