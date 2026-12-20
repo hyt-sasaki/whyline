@@ -7,6 +7,10 @@ cue = "0.18"
 [settings]
 lockfile = true
 
+[tasks."check:instructions"]
+description = "Check rule markers and how instruction files are enforced"
+run = "node src/check-instructions.ts"
+
 [tasks.setup]
 description = "Install the tools in mise.lock and the packages in package-lock.json"
 # mise run installs missing tools before any task, so only npm is left here.
@@ -19,15 +23,20 @@ run = ["node src/main.ts check --base HEAD", "node --test 'fixtures/**/*.test.ts
 
 [tasks."check:types"]
 description = "Type-check TypeScript (no emit)"
-run = "./node_modules/.bin/tsc -p ."
+run = "node node_modules/typescript/bin/tsc -p ."
 
 [tasks."check:skills"]
 description = "Skills in .claude/ and .agents/ match apm.lock.yaml (network)"
 run = "apm audit --ci"
 
+[tasks."check:dev-tools"]
+description = "Run tests for development tools"
+run = "node --test 'src/*.test.ts'"
+
 [tasks.check]
+run = "mise run check:instructions"
 description = "All checks; must pass before pushing"
-depends = ["check:ledger", "check:types", "scenarios"]
+depends = ["check:ledger", "check:types", "check:dev-tools", "scenarios"]
 
 [tasks.sandbox]
 description = "Install the packed kit and initialize a disposable Git repository"
@@ -36,3 +45,22 @@ run = "node src/sandbox.ts"
 [tasks.scenarios]
 description = "Run the scenarios against the packed kit"
 run = "node src/scenarios.ts"
+
+# Keep the Chromium sandbox by default. Only isolated root environments checking trusted HTML
+# may opt in with EXPLAINER_ALLOW_UNSANDBOXED=1.
+[tasks."explainer:check"]
+description = "Check explainer SVG and page overflow at 360px and 900px"
+run = "node src/explainer-check.ts"
+
+# Run separately: measuring SVG glyphs and page layout requires an installed Chromium.
+[tasks."explainer:check:test"]
+description = "Test explainer overflow checks in installed Chromium"
+run = "node --test src/explainer-check.browser.ts"
+
+[tasks."deps:diff"]
+description = "Compare src import dependencies in two commits"
+run = "node src/deps-diff.ts"
+
+[tasks."check:workflows"]
+description = "Check PR workflows against required checks on main (network)"
+run = "node .github/workflows/check-workflows.ts"

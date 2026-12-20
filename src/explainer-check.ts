@@ -1,0 +1,186 @@
+import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+import type { DependencyDiff } from "./deps-diff.ts";
+
+const widths = [360, 900];
+
+function violations(): string[] {
+  const errors: string[] = [];
+  const root = document.documentElement;
+  const width = root.clientWidth;
+  const contentWidth = Math.max(root.scrollWidth, document.body.scrollWidth);
+  if (contentWidth > width) errors.push(`ページの横幅: ${contentWidth}px が ${width}px を超えています`);
+
+  function inFrame(text: SVGTextElement, frame: SVGGraphicsElement): DOMPoint[] {
+    const { x, y, width, height } = text.getBBox();
+    const textMatrix = text.getScreenCTM();
+    const frameMatrix = frame.getScreenCTM();
+    if (!textMatrix || !frameMatrix) throw new Error("SVG の座標を取得できません");
+    const transform = frameMatrix.inverse().multiply(textMatrix);
+    return [new DOMPoint(x, y), new DOMPoint(x + width, y), new DOMPoint(x, y + height), new DOMPoint(x + width, y + height)]
+      .map((point) => point.matrixTransform(transform));
+  }
+
+  function contains(rect: DOMRect, point: DOMPoint, margin = 0): boolean {
+    return point.x >= rect.x - margin && point.x <= rect.x + rect.width + margin &&
+      point.y >= rect.y - margin && point.y <= rect.y + rect.height + margin;
+  }
+
+  function inferredRect(text: SVGTextElement, svg: SVGSVGElement): SVGRectElement | undefined {
+    if (text.getNumberOfChars() === 0) return;
+    const start = text.getStartPositionOfChar(0);
+    const x = text.x.baseVal.length ? text.x.baseVal.getItem(0).value : start.x;
+    const y = text.y.baseVal.length ? text.y.baseVal.getItem(0).value : start.y;
+    const anchor = new DOMPoint(x, y).matrixTransform(text.getScreenCTM() ?? new DOMMatrix());
+    const candidates = [...svg.querySelectorAll("rect")].filter((rect) => {
+      const matrix = rect.getScreenCTM();
+      return rect.ownerSVGElement === svg && rect.getClientRects().length > 0 &&
+        matrix !== null && contains(rect.getBBox(), anchor.matrixTransform(matrix.inverse()));
+    });
+    return candidates.sort((a, b) => area(a) - area(b))[0];
+  }
+
+  function area(shape: SVGGraphicsElement): number {
+    const box = shape.getBoundingClientRect();
+    return box.width * box.height;
+  }
+
+  const svgs = [...document.querySelectorAll("svg")];
+  for (const text of document.querySelectorAll<SVGTextElement>("svg text")) {
+    const svg = text.ownerSVGElement;
+    const label = text.textContent?.replace(/\s+/g, " ").trim();
+    if (!svg || !label || !text.getClientRects().length || getComputedStyle(text).visibility === "hidden") continue;
+
+    const place = `SVG ${svg.id ? "#" + svg.id : svgs.indexOf(svg) + 1} の文字「${label}」`;
+    const view = svg.viewBox.baseVal;
+    const bounds = view.width && view.height
+      ? new DOMRect(view.x, view.y, view.width, view.height)
+      : new DOMRect(0, 0, svg.width.baseVal.value, svg.height.baseVal.value);
+    if (!inFrame(text, svg).every((point) => contains(bounds, point, 0.5))) {
+      errors.push(`${place} が viewBox からはみ出しています`);
+    }
+
+    const target = text.getAttribute("data-explainer-shape");
+    const explicit = target === null ? null : document.getElementById(target);
+    if (target !== null && (!(explicit instanceof SVGGeometryElement) || explicit.ownerSVGElement !== svg)) {
+      errors.push(`${place}: 同じ図で図形 #${target} が見つかりません`);
+      continue;
+    }
+    const shape = explicit instanceof SVGGeometryElement ? explicit : inferredRect(text, svg);
+    if (shape && !inFrame(text, shape).every((point) =>
+      contains(shape.getBBox(), point, 0.5) && (shape instanceof SVGRectElement || shape.isPointInFill(point)))) {
+      const id = shape.id ? "#" + shape.id : `(${shape.getBBox().x}, ${shape.getBBox().y})`;
+      errors.push(`${place} が図形 ${id} からはみ出しています`);
+    }
+  }
+  return errors;
+}
+
+function mapViolations(diff: DependencyDiff | null): string[] {
+  const maps = document.querySelectorAll("svg[data-deps-map]");
+  const marked = [...document.querySelectorAll("svg :is([data-from], [data-to], [data-change])")];
+  if (!diff) {
+    return maps.length || marked.length ? ["依存の地図を照合するには --deps <base> <head> を指定してください"] : [];
+  }
+  if (maps.length !== 1) return ["依存の地図を示す svg[data-deps-map] を1つ置いてください"];
+  const map = maps[0];
+  const key = (from: string, to: string) => JSON.stringify([from, to]);
+  const expected = new Map(diff.edges.map((edge) => [key(edge.from, edge.to), edge.change]));
+  const drawn = new Set<string>();
+  const errors: string[] = [];
+  // A nonzero SVG path can still paint nothing. Use the browser's color parser
+  // so CSS colors with zero alpha are treated alike regardless of notation.
+  const pixel = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  function hasPaintedStroke(line: SVGGeometryElement): boolean {
+    const style = getComputedStyle(line);
+    if (!pixel || !CSS.supports("color", style.stroke) ||
+        !(parseFloat(style.strokeWidth) > 0 && parseFloat(style.strokeOpacity) > 0)) return false;
+    for (let element: Element | null = line; element; element = element.parentElement) {
+      if (parseFloat(getComputedStyle(element).opacity) === 0) return false;
+    }
+    pixel.clearRect(0, 0, 1, 1);
+    pixel.fillStyle = style.stroke;
+    pixel.fillRect(0, 0, 1, 1);
+    return pixel.getImageData(0, 0, 1, 1).data[3] > 0;
+  }
+  for (const line of marked) {
+    const from = line.getAttribute("data-from");
+    const to = line.getAttribute("data-to");
+    const change = line.getAttribute("data-change");
+    const name = (from ?? "?") + " → " + (to ?? "?");
+    if (!(line instanceof SVGGeometryElement) || line.ownerSVGElement !== map ||
+        !line.matches("line, path, polyline") || !line.getClientRects().length ||
+        getComputedStyle(line).visibility !== "visible" || line.getTotalLength() === 0 || !hasPaintedStroke(line)) {
+      errors.push(name + "（変更の地図で色と太さのある見える線に指定してください）");
+      continue;
+    }
+    if (!from || !to || !change) {
+      errors.push(name + "（data-from・data-to・data-change をすべて指定してください）");
+      continue;
+    }
+    const id = key(from, to);
+    const wanted = expected.get(id);
+    if (!wanted) errors.push(name + "（依存差分の JSON にない辺）");
+    else if (wanted !== change) errors.push(name + `（data-change は ${wanted}、図は ${change}）`);
+    if (drawn.has(id)) errors.push(name + "（同じ辺が重複）");
+    drawn.add(id);
+  }
+  for (const { from, to, change } of diff.edges) {
+    if (change !== "unchanged" && !drawn.has(key(from, to))) errors.push(`${from} → ${to}（${change} の辺が図にない）`);
+  }
+  return errors;
+}
+
+async function main(): Promise<void> {
+  const [file, flag, base, head, ...extra] = process.argv.slice(2);
+  if (!file || (flag !== undefined && (flag !== "--deps" || !base || !head || extra.length))) {
+    throw new Error("使い方: mise run explainer:check -- <file.html> [--deps <base> <head>]");
+  }
+  const root = process.getuid?.() === 0;
+  if (root && process.env.EXPLAINER_ALLOW_UNSANDBOXED !== "1") {
+    throw new Error("root では、非 root で起動し直してください。隔離環境の信頼できる HTML に限り EXPLAINER_ALLOW_UNSANDBOXED=1 で明示的に実行できます。");
+  }
+  const html = await readFile(file, "utf8");
+  const diff = base && head ? JSON.parse(execFileSync(process.execPath,
+    [fileURLToPath(new URL("./deps-diff.ts", import.meta.url)), base, head, "--json"], {
+      encoding: "utf8", maxBuffer: 32 * 1024 * 1024,
+    })) as DependencyDiff : null;
+  const browser = await chromium.launch({
+    executablePath: process.env.EXPLAINER_CHROMIUM,
+    chromiumSandbox: !root,
+    timeout: 15_000,
+  });
+  try {
+    const context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block", acceptDownloads: false });
+    await context.route("**/*", (route) => route.abort());
+    const page = await context.newPage();
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.setContent(html, { waitUntil: "load", timeout: 10_000 });
+      await page.evaluate(() => document.fonts.ready);
+      const errors = [...await page.evaluate(violations), ...await page.evaluate(mapViolations, diff)];
+      // A narrow fit with one platform's system font can overflow with wider glyphs.
+      await page.evaluate(() => {
+        const sizes = [...document.querySelectorAll<SVGElement>("svg text, svg tspan, svg textPath")]
+          .map((label) => ({ label, size: Number.parseFloat(getComputedStyle(label).fontSize) }));
+        for (const { label, size } of sizes) label.style.setProperty("font-size", `${size * 1.1}px`, "important");
+      });
+      const wideTextErrors = (await page.evaluate(violations)).filter((error) => !errors.includes(error));
+      for (const error of errors) console.error(`${file}:${width}px: ${error}`);
+      for (const error of wideTextErrors) console.error(`${file}:${width}px: ${error}（文字サイズ110%）`);
+      if (errors.length || wideTextErrors.length) process.exitCode = 1;
+      else console.log(`${file}:${width}px: はみ出しなし`);
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
+try {
+  await main();
+} catch (error) {
+  console.error("explainer を検査できません: " + (error instanceof Error ? error.message : String(error)));
+  process.exitCode = 2;
+}
