@@ -3,7 +3,7 @@ package ledger
 nodes: "SPEC-ynxh": {
 	kind:  "Spec"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-wfs3"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-wfs3", "REQ-3xr7", "REQ-w6k2"]
 }
 
 nodes: "REQ-gcs4": {
@@ -57,7 +57,7 @@ nodes: "REQ-zdez": {
 nodes: "REQ-fk92": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "違反は 1 件を JSON 1 行（rule・verdict・id・message・fix）で出し、verdict は violation とする。終了コードが 0 か 1 のときは、最後に、評価した規則の数（rules）と違反の件数（violations）を持つ JSON 1 行を出す。終了コードは 0（見つからず）・1（違反）・2（評価できない）のほかは返さない"
+	statement: "違反は 1 件を JSON 1 行（rule・verdict・id・message・fix）で出し、verdict は violation とする。終了コードが 0 か 1 のときは、最後に、評価した規則の数（rules）と違反の件数（violations）だけを持つ JSON 1 行を出す。終了コードは 0（見つからず）・1（違反）・2（評価できない）のほかは返さない"
 	verify:    "test"
 	category:  "interface"
 }
@@ -76,6 +76,22 @@ nodes: "REQ-wfs3": {
 	statement: "規則ごとに合格と違反のフィクスチャが 1 つずつなければ落ちる。違反のフィクスチャで赤くならない規則も落ちる"
 	verify:    "test"
 	category:  "function"
+}
+
+nodes: "REQ-3xr7": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "同じ条件で定義ファイルの REQ の件数を倍にしたとき、whyline check の時間は 2.5 倍を超えない。件数ごとの時間は 3 回の計測の中央値を使う"
+	verify:    "test"
+	category:  "quality"
+}
+
+nodes: "REQ-w6k2": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "whyline check の標準出力・標準エラー・終了コードは同じコミットなら一致する。実行回数、時刻、作業フォルダの場所、ファイルを作る順番、時間帯、言語に依存せず、作業ツリーも変えない"
+	verify:    "test"
+	category:  "quality"
 }
 
 nodes: "SPEC-qv2f": {

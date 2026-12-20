@@ -81,12 +81,11 @@ function execute(file: string): Outcome[] {
 
 async function test(args: string[]): Promise<number> {
   if (args.length > 0) throw new Error("Usage: whyline test");
-  const started = performance.now();
   const root = process.cwd();
   const kit = join(import.meta.dirname, "../..");
   const { acceptanceTests, ledgerFiles, loadGraph, pendingRules } = await import("../kernel/graph.ts");
   const graph = loadGraph(ledgerFiles(join(root, "ledger"), join(kit, "ledger/schema.cue")));
-  if ("diagnostic" in graph) return reportChecks(ledgerViolations(graph.diagnostic), 0, started);
+  if ("diagnostic" in graph) return reportChecks(ledgerViolations(graph.diagnostic), 0);
   const pending = pendingRules(graph.store);
   const entries: CheckEntry[] = [];
   for (const { path: file, req } of acceptanceTests(root)) {
@@ -114,7 +113,7 @@ async function test(args: string[]): Promise<number> {
       }
     }
   }
-  return reportChecks(entries, 0, started);
+  return reportChecks(entries, 0);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

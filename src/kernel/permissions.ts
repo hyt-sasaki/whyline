@@ -6,6 +6,8 @@ const permissions = {
   test: () => [],
   check: (roots: string[]) => [
     "--permission", ...roots.map((root) => `--allow-fs-read=${root}`), "--allow-child-process",
+    // This permission warning includes a different PID per run; check output must be reproducible.
+    "--disable-warning=PERM0002",
   ],
 };
 

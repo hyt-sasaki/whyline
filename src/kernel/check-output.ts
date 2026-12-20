@@ -12,12 +12,15 @@ export function ledgerViolations(diagnostic: string): CheckEntry[] {
   }));
 }
 
-export function reportChecks(entries: CheckEntry[], rules: number, started: number): number {
+export function reportChecks(entries: CheckEntry[], rules: number): number {
   let violations = 0;
-  for (const { rule, verdict, id, message, fix } of entries) {
+  const key = ({ rule, verdict, id, message, fix }: CheckEntry) => JSON.stringify([rule, id, message, fix, verdict]);
+  const ordered = entries.map((entry) => [key(entry), entry] as const)
+    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  for (const [, { rule, verdict, id, message, fix }] of ordered) {
     console.log(JSON.stringify({ rule, verdict, id, message, fix }));
     if (verdict === "violation") violations++;
   }
-  console.log(JSON.stringify({ rules, violations, elapsedMs: Math.round(performance.now() - started) }));
+  console.log(JSON.stringify({ rules, violations }));
   return violations ? 1 : 0;
 }
