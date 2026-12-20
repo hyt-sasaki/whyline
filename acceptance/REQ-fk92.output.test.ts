@@ -9,6 +9,10 @@ test("a clean ledger exits 0 with only the summary line", () => {
   const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, SPEC) }));
   assert.equal(run.status, 0, run.stderr);
   assert.equal(run.lines.length, 1, "summary line only");
+  const summary = JSON.parse(run.lines[0]);
+  assert.deepEqual(Object.keys(summary).sort(), ["rules", "violations"]);
+  assert.ok(Number.isInteger(summary.rules));
+  assert.equal(summary.violations, 0);
 });
 
 test("a rule violation exits 1 and is one JSON line with the five fields", () => {

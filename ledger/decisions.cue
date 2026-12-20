@@ -173,6 +173,15 @@ nodes: "DEC-t4v8": {
 	depends_on:    ["REQ-zdez"]
 }
 
+nodes: "DEC-4r7m": {
+	kind:          "Decision"
+	title:         "検査の伸び方を測り、同じコミットの出力を完全一致で比べる"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "別のプロジェクトの件数はまだ分からないので、固定件数の速さではなく、件数を倍にしたときの伸び方を守る。check は作業ツリーを書き換えず、同じ入力から同じ結果を返す。実行時間と Node の権限警告に含まれるプロセス ID が実行ごとに変わっていたため、計測値とその警告だけを出力から外し、加工しない標準出力・標準エラー・終了コードを比べる"
+	depends_on:    ["REQ-3xr7", "REQ-w6k2", "REQ-fk92"]
+}
+
 nodes: "DEC-a8h4": {
 	kind:          "Decision"
 	title:         "PR の Artifacts の照合とはみ出しの検査は、手元のタスクとレビューで行い、CI では行わない"

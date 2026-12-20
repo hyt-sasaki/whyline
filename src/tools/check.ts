@@ -9,7 +9,6 @@ import { reportChecks, ledgerViolations } from "../kernel/check-output.ts";
 export const meta = { name: "check", category: "check" } as const satisfies ToolMeta;
 
 async function check(args: string[]): Promise<number> {
-  const started = performance.now();
   if (args.length !== 0 && (args.length !== 2 || args[0] !== "--base" || !args[1])) {
     throw new Error("Usage: whyline check [--base <ref>]");
   }
@@ -34,7 +33,7 @@ async function check(args: string[]): Promise<number> {
   }
   return reportChecks(violations.map((entry) => ({
     ...entry, verdict: pending.has(entry.rule) ? "pending" : "violation",
-  })), rules, started);
+  })), rules);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
