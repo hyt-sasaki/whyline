@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { missingArtifacts, neededArtifacts } from "../.github/workflows/artifacts-needed.ts";
+import { artifactsStatus, missingArtifacts, neededArtifacts } from "../.github/workflows/artifacts-needed.ts";
 
 const heading = "## 自動の検査のほかに確かめたこと";
 
@@ -39,4 +39,14 @@ test("現 head に結び付く本文と印がそろわないと不足として�
   ]), ["verification", "explainer"]);
   assert.deepEqual(missingArtifacts(["explainer"], head, [{ ...diagram, commit_oid: "b".repeat(40) }]), ["explainer"]);
   assert.throws(() => missingArtifacts(["explainer"], head, { message: "Forbidden" }), /一覧/);
+});
+
+test("印のない説明資料は、不足名と案内を含む pending になる", () => {
+  const head = "a".repeat(40);
+  const unstamped = { name: "explainer", type: "embedded_html", commit_oid: head, body: "<html></html>" };
+  assert.deepEqual(artifactsStatus(["explainer"], head, [unstamped]), {
+    state: "pending",
+    description: "待ち：explainer。AGENTS.md「Issue と PR の Artifacts」を参照。",
+  });
+  assert.equal(artifactsStatus([], head, []).state, "success");
 });

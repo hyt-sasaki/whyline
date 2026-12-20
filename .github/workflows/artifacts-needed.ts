@@ -55,6 +55,20 @@ export function missingArtifacts(required: readonly ArtifactName[], head: string
   }));
 }
 
+export function artifactsStatus(required: readonly ArtifactName[], head: string, artifacts: unknown): {
+  state: "pending" | "success";
+  description: string;
+} {
+  const missing = missingArtifacts(required, head, artifacts);
+  return missing.length ? {
+    state: "pending",
+    description: `待ち：${missing.join("、")}。AGENTS.md「Issue と PR の Artifacts」を参照。`,
+  } : {
+    state: "success",
+    description: required.length ? "必要な Artifacts がそろっています。" : "このPRに必要な Artifacts はありません。",
+  };
+}
+
 if (import.meta.main) {
   try {
     const [body, ...extra] = process.argv.slice(2);
