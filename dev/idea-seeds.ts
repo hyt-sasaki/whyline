@@ -142,16 +142,22 @@ export function collect(seeds: Seed[], issues: Issue[], today: string, expiresDa
     || b.seed.lastSeen.localeCompare(a.seed.lastSeen) || a.seed.id.localeCompare(b.seed.id));
 }
 
-export function render(rows: ReturnType<typeof collect>, milestones: string[], today: string): string {
+export function render(rows: ReturnType<typeof collect>, milestones: string[], today: string, privateHosts: string[]): string {
   const inline = (text: string) => text.replace(/[\r\n]+/gu, " ").replace(/[<>]/g, c => c === "<" ? "&lt;" : "&gt;");
-  return [`# 種の仕分け（${today}）`, "", `開いているマイルストーン: ${milestones.map(inline).join("、") || "なし"}`, "",
-    ...rows.flatMap(({ seed, sightings, remaining, related }) => [
+  const privateRefs = rows.map(({ seed }) => seed.privateRef);
+  const header = `# 種の仕分け（${today}）\n\n開いているマイルストーン: ${milestones.map(inline).join("、") || "なし"}\n`;
+  ensurePublic(header, privateHosts, privateRefs, rows.flatMap(({ seed }) => seed.publicRefs));
+  const sections = rows.map(({ seed, sightings, remaining, related }) => {
+    const section = [
       `## ${inline(seed.title)}`,
       `- ID: ${inline(seed.id)} / 分類候補: ${seed.candidate ?? "未指定"} / 出た回数: ${sightings} / ${remaining > 0 ? `残り ${remaining} 日` : "期限切れ"}`,
       `- ${inline(seed.summary)}`,
       `- 似た Issue: ${related.map(i => `#${i.number}（${i.state === "open" ? "未完了" : "終了"}）${inline(i.title)}`).join("、") || "なし"}`, "",
-    ]),
-  ].join("\n");
+    ].join("\n");
+    ensurePublic(section, privateHosts, privateRefs, seed.publicRefs);
+    return section;
+  });
+  return [header, ...sections].join("\n");
 }
 
 type Decision = { id: string; action: "promote" | "drop" | "hold"; reason: string; viewpoint: string; track?: "product" | "dev" };
@@ -164,10 +170,32 @@ function decision(raw: unknown): Decision {
     track: track === "product" || track === "dev" ? track : undefined };
 }
 
-function ensurePublic(output: string, privateHosts: string[], privateRef?: string): void {
-  const text = output.replace(/&(?:#([0-9]{1,7})|#x([0-9a-f]{1,6})|(period|colon|sol));/giu,
+// Keep balanced parentheses in a URL, but leave the closing Markdown delimiter out.
+function* links(text: string, allowed: Set<string>) {
+  for (const { index } of text.matchAll(/https?:(?=\S)/giu)) {
+    const enclosed = text[index - 1] === "<" || text.slice(index - 2, index) === "](";
+    let depth = 0, end = index;
+    for (; end < text.length; end++) {
+      const c = text[end];
+      if (/[\s<>"`]/u.test(c) || (!enclosed && /[、！？「」『』（）]/u.test(c))) break;
+      if (c === "(") depth++;
+      if (c === ")") {
+        if (!depth) break;
+        depth--;
+      }
+    }
+    const raw = text.slice(index, end);
+    // Punctuation can belong to a listed path or query, especially in an explicit link.
+    const url = URL.parse(raw);
+    if (enclosed || (url && allowed.has(url.href))) yield url;
+    else yield URL.parse(raw.replace(/[。.,;:!?'\]}]+$/u, ""));
+  }
+}
+
+function ensurePublic(output: string, privateHosts: string[], privateRefs: (string | undefined)[], publicRefs: string[]): void {
+  const text = output.replace(/&(?:#([0-9]{1,7})|#x([0-9a-f]{1,6})|(period|colon|sol|lt|gt|amp));/giu,
     (original: string, decimal?: string, hex?: string, named?: string) => {
-      if (named) return ({ period: ".", colon: ":", sol: "/" })[named.toLowerCase()] ?? original;
+      if (named) return ({ period: ".", colon: ":", sol: "/", lt: "<", gt: ">", amp: "&" })[named.toLowerCase()] ?? original;
       const value = Number.parseInt(decimal ?? hex ?? "", decimal ? 10 : 16);
       return value <= 0x10ffff ? String.fromCodePoint(value) : original;
     }).replace(/\\([.\/:])/gu, "$1");
@@ -177,13 +205,14 @@ function ensurePublic(output: string, privateHosts: string[], privateRef?: strin
     const escaped = host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return new RegExp(`(?:^|[^a-z0-9-])${escaped}\\.?(?=$|[^a-z0-9.-])`, "u").test(content);
   });
-  const urlMention = text.match(/https?:\/\/[^\s<>"'`]+/giu)?.some(raw => {
-    const url = URL.parse(raw);
+  const blocked = "非公開の参照があります。種、仕分け結果、似た Issue、マイルストーンを確認してください。";
+  if (privateMention || privateRefs.some(ref => ref && content.includes(ref.normalize("NFKC").toLowerCase()))) throw new Error(blocked);
+  const allowed = new Set(publicRefs.map(ref => webUrl(ref).href));
+  for (const url of links(text, allowed)) {
     const host = url?.hostname.replace(/\.$/, "");
-    return host && privateHosts.some(blocked => host === blocked || host.endsWith("." + blocked));
-  });
-  if (privateMention || urlMention || (privateRef && content.includes(privateRef.normalize("NFKC").toLowerCase()))) {
-    throw new Error("非公開の参照があります。タイトル、要約、理由、観点、公開資料から非公開の URL を外してください。");
+    if (host && privateHosts.some(name => host === name || host.endsWith("." + name))) throw new Error(blocked);
+    if (!url || !allowed.has(url.href)) throw new Error("publicRefs にない URL があります。公開できる URL だけを登録してください。");
+    if (privateRefs.some(ref => ref && URL.parse(ref)?.href === url.href)) throw new Error(blocked);
   }
 }
 
@@ -193,7 +222,7 @@ export function issueDraft(seed: Seed, choice: Decision, privateHosts: string[],
     ...(choice.track === "dev" && seed.targets.length ? [`- 改善したい指標: ${seed.targets.join("、")}`] : []),
     ...(seed.publicRefs.length ? ["", "## 公開資料", ...seed.publicRefs.map(url => `- ${url}`)] : []),
   ].join("\n");
-  ensurePublic(title + "\n" + body, privateHosts, seed.privateRef);
+  ensurePublic([title, body, choice.track === "dev" ? devMilestone : ""].join("\n"), privateHosts, [seed.privateRef], seed.publicRefs);
   return { title, body, labels: ["from:seed", ...(choice.track === "product" ? ["kind:decision"] : [])],
     ...(choice.track === "dev" ? { milestone: devMilestone } : {}) };
 }
@@ -227,7 +256,7 @@ function main(args: string[]): void {
   const today = new Date().toISOString().slice(0, 10);
   const rows = collect(seeds, issues, today, c.expiresDays);
   if (!result) {
-    console.log(render(rows, milestones, today));
+    console.log(render(rows, milestones, today, c.privateHosts));
     return;
   }
   const choices = jsonLines(readFileSync(result, "utf8"), "仕分け結果", decision);

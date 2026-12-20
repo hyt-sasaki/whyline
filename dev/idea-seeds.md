@@ -15,6 +15,11 @@
 
 `id`（置き場で安定）、`title`（一行・256文字以内）、`summary`、`firstSeen`、`lastSeen` は必須。日付は UTC の YYYY-MM-DD。 `candidate` は `product / dev / drop`、`origin` は `usage / idea`。どちらも無くてよい。 `publicRefs` はアクセス制限や秘密を含まない URL の配列、`privateRef` は置き場の参照、`targets` は dev の見直し指標名の配列で、いずれも省略できる。 `privateRef` は資料や Issue に転記しない。
 
+仕分け資料と投稿案に載せる HTTP・HTTPS の URL は、種ごとに `publicRefs` に登録する。
+上の例では `https://example.com/time` を使えるが、同じホストでもパスやクエリが違えば別の URL として扱う。
+未登録の URL、`privateRef` の値、`privateHosts` のホストやそのサブドメインが出力に含まれると、資料や投稿案を表示する前に処理が止まる。
+非公開の参照は `publicRefs` に登録しても使えない。
+
 `writeBack` は Issue 作成後、標準入力で次の 1 行を受け取る。終了 0 なら成功、終了 1（またはその他の非 0）なら失敗。失敗しても GitHub の Issue は消さない。公開時の出力に出た番号を書き戻し、同じ入力をそのまま再送しないこと。 stdout は使わない。
 
 ```jsonl
@@ -29,5 +34,5 @@
 
 1. `mise run ideas:triage -- <設定.json>` で仕分け資料を出す。Issue のタイトル・本文から似た候補を最大 3 件並べ、未完了・終了の両方を対象にする。似ているだけでは同一とみなさない。実利用の種を先に出し、`lastSeen` から14日（設定可）たった種は期限切れにする。再び出てきて `lastSeen` が更新されれば戻る。
 2. 仕分け結果は 1 行につき `id`、`action`（`promote / drop / hold`）、`reason`、`viewpoint` を書く。 `promote` には `track`（`product / dev`）も付ける。結果ファイルは判断の控えとして手元に残す。
-3. `mise run ideas:triage -- <設定.json> <仕分け結果.jsonl>` で投稿予定の本文を確認する。公開してよければ、手元で同じコマンドに `--publish` を足す。本文などに設定の非公開ホストがあれば、公開を始める前に全件を止める。この検査は機密性の判定を代わりに行うものではない。
+3. `mise run ideas:triage -- <設定.json> <仕分け結果.jsonl>` で投稿予定の本文を確認する。公開してよければ、手元で同じコマンドに `--publish` を足す。`--publish` を付けたときも、投稿案の検査で1件でも問題が見つかれば、Issue は1件も作らない。この検査は機密性の判定を代わりに行うものではない。
 4. 公開には対象リポジトリの Issue 作成権限、`from:seed` と `kind:decision` のラベル、dev の場合は開いている「開発者体験」マイルストーンが必要。 `product` はマイルストーンを付けず `kind:decision` を付ける。両方に `from:seed` を付ける。ラベルやマイルストーンはこのコマンドでは作らない。
