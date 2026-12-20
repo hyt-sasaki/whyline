@@ -13,14 +13,14 @@ function run(file: string) {
   return result;
 }
 
-test("PR #99 の 72cb85c の説明資料では publish-status が箱からはみ出す", () => {
-  const result = run(join(import.meta.dirname, "explainer-check-fixtures/pr99-72cb85c.html"));
+test("箱からはみ出す長い見出しを両幅で報告する", () => {
+  const result = run(join(import.meta.dirname, "explainer-check-fixtures/text-overflows-box.html"));
   assert.equal(result.status, 1, result.stderr);
   for (const width of [360, 900]) assert.match(result.stderr, new RegExp(`${width}px: SVG .*publish-status.*箱.*はみ出`));
 });
 
-test("PR #99 の図の文字を分けて箱に収めると両幅で通る", () => {
-  const result = run(join(import.meta.dirname, "explainer-check-fixtures/pr99-fixed.html"));
+test("見出しが箱に収まると両幅で通る", () => {
+  const result = run(join(import.meta.dirname, "explainer-check-fixtures/text-fits-box.html"));
   assert.equal(result.status, 0, result.stderr);
   for (const width of [360, 900]) assert.match(result.stdout, new RegExp(`${width}px: はみ出しなし`));
 });

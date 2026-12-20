@@ -39,8 +39,9 @@ run = "node src/scenarios.ts"
 
 [tasks."explainer:check"]
 description = "Check explainer SVG and page overflow at 360px and 900px"
-run = "node scripts/explainer-check.ts"
+run = "node src/explainer-check.ts"
 
+# Run separately: measuring SVG glyphs and page layout requires an installed Chromium.
 [tasks."explainer:check:test"]
 description = "Test explainer overflow checks in installed Chromium"
-run = "node --test scripts/explainer-check.test.ts"
+run = "node --test src/explainer-check.test.ts"
