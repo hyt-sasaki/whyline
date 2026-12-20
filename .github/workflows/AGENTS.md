@@ -12,6 +12,7 @@ job を足す前に、次の問いに答えます。CI には金額と時間が�
 | job と step には `continue-on-error` を書かない（`false` も不可）。 | 警告だけの job があると、成功の表示から必要な検査が通ったか分からない。 | `check:workflows` |
 | PR の Artifacts の有無と見た目は CI で検査しない。手元で `artifacts:needed` と `artifacts:put` を使い、レビューでも確かめる。 <!-- RULE-z9j4 --> | Artifacts は判断を助けるもので、見逃しても致命的な欠陥にならず、CI の金額と時間に見合わない。 | 手元のタスクと人のレビュー |
 | PR で動く job は `.github/required-checks.yml` に出どころとして載せ、その名前を `main` の ruleset で必須にする。 | 必須でない job は落ちてもマージできる。 | `check:workflows` で照合。管理者は手元で `ruleset:apply` を使う |
+| PR には本文で閉じる Issue 共通のマイルストーンを写す。閉じる Issue がなければ PR に直接付ける。 | 本機能と開発者体験を分けて進み具合を追えるようにする。 | `pr.yml` が PR の head に書く必須のコミットステータス `roadmap` |
 
 ## 相互レビューの例外
 

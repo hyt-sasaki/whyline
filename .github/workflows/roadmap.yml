@@ -1,0 +1,36 @@
+name: 固定 Issue「ロードマップ」の更新
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 22 * * *' # 毎日 07:23 JST
+
+permissions: {}
+
+concurrency:
+  group: roadmap-issue
+  cancel-in-progress: false
+
+jobs:
+  update-issue:
+    name: ロードマップを集計して同じ Issue に書く
+    if: github.repository == 'hyt-sasaki/whyline' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write # 集計とロードマップの作成・更新・ピン留め
+      pull-requests: read # マージ時刻とマイルストーンを読む
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: node cue
+          cache: false
+      - run: node dev/roadmap-issue.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
