@@ -3,7 +3,15 @@ package ledger
 nodes: "SPEC-ynxh": {
 	kind:  "Spec"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-wfs3", "REQ-3xr7", "REQ-w6k2"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-wfs3", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc"]
+}
+
+nodes: "REQ-t6kc": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "名前が VIEW- と ID で始まる観点のファイル（.apm/skills/design-viewpoints/viewpoints/VIEW-xxxx.<名前>.md）を、whyline check はファイル名から観点としてグラフに加え、中身は読まない。観点を指す参照の扱いは REQ-nwaz に従う"
+	verify:    "test"
+	category:  "function"
 }
 
 nodes: "REQ-gcs4": {
