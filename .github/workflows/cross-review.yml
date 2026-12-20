@@ -5,10 +5,13 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   pull_request_review:
     types: [submitted, edited, dismissed]
+  pull_request_review_comment:
+    types: [created, edited, deleted]
   issue_comment:
-    types: [created, edited]
+    types: [created, edited, deleted]
 
 permissions:
+  contents: read
   pull-requests: read
   issues: read
   statuses: write
@@ -25,10 +28,21 @@ jobs:
     if: >-
       (github.event_name == 'issue_comment' && github.event.issue.pull_request) ||
       (github.event_name != 'issue_comment' &&
+        (github.event_name != 'pull_request_review_comment' || github.event.comment.user.login == github.repository_owner) &&
         github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # ステータスを書く権限で読む判定と種類の一覧は main に限る。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /dev/review-findings.ts
+            /config/review-kinds.json
+            /package.json
       - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
           script: |
@@ -50,15 +64,15 @@ jobs:
             const needsInspector = changes.some(commit => commit.commit.author?.email !== 'noreply@anthropic.com');
             const reviews = await github.paginate(pulls.listReviews, { ...args, per_page: 100 });
             const submitted = reviews.filter(review => ['APPROVED', 'COMMENTED', 'CHANGES_REQUESTED'].includes(review.state));
-            const hasInspector = submitted.some(review =>
+            const inspectorReviews = submitted.filter(review =>
               review.user?.login === inspector &&
               (review.body ?? '').split(/\r?\n/, 1)[0].startsWith('検査の担当のレビュー')
             );
+            const comments = await github.paginate(issues.listComments, {
+              ...repo, issue_number: number, per_page: 100,
+            });
             let hasBot = submitted.some(review => review.user?.login === bot);
             if (needsBot && !hasBot) {
-              const comments = await github.paginate(issues.listComments, {
-                ...repo, issue_number: number, per_page: 100,
-              });
               hasBot = comments.some(comment => {
                 if (comment.user?.login !== bot) return false;
                 const marker = (comment.body ?? '').match(/^<!-- codex-review-state:v1 ([^\r\n]+) -->\r?$/m);
@@ -73,7 +87,29 @@ jobs:
 
             const missing = [];
             if (needsBot && !hasBot) missing.push('実装の担当のレビューなし。PR に @codex review とコメントしてください。');
-            if (needsInspector && !hasInspector) missing.push('検査の担当のレビューなし。「検査の担当のレビュー」で始まるレビューを依頼してください。');
+            if (needsInspector && !inspectorReviews.length) missing.push('検査の担当のレビューなし。「検査の担当のレビュー」で始まるレビューを依頼してください。');
+
+            const checker = require('node:path').join(process.env.GITHUB_WORKSPACE, 'dev/review-findings.ts');
+            // 導入 PR の時点では main に判定がない。従来の相互レビューはそのまま必須。
+            if (require('node:fs').existsSync(checker)) {
+              const { checkFindings, guidance } = await import(require('node:url').pathToFileURL(checker).href);
+              const inline = await github.paginate(pulls.listReviewComments, { ...args, per_page: 100 });
+              const byId = new Map(inline.map(comment => [comment.id, comment]));
+              const replies = [...submitted, ...comments, ...inline].filter(item =>
+                item.user?.login === inspector && (item.body ?? '').startsWith('検査の担当：')
+              );
+              const errors = [...inspectorReviews, ...replies].flatMap(item => {
+                const parent = byId.get(item.in_reply_to_id);
+                const source = parent?.user?.login === inspector ? 'manager'
+                  : parent?.user?.type === 'Bot' || parent?.user?.login === bot ? 'agent' : undefined;
+                return checkFindings(item.body, source).map(error => `ID ${item.id} / ${error}`);
+              });
+              if (errors.length) {
+                core.info(errors.join('\n'));
+                core.info(guidance);
+                missing.push('検査の担当の指摘に必要な欄がありません。書き方はログを参照してください。');
+              }
+            }
             const { data: latest } = await pulls.get(args);
             if (latest.state !== 'open' || latest.head.sha !== pr.head.sha) return;
             const description = missing.join(' ') || '必要な相互レビューがそろっています。';

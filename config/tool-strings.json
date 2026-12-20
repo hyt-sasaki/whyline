@@ -1,0 +1,3 @@
+{
+  "Node": {"allow": ["src/kernel/permissions.ts"], "match": "\\b(?:(?:PERM|DEP)[0-9]{4}|ERR_[A-Z0-9_]+|ExperimentalWarning|SecurityWarning|DeprecationWarning|NODE_OPTIONS|NODE_NO_WARNINGS|NODE_TEST_CONTEXT|emitWarning)\\b|(?<![\\w-])--(?:disable-warning|no-warnings)(?![\\w-])", "next": "#131 のあとは src/runtime/node/"}
+}

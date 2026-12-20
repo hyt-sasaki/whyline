@@ -33,10 +33,14 @@ run = "apm audit --ci"
 description = "Run tests for development tools"
 run = "node --test 'dev/*.test.ts' .github/workflows/ruleset-apply.test.ts"
 
+[tasks."check:tool-strings"]
+description = "Check tool-specific names in src and acceptance"
+run = "node dev/check-tool-strings.ts"
+
 [tasks.check]
 run = "mise run check:instructions"
 description = "All checks; must pass before pushing"
-depends = ["check:ledger", "check:types", "check:dev-tools", "scenarios"]
+depends = ["check:ledger", "check:types", "check:dev-tools", "check:tool-strings", "scenarios"]
 
 [tasks.sandbox]
 description = "Install the packed kit and initialize a disposable Git repository"

@@ -1,0 +1,4 @@
+{
+  "src/tools/test.ts": "delete env.NODE_TEST_CONTEXT;",
+  "acceptance/REQ-wfs3.rule-fixtures.test.ts": "delete env.NODE_TEST_CONTEXT; // run as a separate test run, not as a child of this one"
+}
