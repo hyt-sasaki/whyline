@@ -31,7 +31,7 @@ run = "apm audit --ci"
 
 [tasks."check:dev-tools"]
 description = "Run tests for development tools"
-run = "node --test 'src/*.test.ts'"
+run = "node --test 'src/*.test.ts' .github/workflows/ruleset-apply.test.ts"
 
 [tasks.check]
 run = "mise run check:instructions"
@@ -72,3 +72,7 @@ run = "node src/artifacts-needed.ts"
 [tasks."artifacts:put"]
 description = "Check and upload a PR Artifact for its current head"
 run = "node src/artifacts-put.ts"
+
+[tasks."ruleset:apply"]
+description = "Preview main's required checks; administrators apply locally with --yes"
+run = "node .github/workflows/ruleset-apply.ts"
