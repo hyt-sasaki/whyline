@@ -55,11 +55,12 @@ nodes: [string]~(ID,_): #Node & {id: ID}
 #Pending: [#ReqID]: true
 pending: #Pending
 
-// パスの分類（REQ-pjre、REQ-2cmn）。ledger/paths.cue に書く。値はパスの先頭で、"/" で終われば
-// そのディレクトリの下、そうでなければそのファイルに当たる。2 つ以上に当たるときは長く当たった方を使う。
+// パスの分類（REQ-pjre、REQ-2cmn）。ledger/paths.cue に「パスの先頭: 分類」で書く。先頭が "/" で終われば
+// そのディレクトリの下、そうでなければそのファイルに当たる。2 つ以上の先頭に当たるときは長く当たった方を使う。
+// 同じ先頭には分類を 1 つしか書けない（2 つ書くと定義ファイルの検査で失敗する）。
 // check・hard・contract に当たるパスが検査側、impl が実装側、free は数えない。
 #PathClass: "check" | "hard" | "contract" | "impl" | "free"
-paths: [#PathClass]: [...string]
+paths: [string]: #PathClass
 
 // 差分で変わったパスと、その側（REQ-2cmn）。whyline check が git の差分と paths.cue から入れ、
 // 定義ファイルには書かない。分類に当たらないパスは入れない。

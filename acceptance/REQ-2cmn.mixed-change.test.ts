@@ -12,10 +12,11 @@ import { test } from "node:test";
 import { GOAL, REQ, SPEC, check, ledger, makeRepo, violations, type Run } from "./run.ts";
 
 const PATHS = ledger(
-  `paths: check: ["rules/", "acceptance/"]`,
-  `paths: contract: ["src/contract/"]`,
-  `paths: impl: ["src/"]`,
-  `paths: free: ["docs/"]`,
+  `paths: "rules/": "check"`,
+  `paths: "acceptance/": "check"`,
+  `paths: "src/contract/": "contract"`,
+  `paths: "src/": "impl"`,
+  `paths: "docs/": "free"`,
 );
 const BASE = {
   "ledger/ledger.cue": ledger(GOAL, REQ, SPEC),
@@ -62,9 +63,10 @@ test("a diff that touches both the check side and the implementation side is a v
     assert.ok(hits[0].message.includes(checkSide) && hits[0].message.includes("src/a.ts"), hits[0].message);
   }
 
-  // One side only, or free and unclassified paths next to one side, is not a REQ-2cmn violation.
+  // One side only, or free and unclassified paths next to one side, passes the check (exit 0).
   for (const paths of [["src/a.ts"], ["rules/x.rq", "acceptance/REQ-0001.flow.test.ts"], ["src/a.ts", "docs/note.md"], ["rules/x.rq", "README.md"]]) {
     const run = changed(paths);
-    assert.deepEqual(mixed(run), [], `${paths.join(", ")}: ${run.stderr}\n${run.lines.join("\n")}`);
+    assert.equal(run.status, 0, `${paths.join(", ")}: ${run.stderr}\n${run.lines.join("\n")}`);
+    assert.deepEqual(mixed(run), [], `${paths.join(", ")}: ${run.lines.join("\n")}`);
   }
 });
