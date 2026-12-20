@@ -96,3 +96,30 @@ test("照合する基点と変更後を渡さずに依存の地図を検査す�
   assert.equal(result.status, 1, result.stderr);
   assert.ok(result.stderr.includes("--deps <base> <head>"));
 });
+
+
+test("描画されない線を増えた依存として数えない", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "whyline-unpainted-edge-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "unpainted.html");
+  const html = readFileSync(history, "utf8");
+  const examples: [RegExp, (path: string) => string][] = [
+    [edge, (path) => path.replace("/>", ' style="stroke:none;fill:none"/>')],
+    [/<path data-from="src\/sandbox\.ts"[^>]*\/>/, (path) => '<g opacity="0">' + path + "</g>"],
+    [/<path data-from="src\/kernel\/graph\.ts"[^>]*\/>/, (path) => path.replace("/>", ' style="stroke:rgb(0 100 0 / 0)"/>')],
+    [/<path data-from="src\/tools\/check\.ts"[^>]*data-change="added"[^>]*\/>/, (path) => path.replace("/>", ' opacity="0"/>')],
+    [/<path data-from="src\/tools\/init\.ts"[^>]*\/>/, (path) => path.replace("/>", ' style="stroke-opacity:0"/>')],
+  ];
+  let modified = html;
+  for (const [pattern, makeInvisible] of examples) {
+    const next = modified.replace(pattern, makeInvisible);
+    assert.notEqual(next, modified);
+    modified = next;
+  }
+  writeFileSync(file, modified);
+  const result = run(file, ...refs);
+  assert.equal(result.status, 1, result.stderr);
+  for (const from of ["src/main.ts", "src/sandbox.ts", "src/kernel/graph.ts", "src/tools/check.ts", "src/tools/init.ts"]) {
+    assert.ok(result.stderr.includes(`${from} → src/kernel/evaluability.ts（added の辺が図にない）`), result.stderr);
+  }
+});

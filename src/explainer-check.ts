@@ -90,6 +90,21 @@ function mapViolations(diff: DependencyDiff | null): string[] {
   const expected = new Map(diff.edges.map((edge) => [key(edge.from, edge.to), edge.change]));
   const drawn = new Set<string>();
   const errors: string[] = [];
+  // A nonzero SVG path can still paint nothing. Use the browser's color parser
+  // so CSS colors with zero alpha are treated alike regardless of notation.
+  const pixel = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  function hasPaintedStroke(line: SVGGeometryElement): boolean {
+    const style = getComputedStyle(line);
+    if (!pixel || !CSS.supports("color", style.stroke) ||
+        !(parseFloat(style.strokeWidth) > 0 && parseFloat(style.strokeOpacity) > 0)) return false;
+    for (let element: Element | null = line; element; element = element.parentElement) {
+      if (parseFloat(getComputedStyle(element).opacity) === 0) return false;
+    }
+    pixel.clearRect(0, 0, 1, 1);
+    pixel.fillStyle = style.stroke;
+    pixel.fillRect(0, 0, 1, 1);
+    return pixel.getImageData(0, 0, 1, 1).data[3] > 0;
+  }
   for (const line of marked) {
     const from = line.getAttribute("data-from");
     const to = line.getAttribute("data-to");
@@ -97,8 +112,8 @@ function mapViolations(diff: DependencyDiff | null): string[] {
     const name = (from ?? "?") + " → " + (to ?? "?");
     if (!(line instanceof SVGGeometryElement) || line.ownerSVGElement !== map ||
         !line.matches("line, path, polyline") || !line.getClientRects().length ||
-        getComputedStyle(line).visibility !== "visible" || line.getTotalLength() === 0) {
-      errors.push(name + "（変更の地図の見える線に指定してください）");
+        getComputedStyle(line).visibility !== "visible" || line.getTotalLength() === 0 || !hasPaintedStroke(line)) {
+      errors.push(name + "（変更の地図で色と太さのある見える線に指定してください）");
       continue;
     }
     if (!from || !to || !change) {
