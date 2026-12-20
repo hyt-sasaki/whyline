@@ -3,7 +3,7 @@ package ledger
 nodes: "SPEC-ynxh": {
 	kind:  "Spec"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-wfs3", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-n2qg", "REQ-wfs3", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc"]
 }
 
 nodes: "REQ-t6kc": {
@@ -76,6 +76,14 @@ nodes: "REQ-e3mf": {
 	statement: "whyline query impact <ID> は、指定した ID から影響を受ける REQ と、その受け入れテストを列挙する。影響を受ける REQ は起点の種類ごとに次のとおり。GOAL：その GOAL を goal に持つ REQ と、after でその GOAL の後に来る GOAL の REQ。SPEC：その SPEC の reqs に並ぶ REQ。REQ：その REQ 自身。DEC：deferred_by でその DEC を指す GOAL の REQ と、depends_on でその DEC を参照するものから辿った REQ"
 	verify:    "test"
 	category:  "function"
+}
+
+nodes: "REQ-n2qg": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "whyline query impact <ID> は、影響を受ける REQ を 1 行に 1 件の JSON {\"req\": REQ の ID, \"tests\": [受け入れテストのパス]} で、REQ の ID の順に出し、終了コード 0 で終わる。影響を受ける REQ がなければ何も出さずに 0 で終わる。受け入れテストのパスは acceptance/ の下で名前が REQ の ID と . で始まるものを、名前の順に並べる。指定した ID が定義ファイルにないときは評価できない（終了コード 2）"
+	verify:    "test"
+	category:  "interface"
 }
 
 nodes: "REQ-wfs3": {
