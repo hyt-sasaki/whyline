@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import type { TestContext } from "node:test";
 import { KIT, makeRepo } from "./run.ts";
 
 const files = {
@@ -60,17 +61,21 @@ test("different commits with the same graph print only the no-change line", (t) 
   assert.equal(result.stdout, "依存の変化なし\n");
 });
 
-test("zero analyzed modules fail without reporting a no-change graph", (t) => {
-  const dir = makeRepo(files);
-  const kit = mkdtempSync(join(tmpdir(), "whyline-zero-cruise-"));
-  t.after(() => {
-    rmSync(dir, { recursive: true, force: true });
-    rmSync(kit, { recursive: true, force: true });
-  });
+function copyKit(t: TestContext): string {
+  const kit = mkdtempSync(join(tmpdir(), "whyline-cruise-kit-"));
+  t.after(() => rmSync(kit, { recursive: true, force: true }));
   mkdirSync(join(kit, "src"));
   mkdirSync(join(kit, "config"));
-  copyFileSync(join(KIT, "src/deps-diff.ts"), join(kit, "src/deps-diff.ts"));
-  writeFileSync(join(kit, "package.json"), files["package.json"]);
+  for (const file of ["src/deps-diff.ts", "config/dependency-cruiser.cjs", "package.json"]) {
+    copyFileSync(join(KIT, file), join(kit, file));
+  }
+  return kit;
+}
+
+test("zero analyzed modules fail without reporting a no-change graph", (t) => {
+  const dir = makeRepo(files);
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const kit = copyKit(t);
   writeFileSync(join(kit, "config/dependency-cruiser.cjs"), 'module.exports = { options: { includeOnly: "^no-such-folder/" } };');
   symlinkSync(join(KIT, "node_modules"), join(kit, "node_modules"), "dir");
 
@@ -78,4 +83,44 @@ test("zero analyzed modules fail without reporting a no-change graph", (t) => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /解析したモジュールが 0 件/);
   assert.equal(result.stdout, "");
+});
+
+test("diagrams name changed externals without expanding from them or drawing unrelated external edges", (t) => {
+  const initial = {
+    ...files,
+    "src/source.ts": 'import fs from "node:fs";\nexport { fs };',
+    "src/unrelated.ts": 'export { readFile } from "node:fs";',
+    "src/neighbor.ts": 'export { fs } from "./source.ts";\nexport { dirname } from "node:path";',
+  };
+  const dir = makeRepo(initial);
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, "src/source.ts"), 'export { Store } from "oxigraph";');
+  git(dir, "add", ".");
+  git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "external switch");
+
+  const result = diff(dir, "HEAD~1", "HEAD");
+  assert.equal(result.status, 0, result.stderr);
+  const [list, diagrams] = result.stdout.split("\n変更前\n");
+  assert.match(list, /src\/source\.ts → .*node_modules\/oxigraph\//);
+  assert.match(list, /src\/source\.ts → fs/);
+  assert.match(diagrams, /\["node:fs"\]/);
+  assert.match(diagrams, /\["oxigraph"\]/);
+  assert.match(diagrams, /src\/neighbor\.ts/);
+  assert.doesNotMatch(diagrams, /node_modules|unrelated\.ts|node:path/);
+
+  const kit = copyKit(t);
+  const modules = join(kit, "node_modules");
+  mkdirSync(modules);
+  for (const entry of readdirSync(join(KIT, "node_modules"))) {
+    const source = join(KIT, "node_modules", entry);
+    const target = join(modules, entry);
+    if (entry === "oxigraph") cpSync(source, target, { recursive: true });
+    else symlinkSync(source, target, "dir");
+  }
+  const relocated = diff(dir, "HEAD~1", "HEAD", kit);
+  assert.equal(relocated.status, 0, relocated.stderr);
+  const [relocatedList, relocatedDiagrams] = relocated.stdout.split("\n変更前\n");
+  assert.notEqual(relocatedList, list, "the package really resolved to a different checkout location");
+  assert.equal(relocatedDiagrams, diagrams);
+
 });

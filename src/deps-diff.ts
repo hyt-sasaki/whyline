@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
-import { createRequire, registerHooks } from "node:module";
+import { createRequire, isBuiltin, registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -9,7 +9,8 @@ const kit = join(import.meta.dirname, "..");
 const config = join(kit, "config/dependency-cruiser.cjs");
 type Edge = readonly [from: string, to: string];
 type Module = { source: string; dependencies: { resolved: string }[] };
-const key = ([a, b]: Edge) => JSON.stringify([a, b]);
+const key = (edge: Edge) => JSON.stringify(edge);
+const byKey = ([a]: readonly [string, unknown], [b]: readonly [string, unknown]) => a < b ? -1 : a > b ? 1 : 0;
 
 function inspect(ref: string): Edge[] {
   const commit = execFileSync("git", ["rev-parse", "--verify", "--end-of-options", ref + "^{commit}"], { encoding: "utf8" }).trim();
@@ -25,19 +26,39 @@ function inspect(ref: string): Edge[] {
     const modules = result.modules.filter(({ source }) => source.startsWith("src/"));
     if (modules.length === 0) throw new Error(ref + ": 解析したモジュールが 0 件です");
     const edges = modules.flatMap(({ source, dependencies }) => dependencies.map(({ resolved }): Edge => [source, resolved]));
-    return [...new Map(edges.map((edge) => [key(edge), edge])).entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([, edge]) => edge);
+    return [...new Map(edges.map((edge) => [key(edge), edge])).entries()].sort(byKey).map(([, edge]) => edge);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
+function diagramLabel(path: string): string {
+  if (isBuiltin(path)) return path.startsWith("node:") ? path : "node:" + path;
+  const marker = "node_modules/";
+  const index = path.lastIndexOf("/" + marker);
+  const packagePath = path.startsWith(marker) ? path.slice(marker.length)
+    : index >= 0 ? path.slice(index + marker.length + 1) : undefined;
+  if (!packagePath) return path;
+  return packagePath.split("/").slice(0, packagePath.startsWith("@") ? 2 : 1).join("/");
+}
+
 function diagram(edges: Edge[], changed: Set<string>, touched: Set<string>, color: string): string {
-  const relevant = edges.filter(([a, b]) => touched.has(a) || touched.has(b));
-  const nodes = [...new Set([...touched, ...relevant.flat()])].sort();
+  const local = (path: string) => path.startsWith("src/");
+  const relevant = new Map<string, { edge: Edge; changed: boolean }>();
+  for (const edge of edges) {
+    const [a, b] = edge;
+    const changedHere = changed.has(key(edge));
+    if (!changedHere && !(local(a) && local(b) && (touched.has(a) || touched.has(b)))) continue;
+    const labeled: Edge = [diagramLabel(a), diagramLabel(b)];
+    const labelKey = key(labeled);
+    relevant.set(labelKey, { edge: labeled, changed: changedHere || (relevant.get(labelKey)?.changed ?? false) });
+  }
+  const shown = [...relevant].sort(byKey).map(([, value]) => value);
+  const nodes = [...new Set([...touched].filter(local).concat(shown.flatMap(({ edge }) => [...edge])))].sort();
   const ids = new Map(nodes.map((node, index) => [node, "n" + index]));
   const labels = nodes.map((node) => "  " + ids.get(node) + '["' + node.replace(/[&"<>\x00-\x1f]/g, (c) => "&#" + c.charCodeAt(0) + ";") + '"]');
-  const links = relevant.map(([a, b]) => "  " + ids.get(a) + " --> " + ids.get(b));
-  const styles = relevant.flatMap((edge, index) => changed.has(key(edge)) ?
+  const links = shown.map(({ edge: [a, b] }) => "  " + ids.get(a) + " --> " + ids.get(b));
+  const styles = shown.flatMap(({ changed }, index) => changed ?
     ["  linkStyle " + index + " stroke:" + color + ",stroke-width:3px"] : []);
   return ["\x60\x60\x60mermaid", "flowchart LR", ...labels, ...links, ...styles, "\x60\x60\x60"].join("\n");
 }
@@ -45,6 +66,7 @@ function diagram(edges: Edge[], changed: Set<string>, touched: Set<string>, colo
 if (process.argv[2] === "--cruise") {
   // Cruiser 18.9.1 expects TypeScript 7's AST API from 7.1 or later. Keep the
   // compiler used by the kit unchanged; only this subprocess uses the fallback parser.
+  // Remove the alias and this hook once the pinned TS >=7.1 cruises src/ with type imports enabled.
   const resolve = createRequire(import.meta.url).resolve;
   const fallback = resolve("typescript-for-deps");
   const manifest = resolve("typescript-for-deps/package.json");
