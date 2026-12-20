@@ -2,8 +2,8 @@ name: PR の本文と差分の検査
 
 on:
   pull_request_target:
-    branches: [main]
-    types: [opened, reopened, synchronize, edited, milestoned, demilestoned]
+    # branches で絞ると、main から別の宛先への変更を受け取れない。
+    types: [opened, closed, reopened, synchronize, edited, milestoned, demilestoned]
   issues:
     types: [milestoned, demilestoned]
 
@@ -17,7 +17,10 @@ concurrency:
 jobs:
   publish-roadmap:
     name: PR のマイルストーンを確認して head に結果を書く
-    if: github.repository == 'hyt-sasaki/whyline'
+    if: >-
+      github.repository == 'hyt-sasaki/whyline' &&
+      (github.event_name == 'issues' || github.event.pull_request.base.ref == 'main' ||
+        github.event.changes.base.ref.from == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

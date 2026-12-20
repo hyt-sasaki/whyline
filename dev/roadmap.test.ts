@@ -10,24 +10,28 @@ import { updateRoadmap } from "./roadmap-issue.ts";
 import { checkIssue, checkPull, references } from "./roadmap-pr.ts";
 
 const sha = "a".repeat(40);
-function pull(number: number, body: string, milestone: number | null = null) {
+function pull(number: number, body: string, milestone: number | null = null, head = number.toString(16).padStart(40, "0")) {
   return { number, body, state: "open", milestone: milestone ? { number: milestone } : null,
-    base: { ref: "main", repo: { full_name: repo } }, head: { sha, repo: { full_name: "other/fork" } } };
+    base: { ref: "main", repo: { full_name: repo } }, head: { sha: head, repo: { full_name: "other/fork" } } };
 }
 
 function fixture(...pulls: ReturnType<typeof pull>[]) {
   const issues = new Map<number, number | null>([[124, 7], [122, 7], [113, 1]]);
   const changes: unknown[] = [];
   const statuses: string[] = [];
+  const reports: { sha: string; state: string; description: string }[] = [];
+  const knownHeads = new Set(pulls.map(pr => pr.head.sha));
   const api: Api = (method, path, body) => {
     if (method === "POST") {
-      assert.equal(path, `statuses/${sha}`);
-      const status = body as { context: string; state: string };
+      const head = path.slice("statuses/".length);
+      assert.ok(path.startsWith("statuses/") && (knownHeads.has(head) || pulls.some(p => p.head.sha === head)));
+      const status = body as { context: string; state: string; description: string };
       assert.equal(status.context, "roadmap");
       statuses.push(status.state);
+      reports.push({ sha: head, state: status.state, description: status.description });
       return {};
     }
-    if (path === "pulls?state=open&base=main&per_page=100&page=1") return pulls;
+    if (path === "pulls?state=open&base=main&per_page=100&page=1") return structuredClone(pulls);
     const number = Number(path.split("/")[1]);
     const pr = pulls.find(p => p.number === number);
     if (method === "PATCH") {
@@ -42,7 +46,7 @@ function fixture(...pulls: ReturnType<typeof pull>[]) {
     const target = issues.get(number);
     return { number, milestone: target ? { number: target } : null };
   };
-  return { api, issues, changes, statuses };
+  return { api, issues, changes, statuses, reports, pulls };
 }
 
 test("only closing keywords in prose link an issue, including mixed case and repeated references", () => {
@@ -92,15 +96,134 @@ test("missing, unreadable or conflicting Issue milestones fail with a fix, even 
 });
 
 test("an Issue edit rechecks all related PRs, including those after a failed check and on later pages", () => {
-  const { api, changes, statuses } = fixture(pull(201, "Fixes #113\nCloses #124"), pull(202, "Fixes #124"));
+  const first = pull(201, "Fixes #113\nCloses #124");
+  const last = pull(202, "Fixes #124");
+  const { api, changes, statuses } = fixture(first, last);
   const pages: Api = (method, path, body) => {
-    if (path.startsWith("pulls?")) return path.endsWith("page=1")
-      ? [pull(201, "Closes #124"), ...Array(99).fill(pull(203, "Closes #113"))] : [pull(202, "Fixes #124")];
+    if (path.startsWith("pulls?")) return structuredClone(path.endsWith("page=1")
+      ? [first, ...Array.from({ length: 99 }, (_, i) => pull(300 + i, "Closes #113"))] : [last]);
     return api(method, path, body);
   };
   assert.throws(() => checkIssue(pages, 124), /#201/);
   assert.deepEqual(changes, [{ milestone: 7 }]);
   assert.deepEqual(statuses, ["pending", "failure", "pending", "success"]);
+});
+
+test("a passing PR cannot overwrite the failure of another PR on the same head, in either order", () => {
+  for (const reverse of [false, true]) {
+    const linked = pull(159, "Closes #124", 7, sha);
+    const direct = pull(200, "", 1, sha);
+    const { api, issues, changes, statuses, reports } = fixture(...(reverse ? [direct, linked] : [linked, direct]));
+    issues.set(124, null);
+    for (const number of [159, 200]) {
+      assert.throws(() => checkPull(api, number, "workflow"), /PR #159.*Issue #124.*付けて/);
+      assert.match(reports.at(-1)!.description, /PR #159.*Issue #124.*付けて/);
+    }
+    assert.deepEqual(statuses, ["pending", "failure", "pending", "failure"]);
+    assert.deepEqual(changes, []);
+    issues.set(124, 7);
+    checkIssue(api, 124);
+    assert.deepEqual(statuses.slice(-2), ["pending", "success"]);
+    assert.equal(direct.milestone?.number, 1);
+  }
+});
+
+test("one shared status covers independent copies and unrelated siblings on Issue events", () => {
+  const a = pull(201, "Fixes #124", 1, sha);
+  const b = pull(202, "Resolves #113", 7, sha);
+  const c = pull(203, "Closes #124", 7, sha);
+  const { api, issues, statuses, reports } = fixture(a, b, c);
+  checkIssue(api, 124);
+  assert.deepEqual([a, b, c].map(pr => pr.milestone?.number), [7, 1, 7]);
+  assert.deepEqual(statuses, ["pending", "success"]);
+  assert.match(reports.at(-1)!.description, /3 件すべて/);
+  issues.set(113, null);
+  assert.throws(() => checkIssue(api, 124), /PR #202.*Issue #113/);
+  assert.deepEqual(statuses, ["pending", "success", "pending", "failure"]);
+});
+
+test("closed, reopened and retargeted PRs recheck only the remaining main group", () => {
+  const valid = pull(201, "Closes #124", 7, sha);
+  const other = pull(202, "", null, sha);
+  const { api, statuses } = fixture(valid, other);
+  const check = () => checkPull(api, 202, "workflow", [sha]);
+  assert.throws(check, /PR #202.*Closes/);
+  other.state = "closed";
+  check();
+  other.state = "open";
+  assert.throws(check, /PR #202.*Closes/);
+  other.base.ref = "release";
+  check();
+  other.base.ref = "main";
+  assert.throws(check, /PR #202.*Closes/);
+  assert.deepEqual(statuses, ["pending", "failure", "pending", "success", "pending", "failure",
+    "pending", "success", "pending", "failure"]);
+  valid.state = other.state = "closed";
+  check();
+  assert.equal(statuses.length, 10);
+});
+
+test("synchronize rechecks both heads even when the PR on the new head fails", () => {
+  const valid = pull(201, "Closes #124", 7, sha);
+  const moving = pull(202, "", null, sha);
+  const { api, reports } = fixture(valid, moving);
+  const next = "d".repeat(40);
+  moving.head.sha = next;
+  assert.throws(() => checkPull(api, 202, "workflow", [next, sha]), /PR #202/);
+  assert.deepEqual(reports.map(r => [r.sha, r.state]),
+    [[next, "pending"], [next, "failure"], [sha, "pending"], [sha, "success"]]);
+});
+
+test("a new, removed, replaced or edited sibling during a copy prevents success", () => {
+  for (const change of ["added", "removed", "replaced", "edited", "issue"]) {
+    const a = pull(201, "Closes #124", 7, sha);
+    const b = pull(202, "Fixes #113", null, sha);
+    const { api, issues, statuses, pulls } = fixture(a, b);
+    const race: Api = (method, path, body) => {
+      const result = api(method, path, body);
+      if (method === "PATCH") {
+        if (change === "added") pulls.push(pull(203, "", null, sha));
+        if (change === "removed") a.state = "closed";
+        if (change === "replaced") pulls[0] = pull(203, a.body, 7, sha);
+        if (change === "edited") a.body = "Fixes #113";
+        if (change === "issue") issues.set(124, null);
+      }
+      return result;
+    };
+    assert.throws(() => checkPull(race, 201, "workflow"), /検査中|PR #201.*#124/);
+    assert.deepEqual(statuses, ["pending", "failure"]);
+  }
+});
+
+test("a second-page sibling cannot be skipped or treated as a different head", () => {
+  const a = pull(201, "Closes #124", 7, sha);
+  const b = pull(202, "", null, sha);
+  const { api, statuses } = fixture(a, b);
+  const pages: Api = (method, path, body) => {
+    if (path.startsWith("pulls?")) return path.endsWith("page=1")
+      ? [a, ...Array.from({ length: 99 }, (_, i) => pull(300 + i, ""))] : [b];
+    return api(method, path, body);
+  };
+  assert.throws(() => checkPull(pages, 201, "workflow"), /PR #202.*Closes/);
+  assert.deepEqual(statuses, ["pending", "failure"]);
+});
+
+test("recheck the membership after the last Issue read and reject overlapping pages", () => {
+  for (const change of ["new sibling", "duplicate page", "source changed"]) {
+    const first = pull(201, "Closes #124", 7, sha);
+    const { api, pulls, issues, statuses } = fixture(first);
+    let reads = 0;
+    const race: Api = (method, path, body) => {
+      if (path === "issues/124" && ++reads === 2) {
+        if (change === "new sibling") pulls.push(pull(202, "", null, sha));
+        if (change === "duplicate page") pulls.push(first);
+        if (change === "source changed") issues.set(124, 1);
+      }
+      return api(method, path, body);
+    };
+    assert.throws(() => checkPull(race, 201, "workflow"), /検査中/);
+    assert.deepEqual(statuses, ["pending", "failure"]);
+  }
 });
 
 test("a concurrent PR change and a silently ignored PATCH cannot produce success", () => {
@@ -149,28 +272,34 @@ test("only a clean, matching initial PR head can publish locally, using the norm
 set -eu
 case "$5:$6" in
   GET:*/pulls/200) printf '%s' "$PULL" ;;
+  GET:*/pulls?state=open*) printf '%s' "$OPEN" ;;
   GET:*/issues/124) printf '%s' '{"number":124,"milestone":{"number":7}}' ;;
   POST:*/statuses/${head}) cat >> "$LOG"; echo >> "$LOG"; echo '{}' ;;
   *) exit 1 ;;
 esac
 `, { mode: 0o700 });
-  const run = (publish: boolean, local = head, target = base, owner = repo) => {
+  const run = (publish: boolean, local = head, target = base, owner = repo, shared = false) => {
     const pr = { ...pull(200, "Closes #124", 7), head: { sha: local, repo: { full_name: owner } },
       base: { ref: "main", sha: target, repo: { full_name: repo } } };
+    const open = shared ? [pr, pull(201, "Closes #124", null, head)] : [pr];
     return spawnSync(process.execPath, [join(import.meta.dirname, "roadmap-pr.ts"), "--pr", "200", ...(publish ? ["--publish"] : [])],
-      { cwd: root, encoding: "utf8", env: { PATH: dir + ":" + process.env.PATH, PULL: JSON.stringify(pr), LOG: log, HOME: dir } });
+      { cwd: root, encoding: "utf8", env: { PATH: dir + ":" + process.env.PATH, PULL: JSON.stringify(pr), OPEN: JSON.stringify(open), LOG: log, HOME: dir } });
   };
   assert.equal(run(false).status, 0);
   assert.equal(run(true, sha).status, 1);
   assert.equal(run(true, head, head).status, 1);
   assert.equal(run(true, head, base, "other/fork").status, 1);
+  assert.equal(run(false, head, base, repo, true).status, 1);
   assert.equal(existsSync(log), false);
+  const duplicate = run(true, head, base, repo, true);
+  assert.equal(duplicate.status, 1);
+  assert.match(duplicate.stderr, /同じ head.*閉じる.*別のコミット/);
   const ok = run(true);
   assert.equal(ok.status, 0, ok.stderr);
   writeFileSync(join(root, ".github/workflows/pr.yml"), "changed");
   assert.equal(run(true).status, 1);
   const states = readFileSync(log, "utf8").trim().split("\n").map(line => JSON.parse(line).state);
-  assert.deepEqual(states, ["pending", "success"]);
+  assert.deepEqual(states, ["pending", "failure", "pending", "success"]);
 });
 
 const day = 86_400_000;
@@ -269,11 +398,13 @@ test("only the trusted PR workflow publishes the required status, and board upda
   const workflow = (file: string) => readYaml(join(import.meta.dirname, "../.github/workflows", file), file);
   const pr = workflow("pr.yml");
   assert.deepEqual(pr.on, {
-    pull_request_target: { branches: ["main"], types: ["opened", "reopened", "synchronize", "edited", "milestoned", "demilestoned"] },
+    pull_request_target: { types: ["opened", "closed", "reopened", "synchronize", "edited", "milestoned", "demilestoned"] },
     issues: { types: ["milestoned", "demilestoned"] },
   });
   assert.deepEqual(requiredSources().get("roadmap"), { kind: "commit_status_from", source: "pr.yml/publish-roadmap" });
-  const job = (pr.jobs as Record<string, { permissions: unknown; steps: { with?: unknown; run?: string }[] }>)["publish-roadmap"];
+  const job = (pr.jobs as Record<string, { if: string; permissions: unknown; steps: { with?: unknown; run?: string }[] }>)["publish-roadmap"];
+  assert.match(job.if, /github\.event\.pull_request\.base\.ref == 'main'/);
+  assert.match(job.if, /github\.event\.changes\.base\.ref\.from == 'main'/);
   assert.deepEqual(job.permissions, { contents: "read", issues: "read", "pull-requests": "write", statuses: "write" });
   assert.deepEqual(job.steps[0].with, { ref: "${{ github.sha }}", "persist-credentials": false });
   assert.deepEqual(job.steps.filter(s => s.run).map(s => s.run), ["node dev/roadmap-pr.ts"]);

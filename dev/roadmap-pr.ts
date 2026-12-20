@@ -75,78 +75,142 @@ function confirmBootstrap(pr: Pull): void {
   }
 }
 
-export function checkPull(api: Api, number: number, mode: Mode): void {
-  const get = () => {
-    const item = api("GET", `pulls/${checkedNumber(number)}`) as Pull;
-    if (item.number !== number || !/^[0-9a-f]{40}$/.test(item.head.sha)) {
-      throw new Error("PR の番号と head を確認できません。GitHub の応答を確認してください。");
-    }
-    return item;
-  };
-  const pr = get();
-  const active = (item: Pull) => item.state === "open" && item.base.ref === "main" && item.base.repo.full_name === repo;
-  if (!active(pr)) {
-    if (mode === "workflow") return;
-    throw new Error("main 宛ての開いた PR を指定してください。");
+function active(pr: Pull): boolean {
+  return pr.state === "open" && pr.base.ref === "main" && pr.base.repo.full_name === repo;
+}
+
+function getPull(api: Api, number: number): Pull {
+  const pr = api("GET", `pulls/${checkedNumber(number)}`) as Pull;
+  if (pr.number !== number || !/^[0-9a-f]{40}$/.test(pr.head.sha)) {
+    throw new Error("PR の番号と head を確認できません。GitHub の応答を確認してください。");
   }
-  if (mode === "bootstrap") confirmBootstrap(pr);
+  return pr;
+}
+
+const changed = "検査中に PR が変わりました。最新の head と本文で検査し直してください。";
+const message = (error: unknown) => error instanceof Error ? error.message : "GitHub の応答を確認し、再実行してください。";
+
+function openPulls(api: Api): Pull[] {
+  const pulls = [...list<Pull>(api, "pulls?state=open&base=main")].filter(active);
+  // ページの境界がずれて別の PR が抜けた疑いがあれば、古い一覧では成功させない。
+  if (new Set(pulls.map(pr => pr.number)).size !== pulls.length) throw new Error(changed);
+  return pulls;
+}
+
+// GitHub のステータスは PR 番号ではなく SHA と context で共有される。
+// 同じ head の全 PR を個別に転記し、全件を読み直すまで成功を書かない。
+function checkHead(api: Api, seed: Pull, mode: Mode): void {
+  const sha = seed.head.sha;
+  if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("PR の head を確認してください。");
+  const members = () => openPulls(api).filter(pr => pr.head.sha === sha);
   const report = (state: "pending" | "failure" | "success", description: string) => {
     if (mode === "preview") return;
     const target_url = mode === "workflow"
       ? `https://github.com/${repo}/actions/runs/${process.env.GITHUB_RUN_ID}`
-      : `https://github.com/${repo}/pull/${number}`;
-    api("POST", `statuses/${pr.head.sha}`, { context: "roadmap", state, description, target_url });
-  };
-  const current = () => {
-    const latest = get();
-    if (!active(latest) || latest.head.sha !== pr.head.sha || latest.body !== pr.body) {
-      throw new Error("検査中に PR が変わりました。最新の head と本文で検査し直してください。");
-    }
-    return latest;
+      : `https://github.com/${repo}/pull/${seed.number}`;
+    api("POST", `statuses/${sha}`, { context: "roadmap", state, description, target_url });
   };
   report("pending", "PR と Issue のマイルストーンを確認しています。");
   try {
-    const target = milestone(pr, api);
-    if (mode === "preview") {
-      console.log(`PR #${number} の設定先はマイルストーン #${target} です（書き込みなし）。`);
-      return;
+    const pulls = members();
+    if (!pulls.some(pr => pr.number === seed.number && pr.body === seed.body)) throw new Error(changed);
+    // 管理者が指定していない PR を手元から変更しない。
+    if (mode !== "workflow" && pulls.length > 1) {
+      throw new Error("同じ head の PR が複数あります。ほかの PR を閉じるか、別のコミットに分けてから再実行してください。");
     }
-    if (pr.milestone?.number !== target) {
-      current();
-      api("PATCH", `issues/${number}`, { milestone: target });
+
+    const targets = new Map<number, number>();
+    const failures: string[] = [];
+    for (const pr of pulls) {
+      const number = checkedNumber(pr.number);
+      try {
+        const target = milestone(pr, api);
+        if (mode === "preview") {
+          console.log(`PR #${number} の設定先はマイルストーン #${target} です（書き込みなし）。`);
+          return;
+        }
+        if (pr.milestone?.number !== target) {
+          const latest = getPull(api, number);
+          if (!active(latest) || latest.head.sha !== sha || latest.body !== pr.body) throw new Error(changed);
+          api("PATCH", `issues/${number}`, { milestone: target });
+        }
+        targets.set(number, target);
+      } catch (error) {
+        failures.push(`PR #${number}: ${message(error)}`);
+      }
     }
-    // GitHub は権限が足りないとき、成功応答でも milestone を無視することがある。
-    const latest = current();
-    if (latest.milestone?.number !== target || milestone(latest, api) !== target) {
-      throw new Error("PR にマイルストーンが反映されませんでした。権限と Issue の最新の設定を確認し、再実行してください。");
+    if (failures.length) throw new Error(failures.join("\n"));
+
+    // ほかの PR への転記中に Issue が変わっていないか、各本文の転記元を読み直す。
+    for (const pr of pulls) {
+      try {
+        if (milestone(pr, api) !== targets.get(pr.number)) {
+          throw new Error("検査中に Issue のマイルストーンが変わりました。再実行してください。");
+        }
+      } catch (error) {
+        throw new Error(`PR #${pr.number}: ${message(error)}`);
+      }
     }
-    const description = `PR #${number} のマイルストーンは #${target} です。`;
+    // 成功の直前に同じ SHA の全件を再取得し、PR の増減・本文変更・転記漏れを検出する。
+    const latest = new Map(members().map(pr => [pr.number, pr]));
+    if (latest.size !== pulls.length) throw new Error(changed);
+    for (const pr of pulls) {
+      const current = latest.get(pr.number);
+      if (!current || current.body !== pr.body) throw new Error(changed);
+      if (current.milestone?.number !== targets.get(pr.number)) {
+        throw new Error(`PR #${pr.number} にマイルストーンが反映されませんでした。権限と Issue の最新の設定を確認し、再実行してください。`);
+      }
+    }
+    const description = pulls.length === 1
+      ? `PR #${seed.number} のマイルストーンは #${targets.get(seed.number)} です。`
+      : `同じ head の PR ${pulls.length} 件すべてでマイルストーンを確認しました。`;
     report("success", description);
     console.log(description);
   } catch (error) {
-    const reason = error instanceof Error ? error.message : "GitHub の応答を確認し、再実行してください。";
-    report("failure", reason.slice(0, 140));
+    report("failure", message(error).split("\n")[0].slice(0, 140));
     throw error;
   }
 }
 
-export function checkIssue(api: Api, issue: number): void {
-  const affected = [...list<Pull>(api, "pulls?state=open&base=main")].filter(pr => references(pr.body).includes(issue));
-  const failed: number[] = [];
-  for (const pr of affected) {
-    try { checkPull(api, pr.number, "workflow"); }
-    catch (error) {
-      console.error(`PR #${pr.number}:`, error instanceof Error ? error.message : error);
-      failed.push(pr.number);
-    }
+// ある head の失敗で別の head の再検査を中断しない。
+function checkHeads(api: Api, pulls: Pull[]): void {
+  const failed: string[] = [];
+  const heads = new Map(pulls.map(pr => [pr.head.sha, pr]));
+  for (const pr of heads.values()) {
+    try { checkHead(api, pr, "workflow"); }
+    catch (error) { failed.push(message(error)); }
   }
-  if (failed.length) throw new Error(`PR #${failed.join("、#")} の roadmap が失敗しました。上の直し方を確認してください。`);
+  if (failed.length) throw new Error(failed.join("\n"));
+}
+
+export function checkPull(api: Api, number: number, mode: Mode, eventHeads: string[] = []): void {
+  const pr = getPull(api, number);
+  if (mode !== "workflow") {
+    if (!active(pr)) throw new Error("main 宛ての開いた PR を指定してください。");
+    if (mode === "bootstrap") confirmBootstrap(pr);
+    return checkHead(api, pr, mode);
+  }
+
+  // close・宛先変更・push では、元の SHA を使い続ける PR も再検査する。
+  const affected = active(pr) ? [pr] : [];
+  const previous = new Set(eventHeads);
+  if (active(pr)) previous.delete(pr.head.sha);
+  else previous.add(pr.head.sha);
+  if (previous.size) affected.push(...openPulls(api).filter(item => previous.has(item.head.sha)));
+  checkHeads(api, affected);
+}
+
+export function checkIssue(api: Api, issue: number): void {
+  checkHeads(api, openPulls(api).filter(pr => references(pr.body).includes(issue)));
 }
 
 function run(args: string[]): void {
   if (process.env.GITHUB_ACTIONS === "true" && process.env.GITHUB_REPOSITORY === repo && !args.length) {
     const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH!, "utf8"));
-    if (process.env.GITHUB_EVENT_NAME === "pull_request_target") return checkPull(github, event.number, "workflow");
+    if (process.env.GITHUB_EVENT_NAME === "pull_request_target") {
+      const heads = [event.pull_request?.head?.sha, event.before].filter(sha => typeof sha === "string");
+      return checkPull(github, event.number, "workflow", heads);
+    }
     if (process.env.GITHUB_EVENT_NAME === "issues") return checkIssue(github, checkedNumber(event.issue.number));
   }
   const [flag, n, option, ...extra] = args;
