@@ -9,7 +9,7 @@
 ## 相互レビューの例外
 
 `cross-review.yml` の `publish-status` が成功しても、レビューがそろったとは限りません。
-`check:workflows` は job の表示名ではなく、同じ head に書くコミットステータス `cross-review` を照合します。
+`check:workflows` は job の表示名ではなく、同じ head に書くコミットステータス名を `publish-status` の `env.REVIEW_STATUS` から読んで照合するので、改名するときはその設定を直してください。
 
 ## 新しい job を足す手順
 
