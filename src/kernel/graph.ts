@@ -39,6 +39,12 @@ export function loadGraph(files: string[]): { store: Store } | { diagnostic: str
   return { store };
 }
 
+export function pendingRules(store: Store): Set<string> {
+  const namespace = "urn:harness:";
+  return new Set(store.match(null, namedNode(namespace + "pending"), null)
+    .map(({ object }) => object.value.slice(namespace.length)));
+}
+
 export function ruleReq(filename: string): string | undefined {
   return /^(REQ-[0-9a-hjkmnp-tv-z]{4})\./.exec(filename)?.[1];
 }
