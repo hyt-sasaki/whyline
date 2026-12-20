@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evaluability.ts の切り出し</title>
+<style>
+  body { font: 16px system-ui,sans-serif; margin: 12px }
+  svg { display:block; width:100%; max-width:640px; height:auto; font: 11px system-ui,sans-serif }
+  .added { stroke: #166534; stroke-width: 2; fill: none; marker-end: url(#added) }
+  .removed { stroke: #b91c1c; stroke-width: 2; stroke-dasharray: 4 3; fill: none; marker-end: url(#removed) }
+  .region { fill:#eef2f6; stroke:none }
+</style>
+<h1>失敗を扱う処理を1か所へ</h1>
+<p>緑の実線は新しい依存。紅の点線は取り除いた依存。</p>
+<svg data-deps-map viewBox="0 0 330 298" role="img" aria-labelledby="title">
+  <title id="title">呼び出し元から evaluability.ts に依存が集まり、child_process を読む場所が変わる</title>
+  <defs>
+    <marker id="added" viewBox="0 0 8 8" markerWidth="5" markerHeight="5" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#166534"/></marker>
+    <marker id="removed" viewBox="0 0 8 8" markerWidth="5" markerHeight="5" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#b91c1c"/></marker>
+  </defs>
+  <path class="region" d="M5 15H100V92H5Z M5 103H100V187H5Z M5 198H100V271H5Z M168 114H312V165H168Z M168 205H312V263H168Z"/>
+  <g fill="#334155" font-weight="bold">
+    <text x="15" y="35">src</text><text x="15" y="122">src/kernel</text><text x="15" y="216">src/tools</text>
+    <text x="178" y="132">src/kernel</text><text x="178" y="224">Node.js 組み込み</text>
+  </g>
+  <path data-from="src/main.ts" data-to="src/kernel/evaluability.ts" data-change="added" class="added" d="M84 51 C134 51 118 144 167 144"/>
+  <path data-from="src/sandbox.ts" data-to="src/kernel/evaluability.ts" data-change="added" class="added" d="M84 77 C124 77 125 146 167 146"/>
+  <path data-from="src/kernel/graph.ts" data-to="src/kernel/evaluability.ts" data-change="added" class="added" d="M84 152 H167"/>
+  <path data-from="src/tools/check.ts" data-to="src/kernel/evaluability.ts" data-change="added" class="added" d="M84 231 C128 231 117 155 167 155"/>
+  <path data-from="src/tools/init.ts" data-to="src/kernel/evaluability.ts" data-change="added" class="added" d="M84 253 C139 253 130 157 167 157"/>
+  <path data-from="src/kernel/evaluability.ts" data-to="node:child_process" data-change="added" class="added" d="M240 166 V204"/>
+  <path data-from="src/tools/check.ts" data-to="node:child_process" data-change="removed" class="removed" d="M84 236 C126 236 120 245 167 245"/>
+  <g fill="#0f172a">
+    <text x="15" y="55">main.ts</text><text x="15" y="80">sandbox.ts</text><text x="15" y="156">graph.ts</text>
+    <text x="15" y="237">check.ts</text><text x="15" y="257">init.ts</text>
+    <text x="178" y="151">evaluability.ts</text><text x="178" y="246">child_process</text>
+  </g>
+</svg>
+</html>
