@@ -19,8 +19,6 @@ concurrency:
 
 jobs:
   publish-status:
-    env:
-      REVIEW_STATUS: cross-review
     # fork 由来の PR/review イベントはトークンが読み取り専用。既定ブランチの
     # issue_comment なら、fork のコードを実行せず管理側から判定を書き込める。
     if: >-
@@ -75,10 +73,6 @@ jobs:
             const missing = [];
             if (needsBot && !hasBot) missing.push('実装の担当のレビューなし。PR に @codex review とコメントしてください。');
             if (needsInspector && !hasInspector) missing.push('検査の担当のレビューなし。「検査の担当のレビュー」で始まるレビューを依頼してください。');
-            const reviewStatus = process.env.REVIEW_STATUS;
-            if (typeof reviewStatus !== 'string' || !reviewStatus.trim()) {
-              throw new Error('必須にする相互レビューの名前がありません。');
-            }
             const { data: latest } = await pulls.get(args);
             if (latest.state !== 'open' || latest.head.sha !== pr.head.sha) return;
             const description = missing.join(' ') || '必要な相互レビューがそろっています。';
@@ -86,7 +80,7 @@ jobs:
             await repos.createCommitStatus({
               ...repo,
               sha: latest.head.sha,
-              context: reviewStatus,
+              context: 'cross-review',
               state: missing.length ? 'failure' : 'success',
               description,
               target_url: `${context.serverUrl}/${repo.owner}/${repo.repo}/actions/runs/${context.runId}`,

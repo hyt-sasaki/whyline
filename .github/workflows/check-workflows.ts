@@ -3,8 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const guide = ".github/workflows/AGENTS.md";
-const publisher = { file: "cross-review.yml", job: "publish-status" };
-const check = { file: "check.yml", job: "check" };
+const registry = ".github/required-checks.yml";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -20,12 +19,24 @@ function array(value: unknown, label: string): unknown[] {
   return value;
 }
 
-function statusName(job: Record<string, unknown>, location: string): string {
-  const name = record(job.env ?? {}, location + " の env").REVIEW_STATUS;
-  if (typeof name !== "string" || !name.trim() || name.includes('${{')) {
-    throw new Error(location + " の env.REVIEW_STATUS に固定の名前がありません");
-  }
-  return name;
+function readYaml(path: string, label: string): Record<string, unknown> {
+  const json = execFileSync("cue", ["export", "--out", "json", path], {
+    encoding: "utf8", timeout: 15_000, stdio: ["ignore", "pipe", "pipe"],
+  });
+  return record(JSON.parse(json), label);
+}
+
+function requiredSources(): Map<string, { kind: string; source: string }> {
+  const entries = readYaml(join(import.meta.dirname, "..", "required-checks.yml"), registry);
+  return new Map(Object.entries(entries).map(([name, value]) => {
+    const [entry, ...rest] = Object.entries(record(value, `${registry}: ${name}`));
+    const [kind, source] = entry ?? [];
+    if (!name.trim() || rest.length || (kind !== "job" && kind !== "commit_status_from")
+        || typeof source !== "string" || !/^[\w.-]+\.ya?ml\/[\w-]+$/.test(source)) {
+      throw new Error(`${registry}: ${name} に job または commit_status_from を1つ、workflow/job の形で指定してください`);
+    }
+    return [name, { kind, source }];
+  }));
 }
 
 async function branchRules(args: string[]): Promise<unknown> {
@@ -63,32 +74,20 @@ function requiredContexts(value: unknown): Set<string> {
 
 function prWorkflow(value: unknown): boolean {
   const events = typeof value === "string" ? [value] : Array.isArray(value) ? value : Object.keys(record(value ?? {}, "on"));
-  return events.includes("pull_request") || events.includes("pull_request_review");
+  return ["pull_request", "pull_request_target", "pull_request_review"].some((event) => events.includes(event));
 }
 
-function violations(file: string, required: Set<string>): string[] {
-  const json = execFileSync("cue", ["export", "--out", "json", join(import.meta.dirname, file)], {
-    encoding: "utf8", timeout: 15_000, stdio: ["ignore", "pipe", "pipe"],
-  });
-  const workflow = record(JSON.parse(json), file);
+function inspectWorkflow(file: string, prJobs: Map<string, string>): string[] {
+  const workflow = readYaml(join(import.meta.dirname, file), file);
   const checksPr = prWorkflow(workflow.on);
   const problems: string[] = [];
   const jobs = record(workflow.jobs, file + " の jobs");
-  for (const entry of [check, publisher]) {
-    if (file === entry.file && (!checksPr || !Object.hasOwn(jobs, entry.job))) {
-      problems.push('必須チェックを出す job が見つかりません: ' + entry.file + '/' + entry.job);
-    }
-  }
   for (const [id, value] of Object.entries(jobs)) {
     const job = record(value, `${file} の job ${id}`);
     const name = job.name ?? id;
     if (typeof name !== "string") throw new Error(`${file} の job ${id} の name が文字列ではありません`);
     const location = `${file}: job \`${name}\``;
-    // publish-status の check run は、状態を書いたかだけを示す。
-    const context = file === publisher.file && id === publisher.job ? statusName(job, location) : name;
-    if (checksPr && !required.has(context)) {
-      problems.push(`${location} の \`${context}\` は必須の検査に入っていません。差分で判定できてマージを止める検査なら、管理者に ruleset への追加を頼んでください。それ以外はPR の CI に置かないでください（${guide}）。`);
-    }
+    if (checksPr) prJobs.set(`${file}/${id}`, name);
     const reason = `に continue-on-error があります。必須の検査なら削除し、警告だけならPR の CI に置かないでください（${guide}）。`;
     if (Object.hasOwn(job, "continue-on-error")) problems.push(`${location} ${reason}`);
     array(job.steps ?? [], `${location} の steps`).forEach((step, index) => {
@@ -100,13 +99,35 @@ function violations(file: string, required: Set<string>): string[] {
   return problems;
 }
 
+function compare(required: Set<string>, sources: ReturnType<typeof requiredSources>, prJobs: Map<string, string>): string[] {
+  const problems: string[] = [];
+  const listedJobs = new Set<string>();
+  for (const [name, { kind, source }] of sources) {
+    if (!required.has(name)) problems.push(`${name}: ${registry} にありますが main の ruleset で必須ではありません。`);
+    listedJobs.add(source);
+    const displayName = prJobs.get(source);
+    if (displayName === undefined) {
+      problems.push(`${name}: ${source} が見つからないか、PR で動く job ではありません。`);
+    } else if (kind === "job" && name !== displayName) {
+      problems.push(`${name}: ${source} の表示名は ${displayName} です。一覧の名前と揃えてください。`);
+    }
+  }
+  for (const name of required) {
+    if (!sources.has(name)) problems.push(`${name}: main の ruleset で必須ですが ${registry} にありません。`);
+  }
+  for (const source of prJobs.keys()) {
+    if (!listedJobs.has(source)) problems.push(`${source}: ${registry} に出どころとして載せるか、PR の CI に置かないでください（${guide}）。`);
+  }
+  return problems;
+}
+
 try {
+  const sources = requiredSources();
   const required = requiredContexts(await branchRules(process.argv.slice(2)));
   const files = readdirSync(import.meta.dirname).filter((name) => /\.ya?ml$/.test(name)).sort();
-  if (!files.includes(check.file) || !files.includes(publisher.file)) {
-    throw new Error("必須チェックを出す workflow が見つかりません");
-  }
-  const problems = files.flatMap((file) => violations(file, required));
+  const prJobs = new Map<string, string>();
+  const problems = files.flatMap((file) => inspectWorkflow(file, prJobs));
+  problems.push(...compare(required, sources, prJobs));
   for (const line of problems) console.error(line);
   if (problems.length === 0) console.log(`workflow の照合: ${files.length} 件、違反 0 件`);
   process.exitCode = problems.length === 0 ? 0 : 1;
