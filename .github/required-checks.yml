@@ -1,3 +1,2 @@
 check: { job: check.yml/check }
 cross-review: { commit_status_from: cross-review.yml/publish-status }
-roadmap: { commit_status_from: pr.yml/publish-roadmap }
