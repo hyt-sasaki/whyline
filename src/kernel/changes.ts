@@ -65,12 +65,13 @@ function checkDependencies(ref: string): Set<string> {
 }
 
 export function changedDefinition(files: string[], base: string): string {
-  const paths = nulList(git("diff", "--name-only", "--no-renames", "-z", base, "HEAD", "--"));
+  const fork = git("merge-base", base, "HEAD").trim();
+  const paths = nulList(git("diff", "--name-only", "--no-renames", "-z", fork, "HEAD", "--"));
   if (!paths.length) return "";
   const prefixes = Object.entries(JSON.parse(execFileSync("cue", ["export", ...files, "-e", "paths", "--out", "json"], {
     encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
   })) as Record<string, PathClass>).sort(([a], [b]) => b.length - a.length);
-  const check = new Set([...checkDependencies(base), ...checkDependencies("HEAD")]);
+  const check = new Set([...checkDependencies(fork), ...checkDependencies("HEAD")]);
   const changed: [string, Side][] = [];
   for (const path of paths) {
     if (check.has(path)) {
