@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { GOAL, REQ, SPEC, check, ledger, makeRepo, violations, type Run } from "./run.ts";
+import { GOAL, REQ, SPEC, assertClean, check, ledger, makeRepo, violations, type Run } from "./run.ts";
 
 const PATHS = ledger(
   `paths: "rules/": "check"`,
@@ -68,8 +68,6 @@ test("a diff that touches both the check side and the implementation side is a v
 
   // One side only, or free and unclassified paths next to one side, passes the check (exit 0).
   for (const paths of [["src/a.ts"], ["rules/x.rq", "acceptance/REQ-0001.flow.test.ts"], ["src/a.ts", "docs/note.md"], ["rules/x.rq", "README.md"]]) {
-    const run = changed(paths);
-    assert.equal(run.status, 0, `${paths.join(", ")}: ${run.stderr}\n${run.lines.join("\n")}`);
-    assert.deepEqual(mixed(run), [], `${paths.join(", ")}: ${run.lines.join("\n")}`);
+    assertClean(changed(paths), paths.join(", "));
   }
 });

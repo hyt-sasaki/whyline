@@ -1,7 +1,7 @@
 // REQ-gcs4: an undefined field, a wrong type, or an ID out of format in the ledger is a violation.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, REQ, SPEC, check, ledger, makeRepo, violations } from "./run.ts";
+import { GOAL, REQ, SPEC, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
 
 const cases: Record<string, string[]> = {
   "an undefined field": [
@@ -29,7 +29,7 @@ for (const [name, lines] of Object.entries(cases)) {
 
 test("the same ledger without the mistake passes", () => {
   const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, SPEC) }));
-  assert.equal(run.status, 0, run.stderr);
+  assertClean(run);
 });
 
 test("a category outside the list is reported as a ledger shape violation", () => {
@@ -43,6 +43,6 @@ test("each of the four allowed categories passes", () => {
   for (const category of ["function", "interface", "quality", "constraint"]) {
     const categorized = REQ.replace(/}$/, `, category: "${category}"}`);
     const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, categorized, SPEC) }));
-    assert.equal(run.status, 0, `${category}: ${run.stderr}\n${run.lines.join("\n")}`);
+    assertClean(run, category);
   }
 });

@@ -5,7 +5,7 @@
 // "missing file" cases alone already fail today because no VIEW node is ever extracted.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, REQ, SPEC, check, ledger, makeRepo, violations, type Run } from "./run.ts";
+import { GOAL, REQ, SPEC, assertClean, check, ledger, makeRepo, violations, type Run } from "./run.ts";
 
 const VIEWS = ".apm/skills/design-viewpoints/viewpoints";
 const DEC = `nodes: "DEC-0001": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", depends_on: ["VIEW-0001"]}`;
@@ -16,7 +16,7 @@ const dangling = (run: Run) =>
 test("a reference to a viewpoint is satisfied by its file, and only by its file", () => {
   // The content is not read.
   const present = repo({ [`${VIEWS}/VIEW-0001.coupling.md`]: "not parsed\n" });
-  assert.equal(present.status, 0, `${present.stderr}\n${present.lines.join("\n")}`);
+  assertClean(present);
 
   // Another ID, another folder, or a file not named for a VIEW does not satisfy it.
   for (const path of [`${VIEWS}/VIEW-0002.other.md`, ".apm/skills/other/VIEW-0001.coupling.md", `${VIEWS}/README.md`]) {
