@@ -87,3 +87,11 @@ run = "node .github/workflows/ruleset-apply.ts"
 [tasks."ideas:triage"]
 description = "Prepare idea triage, or preview the Issues selected for publication"
 run = "node dev/idea-seeds.ts"
+
+[tasks."autolinks:apply"]
+description = "Preview ID autolinks; administrators apply locally on main with --yes"
+run = "node dev/autolinks-apply.ts"
+
+[tasks."body:check"]
+description = "Warn about undefined IDs in the body of an issue or pull request by number"
+run = "node dev/body-check.ts"
