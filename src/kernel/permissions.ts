@@ -2,6 +2,7 @@ const permissions = {
   init: ([project, kit]: string[]) => [
     "--permission", `--allow-fs-read=${kit}`, `--allow-fs-read=${project}`, `--allow-fs-write=${project}`,
   ],
+  query: (roots: string[]) => permissions.check(roots),
   // Acceptance tests already run as project code in the existing Node test task.
   test: () => [],
   // Only the kit-owned scan process loads the native Oxc bindings.
