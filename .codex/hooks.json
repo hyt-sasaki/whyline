@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(root=$(git rev-parse --show-toplevel) && MISE_AUTO_INSTALL=false MISE_OFFLINE=true mise -C \"$root\" exec -- node hooks/session-start.mjs) 2>/dev/null || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
