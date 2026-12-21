@@ -1,0 +1,14 @@
+diff --git a/acceptance/cli/REQ-0008.minutes.test.ts b/acceptance/cli/REQ-0008.minutes.test.ts
+--- a/acceptance/cli/REQ-0008.minutes.test.ts
++++ b/acceptance/cli/REQ-0008.minutes.test.ts
+@@ -8,3 +8,3 @@
+   assert.equal(result.status, 0);
+-  assert.equal(result.stdout, "120\n");
++  assert.equal(result.stdout, "120 min\n");
+ });
+diff --git a/src/index.js b/src/index.js
+--- a/src/index.js
++++ b/src/index.js
+@@ -1 +1 @@
+-console.log(Number(process.argv[2]) * 60);
++console.log(Number(process.argv[2]) * 60, "min");

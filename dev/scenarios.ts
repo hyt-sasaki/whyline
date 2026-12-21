@@ -1,52 +1,91 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync, symlinkSync } from "node:fs";
+import { basename, join } from "node:path";
 import { sandbox } from "./sandbox.ts";
 
 const root = join(import.meta.dirname, "../scenarios");
+const base = "refs/remotes/origin/main";
+type Expected = { exit: number; rules?: string[]; pending?: string[] };
+type Step = { patch: string; expected: Expected & { test?: Expected; after?: string } };
+
+// Even when invoked from a Git hook, sandbox() and its children must use only the temporary repository.
+for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).trim().split("\n")) {
+  delete process.env[name];
+}
+
+function verify(dir: string, label: string, command: "check" | "test", expected: Expected) {
+  assert.ok([0, 1, 2].includes(expected.exit), `${label}: exit が不正です`);
+  const result = spawnSync(join(dir, "node_modules", ".bin", "whyline"), [command], { cwd: dir, encoding: "utf8" });
+  if (result.error) throw result.error;
+  assert.equal(result.status, expected.exit, `${label}: ${result.stdout}\n${result.stderr}`);
+  const actual = { rules: new Set<string>(), pending: new Set<string>() };
+  if (expected.rules !== undefined || expected.pending !== undefined) {
+    for (const line of result.stdout.trim().split("\n").filter(Boolean)) {
+      const row = JSON.parse(line);
+      if (row.verdict === "violation") actual.rules.add(row.rule);
+      if (row.verdict === "pending") actual.pending.add(row.id);
+    }
+  }
+  for (const key of ["rules", "pending"] as const) {
+    const ids = expected[key];
+    if (ids === undefined) continue;
+    assert.ok(Array.isArray(ids) && ids.every((id) => typeof id === "string"), `${label}: ${key} が不正です`);
+    assert.deepEqual(actual[key], new Set(ids), `${label}: ${key}`);
+  }
+  const details = [...actual.rules, ...Array.from(actual.pending, (id) => `pending ${id}`)];
+  console.log(`${label}: exit ${result.status}${details.length ? ` (${details.join(", ")})` : ""}`);
+}
 
 for (const scenario of readdirSync(root, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
   if (!scenario.isDirectory()) continue;
   const folder = join(root, scenario.name);
   const files = readdirSync(folder).sort();
-  const steps = files.filter((file) => /^\d{2}-.+\.patch$/.test(file));
-  const bad = files.filter((file) => /^bad-.+\.patch$/.test(file));
+  const read = (patch: string, name: string): Step => ({
+    patch, expected: JSON.parse(readFileSync(join(folder, `${name}.expect.json`), "utf8")),
+  });
+  const steps = files.filter((file) => /^\d{2}-.+\.patch$/.test(file))
+    .map((patch) => read(patch, patch.slice(0, 2)));
+  const bad = files.filter((file) => /^bad-.+\.patch$/.test(file))
+    .map((patch) => read(patch, basename(patch, ".patch")));
   assert.ok(bad.length, `${scenario.name}: bad-*.patch がありません`);
+  for (const { patch, expected } of bad) {
+    assert.ok(expected.after === undefined || steps.some((step) => step.patch.slice(0, 2) === expected.after),
+      `${scenario.name}/${patch}: after が不正です`);
+  }
   sandbox((dir) => {
-    const apply = (patch: string, ...flags: string[]) =>
-      execFileSync("git", ["apply", ...flags, "--", join(folder, patch)], { cwd: dir });
-    function check(patch: string, expectFile: string) {
+    // The packed kit omits the dev dependencies needed to type-check pending tests.
+    if ([...steps, ...bad].some(({ expected }) => expected.test !== undefined)) {
+      for (const name of ["typescript", "@types"]) {
+        symlinkSync(join(import.meta.dirname, "../node_modules", name), join(dir, "node_modules", name), "dir");
+      }
+    }
+    const git = (...args: string[]) => execFileSync("git", ["-c", "core.hooksPath=/dev/null", ...args], { cwd: dir });
+    function run({ patch, expected }: Step) {
+      git("apply", "--index", "--", join(folder, patch));
+      git("-c", "user.name=Whyline Sandbox", "-c", "user.email=sandbox@example.invalid",
+        "-c", "commit.gpgsign=false", "commit", "-qm", patch);
       const label = `${scenario.name}/${patch}`;
-      const expected = JSON.parse(readFileSync(join(folder, expectFile), "utf8"));
-      assert.ok([0, 1, 2].includes(expected.exit), `${label}: exit が不正です`);
-      assert.ok(expected.rules === undefined || (
-        Array.isArray(expected.rules) && expected.rules.every((rule: unknown) => typeof rule === "string")
-      ), `${label}: rules が不正です`);
-      const result = spawnSync(join(dir, "node_modules", ".bin", "whyline"), ["check"], { cwd: dir, encoding: "utf8" });
-      if (result.error) throw result.error;
-      assert.equal(result.status, expected.exit, `${label}: ${result.stdout}\n${result.stderr}`);
-      if (expected.rules !== undefined) {
-        const rules = new Set<string>();
-        for (const line of result.stdout.trim().split("\n").filter(Boolean)) {
-          const row = JSON.parse(line);
-          if (row.verdict === "violation") rules.add(row.rule);
+      verify(dir, expected.test === undefined ? label : `${label} (whyline check)`, "check", expected);
+      if (expected.test !== undefined) verify(dir, `${label} (whyline test)`, "test", expected.test);
+    }
+    function tryBad(after?: string) {
+      for (const step of bad) {
+        if (step.expected.after !== after) continue;
+        try {
+          run(step);
+        } finally {
+          // Only a successful numbered step advances the base.
+          git("reset", "--hard", base);
         }
-        assert.deepEqual(rules, new Set(expected.rules), label);
-      }
-      console.log(`${label}: exit ${result.status}${expected.rules ? ` (${[...new Set(expected.rules)].join(", ")})` : ""}`);
-    }
-    for (const patch of steps) {
-      apply(patch);
-      check(patch, `${patch.slice(0, 2)}.expect.json`);
-    }
-    for (const patch of bad) {
-      apply(patch);
-      try {
-        check(patch, patch.replace(/\.patch$/, ".expect.json"));
-      } finally {
-        apply(patch, "--reverse");
       }
     }
+    git("update-ref", base, "HEAD");
+    for (const step of steps) {
+      run(step);
+      git("update-ref", base, "HEAD");
+      tryBad(step.patch.slice(0, 2));
+    }
+    tryBad();
   });
 }
