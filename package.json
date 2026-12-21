@@ -24,6 +24,8 @@
     "prepack": "node node_modules/typescript/bin/tsc -p src/tsconfig.build.json"
   },
   "dependencies": {
+    "oxc-parser": "0.163.0",
+    "oxc-resolver": "11.25.0",
     "oxigraph": "0.5.13"
   }
 }

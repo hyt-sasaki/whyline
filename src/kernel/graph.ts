@@ -27,12 +27,14 @@ function vetLedger(files: string[]): string | undefined {
   return vetDiagnostic(result);
 }
 
-export function loadGraph(files: string[]): { store: Store } | { diagnostic: string } {
+export function loadGraph(files: string[], additionalDefinition?: () => string): { store: Store } | { diagnostic: string } {
   const diagnostic = vetLedger(files);
   if (diagnostic !== undefined) return { diagnostic };
-  const jsonld = execFileSync("cue", ["export", ...files, "-e", "jsonld", "--out", "json"], {
+  const extra = additionalDefinition?.();
+  const jsonld = execFileSync("cue", ["export", ...files, ...(extra ? ["-"] : []), "-e", "jsonld", "--out", "json"], {
+    input: extra,
     encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: [extra ? "pipe" : "ignore", "pipe", "pipe"],
   });
   const store = new Store();
   store.load(jsonld, { format: "application/ld+json" });
