@@ -76,3 +76,7 @@ run = "node dev/artifacts-put.ts"
 [tasks."ruleset:apply"]
 description = "Preview main's required checks; administrators apply locally with --yes"
 run = "node .github/workflows/ruleset-apply.ts"
+
+[tasks."ideas:triage"]
+description = "Prepare idea triage, or preview the Issues selected for publication"
+run = "node dev/idea-seeds.ts"

@@ -1,0 +1,7 @@
+{
+  "repository": "hyt-sasaki/whyline",
+  "read": ["node", "dev/markdown-seeds.ts", "/path/to/seed-notes"],
+  "privateHosts": ["notes.example.org", "chat.example.org"],
+  "expiresDays": 14,
+  "devMilestone": "開発者体験"
+}
