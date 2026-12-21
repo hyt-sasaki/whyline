@@ -317,7 +317,7 @@ nodes: "REQ-v7k2": {
 nodes: "REQ-gw3j": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "whyline query roadmap が、完了条件を満たした active の GOAL、先行がすべて done の planned の GOAL、見直し条件（revisit_if）を持つ決定を一覧する。完了条件を満たしたとは、GOAL の exit に並ぶ REQ のどれにも実装待ちの印がなく、そのうち verify が manual の REQ がすべて同じ GOAL の confirmed にあることをいう。exit のない GOAL は完了条件を満たさない。1 行に 1 件の JSON {\"kind\": \"exit\" | \"ready\" | \"revisit\", \"id\": ID} を、exit、ready、revisit の順、同じ kind の中は ID の順に出し、終了コード 0 で終わる"
+	statement: "whyline query roadmap が、完了条件を満たした active の GOAL、先行する GOAL の status がすべて done の planned の GOAL、見直し条件（revisit_if）を持つ決定を一覧する。完了条件を満たしたとは、GOAL の done_when に並ぶ REQ のどれにも実装待ちの印がなく、そのうち verify が manual の REQ がすべて同じ GOAL の confirmed にあることをいう。done_when のない GOAL は完了条件を満たさない。1 行に 1 件の JSON {\"kind\": \"done\" | \"ready\" | \"revisit\", \"id\": ID} を、done、ready、revisit の順、同じ kind の中は ID の順に出し、終了コード 0 で終わる"
 	verify:    "test"
 	category:  "function"
 }

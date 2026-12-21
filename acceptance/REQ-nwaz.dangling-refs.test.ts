@@ -50,13 +50,13 @@ const inLedger: Record<string, { missing: string; lines: string[]; pending?: str
       `nodes: "GOAL-0002": {kind: "Goal", title: "g", status: "planned", metric: "m", budget: "b", after: ["GOAL-zzzz"], entry: "e"}`,
     ],
   },
-  "Goal exit": {
+  "Goal done_when": {
     missing: "REQ-zzzz",
-    lines: [GOAL.replace("}", `, exit: ["REQ-0001", "REQ-zzzz"]}`), REQ, SPEC],
+    lines: [GOAL.replace("}", `, done_when: ["REQ-0001", "REQ-zzzz"]}`), REQ, SPEC],
   },
-  "Goal exit confirmed": {
+  "Goal confirmed": {
     missing: "REQ-zzzz",
-    lines: [GOAL.replace("}", `, exit: ["REQ-0001"], confirmed: ["REQ-zzzz"]}`), REQ, SPEC],
+    lines: [GOAL.replace("}", `, done_when: ["REQ-0001"], confirmed: ["REQ-zzzz"]}`), REQ, SPEC],
   },
   "Goal deferred_by": {
     missing: "DEC-zzzz",

@@ -25,14 +25,14 @@ const roadmap = `
   SELECT ?kind ?id WHERE {
     {
       ?goal a :Goal ; :id ?id ; :status "active" .
-      FILTER EXISTS { ?goal :exit ?req }
+      FILTER EXISTS { ?goal :done_when ?req }
       FILTER NOT EXISTS {
-        ?goal :exit ?req .
+        ?goal :done_when ?req .
         FILTER (NOT EXISTS { ?req a :Req } ||
                 EXISTS { ?marker :pending ?req } ||
                 (EXISTS { ?req :verify "manual" } && NOT EXISTS { ?goal :confirmed ?req }))
       }
-      BIND("exit" AS ?kind)
+      BIND("done" AS ?kind)
     } UNION {
       ?goal a :Goal ; :id ?id ; :status "planned" .
       FILTER NOT EXISTS {
