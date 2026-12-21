@@ -3,7 +3,7 @@ package ledger
 nodes: "SPEC-ynxh": {
 	kind:  "Spec"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-wfs3", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-n2qg", "REQ-wfs3", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc"]
 }
 
 nodes: "REQ-t6kc": {
@@ -78,6 +78,14 @@ nodes: "REQ-e3mf": {
 	category:  "function"
 }
 
+nodes: "REQ-n2qg": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "whyline query impact <ID> は、影響を受ける REQ を 1 行に 1 件の JSON {\"req\": REQ の ID, \"tests\": [受け入れテストのパス]} で、REQ の ID の順に出し、終了コード 0 で終わる。影響を受ける REQ がなければ何も出さずに 0 で終わる。受け入れテストのパスは acceptance/ の下で名前が REQ の ID と . で始まるものを、名前の順に並べる。指定した ID が定義ファイルにないときは評価できない（終了コード 2）"
+	verify:    "test"
+	category:  "interface"
+}
+
 nodes: "REQ-wfs3": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
@@ -105,7 +113,7 @@ nodes: "REQ-w6k2": {
 nodes: "SPEC-qv2f": {
 	kind:  "Spec"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-x7kd"]
+	reqs:  ["REQ-pjre", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-x7kd", "REQ-3aqd"]
 }
 
 nodes: "REQ-pjre": {
@@ -114,6 +122,14 @@ nodes: "REQ-pjre": {
 	statement: "whyline route は、差分のパスと行数だけから 3 つのレビューの区分のどれかを返す。申告で軽くはできない。行数が分からない差分は「要求とテストの差分だけ読む」にする。レビューの区分とその理由を PR に表示し、「読まずにマージ」の区分で検査がすべて合格した差分だけを自動でマージする。どの分類にも当たらないパスは「全部読む」にし、実装のパスは paths.cue に明示する。行数はバイト数でも測り、削除と移動は軽く数え、free のパスは数えない。レビューの区分はコミットごとの必須のステータスとして出し、自動マージはそのコミットにだけ効く"
 	verify:    "test"
 	category:  "function"
+}
+
+nodes: "REQ-3aqd": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "whyline route は、レビューの区分とともに変更の種類を返す。種類は「製品」「仕様」「開発」の 3 つで、差分のパスが paths.cue の product に当たれば製品、spec に当たれば仕様、どちらにも当たらなければ開発とする。2 種類以上に当たれば、当たった種類をすべて返す"
+	verify:    "test"
+	category:  "interface"
 }
 
 nodes: "REQ-2cmn": {
@@ -309,7 +325,7 @@ nodes: "REQ-v7k2": {
 nodes: "REQ-gw3j": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "whyline query roadmap が、出口に届いた active の GOAL、先行がすべて done の planned の GOAL、見直し条件を持つ決定を一覧する"
+	statement: "whyline query roadmap が、完了条件を満たした active の GOAL、先行がすべて done の planned の GOAL、見直し条件（revisit_if）を持つ決定を一覧する。完了条件を満たしたとは、GOAL の exit に並ぶ REQ のどれにも実装待ちの印がなく、そのうち verify が manual の REQ がすべて同じ GOAL の confirmed にあることをいう。exit のない GOAL は完了条件を満たさない。1 行に 1 件の JSON {\"kind\": \"exit\" | \"ready\" | \"revisit\", \"id\": ID} を、exit、ready、revisit の順、同じ kind の中は ID の順に出し、終了コード 0 で終わる"
 	verify:    "test"
 	category:  "function"
 }

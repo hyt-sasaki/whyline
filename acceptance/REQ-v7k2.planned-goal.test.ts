@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, check, ledger, makeRepo, violations } from "./run.ts";
+import { GOAL, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
 
 const planned = (fields: string) =>
   `nodes: "GOAL-0002": {kind: "Goal", title: "次の段階", status: "planned", metric: "m", budget: "b"${fields}}`;
@@ -20,5 +20,5 @@ for (const [name, fields] of [
 
 test("planned の GOAL に先行と入口があれば形の検査を通る", () => {
   const result = run(', after: ["GOAL-0001"], entry: "入口"');
-  assert.equal(result.status, 0, result.lines.join("\n"));
+  assertClean(result);
 });

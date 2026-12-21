@@ -16,7 +16,7 @@
 
 GOAL-m483 以降で作るものも、仕様と設計は書き終えています。状態遷移と拡張点の宣言・抽出は GOAL-m483、劣化の計測と定期レビューは GOAL-1vh3、用語集・教訓・前提は GOAL-ajzv、既存コードへの導入は GOAL-wcvg、PBT や TLA+ などは GOAL-hnsk です。
 
-最初の段階の出口は、GOAL-9bj3 の `metric` です。
+最初の段階の完了条件は、GOAL-9bj3 の `metric` です。
 
 ## 用語と ID
 
@@ -39,7 +39,7 @@ GOAL-m483 以降で作るものも、仕様と設計は書き終えています�
 
 ## 目的と要求
 
-最初の段階（GOAL-9bj3）の目的と指標は[目的の定義](../../ledger/goals.cue)、SPEC と REQ の対応と確かめ方は[要求の定義](../../ledger/specs.cue)を参照してください。人が確かめる項目は [出口の確認（#43）](https://github.com/hyt-sasaki/whyline/issues/43)に、検証の有無を判定する条件は[検証のない要求を見つける規則](../../rules/REQ-f8py.unverified.rq)にあります。
+最初の段階（GOAL-9bj3）の目的と指標は[目的の定義](../../ledger/goals.cue)、SPEC と REQ の対応と確かめ方は[要求の定義](../../ledger/specs.cue)を参照してください。人が確かめる項目は [完了条件の確認（#43）](https://github.com/hyt-sasaki/whyline/issues/43)に、検証の有無を判定する条件は[検証のない要求を見つける規則](../../rules/REQ-f8py.unverified.rq)にあります。
 
 ## 変更のレビューの区分
 

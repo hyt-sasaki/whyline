@@ -6,6 +6,7 @@
   "devDependencies": {
     "@types/node": "^24.19.4",
     "dependency-cruiser": "18.9.1",
+    "marked": "18.4.2",
     "playwright-core": "1.57.0",
     "typescript": "^7.0.2",
     "typescript-for-deps": "npm:typescript@5.9.3"
@@ -24,6 +25,8 @@
     "prepack": "node node_modules/typescript/bin/tsc -p src/tsconfig.build.json"
   },
   "dependencies": {
+    "oxc-parser": "0.163.0",
+    "oxc-resolver": "11.25.0",
     "oxigraph": "0.5.13"
   }
 }
