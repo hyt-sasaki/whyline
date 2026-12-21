@@ -7,23 +7,12 @@ import { readYaml, requiredSources } from "../.github/workflows/required-checks.
 import { repo, type Api } from "./roadmap-github.ts";
 import { updateRoadmap } from "./roadmap-issue.ts";
 
-const day = 86_400_000;
-const now = Date.parse("2026-12-20T12:00:00Z");
-function closed(number: number, milestone: number | null, age: number | null) {
-  return {
-    number, merged_at: age === null ? null : new Date(now - age).toISOString(),
-    updated_at: new Date(now).toISOString(), milestone: milestone ? { number: milestone } : null,
-  };
-}
-
 function board() {
   // #8〜#16 の Sub-issues。S2 は a、b、c の 3 件。
   const slices = [[5, 5], [1, 4], [0, 2], [0, 2], [0, 2], [0, 3], [0, 3], [1, 3], [0, 3]];
   const parents = slices.map(([completed, total], i) => ({
     number: 8 + i, state: i ? "open" : "closed", milestone: { number: 1 }, sub_issues_summary: { completed, total },
   }));
-  const pulls = [closed(301, 1, 0), closed(302, 6, 6 * day), closed(303, 7, 7 * day),
-    closed(304, 7, 14 * day), closed(305, 7, 15 * day), closed(306, null, 3 * day), closed(307, 7, null)];
   const issues: unknown[] = [...parents, { number: 124, state: "open", milestone: { number: 7 } },
     { ...parents[0], number: 201, pull_request: {} }, { number: 202, pull_request: {}, state: "open", milestone: { number: 7 } },
     { number: 203, title: "ロードマップ", user: { login: "stranger" }, body: "<!-- whyline:roadmap -->" }];
@@ -35,8 +24,7 @@ function board() {
       const page = Number(new URLSearchParams(path.split("?")[1]).get("page"));
       if (path.startsWith("issues?")) return issues.slice(100 * (page - 1), 100 * page);
       if (path.startsWith("milestones?")) return Array.from({ length: 7 }, (_, i) => ({ number: i + 1 }));
-      assert.match(path, /^pulls\?state=closed&sort=updated&direction=desc/);
-      return pulls.slice(100 * (page - 1), 100 * page);
+      assert.fail(`unexpected GET ${path}`);
     }
     if (path === "graphql") {
       const input = data as { query: string; variables: { id: string } };
@@ -57,19 +45,16 @@ function board() {
     if (method === "POST") issues.push(result);
     return result;
   };
-  return { api, issues, pulls, writes, body: () => body };
+  return { api, issues, writes, body: () => body };
 }
 
-test("the roadmap counts only Issues, all nine slices, and merges in the two distinct windows", () => {
+test("the roadmap shows only Issue progress for six milestones, all nine slices and development", () => {
   const { api, body, writes } = board();
-  updateRoadmap(api, now);
+  updateRoadmap(api);
   const text = body();
-  assert.match(text, /^## マイルストーンがない PR\n/);
-  assert.match(text, /^> \*\*開発者体験で 7 日以上/m);
-  assert.ok(text.indexOf("開発者体験で 7 日以上") < text.indexOf("直近 14 日にマージした PR"));
-  assert.match(text, /本機能 \| 2 件 \| 2 件/);
-  assert.match(text, /開発者体験 \| 2 件 \| 0 件/);
-  assert.match(text, /マイルストーンがない PR が 1 件/);
+  assert.deepEqual(text.match(/^#{2,3} .+$/gm), ["## 本機能", "### M1 のスライス", "## 開発者体験"]);
+  assert.doesNotMatch(text, /マージ|\/pull\/|24 時間|14 日間|7 日以上/);
+  assert.ok(text.endsWith("<!-- whyline:roadmap -->"));
   const goal = JSON.parse(execFileSync("cue", ["export", "ledger/goals.cue", "-e", 'nodes["GOAL-9bj3"]'], { encoding: "utf8" }));
   assert.ok(text.includes(`GOAL-9bj3） | ${goal.status} | 1 / 9 | ${goal.due ?? "未定"}`));
   assert.equal(text.match(/\[M\d\]/g)?.length, 6);
@@ -83,15 +68,15 @@ test("the roadmap counts only Issues, all nine slices, and merges in the two dis
 });
 
 test("a pin failure is recoverable and the next refresh rewrites only the same bot Issue", () => {
-  const { api, pulls, writes, body } = board();
+  const { api, issues, writes, body } = board();
   assert.throws(() => updateRoadmap((method, path, data) => {
     if (path === "graphql") throw new Error("pin unavailable");
     return api(method, path, data);
-  }, now), /pin unavailable/);
-  updateRoadmap(api, now);
-  pulls.push(closed(308, 7, 7 * day - 1));
-  updateRoadmap(api, now);
-  assert.doesNotMatch(body(), /7 日以上/);
+  }), /pin unavailable/);
+  updateRoadmap(api);
+  issues.push({ number: 205, state: "open", milestone: { number: 7 } });
+  updateRoadmap(api);
+  assert.match(body(), /開いている Issue.*は 2 件/);
   assert.deepEqual(writes, ["POST issues", "PATCH issues/204", "pin", "PATCH issues/204"]);
 });
 
@@ -102,79 +87,37 @@ test("an incomplete snapshot or ambiguous ownership never overwrites a roadmap",
     if (problem === "missing parent") issues.shift();
     if (problem === "missing marker") issues.push({ ...bot, body: "手書き" });
     if (problem === "duplicate") issues.push(bot, bot);
-    assert.throws(() => updateRoadmap(api, now), /親 Issue|特定できません/);
+    assert.throws(() => updateRoadmap(api), /親 Issue|特定できません/);
     assert.deepEqual(writes, []);
   }
 });
 
-function missing(body: string) {
-  return body.split("## マージした PR")[0].trim();
-}
-
-test("the first section links only open and recently merged PRs without milestones", () => {
-  const { api, issues, pulls, body, writes } = board();
-  const open = { number: 401, pull_request: {}, state: "open", milestone: null,
-    title: "@everyone [bad](https://example.invalid)", body: "Closes #124" };
-  issues.push(open, { ...open, number: 402, draft: true }, { ...open, number: 403, milestone: { number: 8 } },
-    { ...open, number: 404, state: "closed" }, { number: 405, state: "open", milestone: null });
-  pulls.push(closed(406, null, day / 2), closed(407, 8, day / 2), closed(408, null, null));
-  updateRoadmap(api, now);
-  assert.deepEqual(missing(body()).split("\n"), [
-    "## マイルストーンがない PR", "",
-    `- 開いている PR（2 件）　[#402](https://github.com/${repo}/pull/402)、[#401](https://github.com/${repo}/pull/401)`,
-    `- 直近 24 時間にマージした PR（1 件）　[#406](https://github.com/${repo}/pull/406)`, "",
-    "各 PR を開き、該当するマイルストーンを付けてください。",
-  ]);
-  assert.doesNotMatch(body(), /@everyone|example\.invalid|Closes/);
-  assert.equal(open.milestone, null);
-  assert.deepEqual(writes, ["POST issues", "pin"]);
-});
-
-test("the 24-hour window includes both endpoints and uses merged_at, not the last update", () => {
-  const { api, pulls, body } = board();
-  pulls.push(closed(410, null, -1), closed(411, null, 0), closed(412, null, day - 1),
-    closed(413, null, day), closed(414, null, day + 1), closed(415, null, null), closed(416, 1, day));
-  updateRoadmap(api, now);
-  assert.deepEqual(missing(body()).match(/#\d+/g), ["#413", "#412", "#411"]);
-  assert.match(body(), /本機能 \| 3 件 \| 3 件/);
-  assert.match(body(), /マイルストーンがない PR が 5 件/);
-});
-
-test("a later refresh removes resolved entries without changing any PR", () => {
-  const { api, issues, pulls, body, writes } = board();
-  const open = { number: 420, state: "open", pull_request: {}, milestone: null as { number: number } | null };
-  const merged = closed(421, null, day);
-  issues.push(open);
-  pulls.push(merged);
-  updateRoadmap(api, now);
-  assert.match(missing(body()), /#420.*\n.*#421/);
-  open.milestone = { number: 7 };
-  updateRoadmap(api, now + 1);
-  assert.equal(missing(body()), "## マイルストーンがない PR\n\n- 開いている PR（0 件）　なし\n- 直近 24 時間にマージした PR（0 件）　なし");
-  assert.equal(merged.milestone, null);
-  assert.deepEqual(writes, ["POST issues", "pin", "PATCH issues/204"]);
-});
-
-test("both lists include later pages and a PR merged during the read appears only once", () => {
-  const { api, issues, pulls, body } = board();
+test("later Issue pages and the child list fallback exclude pull requests", () => {
+  const { api, issues, body } = board();
+  issues[0] = { number: 8, state: "closed", milestone: { number: 1 } };
   while (issues.length < 100) issues.push({ number: 1000 + issues.length, state: "open", milestone: null });
-  while (pulls.length < 100) pulls.push(closed(2000 + pulls.length, null, null));
-  for (const number of [430, 431]) issues.push({ number, pull_request: {}, state: "open", milestone: null });
-  pulls.push(closed(431, null, 0));
-  updateRoadmap(api, now);
-  assert.deepEqual(missing(body()).match(/#\d+/g), ["#430", "#431"]);
+  issues.push({ number: 206, state: "open", milestone: { number: 7 } },
+    { number: 207, state: "open", milestone: { number: 7 }, pull_request: {} });
+  updateRoadmap((method, path, data) => {
+    if (method === "GET" && path === "issues/8/sub_issues?per_page=100&page=1") {
+      return [{ state: "closed" }, { state: "open" }, { state: "closed", pull_request: {} }];
+    }
+    return api(method, path, data);
+  });
+  assert.match(body(), /開いている Issue.*は 2 件/);
+  assert.ok(body().includes("| S0（#8） | 1 / 2 |"));
 });
 
 test("a bot PR with the same title and marker is never the target of an Issue update", () => {
   const { api, issues, writes } = board();
   issues.push({ number: 440, pull_request: {}, state: "open", milestone: null,
     title: "ロードマップ", body: "<!-- whyline:roadmap -->", user: { login: "github-actions[bot]" } });
-  updateRoadmap(api, now);
-  updateRoadmap(api, now);
+  updateRoadmap(api);
+  updateRoadmap(api);
   assert.deepEqual(writes, ["POST issues", "pin", "PATCH issues/204"]);
 });
 
-test("only main pushes and the daily schedule can run the roadmap, with PRs read-only", () => {
+test("only main pushes and the daily schedule can run the roadmap, without pull request permissions", () => {
   const dir = join(import.meta.dirname, "../.github/workflows");
   const workflows = readdirSync(dir).filter(file => /\.ya?ml$/.test(file)
     && /dev\/roadmap-|publish-roadmap/.test(readFileSync(join(dir, file), "utf8")));
@@ -185,10 +128,11 @@ test("only main pushes and the daily schedule can run the roadmap, with PRs read
   const workflow = readYaml(join(dir, "roadmap.yml"), "roadmap.yml");
   assert.deepEqual(workflow.on, { push: { branches: ["main"] }, schedule: [{ cron: "23 22 * * *" }] });
   assert.deepEqual(workflow.permissions, {});
-  const jobs = workflow.jobs as Record<string, { permissions: unknown; steps: { with?: unknown; run?: string }[] }>;
+  const jobs = workflow.jobs as Record<string, { if: string; permissions: unknown; steps: { with?: unknown; run?: string }[] }>;
   assert.deepEqual(Object.keys(jobs), ["update-issue"]);
   const job = jobs["update-issue"];
-  assert.deepEqual(job.permissions, { contents: "read", issues: "write", "pull-requests": "read" });
+  assert.equal(job.if, "github.repository == 'hyt-sasaki/whyline' && github.ref == 'refs/heads/main'");
+  assert.deepEqual(job.permissions, { contents: "read", issues: "write" });
   assert.deepEqual(job.steps[0].with, { ref: "refs/heads/main", "persist-credentials": false });
   assert.deepEqual(job.steps.filter(s => s.run).map(s => s.run), ["node dev/roadmap-issue.ts"]);
 });

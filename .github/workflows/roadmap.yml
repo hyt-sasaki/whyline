@@ -21,7 +21,6 @@ jobs:
     permissions:
       contents: read
       issues: write # 集計とロードマップの作成・更新・ピン留め
-      pull-requests: read # マージ時刻とマイルストーンを読む
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
