@@ -3,7 +3,7 @@
 // Filenames are read from the product repository's acceptance/ and rules/ (the working directory).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, REQ, SPEC, check, ledger, makeRepo, violations, type Run } from "./run.ts";
+import { GOAL, REQ, SPEC, assertClean, check, ledger, makeRepo, violations, type Run } from "./run.ts";
 
 /** The run has a REQ-nwaz violation that names the missing ID. */
 function reportsMissing(run: Run, missing: string) {
@@ -99,6 +99,5 @@ test("references to IDs that exist pass, and files not named for a REQ are ignor
     "acceptance/run.ts": "",
     "rules/REQ-0001.something.rq": "PREFIX : <urn:harness:>\nSELECT ?id ?message ?fix WHERE { FILTER(false) }\n",
   });
-  const run = check(repo);
-  assert.equal(run.status, 0, `${run.stderr}\n${run.lines.join("\n")}`);
+  assertClean(check(repo));
 });

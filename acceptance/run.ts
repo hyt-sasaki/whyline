@@ -1,4 +1,5 @@
 // Helpers for the acceptance tests: build a throwaway product repository and run `whyline check` in it.
+import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -82,6 +83,14 @@ export function pathWithCrashingVet(): string {
 }
 
 export type Run = { status: number | null; lines: string[]; stderr: string };
+
+/** A clean check exits 0 and prints only the summary. A pending finding still has its own line. */
+export function assertClean(run: Run, context = "whyline check"): void {
+  const output = [`${context} (exit ${run.status})`, run.stderr, ...run.lines].filter(Boolean).join("\n");
+  assert.equal(run.status, 0, output);
+  assert.equal(run.lines.length, 1, `expected only the summary:\n${output}`);
+  assert.equal(JSON.parse(run.lines[0]).violations, 0, output);
+}
 
 /** Run `whyline check` with the repository as the working directory. */
 export function check(cwd: string, env: { PATH?: string } = {}, kit = KIT): Run {
