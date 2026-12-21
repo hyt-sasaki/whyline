@@ -3,29 +3,42 @@
 // When check exits 2 is up to the REQs that state the conditions (REQ-zdez), and their tests check it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, REQ, SPEC, check, ledger, makeRepo, violations } from "./run.ts";
+import { GOAL, REQ, SPEC, check, ledger, makeRepo, violations, type Run } from "./run.ts";
+
+function assertSummary(run: Run, count: number) {
+  const summary = JSON.parse(run.lines[run.lines.length - 1]);
+  assert.deepEqual(Object.keys(summary).sort(), ["rules", "violations"]);
+  assert.ok(Number.isInteger(summary.rules));
+  assert.equal(summary.violations, count);
+}
 
 test("a clean ledger exits 0 with only the summary line", () => {
   const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, SPEC) }));
   assert.equal(run.status, 0, run.stderr);
   assert.equal(run.lines.length, 1, "summary line only");
-  const summary = JSON.parse(run.lines[0]);
-  assert.deepEqual(Object.keys(summary).sort(), ["rules", "violations"]);
-  assert.ok(Number.isInteger(summary.rules));
-  assert.equal(summary.violations, 0);
+  assertSummary(run, 0);
 });
 
-test("a rule violation exits 1 and is one JSON line with the five fields", () => {
+test("two violations of the same rule exit 1 with one JSON line each and a final summary", () => {
   const repo = makeRepo({
-    "ledger/ledger.cue": ledger(GOAL, REQ, SPEC, `nodes: "REQ-0002": {kind: "Req", goal: "GOAL-zzzz", statement: "s", verify: "rule"}`),
+    "ledger/ledger.cue": ledger(
+      GOAL, REQ, SPEC,
+      `nodes: "REQ-0002": {kind: "Req", goal: "GOAL-zzzz", statement: "s", verify: "manual"}`,
+      `nodes: "REQ-0003": {kind: "Req", goal: "GOAL-yyyy", statement: "s", verify: "manual"}`,
+    ),
   });
   const run = check(repo);
   assert.equal(run.status, 1, run.stderr);
   const vs = violations(run);
-  assert.equal(vs.length, 1);
-  for (const key of ["rule", "verdict", "id", "message", "fix"] as const) {
-    assert.equal(typeof vs[0][key], "string", key);
-    assert.notEqual(vs[0][key], "", key);
+  assert.equal(vs.length, 2);
+  assert.deepEqual(vs.map((v) => v.id).sort(), ["REQ-0002", "REQ-0003"]);
+  for (const v of vs) {
+    assert.equal(v.rule, "REQ-nwaz");
+    assert.equal(v.verdict, "violation");
+    for (const key of ["message", "fix"] as const) {
+      assert.equal(typeof v[key], "string", key);
+      assert.notEqual(v[key], "", key);
+    }
   }
-  assert.equal(vs[0].id, "REQ-0002");
+  assertSummary(run, vs.length);
 });
