@@ -22,7 +22,7 @@ TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファ�
 - Issue・PR・コメント・Artifacts・コミット・リポジトリのファイルには、作業する人やエージェントの名前と、どこで誰に頼まれたかを書かない。 <!-- RULE-e6n9 -->
   担当は「検査の担当」「実装の担当」「管理者」と書く。理由やきっかけはリポジトリの中で読める Issue・PR・コメント・定義ファイルで示す。
 - Issue・計画・仕様の文書と、コード・定義ファイル・検査が食い違うときは、コード・定義ファイル・検査に従い、食い違いを報告する。 <!-- RULE-c5z3 -->
-- PR を出す前に手元で `mise run artifacts:needed -- <PR 本文のファイル>` を実行し、必須の Artifacts を確かめる。検査の担当はレビューの最初に、PR の head で得た結果と、同じ head にひも付いた Artifacts を突き合わせる。 <!-- RULE-g6t8 -->
+- PR の必須 Artifacts は、手元の `artifacts:needed` とレビューでの照合で守る（手順は `issue-pr-artifacts` スキル）。 <!-- RULE-g6t8 -->
 
 ## 作業ごとに読むスキル
 
