@@ -226,3 +226,12 @@ nodes: "DEC-5k3m": {
 	why:           "従来の欄名はシナリオで終了コードを表す項目と同じで、通るべき REQ の一覧だと分かりにくい。done_when なら、どの REQ が通れば GOAL の status を done にできるかが分かる。出力の kind も done にそろえ、完了条件の判定は変えない"
 	depends_on:    ["REQ-gw3j"]
 }
+
+nodes: "DEC-r4w8": {
+	kind:          "Decision"
+	title:         "GOAL の status は完了条件から計算せず人が書き、done と完了条件の食い違いを検査で違反にする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "完了条件を満たしても、続けるか閉じるかは管理者が決める。計算で done にすると、その判断の記録が残らない。人が書く status を残し、完了条件を満たさない done だけを違反にすれば、判断の余地を残したまま誤った done を止められる"
+	depends_on:    ["REQ-7hcx", "REQ-gw3j"]
+}
