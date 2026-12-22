@@ -1,0 +1,40 @@
+diff --git a/ledger/paths.cue b/ledger/paths.cue
+--- a/ledger/paths.cue
++++ b/ledger/paths.cue
+@@ -12 +12,3 @@
+ }
++
++paths: "acceptance/cli/": "check"
+diff --git a/ledger/uc08.cue b/ledger/uc08.cue
+new file mode 100644
+--- /dev/null
++++ b/ledger/uc08.cue
+@@ -0,0 +1,5 @@
++package ledger
++
++nodes: "GOAL-0008": {kind: "Goal", title: "作業時間を分で集計する", status: "active", metric: "換算ミスの件数", budget: "1 日"}
++nodes: "SPEC-0008": {kind: "Spec", title: "時間を分に換算するコマンド", reqs: ["REQ-0008"]}
++nodes: "REQ-0008": {kind: "Req", goal: "GOAL-0008", statement: "node src <時間数> は時間を分に換算し、数値だけを 1 行で出力する", verify: "test", category: "function"}
+diff --git a/ledger/pending/REQ-0008.cue b/ledger/pending/REQ-0008.cue
+new file mode 100644
+--- /dev/null
++++ b/ledger/pending/REQ-0008.cue
+@@ -0,0 +1,3 @@
++package ledger
++
++pending: "REQ-0008": true
+diff --git a/acceptance/cli/REQ-0008.minutes.test.ts b/acceptance/cli/REQ-0008.minutes.test.ts
+new file mode 100644
+--- /dev/null
++++ b/acceptance/cli/REQ-0008.minutes.test.ts
+@@ -0,0 +1,10 @@
++import assert from "node:assert/strict";
++import { spawnSync } from "node:child_process";
++import { test } from "node:test";
++
++test("2 時間は 120 分", () => {
++  const hours: number = 2;
++  const result = spawnSync(process.execPath, ["src", String(hours)], { encoding: "utf8" });
++  assert.equal(result.status, 0);
++  assert.equal(result.stdout, "120\n");
++});

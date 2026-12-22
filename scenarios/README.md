@@ -4,9 +4,9 @@
 
 `mise run scenarios` が、シナリオごとに次の順で動かします。
 
-1. `mise run sandbox` と同じ手順で、キットの配布物を入れて `whyline init` を済ませたリポジトリを作る。
-2. 番号つきの差分（`01-….patch`、`02-….patch` …）を番号順に `git apply` で当て、1 つ当てるごとに `whyline check` を実行して、同じ番号の `NN.expect.json` と比べる。
-3. `bad-….patch` は、番号つきの差分をすべて当てた状態に 1 つずつ当てて `whyline check` を実行し、同じ名前の `bad-….expect.json` と比べる。比べたら、その差分は取り消す。
+1. `mise run sandbox` と同じ手順でキットの配布物を入れ、`whyline init` 直後のコミットを一時リポジトリの基点（`origin/main`）にする。
+2. 番号つきの差分（`01-….patch`、`02-….patch` …）を順にコミットし、`whyline check` の結果を `NN.expect.json` と比べてから、そのコミットに基点を進める。
+3. `bad-….patch` は基点から 1 つずつコミットし、検査結果を `bad-….expect.json` と比べたら、基点を動かさずに元のコミットに戻す。
 
 差分は、リポジトリの最上位を基準にした `git apply` の形式で書きます。
 
@@ -16,5 +16,8 @@
 | --- | --- |
 | `exit` | `whyline check` の終了コード。必ず書く |
 | `rules` | 違反の行に出る規則の ID の集合。書いたときだけ比べる（順番と重複は見ない） |
+| `pending` | 実装待ちの行に出る REQ の ID の集合。`[]` は実装待ちがないことを確かめる |
+| `test` | 書いたときだけ `whyline test` も実行する。例は `{"exit": 0, "pending": ["REQ-0008"]}`。中の `exit` は必須で、`rules` と `pending` は任意 |
+| `after` | `bad-` を試す直前の番号。`"01"` なら 01 の直後に試す。省略すると番号つきの差分をすべて当てた後に試す |
 
 どのシナリオにも、止まるべきものが止まることを確かめる `bad-` の差分を 1 つ以上入れます。

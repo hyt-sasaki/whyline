@@ -1,0 +1,8 @@
+diff --git a/ledger/pending/REQ-0008.cue b/ledger/pending/REQ-0008.cue
+deleted file mode 100644
+--- a/ledger/pending/REQ-0008.cue
++++ /dev/null
+@@ -1,3 +0,0 @@
+-package ledger
+-
+-pending: "REQ-0008": true
