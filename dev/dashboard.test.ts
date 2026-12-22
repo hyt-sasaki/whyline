@@ -54,6 +54,7 @@ test("公開した JSON で次の生成を比較し、初回、変化なし、�
   const first = await previous(earlier, async () => new Response("", { status: 404 }));
   generate(dir, fixture(true).api, earlier, first);
   assert.match(read("index.html"), /前回の状態がありません/);
+  assert.doesNotMatch(read("index.html"), /今回は比較していません/);
   assert.deepEqual(readdirSync(dir).sort(), ["index.html", "state.json"]);
   const before = await previous(now, async (url, init) => {
     assert.equal(url, `${pages}state.json?t=${now}`);
@@ -72,11 +73,35 @@ test("公開した JSON で次の生成を比較し、初回、変化なし、�
   assert.doesNotMatch(read("state.json"), /title|body|token|login|https|owner/i);
 });
 
-test("読めない前回データや不正な番号を初回扱いにしない", async () => {
-  await assert.rejects(() => previous(now, async () => new Response("", { status: 403 })), /HTTP 403/);
-  for (const change of [{ version: 2 }, { generatedAt: "2050-01-01" }, { ready: ["#8"] }, { merged: [-1] }, { closed: {} }]) {
-    await assert.rejects(() => previous(now, async () => Response.json({ ...then, ...change })), /state.json/);
+test("読めない前回データや不正な番号を初回扱いにせず、状態を作り直して次回から比較する", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "dashboard-recovery-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const read = (file: string) => readFileSync(join(dir, file), "utf8");
+  const invalid = [
+    { version: 2 }, { generatedAt: "2050-01-01T00:00:00.000Z" }, { generatedAt: "不明" },
+    { generatedAt: "2026-02-31T00:00:00.000Z" }, { ready: ["#8"] }, { merged: [-1] }, { closed: {} },
+  ];
+  for (const body of ["{", "null", "", ...invalid.map(change => JSON.stringify({ ...then, ...change }))]) {
+    const broken = await previous(earlier, async () => new Response(body));
+    generate(dir, fixture(true).api, earlier, broken);
+    const section = read("index.html").match(/<section id="changes">([^]*?)<\/section>/);
+    assert.ok(section);
+    assert.equal(text(section[1]), "前回からの変化 前回の状態を読めなかったので、今回は比較していません。");
+    assert.deepEqual(JSON.parse(read("state.json")), then);
+    const repaired = await previous(now, async () => new Response(read("state.json")));
+    generate(dir, fixture().api, now, repaired);
+    assert.equal(read("index.html"), page);
+    assert.deepEqual(JSON.parse(read("state.json")), snapshot(current));
   }
+});
+
+test("前回の状態の取得や応答の受信に失敗したときは生成を止める", async () => {
+  for (const status of [403, 500, 503]) {
+    await assert.rejects(() => previous(now, async () => new Response("", { status })), new RegExp(`HTTP ${status}`));
+  }
+  await assert.rejects(() => previous(now, async () => { throw new Error("通信失敗"); }), /通信失敗/);
+  const interrupted = new ReadableStream({ start(controller) { controller.error(new Error("受信中断")); } });
+  await assert.rejects(() => previous(now, async () => new Response(interrupted)), /受信中断/);
 });
 
 test("依存の合流・輪と出口、上位 5 件の子孫を重複なく数える", () => {

@@ -2,22 +2,17 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium } from "playwright-core";
+import { withCheckPage } from "./check-browser.ts";
 import { generate } from "./dashboard.ts";
 import { earlier, fixture, now } from "./dashboard-fixture.ts";
 import { previous } from "./dashboard-state.ts";
 
-// explainer:check と同じく、通信とページの JavaScript を止めた Chromium で実寸を測る。
-const dir = process.argv[2] ?? mkdtempSync(join(tmpdir(), "whyline-dashboard-"));
-generate(dir, fixture(true).api, earlier, null);
-const state = await previous(now, async () => new Response(readFileSync(join(dir, "state.json"), "utf8")));
-generate(dir, fixture().api, now, state);
-const html = readFileSync(join(dir, "index.html"), "utf8");
-const browser = await chromium.launch({ executablePath: process.env.EXPLAINER_CHROMIUM, chromiumSandbox: true });
-try {
-  const context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block", acceptDownloads: false });
-  await context.route("**/*", route => route.abort());
-  const page = await context.newPage();
+await withCheckPage(async page => {
+  const dir = process.argv[2] ?? mkdtempSync(join(tmpdir(), "whyline-dashboard-"));
+  generate(dir, fixture(true).api, earlier, null);
+  const state = await previous(now, async () => new Response(readFileSync(join(dir, "state.json"), "utf8")));
+  generate(dir, fixture().api, now, state);
+  const html = readFileSync(join(dir, "index.html"), "utf8");
   async function measure() {
     const [screen, content] = await page.evaluate(() => [
       document.documentElement.clientWidth,
@@ -51,6 +46,7 @@ try {
     console.log(`${width}px　初期 ${initial}px　全行展開 ${expanded}px　絞り込み ${Object.keys(counts).length} 種で横はみ出しなし`);
   }
   console.log(`確認用ページと画面の保存先 ${dir}`);
-} finally {
-  await browser.close();
-}
+}).catch(error => {
+  console.error("ロードマップを検査できません: " + (error instanceof Error ? error.message : String(error)));
+  process.exitCode = error instanceof assert.AssertionError ? 1 : 2;
+});

@@ -11,19 +11,30 @@ export function snapshot(data: Dashboard) {
   };
 }
 export type Snapshot = ReturnType<typeof snapshot>;
+export type Previous = Snapshot | null | "invalid";
 
-export async function previous(now: number, request = fetch): Promise<Snapshot | null> {
+export async function previous(now: number, request = fetch): Promise<Previous> {
   // 直前に公開できたページを基準にする。認証情報や PR 由来の URL は渡さない。
   const response = await request(`${pages}state.json?t=${now}`, {
     redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15_000),
   });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`前回の state.json を取得できません（HTTP ${response.status}）。`);
-  const state = await response.json() as Snapshot;
-  if (state?.version !== 1 || typeof state.generatedAt !== "string" || !(Date.parse(state.generatedAt) <= now) ||
-      ![state.closed, state.merged, state.ready].every(ids => Array.isArray(ids) && ids.every(validId))) {
-    throw new Error("前回の state.json の形式か時刻が不正です。Pages の公開内容を確認してください。");
+  // 受信の失敗は次の実行で再試行する。受信できた内容が壊れていたら、今回の状態で置き換える。
+  const body = await response.text();
+  let state: Snapshot;
+  try {
+    state = JSON.parse(body);
+  } catch {
+    return "invalid";
   }
+  if (state?.version !== 1 || typeof state.generatedAt !== "string" ||
+      ![state.closed, state.merged, state.ready].every(ids => Array.isArray(ids) && ids.every(validId))) {
+    return "invalid";
+  }
+  // snapshot と同じ UTC 表記に戻し、Date.parse が翌月に補正する日付も除く。
+  const time = Date.parse(state.generatedAt);
+  if (!Number.isFinite(time) || time > now || new Date(time).toISOString() !== state.generatedAt) return "invalid";
   return state;
 }
 

@@ -3,9 +3,9 @@ import { join } from "node:path";
 import { github, repo, type Api } from "./roadmap-github.ts";
 import { dashboard } from "./dashboard-data.ts";
 import { html } from "./dashboard-html.ts";
-import { previous, snapshot, type Snapshot } from "./dashboard-state.ts";
+import { previous, snapshot, type Previous } from "./dashboard-state.ts";
 
-export function generate(dir: string, api: Api, now: number, before: Snapshot | null) {
+export function generate(dir: string, api: Api, now: number, before: Previous) {
   const data = dashboard(api, now);
   const page = html(data, before);
   mkdirSync(dir, { recursive: true });

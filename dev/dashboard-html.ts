@@ -1,7 +1,7 @@
 import { base, pinnedIssue, validId, type Issue, type Pull } from "./roadmap.ts";
 import type { Dashboard } from "./dashboard-data.ts";
 import { day, localDate, localTime } from "./dashboard-weeks.ts";
-import { changes, type Snapshot } from "./dashboard-state.ts";
+import { changes, type Previous } from "./dashboard-state.ts";
 import { styles, legend } from "./dashboard-style.ts";
 
 function escape(text: string): string {
@@ -82,9 +82,10 @@ function sliceRows(d: Dashboard) {
     ${rows.join("")}<details class="note"><summary>全 6 段階の進み具合</summary>${list(stages)}</details></section>`;
 }
 
-function since(d: Dashboard, before: Snapshot | null) {
+function since(d: Dashboard, before: Previous) {
   const title = '<section id="changes"><h2>前回からの変化</h2>';
-  if (!before) return `${title}<p>前回の状態がありません。次回の公開から比較します。</p></section>`;
+  if (before === null) return `${title}<p>前回の状態がありません。次回の公開から比較します。</p></section>`;
+  if (before === "invalid") return `${title}<p>前回の状態を読めなかったので、今回は比較していません。</p></section>`;
   const diff = changes(d, before);
   return `${title}<p class="muted">${localTime(Date.parse(before.generatedAt))} との比較</p>
     ${laneRow("閉じた Issue", diff.closed, "件")}${laneRow("マージした PR", diff.merged, "件")}
@@ -151,7 +152,7 @@ function health(d: Dashboard) {
     </details></section>`;
 }
 
-export function html(data: Dashboard, before: Snapshot | null): string {
+export function html(data: Dashboard, before: Previous): string {
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
