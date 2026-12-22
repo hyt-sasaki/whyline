@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
-import { dirname, isAbsolute, join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseSync, Visitor, type Node } from "oxc-parser";
@@ -20,8 +20,9 @@ const TOOLS = join(KIT, "src/tools");
 /**
  * Module specifiers in a tool's source that resolve to another file in src/tools, however they are written.
  * Read from the syntax tree, so comments and quoting do not matter. A specifier that could load anything
- * (not a fixed string, an absolute path, a file: URL, node:module) is reported as written.
+ * (not a fixed string, an absolute path, a URL, node:module) is reported as written.
  */
+const PACKAGE = /^(node:)?@?[a-z0-9][a-z0-9._-]*(\/[a-z0-9._-]+)*$/;
 function toolImports(file: string, source: string): string[] {
   const { program, errors } = parseSync(file, source);
   assert.deepEqual(errors, [], `${file}: cannot parse`);
@@ -31,10 +32,11 @@ function toolImports(file: string, source: string): string[] {
     const value = node.type === "Literal" && typeof node.value === "string" ? node.value
       : node.type === "TemplateLiteral" && !node.expressions.length ? node.quasis[0].value.cooked : undefined;
     if (typeof value !== "string") return void found.push(source.slice(node.start, node.end));
-    // Only two kinds of specifier are allowed: a package or Node built-in, and a relative path that leaves src/tools.
-    // An absolute path or a file: URL can name another tool, and node:module can build a loader this scan cannot follow.
-    if (isAbsolute(value) || value.startsWith("file:") || /^(node:)?module$/.test(value)) return void found.push(value);
-    if (!value.startsWith(".")) return;
+    // Only two kinds of specifier are allowed: a package or Node built-in other than node:module (which can build
+    // a loader this scan cannot follow), and a relative path that leaves src/tools. Anything else is reported:
+    // an absolute path or a URL in any spelling can name another tool.
+    if (PACKAGE.test(value) && !/^(node:)?module$/.test(value)) return;
+    if (!/^\.\.?\//.test(value)) return void found.push(value);
     // Node resolves a relative specifier as a URL, so a query or fragment is not part of the file path.
     const target = fileURLToPath(new URL(value, pathToFileURL(file)));
     if (dirname(target) === TOOLS && target !== file) found.push(target);
@@ -66,10 +68,10 @@ test("each tool declares one of the seven categories, permissions follow it, and
   const sample = [
     `import { a } from "./a.ts";`, `import "../tools/b.ts";`, `const c = await import("./c.ts");`,
     `import /* why */ "./d.ts";`, "await import(`./e.ts`);", `export * from "./f.ts";`, `export { g } from "./g.ts";`, "await import(`./j.ts?v=2026/12#x`);",
-    `await import(name);`, `await import("/kit/src/tools/h.ts");`, `import "file:///kit/src/tools/i.ts";`, `import { createRequire } from "node:module";`,
+    `await import(name);`, `await import("/kit/src/tools/h.ts");`, `import "file:///kit/src/tools/i.ts";`, `import { createRequire } from "node:module";`, `await import("FILE:///kit/src/tools/k.ts");`,
     `import { k } from "../kernel/k.ts";`, `import "./self.ts";`, `import { test } from "node:test";`, `const text = 'import "./h.ts"';`,
   ].join("\n");
-  assert.deepEqual(toolImports(self, sample), [...["a", "b", "c", "d", "e", "f", "g", "j"].map((f) => join(TOOLS, `${f}.ts`)), "name", "/kit/src/tools/h.ts", "file:///kit/src/tools/i.ts", "node:module"]);
+  assert.deepEqual(toolImports(self, sample), [...["a", "b", "c", "d", "e", "f", "g", "j"].map((f) => join(TOOLS, `${f}.ts`)), "name", "/kit/src/tools/h.ts", "file:///kit/src/tools/i.ts", "node:module", "FILE:///kit/src/tools/k.ts"]);
 
   const files = readdirSync(TOOLS).filter((f) => f.endsWith(".ts"));
   assert.ok(files.length > 0, "no tools found in src/tools");
