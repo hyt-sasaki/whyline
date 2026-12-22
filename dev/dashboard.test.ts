@@ -222,10 +222,17 @@ test("公開は既存の相互レビュー後と Issue、main、2 時間ごと�
   assert.deepEqual(triggers.workflow_run, { workflows: [cross.name], types: ["completed"] });
   for (const { source } of requiredSources().values()) assert.ok(!source.startsWith(file + "/"));
   const { source, build, deploy } = workflow.jobs as Record<string, {
-    permissions?: unknown; needs?: string; steps: { if?: string; with?: unknown; run?: string; uses?: string }[];
+    permissions?: unknown; needs?: string; if?: string; steps: { if?: string; with?: unknown; run?: string; uses?: string }[];
   }>;
   assert.equal(source.permissions, undefined);
-  assert.match(source.steps[0].if!, /head_repository.full_name != github.repository/);
+  const events = [...source.if!.matchAll(/github\.event\.workflow_run\.event == '([a-z_]+)'/g)].map(m => m[1]);
+  assert.deepEqual(events.sort(), Object.keys(cross.on as object).sort());
+  const guard = source.steps[0].if!.replace(/\s+/g, " ");
+  assert.match(guard, /head_repository.full_name != github.repository/);
+  assert.ok(guard.includes("head_repository.id != github.event.repository.id"));
+  assert.ok(guard.includes("event == 'issue_comment' && github.event.workflow_run.head_branch != 'main'"));
+  assert.ok(guard.includes("(github.event.workflow_run.event != 'issue_comment' || github.event.workflow_run.pull_requests[0]) && " +
+    "github.event.workflow_run.pull_requests[0].head.repo.id != github.event.repository.id"));
   assert.match(source.steps[0].run!, /fork[^]*exit 1/);
   assert.equal(build.needs, "source");
   assert.deepEqual(build.permissions, { contents: "read", issues: "read", "pull-requests": "read", statuses: "read" });
