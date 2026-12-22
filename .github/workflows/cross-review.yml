@@ -74,28 +74,29 @@ jobs:
             const missing = [];
             if (needsBot && !hasBot) missing.push('実装の担当のレビューなし。PR に @codex review とコメントしてください。');
             if (needsInspector && !inspectorReviews.length) missing.push('検査の担当のレビューなし。「検査の担当のレビュー」で始まるレビューを依頼してください。');
-            if (needsInspector && inspectorReviews.length) {
+            // 提出済みの署名は以前の head の分も数える。レビュー一覧は古い順なので、
+            // 書式は現 head の最後の 1 件だけを調べ、過去のレビューを直さずに再提出できるようにする。
+            const review = inspectorReviews.findLast(item => item.commit_id === pr.head.sha);
+            if (needsInspector && review) {
               const errors = [];
               const references = [];
-              for (const review of inspectorReviews) {
-                const report = reviewFields(review.body);
-                if (report.missing.size) {
-                  errors.push(`レビュー ${review.id} に ${[...report.missing].join(' と ')} を書き、指摘がなければ「なし」と書いてください。`);
-                }
-                for (const { line, view, prevention } of report.items) {
-                  const where = `レビュー ${review.id} の ${line} 行目`;
-                  if (view === 'なし') {
-                    const target = /^(VIEW-\S+) を直す$/.exec(prevention ?? '')?.[1];
-                    if (target) references.push({ where, id: target });
-                    else if (prevention !== '観点を足す' && !isCheckProposal(prevention) &&
-                             !/^仕組みにしない（(.+)）$/.exec(prevention ?? '')?.[1].trim()) {
-                      errors.push(`${where} の「観点: なし」に「防ぎ方: 観点を足す」「防ぎ方: VIEW-xxxx を直す」「防ぎ方: 検査にする（#番号）」「防ぎ方: 仕組みにしない（理由）」のいずれかを続けてください。`);
-                    }
-                  } else if (view?.startsWith('VIEW-')) {
-                    references.push({ where, id: view });
-                  } else {
-                    errors.push(`${where} の「- 要修正:」の直下に「観点: VIEW-xxxx」（main の ID）か「観点: なし」を 1 行書いてください。`);
+              const report = reviewFields(review.body);
+              if (report.missing.size) {
+                errors.push(`レビュー ${review.id} に ${[...report.missing].join(' と ')} を書き、指摘がなければ「なし」と書いてください。`);
+              }
+              for (const { line, view, prevention } of report.items) {
+                const where = `レビュー ${review.id} の ${line} 行目`;
+                if (view === 'なし') {
+                  const target = /^(VIEW-\S+) を直す$/.exec(prevention ?? '')?.[1];
+                  if (target) references.push({ where, id: target });
+                  else if (prevention !== '観点を足す' && !isCheckProposal(prevention) &&
+                           !/^仕組みにしない（(.+)）$/.exec(prevention ?? '')?.[1].trim()) {
+                    errors.push(`${where} の「観点: なし」に「防ぎ方: 観点を足す」「防ぎ方: VIEW-xxxx を直す」「防ぎ方: 検査にする（#番号）」「防ぎ方: 仕組みにしない（理由）」のいずれかを続けてください。`);
                   }
+                } else if (view?.startsWith('VIEW-')) {
+                  references.push({ where, id: view });
+                } else {
+                  errors.push(`${where} の「- 要修正:」の直下に「観点: VIEW-xxxx」（main の ID）か「観点: なし」を 1 行書いてください。`);
                 }
               }
               // workflow 自体は PR 側の版が動く場合がある。観点は公開の main のファイル名だけで照合する。

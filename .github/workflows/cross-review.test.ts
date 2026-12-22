@@ -21,7 +21,7 @@ const files = readdirSync(join(import.meta.dirname, "../..", directory), { withF
 const body = (inside = "なし", outside = "なし") =>
   `${signature}（再確認）\n\n## 観点ごと\n${inside}\n\n## 観点の外\n${outside}`;
 const signed = (text: string, state = "COMMENTED", login = owner) =>
-  ({ user: { login }, state, body: text, id: 12, commit_id: "previous" });
+  ({ user: { login }, state, body: text, id: 12, commit_id: "current" });
 const change = (email = "implementation@example.invalid", parents = 1) =>
   ({ commit: { author: { email } }, parents: Array(parents) });
 const inspection = change("noreply@anthropic.com");
@@ -211,7 +211,11 @@ test("一覧の取得失敗や欠落は未定義 ID と区別し、本文の値�
   assert.doesNotMatch(result.logs, /secret/);
 });
 
-test("先頭行、投稿者、提出状態で絞る。以前の commit へのレビューでも通る", async () => {
+test("先頭行、投稿者、提出状態で絞る。未レビューなら従来どおり依頼先を示す", async () => {
+  const missing = await run({});
+  assert.equal(missing.state, "failure");
+  assert.match(missing.description, /検査の担当のレビューなし.*レビューを依頼/);
+  assert.equal(missing.treeReads, 0);
   for (const review of [signed("\n" + body()), signed(body(), "DISMISSED"), signed(body(), "PENDING"),
     signed(body(), "COMMENTED", "another"), signed(body(), "COMMENTED", bot)]) {
     assert.match((await run({ reviews: [review] })).description, /検査の担当のレビューなし/);
@@ -220,6 +224,39 @@ test("先頭行、投稿者、提出状態で絞る。以前の commit へのレ
     assert.equal((await run({ reviews: [signed(body(), state), signed(signature, "DISMISSED")] })).state, "success");
   }
   assert.equal((await run({ reviews: [signed(body()), signed(signature)] })).state, "failure");
+});
+
+test("同じ head の旧形式を残したまま、新形式のレビューを提出し直せる", async () => {
+  const old = { ...signed(signature + "\n## 直してほしいこと\n1. 説明図を載せる。"), id: 10 };
+  const corrected = signed(body(inside) + "\n<!-- review-verdict: fix -->");
+  const result = await run({ reviews: [old, corrected] });
+  assert.equal(result.state, "success");
+  assert.equal(result.treeReads, 1);
+  assert.doesNotMatch(result.logs, /レビュー 10/);
+});
+
+test("現 head の最後の署名付きレビューが不正なら、前の成功や後の対象外レビューで通さない", async () => {
+  const good = { ...signed(body(inside)), id: 10 };
+  const invalid = signed(body(request) + "\n<!-- review-verdict: ok -->");
+  const later = [
+    { ...signed(body()), commit_id: "previous" }, signed(body(), "PENDING"), signed(body(), "DISMISSED"),
+    signed(body(), "COMMENTED", "another"), signed("補足です。"),
+  ];
+  const result = await run({ reviews: [good, invalid, ...later] });
+  assert.equal(result.state, "failure");
+  assert.match(result.logs, /レビュー 12 の 4 行目.*観点:/);
+  assert.equal(result.treeReads, 0);
+});
+
+test("他の head の署名は相互レビューに数え、旧形式や古い VIEW の照合を求めない", async () => {
+  const old = { ...signed(signature), commit_id: "previous" };
+  const obsolete = { ...signed(body(inside.replace("VIEW-e6xz", "VIEW-zzzz"))), commit_id: "previous" };
+  for (const reviews of [[old], [obsolete], [old, signed(body())], [signed(body()), old]]) {
+    const result = await run({ reviews, unavailable: true });
+    assert.equal(result.state, "success");
+    assert.equal(result.treeReads, 0);
+  }
+  assert.equal((await run({ reviews: [old, signed(signature)] })).state, "failure");
 });
 
 test("両担当、マージ、実装の担当のレビューと完了コメントの判定を保つ", async () => {
