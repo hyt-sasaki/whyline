@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
+import { parseSync, Visitor, type Node } from "oxc-parser";
 import { nodePermissions, type ToolMeta } from "../src/kernel/permissions.ts";
 import { KIT, makeRepo } from "./run.ts";
 
@@ -15,11 +16,36 @@ const CATEGORIES = ["guard", "check", "derive", "generate", "query", "effect", "
 const READ_ONLY = ["guard", "check", "derive", "query"];
 const TOOLS = join(KIT, "src/tools");
 
-/** Imports in a tool's source that resolve to another file in src/tools, however the path is written. */
-const toolImports = (file: string, source: string) =>
-  [...source.matchAll(/(?:from|import)\s*\(?\s*["'](\.[^"']*)["']/g)]
-    .map((m) => resolve(dirname(file), m[1]))
-    .filter((target) => dirname(target) === TOOLS && target !== file);
+/**
+ * Module specifiers in a tool's source that resolve to another file in src/tools, however they are written.
+ * Read from the syntax tree, so comments and quoting do not matter. A specifier that is not a fixed string
+ * could load anything, so it is reported as written.
+ */
+function toolImports(file: string, source: string): string[] {
+  const { program, errors } = parseSync(file, source);
+  assert.deepEqual(errors, [], `${file}: cannot parse`);
+  const found: string[] = [];
+  const module = (node: Node | null | undefined) => {
+    if (!node) return;
+    const value = node.type === "Literal" && typeof node.value === "string" ? node.value
+      : node.type === "TemplateLiteral" && !node.expressions.length ? node.quasis[0].value.cooked : undefined;
+    if (typeof value !== "string") return void found.push(source.slice(node.start, node.end));
+    if (!value.startsWith(".")) return;
+    const target = resolve(dirname(file), value);
+    if (dirname(target) === TOOLS && target !== file) found.push(target);
+  };
+  new Visitor({
+    ImportDeclaration: (node) => module(node.source),
+    ExportNamedDeclaration: (node) => module(node.source),
+    ExportAllDeclaration: (node) => module(node.source),
+    ImportExpression: (node) => module(node.source),
+    TSExternalModuleReference: (node) => module(node.expression),
+    CallExpression: (node) => {
+      if (node.callee.type === "Identifier" && node.callee.name === "require") module(node.arguments[0]);
+    },
+  }).visit(program);
+  return found;
+}
 
 /** What a category lets the process do: the permission flags only, in a fixed order. */
 const grants = (flags: string[]) => flags.filter((f) => f === "--permission" || f.startsWith("--allow-")).sort();
@@ -30,12 +56,15 @@ const MARK = "whyline-exec-argv ";
 const SPY = `import { writeSync } from "node:fs";\nwriteSync(2, ${JSON.stringify(MARK)} + JSON.stringify(process.execArgv) + "\\n");\n`;
 
 test("each tool declares one of the seven categories, permissions follow it, and tools do not import each other", async () => {
-  // The scan finds each import form and each way to write the path, and ignores the kernel.
+  // The scan finds each way to load a module and each way to write the path, and ignores the kernel and packages.
   const self = join(TOOLS, "self.ts");
-  assert.deepEqual(
-    toolImports(self, `import { a } from "./a.ts";\nimport "../tools/b.ts";\nconst c = await import("./c.ts");\nimport { k } from "../kernel/k.ts";\nimport "./self.ts";`),
-    ["a.ts", "b.ts", "c.ts"].map((f) => join(TOOLS, f)),
-  );
+  const sample = [
+    `import { a } from "./a.ts";`, `import "../tools/b.ts";`, `const c = await import("./c.ts");`,
+    `import /* why */ "./d.ts";`, "await import(`./e.ts`);", `export * from "./f.ts";`, `export { g } from "./g.ts";`,
+    `await import(name);`,
+    `import { k } from "../kernel/k.ts";`, `import "./self.ts";`, `import { test } from "node:test";`, `const text = 'import "./h.ts"';`,
+  ].join("\n");
+  assert.deepEqual(toolImports(self, sample), [...["a", "b", "c", "d", "e", "f", "g"].map((f) => join(TOOLS, `${f}.ts`)), "name"]);
 
   const files = readdirSync(TOOLS).filter((f) => f.endsWith(".ts"));
   assert.ok(files.length > 0, "no tools found in src/tools");
