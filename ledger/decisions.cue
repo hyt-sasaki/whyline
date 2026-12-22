@@ -235,3 +235,12 @@ nodes: "DEC-r4w8": {
 	why:           "完了条件を満たしても、続けるか閉じるかは管理者が決める。計算で done にすると、その判断の記録が残らない。人が書く status を残し、完了条件を満たさない done だけを違反にすれば、判断の余地を残したまま誤った done を止められる"
 	depends_on:    ["REQ-7hcx", "REQ-gw3j"]
 }
+
+nodes: "DEC-qyj1": {
+	kind:          "Decision"
+	title:         "変更の種類（製品・仕様・開発）を paths.cue の欄から決め、whyline route が返す"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "本機能と開発者体験の 2 本の流れを PR ごとに見分けるため、開発者体験で要った仕組みを本機能に取り込む（管理者が決めた）。パスの分け方を仮のファイルと paths.cue の 2 か所に持つと食い違うので paths.cue に置く。レビューの区分は whyline 自身の rules/ のように検査側でも製品になるパスがあり、区分からは種類が決まらないので別の欄にする。2 種類以上に当たれば全部返し、混ざっていることを見えるようにする"
+	depends_on:    ["REQ-3aqd"]
+}

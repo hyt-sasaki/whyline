@@ -9,6 +9,7 @@ job を足す前に、次の問いに答えます。CI には金額と時間が�
 | 決まり | 理由 | 守らせる所 |
 | --- | --- | --- |
 | CI に置くと決めた検査は、PR の差分で判定し、落ちたらマージを止める。 | 日次で変わる外部状態や傾向だけを追う観測で、PR と無関係にマージが止まるのを防ぐ。 | 人のレビュー |
+| 検査の置き場所は `mise.toml` の集約タスク（CI は `check:ci`、push 前は `check`、main の週次点検は `audit:weekly`）で決める。 | マージを止める検査を `check:ci` の `depends` で確認できる。 | `check:workflows` が PR で動く job の `run` を `mise run setup` と `mise run check:ci` に限る。 |
 | job と step には `continue-on-error` を書かない（`false` も不可）。 | 警告だけの job があると、成功の表示から必要な検査が通ったか分からない。 | `check:workflows` |
 | PR の Artifacts の有無と見た目は CI で検査しない。手元で `artifacts:needed` と `artifacts:put` を使い、レビューでも確かめる。 <!-- RULE-z9j4 --> | Artifacts は判断を助けるもので、見逃しても致命的な欠陥にならず、CI の金額と時間に見合わない。 | 手元のタスクと人のレビュー |
 | PR で動く job は `.github/required-checks.yml` に出どころとして載せ、その名前を `main` の ruleset で必須にする。 | 必須でない job は落ちてもマージできる。 | `check:workflows` で照合。管理者は手元で `ruleset:apply` を使う |

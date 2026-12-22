@@ -22,8 +22,6 @@ jobs:
           fetch-depth: 0
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       - run: mise run setup
-      - run: mise run check
-      - run: mise run check:skills
-      - run: mise run check:workflows
+      - run: mise run check:ci
         env:
           GITHUB_TOKEN: ${{ github.token }}

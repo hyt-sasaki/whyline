@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { array, readYaml, record, registry, repo as defaultRepo, requiredSources } from "./required-checks.ts";
 
 const guide = ".github/workflows/AGENTS.md";
+const prCommands = new Set(["mise run setup", "mise run check:ci"]);
+
 async function branchRules(args: string[]): Promise<unknown> {
   if (args.length === 2 && args[0] === "--rules" && args[1]) {
     return JSON.parse(readFileSync(args[1], "utf8"));
@@ -55,9 +57,14 @@ function inspectWorkflow(file: string, prJobs: Map<string, string>): string[] {
     if (checksPr) prJobs.set(`${file}/${id}`, name);
     const reason = `に continue-on-error があります。必須の検査なら削除し、警告だけならPR の CI に置かないでください（${guide}）。`;
     if (Object.hasOwn(job, "continue-on-error")) problems.push(`${location} ${reason}`);
-    array(job.steps ?? [], `${location} の steps`).forEach((step, index) => {
-      if (Object.hasOwn(record(step, `${location} の step ${index + 1}`), "continue-on-error")) {
-        problems.push(`${location} の step ${index + 1} ${reason}`);
+    array(job.steps ?? [], `${location} の steps`).forEach((rawStep, index) => {
+      const where = `${location} の step ${index + 1}`;
+      const step = record(rawStep, where);
+      if (Object.hasOwn(step, "continue-on-error")) problems.push(`${where} ${reason}`);
+      if (!checksPr || !Object.hasOwn(step, "run")) return;
+      if (typeof step.run !== "string" || !prCommands.has(step.run.trim())) {
+        problems.push(`${where} の run は mise run setup と mise run check:ci だけにしてください。` +
+          `検査を足すときは mise.toml の check:ci の depends に足してください（${guide}）。`);
       }
     });
   }
