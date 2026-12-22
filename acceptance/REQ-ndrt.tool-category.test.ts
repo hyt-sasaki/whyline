@@ -22,7 +22,8 @@ const TOOLS = join(KIT, "src/tools");
  * Read from the syntax tree, so comments and quoting do not matter. A specifier that could load anything
  * (not a fixed string, an absolute path, a URL, node:module) is reported as written.
  */
-const PACKAGE = /^(node:)?@?[a-z0-9][a-z0-9._-]*(\/[a-z0-9._-]+)*$/;
+// Every segment starts with a letter or digit, so a subpath cannot climb out of the package with "..".
+const PACKAGE = /^(node:)?@?[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*)*$/;
 function toolImports(file: string, source: string): string[] {
   const { program, errors } = parseSync(file, source);
   assert.deepEqual(errors, [], `${file}: cannot parse`);
@@ -68,10 +69,10 @@ test("each tool declares one of the seven categories, permissions follow it, and
   const sample = [
     `import { a } from "./a.ts";`, `import "../tools/b.ts";`, `const c = await import("./c.ts");`,
     `import /* why */ "./d.ts";`, "await import(`./e.ts`);", `export * from "./f.ts";`, `export { g } from "./g.ts";`, "await import(`./j.ts?v=2026/12#x`);",
-    `await import(name);`, `await import("/kit/src/tools/h.ts");`, `import "file:///kit/src/tools/i.ts";`, `import { createRequire } from "node:module";`, `await import("FILE:///kit/src/tools/k.ts");`,
+    `await import(name);`, `await import("/kit/src/tools/h.ts");`, `import "file:///kit/src/tools/i.ts";`, `import { createRequire } from "node:module";`, `await import("FILE:///kit/src/tools/k.ts");`, `import "oxigraph/../../src/tools/l.ts";`,
     `import { k } from "../kernel/k.ts";`, `import "./self.ts";`, `import { test } from "node:test";`, `const text = 'import "./h.ts"';`,
   ].join("\n");
-  assert.deepEqual(toolImports(self, sample), [...["a", "b", "c", "d", "e", "f", "g", "j"].map((f) => join(TOOLS, `${f}.ts`)), "name", "/kit/src/tools/h.ts", "file:///kit/src/tools/i.ts", "node:module", "FILE:///kit/src/tools/k.ts"]);
+  assert.deepEqual(toolImports(self, sample), [...["a", "b", "c", "d", "e", "f", "g", "j"].map((f) => join(TOOLS, `${f}.ts`)), "name", "/kit/src/tools/h.ts", "file:///kit/src/tools/i.ts", "node:module", "FILE:///kit/src/tools/k.ts", "oxigraph/../../src/tools/l.ts"]);
 
   const files = readdirSync(TOOLS).filter((f) => f.endsWith(".ts"));
   assert.ok(files.length > 0, "no tools found in src/tools");
