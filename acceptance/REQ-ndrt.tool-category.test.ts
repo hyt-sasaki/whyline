@@ -6,8 +6,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseSync, Visitor, type Node } from "oxc-parser";
 import { nodePermissions, type ToolMeta } from "../src/kernel/permissions.ts";
 import { KIT, makeRepo } from "./run.ts";
@@ -34,7 +35,8 @@ function toolImports(file: string, source: string): string[] {
     // An absolute path or a file: URL can name another tool, and node:module can build a loader this scan cannot follow.
     if (isAbsolute(value) || value.startsWith("file:") || /^(node:)?module$/.test(value)) return void found.push(value);
     if (!value.startsWith(".")) return;
-    const target = resolve(dirname(file), value);
+    // Node resolves a relative specifier as a URL, so a query or fragment is not part of the file path.
+    const target = fileURLToPath(new URL(value, pathToFileURL(file)));
     if (dirname(target) === TOOLS && target !== file) found.push(target);
   };
   new Visitor({
@@ -63,11 +65,11 @@ test("each tool declares one of the seven categories, permissions follow it, and
   const self = join(TOOLS, "self.ts");
   const sample = [
     `import { a } from "./a.ts";`, `import "../tools/b.ts";`, `const c = await import("./c.ts");`,
-    `import /* why */ "./d.ts";`, "await import(`./e.ts`);", `export * from "./f.ts";`, `export { g } from "./g.ts";`,
+    `import /* why */ "./d.ts";`, "await import(`./e.ts`);", `export * from "./f.ts";`, `export { g } from "./g.ts";`, "await import(`./j.ts?v=2026/12#x`);",
     `await import(name);`, `await import("/kit/src/tools/h.ts");`, `import "file:///kit/src/tools/i.ts";`, `import { createRequire } from "node:module";`,
     `import { k } from "../kernel/k.ts";`, `import "./self.ts";`, `import { test } from "node:test";`, `const text = 'import "./h.ts"';`,
   ].join("\n");
-  assert.deepEqual(toolImports(self, sample), [...["a", "b", "c", "d", "e", "f", "g"].map((f) => join(TOOLS, `${f}.ts`)), "name", "/kit/src/tools/h.ts", "file:///kit/src/tools/i.ts", "node:module"]);
+  assert.deepEqual(toolImports(self, sample), [...["a", "b", "c", "d", "e", "f", "g", "j"].map((f) => join(TOOLS, `${f}.ts`)), "name", "/kit/src/tools/h.ts", "file:///kit/src/tools/i.ts", "node:module"]);
 
   const files = readdirSync(TOOLS).filter((f) => f.endsWith(".ts"));
   assert.ok(files.length > 0, "no tools found in src/tools");
