@@ -113,7 +113,7 @@ nodes: "REQ-w6k2": {
 nodes: "SPEC-qv2f": {
 	kind:  "Spec"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-x7kd"]
+	reqs:  ["REQ-pjre", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-x7kd", "REQ-3aqd"]
 }
 
 nodes: "REQ-pjre": {
@@ -122,6 +122,14 @@ nodes: "REQ-pjre": {
 	statement: "whyline route は、差分のパスと行数だけから 3 つのレビューの区分のどれかを返す。申告で軽くはできない。行数が分からない差分は「要求とテストの差分だけ読む」にする。レビューの区分とその理由を PR に表示し、「読まずにマージ」の区分で検査がすべて合格した差分だけを自動でマージする。どの分類にも当たらないパスは「全部読む」にし、実装のパスは paths.cue に明示する。行数はバイト数でも測り、削除と移動は軽く数え、free のパスは数えない。レビューの区分はコミットごとの必須のステータスとして出し、自動マージはそのコミットにだけ効く"
 	verify:    "test"
 	category:  "function"
+}
+
+nodes: "REQ-3aqd": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "whyline route は、レビューの区分とともに変更の種類を返す。種類は「製品」「仕様」「開発」の 3 つで、差分のパスが paths.cue の product に当たれば製品、spec に当たれば仕様、どちらにも当たらなければ開発とする。2 種類以上に当たれば、当たった種類をすべて返す"
+	verify:    "test"
+	category:  "interface"
 }
 
 nodes: "REQ-2cmn": {
