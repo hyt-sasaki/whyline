@@ -43,7 +43,7 @@ depends = ["check:ci", "check:instructions", "check:dev-tools"]
 
 [tasks."audit:weekly"]
 description = "Run all local checks on the last fetched origin/main in a temporary worktree"
-run = "mise run --at origin/main --at-setup 'mise run setup' check"
+run = "node dev/audit-weekly.ts"
 
 [tasks.sandbox]
 description = "Install the packed kit and initialize a disposable Git repository"

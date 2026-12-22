@@ -1,0 +1,191 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { weeklyEnv, type TestTime } from "./weekly-reporter.ts";
+
+// One JSON line per completed main check, including the two durations for #41.
+export type WeeklyRun = {
+  version: 1;
+  ref: "origin/main";
+  commit: string;
+  startedAt: string;
+  checkMs: number;
+  whylineCheckMs: number;
+  tests: TestTime[];
+};
+
+const increase = { factor: 2, ms: 1000 };
+const marker = "whyline-weekly-durations";
+const commentLimit = 65_536;
+
+function milliseconds(value: number): boolean {
+  return Number.isFinite(value) && value >= 0;
+}
+
+function compact({ version, ref, commit, startedAt, checkMs, whylineCheckMs, tests }: WeeklyRun) {
+  if (!milliseconds(checkMs) || !milliseconds(whylineCheckMs) || !Array.isArray(tests)) {
+    throw new Error("週次点検の記録が不正です");
+  }
+  return { version, ref, commit, startedAt, tests: tests.map(({ id, durationMs }) => [id, durationMs] as const) };
+}
+
+function baseline({ version, ref, commit, startedAt, tests }: ReturnType<typeof compact>) {
+  if (version !== 1 || ref !== "origin/main" || typeof commit !== "string" || !/^[0-9a-f]{40}$/.test(commit) ||
+    typeof startedAt !== "string" || !Number.isFinite(Date.parse(startedAt)) ||
+    new Date(startedAt).toISOString().replace(".000Z", "Z") !== startedAt.replace(".000Z", "Z") ||
+    !Array.isArray(tests) || !tests.length) throw new Error("週次点検の記録が不正です");
+  const times = new Map<string, number>();
+  for (const pair of tests) {
+    if (!Array.isArray(pair) || pair.length !== 2) throw new Error("テストの記録が不正です");
+    const [id, durationMs] = pair;
+    const key = JSON.stringify(id);
+    if (!Array.isArray(id) || id.length !== 3 || typeof id[0] !== "string" || !id[0] ||
+      !Array.isArray(id[1]) || !id[1].length || !id[1].every((name) => typeof name === "string" && name.length) ||
+      !Number.isSafeInteger(id[2]) || id[2] < 1 || !milliseconds(durationMs) || times.has(key)) {
+      throw new Error(`テストの記録が不正か重複しています: ${key}`);
+    }
+    times.set(key, durationMs);
+  }
+  return { commit, startedAt, times };
+}
+
+function hiddenRecord({ version, ref, commit, startedAt, tests }: ReturnType<typeof compact>): string {
+  // Keep even test names containing "-->" or line separators inside one HTML comment.
+  const json = JSON.stringify({ version, ref, commit, startedAt, tests })
+    .replace(/[<>\u2028\u2029]|-(?=-)/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+  return `<!-- ${marker}: ${json} -->`;
+}
+
+export function readPrevious(file: string) {
+  let body: string;
+  try {
+    body = new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(file));
+  } catch {
+    throw new Error(`--previous のファイルを読み取れません: ${file}`);
+  }
+  const count = body.match(new RegExp(`<!--\\s*${marker}\\b`, "g"))?.length ?? 0;
+  if (!count) throw new Error("前回の報告書に週次点検の記録がありません");
+  if (count !== 1) throw new Error("前回の報告書に週次点検の記録が複数あります");
+  try {
+    const match = body.match(new RegExp(`^<!-- ${marker}: (.+) -->$`, "m"));
+    if (!match) throw new Error();
+    const data = JSON.parse(match[1]);
+    // Accept exactly the emitted format, not extra fields, duplicate keys or trailing markup.
+    if (match[0] !== hiddenRecord(data)) throw new Error();
+    return baseline(data);
+  } catch {
+    throw new Error("前回の報告書の週次点検の記録が不正です");
+  }
+}
+
+function label([file, names, occurrence]: TestTime["id"]): string {
+  const text = [file, ...names].join(" › ") + (occurrence > 1 ? ` (${occurrence})` : "");
+  return "<code>" + text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    .replaceAll("|", "&#124;").replace(/[\r\n\u2028\u2029]+/g, " ") + "</code>";
+}
+
+function weeklyReport(current: WeeklyRun, previous?: ReturnType<typeof baseline>): string {
+  const sorted = current.tests;
+  const lines = [
+    "## テストの所要時間",
+    "",
+    `main \`${current.commit}\`（${current.startedAt}）`,
+    `\`mise run check\` 全体 ${current.checkMs.toFixed(0)} ms（テスト ${sorted.length} 件）、うち \`whyline check\` ${current.whylineCheckMs.toFixed(0)} ms`,
+    "",
+    "### 所要時間が長いテスト（上位 10 件）",
+    "",
+    "| テスト | 今回 (ms) |",
+    "| --- | ---: |",
+    ...sorted.slice(0, 10).map(({ id, durationMs }) => `| ${label(id)} | ${durationMs.toFixed(1)} |`),
+    "",
+    "### 前回から大きく増えたテスト",
+    "",
+  ];
+  if (previous === undefined) {
+    lines.push("初回のため比較しません。");
+  } else {
+    const rows: string[] = [];
+    let compared = 0;
+    for (const { id, durationMs } of sorted) {
+      const last = previous.times.get(JSON.stringify(id));
+      if (last === undefined) continue;
+      compared++;
+      const delta = durationMs - last;
+      if (durationMs >= last * increase.factor && delta >= increase.ms) {
+        rows.push(`| ${label(id)} | ${last.toFixed(1)} | ${durationMs.toFixed(1)} | +${delta.toFixed(1)} |`);
+      }
+    }
+    lines.push(`前回の main \`${previous.commit}\`（${previous.startedAt}）`);
+    if (!compared) lines.push("前回と共通のテストがないため比較しません。");
+    else lines.push(`共通の ${compared} 件のうち、前回の ${increase.factor} 倍以上で、${increase.ms} ms 以上増えたテストは ${rows.length} 件です。`);
+    if (rows.length) lines.push("", "| テスト | 前回 (ms) | 今回 (ms) | 増加 (ms) |", "| --- | ---: | ---: | ---: |", ...rows);
+  }
+  return lines.join("\n");
+}
+
+export function recordWeekly(history: string, run: WeeklyRun, success: boolean, previous?: ReturnType<typeof baseline>): string {
+  const tests = run.tests.toSorted((a, b) => b.durationMs - a.durationMs ||
+    (JSON.stringify(a.id) < JSON.stringify(b.id) ? -1 : 1));
+  const current = { ...run, tests };
+  const record = compact(current);
+  baseline(record);
+  const records = existsSync(history) ? readFileSync(history, "utf8") : "";
+  const last = records.trim().split("\n").at(-1);
+  const before = previous ?? (last ? baseline(compact(JSON.parse(last))) : undefined);
+  const report = weeklyReport(current, before) + "\n\n" +
+    (success ? hiddenRecord(record) : "検査に失敗したため、今回の記録は保存しません。");
+  // Include the final newline printed by console.log. Never publish or save a partial run.
+  if (report.length + 1 > commentLimit) {
+    throw new Error("週次点検の報告書が GitHub の上限 65,536 字を超えるため、表示も保存もしません");
+  }
+  if (!success) return report;
+  const separator = records && !records.endsWith("\n") ? "\n" : "";
+  appendFileSync(history, separator + JSON.stringify(current) + "\n");
+  return report;
+}
+
+function audit(args: string[]): void {
+  if (args.length && (args.length !== 2 || args[0] !== "--previous" || !args[1] || args[1].startsWith("-"))) {
+    throw new Error("使い方: mise run audit:weekly -- --previous <前回の報告書>");
+  }
+  const previous = args.length ? readPrevious(args[1]) : undefined;
+  const gitDir = execFileSync("git", ["rev-parse", "--git-common-dir"], { encoding: "utf8" }).trim();
+  const history = join(gitDir, "whyline-weekly.jsonl");
+  const dir = mkdtempSync(join(tmpdir(), "whyline-weekly-"));
+  try {
+    // Stamp the actual worktree revision just after setup, before check starts.
+    const setup = 'mise run setup && git rev-parse HEAD > "$WHYLINE_WEEKLY_DIR/commit"';
+    const result = spawnSync("mise", ["run", "--at", "origin/main", "--at-setup", setup, "--continue-on-error", "check"], {
+      env: weeklyEnv(dir), stdio: "inherit",
+    });
+    const end = Date.now();
+    if (result.error) throw result.error;
+    if (result.status === null) throw new Error(`週次点検が中断されました: ${result.signal}`);
+    process.exitCode = result.status;
+    const stamp = join(dir, "commit");
+    if (!existsSync(stamp)) throw new Error("origin/main の準備が完了していません");
+    if (!existsSync(join(dir, "whyline-ms"))) throw new Error("whyline check の所要時間がありません");
+    if (!existsSync(join(dir, "tests.jsonl"))) throw new Error("テストごとの所要時間がありません");
+    const commit = readFileSync(stamp, "utf8").trim();
+    const start = statSync(stamp).mtime;
+    const startedAt = start.toISOString();
+    const checkMs = end - start.getTime();
+    const whylineCheckMs = JSON.parse(readFileSync(join(dir, "whyline-ms"), "utf8"));
+    const tests = readFileSync(join(dir, "tests.jsonl"), "utf8").trim().split("\n").flatMap((line) => JSON.parse(line));
+    console.log(recordWeekly(history, {
+      version: 1, ref: "origin/main", commit, startedAt, checkMs, whylineCheckMs, tests,
+    }, result.status === 0, previous));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+if (import.meta.main) {
+  try {
+    audit(process.argv.slice(2));
+  } catch (error) {
+    console.error("テストの所要時間を記録できません:", error instanceof Error ? error.message : error);
+    process.exitCode ||= 1;
+  }
+}
