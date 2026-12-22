@@ -21,9 +21,9 @@ const planned = (id: string, after: string) => goal(id, "planned", `, after: ["$
  */
 const repo = makeRepo({
   "ledger/goals.cue": ledger(
-    goal("GOAL-0001", "active", `, exit: ["REQ-0001", "REQ-0002"], confirmed: ["REQ-0002"]`),
-    goal("GOAL-0002", "active", `, exit: ["REQ-0003"]`),
-    goal("GOAL-0003", "active", `, exit: ["REQ-0004", "REQ-0005"]`),
+    goal("GOAL-0001", "active", `, done_when: ["REQ-0001", "REQ-0002"], confirmed: ["REQ-0002"]`),
+    goal("GOAL-0002", "active", `, done_when: ["REQ-0003"]`),
+    goal("GOAL-0003", "active", `, done_when: ["REQ-0004", "REQ-0005"]`),
     goal("GOAL-0004", "active"),
     planned("GOAL-0005", "GOAL-0006"),
     goal("GOAL-0006", "done"),
@@ -41,7 +41,7 @@ test("query roadmap は、完了条件を満たした GOAL、着手できる GOA
   const result = query(repo, "roadmap");
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(result.lines.map((l) => JSON.parse(l)), [
-    { kind: "exit", id: "GOAL-0001" },
+    { kind: "done", id: "GOAL-0001" },
     { kind: "ready", id: "GOAL-0005" },
     { kind: "revisit", id: "DEC-000a" },
   ]);

@@ -21,9 +21,9 @@ import "strings"
 	after:        [...#GoalID] | *[]
 	entry?:       string
 	deferred_by?: #DecID
-	// 完了条件（REQ-gw3j）：exit に並ぶ REQ がすべて通れば完了条件を満たしたとする。verify が manual の REQ は、
+	// 完了条件（REQ-gw3j）：done_when に並ぶ REQ がすべて通れば完了条件を満たしたとする。verify が manual の REQ は、
 	// 人が確かめて confirmed に書いたものだけを通ったとする。期日は due に書く
-	exit?:      [#ReqID, ...#ReqID]
+	done_when?: [#ReqID, ...#ReqID]
 	confirmed?: [...#ReqID]
 	if status == "planned" {after: [_, ...], entry: string}
 }
@@ -83,7 +83,7 @@ jsonld: {
 		supersedes:  {"@type": "@vocab"}
 		after:       {"@type": "@vocab"}
 		deferred_by: {"@type": "@vocab"}
-		exit:        {"@type": "@vocab"}
+		done_when:   {"@type": "@vocab"}
 		confirmed:   {"@type": "@vocab"}
 	}
 	"@graph": [

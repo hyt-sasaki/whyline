@@ -214,7 +214,16 @@ nodes: "DEC-0g6f": {
 	title:         "GOAL が完了条件を満たしたかは、GOAL に足す完了条件の欄（通るべき REQ の一覧）で判定する"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "実装待ちの印だけで判定すると、人が確かめる REQ（manual）を完了条件に入れられない。完了条件の欄に通るべき REQ を並べ、manual の REQ は人が確かめて confirmed に書いたものだけを通ったとする。期日は GOAL の due を使い、欄を増やさない"
+	why:           "実装待ちの印だけで判定すると、人が確かめる REQ（manual）を完了条件に入れられない。done_when に通るべき REQ を並べ、manual の REQ は人が確かめて confirmed に書いたものだけを通ったとする。期日は GOAL の due を使い、欄を増やさない"
+	depends_on:    ["REQ-gw3j"]
+}
+
+nodes: "DEC-5k3m": {
+	kind:          "Decision"
+	title:         "GOAL の完了条件の欄を done_when に、whyline query roadmap で完了候補を示す kind を done に改名する"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "従来の欄名はシナリオで終了コードを表す項目と同じで、通るべき REQ の一覧だと分かりにくい。done_when なら、どの REQ が通れば GOAL の status を done にできるかが分かる。出力の kind も done にそろえ、完了条件の判定は変えない"
 	depends_on:    ["REQ-gw3j"]
 }
 
