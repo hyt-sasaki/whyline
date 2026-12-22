@@ -38,7 +38,6 @@ Artifacts が本文と食い違っていないかも見る。
 - 確かめたことと、確かめていないことを分ける。確かめていないことがあれば件数と内訳を書く。
 - 根拠のリンクは commit の SHA で固定した URL にする（例：`https://github.com/hyt-sasaki/whyline/blob/<SHA>/src/main.ts#L10-L20`）。ブランチ名の URL は使わない。
 - 関係（依存、境界、処理の流れ、前後の違い）が理解に関わるなら、図と具体例で示す。
-- 日本語は yomiyasu と tsuzuri で整える。
 
 ## `explainer`
 
@@ -104,7 +103,7 @@ GitHub は HTML を sandbox 付きの iframe で描く。公式の文書には�
 前提：`gh` が認証済みで、リポジトリに書き込める。
 PR には `gh extension install github/gh-pr-artifact` で入れる拡張を、Issue には gh 2.103.0 以降の `gh issue artifact` を使う。どちらも `gh api` の REST でもできる。
 
-載せる前に、PR の head が手元の HEAD と同じかを確かめる。違えば作り直す。
+`gh pr-artifact publish` で資料を直接載せるときだけ、PR の head と手元の HEAD が同じかを次のコマンドで確かめる。違えば PR の head で資料を作り直す。
 
 ```sh
 test "$(gh api repos/hyt-sasaki/whyline/pulls/<PR番号> --jq .head.sha)" = "$(git rev-parse HEAD)"

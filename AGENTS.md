@@ -7,7 +7,6 @@ TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファ�
 
 ## 必ず守ること
 
-- CI で変更が検査を通ることは `check` が守らせる。 <!-- RULE-a7k2 -->
 - `ledger/` と `rules/` は人が持つ正本。頼まれていない追加・変更・削除はしない。 <!-- RULE-r9c4 -->
   変更が必要だと思ったら、理由を添えて提案する。
 - REQ を書く・変えるときは `ledger/AGENTS.md` に従う。 <!-- RULE-q2j8 -->
@@ -43,17 +42,9 @@ TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファ�
 3. 検査の担当がレビューし、指摘を「実装の誤り」「仕様の誤り」「使いにくさ」に分ける。検査が通ったら管理者がマージする。
 
 直しても同じ検査が 3 回続けて通らないときは、それ以上直さずに管理者に聞く。
-規則一覧（`config/instruction-rules.json`）の「リポジトリの外で守っている」は、GitHub の ruleset などリポジトリの外で違反を実際に止める仕組みがある規則だけに使う。
 
 どの単位も Issue の終わりの条件に加えて次を満たせば終わり。
 
-- ローカルで `mise run check` を通す。 <!-- RULE-k4b8 -->
+- CI の `check:ci` が実行しない `check:instructions` と `check:dev-tools` は手元でしか確かめられないので、`mise run check` を通す。 <!-- RULE-k4b8 -->
 - 検査を止める変更も弱める変更もない（テストの削除、skip、閾値の緩和、eslint-disable）。 <!-- RULE-d7s6 -->
 - 試作（whyline-proto）のコードは写さない。参考に読むのはよい。 <!-- RULE-x9v4 -->
-
-## 構成
-
-- `ledger/schema.cue`  定義ファイルのスキーマ（Goal / Spec / Req / Decision と実装待ちの印）
-- `ledger/pending/`    実装待ちの印は REQ ごとに 1 ファイル（同じ package ledger）
-- `rules/*.rq`         違反を 1 行ずつ返す SELECT（?id ?message ?fix）
-- `fixtures/<rule>/`   ルールごとの pass / fail の定義ファイルと node:test
