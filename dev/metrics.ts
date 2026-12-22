@@ -2,11 +2,12 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readPrevious, type WeeklyRun } from "./audit-weekly.ts";
-import { github, list } from "./roadmap-github.ts";
+import { github, list, repo } from "./roadmap-github.ts";
 
 type Issue = { number: number; created_at: string; pull_request?: { merged_at: string | null } };
 type Timing = Pick<WeeklyRun, "commit" | "startedAt" | "checkMs" | "whylineCheckMs">;
 const week = 7 * 24 * 60 * 60 * 1000;
+const requiredLabels = ["inconsistency", "gate-override"] as const;
 
 function timestamp(value: unknown, source: string): number {
   const ms = typeof value === "string" ? Date.parse(value) : NaN;
@@ -25,7 +26,22 @@ function monday(ms: number): number {
   return date.setUTCHours(0, 0, 0, 0);
 }
 
-function counts(label: "inconsistency" | "gate-override"): Map<number, number> {
+function checkLabels(): void {
+  // 未登録のラベルで Issue を絞り込んでも、該当 0 件と区別できない。
+  const missing = new Set<string>(requiredLabels);
+  for (const label of list<{ name: string }>(github, "labels")) {
+    if (typeof label?.name !== "string" || !label.name.trim()) {
+      throw new Error("GitHub のラベル一覧を読み取れません。");
+    }
+    missing.delete(label.name);
+  }
+  if (missing.size) {
+    throw new Error(`ラベル ${[...missing].join("、")} が未登録です。` +
+      `管理者は https://github.com/${repo}/labels で不足しているラベルを作成してください。`);
+  }
+}
+
+function counts(label: typeof requiredLabels[number]): Map<number, number> {
   const merged = label === "gate-override";
   const path = `issues?state=${merged ? "closed" : "all"}&labels=${label}&sort=created&direction=asc`;
   const seen = new Map<number, number>();
@@ -122,6 +138,7 @@ function durations(files: string[]) {
 }
 
 function metrics(files: string[]): string {
+  checkLabels();
   const runs = durations(files);
   const missed = counts("inconsistency");
   const overrides = counts("gate-override");
@@ -152,6 +169,7 @@ try {
   const usage = "使い方: mise run metrics [-- 週次点検の報告書.md ...]";
   if (files.length === 1 && files[0] === "--help") {
     console.log(usage);
+    console.log(`集計には GitHub の ${requiredLabels.join(" と ")} ラベルが必要です。`);
     console.log("gh で Issue と PR を取得し、手元の週次点検の履歴と合わせて集計します。");
     console.log("別のクローンの点検も含めるには、末尾の隠しコメントを含む報告書を 1 ファイルに 1 件ずつ渡してください。");
   } else {
