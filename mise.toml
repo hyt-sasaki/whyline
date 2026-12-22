@@ -95,3 +95,7 @@ run = "node dev/autolinks-apply.ts"
 [tasks."body:check"]
 description = "Warn about undefined IDs in the body of an issue or pull request by number"
 run = "node dev/body-check.ts"
+
+[tasks."roadmap:check"]
+description = "Render the fixed dashboard and check 390px and 1100px in Chromium"
+run = "node dev/dashboard.browser.ts"
