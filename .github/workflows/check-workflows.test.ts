@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -31,11 +31,13 @@ test("the check job runs setup and check:ci once, in order", () => {
 });
 
 test("the check job and status publisher pass alongside a push-only workflow", (t) => {
+  // 実際の workflow 一式をコピーした上で、テスト用に push.yaml を 1 件足す。
+  const count = readdirSync(import.meta.dirname).filter(name => name.endsWith(".yml") || name.endsWith(".yaml")).length;
   const result = checkWorkflows(t, {
     "push.yaml": "on: push\njobs:\n  audit:\n    steps:\n      - run: mise run audit:weekly\n",
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /3 件、違反 0 件/);
+  assert.equal(result.stdout.trim(), `workflow の照合: ${count + 1} 件、違反 0 件`);
 });
 
 test("a direct check after check:ci reports the step and where to add the dependency", (t) => {
