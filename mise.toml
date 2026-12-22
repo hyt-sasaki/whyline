@@ -32,7 +32,8 @@ run = "apm audit --ci"
 [tasks."check:distribution"]
 description = "Check the skills and hooks shipped to whyline projects"
 dir = "apm"
-run = "apm audit --ci"
+# APM considers the lock optional for a package without dependencies.
+run = ["test -s apm.lock.yaml", "apm audit --ci"]
 
 [tasks."check:dev-tools"]
 description = "Run tests for development tools"
