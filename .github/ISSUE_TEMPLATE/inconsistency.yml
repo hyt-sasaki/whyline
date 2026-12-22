@@ -1,0 +1,19 @@
+name: 検査をすり抜けた不整合
+description: マージ後に見つけた不整合を 1 件ずつ記録します。
+labels: [inconsistency]
+body:
+  - type: textarea
+    id: missed-check
+    attributes:
+      label: 捕まえるべきだった検査
+      description: どの規則やテストで、どんな不整合を見つけるはずでしたか。
+    validations:
+      required: true
+  - type: input
+    id: related-ids
+    attributes:
+      label: 関わる ID
+      description: 不整合に関わる要求や決定などの ID を書いてください。複数あれば空白で区切ります。
+      placeholder: REQ-vvf7
+    validations:
+      required: true

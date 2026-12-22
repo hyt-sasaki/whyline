@@ -45,6 +45,10 @@ depends = ["check:ci", "check:instructions", "check:dev-tools"]
 description = "Run all local checks on the last fetched origin/main in a temporary worktree"
 run = "node dev/audit-weekly.ts"
 
+[tasks.metrics]
+description = "Summarize weekly inconsistencies, gate overrides and check times (optional audit reports as arguments)"
+run = "node dev/metrics.ts"
+
 [tasks.sandbox]
 description = "Install the packed kit and initialize a disposable Git repository"
 run = "node dev/sandbox.ts"
