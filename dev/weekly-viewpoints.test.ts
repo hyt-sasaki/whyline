@@ -78,6 +78,14 @@ test("投稿者・先頭行・提出状態が違うものは集計せず、旧�
   assert.doesNotMatch(report, /消す・まとめる候補|足す・直す候補/);
 });
 
+test("末尾が fix で要修正の印を欠くレビューを、修正なしのレビューとして数えない", () => {
+  const numbered = review(1, "1. 依存を整理する。");
+  numbered.body += "\n<!-- review-verdict: fix -->";
+  const report = weeklyViewpoints(commit, fixture([numbered]));
+  assert.match(report, /レビュー 0 件を集計.*1 件は除き/);
+  assert.doesNotMatch(report, /消す・まとめる候補/);
+});
+
 test("全ページからマージ日時順に 20 件を選び、未マージ、重複と 21 件目を数えない", () => {
   const reads: number[] = [];
   const methods = new Set<string>();
