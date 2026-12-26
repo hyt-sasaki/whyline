@@ -113,12 +113,9 @@ export function changedDefinition(files: string[], base: string): string {
   const check = new Set([...checkDependencies(fork, before, eitherRef), ...checkDependencies("HEAD", after, eitherRef)]);
   const changed: [string, Side][] = [];
   for (const path of paths) {
-    if (check.has(path)) {
-      changed.push([path, "check"]);
-      continue;
-    }
     const match = prefixes.find(([prefix]) => prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix)?.[1];
     if (match && match !== "free") changed.push([path, match === "impl" ? "impl" : "check"]);
+    else if (check.has(path)) changed.push([path, "check"]);
   }
   return changed.length ? `package ledger\nchanged: ${JSON.stringify(Object.fromEntries(changed))}\n` : "";
 }
