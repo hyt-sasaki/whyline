@@ -31,7 +31,7 @@ function put(root: string, file: string, data: string): void {
 }
 
 function whyline(root: string, command: string) {
-  const run = spawnSync(process.execPath, [join(import.meta.dirname, "../src/main.ts"), command], {
+  const run = spawnSync(process.execPath, [join(import.meta.dirname, "../../src/main.ts"), command], {
     cwd: root, encoding: "utf8", timeout: 30_000,
   });
   assert.ifError(run.error);
@@ -57,7 +57,7 @@ test("pending acceptance is type-checked and run with a real TypeScript 5 compil
   put(root, "unrelated/broken.ts", 'const unrelated: number = "not part of the acceptance test";');
   const modules = join(root, "node_modules");
   mkdirSync(modules);
-  symlinkSync(join(import.meta.dirname, "../node_modules/typescript-for-deps"), join(modules, "typescript"), "dir");
+  symlinkSync(join(import.meta.dirname, "../../node_modules/typescript-for-deps"), join(modules, "typescript"), "dir");
   const version = execFileSync(process.execPath, [join(modules, "typescript/bin/tsc"), "--version"], { encoding: "utf8" });
   assert.match(version, /^Version 5\.9\.3\b/);
 
