@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>手元の確認を explainer にまとめる | whyline #224</title>
+<style>
+:root{color-scheme:light;--text:#172e37;--ink:#123846;--teal:#006457;--muted:#485d66;--line:#d5dfdc;--sand:#fff6e3;--warm:#85400e;--mint:#e6f4f0;--paper:#fff;--canvas:#f8faf8;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box;min-width:0}
+html{font-size:16px;scroll-padding-top:16px}
+body{margin:0;background:var(--canvas);color:var(--text);font-family:"Hiragino Sans","Noto Sans CJK JP","Yu Gothic",sans-serif;line-height:1.85;overflow-wrap:anywhere}
+main{margin:0 auto;width:min(100%,860px);padding:0 clamp(16px,4vw,36px) 44px}
+a{color:var(--teal);text-decoration-thickness:1px;text-underline-offset:.22em}
+a:hover{color:#123846;text-decoration-thickness:2px}
+a:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid #097d79;outline-offset:3px}
+header{border-bottom:1px solid #b7cac4;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:17px 0 13px;font-size:13px;letter-spacing:.02em}
+.brand{font:700 15px var(--mono);color:var(--ink);letter-spacing:.02em}
+header a{text-decoration:none;font-weight:650}
+header div{display:flex;gap:12px;align-items:center}
+header div a{border-left:1px solid #bdceca;padding-left:12px}
+h1,h2,h3,p,figure,dl,dd,ol{margin:0}
+h1,h2,h3{line-height:1.45;color:var(--ink);font-weight:750}
+h1{font-size:clamp(1.58rem,4.3vw,2.5rem);letter-spacing:-.03em;margin:10px 0 22px;text-wrap:balance}
+h1 span{color:var(--teal)}
+h2{font-size:clamp(1.28rem,3vw,1.62rem);letter-spacing:-.02em;margin-bottom:17px}
+h3{font-size:clamp(1.05rem,2.6vw,1.24rem);letter-spacing:-.01em}
+p+p{margin-top:10px}
+.kicker{margin-top:25px;font-size:13px;color:var(--muted);font-weight:600;letter-spacing:.04em}
+#status{padding:16px 22px 17px;background:var(--sand);border-left:4px solid #b66724;border-radius:0 8px 8px 0;color:#532e12}
+#status strong{font-size:1.2rem;letter-spacing:.02em;color:var(--warm)}
+#status p{font-size:.92rem;margin:5px 0 7px}
+#status ol{padding-left:1.4em;font-size:.95rem;line-height:1.7}
+#status li+li{margin-top:5px}
+#status a{color:#6b370e;text-decoration-color:#be8e64}
+#status code{background:#f9e6c6}
+#status .row{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;line-height:1.55}
+#status .row small{font-size:.83rem;font-weight:650;color:var(--warm)}
+.intro{margin:20px 0 26px}
+.intro p+p{font-weight:650;margin-top:8px}
+section{border-top:1px solid var(--line);margin-top:30px;padding-top:28px}
+code{font-family:var(--mono);font-size:.92em;background:#e8eeec;padding:.12em .26em;border-radius:4px}
+figure{background:var(--paper);margin:18px 0;border:1px solid var(--line);border-radius:10px;padding:16px 15px 12px}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.panels>div+div{border-left:1px dashed #c8d8d4;padding-left:16px}
+svg{display:block;width:100%;height:auto;max-width:360px;margin:0 auto}
+svg text{fill:var(--text);font-family:inherit;font-size:13px;font-weight:650;text-anchor:middle}
+svg .small{font-size:11.5px;font-weight:500}
+svg .white{fill:white}
+svg a:hover path,svg a:hover rect{stroke-width:2.4px}
+svg a:hover text{text-decoration:underline}
+figcaption{color:var(--muted);font-size:.82rem;margin-top:8px;text-align:center}
+.phase{font-size:.85rem;font-weight:700;color:var(--muted);margin-bottom:4px;text-align:center}
+.phase.after{color:var(--teal)}
+details{border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+summary{cursor:pointer;color:var(--teal);padding:12px 14px;line-height:1.6;font-size:.94rem;font-weight:650;display:flex;align-items:center;justify-content:space-between;gap:10px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"＋";flex-shrink:0;font:500 1.12rem var(--mono)}
+details[open]>summary::after{content:"−"}
+summary:hover{background:#f2f8f5;border-radius:8px}
+details[open]>summary{border-bottom:1px solid var(--line)}
+.question{border-color:#9fbeb5;background:#edf7f3;margin-top:14px}
+.question>summary{padding:14px 18px;color:#035647;font-size:1rem}
+.answer{padding:16px 18px;background:white;border-radius:0 0 8px 8px}
+.head{font-size:.92rem;color:var(--muted);display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap}
+.head a{font-family:var(--mono);font-size:.95em}
+article{padding:21px clamp(16px,3vw,25px) 22px;margin-top:16px;border:1px solid var(--line);border-radius:10px;background:#fff}
+article:target{border-color:var(--teal);box-shadow:0 0 0 2px #d0e6de}
+.article-heading{display:flex;align-items:baseline;gap:10px;margin-bottom:15px}
+.num{font:600 .92rem var(--mono);color:var(--teal)}
+dl{display:grid;grid-template-columns:11.6rem minmax(0,1fr);gap:10px 20px;font-size:.943rem;line-height:1.76}
+dt{font-weight:650;color:var(--muted);font-size:.855rem;padding-top:.15em}
+.result{display:inline-block;color:var(--teal);font-weight:700;background:var(--mint);line-height:1.5;border-radius:4px;font-size:.87rem;padding:1px 6px;margin:3px 0}
+.result.warn{background:var(--sand);color:var(--warm)}
+article details{margin-top:16px;background:var(--canvas)}
+.proof{padding:14px}
+.proof p{color:var(--muted);font-weight:650;font-size:.82rem}
+.proof p:not(:first-child){margin-top:16px}
+pre{margin:5px 0 0;border-radius:6px;background:#102f3c;color:#f2fbfc;font:13px/1.7 var(--mono);max-width:100%;overflow-x: auto;white-space:pre;padding:12px 14px;tab-size:4}
+pre code{font:inherit;white-space:pre;overflow-wrap:normal;color:inherit;background:transparent;padding:0}
+pre.out{color:#15463e;background:#e4f0eb}
+footer{border-top:1px solid var(--line);padding-top:15px;margin-top:30px;display:flex;justify-content:space-between;gap:10px;font-size:.85rem;color:var(--muted)}
+@media(max-width:710px){
+  dl{display:block}dt{margin-bottom:3px;padding-top:0}dd+dt{margin-top:13px}
+  .panels{grid-template-columns:1fr;gap:12px}
+  .panels>div+div{border-left:0;border-top:1px dashed #c8d8d4;padding:12px 0 0}
+}
+@media(max-width:510px){
+  body{font-size:.95rem;line-height:1.77}header{padding:13px 0 11px;font-size:.76rem}
+  .brand{font-size:.88rem}header div{gap:8px}header div a{padding-left:8px}
+  h1{margin:6px 0 15px;font-size:clamp(1.42rem,6.62vw,1.8rem);line-height:1.4}
+  .kicker{font-size:.77rem;letter-spacing:0;margin-top:16px}
+  #status{padding:13px 12px 14px}#status ol,#status p{font-size:.875rem}
+  #status strong{font-size:1.1rem}.intro{margin:16px 0}
+  section{padding-top:22px;margin-top:22px}h2{margin-bottom:12px}
+  figure{padding:12px 6px}figcaption{padding:0 4px}
+  .proof{padding:9px}pre{font-size:12px;padding:10px}summary{font-size:.885rem;padding:10px 12px}
+  article{padding:16px 13px 15px;margin-top:13px}.article-heading{gap:8px}
+  dl{font-size:.91rem}.head a{font-size:.84rem}
+}
+</style>
+</head>
+<body>
+<main id="top">
+<header><div><span class="brand">whyline</span><a href="https://github.com/hyt-sasaki/whyline/issues/224" >Issue #224</a> </div><a href="#record">確認の記録へ ↓</a> </header>
+<div class="kicker">PR の「何が変わるか」「判断してほしいこと」を補う資料</div>
+<h1>手元の確認は <span>explainer</span> にまとめます</h1>
+<aside id="status" aria-label="マージ前に残る確認">
+<div class="row"><strong>未検証 2 件</strong><small>マージの判断は保留</small></div>
+<p>GitHub API が HTTP 403 を返し、<code>mise run check</code> が通りませんでした。</p>
+<ol><li><a href="#rec5"><code>main</code> の必須チェックとワークフローの照合</a> </li><li><a href="#rec6"><code>body:check</code> による Issue #224 の本文中の ID と定義の照合</a> </li></ol>
+</aside>
+<div class="intro"><p><a href="https://github.com/hyt-sasaki/whyline/pull/170" >#170</a> では、<code>gh</code> で PR 本文と定義を取得する操作が未検証だと、箇条書きの 6 つ目に書かれていました。</p><p>説明資料（explainer）だけを読む管理者にも、何が未検証か伝えるにはどうしますか。</p></div>
+<section>
+<h2>確認の記録をどこに置くか</h2>
+<p>これまでは PR 本文と別の Markdown 資料に同じ記録を書き、管理者が読む explainer にはその記録がありませんでした。</p>
+<figure>
+<div class="panels"><div><p class="phase ">変更前</p><svg viewBox="0 0 328 238" role="group" aria-label="変更前。手元の確認が PR 本文と別の資料に分かれ、管理者が開く説明資料へは届かない。"><defs><marker id="end-old" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto" viewBox="0 0 6 6"><path d="M0 0L6 3L0 6Z" fill="#536977"/></marker></defs><a href="https://github.com/hyt-sasaki/whyline/blob/37b2910/.apm/skills/pr-writing/SKILL.md#L21-L45" aria-label="手元の確認の記録" ><title>手元の確認の記録</title><rect id="old-input" x="102" y="4" width="124" height="33" rx="16" fill="#536977" stroke="#536977" stroke-width="1.4"/><text data-explainer-shape="old-input" class="white" x="164" y="25">手元の確認</text></a> <a href="https://github.com/hyt-sasaki/whyline/blob/37b2910/.github/pull_request_template.md#L28-L42" aria-label="本文に記録する経路" ><title>本文に記録する経路</title><path d="M164 37V47H80V62" stroke="transparent" stroke-width="12" fill="none"/><path d="M164 37V47H80V62" fill="none" stroke="#536977"  stroke-width="2" marker-end="url(#end-old)"/></a> <a href="https://github.com/hyt-sasaki/whyline/blob/37b2910/.apm/skills/issue-pr-artifacts/SKILL.md#L12-L18" aria-label="別の資料に記録する経路" ><title>別の資料に記録する経路</title><path d="M164 37V47H248V62" stroke="transparent" stroke-width="12" fill="none"/><path d="M164 37V47H248V62" fill="none" stroke="#536977"  stroke-width="2" marker-end="url(#end-old)"/></a> <a href="https://github.com/hyt-sasaki/whyline/blob/37b2910/.github/pull_request_template.md#L28-L42" aria-label="PR 本文" ><title>PR 本文</title><rect id="old-doc80" x="20" y="65" width="120" height="60" rx="7" fill="#eef2f4" stroke="#536977" stroke-width="1.4"/><text data-explainer-shape="old-doc80" class="" x="80" y="87">PR 本文</text><path d="M54 101l3 3 5 -6 M68 101h39" fill="none" stroke="#536977" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M54 111l3 3 5 -6 M68 111h27" fill="none" stroke="#536977" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></a> <a href="https://github.com/hyt-sasaki/whyline/blob/37b2910/.apm/skills/issue-pr-artifacts/SKILL.md#L12-L18" aria-label="別の資料" ><title>別の資料</title><rect id="old-doc248" x="188" y="65" width="120" height="60" rx="7" fill="#eef2f4" stroke="#536977" stroke-width="1.4"/><text data-explainer-shape="old-doc248" class="" x="248" y="87">別の資料</text><path d="M222 101l3 3 5 -6 M236 101h39" fill="none" stroke="#536977" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M222 111l3 3 5 -6 M236 111h27" fill="none" stroke="#536977" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></a> <path d="M80 125V142H151 M248 125V142H177 M164 155V168" stroke="#9aa5a6" stroke-width="1.6" stroke-dasharray="4 4" fill="none"/><a href="https://github.com/hyt-sasaki/whyline/blob/37b2910/.apm/skills/issue-pr-artifacts/SKILL.md#L12-L18" aria-label="管理者が読む資料には届かない" ><title>管理者が読む資料には届かない</title><circle cx="164" cy="142" r="12" fill="#fcead7"/><path d="M159 137l10 10M169 137l-10 10" fill="none" stroke="#a34517" stroke-width="2.4" stroke-linecap="round"/></a> <a href="https://github.com/hyt-sasaki/whyline/blob/37b2910/.apm/skills/issue-pr-artifacts/SKILL.md#L12-L18" aria-label="従来の説明資料" ><title>従来の説明資料</title><rect id="old-ex" x="93" y="167" width="142" height="62" rx="7" fill="white" stroke="#93a8ac" stroke-width="1.4"/><text data-explainer-shape="old-ex" class="" x="164" y="190">explainer</text><text data-explainer-shape="old-ex" class="small" x="164" y="213">確認の記録なし</text></a> <a href="https://github.com/hyt-sasaki/whyline/blob/37b2910/.apm/skills/issue-pr-artifacts/SKILL.md#L12-L18" aria-label="管理者が読む説明資料" ><title>管理者が読む説明資料</title><path d="M236 198H268" stroke="transparent" stroke-width="12" fill="none"/><path d="M236 198H268" fill="none" stroke="#536977"  stroke-width="2" marker-end="url(#end-old)"/></a> <a href="https://github.com/hyt-sasaki/whyline/blob/37b2910/.apm/skills/pr-writing/SKILL.md#L21-L45" aria-label="管理者の判断" ><title>管理者の判断</title><circle cx="293" cy="198" r="20" fill="#eef2f4"/><circle cx="293" cy="191" r="5.6" fill="#536977"/><path d="M282 208C282 194 304 194 304 208Z" fill="#536977"/><text x="293" y="232" class="small">管理者</text></a> </svg></div><div><p class="phase after">変更後</p><svg viewBox="0 0 328 238" role="group" aria-label="変更後。記録は説明資料へ。未検証や失敗は本文の判断欄へも届き、管理者は説明資料で両方を読める。"><defs><marker id="end-new" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto" viewBox="0 0 6 6"><path d="M0 0L6 3L0 6Z" fill="#006457"/></marker></defs><a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/.apm/skills/pr-writing/SKILL.md#L45-L62" aria-label="手元の確認の記録" ><title>手元の確認の記録</title><rect id="new-input" x="102" y="4" width="124" height="33" rx="16" fill="#006457" stroke="#006457" stroke-width="1.4"/><text data-explainer-shape="new-input" class="white" x="164" y="25">手元の確認</text></a> <a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/.github/pull_request_template.md#L12-L32" aria-label="失敗と未検証は判断欄にも残す" ><title>失敗と未検証は判断欄にも残す</title><path d="M123 37V48H67V64" stroke="transparent" stroke-width="12" fill="none"/><path d="M123 37V48H67V64" fill="none" stroke="#006457" stroke-dasharray="4 4" stroke-width="2" marker-end="url(#end-new)"/></a> <a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/.apm/skills/pr-writing/SKILL.md#L45-L62" aria-label="記録を説明資料に集める" ><title>記録を説明資料に集める</title><path d="M204 37V64" stroke="transparent" stroke-width="12" fill="none"/><path d="M204 37V64" fill="none" stroke="#006457"  stroke-width="2" marker-end="url(#end-new)"/></a> <a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/.github/pull_request_template.md#L12-L32" aria-label="PR 本文のマージ判断" ><title>PR 本文のマージ判断</title><rect id="new-body" x="8" y="67" width="118" height="82" rx="7" fill="#fff6e5" stroke="#c38954" stroke-width="1.4"/><text data-explainer-shape="new-body" class="" x="67" y="88">PR 本文</text><text data-explainer-shape="new-body" class="small" x="67" y="109">マージしてよいか</text><g transform="translate(24 128)"><path d="M0 -8L8 6H-8Z" fill="#994a12"/><path d="M0 -3v4m0 2v1" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round"/></g><text data-explainer-shape="new-body" class="small" x="76" y="133">未検証・失敗</text></a> <a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/.apm/skills/issue-pr-artifacts/SKILL.md#L68-L77" aria-label="説明資料の冒頭と確認の記録" ><title>説明資料の冒頭と確認の記録</title><rect id="new-ex" x="142" y="67" width="178" height="96" rx="7" fill="#e2f3ed" stroke="#006457" stroke-width="1.4"/><text data-explainer-shape="new-ex" class="" x="231" y="88">explainer</text><rect id="new-risk" x="152" y="96" width="158" height="25" rx="4" fill="#fff6e5" stroke="#d6aa76" stroke-width="1.4"/><g transform="translate(189 108)"><path d="M0 -8L8 6H-8Z" fill="#994a12"/><path d="M0 -3v4m0 2v1" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round"/></g><text data-explainer-shape="new-risk" class="small" x="241" y="113">未検証・失敗</text><text data-explainer-shape="new-ex" class="small" x="202" y="145">確かめたこと</text><path d="M254 135l3 3 5 -6 M268 135h39" fill="none" stroke="#006457" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M254 145l3 3 5 -6 M268 145h27" fill="none" stroke="#006457" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></a> <a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/.apm/skills/issue-pr-artifacts/SKILL.md#L68-L77" aria-label="確認の根拠も管理者へ届く" ><title>確認の根拠も管理者へ届く</title><path d="M231 164V198H268" stroke="transparent" stroke-width="12" fill="none"/><path d="M231 164V198H268" fill="none" stroke="#006457"  stroke-width="2" marker-end="url(#end-new)"/></a> <path d="M67 149V198H208" stroke="#b27638" fill="none" stroke-width="1.7" stroke-dasharray="4 4"/><a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/.apm/skills/pr-writing/SKILL.md#L21-L31" aria-label="マージ判断も管理者へ届く" ><title>マージ判断も管理者へ届く</title><path d="M208 198H228" stroke="transparent" stroke-width="12" fill="none"/><path d="M208 198H228" fill="none" stroke="#006457" stroke-dasharray="4 4" stroke-width="2" marker-end="url(#end-new)"/></a> <circle cx="231" cy="198" r="4" fill="#006457"/><a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/.apm/skills/pr-writing/SKILL.md#L21-L31" aria-label="管理者の判断" ><title>管理者の判断</title><circle cx="293" cy="198" r="20" fill="#e2f3ed"/><circle cx="293" cy="191" r="5.6" fill="#006457"/><path d="M282 208C282 194 304 194 304 208Z" fill="#006457"/><text x="293" y="232" class="small">管理者</text></a> </svg></div></div>
+<figcaption>図の箱や矢印を選ぶと、各時点の書き方を開けます。</figcaption>
+</figure>
+<p>この PR から手順と出力は explainer に集め、未検証や失敗は PR 本文の「マージしてよいか」にも残します。</p>
+<p>記録の 4 項目と記入例は <a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/.apm/skills/pr-writing/SKILL.md#L45-L62" ><code>pr-writing</code> の「確認の記録」</a> で確認できます。</p>
+</section>
+<section>
+<h2>文書だけの PR なら省けるか</h2>
+<p><code>src/</code> や <code>dev/</code>、受け入れテスト、定義ファイルなど、<a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/dev/artifacts-needed.ts#L4-L6" >従来の対象</a> が一つでも変われば explainer が必要です。</p><p>必須の資料を省けるのは、文書だけの PR で「外から見える振る舞いが変わるか」の<a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/dev/artifacts-needed.ts#L45-L65" >「変わらない」だけ</a> を選んだときです。</p><p>資料を省ける場合も、手元で確かめたことがあれば explainer を作り、<a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/.apm/skills/issue-pr-artifacts/SKILL.md#L28-L33" >レビュー</a> で記録を確かめます。</p>
+<details class="question"><summary>スキルの文言を直して「変わらない」を選び、本文のコメントに「変わる」のチェックが残っていたら、資料は必要ですか。</summary><div class="answer"><p><a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/dev/artifacts-needed.ts#L8-L43" >コメントやコードブロック</a> の中のチェックは数えないので、「変わらない」だけを選んだことになり、資料を省けます。</p></div></details>
+</section>
+<section id="record">
+<h2>確かめたこと</h2>
+<p class="head"><span>確かめた commit（最新の head）</span><a href="https://github.com/hyt-sasaki/whyline/commit/813ce4f" >813ce4f502793d3c88374d1450b2c1f00d71d11f</a> </p>
+<article id="rec1">
+<div class="article-heading"><span class="num">01</span><h3>スキルの原本と配布先</h3></div>
+<dl><dt>確かめたこと</dt><dd>テンプレートから確認欄が消え、書き方と例が <code>pr-writing</code> の 1 か所に残っているか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>ファイルの一致は機械で検査できますが、古い案内と新しい案内が矛盾しないかは読み比べる必要があります。</dd>
+<dt>確かめ方と結果</dt><dd><code>apm install</code> で配置した 4 ファイルは原本と一致し、変更したロックの 8 項目もそのハッシュでした。 <span class="result ">通った</span></dd>
+<dt>これで足りると言える理由</dt><dd>変更した原本、両方の配布先、テンプレート、<code>dev/artifacts-needed.ts</code> を読み、旧形式へ誘導する文が残っていないことも確認しました。</dd>
+</dl>
+<details><summary>配布先とテンプレートを照合した結果を開く</summary><div class="proof"><p>実行したコマンド</p><pre class="" tabindex="0"><code>mise exec -- env HOME="$E/home" XDG_CACHE_HOME="$E/cache" apm install</code></pre><p>出力の抜粋</p><pre class="out" tabindex="0"><code>[i] Targets: agent-skills, claude  (source: apm.yml)
+  |-- 2 skill(s) integrated -&gt; .agents/skills/, .claude/skills/
+[*] Updated local content in 5.3s.</code></pre><p>実行したコマンド</p><pre class="" tabindex="0"><code>set -e
+git diff --check origin/main...HEAD
+for skill in issue-pr-artifacts pr-writing; do
+  for dir in .agents .claude; do
+    cmp ".apm/skills/$skill/SKILL.md" "$dir/skills/$skill/SKILL.md"
+    echo "$dir/$skill OK"
+  done
+done
+git diff --numstat origin/main...HEAD -- apm.lock.yaml
+git grep -n '自動の検査で足りない理由' -- .apm/skills | cut -d: -f1,2
+git grep -n '確かめたことを' -- .github/pull_request_template.md
+python3 - &lt;&lt;'PY'
+from hashlib import sha256
+from pathlib import Path
+from subprocess import check_output
+import yaml
+before = yaml.safe_load(check_output(["git", "show", "origin/main:apm.lock.yaml"]))
+after = yaml.safe_load(Path("apm.lock.yaml").read_text())
+count = 0
+for skill in ("issue-pr-artifacts", "pr-writing"):
+    src = Path(".apm/skills", skill, "SKILL.md")
+    digest = "sha256:" + sha256(src.read_bytes()).hexdigest()
+    for site in (".agents", ".claude"):
+        name = f"{site}/skills/{skill}/SKILL.md"
+        hashes = before["local_deployed_file_hashes"]
+        row, = (r for r in before["deployments"] if r["value"] == name)
+        assert hashes[name] != digest and row["content_hash"] != digest
+        hashes[name] = row["content_hash"] = digest
+        count += 2
+assert before == after
+print(count, "hashes match the sources; no other lock changes")
+PY</code></pre><p>出力</p><pre class="out" tabindex="0"><code>.agents/issue-pr-artifacts OK
+.claude/issue-pr-artifacts OK
+.agents/pr-writing OK
+.claude/pr-writing OK
+8	8	apm.lock.yaml
+.apm/skills/pr-writing/SKILL.md:51
+.apm/skills/pr-writing/SKILL.md:58
+.github/pull_request_template.md:32:- [ ] 変わる（手元で確かめたことを `explainer` に書く）
+8 hashes match the sources; no other lock changes</code></pre></div></details>
+</article><article id="rec2">
+<div class="article-heading"><span class="num">02</span><h3>テンプレートから決める資料</h3></div>
+<dl><dt>確かめたこと</dt><dd>別のプログラムから <a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/dev/artifacts-needed.ts#L45-L65" ><code>neededArtifacts(paths, body)</code></a> を呼び出すと、従来どおり資料名の配列が返るか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>選択の組み合わせは<a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/dev/artifacts-needed.test.ts#L10-L46" >テスト済み</a> ですが、実際のテンプレートとこの PR の原稿を読む検査はありません。</dd>
+<dt>確かめ方と結果</dt><dd>文書だけで「変わらない」のみ選んだ例は空配列 <code>[]</code>、残る 7 例とこの PR は explainer だけでした。 <span class="result ">通った</span></dd>
+<dt>これで足りると言える理由</dt><dd>文書と対象ファイルの違い、選択の曖昧さ、<a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/dev/artifacts-needed.ts#L8-L43" >コメントとコード</a> の扱いを同じ原本から比較できます。</dd>
+</dl>
+<details><summary>本文 8 例とこの PR の判定結果を開く</summary><div class="proof"><p>実行したコマンド</p><pre class="" tabindex="0"><code>mise exec -- node --input-type=module &lt;&lt;'JS'
+import { readFileSync } from "node:fs";
+import { neededArtifacts } from "./dev/artifacts-needed.ts";
+const body = readFileSync(".github/pull_request_template.md", "utf8");
+const docs = [".apm/skills/pr-writing/SKILL.md"];
+const no = body.replace("- [ ] 変わらない", "- [X] 変わらない");
+const yes = body.replace("- [ ] 変わる", "- [x] 変わる");
+const both = no.replace("- [ ] 変わる", "- [x] 変わる");
+const fake = "- [x] 変わらない";
+for (const [label, text, paths = docs] of [
+  ["#160", yes, ["AGENTS.md", ".github/pull_request_template.md"]],
+  ["#93", no], ["#104", no, ["acceptance/a.test.ts", "ledger/specs.cue"]],
+  ["両方", both], ["選択なし", body], ["見出しなし", fake],
+  ["コメントだけ", body.replace("- [ ] 変わる", "&lt;!--\n" + fake + "\n--&gt;")],
+  ["コードだけ", body.replace("- [ ] 変わる", "~~~md\n" + fake + "\n~~~")],
+]) console.log(label, JSON.stringify(neededArtifacts(paths, text)));
+JS</code></pre><p>出力</p><pre class="out" tabindex="0"><code>#160 ["explainer"]
+#93 []
+#104 ["explainer"]
+両方 ["explainer"]
+選択なし ["explainer"]
+見出しなし ["explainer"]
+コメントだけ ["explainer"]
+コードだけ ["explainer"]</code></pre><p>実行したコマンド</p><pre class="" tabindex="0"><code>mise run artifacts:needed -- ../whyline-224-evidence/pr-body.md</code></pre><p>出力</p><pre class="out" tabindex="0"><code>explainer</code></pre></div></details>
+</article><article id="rec3">
+<div class="article-heading"><span class="num">03</span><h3>見落としを防ぐ診断</h3></div>
+<dl><dt>確かめたこと</dt><dd>見出しや件数の不備と、開くとはみ出す出力を、どこを直すか分かる形で知らせるか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>自動テストは<a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/dev/explainer-check.ts#L9-L27" >診断の一部</a> と終了コードを見ますが、表示した全文で直す箇所を特定できるかは読み手の判断です。</dd>
+<dt>確かめ方と結果</dt><dd>5 つの不備がそれぞれ終了コード 1 になり、件数と見出しを正しく置いて 200 文字の行を横に送れるようにすると 0 になりました。 <span class="result ">通った</span></dd>
+<dt>これで足りると言える理由</dt><dd>360 px と 900 px で同じ不備を検出し、直した例では「未検証 0 件」も有効だと分かります。</dd>
+</dl>
+<details><summary>不備のある 5 例と修正後の診断を開く</summary><div class="proof"><p>実行したコマンド</p><pre class="" tabindex="0"><code>mise exec -- node --input-type=module &lt;&lt;'JS'
+import { writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+const status = "&lt;p&gt;未検証 0 件&lt;/p&gt;";
+const heading = "&lt;h2&gt;確かめたこと&lt;/h2&gt;";
+const log = "&lt;details&gt;&lt;summary&gt;出力&lt;/summary&gt;&lt;pre&gt;" + "x".repeat(200) + "&lt;/pre&gt;&lt;/details&gt;";
+for (const [name, page, expected] of [
+  ["no-heading", status, 1],
+  ["no-count", heading, 1],
+  ["late-count", heading + status, 1],
+  ["folded", "&lt;details&gt;" + status + "&lt;/details&gt;" + heading, 1],
+  ["wide", status + heading + log, 1],
+  ["fixed", "&lt;style&gt;pre{overflow-x:auto}&lt;/style&gt;" + status + heading + log, 0],
+]) {
+  const file = "../whyline-224-evidence/" + name + ".html";
+  writeFileSync(file, "&lt;!doctype html&gt;&lt;meta charset=utf-8&gt;" + page);
+  const r = spawnSync(process.execPath, ["dev/explainer-check.ts", file], {encoding:"utf8"});
+  if (r.status !== expected) throw Error(r.stderr + r.stdout);
+  console.log(name, "exit", r.status);
+  for (const line of (r.stderr + r.stdout).trim().split("\n"))
+    console.log(line.replace(file + ":", ""));
+}
+JS</code></pre><p>出力</p><pre class="out" tabindex="0"><code>no-heading exit 1
+360px: 確認の記録に見出し「確かめたこと」を追加してください
+900px: 確認の記録に見出し「確かめたこと」を追加してください
+no-count exit 1
+360px: 見出し「確かめたこと」の前に「未検証 N 件」（0 件も）を折りたたまずに追加してください
+900px: 見出し「確かめたこと」の前に「未検証 N 件」（0 件も）を折りたたまずに追加してください
+late-count exit 1
+360px: 見出し「確かめたこと」の前に「未検証 N 件」（0 件も）を折りたたまずに追加してください
+900px: 見出し「確かめたこと」の前に「未検証 N 件」（0 件も）を折りたたまずに追加してください
+folded exit 1
+360px: 見出し「確かめたこと」の前に「未検証 N 件」（0 件も）を折りたたまずに追加してください
+900px: 見出し「確かめたこと」の前に「未検証 N 件」（0 件も）を折りたたまずに追加してください
+wide exit 1
+360px: ページの横幅: 1573px が 360px を超えています
+900px: ページの横幅: 1573px が 900px を超えています
+fixed exit 0
+360px: はみ出しなし
+900px: はみ出しなし</code></pre><p>実行したコマンド</p><pre class="" tabindex="0"><code>mise run explainer:check:test</code></pre><p>出力の抜粋</p><pre class="out" tabindex="0"><code>✔ 「確かめたこと」は本文の語だけでは足りず、見出しに直すと通る (12590.589486ms)
+✔ 未検証の件数を見出しの前に折りたたまずに示す。0 件も省かない (29826.424381ms)
+✔ 閉じた details の中の長い出力も両幅で検出し、pre 内で横に送れると通る (7476.670417ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0</code></pre></div></details>
+</article><article id="rec4">
+<div class="article-heading"><span class="num">04</span><h3>最初の画面と開閉</h3></div>
+<dl><dt>確かめたこと</dt><dd>この資料で未検証の内訳まで最初に読めて、折りたたみを開いても横に動くのは長い行だけか。</dd>
+<dt>自動の検査で足りない理由</dt><dd><code>explainer:check</code> は件数の<a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/dev/explainer-check.ts#L168-L192" >順と幅</a> を検査しますが、最初の画面に収まるかや、クリックで開閉できるかは判定しません。</dd>
+<dt>確かめ方と結果</dt><dd>Chromium で 3 通りの画面を開き、内訳の位置、全項目の開閉、出力内の横送りを確認しました。 <span class="result ">通った</span></dd>
+<dt>これで足りると言える理由</dt><dd>通信とページのスクリプトを無効にして、この HTML を幅 360 px・390 px・900 px で操作した結果です。</dd>
+</dl>
+<details><summary>3 画面での開閉と横送りの結果を開く</summary><div class="proof"><p>実行したコマンド</p><pre class="" tabindex="0"><code>mise exec -- node --input-type=module &lt;&lt;'JS'
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { withCheckPage } from "./dev/check-browser.ts";
+const html = readFileSync("../whyline-224-evidence/explainer.html", "utf8");
+await withCheckPage(async page =&gt; {
+  for (const [width, height] of [[360, 640], [390, 844], [900, 900]]) {
+    await page.setViewportSize({width, height});
+    await page.goto("about:blank");
+    await page.setContent(html);
+    await page.evaluate(() =&gt; document.fonts.ready);
+    assert.equal(await page.evaluate(() =&gt; scrollY), 0);
+    const status = page.locator("#status");
+    const box = await status.boundingBox();
+    assert.match(await status.innerText(), /未検証 2 件/);
+    assert.ok(box.y &gt;= 0 &amp;&amp; box.y + box.height &lt;= height);
+    const blocks = await page.locator("details").all();
+    let scrolled = false;
+    for (const block of blocks) {
+      const button = block.locator("summary");
+      const body = block.locator(":scope &gt; :nth-child(2)");
+      assert.ok(await body.isHidden());
+      await button.click();
+      assert.ok(await body.isVisible());
+      for (const pre of await block.locator("pre").all()) {
+        if (await pre.evaluate(p =&gt; (p.scrollLeft = 20, p.scrollLeft &gt; 0)))
+          scrolled = true;
+      }
+      assert.equal(await page.evaluate(() =&gt; document.documentElement.scrollWidth), width);
+      await button.click();
+      assert.ok(await body.isHidden());
+    }
+    assert.ok(scrolled);
+    console.log(width, "x", height, "status OK, toggles", blocks.length, "scroll OK");
+  }
+});
+JS</code></pre><p>出力</p><pre class="out" tabindex="0"><code>360 x 640 status OK, toggles 7 scroll OK
+390 x 844 status OK, toggles 7 scroll OK
+900 x 900 status OK, toggles 7 scroll OK</code></pre><p>実行したコマンド</p><pre class="" tabindex="0"><code>mise run explainer:check -- ../whyline-224-evidence/explainer.html</code></pre><p>出力</p><pre class="out" tabindex="0"><code>../whyline-224-evidence/explainer.html:360px: はみ出しなし
+../whyline-224-evidence/explainer.html:900px: はみ出しなし</code></pre></div></details>
+</article><article id="rec5">
+<div class="article-heading"><span class="num">05</span><h3>必須チェックの照合</h3></div>
+<dl><dt>確かめたこと</dt><dd><code>main</code> で実際に必須のチェックが、ワークフローで動くものと一致するか。</dd>
+<dt>自動の検査で足りない理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/.github/workflows/check-workflows.ts#L10-L24" >公開中の設定</a> を読み取る必要があり、テスト用の応答では現在の設定が分かりません。</dd>
+<dt>確かめ方と結果</dt><dd><code>mise run check</code> は終了コード 2 で、失敗したのは <code>check:workflows</code> だけでした。 <span class="result warn">未検証（設定の取得が HTTP 403）</span></dd>
+<dt>これで足りると言える理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/.github/workflows/check-workflows.test.ts#L12-L25" >テスト用の応答</a> では 4 件の照合で違反はありませんが、実際の設定との一致は判断できません。</dd>
+</dl>
+<details><summary>照合のエラーとテスト用の応答での結果を開く</summary><div class="proof"><p>実行したコマンド</p><pre class="" tabindex="0"><code>NODE_USE_ENV_PROXY=1 mise run --continue-on-error check</code></pre><p>出力の抜粋</p><pre class="out" tabindex="0"><code>[check:workflows] $ node .github/workflows/check-workflows.ts
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+ERROR 1 task(s) failed:
+[check:workflows] exited with status 2
+[check:workflows] ERROR task failed</code></pre><p>実行したコマンド</p><pre class="" tabindex="0"><code>mise exec -- node .github/workflows/check-workflows.ts --rules ../whyline-224-evidence/rules-fixture.json</code></pre><p>出力</p><pre class="out" tabindex="0"><code>workflow の照合: 4 件、違反 0 件</code></pre></div></details>
+</article><article id="rec6">
+<div class="article-heading"><span class="num">06</span><h3>Issue 本文の ID</h3></div>
+<dl><dt>確かめたこと</dt><dd>Issue #224 の本文に出てくる ID が定義ファイルにあるか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>検査には GitHub から取得した本文が必要で、PR 原稿の確認だけでは代用できません。</dd>
+<dt>確かめ方と結果</dt><dd><code>body:check</code> は取得に失敗したときの警告を出し、手元の PR 原稿からは<a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/dev/body-check.ts#L34-L44" >照合対象の ID</a> が見つかりませんでした。 <span class="result warn">未検証（Issue 本文を取得できず）</span></dd>
+<dt>これで足りると言える理由</dt><dd>照合を終えるには、GitHub API から本文を取得できる環境で <code>body:check</code> をもう一度実行する必要があります。</dd>
+</dl>
+<details><summary>Issue の警告と PR 原稿の検出結果を開く</summary><div class="proof"><p>実行したコマンド</p><pre class="" tabindex="0"><code>mise run body:check 224</code></pre><p>出力</p><pre class="out" tabindex="0"><code>[body:check] $ node dev/body-check.ts 224
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</code></pre><p>実行したコマンド</p><pre class="" tabindex="0"><code>mise exec -- node --input-type=module -e 'import {bodyIds} from "./dev/body-check.ts"; import {readFileSync} from "node:fs"; console.log([...await bodyIds(readFileSync(process.argv[1], "utf8"))])' ../whyline-224-evidence/pr-body.md</code></pre><p>出力</p><pre class="out" tabindex="0"><code>[]</code></pre></div></details>
+</article>
+</section>
+<footer><span>whyline · Issue #224</span><a href="#top">先頭に戻る ↑</a> </footer>
+</main>
+</body>
+</html>
