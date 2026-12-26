@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>依存を 1 件も読めずに通る検査を止める｜whyline #31</title>
+<style>
+:root{--ink:#172c36;--muted:#425863;--teal:#086b62;--sea:#ddf0e9;--coral:#a93626;--rose:#fff1e9;--paper:#fbfaf6;--line:#cfdbd9;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);font-family:"Noto Sans CJK JP","Yu Gothic",Meiryo,system-ui,sans-serif;color:var(--ink);font-size:16px;line-height:1.86;overflow-wrap:anywhere;line-break:strict}
+main,.bar,footer{width:min(1100px,calc(100% - 88px));margin:auto}
+header{border-top:5px solid var(--teal);border-bottom:1px solid var(--line)}
+.bar,nav,.legend,.blocktop,.source,.statushead,.recordtop{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.bar{min-height:65px;font:600 15px/1.4 var(--mono);letter-spacing:.008em}
+.bar strong{display:inline-flex;align-items:center;gap:10px;font-size:19px}
+.bar strong::before{content:"";display:block;width:16px;height:16px;border:3px solid var(--teal);border-radius:50% 50% 50% 0;transform:rotate(-45deg)}
+.bar span{color:var(--muted);font-size:13px;font-weight:400}
+nav{font-family:inherit;gap:23px;font-size:14px}
+a{color:var(--teal);text-decoration:underline;text-decoration-color:#70aca3;text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{text-decoration-thickness:2px;color:#144237}
+a:focus-visible,summary:focus-visible,input:focus-visible+label,pre:focus-visible{outline:3px solid #2475b6;outline-offset:4px}
+h1,h2,h3,h4,p,ul,ol,dl,dd,figure,pre{margin:0}
+h1,h2,h3,h4{line-height:1.42;letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:clamp(31px,3.7vw,46px);font-weight:800;margin:11px 0 18px;letter-spacing:-.052em}
+h2{font-size:clamp(24px,3vw,34px);line-height:1.52}
+h3{font-size:20px;margin:0 0 10px}
+h4{font-size:17px;margin:.5rem 0}
+p+p{margin-top:12px}
+p{max-width:47em}
+b,strong{font-weight:700}
+code{font:500 .94em/1.45 var(--mono);font-variant-ligatures:none;color:#143a42;padding:.10em .23em;background:#e9efeb;border-radius:4px;overflow-wrap:anywhere}
+a code{color:inherit}
+mark{background:linear-gradient(0deg,#c8e9d7 0 43%,transparent 43%);color:var(--ink)}
+.eyebrow,.tiny,.pill,.kicker{font:700 12px/1.55 var(--mono);letter-spacing:.07em;color:var(--teal)}
+.intro{display:grid;grid-template-columns:1.58fr 1fr;gap:34px;align-items:center;padding:38px 0 30px}
+.intro .body p{line-height:1.75}
+.alert{border:1px solid #edc8ba;border-left:5px solid var(--coral);border-radius:8px;background:var(--rose);padding:17px 20px;color:#652c20;font-size:14px;line-height:1.73}
+.statushead{justify-content:flex-start;gap:10px;margin-bottom:8px}
+.statushead b{color:#8c271e;font-size:18px}
+.statushead span{background:var(--coral);color:white;font-size:12px;padding:2px 8px;border-radius:3px;letter-spacing:.04em;font-weight:700}
+.alert ul{padding-left:21px;margin-bottom:8px}
+.alert a{color:#762818;text-decoration-color:#b35c48;font-weight:700}
+.alert p{padding-top:8px;border-top:1px solid #ebc7b8}
+.alert code{color:#722915;background:#f8dfd5}
+.slate{background:#173a42;color:#f7fcf8;border-radius:14px;display:grid;grid-template-columns:1fr 1fr;gap:0;padding:19px 13px;margin:0 0 18px;position:relative}
+.slate>div{padding:3px 28px 5px}
+.slate>div+div{border-left:1px dashed #779494}
+.slate .eyebrow{color:#b4d6d1}
+.slate .metric{font-family:var(--mono);font-size:32px;line-height:1.28;letter-spacing:-.025em;display:flex;align-items:baseline;gap:.4em;flex-wrap:wrap;font-weight:700;margin:8px 0}
+.metric span{font-size:15px;font-family:inherit;letter-spacing:normal;line-height:1.55}
+.slate p{font-size:14px}
+.slate .before .metric{color:#ffd0ba}
+.slate .after .metric{color:#88ebcd}
+.tiny,.note,figcaption{color:var(--muted);font-size:13.5px;line-height:1.76;letter-spacing:normal;font-weight:400}
+.legend{justify-content:flex-start;gap:10px 22px;font-size:13px;line-height:1.48;color:var(--muted)}
+.legend i{display:inline-block;width:32px;height:0;border-top:3px solid var(--teal);vertical-align:middle;margin-right:7px}
+.legend i.denied{border-top:3px dashed var(--coral);position:relative}
+.legend i.denied:after{position:absolute;top:-11px;left:10px;content:"×";font-weight:bold;color:var(--coral);background:var(--paper);line-height:1.12;font-size:17px}
+section{border-top:1px solid var(--line);padding:42px 0;margin-top:0;scroll-margin-top:20px}
+section.first{margin-top:34px}
+.blocktop{align-items:flex-start;margin-bottom:23px;gap:10px}
+.blocktop .kicker{display:block;margin:0 0 8px}
+.split{display:grid;grid-template-columns:minmax(260px,.94fr) minmax(0,1.06fr);gap:30px;align-items:center}
+figure{background:white;border:1px solid var(--line);border-radius:12px;padding:17px}
+svg{width:100%;height:auto;display:block;max-width:100%;overflow:visible}
+svg text{font-family:var(--mono);font-size:14px;font-weight:600;fill:var(--ink);text-anchor:middle}
+svg .jp{font-family:"Noto Sans CJK JP",sans-serif;font-size:12.5px;font-weight:600}
+svg .small{font-size:12px}
+svg .go{stroke:var(--teal);stroke-width:2.5;fill:none;stroke-linecap:round;stroke-linejoin:round}
+svg .stop{stroke:var(--coral);stroke-width:2.3;stroke-dasharray:5 5;fill:none;stroke-linecap:round;stroke-linejoin:round}
+svg .cut{stroke:var(--coral);stroke-width:3.5;fill:none;stroke-linecap:round}
+svg .node{fill:#e5f3ef;stroke:#3f887f;stroke-width:1.4}
+svg .pale{fill:#f6f8f8;stroke:#77939d;stroke-width:1.25}
+svg .dark{fill:#193f47;stroke:#193f47;stroke-width:1.25}
+svg .white{fill:#fff}
+svg .red{fill:var(--coral)}
+svg .green{fill:var(--teal)}
+svg a:hover rect{stroke:#01837c;stroke-width:3}
+svg a:focus-visible{outline:2px solid #2475b6}
+figcaption{border-top:1px solid var(--line);margin-top:12px;padding:12px 0 0}
+.split .copy{font-size:15.5px}
+.source{justify-content:flex-start;line-height:1.75;margin:14px 0 0;gap:4px 17px;font-size:14px}
+.scopes{margin-top:23px;display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.scope{border-top:3px solid var(--teal);padding:14px 0 0}
+.scope p{font-size:15px}
+.scope h3{font-size:18px}
+.scope .mono{font-family:var(--mono);font-size:13px;color:var(--muted);margin-bottom:6px}
+.scope:nth-child(2){border-color:#3f6277}
+.scope ul{padding:0 0 0 1.18em;font-size:15px}
+.scope li+li{margin-top:7px}
+.mapblock{margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:center;border-top:1px dashed #a1b5b3;padding-top:22px}
+.mapblock p{font-size:14.5px}
+.mapblock .source{margin-top:8px}
+.mapblock h3{font-size:17px}
+.mapblock svg{max-width:430px;margin:auto}
+.challenge{position:relative;background:#e6f1ec;border-radius:13px;border:1px solid #c6dfd6;padding:24px 26px}
+.challenge p{font-size:16px}
+.challenge .sample{background:#fff;color:#123d3f;border-left:4px solid var(--teal);padding:11px 17px;border-radius:2px;margin:16px 0;font:500 14px/1.7 var(--mono);overflow-wrap:anywhere}
+.challenge input{position:absolute;opacity:0;width:1px;height:1px}
+.challenge label{display:block;background:white;border:1px solid #a4beb7;padding:11px 16px;border-radius:7px;cursor:pointer;margin:9px 0;line-height:1.62}
+.challenge input:checked+label{box-shadow:inset 0 0 0 2px var(--teal);border-color:var(--teal)}
+.challenge label b{font-family:var(--mono);color:var(--teal);margin-right:10px}
+.challenge input#choiceA:checked+label{border-color:var(--coral);box-shadow:inset 0 0 0 2px var(--coral)}
+.challenge .answer{display:none;background:#fff;border-radius:7px;padding:18px;margin-top:15px}
+#choiceA:checked~.answer,#choiceB:checked~.answer{display:block}
+.challenge .answer .chosen{font-size:16px;font-weight:bold;margin:0 0 .35rem}
+#choiceA:checked~.answer .yes,#choiceB:checked~.answer .no{display:none}
+.no{color:var(--coral)}.yes{color:var(--teal)}
+.sha{font:500 13px/1.65 var(--mono);overflow-wrap:anywhere;display:inline-block;max-width:100%}
+.record{border-top:1px solid var(--line);padding:25px 0;margin-top:9px}
+.recordtop{align-items:baseline;justify-content:flex-start;gap:9px 14px;margin-bottom:12px}
+.recordtop h3{margin:0}
+.pill{display:inline-block;background:var(--sea);padding:4px 9px;color:#075c53;border-radius:3px;font-family:inherit;letter-spacing:0;font-size:12px}
+.pill.bad{background:#f7e0d9;color:var(--coral)}
+dl{display:grid;grid-template-columns:minmax(155px,20%) minmax(0,1fr);gap:9px 20px;margin-bottom:15px;font-size:14.5px;line-height:1.85}
+dt{font-size:13.5px;color:var(--muted);font-weight:700}
+dd{max-width:55em}
+details{border-radius:7px;border:1px solid var(--line);background:white;margin-top:9px}
+summary{font-size:14px;font-weight:600;color:#145a5a;padding:11px 16px;cursor:pointer}
+summary::marker{color:#1c7b69}
+details[open] summary{border-bottom:1px solid var(--line)}
+pre{display:block;overflow-x:auto;max-width:100%;background:#132e38;color:#eef6f3;border-radius:0 0 6px 6px;padding:16px 18px;line-height:1.62;font:13px/1.65 var(--mono);white-space:pre;overflow-wrap:normal;word-break:normal;tab-size:4}
+pre code{background:none;color:inherit;padding:0;font:inherit;overflow-wrap:normal}
+details p{font-size:14px;padding:12px 16px}
+footer{border-top:1px solid #a5b9b7;display:flex;align-items:center;justify-content:space-between;gap:17px;flex-wrap:wrap;padding:22px 0 34px;font-size:14px}
+@media(max-width:840px){main,.bar,footer{width:calc(100% - 48px)}.intro{grid-template-columns:1fr;gap:18px;padding:28px 0 20px}.split{gap:22px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bar{padding:11px 0}.alert{padding:12px 15px}.alert ul{margin-bottom:5px}.scopes{gap:20px}.slate>div{padding:3px 18px}.slate .metric{font-size:28px}}
+@media(max-width:690px){body{font-size:15px;line-height:1.78}.bar{min-height:52px}.bar strong{font-size:16px}.bar strong::before{width:12px;height:12px}.bar span{font-size:12px}nav{gap:11px;font-size:12px}.split,.scopes,.mapblock{grid-template-columns:1fr;gap:20px}.split .copy{font-size:15px}.blocktop{margin-bottom:16px}h1{margin:8px 0 12px;font-size:clamp(24px,6.5vw,30px);line-height:1.44}h2{font-size:22px}h3{font-size:18px}section{padding:27px 0}.challenge{padding:16px}.challenge p{font-size:15px}.challenge label{padding:10px 12px;font-size:14px}.challenge .sample{font-size:13px;padding:10px 12px}.challenge .answer{padding:13px}.mapblock{gap:10px}.scopes{margin-top:16px}figure{width:100%;max-width:460px;margin:auto;padding:13px}.slate{padding:14px 4px;border-radius:9px}.slate>div{padding:2px 12px}.slate .metric{font-size:24px;gap:5px}.slate .metric span{font-size:12px}.slate p,.slate .eyebrow{font-size:12px}.slate .eyebrow{letter-spacing:0}.alert{font-size:13px}.alert .statushead{margin-bottom:5px}.alert .statushead b{font-size:16px}.alert p{padding-top:6px}.intro{padding:20px 0 16px;gap:14px}.intro .body p{font-size:14.5px;line-height:1.72}.intro .body p+p{margin-top:6px}.note,figcaption{font-size:13px}.record{padding:19px 0 15px}.recordtop{align-items:flex-start;flex-direction:column;gap:7px}dl{grid-template-columns:1fr;gap:3px;font-size:14px}dt{margin-top:8px;color:#2d5f5c}dt:first-child{margin-top:0}summary{padding:11px 12px;font-size:13.5px}pre{font-size:12px;padding:13px}.source{font-size:13px;gap:7px 15px}.sha{font-size:12px}.legend{font-size:12px;gap:6px 14px}section.first{margin-top:22px}}
+@media(max-width:480px){main,.bar,footer{width:calc(100% - 34px)}.bar{gap:8px}.bar span{display:none}nav a:first-child{display:none}.bar strong{gap:8px}.bar{padding:11px 0}.slate>div{padding:2px 9px}.metric{line-height:1.42}.alert{padding:10px 12px;border-left-width:4px}.challenge{padding:14px}.alert li{line-height:1.7}.slate p{line-height:1.6}.source a{line-height:1.8}}
+@media print{header nav,.challenge label,.challenge input{display:none}.challenge .answer{display:block}.no{display:none}main,.bar,footer{width:100%}.split,.intro{grid-template-columns:1fr 1fr}section{break-before:auto}figure,.recordtop,.alert{break-inside:avoid}details{break-inside:avoid}pre{white-space:pre-wrap;overflow-wrap:anywhere}body{font-size:11pt;background:#fff}}
+</style>
+</head>
+<body>
+<header><div class="bar"><strong>whyline <span>/&nbsp; #31</span></strong>
+<nav aria-label="目次"><a href="#product">製品</a><a href="#kit">whyline</a><a href="#quiz">問い</a><a href="#proof">確かめたこと</a></nav></div></header>
+<main id="top">
+<div class="intro">
+  <div class="body"><div class="eyebrow">PR「何が変わるか」　/　<a href="https://github.com/hyt-sasaki/whyline/issues/31" >Issue #31</a></div>
+  <h1>依存 0 件で、検査は通る？</h1>
+  <p>whyline を導入した製品の例です。<code>app</code> から <code>adapters</code> の <code>fileStore</code> を直接 import しても、TypeScript 7.0.2 では依存を 1 件も読まずに検査が通りました。</p><p><b>版だけ上げるとどうなるか。</b>7.1.2 では 13 件を読みましたが、規則を足すまでは違反を 1 件も検出しませんでした。</p></div>
+  <aside class="alert" aria-label="未検証と失敗の内訳">
+  <div class="statushead"><b>未検証 2 件</b><span>全体検査は失敗</span></div>
+  <ul><li>外部スキルを再取得して照合する APM の検査</li><li>GitHub の <code>main</code> の保護規則との照合</li></ul>
+  <p>外部取得が HTTP 403 で止まり、全体検査は終了コード 2 で中断しました。<a href="#check-6">失敗の内訳を見る</a></p></aside>
+</div>
+<div class="slate" aria-label="同じ違反例の変更前と変更後">
+<div class="before"><div class="eyebrow">変更前　/　7.0.2</div><div class="metric">0<span>件を解析</span></div><p>見落としたまま成功</p></div>
+<div class="after"><div class="eyebrow">変更後　/　7.1.2</div><div class="metric">13<span>件を解析</span></div><p>追加した違反を 1 件検出</p></div>
+</div>
+<p class="note">見本に加えた <code>src/order/app/leak.ts</code> の import を例に、<a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/config/dependency-cruiser.cjs#L3-L30" >禁止する依存の向き</a> を見ていきます。<a href="#check-2">同じ入力で版と設定を分けて比べる</a></p>
+<section class="first" id="product">
+<div class="blocktop"><div><span class="kicker">01　/　製品</span><h2>注文の表示からファイルを直接読まないためには？</h2></div></div>
+<div class="split">
+<figure><svg viewBox="0 0 360 391" role="group" aria-labelledby="title-p desc-p">
+    <title id="title-p">製品の order を例にした依存の向き</title><desc id="desc-p">外部の notes は order の index.ts を読みます。内側では adapters から app、app から domain を参照できます。app から adapters へ戻る依存はエラーです。</desc>
+    <defs><marker id="arr-p" viewBox="0 0 10 10" refX="9" refY="5" orient="auto" markerWidth="5" markerHeight="5"><path d="M0 0 L10 5 L0 10 Z" fill="#086b62"/></marker>
+    <marker id="stop-p" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerWidth="5" markerHeight="5"><path d="M0 0 L10 5 L0 10 Z" fill="#a93626"/></marker></defs><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/fixtures/project/src/notes/app/page.ts#L1-L11" aria-label="notes/app/page.ts の根拠を開く"><title>notes/app/page.ts の根拠を開く</title><rect class="pale" x="16" y="8" width="328" height="40" rx="8" id="p-notes" /><text x="180" y="32.7" class=" " data-explainer-shape="p-notes">notes/app/page.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/fixtures/project/src/notes/app/page.ts#L1-L3" aria-label="notes から order の公開の入口へ"><title>notes から order の公開の入口へ</title><path d="M180 49 V95" class="go" marker-end="url(#arr-p)"/></a><path d="M6 71 H147 M213 71 H354" stroke="#75928f" stroke-width="1.5" stroke-dasharray="4 5"/><text class="jp" x="55" y="90">order の内側</text><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/fixtures/project/src/order/index.ts#L1-L2" aria-label="index.ts の根拠を開く"><title>index.ts の根拠を開く</title><rect class="dark" x="104" y="97" width="152" height="38" rx="8" id="p-index" /><text x="180" y="120.7" class=" white" data-explainer-shape="p-index">index.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/fixtures/project/src/order/index.ts#L1" aria-label="fileStore を再公開する"><title>fileStore を再公開する</title><path d="M137 136 V155 H80 V176" class="go" marker-end="url(#arr-p)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/fixtures/project/src/order/index.ts#L2" aria-label="showOrder を再公開する"><title>showOrder を再公開する</title><path d="M223 136 V155 H280 V176" class="go" marker-end="url(#arr-p)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/fixtures/project/src/order/adapters/file-store.ts#L1-L12" aria-label="adapters・fileStore の根拠を開く"><title>adapters・fileStore の根拠を開く</title><rect class="node" x="6" y="178" width="144" height="62" rx="8" id="p-adt" /><text x="78" y="203.2" class=" " data-explainer-shape="p-adt">adapters</text><text x="78" y="224.2" class="small " data-explainer-shape="p-adt">fileStore</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/fixtures/project/src/order/app/show-order.ts#L1-L9" aria-label="app・showOrder の根拠を開く"><title>app・showOrder の根拠を開く</title><rect class="node" x="210" y="178" width="144" height="62" rx="8" id="p-app" /><text x="282" y="203.2" class=" " data-explainer-shape="p-app">app</text><text x="282" y="224.2" class="small " data-explainer-shape="p-app">showOrder</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/fixtures/project/src/order/adapters/file-store.ts#L1-L5" aria-label="adapters が app の OrderStore 型を読む"><title>adapters が app の OrderStore 型を読む</title><path d="M152 193 H207" class="go" marker-end="url(#arr-p)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/config/dependency-cruiser.cjs#L22-L28" aria-label="app から adapters への依存を禁止する"><title>app から adapters への依存を禁止する</title><path d="M208 226 H153" class="stop" marker-end="url(#stop-p)"/><circle cx="180" cy="226" r="10" fill="#fff"/><path class="cut" d="M174 220l12 12m0 -12l-12 12"/></a><rect x="6" y="284" width="348" height="100" rx="12" fill="#f5fbf8" stroke="#579289" stroke-dasharray="5 4"/><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/config/dependency-cruiser.cjs#L15-L21" aria-label="domain の依存先を制限する"><title>domain の依存先を制限する</title><text x="105" y="308" class="green">order/domain/</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/fixtures/project/src/order/app/show-order.ts#L1-L9" aria-label="app が domain の型と関数を読む"><title>app が domain の型と関数を読む</title><path d="M245 242 V323" class="go" marker-end="url(#arr-p)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/fixtures/project/src/order/domain/order.ts#L1-L15" aria-label="order.ts の根拠を開く"><title>order.ts の根拠を開く</title><rect class="node" x="218" y="325" width="120" height="42" rx="8" id="p-order" /><text x="278" y="350.7" class=" " data-explainer-shape="p-order">order.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/fixtures/project/src/order/domain/money.ts#L1" aria-label="money.ts の根拠を開く"><title>money.ts の根拠を開く</title><rect class="node" x="22" y="325" width="120" height="42" rx="8" id="p-money" /><text x="82" y="350.7" class=" " data-explainer-shape="p-money">money.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/fixtures/project/src/order/domain/order.ts#L1-L6" aria-label="同じ domain の Money 型を参照できる"><title>同じ domain の Money 型を参照できる</title><path d="M217 346 H144" class="go" marker-end="url(#arr-p)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/config/dependency-cruiser.cjs#L15-L21" aria-label="domain から app に戻ることはできない"><title>domain から app に戻ることはできない</title><path d="M325 323 V242" class="stop" marker-end="url(#stop-p)"/><circle cx="325" cy="264" r="10" fill="#fff"/><path class="cut" d="M319 258l12 12m0 -12l-12 12"/></a></svg>
+<figcaption>図の矢印は import する側から参照先へ向きます。ファイルと矢印を選ぶと根拠のコードを開けます。</figcaption></figure>
+<div class="copy"><div class="legend"><span><i></i>許す依存</span><span><i class="denied"></i>止める依存</span></div>
+<h3 style="margin-top:16px">保存先を引数で渡す</h3>
+<p><code>showOrder</code> が必要とする <code>OrderStore</code> 型を <code>app</code> に置くと、<code>adapters</code> がその型を使い、呼び出す側から <code>showOrder</code> に実装を渡せます。</p>
+<p>見本では <code>notes/app/page.ts</code> が <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/fixtures/project/src/order/index.ts#L1-L2" >公開の入口 index.ts</a> から 2 つの関数を読み、<code>fileStore</code> の戻り値を <code>showOrder</code> に渡します。</p>
+<div class="source"><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/fixtures/project/src/notes/app/page.ts#L1-L11" >呼び出し側</a> <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/fixtures/project/src/order/app/show-order.ts#L1-L9" >表示する関数</a> <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/fixtures/project/src/order/adapters/file-store.ts#L1-L12" >ファイルの読み取り</a></div>
+</div>
+</div>
+<div class="scopes">
+<div class="scope"><div class="mono">src/order/　·　domain/ あり</div><h3>層と複雑さの上限を適用</h3>
+<p>設定を読むたびに <code>src/</code> 直下を調べ、<code>domain/</code> のあるモジュールに限って 3 層の向きと <code>app</code>・<code>adapters</code> の複雑さの上限 2 を検査します。</p>
+<p><code>domain/</code> のファイルが参照できるのは、同じ <code>domain/</code> の中だけです。<code>app</code> では、関数の複雑さが 2 なら通り、3 になると止まります。</p>
+<div class="source"><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/config/dependency-cruiser.cjs#L14-L29" >依存の向き</a> <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/config/oxlint.mjs#L8-L16" >複雑さの上限</a> <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/ledger/decisions.cue#L334-L342" >適用範囲の理由</a></div></div>
+<div class="scope"><div class="mono">src/notes/　·　domain/ なし</div><h3>入口・循環・分岐漏れは共通</h3>
+<p><code>domain/</code> がない <code>notes</code> でも、外から使えるのは直下の <code>index.ts</code> だけで、循環と <code>switch</code> の分岐漏れは検査にかかります。</p><p>たとえば <code>open</code> と <code>closed</code> の 2 状態で <code>open</code> だけを列挙すると、<code>default</code> があっても Oxlint は未処理の <code>closed</code> を示します。</p>
+<div class="source"><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/config/dependency-cruiser.cjs#L3-L12" >入口の定義</a> <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/config/dependency-cruiser.cjs#L47-L56" >循環の禁止</a> <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/config/oxlint.mjs#L5-L8" >分岐漏れ</a> <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/config/tsconfig.json#L1-L10" >厳密な型検査</a></div></div>
+</div>
+</section>
+<section id="kit">
+<div class="blocktop"><div><span class="kicker">02　/　whyline 自身</span><h2>型が合う import も、なぜ止めるのか？</h2></div></div>
+<div class="split"><figure><svg viewBox="0 0 360 311" role="group" aria-labelledby="title-k desc-k">
+    <title id="title-k">whyline のツールを独立させる</title><desc id="desc-k">入口は check と test を呼び出す。どちらも kernel の共通出力を使い、互いの実装を import しない。kernel からツールや起動ファイルへの逆向きの矢印も止める。</desc>
+    <defs><marker id="arr-k" viewBox="0 0 10 10" refX="9" refY="5" orient="auto" markerWidth="5" markerHeight="5"><path d="M0 0 L10 5 L0 10 Z" fill="#086b62"/></marker>
+    <marker id="stop-k" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerWidth="5" markerHeight="5"><path d="M0 0 L10 5 L0 10 Z" fill="#a93626"/></marker></defs><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/src/main.ts#L4-L12" aria-label="src/main.ts の根拠を開く"><title>src/main.ts の根拠を開く</title><rect class="dark" x="100" y="6" width="160" height="42" rx="8" id="k-main" /><text x="180" y="31.7" class=" white" data-explainer-shape="k-main">src/main.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/src/main.ts#L7-L12" aria-label="入口が check を読み込む"><title>入口が check を読み込む</title><path d="M150 50 V70 H77 V99" class="go" marker-end="url(#arr-k)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/src/main.ts#L7-L12" aria-label="入口が test を読み込む"><title>入口が test を読み込む</title><path d="M210 50 V70 H283 V99" class="go" marker-end="url(#arr-k)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/src/tools/check.ts#L1-L9" aria-label="tools/・check.ts の根拠を開く"><title>tools/・check.ts の根拠を開く</title><rect class="pale" x="4" y="101" width="132" height="57" rx="8" id="k-check" /><text x="70" y="123.7" class="small " data-explainer-shape="k-check">tools/</text><text x="70" y="144.7" class=" " data-explainer-shape="k-check">check.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/src/tools/test.ts#L1-L8" aria-label="tools/・test.ts の根拠を開く"><title>tools/・test.ts の根拠を開く</title><rect class="pale" x="202" y="101" width="132" height="57" rx="8" id="k-test" /><text x="268" y="123.7" class="small " data-explainer-shape="k-test">tools/</text><text x="268" y="144.7" class=" " data-explainer-shape="k-test">test.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/.dependency-cruiser.mjs#L15-L21" aria-label="どちらのツールからも相手に依存できない"><title>どちらのツールからも相手に依存できない</title><path d="M200 130 H138" class="stop" marker-start="url(#stop-k)" marker-end="url(#stop-k)"/><circle cx="169" cy="130" r="10" fill="#fff"/><path class="cut" d="M163 124l12 12m0 -12l-12 12"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/.dependency-cruiser.mjs#L8-L14" aria-label="kernel は起動ファイル main.ts を参照できない"><title>kernel は起動ファイル main.ts を参照できない</title><path d="M326 247 H349 V27 H262" class="stop" marker-end="url(#stop-k)"/><circle cx="349" cy="75" r="10" fill="#fff"/><path class="cut" d="M343 69l12 12m0 -12l-12 12"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/src/tools/check.ts#L8" aria-label="check は kernel から直接 import する"><title>check は kernel から直接 import する</title><path d="M57 159 V245" class="go" marker-end="url(#arr-k)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/src/tools/test.ts#L7" aria-label="test も kernel から直接 import する"><title>test も kernel から直接 import する</title><path d="M303 159 V245" class="go" marker-end="url(#arr-k)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/.dependency-cruiser.mjs#L8-L14" aria-label="kernel は tools に依存できない"><title>kernel は tools に依存できない</title><path d="M102 245 V162" class="stop" marker-end="url(#stop-k)"/><circle cx="102" cy="187" r="10" fill="#fff"/><path class="cut" d="M96 181l12 12m0 -12l-12 12"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/.dependency-cruiser.mjs#L8-L21" aria-label="whyline 固有の層の規則"><title>whyline 固有の層の規則</title><text x="207" y="190" class="jp red">逆向きも禁止</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/src/kernel/check-output.ts#L1-L22" aria-label="kernel/check-output.ts・reportChecks の根拠を開く"><title>kernel/check-output.ts・reportChecks の根拠を開く</title><rect class="node" x="32" y="247" width="296" height="58" rx="8" id="k-output" /><text x="180" y="270.2" class=" " data-explainer-shape="k-output">kernel/check-output.ts</text><text x="180" y="291.2" class="small " data-explainer-shape="k-output">reportChecks</text></a></svg><figcaption>ツールから共通処理へ向かう 2 本は許します。ツール同士の参照も、<code>kernel</code> からツールや起動ファイル <code>src/main.ts</code> へ戻る参照も止めます。</figcaption></figure>
+<div class="copy">
+<h3>共通処理を別のツールに置かない</h3>
+<p>whyline 自身の <code>check.ts</code> と <code>test.ts</code> は、共通の出力関数 <code>reportChecks</code> を <code>src/kernel/check-output.ts</code> から直接 import します。</p><p><code>test.ts</code> が <code>check.ts</code> を経由して同じ関数を使うと、型は合っていても <code>check:deps</code> が両方のパスと直し方を示して止まります。</p>
+<p>設定の <code>options</code> が解析方法、<code>forbidden</code> が禁止する依存です。<code>deps:diff</code> と <code>check:deps</code> は型だけの import も同じ設定で読み、<code>check:deps</code> が whyline 固有の規則で違反を判定します。</p>
+<p>必須タスク <code>mise run check</code> は <code>check:ci</code> 経由で <code>check:deps</code> を実行します。循環もこの検査で止まります。</p>
+<div class="source"><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/config/dependency-cruiser.cjs#L33-L46" >共有する解析設定</a> <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/.dependency-cruiser.mjs#L1-L30" >whyline 固有の規則</a> <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/mise.toml#L48-L58" >必須検査までの経路</a></div>
+</div></div>
+<div class="mapblock">
+<div><svg data-deps-map viewBox="0 0 360 143" role="group" aria-labelledby="title-m desc-m">
+    <title id="title-m">src の依存は両方とも 66 件</title><desc id="desc-m">既存の依存 1 件を四角 1 つで表した。2 つのコミット間で追加・削除はなく、変更の線はない。</desc>
+    <defs><marker id="arr-m" viewBox="0 0 10 10" refX="9" refY="5" orient="auto" markerWidth="5" markerHeight="5"><path d="M0 0 L10 5 L0 10 Z" fill="#086b62"/></marker>
+    <marker id="stop-m" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerWidth="5" markerHeight="5"><path d="M0 0 L10 5 L0 10 Z" fill="#a93626"/></marker></defs><a href="https://github.com/hyt-sasaki/whyline/commit/aa20aa55e7ad6c4e08734fbcd87461bf94684e2a" aria-label="変更前のコミットを見る"><title>変更前のコミットを見る</title><rect class="pale" x="2" y="5" width="146" height="132" rx="9" id="map-変更前"/><text x="75" y="26" class="jp" data-explainer-shape="map-変更前">変更前・66 件</text><rect x="22" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="32" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="42" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="52" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="62" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="72" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="82" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="92" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="102" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="112" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="122" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="22" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="32" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="42" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="52" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="62" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="72" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="82" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="92" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="102" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="112" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="122" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="22" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="32" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="42" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="52" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="62" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="72" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="82" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="92" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="102" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="112" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="122" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="22" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="32" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="42" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="52" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="62" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="72" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="82" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="92" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="102" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="112" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="122" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="22" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="32" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="42" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="52" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="62" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="72" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="82" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="92" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="102" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="112" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="122" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="22" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="32" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="42" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="52" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="62" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="72" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="82" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="92" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="102" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="112" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="122" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><text x="75" y="119" data-explainer-shape="map-変更前">aa20aa5</text></a><a href="https://github.com/hyt-sasaki/whyline/commit/6e72c996470a111ae2436557ea836d41447e0e59" aria-label="変更後のコミットを見る"><title>変更後のコミットを見る</title><rect class="node" x="212" y="5" width="146" height="132" rx="9" id="map-変更後"/><text x="285" y="26" class="jp" data-explainer-shape="map-変更後">変更後・66 件</text><rect x="232" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="242" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="252" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="262" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="272" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="282" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="292" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="302" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="312" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="322" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="332" y="40" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="232" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="242" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="252" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="262" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="272" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="282" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="292" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="302" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="312" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="322" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="332" y="49" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="232" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="242" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="252" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="262" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="272" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="282" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="292" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="302" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="312" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="322" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="332" y="58" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="232" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="242" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="252" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="262" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="272" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="282" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="292" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="302" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="312" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="322" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="332" y="67" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="232" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="242" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="252" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="262" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="272" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="282" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="292" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="302" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="312" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="322" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="332" y="76" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="232" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="242" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="252" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="262" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="272" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="282" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="292" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="302" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="312" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="322" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><rect x="332" y="85" width="6.5" height="5.5" rx="1.1" fill="#096c61"/><text x="285" y="119" data-explainer-shape="map-変更後">6e72c99</text></a><a href="https://github.com/hyt-sasaki/whyline/compare/aa20aa55e7ad6c4e08734fbcd87461bf94684e2a...6e72c996470a111ae2436557ea836d41447e0e59" aria-label="コミット間の差分を見る"><title>コミット間の差分を見る</title><path d="M165 65 H195 M165 77 H195" stroke="#086b62" stroke-width="4" stroke-linecap="round"/></a></svg></div>
+<div><h3>今回の変更の地図　追加 0 件・削除 0 件</h3><p>四角 1 つが <code>src/</code> からの依存 1 件です。今回は <code>src/</code> に変更がなく、増えた依存も消えた依存もありません。<a href="#check-5">依存の差分と過去の比較を見る</a></p>
+<div class="source"><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/dev/deps-diff.ts#L18-L34" >差分の読み方</a> <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/dev/deps-diff.ts#L59-L81" >地図に出す依存</a></div></div>
+</div>
+<div class="scopes">
+<div class="scope"><h3>読めない版なら止める</h3><p>依存を調べる dependency-cruiser 自身に、TypeScript が使えるかを問い合わせます。使えなければ 7.1.2 を入れる手順を表示します。</p>
+<div class="source"><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/config/dependency-cruiser.cjs#L33-L39" >解析前の確認</a> <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/package.json#L8-L15" >固定した版</a></div></div>
+<div class="scope"><h3>旧版を使うのは互換テストだけ</h3><p><code>typescript-for-deps</code> は TypeScript 5.9.3 を動かす既存の互換テストが必要とするため残し、依存の解析からは旧版への切り替えを外しました。</p>
+<div class="source"><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/dev/whyline-test.test.ts#L53-L69" >5.9.3 を使うテスト</a> <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/dev/deps-diff.ts#L7-L11" >呼び出す解析ツール</a></div></div>
+</div>
+</section>
+<section id="quiz">
+<div class="blocktop"><div><span class="kicker">03　/　コードで確かめる</span><h2>app から同じ order の index.ts を使える？</h2></div></div>
+<div class="challenge" role="radiogroup" aria-labelledby="ask">
+<p id="ask"><code>src/order/app/x.ts</code> に次の 1 行を書きます。<code>order/index.ts</code> は <code>x.ts</code> を公開していません。依存の検査は通るでしょうか。</p>
+<div class="sample">import &#123; fileStore &#125; from "../index.ts"&#59;</div>
+<p class="note">答えを選ぶと理由が表示されます。先に <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/config/dependency-cruiser.cjs#L21-L28" >該当する規則</a> を読んで予想してみてください。</p>
+<input type="radio" name="quiz" value="A" id="choiceA"><label for="choiceA"><b>A</b>公開の入口を使っているので通る</label>
+<input type="radio" name="quiz" value="B" id="choiceB"><label for="choiceB"><b>B</b>同じモジュールの入口なので止まる</label>
+<div class="answer" aria-live="polite"><div class="chosen no">正解は B です。A は別のモジュールから使うときの規則です。</div>
+<div class="chosen yes">そのとおり。循環がなくても止まります。</div>
+<p><code>order/index.ts</code> は <code>fileStore</code> を再公開するので、<code>order/app</code> から同じ <code>order</code> の公開の入口を使うと <code>adapters</code> に届いてしまいます。</p>
+<div class="sample">from: { path: `${root}app/` },
+to: { path: [`${root}adapters/`, entry] },</div><p class="note">この規則の <code>entry</code> は <code>order/index.ts</code> を指します。</p>
+<p>この import を外し、<code>showOrder</code> と同じく引数で <code>OrderStore</code> を受け取れば、<code>app</code> でファイルの扱いを知る必要がなくなります。</p>
+<div class="source"><a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/fixtures/project/src/order/index.ts#L1-L2" >再公開する関数</a> <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/config/dependency-cruiser.cjs#L21-L28" >app からの禁止先</a> <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/acceptance/REQ-a7jj.layer-direction.test.ts#L23-L25" >循環がない場合のテスト</a></div>
+</div></div>
+</section>
+<section id="proof">
+<div class="blocktop"><div><span class="kicker">04　/　PR「見てほしい所」の根拠</span><h2>確かめたこと</h2></div></div>
+<p>確かめた commit（head）<br><a class="sha" href="https://github.com/hyt-sasaki/whyline/commit/6e72c996470a111ae2436557ea836d41447e0e59" >6e72c996470a111ae2436557ea836d41447e0e59</a></p>
+<p class="note">正常例と違反例を使う検査では、正常例が通り、違反例が該当する理由で止まれば「通った」としています。 外部照合を含む全体検査は通っていません。各項目の末尾でコマンドと実出力を開けます。</p>
+<article class="record" id="check-1"><div class="recordtop"><span class="pill">通った</span><h3>配布物で 3 つの検査を動かせるか</h3></div><dl><dt>確かめたこと</dt><dd>npm で入れたキットの設定だけで、依存・lint・型の各コマンドが働くか。</dd><dt>自動の検査で足りない理由</dt><dd>受け入れテストは設定フォルダーをコピーします。npm の配布対象からファイルが漏れても気づけません。</dd><dt>確かめ方と結果</dt><dd>別の製品に npm pack で作ったファイルと検査ツールを入れました。見本は 3 つとも成功し、違反を加えると依存で 4 件、Oxlint で 2 件、型で 2 種類の誤りが出ました。変更を戻すとすべて成功しました。通った。</dd><dt>これで足りると言える理由</dt><dd>製品側の短い設定から実際の配布物を読みました。エラーの箇所と規則名も照合したので、起動に失敗しただけのケースを除けます。</dd></dl><details><summary>配布ファイル、読み込み側の設定、正常な見本での出力</summary><p>配布ファイル一覧から設定を抜粋しました。製品側の設定は <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/acceptance/product.ts#L10-L17" >受け入れテストの読み込み例</a> と同じです。</p><pre tabindex="0"><code>$ npm pack --json --pack-destination &lt;作業用ディレクトリ&gt;
+&gt; @whyline/kit@0.0.0 prepack
+&gt; node node_modules/typescript/bin/tsc -p src/tsconfig.build.json
+
+npm pack whyline-kit-0.0.0.tgz
+config/dependency-cruiser.cjs
+config/oxlint.mjs
+config/tsconfig.json
+.dependency-cruiser.cjs module.exports = { extends: "@whyline/kit/config/dependency-cruiser.cjs" };
+oxlint.config.ts export { default } from "@whyline/kit/config/oxlint.mjs";
+tsconfig.json { "extends": "@whyline/kit/config/tsconfig.json", "include": ["src"] }
+
+$ npm install --no-audit --no-fund --prefer-offline
+added 58 packages in 17s
+$ npm ls --depth=0
+├── @types/node@24.19.4
+├── @whyline/kit@0.0.0
+├── dependency-cruiser@18.9.1
+├── oxlint-tsgolint@7.1.2000
+├── oxlint@1.99.0
+└── typescript@7.1.2
+
+$ node_modules/.bin/depcruise src
+✔ no dependency violations found (10 modules, 12 dependencies cruised)
+$ node_modules/.bin/depcruise --output-type json src
+src 9 dependencies 12 type-only 3 violations 0
+$ node_modules/.bin/oxlint --format=default src
+Found 0 warnings and 0 errors.
+Finished in 2.7s on 9 files with 113 rules using 4 threads.
+$ node_modules/.bin/tsc --version
+Version 7.1.2
+$ node_modules/.bin/tsc -p .
+tsc exit=0</code></pre></details><details><summary>違反を加えた結果と、戻した後の再実行</summary><p>型だけの逆向きの依存、domain からのファイル読み取り、他モジュールの内部への依存、循環を追加。さらに複雑さ 3、分岐漏れ、誤った型の参照を追加しました。</p><pre tabindex="0"><code>$ node_modules/.bin/depcruise src
+
+  error 循環する import を外す: src/notes/a.ts → 
+      src/notes/b.ts →
+      src/notes/a.ts
+  error 外からは src/order/index.ts を import する: src/notes/deep.ts → src/order/app/show-order.ts
+  error src/order/domain/ の中だけを import する: src/order/domain/read.ts → fs/promises
+  error order の app から adapters と自分の index.ts への import を外す: src/order/app/leak.ts → src/order/adapters/file-store.ts
+
+x 4 dependency violations (4 errors, 0 warnings). 18 modules, 18 dependencies cruised.
+exit=4
+$ node_modules/.bin/depcruise --output-type err-long src
+
+  error 循環する import を外す: src/notes/a.ts → 
+      src/notes/b.ts →
+      src/notes/a.ts
+    循環するファイルの共通部分を別のファイルに移し、両方からそのファイルを import してください。
+
+  error 外からは src/order/index.ts を import する: src/notes/deep.ts → src/order/app/show-order.ts
+    必要なものを src/order/index.ts で公開し、外からはそのファイルを import してください。
+
+  error src/order/domain/ の中だけを import する: src/order/domain/read.ts → fs/promises
+    入出力は src/order/adapters/ に移し、domain の関数には値を渡してください。
+
+  error order の app から adapters と自分の index.ts への import を外す: src/order/app/leak.ts → src/order/adapters/file-store.ts
+    src/order/app/ に必要な型を置き、adapters の実装は入口から渡してください。自分の index.ts を経由せず、app や
+    domain のファイルを直接 import してください。
+
+
+x 4 dependency violations (4 errors, 0 warnings). 18 modules, 18 dependencies cruised.
+exit=4
+$ node_modules/.bin/depcruise --output-type json src
+exit=0
+violations 4 advisedExitCode 4
+$ node_modules/.bin/oxlint --format=default src
+
+  x eslint(complexity): function `price` has a complexity of 3. Maximum allowed is 2.
+   ,-[src/order/app/price.ts:1:8]
+ 1 | export function price(n: number): string { if (n &gt; 2) return "many"; return n &gt; 1 ? "two" : "one"; }
+   :        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   `----
+
+  x typescript(switch-exhaustiveness-check): Switch is not exhaustive. Cases not matched: "closed"
+   ,-[src/notes/switch.ts:2:50]
+ 1 | type State = { kind: "open" } | { kind: "closed" };
+ 2 | export function name(s: State): string { switch (s.kind) { case "open": return "o"; default: return "other"; } }
+   :                                                  ^^^^^^
+   `----
+
+Found 0 warnings and 2 errors.
+Finished in 2.6s on 17 files with 113 rules using 4 threads.
+exit=1
+$ node_modules/.bin/tsc -p .
+src/order/domain/paid.ts(2,50): error TS2339: Property 'paidAt' does not exist on type 'Order'.
+  Property 'paidAt' does not exist on type '{ state: "draft"; total: Money; }'.
+src/order/domain/paid.ts(3,45): error TS18048: 'order' is possibly 'undefined'.
+exit=2
+$ node_modules/.bin/depcruise src
+
+✔ no dependency violations found (10 modules, 12 dependencies cruised)
+exit=0
+$ node_modules/.bin/oxlint --format=default src
+Found 0 warnings and 0 errors.
+Finished in 2.5s on 9 files with 113 rules using 4 threads.
+exit=0
+$ node_modules/.bin/tsc -p .
+exit=0</code></pre></details></article>
+<article class="record" id="check-2"><div class="recordtop"><span class="pill">通った</span><h3>依存 0 件でも成功する問題を防げたか</h3></div><dl><dt>確かめたこと</dt><dd>製品の 10 ファイルと whyline の 13 ファイルで、型だけの import も数えられるか。</dd><dt>自動の検査で足りない理由</dt><dd>受け入れテストは TypeScript がない場合を調べます。インストール済みでも読めなかった 7.0.2 と、新版で読んだ件数は比較しません。</dd><dt>確かめ方と結果</dt><dd>見本に違反を 1 件加えました。旧設定で版だけを替えると依存は 0 件から 13 件になり、新設定は 7.0.2 と未導入時に失敗しました。7.1.2 では追加した違反を検出し、whyline では型だけの 9 件を含む 66 件を読みました。通った。</dd><dt>これで足りると言える理由</dt><dd>件数と対象のファイルを確認しました。JSON 出力は違反があっても終了コード 0 になるので、終了コードは通常の表示でも確かめました。</dd></dl><details><summary>旧設定と配布する設定で版を替えた結果</summary><p>同じ 10 個のソースファイルを使用。最初の 9 ファイルに <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/acceptance/REQ-a7jj.layer-direction.test.ts#L13-L19" >app の違反例</a> と同じ import を書いたファイルを 1 つ加えました。</p><pre tabindex="0"><code>src/order/app/leak.ts
+import { fileStore } from "../adapters/file-store.ts";
+export const load = fileStore;
+
+$ node_modules/.bin/tsc --version
+Version 7.0.2
+exit=0
+変更前の解析設定
+$ node_modules/.bin/depcruise src
+✔ no dependency violations found (0 modules, 0 dependencies cruised)
+
+‼ missing-tsc-transpiler: dependency-cruiser detected a TypeScript environment,
+    but not a compatible TypeScript compiler (typescript: &gt;=2.0.0 &lt;7.0.0||&gt;=7.1.0 &lt;8.0.0). This means
+    it's likely to have missed TypeScript sources and dependencies.
+
+    Install typescript to get better results (e.g. npm i -D typescript@^6 or typescript@^7.1).
+
+    =&gt; typescript@7.0 is not supported as its API lacks what dependency-cruiser needs.
+exit=0
+$ node_modules/.bin/depcruise --output-type json src
+exit=0
+src 0 modules 0 dependencies 0 violations 0
+配布する設定
+$ node_modules/.bin/depcruise src
+ERROR: TypeScript を解析できません。npm install -D --save-exact typescript@7.1.2 を実行してください。
+exit=1
+src/order/app/leak.ts
+import { fileStore } from "../adapters/file-store.ts";
+export const load = fileStore;
+
+$ node_modules/.bin/tsc --version
+Version 7.1.2
+exit=0
+変更前の解析設定
+$ node_modules/.bin/depcruise src
+✔ no dependency violations found (11 modules, 13 dependencies cruised)
+exit=0
+$ node_modules/.bin/depcruise --output-type json src
+exit=0
+src 10 modules 11 dependencies 13 violations 0
+配布する設定
+$ node_modules/.bin/depcruise src
+error order の app から adapters と自分の index.ts への import を外す: src/order/app/leak.ts → src/order/adapters/file-store.ts
+
+x 1 dependency violations (1 errors, 0 warnings). 11 modules, 13 dependencies cruised.
+exit=1
+$ node_modules/.bin/depcruise --output-type json src
+exit=0
+src 10 modules 11 dependencies 13 violations 1
+
+TypeScript なし
+$ node_modules/.bin/depcruise src
+ERROR: TypeScript を解析できません。npm install -D --save-exact typescript@7.1.2 を実行してください。
+exit=1</code></pre></details><details><summary>whyline の読込件数とリンクを経由した実行</summary><p>JSON の modules から src/ のファイルを選び、dependencyTypes に type-only を含む依存を数えました。最後の実行は node_modules をリンクしたコピーです。</p><pre tabindex="0"><code>$ node node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config .dependency-cruiser.mjs --output-type json src
+self-final.json typescript@7.1.2 True src 13 modules 24 dependencies 66 type-only 9 violations 0
+
+$ mise run check:deps
+✔ no dependency violations found (24 modules, 66 dependencies cruised)</code></pre></details></article>
+<article class="record" id="check-3"><div class="recordtop"><span class="pill">通った</span><h3>規則が抜けたらテストが知らせるか</h3></div><dl><dt>確かめたこと</dt><dd>要求 5 件に対する設定の誤りを、受け入れテストが検出できるか。</dd><dt>自動の検査で足りない理由</dt><dd>すべて通っていても、制限を緩めたり対象を広げたりしたときに失敗するとは限りません。</dd><dt>確かめ方と結果</dt><dd>変更前は 5 件とも失敗し、実装後は 5 件とも成功しました。別のコピーで設定を 1 か所ずつ変えた 26 通りは、対応する受け入れテストの期待値と食い違いました。通った。</dd><dt>これで足りると言える理由</dt><dd>上限を 1 と 3 にずらす、型の依存を省く、別のモジュールを見落とすなど、通しすぎと止めすぎの両方を試しました。設定の読み込みエラーは検出数に入れていません。</dd></dl><details><summary>実装前と実装後の 5 件の結果</summary><p>実装待ちの印の有無に左右されないよう、同じテストを直接実行しました。</p><pre tabindex="0"><code>変更前 aa20aa55e7ad6c4e08734fbcd87461bf94684e2a
+$ mise exec -- node --test acceptance/REQ-{a7jj,cq0q,dj2y,1e1p,5nwc}.*.test.ts
+✖ a switch that leaves out a member of a discriminated union is rejected (642.617798ms)
+✖ a circular dependency is rejected (2523.000938ms)
+✖ a dependency against adapters -&gt; app -&gt; domain, or I/O in domain, is rejected (4002.811233ms)
+✖ a function in app or adapters with complexity 3 is rejected (478.419471ms)
+✖ importing the inside of another module is rejected (1792.057388ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 0
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4801.798161
+
+実装後
+$ mise exec -- node --test acceptance/REQ-{a7jj,cq0q,dj2y,1e1p,5nwc}.*.test.ts
+✔ a switch that leaves out a member of a discriminated union is rejected (18416.952446ms)
+✔ a circular dependency is rejected (20117.799755ms)
+✔ a dependency against adapters -&gt; app -&gt; domain, or I/O in domain, is rejected (62102.016638ms)
+✔ a function in app or adapters with complexity 3 is rejected (7182.445138ms)
+✔ importing the inside of another module is rejected (36182.990232ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 63506.688493
+exit=0</code></pre></details><details><summary>26 通りの変更と対応するテストの終了コード</summary><p>集計の各行は番号、REQ の末尾、変えた条件、終了コード、期待との照合です。最初の行だけは 5 件を一括実行しました。各変更の後に設定を元に戻しています。</p><pre tabindex="0"><code>$ node --test acceptance/REQ-a7jj.layer-direction.test.ts
+$ node --test acceptance/REQ-cq0q.complexity.test.ts
+$ node --test acceptance/REQ-dj2y.public-entry.test.ts
+$ node --test acceptance/REQ-1e1p.exhaustive-switch.test.ts
+$ node --test acceptance/REQ-5nwc.no-cycle.test.ts
+
+base	a7jj cq0q dj2y 1e1p 5nwc	提出時の設定（変異なし）	exit=0	OK
+1	a7jj	app から adapters へ通す	exit=1	OK
+2	a7jj	型だけの依存を読まない	exit=1	OK
+3	a7jj	app の直下だけ調べる	exit=1	OK
+4	a7jj	app に自分の入口を許す	exit=1	OK
+5	a7jj	domain に app を許す	exit=1	OK
+6	a7jj	domain の import を src 内だけ調べる	exit=1	OK
+7	a7jj	domain からパッケージを許す	exit=1	OK
+8	a7jj	層を order だけに固定する	exit=1	OK
+9	a7jj	解析器が無くても通す	exit=1	OK
+10	cq0q	上限を 3 に緩める	exit=1	OK
+11	cq0q	上限を 1 に締める	exit=1	OK
+12	cq0q	adapters を対象から外す	exit=1	OK
+13	cq0q	domain にも上限を適用する	exit=1	OK
+14	cq0q	domain の無い notes にも上限を適用する	exit=1	OK
+15	cq0q	複雑さ検査を order に固定する	exit=1	OK
+16	dj2y	外から内部への import を許す	exit=1	OK
+17	dj2y	domain の無いモジュールを公開規則から外す	exit=1	OK
+18	dj2y	下層の index.ts も入口とする	exit=1	OK
+19	dj2y	src 直下のファイルを対象から外す	exit=1	OK
+20	dj2y	同じ接頭辞のモジュールを混同する	exit=1	OK
+21	1e1p	分岐漏れの規則を無効にする	exit=1	OK
+22	1e1p	default があれば全状態を扱ったと認める	exit=1	OK
+23	1e1p	型情報を使わない	exit=1	OK
+24	1e1p	strict を外す	exit=1	OK
+25	5nwc	循環を調べない	exit=1	OK
+26	5nwc	循環を order に限定する	exit=1	OK
+26/26</code></pre></details><details><summary>モジュール名に記号を含めた追加の確認</summary><p>同じ違反を 13 モジュールに追加。角括弧や波括弧を含む 6 モジュールだけに domain/ を置き、残りは対象外としました。一つは domain という名前の通常ファイルです。下は 2 つの JSON から取り出した違反のパスです。</p><pre tabindex="0"><code>$ node_modules/.bin/oxlint --format=json src
+$ node_modules/.bin/depcruise --output-type json src
+oxlint 1 
+[
+  'src/(shop)/app/x.ts',
+  'src/[draft]/app/x.ts',
+  'src/group.name/app/x.ts',
+  'src/share+cart/app/x.ts',
+  'src/stock/app/x.ts',
+  'src/{a,b}/app/x.ts'
+]
+depcruise 0 
+[
+  'src/(shop)/app/x.ts',
+  'src/[draft]/app/x.ts',
+  'src/group.name/app/x.ts',
+  'src/share+cart/app/x.ts',
+  'src/stock/app/x.ts',
+  'src/{a,b}/app/x.ts'
+]</code></pre></details></article>
+<article class="record" id="check-4"><div class="recordtop"><span class="pill">通った</span><h3>whyline では型が合う違反も止めるか</h3></div><dl><dt>確かめたこと</dt><dd>kernel から tools、kernel から main.ts、ツール同士、kernel 内の循環を止め、修正先が分かるか。</dd><dt>自動の検査で足りない理由</dt><dd>5 件の受け入れテストは製品の見本を使うので、whyline の層は対象外です。</dd><dt>確かめ方と結果</dt><dd>作業用のコピーに 1 件ずつ加えました。どれも型検査は成功し、依存の検査は両側のパスと直し方を示して終了コード 1 になりました。元に戻すと 0 です。通った。</dd><dt>これで足りると言える理由</dt><dd>過去に 2 つのツールで共通にした出力処理を一方のツール経由にする例を含めました。型だけの依存と動的 import も使い、各規則が単独で働くことを確かめました。</dd></dl><details><summary>必須の検査へつながる経路</summary><p>関係する行を抜粋しました。<a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/.github/workflows/check.yml#L20-L26" >既存のワークフロー</a> は check:ci を呼び出します。</p><pre tabindex="0"><code>$ mise tasks deps check --dot
+    0 [ label = "check"]
+    1 [ label = "check:ci"]
+    9 [ label = "check:deps"]
+    0 -&gt; 1 [ ]
+    1 -&gt; 9 [ ]</code></pre></details><details><summary>正しい状態と 4 つの違反例、修正先の表示</summary><p>挿入・変更した行と、型検査および依存の検査の実出力です。各例で変更したファイルを元に戻しました。</p><pre tabindex="0"><code>$ mise run check:deps
+
+✔ no dependency violations found (24 modules, 66 dependencies cruised)
+
+[check:deps] $ node node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config .dependency-cruiser.mjs --output-type err-long src
+exit=0
+
+kernel → tools（型だけ）
+src/kernel/source-paths.ts import type { meta } from "../tools/check.ts";
+export type Check = typeof meta;
+$ mise run check:types
+[check:types] $ node node_modules/typescript/bin/tsc -p .
+exit=0
+$ mise run check:deps
+
+  error kernel-independence: src/kernel/source-paths.ts → src/tools/check.ts
+    この import を外し、共通の型や処理を src/kernel/ に移してください。
+
+
+x 1 dependency violations (1 errors, 0 warnings). 24 modules, 67 dependencies cruised.
+
+[check:deps] $ node node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config .dependency-cruiser.mjs --output-type err-long src
+[check:deps] ERROR task failed
+exit=1
+
+kernel → main（動的 import）
+src/kernel/source-paths.ts export const launch = () =&gt; import("../main.ts");
+$ mise run check:types
+[check:types] $ node node_modules/typescript/bin/tsc -p .
+exit=0
+$ mise run check:deps
+
+  error kernel-independence: src/kernel/source-paths.ts → src/main.ts
+    この import を外し、共通の型や処理を src/kernel/ に移してください。
+
+
+x 1 dependency violations (1 errors, 0 warnings). 24 modules, 67 dependencies cruised.
+
+[check:deps] $ node node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config .dependency-cruiser.mjs --output-type err-long src
+[check:deps] ERROR task failed
+exit=1
+
+tools → tools（共通の出力を check 経由で使う）
+src/tools/check.ts export { reportChecks };
+src/tools/test.ts import { reportChecks } from "./check.ts";
+import { ledgerViolations, type CheckEntry } from "../kernel/check-output.ts";
+$ mise run check:types
+[check:types] $ node node_modules/typescript/bin/tsc -p .
+exit=0
+$ mise run check:deps
+
+  error independent-tools: src/tools/test.ts → src/tools/check.ts
+    src/tools/ の別のツールへの import を外し、共通の処理を src/kernel/ に移してください。
+
+
+x 1 dependency violations (1 errors, 0 warnings). 24 modules, 67 dependencies cruised.
+
+[check:deps] $ node node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config .dependency-cruiser.mjs --output-type err-long src
+[check:deps] ERROR task failed
+exit=1
+
+kernel 内の循環
+src/kernel/ledger-files.ts import "./graph.ts";
+$ mise run check:types
+[check:types] $ node node_modules/typescript/bin/tsc -p .
+exit=0
+$ mise run check:deps
+
+  error no-cycles: src/kernel/graph.ts → 
+      src/kernel/ledger-files.ts →
+      src/kernel/graph.ts
+    循環するファイルの共通部分を src/kernel/ の別のファイルに移し、両方からそのファイルを import してください。
+
+
+x 1 dependency violations (1 errors, 0 warnings). 24 modules, 67 dependencies cruised.
+
+[check:deps] $ node node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config .dependency-cruiser.mjs --output-type err-long src
+[check:deps] ERROR task failed
+exit=1
+$ mise run check:deps
+
+✔ no dependency violations found (24 modules, 66 dependencies cruised)
+
+[check:deps] $ node node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config .dependency-cruiser.mjs --output-type err-long src
+exit=0</code></pre></details></article>
+<article class="record" id="check-5"><div class="recordtop"><span class="pill">通った</span><h3>依存の差分と古い TypeScript はどうなるか</h3></div><dl><dt>確かめたこと</dt><dd>依存の差分を正しく読めるか。TypeScript 5.9.3 の別名まで削除できるか。</dd><dt>自動の検査で足りない理由</dt><dd>差分が空の例だけでは、依存を読めなかった場合と区別できません。互換テストが古い版を必要とすることも製品のテストからは分かりません。</dd><dt>確かめ方と結果</dt><dd>過去の変更では 12 件の追加を検出し、今回の追加と削除は 0 件でした。別名を除いたコピーで 5.9.3 の実行に失敗することを確認し、別名を残すと互換テストは成功しました。通った。</dd><dt>これで足りると言える理由</dt><dd>追加 12 件のうち、共通の出力処理に向かう 2 件は check.ts と test.ts に加わった import と一致しました。依存の解析から旧版への切り替えを外した後、別名を参照するのは互換テストだけです。</dd></dl><details><summary>過去と今回の差分から抜粋</summary><p>共通出力の <a href="https://github.com/hyt-sasaki/whyline/blob/72765f98e6502f1594e5003717d5f7c876b32a93/src/tools/check.ts#L7" >check 側</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/72765f98e6502f1594e5003717d5f7c876b32a93/src/tools/test.ts#L6" >test 側</a> を実際のコードと照合しました。</p><pre tabindex="0"><code>$ mise run deps:diff -- 72765f9^ 72765f9 --json
+    {
+      "from": "src/tools/check.ts",
+      "to": "src/kernel/check-output.ts",
+      "change": "added"
+    }
+    {
+      "from": "src/tools/test.ts",
+      "to": "src/kernel/check-output.ts",
+      "change": "added"
+    }
+
+$ mise run deps:diff -- aa20aa55e7ad6c4e08734fbcd87461bf94684e2a HEAD --json
+{
+  "nodes": [],
+  "edges": []
+}</code></pre></details><details><summary>別名を除いたコピーの失敗と、残した状態での結果</summary><p>実際のコンパイラーへの <a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/dev/whyline-test.test.ts#L53-L69" >リンクを作る箇所</a> とテストの該当行です。</p><pre tabindex="0"><code>$ mise exec -- node --test --test-name-pattern="pending acceptance" dev/whyline-test.test.ts
+  code: 'MODULE_NOT_FOUND',
+✖ pending acceptance is type-checked and run with a real TypeScript 5 compiler (160.257306ms)
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+
+$ mise run check:dev-tools
+[check:dev-tools] ✔ compares committed type imports, colors both diagrams, and stops at one hop without changing worktree or index (20329.728238ms)
+[check:dev-tools] ✔ zero analyzed modules fail without reporting a no-change graph (5669.036196ms)
+[check:dev-tools] ✔ pending acceptance is type-checked and run with a real TypeScript 5 compiler (44823.855632ms)
+[check:dev-tools] ℹ tests 242
+[check:dev-tools] ℹ pass 242
+[check:dev-tools] ℹ fail 0</code></pre></details></article>
+<article class="record" id="check-6"><div class="recordtop"><span class="pill bad">全体は失敗・外部照合は未検証</span><h3>必須の検査をすべて終えられたか</h3></div><dl><dt>確かめたこと</dt><dd>リポジトリ全体の検査と、外部を参照する 2 つの照合の結果。</dd><dt>自動の検査で足りない理由</dt><dd>失敗時にほかの処理も打ち切られるため、最初の終了コードだけでは未実行と検査の失敗を区別できません。</dd><dt>確かめ方と結果</dt><dd>全体検査は main の保護規則を取得できず終了コード 2 でした。APM も別に実行して外部スキルの取得失敗を確認しました。全体は通らなかった。外部照合は 2 件とも未検証（HTTP 403）。</dd><dt>これで足りると言える理由</dt><dd>外部取得の要らない 9 タスクを別に実行し、実装を検査する範囲と、外部への接続が必要な範囲を分けました。マージの前に外部照合を含む全体検査の成功を確認する必要があります。</dd></dl><details><summary>全体検査と、個別に実行した APM の出力から抜粋</summary><p>main の保護規則は GitHub から、APM は固定した外部スキルを取得できませんでした。APM の 8 項目中 6 項目は成功し、残る 2 項目は同じ外部取得が原因です。未検証は外部照合の単位で数えています。</p><pre tabindex="0"><code>$ mise run check
+[check:deps] ✔ no dependency violations found (24 modules, 66 dependencies cruised)
+[check:workflows] $ node .github/workflows/check-workflows.ts
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+[check:workflows] ERROR task failed
+exit=2
+
+$ mise run check:skills
+| [+]      | lockfile-exists          | Lockfile present                       |
+| [+]      | ref-consistency          | All dependency refs match lockfile     |
+| [+]      | deployment-ledger-owners | All deployment ledger owners are valid |
+| [+]      | deployed-files-present   | All deployed files present on disk     |
+| [+]      | no-orphaned-packages     | No orphaned packages in lockfile       |
+| [+]      | lockfile-targets-current | Lockfile records only declared targets |
+| [x]      | skill-subset-consistency | not verified: the install replay       |
+| [x]      | drift                    | drift replay failed; see details       |
+[x] 2 of 8 check(s) failed
+(HTTP 403)
+exit=1</code></pre></details><details><summary>外部を参照しない 9 タスクの結果から抜粋</summary><pre tabindex="0"><code>$ mise run --continue-on-error -j 2 check:ledger ::: check:dev-tools ::: check:types ::: check:deps ::: scenarios ::: check:instructions ::: check:skill-commands ::: check:lint ::: check:lint-comments
+[check:ledger] {"rules":9,"violations":0}
+[check:ledger] ℹ tests 16
+[check:ledger] ℹ pass 16
+[check:ledger] ℹ fail 0
+[check:dev-tools] ℹ tests 242
+[check:dev-tools] ℹ pass 242
+[check:dev-tools] ℹ fail 0
+[check:dev-tools] Finished in 423.44s
+[check:types] Finished in 3.89s
+[check:deps] ✔ no dependency violations found (24 modules, 66 dependencies cruised)
+[check:deps] Finished in 4.39s
+[scenarios] Finished in 93.78s
+[check:instructions] 指示ファイルの照合: 24 件、違反 0 件
+[check:instructions] Finished in 904.3ms
+[check:skill-commands] Finished in 1.68s
+[check:lint] Found 0 warnings and 0 errors.
+[check:lint] Finished in 3.1s on 123 files with 110 rules using 4 threads.
+[check:lint] Finished in 3.41s
+[check:lint-comments] コメントの検査: 123 ファイル、違反 0 件
+[check:lint-comments] Finished in 1.73s
+[check:ledger] {"rules":0,"violations":0}
+[check:ledger] Finished in 798.69s
+exit=0</code></pre></details></article>
+
+</section>
+</main>
+<footer><span>whyline　/　<a href="https://github.com/hyt-sasaki/whyline/issues/31" >Issue #31</a>　·　<a href="https://github.com/hyt-sasaki/whyline/pull/244" >検査 PR #244</a>　·　<a href="https://github.com/hyt-sasaki/whyline/blob/6e72c996470a111ae2436557ea836d41447e0e59/ledger/specs.cue#L351-L389" >5 件の要求</a></span><a href="#top">先頭へ戻る ↑</a></footer>
+</body></html>
