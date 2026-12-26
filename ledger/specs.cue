@@ -129,7 +129,7 @@ nodes: "REQ-w6k2": {
 nodes: "SPEC-qv2f": {
 	kind:  "Spec"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h"]
+	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj"]
 }
 
 nodes: "REQ-pjre": {
@@ -176,6 +176,14 @@ nodes: "REQ-8x8h": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
 	statement: "paths.cue の paths か kinds に書いた先頭のうち、最初のフォルダーは HEAD にあるのに HEAD のどのファイルにも当たらないものは、先頭ごとに違反になる。最初のフォルダーがまだない先頭と、ルートのファイルを指す先頭は、当たらなくても違反にしない"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "REQ-zvpj": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "paths.cue の paths に 1 行でも書いてあるとき、HEAD のファイルのうち paths のどの先頭にも当たらないものは違反になる。違反は最初のフォルダーごとに 1 件、ルートのファイルはファイルごとに 1 件とし、その分類を先の PR で paths に足すように案内する"
 	verify:    "test"
 	category:  "function"
 }

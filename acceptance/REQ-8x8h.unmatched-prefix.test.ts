@@ -14,8 +14,11 @@ const FILES = {
   "src/kernel/graph.ts": "\n",
 };
 
+// Classify the other files, so that only the prefixes under test can be violations.
+const OTHERS = [`paths: "ledger/": "contract"`, `paths: "package.json": "hard"`];
+
 function run(lines: string[], untracked?: string) {
-  const dir = makeRepo({ ...FILES, "ledger/paths.cue": ledger(...lines) });
+  const dir = makeRepo({ ...FILES, "ledger/paths.cue": ledger(...OTHERS, ...lines) });
   try {
     if (untracked) writeFileSync(join(dir, untracked), "\n");
     return check(dir);
@@ -39,14 +42,13 @@ test("a prefix under an existing top directory that matches no file is a violati
   }
 
   // A file that is not committed does not count as a match.
-  const uncommitted = run([`paths: "src/new.ts": "impl"`], "src/new.ts");
+  const uncommitted = run([`paths: "src/": "impl"`, `paths: "src/new.ts": "impl"`], "src/new.ts");
   assert.deepEqual(violations(uncommitted).map(({ rule }) => rule), ["REQ-8x8h"], uncommitted.lines.join("\n"));
 
   // Prefixes that match, a top directory that does not exist yet, and a file at the root pass.
   assertClean(run([
     `paths: "src/": "impl"`,
     `paths: "src/kernel/": "check"`,
-    `paths: "package.json": "hard"`,
     `paths: "mise.toml": "hard"`,
     `paths: "acceptance/": "contract"`,
     `paths: "docs/spec/": "free"`,
