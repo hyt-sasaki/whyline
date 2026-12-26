@@ -141,7 +141,7 @@ test("依存の合流・輪と出口、上位 5 件の子孫を重複なく数�
 test("管理者の番には最初の段落と、現 head の cross-review が通ったマージ可能な PR だけを出す", () => {
   assert.deepEqual(ids(current.decisions), [60]);
   assert.deepEqual(ids(current.mergeable), [102]);
-  assert.match(text(page), /管理者の番 判断 1 件 マージ待ち 1 件/);
+  assert.match(text(page), /管理者の番 2 件 判断 1・マージ 1/);
   assert.match(text(page), /週次点検に、保留中の検査も含めますか？/);
   assert.doesNotMatch(page, /次の段落は非表示/);
   for (const change of [{ mergeable_state: "blocked" }, { mergeable: null }, { state: "closed" },
@@ -175,7 +175,7 @@ test("ラベルの付け替え中は kind:decision と併存しても先送り�
   assert.deepEqual(ids(data.lanes[2].next), [61]);
   assert.deepEqual(data.weekly.map(w => w.oldest), [null, null, null, null]);
   const rendered = html(data, then);
-  assert.match(text(rendered), /管理者の番 判断 0 件 マージ待ち 1 件/);
+  assert.match(text(rendered), /管理者の番 1 件 判断 0・マージ 1/);
   assert.doesNotMatch(rendered, /週次点検に、保留中の検査も含めますか？/);
 });
 

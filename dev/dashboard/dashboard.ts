@@ -4,9 +4,10 @@ import { github, repo, type Api } from "../roadmap-github.ts";
 import { dashboard } from "./data.ts";
 import { html } from "./html.ts";
 import { previous, snapshot, type Previous } from "./state.ts";
+import type { Project } from "./progress.ts";
 
-export function generate(dir: string, api: Api, now: number, before: Previous) {
-  const data = dashboard(api, now);
+export function generate(dir: string, api: Api, now: number, before: Previous, source?: Project) {
+  const data = dashboard(api, now, source);
   const page = html(data, before);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "index.html"), page);

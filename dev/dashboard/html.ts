@@ -10,10 +10,13 @@ function escape(text: string): string {
 }
 
 type Item = Issue | Dashboard["pulls"][number];
-function link(item: Item, title = true) {
+function link(item: Item, format: "full" | "number" | "title" = "full") {
   if (!validId(item.number)) throw new Error("リンクの番号が不正です。");
   const pr = "turn" in item;
-  return `<a href="${base}/${pr ? "pull" : "issues"}/${item.number}">${pr ? "PR " : ""}#${item.number}${title ? " " + escape(item.title) : ""}</a>`;
+  const number = `${pr ? "PR " : ""}#${item.number}`;
+  const title = escape(item.title);
+  const label = format === "number" ? number : format === "title" ? title : `${number} ${title}`;
+  return `<a href="${base}/${pr ? "pull" : "issues"}/${item.number}">${label}</a>`;
 }
 
 function withTurn(item: Item) {
@@ -46,26 +49,113 @@ function laneRow(label: string, items: Item[], unit: string) {
     ${list(items.map(withTurn))}</details>`;
 }
 
-function overview(d: Dashboard) {
+function status(d: Dashboard) {
+  const active = d.board.stages.filter(s => s.goal.status === "active").map(s => `M${s.number}`);
+  const at = d.check.at;
+  const time = at === null ? "" : localDate(at) === localDate(d.now) ? localTime(at).slice(11, 16) : localTime(at);
+  const result = d.check.status === "失敗" ? "bad" : d.check.status === "成功" ? "ok" : "muted";
+  return `<header><h1><a href="${base}">whyline</a> ロードマップ</h1></header>
+    <div class="top-strip" role="group" aria-label="現在の状態">
+    <strong>${active.length ? active.join("・") + " 進行中" : "進行中の目的なし"}</strong>
+    <span>動く：${d.commands.map(escape).join(" / ")}</span>
+    <span class="${result}">main check ${d.check.status}${time ? " " + time : ""}</span></div>`;
+}
+
+function requests(d: Dashboard) {
+  const decision = d.decisions.map(i => {
+    const first = (i.body ?? "").replace(/<!--[^]*?(?:-->|$)/g, "").trim().split(/\r?\n\s*\r?\n/)
+      .find(p => !/^#{1,6}\s+[^\n]+$/.test(p));
+    return `<li class="turn-row">${link(i, "title")}<span class="why">判断：${escape(first ?? "本文なし")}（#${i.number}）</span></li>`;
+  });
+  const merge = d.mergeable.map(p => {
+    const targets = p.targets.map(id => {
+      const stage = d.board.stages.find(s => s.number === d.byId.get(id)?.milestone?.number);
+      return `${stage ? "M" + stage.number + "。" : ""}#${id}${p.closes.includes(id) ? " が閉じる" : " が進む"}`;
+    });
+    return `<li class="turn-row">${link(p, "title")}<span class="why">マージ：${targets.join("、") || "main に反映"}（#${p.number}）</span></li>`;
+  });
+  const items = [...decision, ...merge];
+  return `<section id="requests">
+    <div class="turn-head"><h2>管理者の番 ${items.length} 件</h2><span>判断 ${decision.length}・マージ ${merge.length}</span>
+    <span class="other">ほかの開いている PR ${d.otherOpen} 本</span></div>
+    ${items.length ? `<ul>${items.slice(0, 3).join("")}</ul>` : ""}
+    ${items.length > 3 ? `<details class="more"><summary>ほか ${items.length - 3} 件</summary><ul>${items.slice(3).join("")}</ul></details>` : ""}
+    </section>`;
+}
+
+type Stage = Dashboard["board"]["stages"][number];
+
+// 画面案の短い見出しと棒の幅（共通軸に対する割合）。開始位置は after の全ての先行目的が終わる所。
+const goals = [
+  ["定義ファイルと検査", 38], ["状態遷移の宣言・検査", 16], ["コード劣化の定期見直し", 12],
+  ["用語ずれと教訓の検査", 13], ["既存コードへの導入", 10], ["必要な所だけ検査を増やす", 22],
+] as const;
+
+function milestoneDate(s: Stage, now: number) {
+  const today = localDate(now);
+  const days = (Date.parse(s.due) - Date.parse(today)) / day;
+  if (s.number !== 1 || !Number.isFinite(days)) return { marker: "", due: "" };
+  const when = days < 0 ? `${-days} 日超過` : days === 0 ? "今日" : days === 1 ? "明日" : `あと ${days} 日`;
+  const duration = Number(/^(\d+)\s*週間/.exec(s.budget)?.[1]) * 7;
+  const fraction = duration > 0 ? Math.max(0, Math.min(1, 1 - days / duration)) : null;
+  const marker = fraction === null ? "" :
+    `<span class="rm-now" title="今日 ${today}" style="left:${fraction * 100}%"></span>`;
+  const due = `<span class="rm-due">期日 ${escape(s.due.slice(5).replace("-", "/"))}（${when}）</span>`;
+  return { marker, due };
+}
+
+function stageIssues(s: Stage) {
+  const rows = (state: Issue["state"]) => list(s.assigned.filter(i => i.state === state).map(i =>
+    `${link(i)}${i.labels.map(l => ` <span class="badge">${escape(l.name)}</span>`).join("")}`));
+  return `<div class="rm-drawer">
+    <div class="rm-drawer-head"><a href="${base}/milestone/${s.number}">M${s.number}　${escape(s.goal.title)}</a>
+    <span>開いている Issue ${s.total - s.closed} 件</span></div>
+    ${rows("open")}
+    ${s.closed ? `<details class="closed"><summary>完了した Issue ${s.closed} 件</summary>${rows("closed")}</details>` : ""}
+    </div>`;
+}
+
+function roadmap(d: Dashboard) {
+  const ends = new Map<string, number>();
+  const { marker, due } = milestoneDate(d.board.stages[0], d.now);
+  const rows = d.board.stages.map(s => {
+    const [name, width] = goals[s.number - 1];
+    const start = Math.max(0, ...s.after.map(id => ends.get(id) ?? NaN));
+    if (!Number.isFinite(start)) throw new Error(`M${s.number} の after と表示順を確認してください。`);
+    ends.set(s.id, start + width);
+    const fraction = s.reqTotal ? s.tested / s.reqTotal : 0;
+    const active = s.goal.status === "active";
+    const bar = `<span class="rm-track" aria-hidden="true">
+      <span class="rm-bar${active ? " active" : ""}" style="left:${start}%;width:${width}%">
+      <span class="rm-fill" style="width:${fraction * 100}%"></span>${s.number === 1 ? marker : ""}</span></span>`;
+    const button = s.total
+      ? `<span class="rm-iss-btn">Issue 残り ${s.total - s.closed} <span aria-hidden="true" class="rm-chev">▶</span></span>`
+      : '<span class="rm-zero">Issue なし</span>';
+    const top = `<span class="rm-body"><span class="rm-name" title="${escape(s.goal.title)}"><span class="rm-code">M${s.number}</span>${name}</span>${bar}</span>
+      <span class="rm-right">${s.number === 1 ? due : ""}<span class="rm-req${active ? " active" : ""}">${s.tested} / ${s.reqTotal} REQ</span>${button}</span>`;
+    return `<article class="rm-item" data-stage="M${s.number}">${s.total
+      ? `<details><summary class="rm-top">${top}</summary>${stageIssues(s)}</details>`
+      : `<div class="rm-top">${top}</div>`}</article>`;
+  });
+  const meaning = d.check.status === "成功" ? "確かめ済み" : "テスト・規則あり（合否未確認）";
+  return `<section id="roadmap" class="block"><div class="sec-top"><h2>ロードマップ</h2>
+    <span>全ゴール（${d.board.reqTotal} REQ）</span></div>
+    <p class="guide">${meaning} / 全 REQ。${marker ? "M1 の縦線は今日。" : ""}M2〜M6 に期日はなく、棒の位置は ledger/goals.cue の after の順だけを示します。</p>
+    <div class="roadmap">${rows.join("")}</div></section>`;
+}
+
+function streams(d: Dashboard) {
   const lanes = d.lanes.slice(0, 2).map(lane => `<article class="lane"><h2>${lane.name}</h2>
     ${laneRow("いま", lane.now, "PR")}${laneRow("次", lane.next, "件")}${laneRow("待ち", lane.waiting, "件")}
     </article>`);
   const unassigned = d.lanes[2];
   const rest = [...unassigned.now, ...unassigned.next, ...unassigned.waiting];
   const unknown = d.pulls.filter(p => !p.turn.active && p.turn.kind === "unknown");
-  return `<header><a class="brand" href="${base}"><svg width="34" height="25" viewBox="0 0 34 25" aria-hidden="true">
-    <path fill="none" stroke="currentColor" stroke-width="2" d="M4 5v4q0 4 5 4h7q5 0 5-5V5m-7 8q5 0 7 7h9"/>
-    <circle cx="4" cy="5" r="3"/><circle cx="21" cy="5" r="3"/><circle cx="30" cy="20" r="3"/></svg>whyline</a>
-    <span>ロードマップ</span><time>${localTime(d.now)}</time></header>
-    <div class="intro"><p>期日 ${escape(d.board.stages[0].due)}　/　M1 ・ ${escape(d.board.stages[0].goal.title)}</p>
-    <h1>${headline(d)}</h1></div>
-    <a class="turn" href="#requests"><strong>管理者の番</strong><span>判断 ${d.decisions.length} 件</span>
-    <span>マージ待ち ${d.mergeable.length} 件</span><b aria-hidden="true">↓</b></a>
-    <section class="lanes" aria-label="2 本の流れ">${lanes.join("")}</section>
+  return `<section class="lanes" aria-label="2 本の流れ">${lanes.join("")}</section>
     ${rest.length ? `<details class="note"><summary>マイルストーン未設定　${rest.length} 件</summary>${list(rest.map(withTurn))}</details>` : ""}
     ${d.drafts.length ? `<details class="note"><summary>止まっている下書き　${d.drafts.length} 件</summary>${list(d.drafts.map(withTurn))}</details>` : ""}
     ${unknown.length ? `<details class="note"><summary>状態を確かめられない PR　${unknown.length} 件</summary>${list(unknown.map(withTurn))}</details>` : ""}
-    <nav><a href="#slices">スライス</a><a href="#changes">前回から</a><a href="#tree">依存の木</a><a href="#weeks">週ごとの指標</a></nav>`;
+    ${sliceRows(d)}`;
 }
 
 function sliceRows(d: Dashboard) {
@@ -74,7 +164,7 @@ function sliceRows(d: Dashboard) {
     const items = children.map(i => {
       const state = i.state === "closed" ? "完了" : d.active.has(i.number) ? "作業中" : "未着手";
       const prs = d.linked(i.number).map(p =>
-        `${link(p, false)}（${escape(p.turn.label)}）`);
+        `${link(p, "number")}（${escape(p.turn.label)}）`);
       return `<span class="badge">${state}</span> ${link(i)}${prs.length ? `<div>${prs.join(" ")}</div>` : ""}`;
     });
     return `<details data-slice="${name}"><summary><b>${name}</b><span class="muted">#${parent.number}</span>
@@ -84,11 +174,9 @@ function sliceRows(d: Dashboard) {
       <p>親　${link(parent)}</p>${total ? list(items) : "<p>子 Issue はありません。</p>"}</details>`;
   });
   const m1 = d.board.stages[0];
-  const stages = d.board.stages.map(s => `<a href="${base}/milestone/${s.number}">M${s.number}</a> ${escape(s.goal.title)}
-    <small>${escape(s.goal.status)} ・ 完了 ${s.closed} / ${s.total} 件 ・ 期日 ${escape(s.due)}</small>`);
-  return `<section id="slices"><h2>M1 のスライス</h2><p class="muted">M1 の Issue は ${m1.total} 件中 ${m1.closed} 件が完了。各行で子と PR を確認できます。</p>
+  return `<section id="slices"><h2>M1 のスライス</h2><p>${headline(d)}</p><p class="muted">M1 の Issue は ${m1.total} 件中 ${m1.closed} 件が完了。各行で子と PR を確認できます。</p>
     <div class="slice-head"><span>親 Issue</span><span>子 Issue の内訳</span><span>完了</span><span>作業中</span><span>未着手</span></div>
-    ${rows.join("")}<details class="note"><summary>全 6 段階の進み具合</summary>${list(stages)}</details></section>`;
+    ${rows.join("")}</section>`;
 }
 
 function since(d: Dashboard, before: Previous) {
@@ -101,19 +189,9 @@ function since(d: Dashboard, before: Previous) {
     ${laneRow("着手できるようになった Issue", diff.ready, "件")}</section>`;
 }
 
-function requests(d: Dashboard) {
-  const decisions = d.decisions.map(i => {
-    const first = (i.body ?? "").replace(/<!--[^]*?(?:-->|$)/g, "").trim().split(/\r?\n\s*\r?\n/)
-      .find(p => !/^#{1,6}\s+[^\n]+$/.test(p));
-    return `${link(i)}<p>${escape(first ?? "本文なし")}</p>`;
-  });
-  return `<section id="requests"><h2>管理者の番</h2><h3>判断する Issue　${decisions.length} 件</h3>${list(decisions)}
-    <h3>マージ待ちの PR　${d.mergeable.length} 件</h3>${list(d.mergeable.map(p => link(p)))}
-    <small>main に競合なくマージでき、現 head の検査とレビューが通り、未解決のスレッドがなく、必須の資料がそろった PR を表示します。</small></section>`;
-}
 function dependencies({ tree, active }: Dashboard) {
   const { path, nodes, bottlenecks } = tree;
-  const number = (id: number) => link(nodes.get(id)!.issue, false);
+  const number = (id: number) => link(nodes.get(id)!.issue, "number");
   const longest = path.map(number).join(" → ") || "該当なし";
   const rows = tree.rows.map(({ id, depth }) => {
     const n = nodes.get(id)!;
@@ -133,11 +211,7 @@ function dependencies({ tree, active }: Dashboard) {
     <div class="route"><b>出口 #43 までの最長の道</b>　${longest}</div>
     <fieldset><legend>凡例で絞り込む</legend>${controls.join("")}</fieldset>
     <ol>${rows.join("")}</ol><p class="no-results">該当なし</p>
-    <details class="note"><summary>依存と着手の数え方</summary>
-    <p>開いている Issue のうち固定 Issue を除き、GitHub の blocked_by と本文の「Blocked by #番号」の行を合わせます。複数の親を持つ Issue は一度だけ表示し、待っている相手をすべて示します。</p>
-    <p>子孫は同じ Issue を一度だけ数え、3 件以上の上位 5 件をボトルネックとします。同数なら番号の小さい順です。循環を除いた経路のうち、出口 #43 までの最長の道を 1 本示します。ほかの Issue が待っておらず M1 に属さないものは後回しにできます。</p>
-    <p>「いま」は開いている下書き以外の PR です。その「対象の Issue」に Closes や Refs で挙がる Issue を作業中とします。次は依存先がすべて閉じた Issue で、作業中・判断待ち・先送り・子のあるスライスを除き、priority:high を先に並べます。待ちは作業中を除く依存先の完了待ちです。PR は対象 Issue の分類が一致すればそれに従い、それ以外は PR のマイルストーンを使います。</p>
-    </details></section>`;
+    </section>`;
 }
 
 function health(d: Dashboard) {
@@ -152,14 +226,40 @@ function health(d: Dashboard) {
     <table><thead><tr><th>週</th><th>マージまで<br>中央値（日）</th><th>レビュー<br>平均（回）</th><th>判断待ち<br>最長（日）</th><th>種の<br>マージ率</th></tr></thead>
     <tbody>${rows.join("")}</tbody></table>
     <p class="muted">「—」は対象なし、または計測に必要な情報がありません。実測の 0 と区別しています。</p>
-    <details class="note"><summary>週ごとの 4 指標とペースの数え方</summary>
+    </section>`;
+}
+
+function details(d: Dashboard, before: Previous) {
+  const days = (n: number | null) => n === null ? "—" : `${n.toFixed(1)} 日`;
+  const week = `マージまで ${days(d.weekly[3].days)}（先週 ${days(d.weekly[2].days)}）・main の検査は${d.check.status}`;
+  return `<section id="deep" class="block"><h2>くわしく</h2>
+    <details class="deep"><summary><b>健康</b><span>${week}</span></summary>${health(d)}</details>
+    <details class="deep" id="streams"><summary><b>動いているもの</b><span>本機能と開発者体験の、いま・次・待ち</span></summary>${streams(d)}</details>
+    <details class="deep"><summary><b>依存の木</b><span>どの Issue がほかを止めているか</span></summary>${dependencies(d)}</details>
+    <details class="deep"><summary><b>前回からの変化</b><span>閉じた Issue・マージした PR・始められるようになった Issue</span></summary>${since(d, before)}</details>
+    </section>`;
+}
+
+function premises(d: Dashboard) {
+  return `<details id="premises"><summary>ページの前提と数え方</summary>
+    <h2>状態と進み</h2>
+    <p>このページは main の ${escape(d.head.slice(0, 7))} から作りました。時刻は日本時間です。動くコマンドは whyline の使い方に載っているものです。検査の時刻は完了時、実行中は開始時です。</p>
+    <p>REQ は目的ごとの要件です。全件のうち、受け入れテストか規則があるものを一度ずつ数え、実装待ちと手動確認は分子から除きます。このコミットの check が成功したときだけ「確かめ済み」と表示します。</p>
+    <p>作業を追加しても進みが下がらないよう、棒の塗り分けには REQ の割合を使います。Issue は残りの作業を見つけるために表示します。M1 の縦線は期日と予算の週数から置き、期間外では端に寄せます。</p>
+    <h2>管理者の番</h2>
+    <p>main に競合なくマージでき、現 head の検査とレビューが通り、未解決のスレッドがなく、必須の資料がそろった PR を表示します。ほかの開いている PR には下書きも含みます。</p>
+    <h2>依存と着手の数え方</h2>
+    <p>開いている Issue のうち固定 Issue を除き、GitHub の blocked_by と本文の「Blocked by #番号」の行を合わせます。複数の親を持つ Issue は一度だけ表示し、待っている相手をすべて示します。</p>
+    <p>子孫は同じ Issue を一度だけ数え、3 件以上の上位 5 件をボトルネックとします。同数なら番号の小さい順です。循環を除いた経路のうち、出口 #43 までの最長の道を 1 本示します。ほかの Issue が待っておらず M1 に属さないものは後回しにできます。</p>
+    <p>「いま」は開いている下書き以外の PR です。その「対象の Issue」に Closes や Refs で挙がる Issue を作業中とします。次は依存先がすべて閉じた Issue で、作業中・判断待ち・先送り・子のあるスライスを除き、priority:high を先に並べます。待ちは作業中を除く依存先の完了待ちです。PR は対象 Issue の分類が一致すればそれに従い、それ以外は PR のマイルストーンを使います。</p>
+    <h2>週ごとの 4 指標とペースの数え方</h2>
       <p>PR 本文の「対象の Issue」にある Closes・Fixes・Resolves・Refs で指定した同じリポジトリの Issue を関連付けます。Issue の作成から最初のマージまでの経過日数を、マージした週に 1 件ずつ数えます。</p>
       <p>その週にマージした PR ごとに、マージまでに承認・コメント・変更要求のレビューが付いたコミットを 1 往復ずつ数えます。レビューがない PR は 0 回です。コミットや提出時刻が不明なら、その週の平均は欠測です。</p>
       <p>「管理者の番」の判断と週ごとの判断待ちには kind:decision の付いた Issue を数えます。kind:deferred（先送り）も付いている場合は除きます。</p>
       <p>「判断待ち 最長」は各週末に判断を待っていた最も古い Issue の作成からの経過日数です。現在のラベルと作成・終了時刻を使うため、ラベルの変更や再開前の期間は再現できません。</p>
       <p>種は <a href="${base}/issues/126">#126</a> による昇格の印 from:seed を持つ Issue を作成週に数え、そのうち生成時までに関連 PR がマージされた割合を示します。印のない週は未計測です。</p>
-      <p>経過日数は 24 時間を 1 日とします。見出しのペースは開いている親の件数を今日から期日までの日付の差で割り、小数第 1 位に切り上げます。</p>
-    </details></section>`;
+      <p>経過日数は 24 時間を 1 日とします。M1 のスライスのペースは開いている親の件数を今日から期日までの日付の差で割り、小数第 1 位に切り上げます。</p>
+    </details>`;
 }
 
 export function html(data: Dashboard, before: Previous): string {
@@ -167,9 +267,7 @@ export function html(data: Dashboard, before: Previous): string {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
   <title>ロードマップ ・ whyline</title><style>${styles}</style></head>
-  <body><main>${overview(data)}
-  <div class="columns">${sliceRows(data)}<div>${since(data, before)}${requests(data)}</div></div>
-  ${dependencies(data)}${health(data)}
+  <body><main>${status(data)}${requests(data)}${roadmap(data)}${details(data, before)}${premises(data)}
   <footer>${localTime(data.now)} 集計　<a href="${base}/issues/${pinnedIssue}">固定 Issue #${pinnedIssue}</a> ・ <a href="${base}/blob/main/ledger/goals.cue">目標と期日</a></footer>
   </main></body></html>`;
 }
