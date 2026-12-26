@@ -320,3 +320,13 @@ nodes: "DEC-v8cr": {
 	revisit_if:    "TypeScript を使わない導入先で受け入れテストを書くとき"
 	depends_on:    ["REQ-csb2", "REQ-8nye"]
 }
+
+nodes: "DEC-x4mt": {
+	kind:          "Decision"
+	title:         "lint に Oxlint を使い、検査を止めるコメントは lint とは別の検査で見つける"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "速さと自作の規則の書きやすさで選んだ（管理者が決めた）。型を使う規則も含めた 88 ファイルの実測は、Oxlint 0.49 秒、Rslint 0.50 秒、ESLint 4.1 秒。Biome は ESLint の形の規則を読めない。ESLint の形の規則 1 つは前の 3 つで同じく動いたので、後で替えられる。自作の規則の仕組みは試験段階なので、版を固定し、違反の見本を毎回流す。Oxlint は自分を止めるコメントを設定で無効にできないので、別の検査で探す"
+	revisit_if:    "Oxlint の自作の規則の仕組みが変わり、規則が続けて壊れたとき。型を使う自作の規則が 3 つを超えたとき（Oxlint は自作の規則に型の情報を渡さず、Rslint は渡す）"
+	depends_on:    ["REQ-47v0", "REQ-43k0"]
+}
