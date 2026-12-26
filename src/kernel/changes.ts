@@ -3,8 +3,9 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { basename, extname, join, posix } from "node:path";
+import { ledgerFiles } from "./ledger-files.ts";
 import {
-  type Side, classifier, committedChanges, git, ledgerFiles, matchesPrefix, nulList, readPrefixes, sideClassifier,
+  type Side, classifier, committedChanges, git, matchesPrefix, nulList, readPrefixes, sideClassifier,
 } from "./paths.ts";
 import { nodePermissions } from "./permissions.ts";
 

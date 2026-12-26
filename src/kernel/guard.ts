@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { dirname, isAbsolute, join, parse, relative, sep } from "node:path";
+import { ledgerFiles } from "./ledger-files.ts";
 import {
-  type Side, committedChanges, git, isPendingMarker, ledgerFiles, nulList, readPrefixesAsync, requireBase, sideClassifier,
+  type Side, committedChanges, git, isPendingMarker, nulList, readPrefixesAsync, requireBase, sideClassifier,
 } from "./paths.ts";
 
 type Edit = { path: string; deletion?: boolean };
