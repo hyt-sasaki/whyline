@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { withCheckPage } from "./check-browser.ts";
 import type { DependencyDiff } from "./deps-diff.ts";
 
 const widths = [360, 900];
@@ -138,24 +138,12 @@ async function main(): Promise<void> {
   if (!file || (flag !== undefined && (flag !== "--deps" || !base || !head || extra.length))) {
     throw new Error("使い方: mise run explainer:check -- <file.html> [--deps <base> <head>]");
   }
-  const root = process.getuid?.() === 0;
-  if (root && process.env.EXPLAINER_ALLOW_UNSANDBOXED !== "1") {
-    throw new Error("root では、非 root で起動し直してください。隔離環境の信頼できる HTML に限り EXPLAINER_ALLOW_UNSANDBOXED=1 で明示的に実行できます。");
-  }
-  const html = await readFile(file, "utf8");
-  const diff = base && head ? JSON.parse(execFileSync(process.execPath,
-    [fileURLToPath(new URL("./deps-diff.ts", import.meta.url)), base, head, "--json"], {
-      encoding: "utf8", maxBuffer: 32 * 1024 * 1024,
-    })) as DependencyDiff : null;
-  const browser = await chromium.launch({
-    executablePath: process.env.EXPLAINER_CHROMIUM,
-    chromiumSandbox: !root,
-    timeout: 15_000,
-  });
-  try {
-    const context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block", acceptDownloads: false });
-    await context.route("**/*", (route) => route.abort());
-    const page = await context.newPage();
+  await withCheckPage(async page => {
+    const html = await readFile(file, "utf8");
+    const diff = base && head ? JSON.parse(execFileSync(process.execPath,
+      [fileURLToPath(new URL("./deps-diff.ts", import.meta.url)), base, head, "--json"], {
+        encoding: "utf8", maxBuffer: 32 * 1024 * 1024,
+      })) as DependencyDiff : null;
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
       await page.setContent(html, { waitUntil: "load", timeout: 10_000 });
@@ -173,9 +161,7 @@ async function main(): Promise<void> {
       if (errors.length || wideTextErrors.length) process.exitCode = 1;
       else console.log(`${file}:${width}px: はみ出しなし`);
     }
-  } finally {
-    await browser.close();
-  }
+  });
 }
 
 try {
