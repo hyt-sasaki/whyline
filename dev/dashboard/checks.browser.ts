@@ -49,7 +49,7 @@ export async function compactRows(page: Page) {
       expected: track.width * tested / total,
       nameAndCount: sideBySide(name, count), countAndButton: sideBySide(count, button),
       stacked: name.bottom <= track.top && track.bottom <= button.top && due && sideBySide(due, button),
-      nameHeight: name.height / parseFloat(getComputedStyle(row.querySelector(".rm-name")!).lineHeight),
+      nameLines: Math.round(name.height / parseFloat(getComputedStyle(row.querySelector(".rm-name")!).lineHeight)),
     };
   }));
   assert.deepEqual(first.track, [first.left, first.right], "M1 の棒が行の幅いっぱいに広がっていません");
@@ -61,21 +61,28 @@ export async function compactRows(page: Page) {
   for (const [i, row] of planned.entries()) {
     assert.deepEqual(row.track, [0, 0], `M${i + 2} に棒が残っています`);
     assert.ok(row.nameAndCount && row.countAndButton, `M${i + 2} の名前、数、Issue が同じ段にありません`);
-    if (page.viewportSize()!.width === 390) assert.ok(row.nameHeight < 1.5, `M${i + 2} の名前が折り返しています`);
+    if (page.viewportSize()!.width === 390) assert.equal(row.nameLines, 1, `M${i + 2} の名前が折り返しています`);
   }
   assert.match(await page.locator('[data-stage="M2"] .rm-iss-btn').innerText(), /^Issue 1\s*▶$/);
   return first.track;
 }
 
 export async function tableLines(page: Page) {
-  const lines = (selector: string) => page.locator(selector).evaluateAll(cells => cells.map(cell => {
+  const lines = (selector: string, spacing = "") => page.locator(selector).evaluateAll((cells, spacing) => cells.map(cell => {
+    const style = (cell as HTMLElement).style;
+    if (spacing) style.letterSpacing = spacing;
     const range = document.createRange();
     range.selectNodeContents(cell);
-    return new Set([...range.getClientRects()].filter(r => r.width).map(r => r.top)).size;
-  }));
+    const count = new Set([...range.getClientRects()].filter(r => r.width).map(r => r.top)).size;
+    if (spacing) style.removeProperty("letter-spacing");
+    return count;
+  }), spacing);
   assert.deepEqual(await lines("#weeks thead th"), [1, 2, 2, 2, 2], "週ごとの表の見出しが 2 行を超えています");
   assert.equal(await page.locator("#weeks thead th:last-child").innerText(), "種の Issue\nマージ済み");
-  assert.deepEqual(await lines("#slices summary .muted"), Array(9).fill(1), "親 Issue の番号が折り返しています");
+  const numbers = "#slices summary .muted";
+  assert.deepEqual(await lines(numbers), Array(9).fill(1), "親 Issue の番号が折り返しています");
+  // 文字幅の狭いフォントでは旧 2em の列でも収まるため、字間を広げた場合も確かめる。
+  assert.deepEqual(await lines(numbers, ".12em"), Array(9).fill(1), "字間を広げると親 Issue の番号が折り返します");
 }
 
 // 各文字の親から背景をたどる。開いた一覧、詳細や summary の開閉記号も検査する。
