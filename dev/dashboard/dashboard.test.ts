@@ -143,6 +143,30 @@ test("管理者の番には最初の段落と、現 head の cross-review が通
   }
 });
 
+test("先送りの Issue は依存先が閉じても「次」に入らず、ほかの Issue の依存先として残る", () => {
+  const { api, issues } = fixture();
+  issues.find(i => i.number === 50)!.labels.push({ name: "kind:deferred" });
+  const data = dashboard(api, now);
+  assert.deepEqual(ids(data.decisions), [60]);
+  assert.deepEqual(data.weekly.map(w => w.oldest), current.weekly.map(w => w.oldest));
+  assert.deepEqual(ids(data.lanes[1].next), [55]);
+  assert.equal(data.tree.nodes.get(50)?.ready, false);
+  assert.deepEqual(data.tree.nodes.get(51)?.blockedBy, [50]);
+  assert.deepEqual(changes(data, then).ready, []);
+});
+
+test("ラベルの付け替え中は kind:decision と併存しても先送りを優先し、過去の週も判断待ちに数えない", () => {
+  const { api, issues } = fixture();
+  for (const id of [60, 62]) issues.find(i => i.number === id)!.labels.push({ name: "kind:deferred" });
+  const data = dashboard(api, now);
+  assert.deepEqual(data.decisions, []);
+  assert.deepEqual(ids(data.lanes[2].next), [61]);
+  assert.deepEqual(data.weekly.map(w => w.oldest), [null, null, null, null]);
+  const rendered = html(data, then);
+  assert.match(text(rendered), /管理者の番 判断 0 件 マージ待ち 1 件/);
+  assert.doesNotMatch(rendered, /週次点検に、保留中の検査も含めますか？/);
+});
+
 test("月曜 0 時 JST を含む 4 週の中央値・往復数・最長待ち・種の割合と欠測", () => {
   assert.deepEqual(current.weekly.map(w =>
     [w.start, w.end, w.days, w.samples, w.average, w.pulls, w.oldest?.toFixed(1), w.converted, w.seeds]), [
