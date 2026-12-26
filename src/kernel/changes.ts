@@ -71,15 +71,26 @@ function matchesPrefix(path: string, prefix: string): boolean {
   return prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix;
 }
 
-export function unmatchedPrefixes(files: string[], head: string[]): string[] {
+export function pathMismatches(files: string[], head: string[]) {
   const [paths, kinds] = JSON.parse(execFileSync("cue", ["export", ...files, "-e", "[paths, kinds]", "--out", "json"], {
     encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
   })) as Record<string, string>[];
   const matches = (prefix: string) => head.some((path) => matchesPrefix(path, prefix));
-  return Object.keys({ ...paths, ...kinds }).filter((prefix) => {
+  const unmatchedPrefixes = Object.keys({ ...paths, ...kinds }).filter((prefix) => {
     const slash = prefix.indexOf("/");
     return slash !== -1 && !matches(prefix) && matches(prefix.slice(0, slash + 1));
   });
+
+  const classifications = Object.keys(paths);
+  const unclassified = new Set<string>();
+  if (classifications.length) {
+    for (const path of head) {
+      if (classifications.some((prefix) => matchesPrefix(path, prefix))) continue;
+      const slash = path.indexOf("/");
+      unclassified.add(slash === -1 ? path : path.slice(0, slash + 1));
+    }
+  }
+  return { unmatchedPrefixes, unclassified };
 }
 
 function inspectSnapshot(ref: string, files: Set<string>, eitherRef: Set<string>, review: boolean) {
