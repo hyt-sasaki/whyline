@@ -7,6 +7,8 @@
     "@types/node": "^24.19.4",
     "dependency-cruiser": "18.9.1",
     "marked": "18.4.2",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
     "playwright-core": "1.57.0",
     "typescript": "^7.0.2",
     "typescript-for-deps": "npm:typescript@5.9.3"
