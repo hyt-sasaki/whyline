@@ -337,7 +337,7 @@ nodes: "REQ-bt3z": {
 nodes: "SPEC-46e1": {
 	kind:  "Spec"
 	title: "製品コードの骨格"
-	reqs:  ["REQ-4h3p", "REQ-a7jj", "REQ-cq0q", "REQ-dj2y", "REQ-1e1p"]
+	reqs:  ["REQ-4h3p", "REQ-a7jj", "REQ-cq0q", "REQ-dj2y", "REQ-5nwc", "REQ-1e1p"]
 }
 
 nodes: "REQ-4h3p": {
@@ -368,6 +368,14 @@ nodes: "REQ-dj2y": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
 	statement: "別のモジュールの内部（公開の入口以外）を import すると落ちる"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "REQ-5nwc": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "src/ のファイルどうしの依存が循環すると落ちる"
 	verify:    "test"
 	category:  "function"
 }

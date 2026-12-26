@@ -330,3 +330,13 @@ nodes: "DEC-x4mt": {
 	revisit_if:    "Oxlint の自作の規則の仕組みが変わり、規則が続けて壊れたとき。型を使う自作の規則が 3 つを超えたとき（Oxlint は自作の規則に型の情報を渡さず、Rslint は渡す）"
 	depends_on:    ["REQ-47v0", "REQ-43k0"]
 }
+
+nodes: "DEC-7tgm": {
+	kind:          "Decision"
+	title:         "3 層の決まりは domain フォルダーを持つモジュールにだけ当て、依存の解析には TypeScript 7.1 以降を使う"
+	status:        "provisional"
+	reversibility: "easy"
+	why:           "フレームワークが決めた app/ という名前のフォルダーに 3 層の決まりを当てると、直しようのない違反になる。解析は、TypeScript 7.0 では 0 件のまま終了コード 0 になった（実測）。7.1.2 では依存を増やさずに読めたので、設計にあった SWC の固定をやめる。読めない版では落として、何も調べずに通ることを防ぐ"
+	revisit_if:    "dependency-cruiser が次の版の TypeScript を読めないとき"
+	depends_on:    ["REQ-a7jj", "REQ-cq0q", "REQ-dj2y", "REQ-5nwc", "REQ-1e1p"]
+}
