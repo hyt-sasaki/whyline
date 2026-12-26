@@ -1,5 +1,6 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { basename, extname, join, posix } from "node:path";
 import { nodePermissions } from "./permissions.ts";
@@ -120,24 +121,95 @@ function isPendingMarker(ref: string, path: string): boolean {
   return JSON.stringify(JSON.parse(result.stdout)) === JSON.stringify({ pending: { [req]: true } });
 }
 
-export function changedDefinition(files: string[], base: string, after = trackedFiles("HEAD").regular): string {
+function changes(base: string, after: Set<string>) {
   const fork = git("merge-base", base, "HEAD").trim();
   const diff = nulList(git("diff", "--name-status", "--no-renames", "-z", fork, "HEAD", "--"));
   // REQ-8nye permits implementation to remove a pending marker, but not add or edit it.
   const paths = diff.filter((path, i) =>
     i % 2 === 1 && !(diff[i - 1] === "D" && isPendingMarker(fork, path)));
-  if (!paths.length) return "";
-  const prefixes = Object.entries(JSON.parse(execFileSync("cue", ["export", ...files, "-e", "paths", "--out", "json"], {
-    encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
-  })) as Record<string, PathClass>).sort(([a], [b]) => b.length - a.length);
+  if (!paths.length) return;
   const before = trackedFiles(fork).regular;
   const eitherRef = new Set([...before, ...after]);
   const check = new Set([...checkDependencies(fork, before, eitherRef), ...checkDependencies("HEAD", after, eitherRef)]);
-  const changed: [string, Side][] = [];
-  for (const path of paths) {
+  return { fork, paths, before, check };
+}
+
+function classifier(check: Set<string>, files: string[], input?: string) {
+  const prefixes = Object.entries(JSON.parse(execFileSync("cue", ["export", ...files, "-e", "paths", "--out", "json"], {
+    input, encoding: "utf8", stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+  })) as Record<string, PathClass>).sort(([a], [b]) => b.length - a.length);
+  return (path: string) => {
     const match = prefixes.find(([prefix]) => matchesPrefix(path, prefix))?.[1];
+    return match !== "impl" && check.has(path) ? "check" : match;
+  };
+}
+
+export function changedDefinition(files: string[], base: string, after = trackedFiles("HEAD").regular): string {
+  const diff = changes(base, after);
+  if (!diff) return "";
+  const classify = classifier(diff.check, files);
+  const changed: [string, Side][] = [];
+  for (const path of diff.paths) {
+    const match = classify(path);
     if (match && match !== "free") changed.push([path, match === "impl" ? "impl" : "check"]);
-    else if (check.has(path)) changed.push([path, "check"]);
   }
   return changed.length ? `package ledger\nchanged: ${JSON.stringify(Object.fromEntries(changed))}\n` : "";
+}
+
+export function reviewChanges(base: string) {
+  const after = trackedFiles("HEAD").regular;
+  const diff = changes(base, after);
+  if (!diff) return;
+  const { fork, paths, before, check } = diff;
+  const schema = join(import.meta.dirname, "../../ledger/schema.cue");
+  const at = (ref: string, files: Set<string>) => files.has("ledger/paths.cue")
+    ? classifier(check, [schema, "cue:", "-"], git("show", ref + ":ledger/paths.cue"))
+    : () => undefined;
+  const from = at(fork, before);
+  const to = at("HEAD", after);
+  return { fork, paths: paths.map((path) => ({ path, classes: [from(path), to(path)] })) };
+}
+
+export async function implementationSize(fork: string, impl: Set<string>) {
+  // Both names were classified, but an exact move (even of a binary) contributes no size.
+  const options = ["--no-ext-diff", "--no-textconv", "--no-color"];
+  const stats = nulList(git("diff", ...options, "--find-renames=100%", "--numstat", "-z", fork, "HEAD", "--"));
+  const added = { lines: 0, bytes: 0 };
+  const deleted = { lines: 0, bytes: 0 };
+  // A literal path also selects its children if a file replaced a directory or vice versa.
+  // Restrict each group to its own side of the replacement so free children do not add bytes.
+  const paths: Record<"AMT" | "DMT", string[]> = { AMT: [], DMT: [] };
+  for (let i = 0; i < stats.length; i++) {
+    const [, plus, minus, path] = /^(\d+|-)\t(\d+|-)\t(.*)$/s.exec(stats[i])!;
+    if (!path) { i += 2; continue; } // -z emits a separate old and new name for renames.
+    if (!impl.has(path)) continue;
+    if (plus === "-" || minus === "-") return { unknown: path };
+    added.lines += Number(plus);
+    deleted.lines += Number(minus);
+    if (plus !== "0") paths.AMT.push(path);
+    else if (minus !== "0") paths.DMT.push(path);
+  }
+
+  // Stream raw bytes so a long line cannot overflow a buffer. Distinct indicators exclude ---/+++ headers.
+  for (const [filter, names] of Object.entries(paths)) {
+    if (!names.length) continue;
+    const patch = spawn("git", [
+      "--literal-pathspecs", "diff", ...options, "--no-renames", "--unified=0", "--diff-filter=" + filter,
+      "--output-indicator-new=>", "--output-indicator-old=<", fork, "HEAD", "--", ...names,
+    ], { stdio: ["ignore", "pipe", "inherit"] });
+    const done = once(patch, "close");
+    let start = true;
+    let side: typeof added | undefined;
+    for await (const chunk of patch.stdout.setEncoding("latin1")) {
+      for (const byte of chunk) {
+        if (start) {
+          if (byte === "\\" && side) side.bytes--; // Git inserted a newline before its missing-LF notice.
+          side = byte === ">" ? added : byte === "<" ? deleted : undefined;
+        } else if (side) side.bytes++;
+        start = byte === "\n";
+      }
+    }
+    if ((await done)[0] !== 0) throw new Error("実装の差分を取得できません。");
+  }
+  return { added, deleted };
 }
