@@ -80,7 +80,7 @@ function knownPlainTask(args: string[], where: string): boolean {
         .filter((task) => !task.file && !task.usage && task.depends?.length === 0 && task.depends_post?.length === 0)
         .map((task) => task.name));
     } catch (error) {
-      throw new Error(`${where}: mise のタスク一覧を取得できません: ${error instanceof Error ? error.message : error}`);
+      throw new Error(`${where}: mise のタスク一覧を取得できません: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
   return plainTasks.has(name);
@@ -121,7 +121,7 @@ async function checkFile(file: string, usage: Promise<Set<string>>): Promise<voi
   const source = readFileSync(file, "utf8").replaceAll("\0", "\uFFFD").split(/\r\n?|\n/)
     .map((line, i) => line.replace(/(?<![\w.:-])(?:whyline|mise)(?=\s|$)/g, `$&\0${i + 1}`)).join("\n");
   const snippets: string[] = [];
-  marked.walkTokens(marked.lexer(source), (token) => {
+  void marked.walkTokens(marked.lexer(source), (token) => {
     if (token.type === "code" || token.type === "codespan") snippets.push(token.text);
   });
   for (const text of snippets) {

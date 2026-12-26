@@ -1,0 +1,22 @@
+import { defineConfig } from "oxlint";
+import tsconfig from "./tsconfig.json" with { type: "json" };
+
+export default defineConfig({
+  ignorePatterns: ["**/*", ...tsconfig.include.map((dir) => `!/${dir}/**/*.{ts,tsx,cts,mts}`)],
+  options: { typeAware: true, respectEslintDisableDirectives: false },
+  categories: { correctness: "error" },
+  rules: {
+    "typescript/no-floating-promises": ["error", {
+      allowForKnownSafeCalls: [{ from: "package", package: "node:test", name: ["test", "it", "describe", "suite"] }],
+    }],
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    // 文字数を数えるために文字列を展開する 6 か所に当たる。
+    "typescript/no-misused-spread": "off",
+    // 制御文字を意図して置き換える 1 か所に当たる。
+    "no-control-regex": "off",
+    // 何も出力しないテストの reporter 1 か所に当たる。
+    "require-yield": "off",
+  },
+});

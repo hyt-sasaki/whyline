@@ -180,7 +180,7 @@ function decision(raw: unknown): Decision {
 const privateWarning = "非公開の参照があります。種、仕分け結果、似た Issue、マイルストーンを確認してください。";
 
 function ensurePublic(text: string, privateHosts: string[], privateRefs: readonly string[]): void {
-  const content = text.normalize("NFKC").toLowerCase().replace(/\\([.\/:])/gu, "$1");
+  const content = text.normalize("NFKC").toLowerCase().replace(/\\([./:])/gu, "$1");
   const privateMention = privateHosts.some(host => {
     const escaped = host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return new RegExp(`(?:^|[^a-z0-9-])${escaped}\\.?(?=$|[^a-z0-9.-])`, "u").test(content);
