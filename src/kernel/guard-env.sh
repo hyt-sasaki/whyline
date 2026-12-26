@@ -1,4 +1,16 @@
-# Sourced by both hooks. Pass Node only the permissions for this user's compile cache.
+# Hooks may run without shell activation. Keep stdin for the hook's JSON.
+if ! command -v cue >/dev/null || ! command -v node >/dev/null; then
+  bins=$(MISE_AUTO_INSTALL=false MISE_OFFLINE=true mise bin-paths node cue </dev/null) || return 1
+  prefix=
+  while IFS= read -r bin; do
+    if [ -n "$bin" ]; then prefix="$prefix$bin:"; fi
+  done <<EOF
+$bins
+EOF
+  export PATH="$prefix$PATH"
+fi
+
+# Pass Node only the permissions for this user's compile cache.
 set --
 unset NODE_COMPILE_CACHE
 if [ "${NODE_DISABLE_COMPILE_CACHE:-}" = 1 ]; then return 0; fi
