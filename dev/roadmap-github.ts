@@ -6,7 +6,7 @@ export type Api = (method: "GET" | "PATCH" | "POST", path: string, body?: unknow
 
 // gh に本文や GraphQL の変数を渡すときも、コマンド行には展開しない。
 export const github: Api = (method, path, body) => {
-  const endpoint = path === "graphql" ? path : `repos/${repo}/${path}`;
+  const endpoint = path === "graphql" ? path : `repos/${repo}${path ? "/" + path : ""}`;
   try {
     return JSON.parse(execFileSync("gh", [
       "api", "--hostname", "github.com", "--method", method, endpoint, ...(body ? ["--input", "-"] : []),

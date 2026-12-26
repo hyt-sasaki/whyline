@@ -3,9 +3,9 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { readYaml, requiredSources } from "../.github/workflows/required-checks.ts";
-import { repo, type Api } from "./roadmap-github.ts";
-import { updateRoadmap } from "./roadmap-issue.ts";
+import { readYaml, requiredSources } from "../../.github/workflows/required-checks.ts";
+import { repo, type Api } from "../roadmap-github.ts";
+import { updateRoadmap } from "./issue.ts";
 
 function board() {
   // #8〜#16 の Sub-issues。S2 は a、b、c の 3 件。
@@ -118,9 +118,9 @@ test("a bot PR with the same title and marker is never the target of an Issue up
 });
 
 test("only main pushes and the daily schedule can run the roadmap, without pull request permissions", () => {
-  const dir = join(import.meta.dirname, "../.github/workflows");
+  const dir = join(import.meta.dirname, "../../.github/workflows");
   const workflows = readdirSync(dir).filter(file => /\.ya?ml$/.test(file)
-    && /dev\/roadmap-|publish-roadmap/.test(readFileSync(join(dir, file), "utf8")));
+    && /dev\/roadmap\/|publish-roadmap/.test(readFileSync(join(dir, file), "utf8")));
   assert.deepEqual(workflows, ["roadmap.yml"]);
   const sources = requiredSources();
   assert.equal(sources.has("roadmap"), false);
@@ -134,14 +134,14 @@ test("only main pushes and the daily schedule can run the roadmap, without pull 
   assert.equal(job.if, "github.repository == 'hyt-sasaki/whyline' && github.ref == 'refs/heads/main'");
   assert.deepEqual(job.permissions, { contents: "read", issues: "write" });
   assert.deepEqual(job.steps[0].with, { ref: "refs/heads/main", "persist-credentials": false });
-  assert.deepEqual(job.steps.filter(s => s.run).map(s => s.run), ["node dev/roadmap-issue.ts"]);
+  assert.deepEqual(job.steps.filter(s => s.run).map(s => s.run), ["node dev/roadmap/issue.ts"]);
 });
 
 test("the CLI refuses PR events, other branches and other repositories before calling GitHub", () => {
   const env = { PATH: "", GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: repo, GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: "push" };
   for (const change of [{ GITHUB_EVENT_NAME: "pull_request" }, { GITHUB_EVENT_NAME: "pull_request_target" },
     { GITHUB_EVENT_NAME: "workflow_dispatch" }, { GITHUB_REF: "refs/heads/other" }, { GITHUB_REPOSITORY: "other/fork" }]) {
-    const result = spawnSync(process.execPath, [join(import.meta.dirname, "roadmap-issue.ts")],
+    const result = spawnSync(process.execPath, [join(import.meta.dirname, "issue.ts")],
       { env: { ...env, ...change }, encoding: "utf8" });
     assert.equal(result.status, 1);
     assert.match(result.stderr, /固定 Issue の更新は main の push と定時/);
