@@ -18,6 +18,7 @@ export const paths = (rules: string) => ledger(
 const BASE = {
   "ledger/ledger.cue": ledger(GOAL, REQ, SPEC),
   "ledger/paths.cue": paths("check"),
+  "ledger/auth.cue": ledger(`paths: "src/auth/": "check"`),
   "ledger/pending/REQ-0001.cue": pendingMarker("REQ-0001"),
   "acceptance/REQ-0001.flow.test.ts":
     `import { readFileSync } from "node:fs";\nimport "../src/used.ts";\nreadFileSync("docs/expected.json", "utf8");\n`,
@@ -27,14 +28,15 @@ const BASE = {
   "docs/expected.json": "{}\n",
   "docs/note.md": "\n",
   "src/a.ts": "\n",
+  "src/auth/x.ts": "\n",
   "src/used.ts": "\n",
   "src/b.ts": lines(1000),
   "src/c.ts": lines(5000),
   "src/d.ts": "a".repeat(100_000) + "\n",
 };
 
-/** Files to write in one commit (null deletes the file). */
-export type Edits = Record<string, string | Uint8Array | null>;
+/** Files to write in one commit (null deletes the file, a commit is what a submodule points to). */
+export type Edits = Record<string, string | Uint8Array | { commit: string } | null>;
 
 function git(cwd: string, ...args: string[]): void {
   const r = spawnSync("git", args, { cwd, encoding: "utf8" });
@@ -45,7 +47,10 @@ function commit(dir: string, edits: Edits): void {
   for (const [path, body] of Object.entries(edits)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     if (body === null) rmSync(join(dir, path));
-    else writeFileSync(join(dir, path), body);
+    else if (typeof body === "object" && "commit" in body) {
+      mkdirSync(join(dir, path)); // Without the directory, `git add -A` would remove the entry again.
+      git(dir, "update-index", "--add", "--cacheinfo", `160000,${body.commit},${path}`);
+    } else writeFileSync(join(dir, path), body);
   }
   git(dir, "add", "-A");
   git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "change");
