@@ -254,6 +254,16 @@ nodes: "DEC-4bm2": {
 	depends_on:    ["REQ-8x8h", "REQ-pjre", "REQ-mvyg"]
 }
 
+nodes: "DEC-km0x": {
+	kind:          "Decision"
+	title:         "impl の差分の上限は 400 行か 32,000 バイトとし、削除した行とバイトは 10 分の 1 で数える"
+	status:        "provisional"
+	reversibility: "easy"
+	why:           "読まずにマージしてよい大きさの目安。行数だけだと長い 1 行に詰めた差分が軽くなるので、1 行 80 バイトとして 400 行分のバイト数でも測る。削除は読む量が少ないが、大量に消すと影響が広いので 0 にはしない。分類は基点と HEAD の両方の paths.cue で調べて重い方を採り、基点で分類のないパスは「全部読む」にする。HEAD だけで決めると、分類を書き換えたり足したりして軽くできる。新しいフォルダーの分類は先の PR で足す"
+	revisit_if:    "whyline route を 2 週間使い、区分ごとの PR の数が分かったとき"
+	depends_on:    ["REQ-pjre"]
+}
+
 nodes: "DEC-qyj1": {
 	kind:          "Decision"
 	title:         "変更の種類（製品・仕様・開発）を paths.cue の欄から決め、whyline route が返す"
@@ -280,4 +290,14 @@ nodes: "DEC-1hpg": {
 	reversibility: "easy"
 	why:           "選んだ結果を Decision の文章だけに書くと、上位の特性を何で守らせるかを検査で追えない。順位が重なると、特性がぶつかったときにどちらを取るか決まらない。諦めた特性に見直す条件がないと、諦めたまま忘れられる。top に rank と checked_by が要ることは定義ファイルの形で守り、規則にしない"
 	depends_on:    ["REQ-eqx7", "REQ-v8wg", "REQ-gcs4"]
+}
+
+nodes: "DEC-v8cr": {
+	kind:          "Decision"
+	title:         "whyline init の雛形の check で受け入れテストも走らせ、TypeScript は雛形にもキットの依存にも入れない"
+	status:        "provisional"
+	reversibility: "easy"
+	why:           "雛形の check が whyline check だけを呼ぶと、受け入れテストが失敗しても、実装待ちの印を消し忘れても終了コード 0 で通る。REQ-8nye の「CI とローカルは同じ検査を呼ぶ」が、導入先では守られない。TypeScript は実装待ちのテストがあるときだけ要るので、すべての導入先には入れず、足りないときに入れるコマンドを出す"
+	revisit_if:    "TypeScript を使わない導入先で受け入れテストを書くとき"
+	depends_on:    ["REQ-csb2", "REQ-8nye"]
 }

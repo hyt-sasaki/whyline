@@ -1,7 +1,7 @@
 import { list, repo, type Api } from "../roadmap-github.ts";
 import { development, localIssues, pinnedIssue, readIssues, roadmap, validId, type GitHubPull, type Pull } from "../roadmap/roadmap.ts";
 import { dependencyTree } from "./graph.ts";
-import { labeled, weeks } from "./weeks.ts";
+import { isDeferred, labeled, needsDecision, weeks } from "./weeks.ts";
 
 const sha = /^[0-9a-f]{40}$/;
 const repositoryUrl = `https://api.github.com/repos/${repo}`;
@@ -111,9 +111,10 @@ export function dashboard(api: Api, now: number) {
   const current = pulls.filter(p => p.state === "open");
   const linked = (id: number) => pulls.filter(p => p.closes.includes(id));
   const active = new Set(current.flatMap(p => p.closes));
-  const decisions = open.filter(i => labeled(i, "kind:decision"));
+  const decisions = open.filter(needsDecision);
+  const deferred = open.filter(isDeferred);
   const mergeable = current.filter(pr => waitingToMerge(api, pr));
-  const occupied = new Set([...active, ...decisions.map(i => i.number)]);
+  const occupied = new Set([...active, ...decisions.map(i => i.number), ...deferred.map(i => i.number)]);
   const slices = board.progress.map(slice => {
     const children = slice.children.map(i => {
       const item = byId.get(i.number);
