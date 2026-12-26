@@ -1,9 +1,24 @@
 [tools]
 node = "24"
 cue = "0.18"
+"github:microsoft/apm" = "0.39"
 
 [settings]
 lockfile = true
 
 [tasks.check]
-run = "./node_modules/.bin/whyline check"
+# A newly initialized project can run check before installing the APM package.
+run = [
+  """
+  if [ -e apm.yml ] || [ -e apm.lock.yaml ] || [ -d apm_modules ] ||
+     [ -e .claude/apm-hooks.json ] || [ -e .codex/apm-hooks.json ]; then
+    apm audit --ci
+  fi
+  """,
+  "./node_modules/.bin/whyline check",
+]
+
+[tasks."whyline:session-start"]
+# APM gives Codex a project-relative script path, even in a nested session.
+hide = true
+run = "node --"
