@@ -12,8 +12,8 @@ paths: {
 }
 
 // Paths matching neither product nor spec are development changes.
+// If you keep specifications elsewhere, add that path as "spec".
 kinds: {
-	"ledger/":    "spec"
-	"docs/spec/": "spec"
-	"src/":       "product"
+	"ledger/": "spec"
+	"src/":    "product"
 }

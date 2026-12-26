@@ -56,10 +56,9 @@ export function trackedFiles(ref: string) {
   // Custom %(path) can quote non-ASCII names even with -z. The default format preserves them.
   for (const entry of nulList(git("ls-tree", "-rz", ref, "--"))) {
     const path = entry.slice(entry.indexOf("\t") + 1);
-    // Match a symlink's name, but never scan it as a regular file.
-    if (entry.startsWith("100644 ") || entry.startsWith("100755 ")) regular.add(path);
-    else if (!entry.startsWith("120000 ")) continue;
+    // Match every name in the tree, but read only regular files.
     paths.push(path);
+    if (entry.startsWith("100644 ") || entry.startsWith("100755 ")) regular.add(path);
   }
   return { regular, paths };
 }
