@@ -26,7 +26,7 @@ test("12/26 17:35 JST の管理者の番は判断 #194 とマージ #189。#40 �
   assert.ok(d.ready.some(i => i.number === 65));
   for (const id of [4, 5, 6, 7, 40]) assert.ok(!snapshot(d).ready.includes(id));
   const page = html(d, null);
-  assert.match(text(page), /管理者の番 判断 1 件 マージ待ち 1 件/);
+  assert.match(text(page), /管理者の番 2 件 判断 1・マージ 1/);
   const requests = page.match(/<section id="requests">([^]*?)<\/section>/)![1];
   assert.deepEqual([...requests.matchAll(/href="[^"]+\/(issues|pull)\/(\d+)"/g)].map(m => m.slice(1)), [["issues", "194"], ["pull", "189"]]);
   assert.match(text(page), /止まっている下書き 1 件 PR #103 .*最終更新日 2026-12-20 JST/);
@@ -74,7 +74,7 @@ test("マージ待ちの条件を一つずつ外すと件数と一覧の両方�
     assert.deepEqual(ids(d.mergeable), [], name);
     assert.match(d.pulls.find(p => p.number === 189)!.turn.label, expected, name);
     const page = html(d, null);
-    assert.match(text(page), /管理者の番 判断 1 件 マージ待ち 0 件/, name);
+    assert.match(text(page), /管理者の番 1 件 判断 1・マージ 0/, name);
     assert.doesNotMatch(page.match(/<section id="requests">([^]*?)<\/section>/)![1], /pull\/189"/, name);
   }
 });
@@ -249,7 +249,7 @@ test("検査の担当だけが書いた #216・#220 は指摘なしの要約で�
   };
   const data = dashboard(api, december26);
   assert.deepEqual(ids(data.mergeable), [216, 220]);
-  assert.match(text(html(data, null)), /管理者の番 判断 0 件 マージ待ち 2 件/);
+  assert.match(text(html(data, null)), /管理者の番 2 件 判断 0・マージ 2/);
   const e = f.evidence.get(216)!;
   e.reviews.push({ ...f.evidence.get(220)!.reviews[0], commit_id: f.pulls[0].head.sha });
   assert.equal(classify(f, 216).kind, "manager");

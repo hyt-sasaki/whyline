@@ -4,6 +4,7 @@ import { development, localIssues, pinnedIssue, readIssues, roadmap, validId, ty
 import { dependencyTree } from "./graph.ts";
 import { isDeferred, labeled, needsDecision, weeks } from "./weeks.ts";
 import { sha, turn } from "./turn.ts";
+import { mainCheck, project, type Project } from "./progress.ts";
 
 const repositoryUrl = `https://api.github.com/repos/${repo}`;
 
@@ -92,7 +93,7 @@ function reviewAverage(api: Api, merged: Pull[]): number | null {
   return merged.length ? total / merged.length : null;
 }
 
-export function dashboard(api: Api, now: number) {
+export function dashboard(api: Api, now: number, source?: Project) {
   const repository = api("GET", "") as { full_name: string; visibility: string; private: boolean };
   if (repository.full_name !== repo || repository.visibility !== "public" || repository.private !== false) {
     throw new Error("公開リポジトリを確認できないため、ページを生成しません。");
@@ -100,7 +101,19 @@ export function dashboard(api: Api, now: number) {
   const issues = readIssues(api);
   if (issues.some(i => i.repository_url !== repositoryUrl)) throw new Error("Issue の公開元を確認できません。");
   const byId = new Map(issues.map(i => [i.number, i]));
-  const board = roadmap(api, issues, true);
+  const roadmapData = roadmap(api, issues, true);
+  const { head, commands, requirements } = source ?? project();
+  const check = mainCheck(api, head);
+  const stages = roadmapData.stages.map(stage => {
+    const reqs = requirements.filter(r => r.goal === stage.id);
+    const assigned = issues.filter(i => i.milestone?.number === stage.number);
+    const { after = [], budget = "" } = stage.goal as { after?: string[]; budget?: string };
+    return {
+      ...stage, after, budget, assigned,
+      reqTotal: reqs.length, tested: reqs.filter(r => r.tested).length,
+    };
+  });
+  const board = { ...roadmapData, stages, reqTotal: stages.reduce((sum, s) => sum + s.reqTotal, 0) };
   const open = issues.filter(i => i.state === "open" && i.number !== pinnedIssue);
   const required = requiredSources();
   const pulls = [...list<GitHubPull>(api, "pulls?state=all&sort=created&direction=asc")].map(pr => {
@@ -120,6 +133,7 @@ export function dashboard(api: Api, now: number) {
   const decisions = open.filter(needsDecision);
   const deferred = open.filter(isDeferred);
   const mergeable = current.filter(p => p.turn.kind === "manager");
+  const otherOpen = pulls.filter(p => p.state === "open" && p.turn.kind !== "manager").length;
   const occupied = new Set([...active, ...decisions.map(i => i.number), ...deferred.map(i => i.number)]);
   const slices = board.progress.map(slice => {
     const children = slice.children.map(i => {
@@ -164,6 +178,7 @@ export function dashboard(api: Api, now: number) {
   const weekly = weeks(now, issues, pulls, merged => {
     try { return reviewAverage(api, merged); } catch { return null; }
   });
-  return { now, issues, pulls, board, slices, tree, ready, lanes, decisions, mergeable, drafts, linked, active, weekly };
+  return { now, head, commands, check, issues, byId, pulls, board, slices, tree, ready, lanes,
+    decisions, mergeable, otherOpen, drafts, linked, active, weekly };
 }
 export type Dashboard = ReturnType<typeof dashboard>;
