@@ -1,4 +1,5 @@
 import { repo, type Api } from "../roadmap-github.ts";
+import type { GitHubPull } from "../roadmap/roadmap.ts";
 
 // 実データと混ざらないよう、2 回分の公開 API 応答を固定する。#108 のマージで #50 が空く。
 export const now = Date.parse("2026-12-22T03:00:00Z");
@@ -14,7 +15,7 @@ function issue(number: number, title: string, stage = 1, body = "", labels: stri
     created_at, closed_at, state: closed_at ? "closed" : "open", node_id: `I_${number}`, user: { login: "owner" },
   };
 }
-function pull(number: number, title: string, body: string, merged_at: string | null = null, stage = 0) {
+function pull(number: number, title: string, body: string, merged_at: string | null = null, stage = 0): GitHubPull {
   return {
     number, node_id: `PR_${number}`, title, body: `## 対象の Issue\n\n${body}`, updated_at: hour("12-20"), state: merged_at ? "closed" : "open", merged_at, milestone: milestone(stage),
     draft: false, head: { sha: hash(number) }, base: { ref: "main", sha: hash(0) },
@@ -99,10 +100,38 @@ export function decemberFixture() {
   ];
   const children = Array.from({ length: 9 }, (_, i) => i === 8 ? [40] : []);
   const result = responses(issues, pulls, children, {}, {});
-  result.evidence.get(188)!.node.reviews.nodes[0].commit.oid = "851deba8adeadc9e423556fe66125eb5c803d28a";
+  result.evidence.get(188)!.reviews[0].commit_id = "851deba8adeadc9e423556fe66125eb5c803d28a";
   result.evidence.get(189)!.files[0].filename = "dev/weekly-viewpoints.ts";
   result.evidence.get(195)!.files[0].filename = "src/tools/test.ts";
   result.evidence.get(195)!.artifacts = [];
+  return result;
+}
+
+// #225 のレビュー時点で、現 head には自動レビューの要約だけがあり、#220 には本文のない返信もある。
+export function inspectionFixture() {
+  const issues = [
+    ...Array.from({ length: 9 }, (_, i) => issue(i + 8, `スライスの親 #${i + 8}`)),
+    issue(26, "whyline route の判定"), issue(218, "初期化直後の受け入れテスト"),
+  ];
+  const pulls = [
+    { ...pull(216, "whyline route の区分の決め方をテストで固定する", "Refs #26（実装の PR で閉じる）"),
+      head: { sha: "d1f396785296939a0136b9e6dfcba692899a1976" } },
+    { ...pull(220, "whyline init した直後の検査に受け入れテストを足す", "Refs #218"),
+      head: { sha: "4ff0de5365b6e75cacbd770b3cdc45240eda5591" } },
+  ];
+  const result = responses(issues, pulls, Array.from({ length: 9 }, (_, i) => i === 2 ? [26] : []), {}, {});
+  for (const { number, head } of pulls) {
+    const e = result.evidence.get(number)!;
+    const count = number === 216 ? 5 : 2;
+    e.node.commits.totalCount = count;
+    e.commits = Array.from({ length: count }, (_, i) => ({
+      sha: i === count - 1 ? head.sha : hash(i), parents: [{}], commit: { author: { email: "noreply@anthropic.com" } },
+    }));
+    e.reviews = number === 216 ? [] : [{ ...e.reviews[0], body: "" }];
+    e.comments.push({ user: { login: "chatgpt-codex-connector[bot]" },
+      body: `<!-- codex-review-state:v1 {"code_review":{"commit_sha":"${head.sha}","has_unresolved_findings":false,"status":"completed"}} -->` });
+    e.files[0].filename = "ledger/specs.cue";
+  }
   return result;
 }
 
@@ -119,13 +148,16 @@ function responses(issues: ReturnType<typeof issue>[], pulls: ReturnType<typeof 
           { __typename: "StatusContext", context: "cross-review", state: "SUCCESS" },
         ] },
       },
-      reviews: { nodes: [{ state: "COMMENTED", commit: { oid }, author: { login: repo.split("/")[0] },
-        body: "検査の担当のレビュー\n\n<!-- review-verdict: merge -->" }] },
+      commits: { totalCount: 1 },
       reviewThreads: { pageInfo, nodes: [{ isResolved: true }] },
     };
     return [pr.number, {
       node, files: [{ filename: "dev/dashboard/data.ts", status: "modified" }],
-      artifacts: ["verification", "explainer"].map(name => ({ name, commit_oid: oid })),
+      commits: [{ sha: oid, parents: [{}], commit: { author: { email: "author@example.invalid" } } }],
+      reviews: [{ state: "COMMENTED", commit_id: oid, user: { login: repo.split("/")[0] },
+        body: "検査の担当のレビュー\n\n<!-- review-verdict: merge -->" }],
+      comments: [] as { user: { login: string }; body: string }[],
+      artifacts: ["verification", "explainer"].map(name => ({ name, commit_oid: oid as string | null })),
     }];
   }));
   const items = (ids: number[]) => ids.map(id => issues.find(i => i.number === id)!);
@@ -157,13 +189,16 @@ function responses(issues: ReturnType<typeof issue>[], pulls: ReturnType<typeof 
     const id = Number(path.split("/")[1]);
     if (path === `issues/${id}/sub_issues?per_page=100&page=1`) return items(children[id - 8]);
     if (path === `issues/${id}/dependencies/blocked_by?per_page=100&page=1`) return items(deps[id] ?? []);
-    if (path === `pulls/${id}/reviews?per_page=100&page=1`) return reviews[id].map(v => ({
+    if (path === `issues/${id}/comments?per_page=100&page=1`) return evidence.get(id)!.comments;
+    if (reviews[id] && path === `pulls/${id}/reviews?per_page=100&page=1`) return reviews[id].map(v => ({
       state: "COMMENTED", commit_id: hash(v), submitted_at: pulls.find(p => p.number === id)!.merged_at,
     }));
     const pr = pulls.find(p => p.number === id);
     if (pr && path.startsWith("pulls/")) {
       const state = evidence.get(id)!;
       if (path === `pulls/${id}`) return { ...pr, mergeable_state: "clean", mergeable: true, changed_files: state.files.length };
+      if (path === `pulls/${id}/commits?per_page=100&page=1`) return state.commits;
+      if (path === `pulls/${id}/reviews?per_page=100&page=1`) return state.reviews;
       if (path === `pulls/${id}/files?per_page=100&page=1`) return state.files;
       if (path === `pulls/${id}/artifacts?commit_oid=${pr.head.sha}`) return state.artifacts;
     }
