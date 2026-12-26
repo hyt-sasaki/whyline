@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>環境のプロキシを使って検査する｜whyline #168</title>
+<style>
+:root{--ink:#162f3b;--teal:#00685d;--line:#cddcd8;--paper:#fbfcf9;--muted:#445b66;--red:#9a361f;--mint:#e4f4ed;--sand:#fff0e4;color-scheme:light}
+*{box-sizing:border-box}
+html{background:var(--paper);color:var(--ink);font:16px/1.72 "Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif}
+body{margin:0;overflow-wrap:anywhere}
+main{max-width:946px;margin:auto;padding:30px 36px 56px}
+a{color:#005e58;text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover,a:focus-visible{color:#91371e}
+code,pre,.mono{font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-variant-ligatures:none}
+code{font-size:.93em;background:#edf1ef;padding:.08em .22em;border-radius:3px;color:#193b47}
+h1,h2,h3,p,ul,ol,figure,dl,dd{margin:0}
+h1,h2,h3{font-weight:700;letter-spacing:.005em;line-height:1.45;text-wrap:balance}
+h1{font-size:clamp(1.65rem,4.4vw,2.45rem);margin:.38em 0 .32em;letter-spacing:-.025em}
+h2{font-size:1.45rem;margin:0 0 .75em}
+h3{font-size:1.06rem}
+strong{font-weight:700}
+p+p{margin-top:.72em}
+nav,.meta,.result,.foot{display:flex;align-items:baseline;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}
+nav{border-top:4px solid var(--teal);padding-top:12px;color:var(--muted);font-size:.84rem}
+nav a{font-size:.9rem;font-weight:700;text-decoration:none}
+.lead{max-width:49em;font-size:1.05rem}
+.summary{display:grid;grid-template-columns:1fr 1fr;margin-top:20px;gap:12px}
+.summary section{padding:15px 18px;border-radius:8px;min-width:0;background:#ecf1f4}
+.summary h2{font-size:1.01rem;margin-bottom:6px}
+.summary ol,.summary ul{padding-left:1.28em;line-height:1.65;font-size:.9rem}
+.summary li+li{margin-top:3px}
+.summary .failure{background:var(--sand)}
+.failure h2,.bad{color:var(--red)}
+.section{border-top:1px solid var(--line);margin-top:34px;padding-top:27px}
+.eyebrow{font-size:.78rem;color:var(--teal);font-weight:bold;letter-spacing:.055em;margin-bottom:6px}
+.flow{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:25px}
+.flow>*,article,details{min-width:0}
+svg{display:block;width:100%;height:auto;max-width:448px;margin:0 auto}
+svg text{font-family:"Noto Sans CJK JP","Yu Gothic",sans-serif;fill:var(--ink);font-size:13px}
+svg .lab{font-size:14px;font-weight:bold}
+svg .box{fill:#fff;stroke:#b1c4c5;stroke-width:1.2}
+svg .okbox{fill:var(--mint);stroke:#258778;stroke-width:1.5}
+svg .yes{fill:var(--teal);font-weight:bold}
+svg .no{fill:var(--red);font-weight:bold}
+svg .route{fill:none;stroke:var(--teal);stroke-width:2.5}
+svg .stop{stroke:var(--red);stroke-width:3;fill:none;stroke-linecap:round}
+svg .cut{fill:none;stroke:#8498a0;stroke-width:1.8;stroke-dasharray:4 4}
+svg .divider{stroke:#d6e2df}
+svg a text{text-decoration:underline}
+figcaption,.small,.foot,.meta{font-size:.83rem;color:var(--muted)}
+figcaption{margin-top:8px}
+.notes{font-size:.94rem}
+.notes h3{margin-bottom:.38em}
+.notes h3:not(:first-child){margin-top:1.2em}
+pre{font-size:.83rem;line-height:1.65;white-space:pre;overflow-x:auto;max-width:100%;padding:14px 15px;border-radius:6px;margin:12px 0 5px;background:#16343f;color:#e6f7ec;tab-size:2}
+pre code{font:inherit;padding:0;background:none;color:inherit;border-radius:0}
+pre:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #c78c1e;outline-offset:3px}
+.question{background:#e6f2ee;border-left:4px solid var(--teal);padding:16px 20px;margin-top:20px}
+.question details{border:0;padding:0;margin-top:10px}
+.question p{margin-top:10px}
+.meta{justify-content:flex-start;gap:6px;margin-bottom:8px}
+.meta a{word-break:break-all}
+article{border-top:1px solid var(--line);padding:22px 0 6px;margin-top:18px}
+.result{margin-bottom:13px}
+.badge{font-size:.8rem;line-height:1.6;padding:3px 9px;border-radius:5px;background:var(--mint);color:var(--teal);font-weight:700}
+.badge.bad{background:var(--sand);color:var(--red)}
+dl{font-size:.93rem;display:grid;grid-template-columns:11.2em minmax(0,1fr);gap:8px 15px}
+dt{font-weight:600;color:var(--muted);font-size:.92em}
+details{margin-top:13px;padding:10px 14px;background:#eff4f2;border-radius:6px}
+summary{font-weight:600;font-size:.92rem;color:#065f56;cursor:pointer}
+details[open] summary{margin-bottom:8px}
+details p,.after{font-size:.88rem;color:var(--muted)}
+.foot{border-top:2px solid var(--line);margin-top:28px;padding-top:16px}
+@media(max-width:695px){
+ main{padding:18px 16px 42px}
+ .lead{font-size:.96rem}
+ .summary,.flow,dl{grid-template-columns:minmax(0,1fr)}
+ .summary{gap:9px;margin-top:14px}
+ .summary section{padding:11px 13px}
+ .summary h2{margin-bottom:3px}
+ .summary ol,.summary ul{font-size:.85rem}
+ .section{margin-top:25px;padding-top:20px}
+ h2{font-size:1.26rem}
+ h3{font-size:1rem}
+ .flow{gap:18px}
+ dl{gap:2px}
+ dd+dt{margin-top:9px}
+ .question{padding:14px}
+ .result{justify-content:start}
+ .meta{line-height:1.5}
+ details{padding:10px}
+ pre{font-size:.79rem}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<nav><a href="https://github.com/hyt-sasaki/whyline/issues/168" >whyline　/　#168</a><span>開発者体験　·　<span class="mono">bd9064f</span></span></nav>
+<h1>検査で環境のプロキシを使う</h1>
+<p class="lead">プロキシが必要な環境でも、開発者が実行するのは <code>mise run check</code> だけです。Node がプロキシを使うことを確認しました。実装の担当の環境では、GitHub API への接続制限が残っています。</p>
+<div class="summary">
+<section class="failure">
+<h2>通らなかった検査 2 件</h2>
+<ul><li><code>check:workflows</code> は接続制限で HTTP 403。</li><li><code>check:skills</code> は変更前から HTTP 403。原因は未確定です。</li></ul>
+</section>
+<section>
+<h2>未検証 3 件</h2>
+<ol><li>検査の担当のプロキシ環境での全体検査</li><li>プロキシのない CI での全体の結果</li><li>GitHub 側での認証の成否</li></ol>
+</section>
+</div>
+</header>
+<section class="section">
+<div class="eyebrow">PR「何が変わるか」</div>
+<h2>プロキシを通っても、なぜ 403 になるのか</h2>
+<div class="flow">
+<figure>
+<svg id="route" data-deps-map="" viewBox="0 0 370 343" role="img" aria-labelledby="routeTitle routeDesc">
+<title id="routeTitle">Node の fetch が選ぶ接続先</title>
+<desc id="routeDesc">変更前は直接接続に失敗。変更後はプロキシへの CONNECT が成功し、その後に接続制限で 403。プロキシがなければ直接接続する。</desc>
+<defs><marker id="ahead" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path fill="#00685d" d="M0 0L8 4L0 8Z"/></marker></defs>
+<text class="lab" x="6" y="20">変更前　直接接続を試す</text>
+<a href="https://github.com/hyt-sasaki/whyline/blob/4341cb7/.github/workflows/check-workflows.ts#L15-L24" ><rect class="box" x="5" y="34" width="69" height="36" rx="7"/><text x="39.5" y="57" text-anchor="middle">fetch</text></a>
+<path class="cut" d="M74 52H234"/>
+<path class="stop" d="M235 45l14 14m-14 0l14-14"/>
+<rect class="box" x="260" y="34" width="105" height="36" rx="7"/><text x="312.5" y="57" text-anchor="middle">GitHub API</text>
+<text class="no" x="154" y="91" text-anchor="middle">fetch failed</text>
+<path class="divider" d="M5 109H365"/>
+<text class="lab" x="6" y="135">変更後　プロキシを経由する</text>
+<a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/.github/workflows/check-workflows.ts#L15-L24" ><rect class="box" x="5" y="149" width="69" height="36" rx="7"/><text x="39.5" y="172" text-anchor="middle">fetch</text></a>
+<path class="route" marker-end="url(#ahead)" d="M74 167H115"/>
+<a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/mise.toml#L10-L13" ><rect class="okbox" x="118" y="149" width="98" height="36" rx="7"/><text class="yes" x="167" y="172" text-anchor="middle">プロキシ</text></a>
+<path class="cut" d="M216 167H235"/>
+<path class="stop" d="M232 160l14 14m-14 0l14-14"/>
+<rect class="box" x="260" y="149" width="105" height="36" rx="7"/><text x="312.5" y="172" text-anchor="middle">GitHub API</text>
+<text class="yes" x="93" y="208" text-anchor="middle">CONNECT 200</text><text class="no" x="264" y="208" text-anchor="middle">HTTP 403</text>
+<path class="divider" d="M5 225H365"/>
+<text class="lab" x="6" y="250">プロキシなし　ローカルテスト</text>
+<rect class="box" x="5" y="266" width="69" height="36" rx="7"/><text x="39.5" y="289" text-anchor="middle">fetch</text>
+<path class="route" marker-end="url(#ahead)" d="M74 284H232"/>
+<rect class="okbox" x="235" y="266" width="130" height="36" rx="7"/><text class="yes" x="300" y="289" text-anchor="middle">端末内の接続先</text>
+<text class="yes" x="155" y="326" text-anchor="middle">直接接続　GET</text>
+</svg>
+<figcaption>上の 2 段は実装の担当の環境での結果です。下段は同じ端末内でのテストです。下線から該当のコードを開けます。</figcaption>
+</figure>
+<div class="notes">
+<h3>Node が決めるのは通信経路</h3>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/mise.toml#L10-L13" >mise.toml の [env]</a> で Node にプロキシの設定を読み込ませます。<code>NO_PROXY</code> に該当する接続先には直接つながります。</p>
+<h3>接続を許可するのは実行環境</h3>
+<p>CONNECT の 200 はプロキシが接続要求を受けたことを示します。続く <a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/.github/workflows/check-workflows.ts#L15-L24" >main の必須チェックを定めるルール（ruleset）を取得する処理</a> には 403 が返りました。</p>
+<p>この環境では GitHub への接続が選択済みリポジトリへの Git over HTTPS に限られています。<code>api.github.com</code> は許可対象外です。</p>
+</div>
+</div>
+</section>
+<section class="section">
+<div class="eyebrow">PR「見てほしい所」</div>
+<h2>起動警告だけを抑え、未定義の ID の警告は残す</h2>
+<p><code>body:check</code> は、Issue や PR の本文に書かれた要件などの識別子（ID）がリポジトリで定義されているかを調べます。</p>
+<p>プロキシを有効にすると、Node の版によっては起動時に <code>UNDICI-EHPA</code> が出ます。<a href="https://github.com/hyt-sasaki/whyline/issues/168#issuecomment-7913309172" >指摘のあったテスト</a> は、未定義の ID を知らせる警告が 1 行だけ出ることを確かめています。起動警告とその案内が加わると 3 行になります。</p>
+<pre tabindex="0"><code>[env]
+NODE_USE_ENV_PROXY = "1"
+NODE_OPTIONS = "${NODE_OPTIONS:-} --disable-warning=UNDICI-EHPA"</code></pre>
+<p class="after">設定の 2 行を抜粋。<a href="https://mise.jdx.dev/environments/#shell-style-expansion" >mise の既定の展開方法</a> で既存値を残し、<a href="https://nodejs.org/api/cli.html#--disable-warningcode-or-type" >指定したコードの警告</a> だけを抑えます。テストの期待値は変えていません。</p>
+<div class="question">
+<h3>Issue の本文がバッククォートで囲んだ <code>&#96;REQ-0000&#96;</code> だけなら、<code>body:check</code> の標準エラーは何行になるでしょうか。</h3>
+<p>本文は正常に取得でき、ほかの警告は出ない場合です。</p>
+<details><summary>答えを確かめる</summary>
+<p><strong>0 行です。</strong> コードとして書いた ID は検査対象に入りません。<a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/dev/body-check.test.ts#L67-L76" >テストの 76 行目</a> は空の標準エラーを期待しています。72 行目の 1 行という条件は、未定義の ID を通常の文章に書いた場合です。</p></details>
+</div>
+</section>
+<section class="section">
+<div class="eyebrow">PR「判断してほしいこと」</div>
+<h2>確かめたこと</h2>
+<div class="meta"><span>確かめた head</span><a class="mono" href="https://github.com/hyt-sasaki/whyline/commit/bd9064f" >bd9064f341516b99cdd082571dc344eb9882b00d</a></div>
+<p class="small">基点は <a href="https://github.com/hyt-sasaki/whyline/commit/4341cb7" >main の 4341cb7</a>。mise 2026.12.4 と <a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/mise.lock" >mise.lock の Node 24.23.0</a> で確認しました。Node 22.21.1 は起動警告の再現に使った補助環境です。出力は必要な行だけを抜粋しています。</p>
+<article>
+<div class="result"><h3>01　環境に応じた接続先</h3><span class="badge">12 条件で通った</span></div>
+<dl>
+<dt>確かめたこと</dt><dd>プロキシがあるときは経由し、設定がないときと <code>NO_PROXY</code> に該当するときは直接接続するか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>既存のテストは <a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/.github/workflows/check-workflows.test.ts#L9-L26" >保存した ruleset を渡す</a>ため、どこに接続したかは分かりません。</dd>
+<dt>確かめ方と結果</dt><dd>同じ端末に接続先とプロキシを用意し、外部に転送せず、どちらが要求を受け取ったかを記録しました。Node 24 と 22 で各 6 条件が通りました。</dd>
+<dt>これで足りる理由</dt><dd>両方の受信記録を比べれば、最初の接続先が分かります。外部 API を利用できるかは次の検査で分けて確認しました。</dd>
+</dl>
+<details><summary>実行したコマンドと接続先の記録</summary>
+<p>手元のテスト用スクリプトで各条件の <code>mise exec -- node</code> を起動しました。接続先は端末内の 2 ポートに限定し、プロキシは CONNECT を記録したところで終了します。</p>
+<pre tabindex="0"><code>$ python3 ../loopback.py
+v24.23.0 none hits [('origin', 'GET')] pass True
+v24.23.0 http hits [('proxy', 'CONNECT')] pass True
+v24.23.0 https hits [('proxy', 'CONNECT')] pass True
+v24.23.0 https-lowercase hits [('proxy', 'CONNECT')] pass True
+v24.23.0 no_proxy hits [('origin', 'GET')] pass True
+v24.23.0 no_proxy-lowercase hits [('origin', 'GET')] pass True
+v22.21.1 none hits [('origin', 'GET')] pass True
+v22.21.1 http hits [('proxy', 'CONNECT')] pass True
+v22.21.1 https hits [('proxy', 'CONNECT')] pass True
+v22.21.1 https-lowercase hits [('proxy', 'CONNECT')] pass True
+v22.21.1 no_proxy hits [('origin', 'GET')] pass True
+v22.21.1 no_proxy-lowercase hits [('origin', 'GET')] pass True</code></pre>
+<p>同じ HTTP の条件でも、変更前はテスト用プロキシに届きませんでした。</p>
+<pre tabindex="0"><code>$ python3 ../before-loopback.py
+v24.23.0 http hits [('origin', 'GET')] pass True</code></pre>
+</details>
+<details><summary>手元で 3 通りの接続先を確かめるには</summary>
+<p>このコミットのリポジトリ直下で、次のコマンドを実行します。端末内に接続先（origin）とプロキシ（proxy）を用意し、要求を受けた側を表示します。プロキシは CONNECT にテスト用の 501 を返し、外部には転送しません。</p>
+<pre tabindex="0"><code>mise exec -- node --input-type=module &lt;&lt;'JS'
+import { createServer } from "node:http";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { once } from "node:events";
+import assert from "node:assert/strict";
+
+const hits = [];
+async function endpoint(name) {
+  const server = createServer((req, res) =&gt; {
+    hits.push(name);
+    res.end();
+  });
+  server.on("connect", (_, socket) =&gt; {
+    hits.push(name);
+    socket.end("HTTP/1.1 501 Local test\r\n\r\n");
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  return server;
+}
+const host = s =&gt; "http://127.0.0.1:" + s.address().port;
+const origin = await endpoint("origin");
+const proxy = await endpoint("proxy");
+const { NODE_USE_ENV_PROXY, NODE_OPTIONS } = process.env;
+const test = 'fetch(process.argv[1], {signal: AbortSignal.timeout(3000), redirect: "error"}).catch(() =&gt; {})';
+try {
+  for (const [mode, env, expect] of [
+    ["none", {}, "origin"],
+    ["http", { HTTP_PROXY: host(proxy) }, "proxy"],
+    ["except", { HTTP_PROXY: host(proxy), NO_PROXY: "127.0.0.1" }, "origin"]
+  ]) {
+    hits.length = 0;
+    await promisify(execFile)(process.execPath, ["-e", test, host(origin)], {
+      env: { NODE_USE_ENV_PROXY, NODE_OPTIONS, ...env }
+    });
+    assert.deepEqual(hits, [expect]);
+    console.log(mode, hits[0]);
+  }
+} finally {
+  proxy.close();
+  origin.close();
+}
+JS</code></pre>
+<p>Node 24.23.0 での出力です。上から、設定なし、プロキシあり、除外先に一致した場合です。</p>
+<pre tabindex="0"><code>none origin
+http proxy
+except origin</code></pre>
+</details>
+</article>
+<article>
+<div class="result"><h3>02　実環境での ruleset 取得</h3><span class="badge bad">通らなかった · 終了 2</span></div>
+<dl>
+<dt>確かめたこと</dt><dd>追加の環境変数を付けずに <code>mise run check</code> が通るか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>ローカルテストでは実行環境の接続許可や GitHub 側の認証の成否は確かめられません。</dd>
+<dt>確かめ方と結果</dt><dd>変更前の <code>fetch failed</code> が、変更後は HTTP 403 になりました。同じ取得先に対してプロキシが CONNECT に 200 を返したあと、接続制限で止まりました。</dd>
+<dt>これで足りる理由</dt><dd>適用中の接続設定で <code>api.github.com</code> が許可対象外だと確認しました。応答には GitHub のリクエスト ID も残り回数もなく、認証の成否は判断できません。全体検査の通過は検査の担当の環境で確認します。</dd>
+</dl>
+<details><summary>変更前後の実際の出力と応答ヘッダーの確認結果</summary>
+<pre tabindex="0"><code># 変更前 4341cb7
+$ mise run check
+[check:workflows] workflow を照合できません: fetch failed
+
+# 変更後 bd9064f
+$ mise run check
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+mise run check exit 2</code></pre>
+<p>同じ GET の応答を手元の診断用スクリプトで確認しました。<code>tunnel</code> は CONNECT の応答、<code>status</code> は続く HTTP 応答です。<code>ghRequestId</code> と <code>ghRateLimit</code> は、それぞれ <code>x-github-request-id</code> と <code>x-ratelimit-remaining</code> の有無を示します。</p>
+<pre tabindex="0"><code>$ mise exec -- node ../probe.mjs
+{"tunnel":200,"status":403,"ghRequestId":false,"ghRateLimit":false,"ghApiVersion":false,"ghMediaType":false,"content-type":"text/plain","server":"envoy","otherPolicyHeaderCount":0}</code></pre>
+<p>環境の設定は <code>repository_access = selected_only</code>、ネットワークの適用状態は <code>enforced</code> でした。応答のステータスだけで原因を判定していません。</p>
+</details>
+</article>
+<article>
+<div class="result"><h3>03　スキルの再取得に使うツール APM</h3><span class="badge bad">通らなかった · 終了 1</span></div>
+<dl>
+<dt>確かめたこと</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/mise.toml#L33-L35" >check:skills</a> が失敗するのは今回の変更後だけか。</dd>
+<dt>自動の検査で足りない理由</dt><dd><code>check:workflows</code> が先に失敗すると、同時に実行中の検査が中断されます。</dd>
+<dt>確かめ方と結果</dt><dd>基点と変更後で単独実行しました。どちらも <code>DietrichGebert/ponytail</code> の再取得で HTTP 403 が返りました。</dd>
+<dt>これで足りる理由</dt><dd>変更前から起きる別の失敗だと分かります。APM の表示にレート制限への言及はありますが、応答を裏付ける情報が足りず、原因は未確定です。</dd>
+</dl>
+<details><summary>単独実行と診断から抜き出した語</summary>
+<p>接続情報を伏せるため、診断から処理名、対象のリポジトリ名、HTTP ステータスなどを抽出しました。</p>
+<pre tabindex="0"><code>$ mise run check:skills 2&gt;&amp;1 | python3 ../apm-message.py
+check:skills apm audit --ci
+install replay
+failed drift
+drift drift replay failed
+github.com github.com DietrichGebert/ponytail HTTP 403 rate limit
+check:skills ERROR failed
+mise run check:skills exit 1</code></pre>
+</details>
+</article>
+<article>
+<div class="result"><h3>04　起動警告を抑える範囲</h3><span class="badge">通った</span></div>
+<dl>
+<dt>確かめたこと</dt><dd>子プロセスの標準エラーに <code>UNDICI-EHPA</code> が混ざらず、ほかの警告は残るか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>固定版の Node 24.23.0 では、プロキシを有効にするだけでは起動警告が出ませんでした。</dd>
+<dt>確かめ方と結果</dt><dd>Node 24 で 2 種類の警告を発生させると、別のコードの警告だけが表示されました。Node 22.21.1 では変更前に 3 行になる失敗を再現し、変更後は <code>body-check</code> の 4 件が通りました。</dd>
+<dt>これで足りる理由</dt><dd>固定版でコードによる選別を確認し、実際に起動警告が出る版でも、<a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/dev/body-check.test.ts#L56-L76" >子プロセスの行数検査</a> を変更せずに通せました。</dd>
+</dl>
+<details><summary>Node 24 の選別と Node 22 での再現</summary>
+<pre tabindex="0"><code>$ mise exec -- node --version
+v24.23.0
+$ mise exec -- node -e 'process.emitWarning("target", {code:"UNDICI-EHPA"}); process.emitWarning("keep", {code:"OTHER"})'
+(node:77228) [OTHER] Warning: keep
+
+$ mise exec -- node --test dev/body-check.test.ts
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0</code></pre>
+<p>変更前だけ、再現のためプロキシの利用を手動で有効にしました。同じ Node 22.21.1 の実行ファイルを使っています。</p>
+<pre tabindex="0"><code># 変更前 4341cb7
+$ NODE_USE_ENV_PROXY=1 mise exec -- ../node-test/v22.21.1/node-v22.21.1-linux-x64/bin/node --test dev/body-check.test.ts
+(node:77408) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+    3 !== 1
+# tests 4
+# pass 3
+# fail 1
+
+# 変更後 bd9064f
+$ mise exec -- ../node-test/v22.21.1/node-v22.21.1-linux-x64/bin/node --test dev/body-check.test.ts
+# tests 4
+# pass 4
+# fail 0</code></pre>
+</details>
+</article>
+<article>
+<div class="result"><h3>05　既存の Node 設定と週次の計測</h3><span class="badge">mise の既定設定で通った</span></div>
+<dl>
+<dt>確かめたこと</dt><dd>既存の <code>NODE_OPTIONS</code> と、<a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/dev/weekly-reporter.ts#L14-L19" >週次の計測用オプション</a> が残るか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>既存の週次テストだけでは、mise を重ねて呼んだときにオプションがどう展開されるか分かりません。</dd>
+<dt>確かめ方と結果</dt><dd>未設定・空文字・引用符を含む値など 7 条件で、mise を 1 回と 2 回呼ぶ計 14 通りを確認しました。既存の設定が残り、子プロセスのテスト 4 件の所要時間も記録できました。</dd>
+<dt>これで足りる理由</dt><dd>文字列に加えてオプションの実際の効果も確認しました。<strong>mise の既定値 <code>env_shell_expand = true</code> が前提です。</strong> 無効にすると既存のオプションと警告の指定がどちらも反映されません。</dd>
+</dl>
+<details><summary>既存の上限値、週次の計測結果、変数展開を無効にした例</summary>
+<p>このテストに限り、既存の設定を再現するために上限を 17 に指定しました。表示は順に実際の上限、プロキシ利用の値、警告を抑える指定の有無です。</p>
+<pre tabindex="0"><code>$ mise --version
+2026.12.4 linux-x64 (2026-12-06)
+$ mise settings get env_shell_expand
+true
+$ NODE_OPTIONS='--stack-trace-limit=17' mise exec -- node -e 'console.log(Error.stackTraceLimit, process.env.NODE_USE_ENV_PROXY, process.env.NODE_OPTIONS.includes("--disable-warning=UNDICI-EHPA"))'
+17 1 true
+
+$ python3 ../test-options.py
+trace 1 preserved True proxy True trace 17 added 1 targetVisible False otherVisible True inheritedEffective True
+quoted 2 preserved True proxy True trace 10 added 1 targetVisible False otherVisible True inheritedEffective True
+
+$ mise exec -- node ../weekly-test.mjs
+{"status":0,"timings":4,"durationOK":true,"pass":true,"warning":false,"unknownOption":false}</code></pre>
+<p>計測テストは <code>weeklyEnv</code> を使い、その中から mise 経由で <code>body-check</code> のテストを動かしました。<a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/dev/audit-weekly.ts#L159-L163" >週次点検の全体</a> は <code>origin/main</code> で動くため、この変更の確認には使っていません。</p>
+<pre tabindex="0"><code># 展開を無効にした場合
+$ MISE_ENV_SHELL_EXPAND=false NODE_OPTIONS='--stack-trace-limit=17' mise exec -- node -e 'console.log(Error.stackTraceLimit); process.emitWarning("target",{code:"UNDICI-EHPA"})'
+10
+(node:77726) [UNDICI-EHPA] Warning: target</code></pre>
+</details>
+</article>
+<article>
+<div class="result"><h3>06　プロキシのない環境</h3><span class="badge">手元のテストは通った</span></div>
+<dl>
+<dt>確かめたこと</dt><dd>プロキシ変数がないときも、workflow の照合と子プロセスのテストが通るか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>実装の担当の環境にはプロキシが設定されています。通常の実行だけではプロキシのない条件を確認できません。</dd>
+<dt>確かめ方と結果</dt><dd>外部通信を止めたテスト用プロセスで、保存した入力を使って workflow 4 件を照合し、違反は 0 件でした。関連テストも 16 件通りました。</dd>
+<dt>これで足りる理由</dt><dd>プロキシ変数なしで実行できる範囲を確認しました。実際の CI で GitHub API と通信した結果は未検証です。</dd>
+</dl>
+<details><summary>外部通信を止めた検査の入力と出力</summary>
+<p>ローカル入力は <a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/.github/workflows/check-workflows.test.ts#L15-L19" >テストと同じ必須チェック 2 件</a> です。実環境へ直接接続するテストはしていません。</p>
+<pre tabindex="0"><code>$ cat ../local-input.json
+[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"check"},{"context":"cross-review"}]}}]
+
+$ mise run --deny-net check:workflows -- --rules ../local-input.json
+workflow の照合: 4 件、違反 0 件
+
+$ mise exec --deny-net -- node --test dev/body-check.test.ts .github/workflows/check-workflows.test.ts dev/audit-weekly.test.ts
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0</code></pre>
+</details>
+</article>
+<details><summary>全体検査が中断したあとに実行した 8 タスク</summary>
+<p>2 件の失敗とは別に、残るタスクをまとめて実行しました。開発用ツールのテストは 242 件、ルールのフィクスチャのテストは 16 件が通りました。</p>
+<pre tabindex="0"><code>$ mise run --continue-on-error check:dev-tools ::: check:instructions ::: check:skill-commands ::: check:lint ::: check:lint-comments ::: check:ledger ::: check:types ::: scenarios
+[check:ledger] pass 16
+[check:ledger] fail 0
+[check:dev-tools] pass 242
+[check:dev-tools] fail 0
+supplement exit 0</code></pre>
+</details>
+</section>
+<footer class="foot"><span>変更は <a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/mise.toml#L10-L13" >mise.toml の [env]</a> だけです。<code>src</code> の import の増減は 0 件です。</span><a href="https://github.com/hyt-sasaki/whyline/compare/4341cb7...bd9064f" >差分を開く</a></footer>
+</main>
+</body>
+</html>
