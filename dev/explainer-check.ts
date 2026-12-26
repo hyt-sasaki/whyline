@@ -6,6 +6,27 @@ import type { DependencyDiff } from "./deps-diff.ts";
 
 const widths = [360, 900];
 
+function recordViolations(): string[] {
+  const visible = (el: Element) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+  const heading = [...document.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6")]
+    .find(el => visible(el) && el.innerText.trim() === "確かめたこと");
+  const errors: string[] = [];
+  if (!heading) errors.push("確認の記録に見出し「確かめたこと」を追加してください");
+
+  // 件数を strong などで囲んでも読めるよう、見出しより前の表示中のテキストをつなぐ。
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  const before: string[] = [];
+  for (let node = walker.nextNode(); node && node !== heading; node = walker.nextNode()) {
+    if (!(node instanceof Text)) continue;
+    const parent = node.parentElement;
+    if (parent && !parent.closest("details") && visible(parent)) before.push(node.textContent ?? "");
+  }
+  if (!/未検証\s*\d+\s*件/.test(before.join(""))) {
+    errors.push("見出し「確かめたこと」の前に「未検証 N 件」（0 件も）を折りたたまずに追加してください");
+  }
+  return errors;
+}
+
 function violations(): string[] {
   const errors: string[] = [];
   const root = document.documentElement;
@@ -147,8 +168,16 @@ async function main(): Promise<void> {
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
       await page.setContent(html, { waitUntil: "load", timeout: 10_000 });
-      await page.evaluate(() => document.fonts.ready);
-      const errors = [...await page.evaluate(violations), ...await page.evaluate(mapViolations, diff)];
+      const errors = await page.evaluate(recordViolations);
+      await page.evaluate(() => {
+        for (const details of document.querySelectorAll("details")) {
+          // 同じ name の項目が互いに閉じないよう、検査中だけグループを外す。
+          details.removeAttribute("name");
+          details.open = true;
+        }
+        return document.fonts.ready;
+      });
+      errors.push(...await page.evaluate(violations), ...await page.evaluate(mapViolations, diff));
       // A narrow fit with one platform's system font can overflow with wider glyphs.
       await page.evaluate(() => {
         const sizes = [...document.querySelectorAll<SVGElement>("svg text, svg tspan, svg textPath")]
