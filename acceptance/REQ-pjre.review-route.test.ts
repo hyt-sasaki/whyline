@@ -11,6 +11,7 @@ const small = { "src/a.ts": "b\n" };
 const cases: [string, "read-all" | "read-contract" | "auto-merge", Edits][] = [
   // Which path is touched. The heaviest class wins, whatever else is in the diff.
   ["check", "read-all", { ...small, "rules/x.rq": "b\n" }],
+  ["check, classified in another ledger file", "read-all", { "src/auth/x.ts": "b\n" }],
   ["hard", "read-all", { ...small, "mise.toml": "# b\n" }],
   ["unclassified", "read-all", { ...small, "README.md": "b\n" }],
   ["a free file that an acceptance test reads", "read-all", { ...small, "docs/expected.json": "[]\n" }],
@@ -27,6 +28,7 @@ const cases: [string, "read-all" | "read-contract" | "auto-merge", Edits][] = [
   ["one line within the byte limit", "auto-merge", { "src/new.ts": "a".repeat(31_000) + "\n" }],
   ["one line over the byte limit", "read-contract", { "src/new.ts": "a".repeat(33_000) + "\n" }],
   ["unknown line count", "read-contract", { "src/image.png": binary }],
+  ["a submodule", "read-contract", { "src/lib": { commit: "1".repeat(40) } }],
   ["1000 deleted lines", "auto-merge", { "src/b.ts": null }],
   ["5000 deleted lines", "read-contract", { "src/c.ts": null }],
   ["a long line deleted", "auto-merge", { "src/d.ts": null }],
