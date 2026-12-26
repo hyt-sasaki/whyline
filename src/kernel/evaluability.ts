@@ -20,3 +20,10 @@ export function requireBase(refs: string[]): string {
   }
   throw new Error(`git base not found: ${refs.join(", ")}`);
 }
+
+export function baseFromArgs(tool: string, args: string[]): string {
+  if (args.length !== 0 && (args.length !== 2 || args[0] !== "--base" || !args[1])) {
+    throw new Error(`Usage: whyline ${tool} [--base <ref>]`);
+  }
+  return requireBase(args[1] ? [args[1]] : ["refs/remotes/origin/main", "refs/heads/main"]);
+}

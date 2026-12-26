@@ -300,3 +300,13 @@ nodes: "DEC-1hpg": {
 	why:           "選んだ結果を Decision の文章だけに書くと、上位の特性を何で守らせるかを検査で追えない。順位が重なると、特性がぶつかったときにどちらを取るか決まらない。諦めた特性に見直す条件がないと、諦めたまま忘れられる。top に rank と checked_by が要ることは定義ファイルの形で守り、規則にしない"
 	depends_on:    ["REQ-eqx7", "REQ-v8wg", "REQ-gcs4"]
 }
+
+nodes: "DEC-v8cr": {
+	kind:          "Decision"
+	title:         "whyline init の雛形の check で受け入れテストも走らせ、TypeScript は雛形にもキットの依存にも入れない"
+	status:        "provisional"
+	reversibility: "easy"
+	why:           "雛形の check が whyline check だけを呼ぶと、受け入れテストが失敗しても、実装待ちの印を消し忘れても終了コード 0 で通る。REQ-8nye の「CI とローカルは同じ検査を呼ぶ」が、導入先では守られない。TypeScript は実装待ちのテストがあるときだけ要るので、すべての導入先には入れず、足りないときに入れるコマンドを出す"
+	revisit_if:    "TypeScript を使わない導入先で受け入れテストを書くとき"
+	depends_on:    ["REQ-csb2", "REQ-8nye"]
+}
