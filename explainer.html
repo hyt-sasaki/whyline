@@ -77,14 +77,50 @@ footer{border-top:1px solid var(--line);padding-top:14px;margin-top:28px;font-si
 <header>
 <div class="strap"><span>whyline / init</span><span>REQ-4h3p · REQ-pap6</span></div>
 <h1><span>モジュールを追加し、</span><span>再実行で不足分だけを補う</span></h1>
-<p><code>whyline init</code> をもう一度実行すると、編集済みの <code>ledger/paths.cue</code> はそのままに、欠けた <code>ledger/project.cue</code> だけを雛形から戻せます。<code>whyline init area 請求</code> は <code>src/請求/</code> に公開の入口 <code>index.ts</code> と3層のフォルダーを作ります。</p>
-<aside class="status"><strong>未検証 2 件</strong><p>外部スキルが固定した版と一致するか、ワークフローが main の必須検査と一致するかの2点です。</p><p><b>失敗</b>　接続制限（HTTP 403）で、スキル検査の8項目中2項目と、main の設定の照合が失敗しました。<code>mise run check</code> の終了コードは 2 です。</p></aside>
+<p><code>whyline init area --help</code> は、<code>src/--help/</code> を作らずに使い方を表示し、終了コード 2 を返します。<code>請求_2-v1.0</code> は追加でき、再実行しても編集済みの <code>index.ts</code> はそのままです。</p>
+<aside class="status"><strong>未検証 2 件</strong><p>修正後の <code>4091a8d</code> で未検証の検査は、外部スキルのコミットの照合と <code>main</code> の必須検査の照合の2種類です。</p><p><b>失敗</b>　手元の <code>mise run check</code> は終了コード 2。プロキシ経由でも、どちらの照合も HTTP 403 で止まりました。</p></aside>
 <p class="info">PR の「何が変わるか」と「判断してほしいこと」を補う資料です。 <a href="#checks" >確かめたことへ</a></p>
 </header>
 <section>
-<span class="number">01 / INIT</span>
+<span class="number">01 / INIT AREA</span>
+<h2>使い方を調べたときに残るもの</h2>
+<p><a href="https://github.com/hyt-sasaki/whyline/pull/250" >#250 のレビュー</a> で、<code>--help</code> がモジュール名として通ることが分かりました。修正後は、名前全体が使える文字の条件に合うかを、フォルダーを作る前に確かめます。</p>
+<div class="tiles">
+<figure>
+<svg viewBox="0 0 320 177" role="img" aria-label="修正前は --help を名前として受け入れ、src/--help/ に4ファイルを作った">
+<rect x="90" y="5" width="140" height="37" rx="6" class="node"/>
+<text x="160" y="29" class="mono">--help</text>
+<path d="M160 42V82" class="line"/><path d="M154 76L160 85L166 76" fill="#537372"/>
+<path d="M36 67H111L127 85H284V144H36Z" class="stop"/>
+<text x="113" y="120" class="mono">src/--help/</text>
+<g fill="white" stroke="#9c4128" stroke-width="1.5" stroke-linejoin="round">
+<path transform="translate(182 102)" d="M0 0H10L16 6V25H0Z M10 0V6H16"/><path transform="translate(204 102)" d="M0 0H10L16 6V25H0Z M10 0V6H16"/><path transform="translate(226 102)" d="M0 0H10L16 6V25H0Z M10 0V6H16"/><path transform="translate(248 102)" d="M0 0H10L16 6V25H0Z M10 0V6H16"/>
+</g>
+<text x="160" y="167" class="red">終了 0　4ファイルを作成</text>
+</svg>
+<figcaption>#250　<a href="https://github.com/hyt-sasaki/whyline/blob/a5c2350/src/tools/init.ts#L32-L39" >名前の判定を直す前（a5c2350）</a></figcaption>
+</figure>
+<figure>
+<svg viewBox="0 0 320 177" role="img" aria-label="修正後は名前の検査で止まり、使い方を表示して終了2。空の src も作らない">
+<rect x="90" y="5" width="140" height="37" rx="6" class="node"/>
+<text x="160" y="29" class="mono">--help</text>
+<path d="M160 42V69" class="line"/><path d="M154 62L160 71L166 62" fill="#537372"/>
+<path d="M101 72H219" stroke="#ad4129" stroke-width="5" stroke-linecap="round"/>
+<path d="M36 84H111L124 97H284V144H36Z" class="missing"/>
+<text x="124" y="126" class="mono">src/--help/</text>
+<path d="M216 110L236 130 M216 130L236 110" stroke="#637b7b" stroke-width="3" stroke-linecap="round"/>
+<text x="160" y="167" class="green">終了 2　書き込みなし</text>
+</svg>
+<figcaption>#250　<a href="https://github.com/hyt-sasaki/whyline/blob/4091a8d/src/tools/init.ts#L32-L39" >名前の判定を直した後（4091a8d）</a></figcaption>
+</figure>
+</div>
+<p class="info">どちらも空の場所で <code>whyline init area --help</code> を実行しました。</p>
+<p class="info"><a href="#question" >04 の問いで使える名前を確かめる</a>　・　<a href="#names" >実際の出力を比べる</a></p>
+</section>
+<section>
+<span class="number">02 / INIT</span>
 <h2>ファイルが一部だけあるとき</h2>
-<p>これまでは <code>mise.toml</code> があるだけで <code>whyline init</code> が止まり、欠けたファイルを手で補う必要がありました。今回はファイルごとに存在を確かめ、書き込むときも新規作成だけを許します。削除したファイルは初期状態に戻るので、以前の編集内容を取り戻すには Git の履歴などが必要です。</p>
+<p>モジュール追加の実装前（#248、<code>3a23901</code>）は <code>mise.toml</code> があるだけで <code>whyline init</code> が止まり、欠けたファイルを手で補う必要がありました。今回はファイルごとに存在を確かめ、書き込むときも新規作成だけを許します。削除したファイルは初期状態に戻るので、以前の編集内容を取り戻すには Git の履歴などが必要です。</p>
 <div class="tiles">
 <figure>
 <svg viewBox="0 0 320 244" role="img" aria-label="変更前は mise.toml があると初期化が止まり、project.cue は欠けたまま">
@@ -100,7 +136,7 @@ footer{border-top:1px solid var(--line);padding-top:14px;margin-top:28px;font-si
 <text x="75" y="197" class="mono">paths.cue</text><text x="75" y="219" class="small">編集済み</text>
 <text x="245" y="197" class="mono">project.cue</text><text x="245" y="219" class="red small">欠けたまま</text>
 </svg>
-<figcaption>変更前　<a href="https://github.com/hyt-sasaki/whyline/blob/3a23901/src/tools/init.ts#L11-L23" >最初にまとめて確認</a></figcaption>
+<figcaption>#248　<a href="https://github.com/hyt-sasaki/whyline/blob/3a23901/src/tools/init.ts#L11-L23" >最初にまとめて確認</a></figcaption>
 </figure>
 <figure>
 <svg viewBox="0 0 320 244" role="img" aria-label="変更後はファイルごとに判定し、paths.cue をそのまま残し、欠けた project.cue を作る">
@@ -120,16 +156,16 @@ footer{border-top:1px solid var(--line);padding-top:14px;margin-top:28px;font-si
 <text x="75" y="197" class="mono">paths.cue</text><text x="75" y="219" class="small">そのまま</text>
 <text x="245" y="197" class="mono">project.cue</text><text x="245" y="219" class="small green">雛形から作成</text>
 </svg>
-<figcaption>変更後　<a href="https://github.com/hyt-sasaki/whyline/blob/a5c2350/src/tools/init.ts#L14-L22" >ファイルごとに確認</a></figcaption>
+<figcaption>#250　<a href="https://github.com/hyt-sasaki/whyline/blob/4091a8d/src/tools/init.ts#L14-L22" >ファイルごとに確認</a></figcaption>
 </figure>
 </div>
-<p class="info"><a href="https://github.com/hyt-sasaki/whyline/blob/a5c2350/src/tools/init.ts#L25-L30" >初期化の対象は従来と同じ4ファイル</a>。図では <code>ledger/</code> の2ファイルに注目しています。</p>
+<p class="info"><a href="https://github.com/hyt-sasaki/whyline/blob/4091a8d/src/tools/init.ts#L25-L30" >初期化の対象は従来と同じ4ファイル</a>。図では <code>ledger/</code> の2ファイルに注目しています。</p>
 </section>
 <section>
-<span class="number">02 / INIT AREA</span>
+<span class="number">03 / INIT AREA</span>
 <h2>別の場所に取り出しても残る3層</h2>
 <div class="area">
-<div><p><code>whyline init area 請求</code> が作る公開の入口は <code>src/請求/index.ts</code> で、初めは <code>export {};</code> の1行だけです。Git は空のフォルダーを記録しないので、<code>domain</code>、<code>app</code>、<code>adapters</code> に空の <code>.gitkeep</code> を1つずつ置きます。<code>domain</code> があるモジュールだけに、<code>app</code> から <code>adapters</code> を直接 import しないといった3層の規則を適用する設計です。</p><p class="info"><a href="https://github.com/hyt-sasaki/whyline/blob/a5c2350/docs/spec/design-first.md#L171-L179" >3層に適用する規則の設計</a></p></div>
+<div><p><code>whyline init area 請求</code> が作る公開の入口は <code>src/請求/index.ts</code> で、初めは <code>export {};</code> の1行だけです。Git は空のフォルダーを記録しないので、<code>domain</code>、<code>app</code>、<code>adapters</code> に空の <code>.gitkeep</code> を1つずつ置きます。<code>domain</code> があるモジュールだけに、<code>app</code> から <code>adapters</code> を直接 import しないといった3層の規則を適用する設計です。</p><p class="info"><a href="https://github.com/hyt-sasaki/whyline/blob/4091a8d/docs/spec/design-first.md#L171-L179" >3層に適用する規則の設計</a></p></div>
 <figure>
 <svg viewBox="0 0 332 263" role="img" aria-label="src/請求 の直下に公開の入口 index.ts、domain、app、adapters のそれぞれに .gitkeep を配置">
 <path d="M29 40V231H54M29 68H54M29 117H54M29 174H54" class="line"/>
@@ -154,34 +190,34 @@ footer{border-top:1px solid var(--line);padding-top:14px;margin-top:28px;font-si
 <text x="248" y="125" class="mono green">.gitkeep</text>
 </g>
 </svg>
-<figcaption><a href="https://github.com/hyt-sasaki/whyline/blob/a5c2350/src/tools/init.ts#L37-L45" >モジュールを作る処理</a> ・ <a href="https://github.com/hyt-sasaki/whyline/blob/a5c2350/acceptance/REQ-4h3p.init-area.test.ts#L26-L39" >clone 後の検査</a></figcaption>
+<figcaption><a href="https://github.com/hyt-sasaki/whyline/blob/4091a8d/src/tools/init.ts#L37-L45" >モジュールを作る処理</a> ・ <a href="https://github.com/hyt-sasaki/whyline/blob/4091a8d/acceptance/REQ-4h3p.init-area.test.ts#L26-L39" >clone 後の検査</a></figcaption>
 </figure>
 </div>
 <div class="map">
 <svg data-deps-map viewBox="0 0 240 54" role="img" aria-label="src/tools/init.ts からの import 先の追加0件、削除0件">
 <text x="120" y="18" class="mono">src/tools/init.ts</text>
 <text x="120" y="45" class="green">追加 0 件　削除 0 件</text></svg>
-<p>#248 の受け入れテストを置いたブランチと <code>deps:diff</code> で比べました。<a href="https://github.com/hyt-sasaki/whyline/blob/a5c2350/src/tools/init.ts#L1-L5" >import 先</a> に増減がないため、変更を示す依存の線はありません。</p>
+<p>#248 の受け入れテストを置いたブランチと <code>deps:diff</code> で比べました。<a href="https://github.com/hyt-sasaki/whyline/blob/4091a8d/src/tools/init.ts#L1-L5" >import 先</a> に増減がないため、変更を示す依存の線はありません。</p>
 </div>
 </section>
-<section class="question">
-<span class="number">03 / 問い</span>
-<h2>名前に「/」を入れたら</h2>
-<p>空のリポジトリで <code>whyline init area 請求/国内</code> を実行すると、<code>src/</code> だけは作られるでしょうか。</p>
-<details class="answer"><summary>答えを開く</summary><p><code>src/</code> はできません。名前は <code>src/</code> 直下のフォルダー1つ分です。区切り文字を見つけると、フォルダーを作る前に使い方を表示して終了コード 2 を返します。</p><a href="https://github.com/hyt-sasaki/whyline/blob/a5c2350/src/tools/init.ts#L32-L39" >名前の検査と最初の書き込みを比べる</a></details>
+<section class="question" id="question">
+<span class="number">04 / 問い</span>
+<h2>記号の位置を変えたら</h2>
+<p><code>whyline init area</code> に <code>-請求</code>、<code>請求-</code>、<code>_請求</code> を1つずつ渡します。どの名前でフォルダーを作れるでしょうか。</p>
+<details class="answer"><summary>答えを開く</summary><p>作れるのは <code>請求-</code> と <code>_請求</code> です。先頭に使えるのは日本語を含む Unicode の文字（<code>\p{L}</code>）と数（<code>\p{N}</code>）、それに <code>_</code> です。2文字目からは <code>-</code> と <code>.</code> も使えます。空白やパスの区切りはどの位置でも使えません。</p><p>名前全体を1つの正規表現で確かめてから書き始めるので、先頭が <code>-</code> の場合は空の <code>src/</code> も残りません。</p><a href="https://github.com/hyt-sasaki/whyline/blob/4091a8d/src/tools/init.ts#L32-L39" >名前の条件と最初の書き込みを見る</a></details>
 </section>
 <section id="checks">
-<span class="number">04 / 確認の記録</span>
+<span class="number">05 / 確認の記録</span>
 <h2>確かめたこと</h2>
-<p>確かめた commit <a href="https://github.com/hyt-sasaki/whyline/commit/a5c2350d8d61ccce9c6744515569c551b4b25044" ><code>a5c2350d8d61ccce9c6744515569c551b4b25044</code></a></p>
-<p>変更前の例だけは <a href="https://github.com/hyt-sasaki/whyline/blob/3a23901/src/tools/init.ts#L9-L23" >#248 のソース</a> を直接実行しました。変更後の動作例は <code>mise run sandbox --keep</code> でインストールした配布版の <code>whyline</code> を使い、それぞれ別の一時フォルダーで試しました。</p>
+<p>確かめた commit <a href="https://github.com/hyt-sasaki/whyline/commit/4091a8d1f1eb609a1248ed202dea8e6b81b2e5fe" ><code>4091a8d1f1eb609a1248ed202dea8e6b81b2e5fe</code></a></p>
+<p>修正後と<a href="https://github.com/hyt-sasaki/whyline/blob/a5c2350/src/tools/init.ts#L32-L39" >修正前の a5c2350</a> はそれぞれ <code>mise run sandbox --keep</code> でインストールし、配布版の <code>whyline</code> を別々の一時フォルダーで試しました。初期化が途中で止まる例だけは <a href="https://github.com/hyt-sasaki/whyline/blob/3a23901/src/tools/init.ts#L9-L23" >#248 のソース</a> を直接実行しました。</p>
 
 <article><h3>既存ファイルの保持と復元</h3>
 <dl><dt>確かめたこと</dt><dd>空のファイルも読み取り専用のファイルも残り、取り除いたものだけが初期状態に戻るか。</dd>
 <dt>自動の検査で足りない理由</dt><dd>受け入れテストはファイルの中身を比較します。同じ中身での書き直しは、更新時刻なども比べると分かります。</dd>
 <dt>確かめ方と結果</dt><dd>手を加えてから再実行しても、内容・権限・ファイル番号・時刻に差はありませんでした。次に定義ファイルと公開の入口を削除して再実行すると、差分はその2件だけで、どちらも初回の内容に戻りました。 <strong class="pass">通った</strong></dd>
 <dt>これで足りると言える理由</dt><dd>Git が追跡する全ファイルを <code>git diff</code> と <code>stat</code> で比較しました。復元した2件は初回に保存したファイルと <code>cmp</code> で照合しました。</dd></dl>
-<details><summary>変更前の停止箇所を開く</summary><h4>コマンド</h4><pre><code>node ../before/src/main.ts init
+<details><summary>#248 の初期化が止まる箇所を開く</summary><h4>コマンド</h4><pre><code>node ../before/src/main.ts init
 rm ledger/project.cue
 code=0
 node ../before/src/main.ts init || code=$?
@@ -240,28 +276,80 @@ cat ../fresh/src/請求/index.ts</code></pre><h4>実際の出力</h4><pre><code>
 ../fresh/src/請求/domain
 export {};</code></pre></details></article>
 
-<article><h3>引数を間違えたときの書き込み</h3>
-<dl><dt>確かめたこと</dt><dd>名前に区切り文字がある場合や、空白だけの名前などで空のフォルダーも作らないか。</dd>
-<dt>自動の検査で足りない理由</dt><dd>受け入れテストが使う <code>git status</code> は、空のフォルダーを表示しません。</dd>
-<dt>確かめ方と結果</dt><dd>空の場所で不正な名前を5通り試すと、すべて使い方を表示して終了コード 2 を返しました。残った項目は0件でした。 <strong class="pass">通った</strong></dd>
-<dt>これで足りると言える理由</dt><dd>どの引数も最初の書き込みより前に検査します。実行後に <code>find</code> でファイルとフォルダーの両方を数えました。</dd></dl>
-<details><summary>引数5通りの出力を開く</summary><h4>コマンド</h4><pre><code>for name in '..' 'a/b' 'a\b' '.git' ' '; do
+<article id="names"><h3>モジュール名の確認と書き込み</h3>
+<dl><dt>確かめたこと</dt><dd><code>--help</code> などの使えない名前を、空のフォルダーも作らずに断るか。日本語、数字、下線で始まる名前や、途中にハイフンやピリオドが入る名前を受け付けるか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>#248 のテストには <code>--help</code> がなく、テストが使う <code>git status</code> は空のフォルダーを表示しません。</dd>
+<dt>確かめ方と結果</dt><dd>修正前の <code>--help</code> は終了コード 0 で4ファイルを作りました。修正後は <code>--help</code> を含む10例がすべて終了コード 2 となり、残った項目は0件です。<code>請求_2-v1.0</code> など4例では公開の入口と3層ができました。 <strong class="pass">通った</strong></dd>
+<dt>これで足りると言える理由</dt><dd>1文字目と2文字目以降に使える文字を分けて試しました。各エラーの直後に <code>src/</code> の有無を調べ、最後に <code>find</code> で隠しファイルや空のフォルダーも数えました。</dd></dl>
+<details><summary>修正前の a5c2350 で --help を試した結果を開く</summary><h4>コマンド</h4><pre><code>whyline init area --help
+echo "終了 $?"
+find . -type f | sort</code></pre><h4>実際の出力</h4><pre><code>終了 0
+./src/--help/adapters/.gitkeep
+./src/--help/app/.gitkeep
+./src/--help/domain/.gitkeep
+./src/--help/index.ts</code></pre></details>
+<details><summary>修正後に作成を断った10例の記録を開く</summary><h4>コマンド</h4><pre><code>for name in '--help' '-a' '.' '..' '.git' 'a/b' 'a\b' ' ' 'a b' ''; do
   code=0
   whyline init area "$name" || code=$?
   printf '「%s」 終了 %s\n' "$name" "$code"
   test "$code" = 2
+  test ! -e src
 done
 find . -mindepth 1 | wc -l</code></pre><h4>実際の出力</h4><pre><code>Usage: whyline init [area &lt;name&gt;]
+「--help」 終了 2
+Usage: whyline init [area &lt;name&gt;]
+「-a」 終了 2
+Usage: whyline init [area &lt;name&gt;]
+「.」 終了 2
+Usage: whyline init [area &lt;name&gt;]
 「..」 終了 2
+Usage: whyline init [area &lt;name&gt;]
+「.git」 終了 2
 Usage: whyline init [area &lt;name&gt;]
 「a/b」 終了 2
 Usage: whyline init [area &lt;name&gt;]
 「a\b」 終了 2
 Usage: whyline init [area &lt;name&gt;]
-「.git」 終了 2
-Usage: whyline init [area &lt;name&gt;]
 「 」 終了 2
-0</code></pre></details></article>
+Usage: whyline init [area &lt;name&gt;]
+「a b」 終了 2
+Usage: whyline init [area &lt;name&gt;]
+「」 終了 2
+0</code></pre></details>
+<details><summary>修正後に作成できた4例と、編集後の再実行の記録を開く</summary><h4>コマンド</h4><pre><code>for name in '請求' '2' '_' '請求_2-v1.0'; do
+  whyline init area "$name"
+  echo "「$name」 終了 $?"
+  test -f "src/$name/index.ts"
+  for layer in domain app adapters; do
+    test -f "src/$name/$layer/.gitkeep"
+  done
+done
+find src/請求_2-v1.0 -type f | sort
+entry=src/請求_2-v1.0/index.ts
+printf 'export const price = 42;\n' &gt; "$entry"
+cp "$entry" ../edited.ts
+whyline init area 請求_2-v1.0
+cmp "$entry" ../edited.ts
+echo "編集後の再実行で差分 $?"</code></pre><h4>実際の出力</h4><pre><code>「請求」 終了 0
+「2」 終了 0
+「_」 終了 0
+「請求_2-v1.0」 終了 0
+src/請求_2-v1.0/adapters/.gitkeep
+src/請求_2-v1.0/app/.gitkeep
+src/請求_2-v1.0/domain/.gitkeep
+src/請求_2-v1.0/index.ts
+編集後の再実行で差分 0</code></pre></details>
+<details><summary>問いに使った3例の記録を開く</summary><h4>コマンド</h4><pre><code>for name in '-請求' '請求-' '_請求'; do
+  code=0
+  whyline init area "$name" || code=$?
+  printf '「%s」 終了 %s\n' "$name" "$code"
+done
+find src -mindepth 1 -maxdepth 1 -type d | sort</code></pre><h4>実際の出力</h4><pre><code>Usage: whyline init [area &lt;name&gt;]
+「-請求」 終了 2
+「請求-」 終了 0
+「_請求」 終了 0
+src/_請求
+src/請求-</code></pre></details></article>
 
 <article><h3>シンボリックリンクの扱い</h3>
 <dl><dt>確かめたこと</dt><dd>書き込み先の途中にリンクがある場合と、ファイル自体がリンクの場合の違い。</dd>
@@ -287,20 +375,20 @@ paths.cue
 project.cue</code></pre></details></article>
 
 <article><h3>外部との照合</h3>
-<dl><dt>確かめたこと</dt><dd>固定した版の外部スキルを取得できるか。ワークフローの設定は main の必須検査と一致するか。</dd>
-<dt>自動の検査で足りない理由</dt><dd>どちらも手元のファイルだけでは比較相手がそろいません。</dd>
-<dt>確かめ方と結果</dt><dd>全体の検査が HTTP 403 で止まりました。他の検査を続ける設定で再実行し、<code>check:skills</code> と <code>check:workflows</code> の2件が失敗しました。 <strong class="fail">通らなかった</strong></dd>
-<dt>これで足りると言える理由</dt><dd>接続先から必要な情報を取得できず、2件とも判定できません。マージ前に接続できる環境での照合が必要です。</dd></dl>
-<details><summary>全体の検査で止まった箇所を開く</summary><h4>コマンド</h4><pre><code>NODE_USE_ENV_PROXY=1 mise run check
-NODE_USE_ENV_PROXY=1 NODE_OPTIONS="${NODE_OPTIONS:-} --disable-warning=UNDICI-EHPA" mise run --continue-on-error --jobs 2 check</code></pre>
-<h4>実際の出力から抜粋</h4><pre><code>[check:skills]     - GitHub refused the anonymous request to github.com while verifying that commit 4b36f09c2754e7663f93afe1ee8b79b684e59356 of https://github.com/DietrichGebert/ponytail.git is reachable (HTTP 403) without an auth challenge, so APM sent no credential. Set APM_GITHUB_AUTH_FIRST=1 to authenticate GitHub requests up front (recommended for batch and CI runs), or retry after the rate limit resets.
+<dl><dt>確かめたこと</dt><dd>外部スキルに指定したコミットを取得できるか。ワークフローの設定は <code>main</code> の必須検査と一致するか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>どちらも照合先に接続できないと判定できません。</dd>
+<dt>確かめ方と結果</dt><dd>修正後の <code>4091a8d</code> で <code>mise run check</code> を実行すると、<code>fetch failed</code> で止まり、終了コードは 2 でした。プロキシを使って他の検査も続けたところ、<code>check:skills</code>（8項目中2項目）と <code>check:workflows</code> の2つで HTTP 403 が出ました。全体の終了コードは 1 でした。 <strong class="fail">通らなかった</strong></dd>
+<dt>これで足りると言える理由</dt><dd>今回の結果だけでは、どちらも合否を判定できません。照合に必要なデータを取得できなかったためです。<a href="https://github.com/hyt-sasaki/whyline/pull/250" >#250 のレビュー</a> によると、検査の担当は修正前の <code>a5c2350</code> で、<code>check:skills</code> と <code>check:workflows</code> を含む全体検査が追加の環境変数なしで終了コード 0 になることを確認しました。修正後の2件は、接続できる環境で改めて照合する必要があります。</dd></dl>
+<details><summary>修正後の全体検査で止まった箇所を開く</summary><h4>コマンド</h4><pre><code>mise run check</code></pre><h4>実際の出力</h4><pre><code>[check:workflows] workflow を照合できません: fetch failed
+[check:workflows] ERROR task failed</code></pre></details>
+<details><summary>プロキシを使って続行したときの失敗箇所を開く</summary><h4>コマンド</h4><pre><code>NODE_USE_ENV_PROXY=1 NODE_OPTIONS="${NODE_OPTIONS:-} --disable-warning=UNDICI-EHPA" mise run --continue-on-error --jobs 2 check</code></pre><h4>実際の出力</h4><pre><code>[check:skills]     - GitHub refused the anonymous request to github.com while verifying that commit 4b36f09c2754e7663f93afe1ee8b79b684e59356 of https://github.com/DietrichGebert/ponytail.git is reachable (HTTP 403) without an auth challenge, so APM sent no credential. Set APM_GITHUB_AUTH_FIRST=1 to authenticate GitHub requests up front (recommended for batch and CI runs), or retry after the rate limit resets.
 [check:skills] [x] 2 of 8 check(s) failed
 [check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
 ERROR 2 task(s) failed:
 [check:skills] exited with status 1
 [check:workflows] exited with status 2</code></pre></details></article>
 </section>
-<footer>要求と受け入れテスト　<a href="https://github.com/hyt-sasaki/whyline/blob/a5c2350/ledger/specs.cue#L343-L349" >REQ-4h3p</a> ・ <a href="https://github.com/hyt-sasaki/whyline/blob/a5c2350/ledger/specs.cue#L305-L311" >REQ-pap6</a> ・ <a href="https://github.com/hyt-sasaki/whyline/blob/a5c2350/acceptance/REQ-pap6.init-again.test.ts#L29-L51" >再実行</a> ・ <a href="https://github.com/hyt-sasaki/whyline/blob/a5c2350/acceptance/REQ-zdez.cannot-evaluate.test.ts#L53-L64" >引数誤り</a></footer>
+<footer>要求と受け入れテスト　<a href="https://github.com/hyt-sasaki/whyline/blob/4091a8d/ledger/specs.cue#L343-L349" >REQ-4h3p</a> ・ <a href="https://github.com/hyt-sasaki/whyline/blob/4091a8d/ledger/specs.cue#L305-L311" >REQ-pap6</a> ・ <a href="https://github.com/hyt-sasaki/whyline/blob/4091a8d/acceptance/REQ-pap6.init-again.test.ts#L29-L51" >再実行</a> ・ <a href="https://github.com/hyt-sasaki/whyline/blob/4091a8d/acceptance/REQ-zdez.cannot-evaluate.test.ts#L53-L64" >引数誤り</a></footer>
 </main>
 </body>
 </html>
