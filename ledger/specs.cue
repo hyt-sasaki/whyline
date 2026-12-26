@@ -267,13 +267,21 @@ nodes: "REQ-vvf7": {
 nodes: "SPEC-m6nf": {
 	kind:  "Spec"
 	title: "雛形とスキル"
-	reqs:  ["REQ-mvyg", "REQ-pap6", "REQ-w9qt", "REQ-tv22", "REQ-bt3z"]
+	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-pap6", "REQ-w9qt", "REQ-tv22", "REQ-bt3z"]
 }
 
 nodes: "REQ-mvyg": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
 	statement: "空のリポジトリで whyline init を実行すると雛形が置かれ、何も足さずに mise run check が通る"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "REQ-csb2": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "whyline init を実行したリポジトリの mise run check は、受け入れテストも実行し、失敗したテストと、通ったのに残っている実装待ちの印を違反として止める。実装待ちのテストを調べる TypeScript がないときは、入れるコマンドを示して止まる"
 	verify:    "test"
 	category:  "function"
 }
