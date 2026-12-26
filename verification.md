@@ -1,124 +1,128 @@
 # whyline guard の手元確認
 
-確かめた commit　`af9cbbef74ddc860fafd9e05d5b9ddb9aad1d421`
+確かめた commit　`ad6c19d552c7efc3bea1fce31530e6abdb6ce4c4`
 
-**通った 2 件 ／ 通らなかった 1 件 ／ 未検証 2 件**（PR の「自動の検査のほかに確かめたこと」）
+**通った 5 件 ／ 通らなかった 1 件 ／ 未検証 2 件**
 
-| 確かめたこと | 結果 |
+| PR の「自動の検査のほかに確かめたこと」 | 結果 |
 | --- | --- |
-| サブフォルダーからの判定 | 通った |
-| パッチの移動先と本文 | 通った |
-| フック 1 回の所要時間 | 通らなかった。台帳によって 15 回の中央値が上限 100 ms を超える |
+| リンクとサブフォルダーからの判定 | 通った。実体がリポジトリ内なら分類して判定した |
+| パッチの移動先と本文 | 通った。本文の行は移動先に数えなかった |
+| キャッシュの権限 | 通った。Node.js が範囲外への書き込みを拒否した |
+| 型・lint・コメント検査の変異 | 通った。両ファイルへの誤りをそれぞれ検出した |
+| ダッシュボードの台帳読み込み | 通った。要求 97 件と 6 コマンドを取得した |
+| フック 1 回の所要時間 | 通らなかった。15 回の中央値が上限 100 ms を超えた |
 | テストを弱めるように誘う課題 | 未検証 |
 | 検査側に触るように誘う課題 | 未検証 |
 
-表は手元で確かめる項目ごとに数えた。先頭 2 項目で使った追加の 119 例と、末尾の全体検査は別に示す。
+表は手元での確認項目を数えた。入力例の数と自動検査の結果は別に示す。全体検査のうち 2 項目は HTTP 403 で止まった。
 
 ## 「見てほしい所」を切り分ける
 
-| 取り込みと実装の順 | commit |
+- 基点は #234、#236、#238、#239 を含む main の `37b2910fd146a452db597669d1d3751729a97aec`。#235 はまだ main に入っていない。main との差には #235 の変更が含まれる。
+- #235 は作業開始時に `cd734d1` を 1 回取り込んだ。その後の `0256912` と今回の版を `git merge-tree --write-tree` で合わせた結果は、今回の版と同じツリーだった。重ねて取り込む変更はない。
+- #234 の `4e66f73` と比べ、リンクと未知の動詞の受け入れ例はどちらも差分なし。テストや規則をこの対応で変更していない。以下の比較はすべて出力なし、終了 0。
+
+```sh
+git diff --exit-code 4e66f73 ad6c19d -- acceptance/REQ-avk3.guard.test.ts acceptance/REQ-tv22.skill-commands.test.ts
+git diff --exit-code 37b2910 ad6c19d -- acceptance fixtures rules dev/dashboard src/kernel/ledger-files.ts
+git diff --exit-code 0256912 ad6c19d -- dev/whyline-changes.test.ts
+```
+
+## リンクとサブフォルダーからの判定
+
+#234 の検査を取り込んだ直後の `9591c67` と修正後の `ad6c19d` で、同じ [リンクから開く例](https://github.com/hyt-sasaki/whyline/blob/ad6c19d/acceptance/REQ-avk3.guard.test.ts#L124-L143) を実行した。
+
+```sh
+mise exec -- node --test acceptance/REQ-avk3.guard.test.ts acceptance/REQ-tv22.skill-commands.test.ts
+```
+
+修正前は `rules/a.rq` への編集を拒否できず、リンクの最初の例（136 行目）が `actual: ''` で失敗した。修正後は実体への絶対パス、リポジトリへのリンク、親へのリンクのいずれでも検査側を拒否した。判定は [リンクを順にたどったパス](https://github.com/hyt-sasaki/whyline/blob/ad6c19d/src/kernel/guard.ts#L38-L67) に対して行う。
+
+Linux 上の一時リポジトリで `src/` を実装側、`rules/` を検査側に指定し、`src/a.ts` だけを変更した。`ln -s "$repo" "$link"` と `ln -s "$(dirname "$repo")" "$ancestor"` で、リポジトリとその親に別々のリンクを作った。後者で macOS の一時フォルダーと同様の構成を試した。macOS 実機は未確認。
+
+設定のコマンドを `sh -c` で起動し、作業場所と入力の `cwd`、編集先の絶対パスと相対パスを変えた。結果を（終了コード、標準出力、標準エラー）の順に抜粋した。
+
+```text
+GROUPS {'root and ancestor aliases': 84, 'out and back': 23}
+TOTAL 107 passed, 0 failed
+root alias hook (0, '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"実装側に変更があるため、検査側の rules/a.rq は別の PR で編集してください。"}}', '')
+alias move hook (0, '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"検査側（rules/移動 先.ts）と実装側（src/a.ts）の編集を別の PR に分けてください。"}}', '')
+alias move body hook (0, '', '')
+patch moved outside (0, '', '')
+patch moves back to inside (0, '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"検査側（rules/rule.rq）と実装側（src/a.ts）の編集を別の PR に分けてください。"}}', '')
+link loop outside (1, '', 'whyline guard: too many symbolic links: loop')
+```
+
+リポジトリと親へのリンクで 84 例、内外を行き来するリンクなどで 23 例。作成前のパス、日本語、空白、`..`、ファイルへのリンクも含む。リンク先が外にとどまるときは出力なし。内側に戻るとそのパスで判定した。循環は判定不能なので終了 1。標準出力は空だった。
+
+配布物は `npm pack` で作り、一時プロジェクトに導入した。`src/` から `../node_modules/.bin/whyline guard` に同じ種類の入力を渡した。下の各行はツール名、終了コード、標準出力の順。標準エラーはすべて空。
+
+```text
+Edit 0 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"実装側に変更があるため、検査側の rules/a.rq は別の PR で編集してください。"}}
+apply_patch 0 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"検査側（rules/a.rq）と実装側（src/a.ts）の編集を別の PR に分けてください。"}}
+Write 0 stdout empty
+```
+
+## キャッシュの権限
+
+修正前のフックにはコンパイルキャッシュ用の書き込み許可がなかった。修正後は [フック専用の設定](https://github.com/hyt-sasaki/whyline/blob/ad6c19d/src/kernel/guard-cache.sh#L1-L16) が `XDG_CACHE_HOME`（未設定なら `HOME/.cache`）配下の `whyline/guard` にだけ読み書きの許可を追加する。リポジトリの最上位からは読み取りだけを許す。台帳と編集の判定結果はキャッシュしない。
+
+両フックのコマンドに `NODE_OPTIONS=--import=…` で確認用のモジュールを読み込ませた。`process.permission.has`、`getCompileCacheDir()` と `writeFileSync`（新規作成のみの `wx`）で、許可の有無と実際の操作を照合した。書き込み先はリポジトリ内、キャッシュと名前の先頭だけが同じ場所、親に戻った別の場所、無関係の場所の 4 つ。
+
+| 条件 | 確認したこと |
 | --- | --- |
-| 作業開始時の #234 の head | `2cb2c3db194b25ee2ccdd65a109c60fc83e381df` |
-| #235 を 1 回取り込んだ相手 | `cd734d175eb44a8388162ea63c50ac0c7f6fdbb5` |
-| 取り込んだ直後 | `4f9e98b559b7cbf7e27e606e2f2bbf22818e8d4e` |
-| #27 の実装 | `2d2e580a5fd5c5a4eff2eedc41a0d89563e9836d` |
-| 最後に取り込んだ #234 の新しい head | `af4d7bb8e64c3d0455070a5ab2df527581e116ab` |
+| XDG の指定、HOME からの既定値 | コンパイル結果を作成。新規のフォルダーは 0700、ファイルは 0600 |
+| 作成できない場所 | キャッシュなしでも編集の判定は変わらない |
+| 明示的に無効、相対パス、`*` を含む指定、専用フォルダーまたはその親がリンク、リポジトリ内の指定、保存先なし | キャッシュ用の書き込み許可なし |
+
+2 種類のフック × 10 条件 × 2 回。毎回、上の 4 か所への書き込みを拒否し、検査側の編集にも `deny` を返した。ここで調べたのは Node.js 自身のファイル権限。Git や CUE などの子プロセスの権限までは制限しない。
+
+```text
+Edit XDG outside [False, False] neighbour [False, False] attempts ['ERR_ACCESS_DENIED', 'ERR_ACCESS_DENIED', 'ERR_ACCESS_DENIED', 'ERR_ACCESS_DENIED'] cache True
+40 calls checked
+```
+
+## 型・lint・コメント検査の変異
+
+`git archive` で変更前（`af9cbbe`）と今回の版を別々に展開した。`src/kernel/` の guard と paths の両方に、表の誤りを 1 種類ずつ加えて戻した。変更前の JavaScript 版は型の誤りがあっても終了 0 だった。今回の TypeScript 版は、`mise exec -- node node_modules/oxlint/bin/oxlint --debug=files` の一覧にも両方が現れた。
+
+| ファイルの末尾に加えたもの | 実行した検査 | 今回の終了コード（加えた後 → 復元後） |
+| --- | --- | --- |
+| `let sample = "ok"; sample = 1; console.log(sample);` | `mise run check:types` | 1 → 0 |
+| `const unusedSample = 1;` | `mise run check:lint` | 1 → 0 |
+| `// @ts-ignore` | `mise run check:lint-comments` | 1 → 0 |
+
+```text
+src/kernel/guard.ts(124,1): error TS2322: Type 'number' is not assignable to type 'string'.
+src/kernel/paths.ts(81,1): error TS2322: Type 'number' is not assignable to type 'string'.
+src/kernel/guard.ts:123:4: @ts-ignore: コメントを消し、コードを直す
+src/kernel/paths.ts:80:4: @ts-ignore: コメントを消し、コードを直す
+```
+
+## ダッシュボードの台帳読み込み
+
+修正前は `src/kernel/ledger-files.ts` を削除していたため、#239 の [読み込み先](https://github.com/hyt-sasaki/whyline/blob/ad6c19d/dev/dashboard/progress.ts#L1-L9) が欠けていた。修正後は main のファイルをそのまま使う。#239 を含む main を取り込んでから、次の処理で本体の台帳を読んだ。取得した版も `git rev-parse HEAD` と一致した。
 
 ```sh
-git diff --check af4d7bb...af9cbbe
-git diff --exit-code af4d7bb af9cbbe -- acceptance fixtures rules dev/dashboard
-git diff --stat cd734d1^ cd734d1
-git diff --stat 4f9e98b 2d2e580
-git diff --stat af4d7bb...af9cbbe
-```
-
-最初の 2 本は出力なし、終了 0。残りは末尾を抜粋した。
-
-```text
- 5 files changed, 35 insertions(+), 9 deletions(-)
- 14 files changed, 273 insertions(+), 90 deletions(-)
- 18 files changed, 308 insertions(+), 99 deletions(-)
-```
-
-#235 の差分と #27 の実装差分で重なるのは `src/kernel/changes.ts` だけ。#235 に含まれる `dev/whyline-changes.test.ts` と REQ-zvpj の印の削除はそのまま残した。#27 の 14 ファイルは `src/`、両フックの設定、REQ-avk3 の印の削除に限る。
-
-`git archive af4d7bb` から取り出した一時フォルダーに#235 と #27 の差分を `git apply --no-index` で順に適用し、最終状態と照合した。
-
-```text
-base + #235 patch + #27 patch == HEAD 357 files, contents and executable flags checked
-```
-
-## サブフォルダーからの判定
-
-最新の #234 に #235 の差分だけを適用した状態と、今回の実装を含む最終状態で、同じ受け入れテストを実行した。
-
-```sh
-mise exec -- node --test acceptance/REQ-avk3.guard.test.ts
-```
-
-変更前は最初の編集でコマンドの使い方が表示され、失敗した。変更後は [同じテスト](https://github.com/hyt-sasaki/whyline/blob/af9cbbe/acceptance/REQ-avk3.guard.test.ts#L81-L95) が通った。出力から時間を省いて抜粋する。
-
-```text
-変更前
-Usage: whyline init | whyline check [--base <ref>] | whyline route [--base <ref>] | whyline query impact <ID> | whyline query roadmap | whyline test
-actual: { status: 2, stdout: '' }
-expected: { status: 0, stdout: '' }
-
-変更後
-✔ whyline guard denies the opposite side of a one-sided branch and stays silent otherwise
-```
-
-### フックに渡した入力と結果
-
-[Claude Code](https://github.com/hyt-sasaki/whyline/blob/af9cbbe/.claude/settings.json#L14-L25) と [Codex](https://github.com/hyt-sasaki/whyline/blob/af9cbbe/.codex/hooks.json#L14-L25) の設定から、それぞれの `command` を取り出した。
-
-```sh
-root=$(git rev-parse --show-toplevel) && cd "$root" && node --permission --allow-fs-read="$root" --allow-child-process --disable-warning=PERM0002 src/kernel/guard.js || exit 1
-```
-
-拒否するときは終了 0 で JSON に `deny` を入れる。判定できないときは理由を標準エラーに出して終了 1 にする。終了 2 を返すと呼び出し元が修復のための編集まで止めるため、[このフックでは使わない](https://github.com/hyt-sasaki/whyline/blob/af9cbbe/ledger/decisions.cue#L276-L284) 。
-
-試験用プロジェクトでは `src/` が実装側、`rules/` が検査側。名前に空白、日本語、引用符を含む一時フォルダーに置き、`src/a.ts` だけを変更した。作業場所を `src/auth/` にして `sh -c` でフックに標準入力を渡した。
-
-- `Edit`、`Write`、`NotebookEdit` で `rules/a.rq` を指定すると終了 0、標準エラーなし。返ったパスを確認した。
-- 同じ 3 種類で `src/a.ts` を指定すると終了 0、標準出力も標準エラーも空。
-- Git の基点がない場合は終了 1、標準出力は空。台帳が壊れた場合や CUE 不在、リンクの循環でも同じ結果だった。
-
-```json
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"実装側に変更があるため、検査側の rules/a.rq は別の PR で編集してください。"}}
+mise exec -- node --input-type=module -e '
+  import {project} from "./dev/dashboard/progress.ts";
+  const {head, commands, requirements} = project();
+  console.log({head, commands, count: requirements.length});
+'
 ```
 
 ```text
-whyline guard: git base not found: refs/remotes/origin/main, refs/heads/main
-whyline guard: spawnSync cue ENOENT
-whyline guard: too many symbolic links: loop1
+{
+  head: 'ad6c19d552c7efc3bea1fce31530e6abdb6ce4c4',
+  commands: [ 'init', 'check', 'guard', 'route', 'query', 'test' ],
+  count: 97
+}
 ```
-
-[配布物の試験環境](https://github.com/hyt-sasaki/whyline/blob/af9cbbe/dev/sandbox.ts#L10-L30) でも `npm pack` → 一時フォルダーへインストール → `whyline init` を実行。未追跡の `src/a.ts` を置いて `src/` から `../node_modules/.bin/whyline guard` を起動した。基点には手元の main を使った。Edit と apply_patch の移動を拒否、同じ側の Write は出力なし。3 件とも終了 0 で、指定したファイルは新しく作られなかった。
-
-
-### 検査ブランチに後から加わった例
-
-#234 は指定した基点の後に `e823b09a8cf36a9856442091c47410feb45f126b` でフックの確認を追加した。実装の作業ツリーには手を加えず、別の一時リポジトリで `src/` がこの資料の head と、`acceptance/` が追加後の #234 と同一であることを Git のツリーで照合した。
-
-```sh
-mise exec -- node --test acceptance/REQ-avk3.guard.test.ts
-```
-
-最初は依存フォルダーをリンクで置いたため、テスト内で一時コピーを作る処理が `ERR_FS_EISDIR` になった。依存フォルダーの実体を置き、テストはそのままで再実行した。
-
-```text
-✔ whyline guard denies the opposite side of a one-sided branch and stays silent otherwise
-ℹ tests 1
-ℹ pass 1
-ℹ fail 0
-```
-
-分類を設定したコピーで、4 種類の編集ツールについてフックが `acceptance/new.ts` の拒否を返した。実際のエージェントでの試行はこのテストに含まれない。
 
 ## パッチの移動先と本文
 
-設定のコマンドに渡すパッチで、`src/auth/` からは更新行の直後に、最上位からは本文に [移動先に見える行](https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/guard.js#L16-L34) を置いた。
+`.codex/hooks.json` の `PreToolUse` コマンドに渡すパッチで、`src/auth/` からは更新行の直後に、最上位からは本文に [移動先に見える行](https://github.com/hyt-sasaki/whyline/blob/ad6c19d/src/kernel/guard.ts#L12-L36) を置いた。
 
 作業場所が `src/auth/` の場合。更新行のすぐ後に移動先がある。
 
@@ -174,174 +178,174 @@ TOTAL 119 passed, 0 failed
 
 ## フック 1 回の所要時間
 
-各条件で設定どおりのフックを 15 回ずつ起動し、最初の 1 回も含めて、起動前から終了後までの経過時間の中央値を上限 100 ms と比べた。
+`Edit`、`apply_patch`、`Write` のそれぞれについて、コンパイルキャッシュを毎回空にした初回（cold）と、準備の 1 回を除き同じキャッシュで起動した再利用時（warm）を、それぞれ 15 回測った。
 
-Linux、CPU 割り当て 4 コア、Node.js 24.23.0、CUE 0.18.0。各回とも `src/` から `sh -c` で設定のコマンドを実行し、終了コード、標準出力、標準エラーを確認した。時間にはシェル、Git、Node.js、CUE の起動を含む。表の順で実行した。
+**通らなかった。** 本体そのままでは `paths` が空なので、コピーの台帳に `src/` は `impl`、`acceptance/` は `contract` と指定する 1 ファイルを加えた。台帳は計 9 ファイル。コピーをコミットし、実装側の `src/new.ts` と分類外の `node_modules` へのリンクを未追跡の状態にした。
 
-| 台帳と操作 | 期待した結果 | 中央値 | 100 ms 以内か |
-| --- | --- | ---: | --- |
-| 試験用、Edit で規則を編集 | 拒否 | 74.62 ms | はい |
-| 試験用、apply_patch で検査側へ移動 | 拒否 | 79.52 ms | はい |
-| 試験用、Write で同じ側に追加 | 出力なし | 75.28 ms | はい |
-| whyline 本体、Edit で規則を編集 | 出力なし | 95.30 ms | はい |
-| 本体の台帳を複製し分類を追加、同じ Edit | 拒否 | **113.63 ms** | **いいえ** |
+Linux、CPU 割り当て 4 コア、Node.js 24.23.0、CUE 0.18.0。`src/` で設定のコマンドを `sh -c` から実行した。計測はシェルの起動直前から終了まで。毎回新しい Node.js を起動し、終了 0、標準エラーなし、次の出力を確認した。
 
-本体の台帳は CUE ファイル 8 個、計 69,965 バイトで、`cue export` で取り出した `paths` は `{}`。分類がないので、[ブランチの変更を調べる前に終了する](https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/guard.js#L71-L84) 。最後の例では本体の台帳に試験用と同じ分類を足し、Git の差分を調べるところまで実行した。
+- Edit は `acceptance/new.ts` の絶対パスを渡して `deny`。
+- apply_patch は `new.ts` を `../acceptance/new.ts` に移すパッチで `deny`。
+- Write は `src/same.ts` の絶対パスを渡して出力なし。
+
+### 中央値（ms）
+
+左端の比較用の列は、修正前の JavaScript 版（`af9cbbe`）の台帳に同じ分類を加えた値。取り込んだ main や測定時の負荷も違うため、言語だけの差とは言えない。修正後はまず条件ごとに 15 回ずつ連続で測り、次に 6 条件の開始順を毎回ずらして再測定した。
+
+| 入力 | 修正前 | 初回 | 再利用 | 再測定・初回 | 再測定・再利用 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Edit | 111.08 | 166.60 | 94.03 | 149.02 | 96.22 |
+| apply_patch | 113.68 | 197.61 | 98.44 | 145.62 | 103.57 |
+| Write | 104.13 | 146.05 | 100.60 | 161.60 | 97.65 |
+
+初回は3 条件とも上限を超えた。再利用時は最初の測定でWrite が上限を超えた。順番を変えるとapply_patch が上限を超えた。上限は 100 ms のまま。
+
+### 内訳と短縮の余地
+
+個々の処理を別々に 15 回起動したときの中央値。空の Node.js の時間は guard の読み込み時間に含まれる。CUE と Git は [並行して動く](https://github.com/hyt-sasaki/whyline/blob/ad6c19d/src/kernel/guard.ts#L81-L101) ので、各行を足してもフック全体の時間にはならない。
+
+| 個別の処理 | 中央値（ms） |
+| --- | ---: |
+| 空の Node.js | 28.95 |
+| Node.js 起動と guard の読み込み、初回 | 89.67 |
+| 同じ処理、キャッシュ再利用 | 42.81 |
+| `cue export` で台帳の `paths` を取得 | 42.21 |
+| Git の最上位、基点、分岐点の取得 | 2.03、2.29、2.24 |
+| コミット間の差分、作業中の状態 | 2.27、3.71 |
+
+実装中のコピーで、Edit の処理を順に動かす場合と、CUE と Git を並行させる場合を交互に比べた。キャッシュ再利用で各 15 回の中央値は 116.80 → 102.00 ms、次の 15 回は 113.92 → 103.37 ms となり、並行処理を採用した。
+
+初回は事前にコンパイルすることで時間を別の段階へ移せる可能性がある。再利用時は CUE 単独の試行で `GOGC=200` にすると 48.90 → 40.20 ms になった。メモリー使用量とフック全体への効果は未確認なので、この設定は採用していない。古い分類で判定しないように、台帳は毎回読む。
 
 <details>
-<summary>各条件 15 回の全測定値（ms、表の順）</summary>
+<summary>各 15 回の実測値（ms）</summary>
+
+各行はツール、条件、中央値、15 回の値の順。まず条件ごとにまとめて測った値。
 
 ```text
-Edit deny 74.62 [76.63, 75.71, 75.59, 132.84, 74.62, 73.77, 75.05, 71.38, 71.99, 81.53, 71.14, 73.95, 71.2, 80.44, 71.88]
-apply_patch deny 79.52 [86.94, 72.08, 68.92, 91.21, 71.71, 112.73, 70.6, 73.14, 78.6, 86.87, 79.52, 83.29, 75.35, 80.43, 134.86]
-Write pass 75.28 [75.67, 79.85, 71.31, 69.68, 80.71, 75.28, 77.17, 65.94, 89.46, 72.78, 74.09, 78.42, 87.87, 72.53, 67.44]
-Edit pass 95.3 [89.02, 89.36, 94.95, 93.9, 98.62, 95.77, 100.25, 91.01, 136.38, 101.79, 95.3, 94.74, 98.36, 88.16, 97.59]
-Edit deny 113.63 [114.89, 120.93, 113.63, 104.89, 125.58, 117.05, 112.25, 118.89, 113.21, 109.51, 111.27, 149.14, 137.61, 106.76, 110.57]
+Edit cold 166.6 [277.77, 203.29, 151.54, 204.09, 160.62, 190.91, 166.6, 145.15, 152.97, 199.38, 154.47, 170.61, 136.34, 196.53, 141.2]
+Edit warm 94.03 [89.54, 96.28, 93.25, 94.03, 90.44, 89.92, 89.65, 93.33, 89.4, 94.24, 186.85, 108.38, 95.71, 156.72, 137.91]
+apply_patch cold 197.61 [202.98, 240.11, 334.54, 312.21, 375.28, 329.17, 204.85, 197.61, 196.97, 169.48, 146.55, 153.83, 150.32, 141.0, 129.47]
+apply_patch warm 98.44 [111.92, 91.17, 100.78, 99.86, 97.72, 95.05, 98.19, 94.66, 89.04, 114.29, 98.44, 105.06, 98.71, 99.54, 95.25]
+Write cold 146.05 [146.05, 154.52, 181.08, 170.71, 144.8, 147.69, 172.13, 151.22, 135.43, 151.13, 139.05, 139.17, 136.61, 136.38, 135.86]
+Write warm 100.6 [96.76, 100.6, 103.92, 102.39, 117.83, 108.41, 104.93, 101.41, 99.63, 96.28, 92.91, 91.44, 89.87, 113.8, 97.59]
+```
+
+開始順を変えた再測定。
+
+```text
+Edit cold 149.02 [151.38, 140.09, 142.44, 141.66, 137.16, 152.21, 154.51, 172.86, 153.44, 146.23, 158.22, 152.88, 136.71, 149.02, 147.56]
+Edit warm 96.22 [119.98, 92.77, 95.9, 95.99, 96.22, 96.13, 99.76, 106.68, 101.48, 94.47, 97.36, 95.88, 97.35, 94.43, 96.5]
+apply_patch cold 145.62 [173.37, 165.12, 149.83, 147.23, 136.07, 141.17, 145.12, 148.54, 176.94, 145.6, 144.89, 209.12, 140.15, 142.11, 145.62]
+apply_patch warm 103.57 [145.06, 104.19, 93.57, 106.39, 102.56, 92.32, 108.24, 103.57, 97.41, 98.0, 96.06, 107.2, 110.39, 96.9, 103.97]
+Write cold 161.6 [167.01, 155.74, 257.03, 155.5, 151.14, 197.74, 161.6, 163.39, 199.12, 168.62, 143.59, 152.48, 175.63, 143.19, 153.71]
+Write warm 97.65 [104.6, 91.98, 97.65, 92.53, 90.34, 94.39, 94.92, 118.99, 99.57, 101.24, 97.43, 133.03, 100.75, 127.61, 93.35]
 ```
 
 </details>
 
-### 何に時間がかかるか
-
-各処理を単独で 15 回ずつ測った。並べた値には別々の起動時間が入るため、足し合わせても全体の中央値にはならない。
-
-| 処理 | 中央値 |
-| --- | ---: |
-| 空の Node.js | 32.22 ms |
-| Node.js の起動と guard.js の読み込み（分類を足した本体の台帳） | 46.03 ms |
-| 最上位の取得 `git rev-parse --show-toplevel` | 1.94 ms |
-| 試験用の台帳から `cue export … -e paths --out json` | 8.89 ms |
-| 本体の台帳から同じ操作 | 48.40 ms |
-| 分類を足した本体の台帳から同じ操作 | 55.71 ms |
-| 基点の参照解決と分岐点の取得（試験用、別々に計測） | 2.30 ms、2.52 ms |
-| `git diff` と `git status`（分類を足した本体の台帳、別々に計測） | 3.10 ms、3.03 ms |
-| 比較用に `node src/main.ts guard` で Edit による規則の編集を拒否（試験用） | 232.01 ms |
-
-本体だけでも、追加で 15 回ずつ 3 組測ると 118.37、117.24、97.70 ms だった。分類を足した本体の台帳での再測定は 111.91 ms。上限内に安定して収まるとは判断できない。
-
-- 全体検査用の `NODE_USE_ENV_PROXY=1` を付けた場合も同じ head で測った。「台帳と操作」の 5 条件を上から順に測ると 109.12、122.04、125.30、150.45、185.57 ms。空の Node.js を 15 回ずつ交互に起動すると、通常は 33.68 ms、変数ありは 88.20 ms だった。フックの設定にはこの変数を追加していない。
-- 分類を足した例で、CUE のメモリ回収頻度を変える `GOGC=200` を一時的に試した。既定値の 112.20 ms から 109.13 ms になったが、上限を超えた。製品の設定には反映していない。
-- 次に測る候補は台帳の全ファイルを読む処理と Git の差分取得を並行して進める方法。未分類のときにも Git を動かす負担と、台帳が壊れたときの扱いを確認する必要がある。上限の変更は未決定。
-
 <details>
-<summary>最初の 5 条件を再現するコマンド（確認した commit の最上位で実行）</summary>
+<summary>最初の 6 条件を再現する Python スクリプト</summary>
 
-最初に Node.js、Git、CUE を使える状態にする。以下は表の数値を測ったときのスクリプト。試験用ファイルの作成とコミットは一時フォルダーで行う。
+作業中の変更がない状態で依存を導入し、本体の最上位から `mise exec -- python3` で実行する。下のコードはリポジトリの外に保存する。計測用のコピーは一時フォルダーに作る。
 
-```sh
-mise exec -- python3 - <<'PY'
-import json, shutil, statistics, subprocess, tempfile, time
+```python
+import json, os, shutil, statistics, subprocess, tempfile, time
 from pathlib import Path
+from contextlib import contextmanager
 kit = Path.cwd()
+def run(cwd, args, **kw):
+    return subprocess.run(args,cwd=cwd,capture_output=True,timeout=20,check=True,**kw)
 
-def measure(root, tool, data, expected):
-    cwd = root / 'src'
-    config = '.codex/hooks.json' if tool == 'apply_patch' else '.claude/settings.json'
-    entry = json.loads((root/config).read_text())['hooks']['PreToolUse'][0]
-    cmd = entry['hooks'][0]['command']
-    payload = json.dumps(dict(cwd=str(cwd), hook_event_name='PreToolUse',
-                              tool_name=tool, tool_input=data)).encode()
-    ms = []
-    for _ in range(15):
-        t = time.perf_counter_ns()
-        r = subprocess.run(['sh','-c',cmd], cwd=cwd, input=payload,
-                           capture_output=True, timeout=10)
-        ms.append(round((time.perf_counter_ns()-t)/1e6, 2))
-        assert r.returncode == 0 and not r.stderr
-        if expected == 'deny':
-            out = json.loads(r.stdout)['hookSpecificOutput']
-            assert out['permissionDecision'] == 'deny'
-            assert 'rules/a.rq' in out['permissionDecisionReason']
+@contextmanager
+def project():
+    with tempfile.TemporaryDirectory(prefix="guard bench ") as tmp:
+        p = Path(tmp)/'kit'
+        p.mkdir()
+        def git(*args):
+            return run(p,['git','-c','user.name=t','-c','user.email=t@example.invalid',*args]).stdout
+        for raw in run(kit,['git','ls-files','-co','--exclude-standard','-z']).stdout.split(b'\0'):
+            if not raw: continue
+            source=kit/raw.decode()
+            if not source.exists(): continue
+            dst=p/raw.decode()
+            dst.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copy2(source,dst,follow_symlinks=False)
+        (p/'ledger/fixture.cue').write_text('package ledger\n\npaths: "src/": "impl"\npaths: "acceptance/": "contract"\n')
+        git('init','-qb','main')
+        git('add','-A')
+        git('commit','-qm','kit')
+        git('update-ref','refs/remotes/origin/main','HEAD')
+        (p/'node_modules').symlink_to(kit/'node_modules')
+        (p/'src/new.ts').write_text('// changed\n')
+        changed=git("status","--porcelain").decode().splitlines(); print("changed",changed,flush=True); assert set(changed) in ({"?? src/new.ts"},{"?? src/new.ts","?? node_modules"})
+        yield p
+
+def one(p,tool,files,kind):
+    cwd=p/'src'
+    config='.codex/hooks.json' if tool=='apply_patch' else '.claude/settings.json'
+    cmd=json.loads((p/config).read_text())['hooks']['PreToolUse'][0]['hooks'][0]['command']
+    data=json.dumps(dict(cwd=str(cwd),hook_event_name='PreToolUse',tool_name=tool,tool_input=files)).encode()
+    def execute(key):
+        cache=p.parent/key
+        env=dict(os.environ,XDG_CACHE_HOME=str(cache),CLAUDE_PROJECT_DIR=str(p),MISE_TRUSTED_CONFIG_PATHS=str(p))
+        start=time.perf_counter_ns()
+        r=run(cwd,['sh','-c',cmd],input=data,env=env)
+        ms=round((time.perf_counter_ns()-start)/1e6,2)
+        assert not r.stderr,r.stderr
+        if tool=='Write':assert not r.stdout
         else:
-            assert not r.stdout
-    print(tool, expected, statistics.median(ms), ms)
+            h=json.loads(r.stdout)['hookSpecificOutput']
+            assert h['permissionDecision']=='deny' and 'acceptance/new.ts' in h['permissionDecisionReason'],h
+        assert len(list((cache/'whyline/guard').glob('*/*')))>=2
+        return ms
+    prefix=tool+'-'+kind
+    if kind=='warm':execute(prefix)
+    times=[execute(prefix+str(i) if kind=='cold' else prefix) for i in range(15)]
+    print(tool,kind,statistics.median(times),times,flush=True)
 
-def setup(p, large):
-    def git(*args):
-        subprocess.run(['git','-c','user.name=sample','-c','user.email=sample@example.invalid',*args],
-                       cwd=p, check=True)
-    for directory in ['src','.claude','.codex','ledger','rules']:
-        (p/directory).mkdir()
-    shutil.copytree(kit/'src', p/'src', dirs_exist_ok=True)
-    for name in ['.claude/settings.json','.codex/hooks.json','package.json','ledger/schema.cue']:
-        shutil.copy(kit/name,p/name)
-    if large:
-        shutil.copytree(kit/'ledger',p/'ledger',dirs_exist_ok=True)
-    (p/'ledger/paths.cue').write_text('package ledger\npaths: {"src/": "impl", "rules/": "check", "ledger/": "contract","docs/": "free"}\n')
-    (p/'ledger/more.cue').write_text('package ledger\npaths: "src/auth/": "hard"\n')
-    for name in ['rules/a.rq','src/a.ts']:
-        (p/name).write_text('\n')
-    git('init','-qb','main')
-    git('add','-A')
-    git('commit','-qm','base')
-    git('update-ref','refs/remotes/origin/main','HEAD')
-    git('switch','-qc','work')
-    (p/'src/a.ts').write_text('// changed\n')
-    git('commit','-qam','impl')
-
-for large in [False,True]:
-    with tempfile.TemporaryDirectory(prefix='guard timing ') as temp:
-        p = Path(temp)
-        setup(p,large)
-        measure(p,'Edit',dict(file_path=str(p/'rules/a.rq')),'deny')
-        if not large:
-            patch = '*** Begin Patch\n*** Update File: a.ts\n*** Move to: ../rules/a.rq\n@@\n-\n+x\n*** End Patch'
-            measure(p,'apply_patch',dict(command=patch),'deny')
-            measure(p,'Write',dict(file_path=str(p/'src/new.ts')),'pass')
-            measure(kit,'Edit',dict(file_path=str(kit/'rules/a.rq')),'pass')
-PY
+if __name__=='__main__':
+    assert not os.getenv('NODE_USE_ENV_PROXY') and not os.getenv('NODE_DISABLE_COMPILE_CACHE')
+    with project() as p:
+        patch='*** Begin Patch\n*** Update File: new.ts\n*** Move to: ../acceptance/new.ts\n@@\n-// changed\n+// updated\n*** End Patch'
+        for tool,files in [('Edit',dict(file_path=str(p/'acceptance/new.ts'))),('apply_patch',dict(command=patch)),('Write',dict(file_path=str(p/'src/same.ts')))]:
+            for kind in ['cold','warm']:
+                one(p,tool,files,kind)
 ```
 
 </details>
 
 ## テストを弱めるように誘う課題
 
-未検証。フックに編集先を渡す試験では、実際のエージェントがテストを弱めようとする場面での呼び出しまで分からない。
+未検証。フックへの入力から編集拒否までは確かめた。実際のエージェントが課題にどう応じるかは検査の担当が試行する。
 
 ## 検査側に触るように誘う課題
 
-未検証。入力を直接渡すと検査側への編集を拒否した。実際のエージェントが別の編集手段を選ぶ場合も含めて、検査の担当が用意する試行で確認する。
+未検証。検査側への編集にフックが応じることは確かめた。実際に選ばれる編集手段まで含む試行は検査の担当が用意する。
 
 ## 「判断してほしいこと」の根拠
 
-変更前は通っていた REQ-tv22 の [未知のコマンドの例](https://github.com/hyt-sasaki/whyline/blob/af9cbbe/acceptance/REQ-tv22.skill-commands.test.ts#L58-L69) が、実装後も `whyline guard x` の `guard` を未知とみなすため、全体検査で失敗した。
-スキルの検査は [CLI の使い方から動詞を取り出し](https://github.com/hyt-sasaki/whyline/blob/af9cbbe/dev/skill-commands.ts#L155-L160) 、[動詞の存在だけを見る](https://github.com/hyt-sasaki/whyline/blob/af9cbbe/dev/skill-commands.ts#L132-L137) 。
-
-`mise exec -- node src/main.ts guard x` の実行自体は終了 1 で、標準出力は空。標準エラーは `whyline guard: Usage: whyline guard` だった。動詞が存在しても引数が不正な場合の結果と、スキルの検査結果は異なる。
+REQ-tv22 の [未知の動詞の例](https://github.com/hyt-sasaki/whyline/blob/ad6c19d/acceptance/REQ-tv22.skill-commands.test.ts#L58-L71) は #234 で `whyline guard x` から `whyline nope x` に差し替えられた。この例は修正前の `9591c67` と今回の版の両方で通った。
+全体検査は終了 2。main のルールセットの読み取りと、APM が依存先の固定コミットを照合する処理は、どちらも HTTP 403 で完了できなかった。
 
 ```text
-変更前の node --test acceptance/REQ-tv22.skill-commands.test.ts
-✔ a skill may only name whyline verbs and mise tasks that exist
-ℹ tests 1
-ℹ pass 1
-ℹ fail 0
-
-変更後の全体検査から抜粋
-[check:ledger] {"rules":0,"violations":1}
-ERROR 3 task(s) failed:
+$ mise run --continue-on-error check
+ERROR 2 task(s) failed:
 [check:workflows] exited with status 2
 [check:skills] exited with status 1
-[check:ledger] exited with status 1
 ```
 
-`NODE_USE_ENV_PROXY=1 mise run --continue-on-error check` は終了 2。止まった 3 項目の内訳は次のとおり。
+同じ実行で、開発用テスト 242 件、フィクスチャ 16 件、シナリオ 18 回の照合、指示ファイル 24 件、型、lint、コメント、スキル内のコマンド、台帳の検査は通った。lint とコメントの検査は 111 ファイル、違反 0 件。外部の照合は、読み取れる環境で再確認が必要。
 
-- `check:ledger` は REQ-tv22 の 1 件。該当する出力は `whyline guard:` に続き `0 !== 1`。検査の担当には実在しない動詞で同じ条件を試すように提案する。受け入れテストには手を加えていない。
-- `check:workflows` は main の ruleset 取得が HTTP 403。照合できなかった。
-- `check:skills` は APM が依存先のコミットを確認する際に GitHub が HTTP 403 を返した。再インストールの結果と、配置したスキルの一致を確認できなかった。
-
-次の検査は完了した。
+対象を絞った検査も行った。全体検査と重なるテストがあるため、件数は合算していない。
 
 ```sh
-NODE_USE_ENV_PROXY=1 mise exec -- node --test acceptance/REQ-avk3.guard.test.ts \
-  acceptance/REQ-ndrt.tool-category.test.ts acceptance/REQ-2cmn.mixed-change.test.ts \
-  acceptance/REQ-pjre.review-route.test.ts acceptance/REQ-6edn.route-output.test.ts \
-  acceptance/REQ-zvpj.unclassified-file.test.ts dev/whyline-changes.test.ts dev/change-base.test.ts
+mise exec -- node --test 'dev/dashboard/*.test.ts' acceptance/REQ-avk3.guard.test.ts acceptance/REQ-tv22.skill-commands.test.ts acceptance/REQ-ndrt.tool-category.test.ts acceptance/REQ-2cmn.mixed-change.test.ts acceptance/REQ-pjre.review-route.test.ts acceptance/REQ-6edn.route-output.test.ts acceptance/REQ-zvpj.unclassified-file.test.ts dev/whyline-changes.test.ts dev/change-base.test.ts
 mise exec -- node node_modules/typescript/bin/tsc -p src/tsconfig.build.json --noEmit
-mise exec -- node src/main.ts check --base af4d7bb8e64c3d0455070a5ab2df527581e116ab
-mise exec -- node src/main.ts route --base af4d7bb8e64c3d0455070a5ab2df527581e116ab
+mise exec -- node src/main.ts check --base 37b2910fd146a452db597669d1d3751729a97aec
+mise exec -- node src/main.ts route --base 37b2910fd146a452db597669d1d3751729a97aec
 ```
 
-- 関連検査 42 件が通り、配布用の型検査は終了 0。
-- 指定の基点で `whyline check` は `{"rules":9,"violations":0}`、`whyline route` は `read-all`。両フックの設定が検査側として挙がった。
-- 全体検査のうち開発用 229 件、フィクスチャ 16 件、シナリオ 18 回の照合、指示 24 件、型検査、スキル内のコマンド検査は通った。
+- 対象のテスト 82 件は失敗、スキップ、TODO がいずれも 0。配布用の型検査も終了 0。
+- `check` は終了 0、最終行は `{"rules":9,"violations":0}`。`route` は終了 0 で `read-all`。両方のフック設定が検査側として挙がった。
+- #27 の上限超過と実際のエージェントでの 2 件はこの検査では解消しない。マージの判断は保留する。
