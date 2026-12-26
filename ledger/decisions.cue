@@ -273,6 +273,16 @@ nodes: "DEC-wzvr": {
 	depends_on:    ["REQ-zvpj", "REQ-8x8h", "REQ-2cmn"]
 }
 
+nodes: "DEC-rn4d": {
+	kind:          "Decision"
+	title:         "whyline guard は触った側と逆の側の編集だけを止め、判定できないときは止めない"
+	status:        "provisional"
+	reversibility: "easy"
+	why:           "判定できないときに REQ-zdez の 2 を返すと、どちらのフックも編集を止めるので、壊れた paths.cue を直す編集までできなくなる。両方の側に触ったブランチを止めると、元に戻す編集もできない。どちらも whyline check が CI で止める。テストやタスクから参照されるファイルをたどると 1 回 100 ms に収まらないので、分類だけを見る。止めないときに許可を返すと、利用者への確認まで飛ばしてしまう。破壊的なコマンドは止め方が別の話なので REQ-hq6t に分けた"
+	revisit_if:    "guard が止めなかった編集で whyline check が落ちた例が 3 件たまったとき"
+	depends_on:    ["REQ-avk3", "REQ-hq6t", "REQ-2cmn", "REQ-8nye", "REQ-zdez"]
+}
+
 nodes: "DEC-qyj1": {
 	kind:          "Decision"
 	title:         "変更の種類（製品・仕様・開発）を paths.cue の欄から決め、whyline route が返す"
