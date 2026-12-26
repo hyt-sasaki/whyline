@@ -1,8 +1,8 @@
-import { base, pinnedIssue, validId, type Issue, type Pull } from "./roadmap.ts";
-import type { Dashboard } from "./dashboard-data.ts";
-import { day, localDate, localTime } from "./dashboard-weeks.ts";
-import { changes, type Previous } from "./dashboard-state.ts";
-import { styles, legend } from "./dashboard-style.ts";
+import { base, pinnedIssue, validId, type Issue, type Pull } from "../roadmap/roadmap.ts";
+import type { Dashboard } from "./data.ts";
+import { day, localDate, localTime } from "./weeks.ts";
+import { changes, type Previous } from "./state.ts";
+import { styles, legend } from "./style.ts";
 
 function escape(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")

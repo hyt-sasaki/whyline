@@ -1,9 +1,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { github, repo, type Api } from "./roadmap-github.ts";
-import { dashboard } from "./dashboard-data.ts";
-import { html } from "./dashboard-html.ts";
-import { previous, snapshot, type Previous } from "./dashboard-state.ts";
+import { github, repo, type Api } from "../roadmap-github.ts";
+import { dashboard } from "./data.ts";
+import { html } from "./html.ts";
+import { previous, snapshot, type Previous } from "./state.ts";
 
 export function generate(dir: string, api: Api, now: number, before: Previous) {
   const data = dashboard(api, now);

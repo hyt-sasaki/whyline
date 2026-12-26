@@ -4,17 +4,17 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { readYaml, requiredSources } from "../.github/workflows/required-checks.ts";
-import { repo, type Api } from "./roadmap-github.ts";
-import { updateRoadmap } from "./roadmap-issue.ts";
-import { pages, pinnedIssue } from "./roadmap.ts";
-import { dashboard, references } from "./dashboard-data.ts";
-import { dependencyTree } from "./dashboard-graph.ts";
-import { html } from "./dashboard-html.ts";
-import { changes, previous, snapshot } from "./dashboard-state.ts";
-import { weeks } from "./dashboard-weeks.ts";
+import { readYaml, requiredSources } from "../../.github/workflows/required-checks.ts";
+import { repo, type Api } from "../roadmap-github.ts";
+import { updateRoadmap } from "../roadmap/issue.ts";
+import { pages, pinnedIssue } from "../roadmap/roadmap.ts";
+import { dashboard, references } from "./data.ts";
+import { dependencyTree } from "./graph.ts";
+import { html } from "./html.ts";
+import { changes, previous, snapshot } from "./state.ts";
+import { weeks } from "./weeks.ts";
 import { generate } from "./dashboard.ts";
-import { now, earlier, fixture } from "./dashboard-fixture.ts";
+import { now, earlier, fixture } from "./fixture.ts";
 
 const ids = (items: { number: number }[]) => items.map(i => i.number);
 const current = dashboard(fixture().api, now);
@@ -236,14 +236,14 @@ test("fork、PR の直接実行、トークンなしならネットワークに�
 
 test("公開は既存の相互レビュー後と Issue、main、2 時間ごと。権限とコードは job ごとに分離する", () => {
   const file = "dashboard.yml";
-  const path = join(import.meta.dirname, "../.github/workflows", file);
+  const path = join(import.meta.dirname, "../../.github/workflows", file);
   const workflow = readYaml(path, file);
   assert.deepEqual(workflow.permissions, {});
   const triggers = workflow.on as Record<string, unknown>;
   assert.deepEqual(Object.keys(triggers).sort(), ["issues", "push", "schedule", "workflow_run"]);
   assert.deepEqual(triggers.push, { branches: ["main"] });
   assert.deepEqual(triggers.schedule, [{ cron: "17 */2 * * *" }]);
-  const cross = readYaml(join(import.meta.dirname, "../.github/workflows/cross-review.yml"), "cross-review.yml");
+  const cross = readYaml(join(import.meta.dirname, "../../.github/workflows/cross-review.yml"), "cross-review.yml");
   assert.deepEqual(triggers.workflow_run, { workflows: [cross.name], types: ["completed"] });
   for (const { source } of requiredSources().values()) assert.ok(!source.startsWith(file + "/"));
   const { source, build, deploy } = workflow.jobs as Record<string, {
@@ -262,7 +262,7 @@ test("公開は既存の相互レビュー後と Issue、main、2 時間ごと�
   assert.equal(build.needs, "source");
   assert.deepEqual(build.permissions, { contents: "read", issues: "read", "pull-requests": "read", statuses: "read" });
   assert.deepEqual(build.steps[0].with, { ref: "refs/heads/main", "persist-credentials": false });
-  assert.deepEqual(build.steps.filter(s => s.run).map(s => s.run), ["node dev/dashboard.ts"]);
+  assert.deepEqual(build.steps.filter(s => s.run).map(s => s.run), ["node dev/dashboard/dashboard.ts"]);
   assert.deepEqual(build.steps.at(-1)?.with, { path: "_site" });
   assert.equal(deploy.needs, "build");
   assert.deepEqual(deploy.permissions, { pages: "write", "id-token": "write" });

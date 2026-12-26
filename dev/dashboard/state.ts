@@ -1,5 +1,5 @@
-import { pages, validId } from "./roadmap.ts";
-import type { Dashboard } from "./dashboard-data.ts";
+import { pages, validId } from "../roadmap/roadmap.ts";
+import type { Dashboard } from "./data.ts";
 
 // Pages に置くのは比較に使う公開番号と時刻だけ。API の応答は保存しない。
 export function snapshot(data: Dashboard) {

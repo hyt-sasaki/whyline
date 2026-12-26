@@ -1,4 +1,4 @@
-import { github, repo, type Api } from "./roadmap-github.ts";
+import { github, repo, type Api } from "../roadmap-github.ts";
 import { base, development, pages, pinnedIssue, readIssues, roadmap, type Issue } from "./roadmap.ts";
 
 const title = "ロードマップ";

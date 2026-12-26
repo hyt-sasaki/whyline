@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { withCheckPage } from "./check-browser.ts";
+import { withCheckPage } from "../check-browser.ts";
 import { generate } from "./dashboard.ts";
-import { earlier, fixture, now } from "./dashboard-fixture.ts";
-import { previous } from "./dashboard-state.ts";
+import { earlier, fixture, now } from "./fixture.ts";
+import { previous } from "./state.ts";
 
 await withCheckPage(async page => {
   const dir = process.argv[2] ?? mkdtempSync(join(tmpdir(), "whyline-dashboard-"));

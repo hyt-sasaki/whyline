@@ -1,7 +1,7 @@
-import { list, repo, type Api } from "./roadmap-github.ts";
-import { development, localIssues, pinnedIssue, readIssues, roadmap, validId, type GitHubPull, type Pull } from "./roadmap.ts";
-import { dependencyTree } from "./dashboard-graph.ts";
-import { labeled, weeks } from "./dashboard-weeks.ts";
+import { list, repo, type Api } from "../roadmap-github.ts";
+import { development, localIssues, pinnedIssue, readIssues, roadmap, validId, type GitHubPull, type Pull } from "../roadmap/roadmap.ts";
+import { dependencyTree } from "./graph.ts";
+import { labeled, weeks } from "./weeks.ts";
 
 const sha = /^[0-9a-f]{40}$/;
 const repositoryUrl = `https://api.github.com/repos/${repo}`;

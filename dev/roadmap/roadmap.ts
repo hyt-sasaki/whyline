@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { list, repo, type Api } from "./roadmap-github.ts";
+import { list, repo, type Api } from "../roadmap-github.ts";
 
 export const base = `https://github.com/${repo}`;
 export const pages = "https://hyt-sasaki.github.io/whyline/";

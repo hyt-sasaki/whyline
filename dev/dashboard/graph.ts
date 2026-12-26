@@ -1,4 +1,4 @@
-import type { Issue } from "./roadmap.ts";
+import type { Issue } from "../roadmap/roadmap.ts";
 
 const byNumber = (a: number, b: number) => a - b;
 

@@ -1,4 +1,4 @@
-import { repo, type Api } from "./roadmap-github.ts";
+import { repo, type Api } from "../roadmap-github.ts";
 
 // 実データと混ざらないよう、2 回分の公開 API 応答を固定する。#108 のマージで #50 が空く。
 export const now = Date.parse("2026-12-22T03:00:00Z");

@@ -31,7 +31,7 @@ run = "apm audit --ci"
 
 [tasks."check:dev-tools"]
 description = "Run tests for development tools"
-run = "node --test 'dev/*.test.ts' '.github/workflows/*.test.ts'"
+run = "node --test 'dev/**/*.test.ts' '.github/workflows/*.test.ts'"
 
 [tasks."check:ci"]
 description = "Checks that block merging a pull request"
@@ -102,4 +102,4 @@ run = "node dev/body-check.ts"
 
 [tasks."roadmap:check"]
 description = "Render the fixed dashboard and check 390px and 1100px in Chromium"
-run = "node dev/dashboard.browser.ts"
+run = "node dev/dashboard/dashboard.browser.ts"
