@@ -1,22 +1,10 @@
-import "list"
-
-#IDPattern:    "^RULE-[a-z0-9]{4}$"
-#Unwritten:    "検査をまだ書いていない"
-#NonBlankLine: !~"[\r\n\u2028\u2029]" & =~"[^\\s\\p{Z}\u000b\ufeff]"
-
-#ModelNameHint: "版の付いたモデル名（例：claude-opus-5-6）を書いてください。"
-#ModelName:     #NonBlankLine & (=~"[0-9]" | error(#ModelNameHint))
-
-models!: [...#ModelName]
+#IDPattern: "^RULE-[a-z0-9]{4}$"
+#Unwritten: "検査をまだ書いていない"
 
 // JSON を JavaScript で読み取るときに番号が丸まらないよう、移行前の Number.isSafeInteger と同じ上限を使う。
 #MaxSafeInteger: 9_007_199_254_740_991
 
 #Rules: {
-	if models == _|_ {
-		error("models は現在使っているモデル名のリストです。\(#ModelNameHint)")
-	}
-
 	[!~#IDPattern]: error("ID は RULE- の後に英小文字・数字を合わせて4文字書いてください。")
 	[=~#IDPattern]: {
 		// 必須の欄が抜けたときも、値が型に合わないときも、同じ直し方を示す。
@@ -29,15 +17,6 @@ models!: [...#ModelName]
 		if assumes == _|_ {
 			error("assumes はリポジトリの決まりなら project、モデルの弱さを補う規則なら model にしてください。")
 		}
-		if assumes == "model" {
-			tested_on!: [...#ModelName]
-			if tested_on == _|_ {
-				error("assumes が model の規則は tested_on に確かめたモデル名をリストで書いてください。未検証なら [] にしてください。")
-			}
-		}
-		if assumes == "project" {
-			tested_on?: error("assumes が project の規則から tested_on を削除してください。")
-		}
 
 		why_prose!: {"機械では決められない" | #Unwritten | "リポジトリの外で守っている" | error("「\(self)」は選べません。")}
 		if why_prose == _|_ {
@@ -46,7 +25,7 @@ models!: [...#ModelName]
 		}
 
 		if why_prose == #Unwritten {
-			next!: #NonBlankLine
+			next!: !~"[\r\n\u2028\u2029]" & =~"[^\\s\\p{Z}\u000b\ufeff]"
 			if next == _|_ {
 				error("「\(#Unwritten)」の規則は next に検査へ移す道筋を空欄でない1行で書いてください。")
 			}
@@ -63,19 +42,6 @@ models!: [...#ModelName]
 }
 
 rules: #Rules
-
-// 週次の点検で、規則ごとにまだ確かめていないモデルだけを示す。
-_untested: {
-	for id, rule in rules if rule.assumes == "model" {
-		let missing = [for name in models if !list.Contains(rule.tested_on, name) {name}]
-		if len(missing) > 0 {
-			(id): missing
-		}
-	}
-}
-
-// 使うモデルを替えるときは、この一覧だけを更新する。
-models: ["gpt-6.3-astra", "claude-opus-5-6", "claude-sonnet-5-6"]
 
 rules: "RULE-r9c4": {
 	category:  "正本"
@@ -110,7 +76,6 @@ rules: "RULE-u6v3": {
 rules: "RULE-h3s5": {
 	category:  "書き方"
 	assumes:   "model"
-	tested_on: []
 	why_prose: "検査をまだ書いていない"
 	next:      "変更された .md に yomiyasu の lint を CI でかける。"
 	broken:    []
@@ -119,7 +84,6 @@ rules: "RULE-h3s5": {
 rules: "RULE-f4m7": {
 	category:  "進め方"
 	assumes:   "model"
-	tested_on: []
 	why_prose: "機械では決められない"
 	broken:    []
 }
@@ -244,7 +208,6 @@ rules: "RULE-z9j4": {
 rules: "RULE-t3r8": {
 	category:  "進め方"
 	assumes:   "model"
-	tested_on: []
 	why_prose: "機械では決められない"
 	broken:    []
 }
@@ -252,7 +215,6 @@ rules: "RULE-t3r8": {
 rules: "RULE-n6d2": {
 	category:  "進め方"
 	assumes:   "model"
-	tested_on: []
 	why_prose: "機械では決められない"
 	broken:    []
 }
