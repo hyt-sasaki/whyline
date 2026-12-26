@@ -172,12 +172,12 @@ auto_max_lines: 400
 
 | 設定 | 規則 |
 | --- | --- |
-| dependency-cruiser | app は adapters を import しない。domain は自分の domain フォルダーの中だけを import する（Node.js の組み込みも npm パッケージも不可）。モジュールの外からは `src/<モジュール>/index.ts` だけを import できる。循環は不可。パーサは SWC に固定し、解析したモジュールが 0 件なら失敗にする（TypeScript 7 では既定のパーサが 0 件で素通りした。） |
+| dependency-cruiser | app は adapters を import しない。domain は自分の domain フォルダーの中だけを import する（Node.js の組み込みも npm パッケージも不可）。モジュールの外からは `src/<モジュール>/index.ts` だけを import できる。循環は不可。解析には TypeScript 7.1 以降を使い、読めない版なら失敗にする（7.0 では 0 件のまま通った。[DEC-7tgm](../../ledger/decisions.cue)） |
 | Oxlint | `src/*/app/**` と `src/*/adapters/**` は complexity の上限 2。switch の分岐漏れは、型を使う規則の switch-exhaustiveness-check で落とす |
 | tsconfig | strict。型検査は TypeScript 7 |
 
 - **3 層の規則は、domain フォルダーを持つモジュールにだけ当たります。** 3 層にしないモジュール（フレームワークの流儀のままの CRUD、外部連携だけのモジュール）は、モジュールの公開の入口と循環の規則だけを受けます。
-- **設定のテストもフィクスチャです。** `fixtures/project/` に合格するモジュール 1 つと、規則ごとの違反ファイルを置き、設定を流して期待どおりに赤くなるかを 1 本のテストで確かめます。
+- **設定のテストもフィクスチャです。** `fixtures/project/` に合格する見本を置きます。受け入れテストが違反を 1 つずつ書き足し、期待した所だけが落ちることを確かめます。
 - **検査を止めるコメントは使えません。** Oxlint には、検査を止めるコメントを無効にする設定がありません。そのため、コメントを探す検査を lint とは別に置いて違反にします。依存の向きの例外は、DEC を書いたときだけ設定に足せます。
 
 ## 配布と CI
