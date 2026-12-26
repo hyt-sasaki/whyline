@@ -30,8 +30,8 @@ function init(args: string[]) {
   }
 
   const [command, name] = args;
-  if (args.length !== 2 || command !== "area" || !name.trim() || name === "." || name === ".." ||
-      name.toLowerCase() === ".git" || /[\\/]/.test(name)) {
+  const areaNamePattern = /^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$/u;
+  if (args.length !== 2 || command !== "area" || !areaNamePattern.test(name)) {
     throw new Error("Usage: whyline init [area <name>]");
   }
   const root = join("src", name);
