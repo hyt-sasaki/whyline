@@ -42,9 +42,9 @@ test("点検した commit の models に追加した名前だけを示し、test
     git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "rules");
     return git("rev-parse", "HEAD");
   }
-  const before = save(["first"], ["old", "first"]);
-  const added = save(["first", "next"], ["old", "first"]);
-  const tested = save(["first", "next"], ["old", "first", "next"]);
+  const before = save(["alpha-1"], ["alpha-0", "alpha-1"]);
+  const added = save(["alpha-1", "alpha-2"], ["alpha-0", "alpha-1"]);
+  const tested = save(["alpha-1", "alpha-2"], ["alpha-0", "alpha-1", "alpha-2"]);
   for (const commit of [before, tested]) {
     const empty = weeklyModelRules(commit, cwd);
     assert.match(empty, /未検証のモデルがある規則（0 件）/);
@@ -54,11 +54,11 @@ test("点検した commit の models に追加した名前だけを示し、test
   const current = { ...run(timing("a", 1)), commit: added };
   const report = recordWeekly(history, current, true, undefined, weeklyModelRules(added, cwd));
   assert.match(report, /未検証のモデルがある規則（1 件）/);
-  assert.match(report, /RULE-a123.*next/);
-  assert.doesNotMatch(report, /RULE-b456|first|old/);
+  assert.match(report, /RULE-a123.*alpha-2/);
+  assert.doesNotMatch(report, /RULE-b456|alpha-1|alpha-0/);
   assert.deepEqual(JSON.parse(readFileSync(history, "utf8")), current);
-  const untested = save(["<new>"], []);
-  assert.match(weeklyModelRules(untested, cwd), /RULE-a123.*&lt;new&gt;/);
+  const untested = save(["<new-3>"], []);
+  assert.match(weeklyModelRules(untested, cwd), /RULE-a123.*&lt;new-3&gt;/);
 });
 
 test("規則の一覧が読めない場合は 0 件と区別し、点検の記録は残す", (t) => {

@@ -4,14 +4,17 @@ import "list"
 #Unwritten:    "検査をまだ書いていない"
 #NonBlankLine: !~"[\r\n\u2028\u2029]" & =~"[^\\s\\p{Z}\u000b\ufeff]"
 
-models!: [...#NonBlankLine]
+#ModelNameHint: "版の付いたモデル名（例：claude-opus-5-6）を書いてください。"
+#ModelName:     #NonBlankLine & (=~"[0-9]" | error(#ModelNameHint))
+
+models!: [...#ModelName]
 
 // JSON を JavaScript で読み取るときに番号が丸まらないよう、移行前の Number.isSafeInteger と同じ上限を使う。
 #MaxSafeInteger: 9_007_199_254_740_991
 
 #Rules: {
 	if models == _|_ {
-		error("models に現在使っているモデル名を文字列のリストで書いてください。")
+		error("models は現在使っているモデル名のリストです。\(#ModelNameHint)")
 	}
 
 	[!~#IDPattern]: error("ID は RULE- の後に英小文字・数字を合わせて4文字書いてください。")
@@ -27,7 +30,7 @@ models!: [...#NonBlankLine]
 			error("assumes はリポジトリの決まりなら project、モデルの弱さを補う規則なら model にしてください。")
 		}
 		if assumes == "model" {
-			tested_on!: [...#NonBlankLine]
+			tested_on!: [...#ModelName]
 			if tested_on == _|_ {
 				error("assumes が model の規則は tested_on に確かめたモデル名をリストで書いてください。未検証なら [] にしてください。")
 			}
@@ -72,7 +75,7 @@ _untested: {
 }
 
 // 使うモデルを替えるときは、この一覧だけを更新する。
-models: ["gpt-6.3-astra", "Opus", "Sonnet"]
+models: ["gpt-6.3-astra", "claude-opus-5-6", "claude-sonnet-5-6"]
 
 rules: "RULE-r9c4": {
 	category:  "正本"
