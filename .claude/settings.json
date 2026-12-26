@@ -10,6 +10,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Edit|Write|NotebookEdit)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=$(git rev-parse --show-toplevel) && cd \"$root\" && node --permission --allow-fs-read=\"$root\" --allow-child-process --disable-warning=PERM0002 src/kernel/guard.js || exit 1",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }

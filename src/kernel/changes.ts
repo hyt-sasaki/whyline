@@ -3,15 +3,10 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { basename, extname, join, posix } from "node:path";
-import { ledgerFiles } from "./ledger-files.ts";
+import {
+  type Side, classifier, committedChanges, git, ledgerFiles, matchesPrefix, nulList, readPrefixes, sideClassifier,
+} from "./paths.js";
 import { nodePermissions } from "./permissions.ts";
-
-type Side = "check" | "impl";
-type PathClass = Side | "hard" | "contract" | "free";
-const git = (...args: string[]) => execFileSync("git", args, {
-  encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
-});
-const nulList = (value: string) => value.split("\0").filter(Boolean);
 
 // Inspect literal run strings and arrays of strings, never executing repository tasks.
 // Shell expansion, inline code and arbitrary interpreter options are not resolved.
@@ -65,10 +60,6 @@ export function trackedFiles(ref: string) {
     if (entry.startsWith("160000 ")) gitlinks.add(path);
   }
   return { regular, paths, gitlinks };
-}
-
-function matchesPrefix(path: string, prefix: string): boolean {
-  return prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix;
 }
 
 export function pathMismatches(files: string[], head: string[]) {
@@ -129,23 +120,8 @@ function inspectSnapshot(ref: string, files: Set<string>, eitherRef: Set<string>
   }
 }
 
-function isPendingMarker(ref: string, path: string): boolean {
-  const req = /^ledger\/pending\/(REQ-[0-9a-hjkmnp-tv-z]{4})\.cue$/.exec(path)?.[1];
-  if (!req) return false;
-  const result = spawnSync("cue", ["export", "cue:", "-", "--out", "json"], {
-    input: git("show", ref + ":" + path), encoding: "utf8",
-  });
-  if (result.error) throw result.error;
-  if (result.status !== 0) return false;
-  return JSON.stringify(JSON.parse(result.stdout)) === JSON.stringify({ pending: { [req]: true } });
-}
-
 function changes(base: string, after: ReturnType<typeof trackedFiles>, review = false) {
-  const fork = git("merge-base", base, "HEAD").trim();
-  const diff = nulList(git("diff", "--name-status", "--no-renames", "--ignore-submodules=none", "-z", fork, "HEAD", "--"));
-  // REQ-8nye permits implementation to remove a pending marker, but not add or edit it.
-  const paths = diff.filter((path, i) =>
-    i % 2 === 1 && !(diff[i - 1] === "D" && isPendingMarker(fork, path)));
+  const { fork, paths } = committedChanges(base);
   if (!paths.length) return;
   const before = trackedFiles(fork);
   const eitherRef = new Set([...before.regular, ...after.regular]);
@@ -156,27 +132,14 @@ function changes(base: string, after: ReturnType<typeof trackedFiles>, review = 
   return { fork, paths, check, gitlinks, before: from.prefixes, after: to.prefixes };
 }
 
-function readPrefixes(files: string[], cwd?: string) {
-  return Object.entries(JSON.parse(execFileSync("cue", ["export", ...files, "-e", "paths", "--out", "json"], {
-    cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
-  })) as Record<string, PathClass>).sort(([a], [b]) => b.length - a.length);
-}
-
-function classifier(check: Set<string>, prefixes: ReturnType<typeof readPrefixes>) {
-  return (path: string) => {
-    const match = prefixes.find(([prefix]) => matchesPrefix(path, prefix))?.[1];
-    return match !== "impl" && check.has(path) ? "check" : match;
-  };
-}
-
 export function changedDefinition(files: string[], base: string, after = trackedFiles("HEAD")): string {
   const diff = changes(base, after);
   if (!diff) return "";
-  const classify = classifier(diff.check, readPrefixes(files));
+  const sideOf = sideClassifier(files, diff.check);
   const changed: [string, Side][] = [];
   for (const path of diff.paths) {
-    const match = classify(path);
-    if (match && match !== "free") changed.push([path, match === "impl" ? "impl" : "check"]);
+    const side = sideOf(path);
+    if (side) changed.push([path, side]);
   }
   return changed.length ? `package ledger\nchanged: ${JSON.stringify(Object.fromEntries(changed))}\n` : "";
 }
