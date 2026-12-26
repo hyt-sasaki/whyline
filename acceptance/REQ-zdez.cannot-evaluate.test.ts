@@ -50,6 +50,19 @@ for (const { name, args, diagnostic } of [
   });
 }
 
+test("whyline init with wrong arguments cannot be evaluated and writes nothing", () => {
+  // A module is one directory right under src/.
+  for (const args of [["unknown"], ["area"], ["area", ""], ["area", "."], ["area", ".."], ["area", "../outside"], ["area", "a/b"], ["area", "/abs"], ["area", "a", "b"]]) {
+    const cwd = makeRepo({ "src/main.ts": "\n" });
+    const run = spawnSync(process.execPath, [join(KIT, "src/main.ts"), "init", ...args], { cwd, encoding: "utf8", timeout: 60_000 });
+    const label = `init ${JSON.stringify(args)}`;
+    assert.equal(run.status, 2, `${label}\n${run.stderr}`);
+    assert.notEqual(run.stderr.trim(), "", label);
+    const status = spawnSync("git", ["status", "--porcelain", "--ignored"], { cwd, encoding: "utf8" });
+    assert.equal(status.stdout, "", label);
+  }
+});
+
 test("a valid git repository without ledger cannot be evaluated", () => {
   const run = check(makeRepo({ "README.md": "No ledger in this repository.\n" }));
   assert.equal(run.status, 2, run.stderr);
