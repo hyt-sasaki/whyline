@@ -16,6 +16,7 @@ run = [
   fi
   """,
   "./node_modules/.bin/whyline check",
+  "./node_modules/.bin/whyline test",
 ]
 
 [tasks."whyline:session-start"]
