@@ -10,7 +10,7 @@
     "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",
     "playwright-core": "1.57.0",
-    "typescript": "^7.0.2",
+    "typescript": "7.1.2",
     "typescript-for-deps": "npm:typescript@5.9.3"
   },
   "version": "0.0.0",
@@ -19,6 +19,9 @@
   },
   "files": [
     "dist",
+    "config/dependency-cruiser.cjs",
+    "config/oxlint.mjs",
+    "config/tsconfig.json",
     "src/template",
     "rules",
     "ledger/schema.cue"

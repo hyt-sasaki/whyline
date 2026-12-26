@@ -45,9 +45,13 @@ run = "node node_modules/oxlint/bin/oxlint --format=default"
 description = "Reject comments that disable linting or type checking"
 run = "node dev/check-lint-comments.ts"
 
+[tasks."check:deps"]
+description = "Check imports between the CLI, tools and kernel and reject cycles"
+run = "node node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config .dependency-cruiser.mjs --output-type err-long src"
+
 [tasks."check:ci"]
 description = "Checks that block merging a pull request"
-depends = ["check:ledger", "check:types", "scenarios", "check:skills", "check:workflows"]
+depends = ["check:ledger", "check:types", "check:deps", "scenarios", "check:skills", "check:workflows"]
 
 [tasks.check]
 description = "All checks; must pass before pushing"
