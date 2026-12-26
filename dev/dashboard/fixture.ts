@@ -1,4 +1,5 @@
 import { repo, type Api } from "../roadmap-github.ts";
+import type { GitHubPull } from "../roadmap/roadmap.ts";
 
 // 実データと混ざらないよう、2 回分の公開 API 応答を固定する。#108 のマージで #50 が空く。
 export const now = Date.parse("2026-12-22T03:00:00Z");
@@ -14,10 +15,10 @@ function issue(number: number, title: string, stage = 1, body = "", labels: stri
     created_at, closed_at, state: closed_at ? "closed" : "open", node_id: `I_${number}`, user: { login: "owner" },
   };
 }
-function pull(number: number, title: string, body: string, merged_at: string | null = null, stage = 0) {
+function pull(number: number, title: string, body: string, merged_at: string | null = null, stage = 0): GitHubPull {
   return {
-    number, node_id: `PR_${number}`, title, body, state: merged_at ? "closed" : "open", merged_at, milestone: milestone(stage),
-    draft: false, head: { sha: hash(number) }, base: { ref: "main" },
+    number, node_id: `PR_${number}`, title, body: `## 対象の Issue\n\n${body}`, updated_at: hour("12-20"), state: merged_at ? "closed" : "open", merged_at, milestone: milestone(stage),
+    draft: false, head: { sha: hash(number) }, base: { ref: "main", sha: hash(0) },
   };
 }
 
@@ -65,11 +66,109 @@ export function fixture(prior = false) {
   ];
   const deps: Record<number, number[]> = { 22: [21], 24: [23], 26: [25], 27: [24], 28: [27], 29: [28], 30: [29], 33: [30], 43: [33, 22] };
   const reviews: Record<number, number[]> = { 104: [1, 1, 2], 105: [], 106: [3], 107: [4, 5], 108: [6] };
+  const result = responses(issues, pulls, children, deps, reviews);
+  for (const [number, state] of result.evidence) {
+    if (number !== 102) state.node.statusCheckRollup.state = "FAILURE";
+  }
+  return result;
+}
+
+// #204 の 12/26 17:35 JST。該当する Issue、PR と判定に使う応答の項目だけを再現する。
+export const december26 = Date.parse("2026-12-26T17:35:00+09:00");
+export function decemberFixture() {
+  const issues = [
+    issue(4, "paths.cue の残りの論点", 2, "", ["kind:deferred"]),
+    issue(5, "検査側と実装側の分け方", 1, "", ["kind:deferred"]),
+    issue(6, "ワークフローから呼ぶファイルの扱い", 1, "", ["kind:deferred"]),
+    issue(7, "モジュールごとの変更量の通知", 3, "", ["kind:deferred"]),
+    ...Array.from({ length: 9 }, (_, i) => issue(i + 8, `スライスの親 #${i + 8}`)),
+    issue(40, "ツールごとに権限の種類を宣言させ、行数と実行時間の上限を検査する（S6-1）"),
+    issue(65, "要求とモジュールの対応表の点検", 7),
+    issue(127, "ロードマップを生成し、GitHub Pages に出す", 7),
+    issue(151, "レビューに観点の外の枠と観点の欄を足す", 7),
+    issue(194, "評価できない場合を一覧にして印を付ける（REQ-zdez）", 7, "着手の前に、管理者が印を確かめる。", ["kind:decision"], hour("12-26")),
+  ];
+  const pulls = [
+    { ...pull(103, "要求と設計の対応を点検する Skill を追加する", "Closes #65"), draft: true,
+      head: { sha: "c824d0702e4b6f1ab2a5316a3f12377480cc8350" } },
+    { ...pull(188, "固定 Issue と同じ集計から GitHub Pages 用のロードマップを生成する", "Closes #127"),
+      head: { sha: "d8d190da145dd078fb8eb77ffeb975cb80fe8c83" } },
+    { ...pull(189, "検査の担当のレビューに観点の外の節と観点の欄を必須にする", "Closes #151"),
+      head: { sha: "af9f4e38458a3f5d1d4732c289509ba167ccfffd" } },
+    { ...pull(195, "ツールのカテゴリーと権限を7種にそろえる（REQ-ndrt）", "Refs #40（REQ-ndrt のみ。REQ-tbfe が残ります）"),
+      head: { sha: "d134732bbef71291e910608c86433983e3021055" } },
+  ];
+  const children = Array.from({ length: 9 }, (_, i) => i === 8 ? [40] : []);
+  const result = responses(issues, pulls, children, {}, {});
+  result.evidence.get(188)!.reviews[0].commit_id = "851deba8adeadc9e423556fe66125eb5c803d28a";
+  result.evidence.get(189)!.files[0].filename = "dev/weekly-viewpoints.ts";
+  result.evidence.get(195)!.files[0].filename = "src/tools/test.ts";
+  result.evidence.get(195)!.artifacts = [];
+  return result;
+}
+
+// #225 のレビュー時点で、現 head には自動レビューの要約だけがあり、#220 には本文のない返信もある。
+export function inspectionFixture() {
+  const issues = [
+    ...Array.from({ length: 9 }, (_, i) => issue(i + 8, `スライスの親 #${i + 8}`)),
+    issue(26, "whyline route の判定"), issue(218, "初期化直後の受け入れテスト"),
+  ];
+  const pulls = [
+    { ...pull(216, "whyline route の区分の決め方をテストで固定する", "Refs #26（実装の PR で閉じる）"),
+      head: { sha: "d1f396785296939a0136b9e6dfcba692899a1976" } },
+    { ...pull(220, "whyline init した直後の検査に受け入れテストを足す", "Refs #218"),
+      head: { sha: "4ff0de5365b6e75cacbd770b3cdc45240eda5591" } },
+  ];
+  const result = responses(issues, pulls, Array.from({ length: 9 }, (_, i) => i === 2 ? [26] : []), {}, {});
+  for (const { number, head } of pulls) {
+    const e = result.evidence.get(number)!;
+    const count = number === 216 ? 5 : 2;
+    e.node.commits.totalCount = count;
+    e.commits = Array.from({ length: count }, (_, i) => ({
+      sha: i === count - 1 ? head.sha : hash(i), parents: [{}], commit: { author: { email: "noreply@anthropic.com" } },
+    }));
+    e.reviews = number === 216 ? [] : [{ ...e.reviews[0], body: "" }];
+    e.comments.push({ user: { login: "chatgpt-codex-connector[bot]" },
+      body: `<!-- codex-review-state:v1 {"code_review":{"commit_sha":"${head.sha}","has_unresolved_findings":false,"status":"completed"}} -->` });
+    e.files[0].filename = "ledger/specs.cue";
+  }
+  return result;
+}
+
+function responses(issues: ReturnType<typeof issue>[], pulls: ReturnType<typeof pull>[], children: number[][],
+    deps: Record<number, number[]>, reviews: Record<number, number[]>) {
+  const evidence = new Map(pulls.map(pr => {
+    const oid = pr.head.sha;
+    const pageInfo = { hasNextPage: false, endCursor: null as string | null };
+    const node = {
+      number: pr.number, repository: { nameWithOwner: repo }, headRefOid: oid,
+      statusCheckRollup: {
+        state: "SUCCESS", commit: { oid }, contexts: { pageInfo: { ...pageInfo }, nodes: [
+          { __typename: "CheckRun", name: "check", status: "COMPLETED", conclusion: "SUCCESS" },
+          { __typename: "StatusContext", context: "cross-review", state: "SUCCESS" },
+        ] },
+      },
+      commits: { totalCount: 1 },
+      reviewThreads: { pageInfo, nodes: [{ isResolved: true }] },
+    };
+    return [pr.number, {
+      node, files: [{ filename: "dev/dashboard/data.ts", status: "modified" }],
+      commits: [{ sha: oid, parents: [{}], commit: { author: { email: "author@example.invalid" } } }],
+      reviews: [{ state: "COMMENTED", commit_id: oid, user: { login: repo.split("/")[0] },
+        body: "検査の担当のレビュー\n\n<!-- review-verdict: merge -->" }],
+      comments: [] as { user: { login: string }; body: string }[],
+      artifacts: ["verification", "explainer"].map(name => ({ name, commit_oid: oid as string | null })),
+    }];
+  }));
   const items = (ids: number[]) => ids.map(id => issues.find(i => i.number === id)!);
   const api: Api = (method, path, input) => {
     if (method === "POST" && path === "graphql") {
-      const { query, variables } = input as { query: string; variables: { ids: string[] } };
+      const { query, variables } = input as { query: string; variables: { ids: string[]; id?: string } };
       if (!query.startsWith("query") || query.includes("mutation")) throw new Error("読み取り以外の GraphQL");
+      if (variables.id) {
+        const pr = pulls.find(p => p.node_id === variables.id)!;
+        return { data: { node: evidence.get(pr.number)!.node } };
+      }
       return { data: { nodes: variables.ids.map(nodeId => {
         const pr = pulls.find(p => p.node_id === nodeId)!;
         return {
@@ -90,16 +189,20 @@ export function fixture(prior = false) {
     const id = Number(path.split("/")[1]);
     if (path === `issues/${id}/sub_issues?per_page=100&page=1`) return items(children[id - 8]);
     if (path === `issues/${id}/dependencies/blocked_by?per_page=100&page=1`) return items(deps[id] ?? []);
-    if (path === `pulls/${id}/reviews?per_page=100&page=1`) return reviews[id].map(v => ({
+    if (path === `issues/${id}/comments?per_page=100&page=1`) return evidence.get(id)!.comments;
+    if (reviews[id] && path === `pulls/${id}/reviews?per_page=100&page=1`) return reviews[id].map(v => ({
       state: "COMMENTED", commit_id: hash(v), submitted_at: pulls.find(p => p.number === id)!.merged_at,
     }));
-    if (path.startsWith("commits/")) {
-      const pr = pulls.find(p => path === `commits/${p.head.sha}/statuses?per_page=100&page=1`);
-      if (pr) return [{ context: "cross-review", state: pr.number === 102 ? "success" : "failure" },
-        { context: "cross-review", state: "success" }];
+    const pr = pulls.find(p => p.number === id);
+    if (pr && path.startsWith("pulls/")) {
+      const state = evidence.get(id)!;
+      if (path === `pulls/${id}`) return { ...pr, mergeable_state: "clean", mergeable: true, changed_files: state.files.length };
+      if (path === `pulls/${id}/commits?per_page=100&page=1`) return state.commits;
+      if (path === `pulls/${id}/reviews?per_page=100&page=1`) return state.reviews;
+      if (path === `pulls/${id}/files?per_page=100&page=1`) return state.files;
+      if (path === `pulls/${id}/artifacts?commit_oid=${pr.head.sha}`) return state.artifacts;
     }
-    if (path === "pulls/102") return { ...pulls[1], mergeable_state: "clean", mergeable: true };
     throw new Error(`未定義の API ${path}`);
   };
-  return { api, issues, pulls, deps };
+  return { api, issues, pulls, deps, evidence };
 }

@@ -25,7 +25,7 @@ export function weeks(now: number, issues: Issue[], pulls: Pull[], reviews: (mer
     if (!pr.merged_at) continue;
     const merged = Date.parse(pr.merged_at);
     if (merged > now) continue;
-    for (const n of pr.closes) {
+    for (const n of pr.targets) {
       if (merged < (firstMerge.get(n) ?? Infinity)) firstMerge.set(n, merged);
     }
   }
