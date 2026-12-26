@@ -37,9 +37,10 @@ const cases: [string, "read-all" | "read-contract" | "auto-merge", Edits][] = [
   ["the marker removed", "auto-merge", { ...small, "ledger/pending/REQ-0001.cue": null }],
   ["the marker edited", "read-contract", { ...small, "ledger/pending/REQ-0001.cue": ledger() }],
 
-  // The diff cannot make itself lighter by editing paths.cue.
+  // The diff cannot make itself lighter by editing paths.cue, but it can make itself heavier.
   ["rules/ reclassified as free", "read-all", { "ledger/paths.cue": paths("free"), "rules/x.rq": "b\n" }],
   ["an unclassified file classified as free", "read-all", { "ledger/paths.cue": paths("check") + 'paths: "README.md": "free"\n', "README.md": "b\n" }],
+  ["docs/ reclassified as check", "read-all", { "ledger/paths.cue": paths("check").replace('"free"', '"check"'), "docs/note.md": "b\n" }],
   ["a new directory classified as impl", "read-all", { "ledger/paths.cue": paths("check") + 'paths: "lib/": "impl"\n', "lib/a.ts": "b\n" }],
 ];
 

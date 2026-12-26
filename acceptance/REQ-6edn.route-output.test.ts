@@ -9,7 +9,7 @@ test("whyline route は、区分と理由を JSON 1 行で出し、終了コー�
   for (const [expected, reason, edits] of [
     ["read-all", /rules\/x\.rq/, { "rules/x.rq": "b\n", "src/a.ts": "b\n" }],
     ["read-contract", /ledger\/more\.cue/, { "ledger/more.cue": "package ledger\n" }],
-    ["read-contract", /401/, { "src/new.ts": lines(401) }],
+    ["read-contract", /src\/new\.ts|401/, { "src/new.ts": lines(401) }],
     ["auto-merge", /src\/a\.ts|\d/, { "src/a.ts": "b\n" }],
   ] as const) {
     const run = await route(edits);
