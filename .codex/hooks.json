@@ -10,6 +10,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^apply_patch$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(root=$(git rev-parse --show-toplevel) && cd \"$root\" && . ./src/kernel/guard-env.sh && exec node --permission --allow-fs-read=\"$root\" \"$@\" --allow-child-process --disable-warning=PERM0002 src/kernel/guard.ts) || exit 1",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }
