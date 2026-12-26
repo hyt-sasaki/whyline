@@ -1,0 +1,11 @@
+PREFIX : <urn:harness:>
+SELECT ?id ?message ?fix WHERE {
+  ?characteristic a :Characteristic ; :id ?id ; :status "given_up" .
+  FILTER NOT EXISTS {
+    ?decision a :Decision ; :depends_on ?characteristic ; :revisit_if ?condition ; :status ?status .
+    FILTER(?status != "superseded")
+  }
+  BIND("諦めた特性を直接指し、見直す条件を持つ決定がありません（置き換え済みの決定は除きます）。" AS ?message)
+  BIND(CONCAT("status が superseded 以外の決定の depends_on に ", ?id, " を含め、同じ決定の revisit_if に見直す条件を書いてください。") AS ?fix)
+}
+ORDER BY ?id

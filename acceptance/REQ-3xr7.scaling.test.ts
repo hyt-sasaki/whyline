@@ -22,6 +22,9 @@ test("doubling the number of REQs between 2, 4 and 8 copies takes at most 2.5 ti
   cpSync(join(KIT, "ledger"), join(root, "ledger"), { recursive: true });
   cpSync(join(KIT, "acceptance"), join(root, "acceptance"), { recursive: true });
   cpSync(join(KIT, "rules"), join(root, "rules"), { recursive: true });
+  // Characteristics point at review viewpoints, which are read from the skill directory.
+  const viewpoints = ".apm/skills/design-viewpoints/viewpoints";
+  cpSync(join(KIT, viewpoints), join(root, viewpoints), { recursive: true });
   const git = (...args: string[]) => execFileSync("git", args, { cwd: root, stdio: "ignore" });
   git("init", "-q", "-b", "main");
   git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--allow-empty", "-qm", "measure");

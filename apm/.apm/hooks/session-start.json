@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "MISE_AUTO_INSTALL=false MISE_OFFLINE=true mise run --quiet whyline:session-start -- ./session-start.cjs 2>/dev/null || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

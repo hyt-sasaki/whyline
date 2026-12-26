@@ -1,0 +1,159 @@
+import { list, repo, type Api } from "../roadmap-github.ts";
+import { development, localIssues, pinnedIssue, readIssues, roadmap, validId, type GitHubPull, type Pull } from "../roadmap/roadmap.ts";
+import { dependencyTree } from "./graph.ts";
+import { labeled, weeks } from "./weeks.ts";
+
+const sha = /^[0-9a-f]{40}$/;
+const repositoryUrl = `https://api.github.com/repos/${repo}`;
+
+// 本文をコマンドや URL として使わない。自リポジトリの番号だけを、該当する行の先頭から読む。
+export function references(body: string | null, kind: "closes" | "blocked") {
+  const prefix = kind === "blocked" ? /^blocked\s+by\b:?\s*/i : /^(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)\b:?\s*/i;
+  const numbers = new Set<number>();
+  let fence = "";
+  for (const line of (body ?? "").replace(/<!--[^]*?(?:-->|$)/g, "").split(/\r?\n/)) {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence) {
+      if (marker?.startsWith(fence) && marker === line.trim()) fence = "";
+      continue;
+    }
+    if (marker) { fence = marker; continue; }
+    let rest = line.replace(/^ {0,3}(?:[-*+] )?/, "");
+    if (!prefix.test(rest)) continue;
+    while (rest) {
+      rest = rest.replace(prefix, "");
+      const match = /^(?:(?:([\w.-]+\/[\w.-]+)?#)|https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/)([1-9]\d*)(?=$|[\s,、。;)]|\.$)/i.exec(rest);
+      if (!match) break;
+      const owner = match[1] ?? match[2] ?? repo;
+      const id = Number(match[3]);
+      if (owner.toLowerCase() === repo && validId(id)) numbers.add(id);
+      rest = rest.slice(match[0].length).replace(/^[\s,、;]+/, "");
+    }
+  }
+  return [...numbers];
+}
+
+function waitingToMerge(api: Api, pr: Pull): boolean {
+  if (pr.draft || pr.base.ref !== "main") return false;
+  if (!sha.test(pr.head.sha)) throw new Error("PR の head を確認できません。");
+  // statuses は新しい順。以前の成功や、同名の job の成功は使わない。
+  const statuses = list<{ context: string; state: string }>(api, `commits/${pr.head.sha}/statuses`);
+  for (const status of statuses) {
+    if (status.context !== "cross-review") continue;
+    if (status.state !== "success") return false;
+    const current = api("GET", `pulls/${pr.number}`) as GitHubPull & { mergeable: boolean | null; mergeable_state: string };
+    return current.state === "open" && current.draft === false && current.head.sha === pr.head.sha &&
+      current.base.ref === "main" && current.mergeable === true && current.mergeable_state === "clean";
+  }
+  return false;
+}
+
+type Review = { state: string; commit_id: string | null; submitted_at: string | null };
+type ReviewNode = {
+  number: number; repository: { nameWithOwner: string };
+  reviews: { pageInfo: { hasNextPage: boolean }; nodes: { state: string; submittedAt: string | null; commit: { oid: string } | null }[] };
+};
+
+// 直近 4 週の PR を 1 本ずつ取り直すと、短時間に複数回の更新が重なったときに API の上限に達する。
+// 週ごとにまとめ、レビューが 100 件を超える PR だけ REST の全ページをたどる。
+function reviewAverage(api: Api, merged: Pull[]): number | null {
+  const query = `query($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on PullRequest {
+        number repository { nameWithOwner }
+        reviews(first: 100) { pageInfo { hasNextPage } nodes { state submittedAt commit { oid } } }
+      }
+    }
+  }`;
+  let total = 0;
+  for (let i = 0; i < merged.length; i += 50) {
+    const batch = merged.slice(i, i + 50);
+    const ids = batch.map(p => p.node_id);
+    const result = api("POST", "graphql", { query, variables: { ids } }) as {
+      data?: { nodes: (ReviewNode | null)[] }; errors?: unknown[];
+    };
+    if (result.errors?.length) return null;
+    for (const pr of batch) {
+      const node = result.data?.nodes.find(n => n?.number === pr.number && n.repository.nameWithOwner === repo);
+      if (!node?.reviews) return null;
+      const reviews = node.reviews.pageInfo.hasNextPage
+        ? list<Review>(api, `pulls/${pr.number}/reviews`)
+        : node.reviews.nodes.map(r => ({ state: r.state, commit_id: r.commit?.oid, submitted_at: r.submittedAt }));
+      const versions = new Set<string>();
+      for (const { state, commit_id, submitted_at } of reviews) {
+        if (!["APPROVED", "CHANGES_REQUESTED", "COMMENTED"].includes(state)) continue;
+        if (!submitted_at || !Number.isFinite(Date.parse(submitted_at)) || !commit_id || !sha.test(commit_id)) return null;
+        if (Date.parse(submitted_at) <= Date.parse(pr.merged_at!)) versions.add(commit_id);
+      }
+      total += versions.size;
+    }
+  }
+  return merged.length ? total / merged.length : null;
+}
+
+export function dashboard(api: Api, now: number) {
+  const repository = api("GET", "") as { full_name: string; visibility: string; private: boolean };
+  if (repository.full_name !== repo || repository.visibility !== "public" || repository.private !== false) {
+    throw new Error("公開リポジトリを確認できないため、ページを生成しません。");
+  }
+  const issues = readIssues(api);
+  if (issues.some(i => i.repository_url !== repositoryUrl)) throw new Error("Issue の公開元を確認できません。");
+  const byId = new Map(issues.map(i => [i.number, i]));
+  const board = roadmap(api, issues, true);
+  const open = issues.filter(i => i.state === "open" && i.number !== pinnedIssue);
+  const pulls: Pull[] = [...list<GitHubPull>(api, "pulls?state=all&sort=created&direction=asc")].map(pr => {
+    if (!validId(pr.number) || typeof pr.node_id !== "string" || !/^[a-zA-Z0-9_+/=-]+$/.test(pr.node_id)) {
+      throw new Error("PR の番号を確認できません。");
+    }
+    return { ...pr, closes: references(pr.body, "closes").filter(n => byId.has(n)) };
+  });
+  if (new Set(pulls.map(p => p.number)).size !== pulls.length) throw new Error("PR の番号が重複しています。再取得してください。");
+  const current = pulls.filter(p => p.state === "open");
+  const linked = (id: number) => pulls.filter(p => p.closes.includes(id));
+  const active = new Set(current.flatMap(p => p.closes));
+  const decisions = open.filter(i => labeled(i, "kind:decision"));
+  const mergeable = current.filter(pr => waitingToMerge(api, pr));
+  const occupied = new Set([...active, ...decisions.map(i => i.number)]);
+  const slices = board.progress.map(slice => {
+    const children = slice.children.map(i => {
+      const item = byId.get(i.number);
+      if (!item || i.repository_url !== repositoryUrl || i.state !== item.state) {
+        throw new Error("子 Issue と一覧が一致しません。再取得してください。");
+      }
+      return item;
+    });
+    if (children.length) occupied.add(slice.parent.number);
+    const working = children.filter(i => i.state === "open" && active.has(i.number)).length;
+    return { ...slice, children, working, todo: children.length - slice.completed - working };
+  });
+
+  const blockers = new Map<number, number[]>();
+  for (const issue of open) {
+    const deps = issue.issue_dependencies_summary?.blocked_by === 0 ? [] :
+      localIssues(api, `issues/${issue.number}/dependencies/blocked_by`);
+    blockers.set(issue.number, [...deps.filter(i => i.repository_url === repositoryUrl).map(i => i.number),
+      ...references(issue.body, "blocked")]);
+  }
+  const tree = dependencyTree(open, blockers, occupied);
+  const ready = open.filter(i => tree.nodes.get(i.number)!.ready)
+    .sort((a, b) => Number(labeled(b, "priority:high")) - Number(labeled(a, "priority:high")) || a.number - b.number);
+  const waiting = open.filter(i => tree.nodes.get(i.number)!.blockedBy.length && !active.has(i.number));
+
+  function stream(m?: number) {
+    if (m === development) return "開発者体験";
+    if (m && board.stages.some(s => s.number === m)) return "本機能";
+    return "未設定";
+  }
+  function pullStream(pr: Pull) {
+    const inferred = new Set(pr.closes.map(n => stream(byId.get(n)?.milestone?.number)));
+    return inferred.size === 1 && !inferred.has("未設定") ? [...inferred][0] : stream(pr.milestone?.number);
+  }
+  const lanes = (["本機能", "開発者体験", "未設定"] as const).map(name => ({
+    name, now: current.filter(p => pullStream(p) === name),
+    next: ready.filter(i => stream(i.milestone?.number) === name),
+    waiting: waiting.filter(i => stream(i.milestone?.number) === name),
+  }));
+  const weekly = weeks(now, issues, pulls, merged => reviewAverage(api, merged));
+  return { now, issues, pulls, board, slices, tree, ready, lanes, decisions, mergeable, linked, active, weekly };
+}
+export type Dashboard = ReturnType<typeof dashboard>;
