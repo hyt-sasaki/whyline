@@ -52,7 +52,7 @@ test("M1〜M6 の進みは REQ、一覧は Issue を数え、期日と今日の�
     assert.equal((rest.match(/\/issues\/\d+"/g) ?? []).length, closed, code);
     assert.equal(rest.length > 0, closed > 0);
     if (index === 0) {
-      assert.match(row, /class="rm-now" title="今日 2026-12-22".*[^]*期日 12\/27（あと 5 日）/);
+      assert.match(row, /class="rm-now" title="今日 2026-12-22"[^]*期日 12\/27（あと 5 日）/);
     } else {
       assert.doesNotMatch(row, /期日|今日|rm-due|rm-now|\d\d\/\d\d/);
     }

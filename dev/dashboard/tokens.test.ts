@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { styles } from "./style.ts";
+import { tokens } from "./tokens.ts";
 
 // CSS の宣言と HTML/SVG の属性を調べる。Issue の番号やセレクターの #abc は色ではない。
 function directValues(source: string) {
@@ -40,4 +42,18 @@ test("tokens.ts 以外では色と文字の大きさに名前を使う", () => {
     .map(file => join(import.meta.dirname, file));
   const errors = targets.flatMap(file => directValues(readFileSync(file, "utf8")).map(e => `${file} ${e}`));
   assert.equal(errors.length, 0, errors.join("\n"));
+});
+
+test("部品の CSS が元の値を直接参照せず、明暗の両方で意味か部品の名前を解決できる", () => {
+  const css = styles.replace(tokens, "");
+  const names = [...css.matchAll(/var\((--[\w-]+)\)/g)].map(m => m[1]).filter(name => name !== "--level");
+  assert.ok(names.includes("--bar-active"));
+  const themes = [...tokens.matchAll(/:root\s*{([^}]+)}/g)].map(m => m[1]);
+  assert.equal(themes.length, 2);
+  const [light, dark] = themes;
+  for (const theme of [light, light + dark]) {
+    const declarations = new Map([...theme.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(m => [m[1], m[2]]));
+    for (const name of new Set(names)) assert.match(declarations.get(name) ?? "", /var\(--/, name);
+    for (const [, ref] of theme.matchAll(/var\((--[\w-]+)\)/g)) assert.ok(declarations.has(ref), ref);
+  }
 });

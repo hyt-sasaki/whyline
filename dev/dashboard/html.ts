@@ -65,7 +65,7 @@ function requests(d: Dashboard) {
   const decision = d.decisions.map(i => {
     const first = (i.body ?? "").replace(/<!--[^]*?(?:-->|$)/g, "").trim().split(/\r?\n\s*\r?\n/)
       .find(p => !/^#{1,6}\s+[^\n]+$/.test(p));
-    return `<li class="turn-row">${link(i, "title")}<span class="why">判断：${escape(first ?? "本文なし")}（#${i.number}）</span></li>`;
+    return `<li class="turn-row">${link(i, "title")}<span class="why">判断：${escape(first || "本文なし")}（#${i.number}）</span></li>`;
   });
   const merge = d.mergeable.map(p => {
     const targets = p.targets.map(id => {
