@@ -16,7 +16,7 @@ whyline/
   paths.cue      L0 パスの分類
   rules/         L0 検査の規則（1 規則 1 ファイル、製品にも配る）
   queries/       L0 クエリ
-  config/        L0 製品に配る設定（eslint、dependency-cruiser、tsconfig、mise、CI）
+  config/        L0 製品に配る設定（Oxlint、dependency-cruiser、tsconfig、mise、CI）
   templates/     init が置く雛形（人が書き足す場所と、config を読み込む薄いファイル）
   fixtures/      規則ごとの合格と違反、3 層の検査用の小さなプロジェクト
   acceptance/    受け入れテスト
@@ -38,7 +38,7 @@ whyline/
 | `whyline query <名前> [ID]` | クエリ | L2 | 検査を通ったグラフ、`queries/<名前>.rq` | 結果の行 |
 | `whyline init [area <名前>]` | 生成 | L2 | `templates/` | リポジトリ内のファイル（あるものは触らない） |
 | `whyline test` | 接着 | L3 | 定義ファイル、実装待ちの印、`acceptance/` のテスト | 実装待ち・違反の報告と集計（JSON）、終了コード |
-| `mise run check` | 接着 | L3 | — | whyline check、tsc、ESLint、dependency-cruiser、実装待ちを理解する受け入れテストの実行、apm audit を順に呼ぶ。CI もローカルもこの 1 つを呼び、node --test を直接は呼ばない |
+| `mise run check` | 接着 | L3 | — | whyline check、tsc、Oxlint、dependency-cruiser、実装待ちを理解する受け入れテストの実行、apm audit を順に呼ぶ。CI もローカルもこの 1 つを呼び、node --test を直接は呼ばない |
 | `mise run metrics` | 接着 | L3 | gh の出力 | 週次の 3 指標 |
 
 - **各ツールは `meta` を 1 つ export します。** `export const meta = { name: "check", category: "check" } as const satisfies ToolMeta` の形で、型検査がカテゴリーの書き間違いを弾きます。
@@ -103,7 +103,7 @@ package paths
 // 全部読む：検査そのもの
 check: ["rules/**", "fixtures/**", "src/main.ts", "src/kernel/**", "src/tools/check.ts", "src/tools/guard.ts",
 	"ledger/schema.cue", "paths.cue", ".github/**", "apm/**", "mise.toml", "package.json", "package-lock.json",
-	"eslint.config.js", ".dependency-cruiser.cjs", "config/**", "templates/**"]
+	"oxlint.config.ts", ".dependency-cruiser.cjs", "config/**", "templates/**"]
 // 全部読む：戻しにくい所。空で始め、DEC とともに足す
 hard: []
 // 要求とテストの差分だけ読む
@@ -114,14 +114,14 @@ auto_max_lines: 400
 - **レビューの区分は重いほうを採ります。** `check` か `hard` に 1 つでも当たれば「全部読む」、`contract` に当たるか実装の差分が 400 行を超えれば「要求とテストの差分だけ読む」、それ以外は「読まずにマージ」です。
 - **パターンの照合は Node.js 標準の `path.matchesGlob` を使います。** 自前の照合は書きません。
 - **`whyline guard` は 2 段です。** 決まった破壊的コマンド（`git push --force`、`git reset --hard`、`git clean`、作業フォルダー外の `rm -rf`）は Claude Code の permissions の deny に書きます。`whyline guard` が見るのは deny で書けない 1 点だけで、Edit と Write の対象が、いまのブランチがすでに触っている側と逆の側なら拒否します。
-- **`whyline guard` が守るのは Claude Code の中だけです。** ほかの手段での編集は、CI の mixed-change 規則が止めます。
+- **`whyline guard` が見るのは Claude Code と Codex の編集ツールだけです。** シェルなど、ほかの手段での編集は、CI の mixed-change 規則が止めます。
 - **`whyline guard` の速さ。** 上限は 100 ms です。試作では mise と Node.js の起動を含めて中央値 123 ms でした（2026-12-06）。`whyline guard` だけは mise を通さず、フックから Node.js を権限フラグ付きで直接起動します。上限を見直すかは、直接起動で測り直してから決めます。
 - **`whyline guard` は事故を止める役です。** Bash の入力を正規表現で調べるので、抜け道をすべては塞げません。試作では git -C を付けた強制 push と、+ を付けた push が最初は抜けました。強制 push を止める最後の守りは GitHub のルールセットに置きます。
 - **分類にないパスは「全部読む」にします。** 実装の側も paths.cue に `implementation` として書き、どれにも当たらないパス（ルートの CLAUDE.md など）は重いほうの区分に回します。
 - **paths.cue の先頭そのものも検査します。** 書き方の誤りは定義ファイルの形で、何にも当たらない先頭は REQ-8x8h で、`whyline check` が違反にします。どの先頭にも当たらないファイルは、REQ-zvpj で違反にします。
 - **検査が呼ぶファイルも検査側です。** フックの設定、mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルを、`whyline check` がたどって検査側に加えます。ワークフローの run: 行から呼ばれるファイルは保留です。
 - **大きさは行数とバイト数の両方で見ます。** 上限と削除の数え方は[決定の定義](../../ledger/decisions.cue)の DEC-km0x を参照してください。モジュールごとに 1 日の合計を知らせる仕組みは保留です。
-- **`whyline guard` が比べる元は PR の基点です。** 基点は作業の始めに 1 回だけ取得し、呼ばれるたびには取りに行きません。パスはリンクをたどった実体で判定し、対象から外すパスの一覧を持ちます。
+- **`whyline guard` が比べる元は PR の基点です。** 基点は作業の始めに 1 回だけ取得し、呼ばれるたびには取りに行きません。パスはリンクをたどった実体で判定します。止めない場合と、判定できないときの扱いは[要求の定義](../../ledger/specs.cue)の REQ-avk3 を参照してください。
 - **生成されたファイルは、生成元と同じ分類として扱います。**
 - **実装の PR が実装待ちの印に対してできること**は、[要求の定義](../../ledger/specs.cue)の REQ-8nye を参照してください。
 
@@ -134,7 +134,7 @@ auto_max_lines: 400
 | `ledger/` | package 宣言だけの骨組み。型はキットの `schema.cue` を使う |
 | `paths.cue` | 既定の分類（検査側・契約・自由） |
 | `mise.toml` | キットのレシピを `import` する 1 行と、製品固有のレシピを書く場所 |
-| `eslint.config.js`・`.dependency-cruiser.cjs`・`tsconfig.json` | キットの `config/` を読み込む 1〜3 行 |
+| `oxlint.config.ts`・`.dependency-cruiser.cjs`・`tsconfig.json` | キットの `config/` を読み込む 1〜3 行 |
 | `.github/workflows/check.yml` | キットの再利用可能ワークフローを、コミットを固定して呼ぶ |
 | `.github/ISSUE_TEMPLATE/inconsistency.yml` | 必須項目つきのテンプレート |
 | `apm.yml` | キットの APM パッケージへの依存 |
@@ -173,12 +173,12 @@ auto_max_lines: 400
 | 設定 | 規則 |
 | --- | --- |
 | dependency-cruiser | app は adapters を import しない。domain は自分の domain フォルダーの中だけを import する（Node.js の組み込みも npm パッケージも不可）。モジュールの外からは `src/<モジュール>/index.ts` だけを import できる。循環は不可。パーサは SWC に固定し、解析したモジュールが 0 件なら失敗にする（TypeScript 7 では既定のパーサが 0 件で素通りした。） |
-| ESLint | `src/*/app/**` と `src/*/adapters/**` は complexity の上限 2。switch の分岐漏れは typescript-eslint の switch-exhaustiveness-check で落とす |
+| Oxlint | `src/*/app/**` と `src/*/adapters/**` は complexity の上限 2。switch の分岐漏れは、型を使う規則の switch-exhaustiveness-check で落とす |
 | tsconfig | strict。型検査は TypeScript 7 |
 
 - **3 層の規則は、domain フォルダーを持つモジュールにだけ当たります。** 3 層にしないモジュール（フレームワークの流儀のままの CRUD、外部連携だけのモジュール）は、モジュールの公開の入口と循環の規則だけを受けます。
 - **設定のテストもフィクスチャです。** `fixtures/project/` に合格するモジュール 1 つと、規則ごとの違反ファイルを置き、設定を流して期待どおりに赤くなるかを 1 本のテストで確かめます。
-- **検査を止めるコメントは使えません。** eslint-disable のように検査を止めるコメントは lint の規則で違反にします。依存の向きの例外は、DEC を書いたときだけ設定に足せます。
+- **検査を止めるコメントは使えません。** Oxlint には、検査を止めるコメントを無効にする設定がありません。そのため、コメントを探す検査を lint とは別に置いて違反にします。依存の向きの例外は、DEC を書いたときだけ設定に足せます。
 
 ## 配布と CI
 
@@ -191,7 +191,7 @@ auto_max_lines: 400
 
 - **npm の配布形式と理由**は[決定の定義](../../ledger/decisions.cue)の DEC-2236、実際の組み立て方は[`package.json`](../../package.json)の `prepack` を参照してください（[#20](https://github.com/hyt-sasaki/whyline/issues/20)）。
 - **製品側の定義ファイルは、型を npm パッケージから借ります。** `whyline check` が cue に、パッケージの `schema.cue` と製品の `ledger/*.cue` を並べて渡します。最初の段階の最後に空のリポジトリで確かめます（REQ-amv5）。
-- **版を固定する依存は Node.js・typescript・cue・oxigraph の 4 つです。** 開発用に ESLint・dependency-cruiser・mise・APM の CLI が加わります。
+- **版を固定する依存は Node.js・typescript・cue・oxigraph の 4 つです。** 開発用に Oxlint・dependency-cruiser・mise・APM の CLI が加わります。
 
 CI は GitHub Actions のワークフロー 1 本です。
 
@@ -213,7 +213,7 @@ CI は GitHub Actions のワークフロー 1 本です。
 5. **レビューの区分。** paths.cue、差分の抽出、mixed-change の規則、`whyline route`、CI のラベルと自動マージを入れます。
 6. **続きの計画。** handoff の規則と `roadmap` のクエリを入れます。
 7. **`whyline guard`。** permissions の deny と `whyline guard` を入れます。
-8. **骨格の設定。** `config/` の dependency-cruiser・ESLint・tsconfig と、`fixtures/project/` を入れます。
+8. **骨格の設定。** `config/` の dependency-cruiser・Oxlint・tsconfig と、`fixtures/project/` を入れます。
 9. **雛形・スキル・配布。** `templates/`、`whyline init`、スキル 4 つ、フック、APM パッケージ、npm の配布物を入れます。
 10. **計測と予算。** Issue テンプレート、`mise run metrics`、300 行と 60 秒の検査を入れます。
 11. **完了条件の判定。** 空のリポジトリで whyline-start を実行し、最初の変更を 3 つのレビューの区分すべてで流します。GOAL-9bj3 の REQ の合否と週次の件数を見て、GOAL-9bj3 を done にし、GOAL-m483 と GOAL-ajzv の着手条件を判定します。

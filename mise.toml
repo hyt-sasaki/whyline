@@ -37,13 +37,21 @@ run = "node dev/skill-commands.ts .apm/skills"
 description = "Run tests for development tools"
 run = "node --test 'dev/**/*.test.ts' '.github/workflows/*.test.ts'"
 
+[tasks."check:lint"]
+description = "Lint the repository's TypeScript with type-aware Oxlint rules"
+run = "node node_modules/oxlint/bin/oxlint --format=default"
+
+[tasks."check:lint-comments"]
+description = "Reject comments that disable linting or type checking"
+run = "node dev/check-lint-comments.ts"
+
 [tasks."check:ci"]
 description = "Checks that block merging a pull request"
 depends = ["check:ledger", "check:types", "scenarios", "check:skills", "check:workflows"]
 
 [tasks.check]
 description = "All checks; must pass before pushing"
-depends = ["check:ci", "check:instructions", "check:dev-tools", "check:skill-commands"]
+depends = ["check:ci", "check:instructions", "check:dev-tools", "check:skill-commands", "check:lint", "check:lint-comments"]
 
 [tasks."audit:weekly"]
 description = "Run all local checks on the last fetched origin/main in a temporary worktree"

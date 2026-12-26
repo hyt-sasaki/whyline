@@ -74,9 +74,9 @@ GOAL-m483 以降で作るものも、仕様と設計は書き終えています�
 | 守ること | 手段 |
 | --- | --- |
 | 依存は adapters → app → domain の一方向。domain は I/O を import しない | dependency-cruiser |
-| app と adapters に業務の分岐を書かない（複雑さの上限 2） | ESLint |
+| app と adapters に業務の分岐を書かない（複雑さの上限 2） | Oxlint |
 | モジュールの外からは公開の入口（`src/<モジュール>/index.ts`）だけを使う | dependency-cruiser |
-| 判別共用体の分岐を漏らさない | typescript-eslint と tsc |
+| 判別共用体の分岐を漏らさない | Oxlint と tsc |
 
 状態遷移そのもの（`defineWorkflow`、拡張点、構造の抽出、到達可能性）は GOAL-m483 です。最初の段階では、後から足せるように継ぎ目を 2 つ固定します。
 

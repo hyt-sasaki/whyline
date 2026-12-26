@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { globSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 
 const root = realpathSync(join(import.meta.dirname, ".."));
@@ -92,24 +92,23 @@ function verify(): void {
   const seen = new Map<string, Location>();
   const files = ["AGENTS.md", "ledger/AGENTS.md"];
   if (lstatSync(join(root, workflowGuide), { throwIfNoEntry: false })?.isFile()) files.push(workflowGuide);
+  // スキルは APM が配置する前の原本だけを見る。
+  files.push(...globSync(".apm/skills/*/SKILL.md", { cwd: root }));
   for (const file of files) {
     const source = lines(file);
     // ledger/AGENTS.md は見出しを置かず、先頭の箇条が規則になっている。
     let managed = file === "ledger/AGENTS.md";
-    let artifacts = false;
     for (const [i, text] of source.entries()) {
       if (file === "AGENTS.md") {
-        if (text.startsWith("#")) {
-          managed = text === "## 必ず守ること";
-          artifacts = text === "## Issue と PR の Artifacts";
-        }
+        if (text.startsWith("#")) managed = text === "## 必ず守ること";
         if (text.startsWith("どの単位も Issue の終わりの条件")) managed = true;
       }
       const workflowMarker = file === workflowGuide && text.startsWith("| ")
         ? marker.exec(text.split("|")[1]?.trimEnd() ?? "")?.[1]
         : undefined;
       const id = workflowMarker ?? marker.exec(text)?.[1];
-      if (!workflowMarker && (!(managed || ((artifacts || file === workflowGuide) && id)) || !bullet.test(text))) continue;
+      // 指定の節の箇条は印を必須にし、それ以外は印のある行だけを照合する。
+      if (!id && !(managed && bullet.test(text))) continue;
       const where = { file, line: i + 1 };
       if (!id) {
         failAt("RULE-未指定", where, "この行を消すか、一覧に登録して末尾に <!-- RULE-xxxx --> を付けてください。");

@@ -36,7 +36,7 @@ export async function bodyIds(body: string): Promise<Set<string>> {
   const { pattern } = idFormat();
   const ids = new Set<string>();
   // List items can have text tokens containing inline code. Visit only the leaves.
-  marked.walkTokens(marked.lexer(body), (token) => {
+  void marked.walkTokens(marked.lexer(body), (token) => {
     if (token.type !== "text" || token.tokens) return;
     for (const id of token.text.match(pattern) ?? []) ids.add(id);
   });

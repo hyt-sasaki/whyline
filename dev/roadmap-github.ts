@@ -14,8 +14,9 @@ export const github: Api = (method, path, body) => {
       encoding: "utf8", input: body ? JSON.stringify(body) : undefined,
       stdio: ["pipe", "pipe", "pipe"], timeout: 20_000, maxBuffer: 32 * 1024 * 1024,
     }));
-  } catch {
-    throw new Error(`GitHub の ${method} ${path} に失敗しました。対象と権限を確認し、再実行してください。`);
+  } catch (error) {
+    const denied = error instanceof Error && "stderr" in error && /\bHTTP 403\b/.test(String(error.stderr));
+    throw new Error(`GitHub の ${method} ${path} に失敗しました${denied ? "（HTTP 403）" : ""}。対象と権限を確認し、再実行してください。`);
   }
 };
 

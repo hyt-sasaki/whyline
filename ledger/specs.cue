@@ -129,7 +129,7 @@ nodes: "REQ-w6k2": {
 nodes: "SPEC-qv2f": {
 	kind:  "Spec"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj"]
+	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-hq6t", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj"]
 }
 
 nodes: "REQ-pjre": {
@@ -215,7 +215,15 @@ nodes: "REQ-8nye": {
 nodes: "REQ-avk3": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "Claude Code と Codex の PreToolUse フックが、破壊的な操作と、実装中のブランチでの検査側ファイルの編集を、理由を付けて拒否する。比べる元は PR の基点にし、パスはリンクをたどった実体で判定し、対象から外すパスの一覧を持つ。基点の取得は作業の始めに 1 回だけ行う"
+	statement: "Claude Code と Codex の PreToolUse フックから呼ばれる whyline guard が、ブランチが検査側か実装側（REQ-2cmn）の片方だけに触っているとき、逆の側のファイルの編集を実行の前に拒否し、パスと理由を返す。1 回の編集で両方の側に触るときも拒否する。触った側は、手元にある PR の基点からの差分と、コミットしていない変更から数え、基点を取りに行かない。パスはリンクをたどった実体で、paths.cue の分類だけから判定する。free のパス、分類のないパス、リポジトリの外、REQ-8nye で実装の PR に許す印の削除は止めない。止めないときは何も出力しない。判定できないときは、編集を止めず、理由を標準エラーに出して終了コード 1 を返す"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "REQ-hq6t": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "Claude Code と Codex が、強制 push、git reset --hard、git clean、作業フォルダーの外の rm -rf を実行しようとすると、実行の前に理由を付けて拒否される"
 	verify:    "test"
 	category:  "function"
 }
@@ -521,7 +529,7 @@ nodes: "REQ-43k0": {
 nodes: "REQ-47v0": {
 	kind:      "Req"
 	goal:      "GOAL-m483"
-	statement: "あるモジュールの状態名や種類名を、別のモジュールが文字列で直書きすると落ちる。検査の対象は比較と case の値に現れる文字列に限り、代入やログは対象にしない。比較相手の型や判別キーまで見るかは GOAL-m483 で試す。見つけるのは ESLint の既存の規則（no-restricted-syntax）で、その設定を抽出結果から組み立てる。自前の文字列照合は持たない"
+	statement: "あるモジュールの状態名や種類名を、別のモジュールが文字列で直書きすると落ちる。検査の対象は比較と case の値に現れる文字列に限り、代入やログは対象にしない。比較相手の型や判別キーまで見るかは GOAL-m483 で試す。lint の規則で見つけ、規則に渡す名前は抽出結果から組み立てる。ソースを文字列として検索しない"
 	verify:    "test"
 	category:  "function"
 }

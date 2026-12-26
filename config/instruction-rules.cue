@@ -13,6 +13,11 @@
 			error("category を 安全・正本・道具・進め方・書き方 のいずれかにしてください。")
 		}
 
+		assumes!: {"project" | "model" | error("「\(self)」は選べません。")}
+		if assumes == _|_ {
+			error("assumes はリポジトリの決まりなら project、モデルの弱さを補う規則なら model にしてください。")
+		}
+
 		why_prose!: {"機械では決められない" | #Unwritten | "リポジトリの外で守っている" | error("「\(self)」は選べません。")}
 		if why_prose == _|_ {
 			error("why_prose を 機械では決められない・\(#Unwritten)・リポジトリの外で守っている のいずれかにしてください。" +
@@ -40,18 +45,21 @@ rules: #Rules
 
 rules: "RULE-r9c4": {
 	category:  "正本"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-q2j8": {
 	category:  "正本"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-w3f6": {
 	category:  "安全"
+	assumes:   "project"
 	why_prose: "検査をまだ書いていない"
 	next:      "check:workflows が守る部分と、レビューでしか確かめられない部分に分ける。"
 	broken:    []
@@ -59,6 +67,7 @@ rules: "RULE-w3f6": {
 
 rules: "RULE-u6v3": {
 	category:  "道具"
+	assumes:   "project"
 	why_prose: "検査をまだ書いていない"
 	next:      "スキルの配置先に追加されたファイルを落とす検査を書く。"
 	broken:    []
@@ -66,6 +75,7 @@ rules: "RULE-u6v3": {
 
 rules: "RULE-h3s5": {
 	category:  "書き方"
+	assumes:   "model"
 	why_prose: "検査をまだ書いていない"
 	next:      "変更された .md に yomiyasu の lint を CI でかける。"
 	broken:    []
@@ -73,18 +83,21 @@ rules: "RULE-h3s5": {
 
 rules: "RULE-f4m7": {
 	category:  "進め方"
+	assumes:   "model"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-p8w2": {
 	category:  "安全"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-e6n9": {
 	category:  "書き方"
+	assumes:   "project"
 	why_prose: "検査をまだ書いていない"
 	next:      "公開する文面の固定の禁止表記だけ、差分やPR本文の検査にできるか試す。"
 	broken:    []
@@ -92,43 +105,50 @@ rules: "RULE-e6n9": {
 
 rules: "RULE-c5z3": {
 	category:  "正本"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-k4b8": {
 	category:  "進め方"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-d7s6": {
 	category:  "安全"
+	assumes:   "project"
 	why_prose: "検査をまだ書いていない"
-	next:      "追加した skip や eslint-disable など、機械で見える検査停止を先に検出する。"
+	next:      "検査を止めるコメントは `mise run check:lint-comments` が見つける。残りの、追加した skip と todo を先に検出する。"
 	broken:    []
 }
 
 rules: "RULE-x9v4": {
 	category:  "正本"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-b3m6": {
 	category:  "書き方"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-g8q2": {
 	category:  "正本"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-j5n7": {
 	category:  "正本"
+	assumes:   "project"
 	why_prose: "検査をまだ書いていない"
 	next:      "受け入れテストの置き場を、ファイル名の REQ ID と照合できるか試す。"
 	broken:    []
@@ -136,12 +156,14 @@ rules: "RULE-j5n7": {
 
 rules: "RULE-m2p9": {
 	category:  "進め方"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-s6y3": {
 	category:  "正本"
+	assumes:   "project"
 	why_prose: "検査をまだ書いていない"
 	next:      "置き換え関係の両端の状態と、置き換え先に depends_on がないことを検査する。"
 	broken:    [89]
@@ -149,12 +171,14 @@ rules: "RULE-s6y3": {
 
 rules: "RULE-v4c8": {
 	category:  "正本"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-z7h5": {
 	category:  "書き方"
+	assumes:   "project"
 	why_prose: "検査をまだ書いていない"
 	next:      "REQ の category の有無と、設計行列の行が function / interface だけかを別々に確かめる。"
 	broken:    []
@@ -162,18 +186,35 @@ rules: "RULE-z7h5": {
 
 rules: "RULE-g6t8": {
 	category:  "進め方"
+	assumes:   "project"
 	why_prose: "リポジトリの外で守っている"
 	broken:    [104]
 }
 
 rules: "RULE-q7n2": {
 	category:  "安全"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-z9j4": {
 	category:  "進め方"
+	assumes:   "project"
+	why_prose: "機械では決められない"
+	broken:    []
+}
+
+rules: "RULE-t3r8": {
+	category:  "進め方"
+	assumes:   "model"
+	why_prose: "機械では決められない"
+	broken:    []
+}
+
+rules: "RULE-n6d2": {
+	category:  "進め方"
+	assumes:   "model"
 	why_prose: "機械では決められない"
 	broken:    []
 }

@@ -273,6 +273,16 @@ nodes: "DEC-wzvr": {
 	depends_on:    ["REQ-zvpj", "REQ-8x8h", "REQ-2cmn"]
 }
 
+nodes: "DEC-rn4d": {
+	kind:          "Decision"
+	title:         "whyline guard は触った側と逆の側の編集だけを止め、判定できないときは止めない"
+	status:        "provisional"
+	reversibility: "easy"
+	why:           "判定できないときに REQ-zdez の 2 を返すと、どちらのフックも編集を止めるので、壊れた paths.cue を直す編集までできなくなる。両方の側に触ったブランチを止めると、元に戻す編集もできない。どちらも whyline check が CI で止める。テストやタスクから参照されるファイルをたどると 1 回 100 ms に収まらないので、分類だけを見る。止めないときに許可を返すと、利用者への確認まで飛ばしてしまう。破壊的なコマンドは止め方が別の話なので REQ-hq6t に分けた"
+	revisit_if:    "guard が止めなかった編集で whyline check が落ちた例が 3 件たまったとき"
+	depends_on:    ["REQ-avk3", "REQ-hq6t", "REQ-2cmn", "REQ-8nye", "REQ-zdez"]
+}
+
 nodes: "DEC-qyj1": {
 	kind:          "Decision"
 	title:         "変更の種類（製品・仕様・開発）を paths.cue の欄から決め、whyline route が返す"
@@ -309,4 +319,14 @@ nodes: "DEC-v8cr": {
 	why:           "雛形の check が whyline check だけを呼ぶと、受け入れテストが失敗しても、実装待ちの印を消し忘れても終了コード 0 で通る。REQ-8nye の「CI とローカルは同じ検査を呼ぶ」が、導入先では守られない。TypeScript は実装待ちのテストがあるときだけ要るので、すべての導入先には入れず、足りないときに入れるコマンドを出す"
 	revisit_if:    "TypeScript を使わない導入先で受け入れテストを書くとき"
 	depends_on:    ["REQ-csb2", "REQ-8nye"]
+}
+
+nodes: "DEC-x4mt": {
+	kind:          "Decision"
+	title:         "lint に Oxlint を使い、検査を止めるコメントは lint とは別の検査で見つける"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "速さと自作の規則の書きやすさで選んだ（管理者が決めた）。型を使う規則も含めた 88 ファイルの実測は、Oxlint 0.49 秒、Rslint 0.50 秒、ESLint 4.1 秒。Biome は ESLint の形の規則を読めない。ESLint の形の規則 1 つは前の 3 つで同じく動いたので、後で替えられる。自作の規則の仕組みは試験段階なので、版を固定し、違反の見本を毎回流す。Oxlint は自分を止めるコメントを設定で無効にできないので、別の検査で探す"
+	revisit_if:    "Oxlint の自作の規則の仕組みが変わり、規則が続けて壊れたとき。型を使う自作の規則が 3 つを超えたとき（Oxlint は自作の規則に型の情報を渡さず、Rslint は渡す）"
+	depends_on:    ["REQ-47v0", "REQ-43k0"]
 }

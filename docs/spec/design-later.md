@@ -51,7 +51,7 @@ export const paymentMethod = defineExtensionPoint({
 
 - **ID は型で必須にします。** `req` の型は `` `REQ-${string}` ``、`dec` は `` `DEC-${string}` `` です。実在するかは、抽出後に最初の段階の「宙吊り参照」の規則がそのまま確かめます。新しい規則は要りません。
 - **状態の型は domain の外で作れません。** 状態の型には、domain が外に出さない記号（unique symbol）の印を付けます。外からは型として参照できますが、値は遷移の関数を通してしか得られません（REQ-2sa6）。確かめるのは tsc です。
-- **遷移の関数は同期で純粋です。** `run` の型は `(状態, 入力) => 状態 | 拒否` で、Promise を返せません。domain での `async`、`Date.now`、`Math.random` は ESLint の既存の規則（no-restricted-syntax、no-restricted-globals）で落とします（REQ-3k90）。I/O の import は最初の段階の依存の規則がすでに止めています。
+- **遷移の関数は同期で純粋です。** `run` の型は `(状態, 入力) => 状態 | 拒否` で、Promise を返せません。domain での `async`、`Date.now`、`Math.random` は lint で落とします。グローバルの参照は Oxlint の no-restricted-globals と no-restricted-properties で、`async` は自作の規則で見つけます（REQ-3k90）。I/O の import は最初の段階の依存の規則がすでに止めています。
 - **ポートは load と save、それに名前付きの問い合わせだけです。** キットが `Repo<状態>` の型（load・save）と `defineQuery({ name, req, run })` を配ります。app が使えるポートの型をこの 2 つに限り、それ以外の形のポートは型エラーになります（REQ-3qw6）。
 
 ### 抽出
@@ -68,11 +68,11 @@ export const paymentMethod = defineExtensionPoint({
 | REQ | 何で確かめるか | 中身 |
 | --- | --- | --- |
 | REQ-3rch 到達可能性 | SPARQL の規則 1 本 | 初期状態から遷移を辿って届かない State、終了状態へ届かない State を返す。プロパティパスで 10 行ほど |
-| REQ-43k0 種類による分岐 | ESLint（no-restricted-syntax）の設定 | 抽出した拡張点の判別キーに対する `switch` と比較を、拡張点のディレクトリの外で禁止する。設定は npm パッケージ側で、抽出結果から組み立てる |
-| REQ-47v0 モジュールをまたぐ直書き | ESLint（no-restricted-syntax）の設定 | 抽出した状態名・種類名が、別のモジュールのソースで比較や `case` の値として現れたら違反。代入やログは対象にしない。設定は REQ-43k0 と同じく npm パッケージ側で、抽出結果から組み立てる。構文木で見るので、コメントや長い文字列の一部には当たらない |
+| REQ-43k0 種類による分岐 | Oxlint の自作の規則 | 抽出した拡張点の判別キーに対する `switch` と比較を、拡張点のディレクトリの外で禁止する。規則は npm パッケージ側に置き、渡す名前は抽出結果から組み立てる |
+| REQ-47v0 モジュールをまたぐ直書き | Oxlint の自作の規則 | 抽出した状態名・種類名が、別のモジュールのソースで比較や `case` の値として現れたら違反。代入やログは対象にしない。置き場所と名前の渡し方は REQ-43k0 と同じ。構文木で見るので、コメントや長い文字列の一部には当たらない |
 | REQ-4p1a 対象のモジュール | SPARQL の規則 1 本 | `src/<モジュール>` に domain がなく、そのモジュールを対象にした DEC もなければ違反。モジュールの一覧はディレクトリから抽出する |
 
-未検証：ESLint の設定を抽出結果から組み立てる所です。抽出が先、lint が後という順番を `mise run check` の中で固定します。短い名前（例 `open`）で REQ-47v0 が誤検知する可能性があり、4 文字未満の名前は対象外にする案です。試作では、比較と case に限るとサンプル 8 ファイルで誤検知が 0 件でした。対照例では、注文と無関係な比較が 1 件誤検知になりました（2026-12-06）。比較相手の型や判別キーでの絞り込みは GOAL-m483 で試します。
+未検証：Oxlint の自作の規則に、抽出した名前を渡す所です。Oxlint の標準には no-restricted-syntax がないので、規則は自分で書きます。抽出が先、lint が後という順番を `mise run check` の中で固定します。短い名前（例 `open`）で REQ-47v0 が誤検知する可能性があり、4 文字未満の名前は対象外にする案です。試作では、比較と case に限るとサンプル 8 ファイルで誤検知が 0 件でした。対照例では、注文と無関係な比較が 1 件誤検知になりました（2026-12-06）。比較相手の型や判別キーでの絞り込みは GOAL-m483 で試します。
 
 ### 例外
 
@@ -91,8 +91,8 @@ export const paymentMethod = defineExtensionPoint({
 
 - **照合は check の最後に 1 回です。** 違反の（rule, target）が例外と一致し、対象の今のハッシュも一致すれば、その違反の verdict を `excepted` にして表示だけします。終了コードには数えません（REQ-4tqd）。
 - **対象が変わると失効します。** ハッシュが違えば例外は効かず、違反は止まります。メッセージに「例外 DEC-xxxx は対象の変更で失効」と出します（REQ-5vp6）。
-- **lint と依存の違反も同じ形にそろえます。** ESLint と dependency-cruiser の JSON 出力を、最初の段階の違反 1 行の形（rule・verdict・id・message・fix）に変換する薄い変換を check に足します。rule は対応する REQ の ID です。
-- **弱める抜け道は 2 か所で塞ぎます。** ESLint は `noInlineConfig` と `reportUnusedDisableDirectives` を有効にし、無効化コメントを効かなくします。`whyline guard` は、実装のブランチでの lint・依存・tsconfig の設定の編集を拒否します（REQ-5vw6）。これらの設定は最初の段階ですでに「全部読む」の区分のパスです。
+- **lint と依存の違反も同じ形にそろえます。** Oxlint と dependency-cruiser の JSON 出力を、最初の段階の違反 1 行の形（rule・verdict・id・message・fix）に変換する薄い変換を check に足します。rule は対応する REQ の ID です。
+- **弱める抜け道は 2 か所で塞ぎます。** 検査を止めるコメントは、lint とは別の検査で探して違反にします。`whyline guard` は、実装のブランチでの lint・依存・tsconfig の設定の編集を拒否します（REQ-5vw6）。これらの設定は最初の段階ですでに「全部読む」の区分のパスです。
 
 ### 足すツールとスキル
 
@@ -111,7 +111,7 @@ export const paymentMethod = defineExtensionPoint({
 | 入力 | 取り方 | 使い道 |
 | --- | --- | --- |
 | 依存のグラフ | dependency-cruiser の JSON 出力 | 結合の強さ（内部型の参照 > 関数呼び出し > 型だけ）と距離（同じモジュール < 別のモジュール） |
-| 複雑さ | ESLint を計測用の設定（上限なし、数値を出す）で実行 | モジュールごとの合計と最大 |
+| 複雑さ | Oxlint を計測用の設定（上限なし、数値を出す）で実行 | モジュールごとの合計と最大 |
 | 例外の数 | グラフ（DEC の exceptions） | モジュールごとの件数 |
 | 変更回数 | `git log --first-parent review/last..HEAD --name-only` | 変わりやすさ |
 
@@ -165,12 +165,12 @@ Issue を開くのとタグを進めるのは外への作用なので、ツー�
 
 | REQ | 何で確かめるか | 中身 |
 | --- | --- | --- |
-| REQ-drdf 却下した名前 | prh（文書）と ESLint の id-denylist（識別子） | どちらの設定も、定義ファイルの書き出しから実行時に組み立てる。設定ファイルはリポジトリに置かない |
+| REQ-drdf 却下した名前 | prh（文書）と Oxlint の id-denylist（識別子） | どちらの設定も、定義ファイルの書き出しから実行時に組み立てる。設定ファイルはリポジトリに置かない |
 | REQ-dzt8 文書の中の ID とパス | check の中の正規表現 | Markdown から ID の書式に合う文字列と、バッククォートの中のパスを拾い、グラフとファイルの実在を確かめる |
 | REQ-ezm9 案内と検査の対 | SPARQL の規則 1 本 | `must: true` の Rule に、同じ REQ の ID を名前に持つ案内ファイル（`apm/instructions/rules/REQ-xxxx.md`）があること。逆も確かめる |
 | REQ-fad6 回す頻度 | check の `--stage` 引数 | 規則の `meta` の `stage`（diff・merge・periodic）で実行を絞る。モデルごとの上書きは `sensors.cue` に置き、「全部読む」の区分のパスにする |
 | REQ-gkbh 教訓の結び付き | 形の検査 | `enforced_by` が空なら cue vet が落とす。参照先の実在は「宙吊り参照」の規則 |
-| REQ-gvn8・gzfh 既知の失敗 | テスト用の関数と ESLint | キットの `knownFailure(issue, 期限, テスト)` で包む。期限を過ぎると、その関数が実行時に失敗する。素の skip と todo は ESLint で禁止する |
+| REQ-gvn8・gzfh 既知の失敗 | テスト用の関数と Oxlint | キットの `knownFailure(issue, 期限, テスト)` で包む。期限を過ぎると、その関数が実行時に失敗する。素の skip と todo は Oxlint の自作の規則で禁止する |
 | REQ-j8mc 崩れた前提 | SPARQL の規則 1 本 | status が refuted の Assumption に `assumes` で届く active の GOAL のうち、その前提を対象にした DEC がないものを返す |
 | REQ-jczd 漏れの閉じ方 | Actions のジョブ | inconsistency の Issue が閉じたとき、本文か最後のコメントに REQ・LSN・DEC のどれかの実在する ID がなければ開き直す |
 
