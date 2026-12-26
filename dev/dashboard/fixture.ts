@@ -73,6 +73,20 @@ export function fixture(prior = false) {
   return result;
 }
 
+// 管理者の番は判断 2 件とマージ 2 件。M2 は未完了と完了、M3 は完了のみ、M4 は Issue なし。
+export function mapFixture() {
+  const f = fixture();
+  f.evidence.get(101)!.node.statusCheckRollup.state = "SUCCESS";
+  f.issues.push(
+    issue(63, "状態の記録方法を決める", 2, "判断に必要な情報を残します。", ["kind:decision"]),
+    issue(64, "状態の名前をそろえる", 2, "", [], hour("12-01"), hour("12-15")),
+    issue(66, "見直しの間隔を決める", 3, "", [], hour("12-01"), hour("12-14")),
+    issue(67, "既存のコードを調べる", 5),
+    issue(68, "検査の追加を試す", 6),
+  );
+  return f;
+}
+
 // #204 の 12/26 17:35 JST。該当する Issue、PR と判定に使う応答の項目だけを再現する。
 export const december26 = Date.parse("2026-12-26T17:35:00+09:00");
 export function decemberFixture() {

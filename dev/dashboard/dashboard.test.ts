@@ -14,13 +14,23 @@ import { html } from "./html.ts";
 import { changes, previous, snapshot } from "./state.ts";
 import { weeks } from "./weeks.ts";
 import { generate } from "./dashboard.ts";
-import { now, earlier, fixture } from "./fixture.ts";
+import { now, earlier, fixture, mapFixture } from "./fixture.ts";
 
 const ids = (items: { number: number }[]) => items.map(i => i.number);
 const current = dashboard(fixture().api, now);
 const then = snapshot(dashboard(fixture(true).api, earlier));
 const page = html(current, then);
 const text = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+
+test("M1〜M6 の Issue が完了のみでも 0 件でも、管理者の判断・マージと別に集計する", () => {
+  const data = dashboard(mapFixture().api, now);
+  assert.deepEqual(data.board.stages.map(s => [s.number, s.total, s.closed]), [
+    [1, 27, 7], [2, 2, 1], [3, 1, 1], [4, 0, 0], [5, 1, 0], [6, 1, 0],
+  ]);
+  assert.deepEqual(ids(data.decisions), [60, 63]);
+  assert.deepEqual(ids(data.mergeable), [101, 102]);
+  assert.deepEqual(ids(data.drafts), [103]);
+});
 
 test("見出し、2 レーンとマイルストーンのない Issue を表示し、PR を Issue に数えない", () => {
   assert.match(text(page), /M1 の期日まであと 5 日 、 残り 7 スライスを終えるには 1 日 1.4 件/);
