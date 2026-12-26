@@ -2,13 +2,15 @@ package ledger
 
 import "strings"
 
-#ID:     =~"^(GOAL|SPEC|REQ|DEC|VIEW)-[0-9a-hjkmnp-tv-z]{4}$"
+#ID:     =~"^(GOAL|SPEC|REQ|DEC|VIEW|CHAR)-[0-9a-hjkmnp-tv-z]{4}$"
 #GoalID: #ID & =~"^GOAL-"
 #SpecID: #ID & =~"^SPEC-"
 #ReqID:  #ID & =~"^REQ-"
 #DecID:  #ID & =~"^DEC-"
+
 // 観点（レビューで何をどう見るかの文章）。定義ファイルには書かず、観点のファイル名から抽出する
 #ViewID: #ID & =~"^VIEW-"
+#CharID: #ID & =~"^CHAR-"
 
 #Goal: {
 	kind:         "Goal"
@@ -51,7 +53,22 @@ import "strings"
 	depends_on:    [...#ID] | *[]
 	supersedes:    [...#DecID] | *[]
 }
-#Node: #Goal | #Spec | #Req | #Decision
+
+// アーキテクチャ特性。top は作りで優先し、guarded は REQ と観点で守り、given_up は優先しない。
+// 特性どうしがぶつかったら、top の rank の小さい方を取る。順位はここにだけ書く。
+#Characteristic: {
+	kind:       "Characteristic"
+	id:         #CharID
+	name:       string
+	scenario:   string
+	importance: "high" | "medium" | "low"
+	difficulty: "high" | "medium" | "low"
+	status:     "top" | "guarded" | "given_up"
+	concerns:   [#GoalID, ...#GoalID]
+	checked_by: [...(#ReqID | #ViewID)] | *[]
+	if status == "top" {rank: 1 | 2 | 3, checked_by: [_, ...]}
+}
+#Node: #Goal | #Spec | #Req | #Decision | #Characteristic
 
 nodes: [string]~(ID,_): #Node & {id: ID}
 
@@ -85,6 +102,8 @@ jsonld: {
 		deferred_by: {"@type": "@vocab"}
 		done_when:   {"@type": "@vocab"}
 		confirmed:   {"@type": "@vocab"}
+		concerns:    {"@type": "@vocab"}
+		checked_by:  {"@type": "@vocab"}
 	}
 	"@graph": [
 		for k, n in nodes {{for f, v in n {(f): v}}, "@id": "urn:harness:\(k)"},
