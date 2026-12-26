@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { devNull, homedir } from "node:os";
@@ -48,6 +48,44 @@ function miseArgs(text: string, start: number, where: string) {
   return { args: args.map((arg) => arg.replace(/\0\d+/g, "")), end: i };
 }
 
+const miseOptions = {
+  timeout: 30_000,
+  env: {
+    ...process.env,
+    // "run --no-global" is picker-only and conflicts with a named task.
+    // Keep user and system tasks out of this process's configuration search.
+    MISE_CONFIG_DIR: devNull, MISE_GLOBAL_CONFIG_FILE: undefined,
+    MISE_SYSTEM_CONFIG_DIR: devNull, MISE_SYSTEM_CONFIG_FILE: undefined,
+    // An ancestor scan can also find ~/.config/mise/tasks as project files.
+    MISE_CEILING_PATHS: [process.env.MISE_CEILING_PATHS, homedir()].filter(Boolean).join(delimiter),
+    // Don't let --yes grant trust or make a task file executable.
+    MISE_COLOR: "0", MISE_NO_HOOKS: "1", __MISE_REQUIRE_EXPLICIT_TRUST: "1",
+  },
+};
+
+// A single listing can confirm plain tasks. Leave options, file permissions,
+// argument validation, dependencies and all unknown names to mise run.
+let plainTasks: Set<string> | undefined;
+function knownPlainTask(args: string[], where: string): boolean {
+  const [name] = args;
+  if (!name || name.startsWith("-") || name.includes(PLACEHOLDER) || args.includes(":::")) return false;
+  if (!plainTasks) {
+    try {
+      const list = execFileSync("mise", ["tasks", "ls", "--json", "--hidden", "--no-global"], {
+        ...miseOptions, encoding: "utf8",
+      });
+      type Task = { name: string; file: string | null; usage: string; depends: unknown[]; depends_post: unknown[] };
+      const tasks: Task[] = JSON.parse(list);
+      plainTasks = new Set(tasks
+        .filter((task) => !task.file && !task.usage && task.depends?.length === 0 && task.depends_post?.length === 0)
+        .map((task) => task.name));
+    } catch (error) {
+      throw new Error(`${where}: mise のタスク一覧を取得できません: ${error instanceof Error ? error.message : error}`);
+    }
+  }
+  return plainTasks.has(name);
+}
+
 async function missingTask(args: string[], where: string): Promise<string | undefined> {
   // Even a dry run can load another project's executable config. Check the
   // unquoted arguments before mise sees them, without trying to locate TASK.
@@ -60,22 +98,10 @@ async function missingTask(args: string[], where: string): Promise<string | unde
       throw new Error(`${where}: mise run の検査では ${arg} を使えません。`);
     }
   }
+  if (knownPlainTask(args, where)) return;
   const missing = await new Promise<string | undefined>((resolve, reject) => {
     // Dependency providers can evaluate skip_if even during a dry run.
-    execFile("mise", ["run", "--dry-run", "--no-deps", "--skip-tools", ...args], {
-      timeout: 30_000,
-      env: {
-        ...process.env,
-        // "run --no-global" is picker-only and conflicts with a named task.
-        // Keep user and system tasks out of this process's configuration search.
-        MISE_CONFIG_DIR: devNull, MISE_GLOBAL_CONFIG_FILE: undefined,
-        MISE_SYSTEM_CONFIG_DIR: devNull, MISE_SYSTEM_CONFIG_FILE: undefined,
-        // An ancestor scan can also find ~/.config/mise/tasks as project files.
-        MISE_CEILING_PATHS: [process.env.MISE_CEILING_PATHS, homedir()].filter(Boolean).join(delimiter),
-        // Don't let --yes grant trust or make a task file executable.
-        MISE_COLOR: "0", MISE_NO_HOOKS: "1", __MISE_REQUIRE_EXPLICIT_TRUST: "1",
-      },
-    }, (error, _, stderr) => {
+    execFile("mise", ["run", "--dry-run", "--no-deps", "--skip-tools", ...args], miseOptions, (error, _, stderr) => {
       if (!error) return resolve(undefined);
       // Missing dependencies also exit 1. Only accept mise's diagnostic for a named task.
       const name = /^(?:mise ERROR | +0: )no (?:global |non-global )?task (.+) found$/m.exec(stderr)?.[1];

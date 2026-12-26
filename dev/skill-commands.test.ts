@@ -116,7 +116,7 @@ for (const args of [
 test("a missing mise is a check failure", (t) => {
   const result = check(t, ["`mise run check`"], { PATH: "" });
   assert.equal(result.status, 2, result.stderr);
-  assert.match(result.stderr, /mise.*ENOENT/);
+  assert.match(result.stderr, /SKILL\.md:1: .*mise.*ENOENT/);
   assert.doesNotMatch(result.stderr, /は存在しません/);
 });
 
