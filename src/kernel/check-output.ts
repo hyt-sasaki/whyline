@@ -2,11 +2,16 @@ import type { Violation } from "./graph.ts";
 
 export type CheckEntry = Violation & { verdict: "pending" | "violation" };
 
+function ledgerItem(message: string): string {
+  const field = /^(?:nodes|pending)\.(?:"((?:[^"\\]|\\.)*)"|([^.:["\s]+))/.exec(message);
+  return field?.[1]?.replace(/\\(["\\])/g, "$1") ?? field?.[2] ?? "ledger";
+}
+
 export function ledgerViolations(diagnostic: string): CheckEntry[] {
   return diagnostic.split(/\n(?=\S)/).map((message) => ({
     rule: "REQ-gcs4",
     verdict: "violation",
-    id: /^(?:nodes|pending)\.("?)([A-Z]+-[0-9a-hjkmnp-tv-z]{4})\1(?=[.:\[]|$)/.exec(message)?.[2] ?? "ledger",
+    id: ledgerItem(message),
     message,
     fix: "定義ファイルをスキーマに合うように直してください。",
   }));
