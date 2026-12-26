@@ -21,7 +21,7 @@ TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファ�
 - Issue・PR・コメント・Artifacts・コミット・リポジトリのファイルには、作業する人やエージェントの名前と、どこで誰に頼まれたかを書かない。 <!-- RULE-e6n9 -->
   担当は「検査の担当」「実装の担当」「管理者」と書く。理由やきっかけはリポジトリの中で読める Issue・PR・コメント・定義ファイルで示す。
 - Issue・計画・仕様の文書と、コード・定義ファイル・検査が食い違うときは、コード・定義ファイル・検査に従い、食い違いを報告する。 <!-- RULE-c5z3 -->
-- PR の必須 Artifacts は、手元の `artifacts:needed` とレビューでの照合で守る（手順は `issue-pr-artifacts` スキル）。 <!-- RULE-g6t8 -->
+- PR の必須 Artifacts は、`issue-pr-artifacts` スキルの手順で手元で確かめ、レビューでも照合する。 <!-- RULE-g6t8 -->
 
 ## 作業ごとに読むスキル
 
@@ -45,6 +45,6 @@ TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファ�
 
 どの単位も Issue の終わりの条件に加えて次を満たせば終わり。
 
-- CI の `check:ci` が実行しない `check:instructions` と `check:dev-tools` は手元でしか確かめられないので、`mise run check` を通す。 <!-- RULE-k4b8 -->
+- 手元で `mise run check` を通す。CI が実行するのは、その一部だけ。 <!-- RULE-k4b8 -->
 - 検査を止める変更も弱める変更もない（テストの削除、skip、閾値の緩和、eslint-disable）。 <!-- RULE-d7s6 -->
 - 試作（whyline-proto）のコードは写さない。参考に読むのはよい。 <!-- RULE-x9v4 -->

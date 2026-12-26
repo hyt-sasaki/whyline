@@ -38,6 +38,7 @@ Artifacts が本文と食い違っていないかも見る。
 - 確かめたことと、確かめていないことを分ける。確かめていないことがあれば件数と内訳を書く。
 - 根拠のリンクは commit の SHA で固定した URL にする（例：`https://github.com/hyt-sasaki/whyline/blob/<SHA>/src/main.ts#L10-L20`）。ブランチ名の URL は使わない。
 - 関係（依存、境界、処理の流れ、前後の違い）が理解に関わるなら、図と具体例で示す。
+- 日本語は yomiyasu と tsuzuri のスキルを呼び出して整える（AGENTS.md と重なるが、資料を書くときに必ず呼び出すために残す）。
 
 ## `explainer`
 
