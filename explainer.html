@@ -97,19 +97,21 @@ details p,.after{font-size:.88rem;color:var(--muted)}
 <body>
 <main>
 <header>
-<nav><a href="https://github.com/hyt-sasaki/whyline/issues/168" >whyline　/　#168</a><span>開発者体験　·　<span class="mono">bd9064f</span></span></nav>
+<nav><a href="https://github.com/hyt-sasaki/whyline/issues/168" >whyline　/　#168</a><span>開発者体験　·　<span class="mono">d584d31</span></span></nav>
 <h1>検査で環境のプロキシを使う</h1>
-<p class="lead">プロキシが必要な環境でも、開発者が実行するのは <code>mise run check</code> だけです。Node がプロキシを使うことを確認しました。実装の担当の環境では、GitHub API への接続制限が残っています。</p>
+<p class="lead"><code>mise run check</code> だけで環境のプロキシを使えます。mise 2026.4.28 でも既存の <code>NODE_OPTIONS</code> が残るよう、変数展開を明示しました。<a href="https://github.com/hyt-sasaki/whyline/actions/runs/52025644064/job/160859871979" >修正後の CI</a> では、全体検査のうち CI が実行する項目が通りました。</p>
 <div class="summary">
 <section class="failure">
-<h2>通らなかった検査 2 件</h2>
+<h2>手元で通らなかった検査 2 件</h2>
 <ul><li><code>check:workflows</code> は接続制限で HTTP 403。</li><li><code>check:skills</code> は変更前から HTTP 403。原因は未確定です。</li></ul>
 </section>
 <section>
-<h2>未検証 3 件</h2>
-<ol><li>検査の担当のプロキシ環境での全体検査</li><li>プロキシのない CI での全体の結果</li><li>GitHub 側での認証の成否</li></ol>
+<h2>修正後の未検証 2 件</h2>
+<ol><li>検査の担当のプロキシ環境での全体検査</li><li>手元で必須チェックを取得する際の GitHub 側の認証の成否</li></ol>
 </section>
 </div>
+<p class="small" style="margin-top:12px"><strong>main</strong> <code>4341cb7</code> → <strong>レビュー前</strong> <code>bd9064f</code> → <strong>修正後</strong> <code>d584d31</code></p>
+<p class="small">レビュー前の <code>bd9064f</code> は、<a href="https://github.com/hyt-sasaki/whyline/pull/249#pullrequestreview-6517932875" >検査の担当の環境</a> で追加の環境変数なしの <code>mise run check</code> が終了コード 0 でした（mise 2026.12.12）。プロキシのない CI も通りました。</p>
 </header>
 <section class="section">
 <div class="eyebrow">PR「何が変わるか」</div>
@@ -120,36 +122,37 @@ details p,.after{font-size:.88rem;color:var(--muted)}
 <title id="routeTitle">Node の fetch が選ぶ接続先</title>
 <desc id="routeDesc">変更前は直接接続に失敗。変更後はプロキシへの CONNECT が成功し、その後に接続制限で 403。プロキシがなければ直接接続する。</desc>
 <defs><marker id="ahead" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path fill="#00685d" d="M0 0L8 4L0 8Z"/></marker></defs>
-<text class="lab" x="6" y="20">変更前　直接接続を試す</text>
+<text class="lab" x="6" y="20">main　直接接続を試す</text>
 <a href="https://github.com/hyt-sasaki/whyline/blob/4341cb7/.github/workflows/check-workflows.ts#L15-L24" ><rect class="box" x="5" y="34" width="69" height="36" rx="7"/><text x="39.5" y="57" text-anchor="middle">fetch</text></a>
 <path class="cut" d="M74 52H234"/>
 <path class="stop" d="M235 45l14 14m-14 0l14-14"/>
 <rect class="box" x="260" y="34" width="105" height="36" rx="7"/><text x="312.5" y="57" text-anchor="middle">GitHub API</text>
 <text class="no" x="154" y="91" text-anchor="middle">fetch failed</text>
 <path class="divider" d="M5 109H365"/>
-<text class="lab" x="6" y="135">変更後　プロキシを経由する</text>
-<a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/.github/workflows/check-workflows.ts#L15-L24" ><rect class="box" x="5" y="149" width="69" height="36" rx="7"/><text x="39.5" y="172" text-anchor="middle">fetch</text></a>
+<text class="lab" x="6" y="135">修正後　プロキシを経由する</text>
+<a href="https://github.com/hyt-sasaki/whyline/blob/d584d31/.github/workflows/check-workflows.ts#L15-L24" ><rect class="box" x="5" y="149" width="69" height="36" rx="7"/><text x="39.5" y="172" text-anchor="middle">fetch</text></a>
 <path class="route" marker-end="url(#ahead)" d="M74 167H115"/>
-<a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/mise.toml#L10-L13" ><rect class="okbox" x="118" y="149" width="98" height="36" rx="7"/><text class="yes" x="167" y="172" text-anchor="middle">プロキシ</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/d584d31/mise.toml#L11-L14" ><rect class="okbox" x="118" y="149" width="98" height="36" rx="7"/><text class="yes" x="167" y="172" text-anchor="middle">プロキシ</text></a>
 <path class="cut" d="M216 167H235"/>
 <path class="stop" d="M232 160l14 14m-14 0l14-14"/>
 <rect class="box" x="260" y="149" width="105" height="36" rx="7"/><text x="312.5" y="172" text-anchor="middle">GitHub API</text>
 <text class="yes" x="93" y="208" text-anchor="middle">CONNECT 200</text><text class="no" x="264" y="208" text-anchor="middle">HTTP 403</text>
 <path class="divider" d="M5 225H365"/>
 <text class="lab" x="6" y="250">プロキシなし　ローカルテスト</text>
+<path d="M8 258 H362 Q368 258 368 264 V331 Q368 339 361 339 H9 Q2 339 2 331 V265 Q2 258 8 258Z" fill="#f3f8f6" stroke="#8498a0" stroke-dasharray="4 3"/>
 <rect class="box" x="5" y="266" width="69" height="36" rx="7"/><text x="39.5" y="289" text-anchor="middle">fetch</text>
 <path class="route" marker-end="url(#ahead)" d="M74 284H232"/>
 <rect class="okbox" x="235" y="266" width="130" height="36" rx="7"/><text class="yes" x="300" y="289" text-anchor="middle">端末内の接続先</text>
 <text class="yes" x="155" y="326" text-anchor="middle">直接接続　GET</text>
 </svg>
-<figcaption>上の 2 段は実装の担当の環境での結果です。下段は同じ端末内でのテストです。下線から該当のコードを開けます。</figcaption>
+<figcaption>上の 2 段は実装の担当の環境での結果です。下段は点線で囲んだ 1 台の端末内のテストです。下線から該当のコードを開けます。</figcaption>
 </figure>
 <div class="notes">
 <h3>Node が決めるのは通信経路</h3>
-<p><a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/mise.toml#L10-L13" >mise.toml の [env]</a> で Node にプロキシの設定を読み込ませます。<code>NO_PROXY</code> に該当する接続先には直接つながります。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/d584d31/mise.toml#L11-L14" >mise.toml の [env]</a> で Node にプロキシの設定を読み込ませます。<code>NO_PROXY</code> に該当する接続先には直接つながります。</p>
 <h3>接続を許可するのは実行環境</h3>
-<p>CONNECT の 200 はプロキシが接続要求を受けたことを示します。続く <a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/.github/workflows/check-workflows.ts#L15-L24" >main の必須チェックを定めるルール（ruleset）を取得する処理</a> には 403 が返りました。</p>
-<p>この環境では GitHub への接続が選択済みリポジトリへの Git over HTTPS に限られています。<code>api.github.com</code> は許可対象外です。</p>
+<p>CONNECT の 200 はプロキシが接続要求を受けたことを示します。続く <a href="https://github.com/hyt-sasaki/whyline/blob/d584d31/.github/workflows/check-workflows.ts#L15-L24" >main の必須チェックを定めるルール（ruleset）を取得する処理</a> には 403 が返りました。</p>
+<p>実装の担当の環境では、接続の許可リストに <code>api.github.com</code> が含まれていません。この取得処理で GitHub 側の認証が成功するかは未確認です。</p>
 </div>
 </div>
 </section>
@@ -158,27 +161,70 @@ details p,.after{font-size:.88rem;color:var(--muted)}
 <h2>起動警告だけを抑え、未定義の ID の警告は残す</h2>
 <p><code>body:check</code> は、Issue や PR の本文に書かれた要件などの識別子（ID）がリポジトリで定義されているかを調べます。</p>
 <p>プロキシを有効にすると、Node の版によっては起動時に <code>UNDICI-EHPA</code> が出ます。<a href="https://github.com/hyt-sasaki/whyline/issues/168#issuecomment-7913309172" >指摘のあったテスト</a> は、未定義の ID を知らせる警告が 1 行だけ出ることを確かめています。起動警告とその案内が加わると 3 行になります。</p>
-<pre tabindex="0"><code>[env]
+<p><a href="https://github.com/hyt-sasaki/whyline/pull/249#discussion_r5063200068" >レビューで指摘された mise 2026.4.28</a> では、変数を展開する設定が既定で無効です。そのため、修正前は <code>${NODE_OPTIONS:-}</code> がそのまま Node に渡り、元の指定も警告を抑える指定も効きませんでした。</p>
+<pre tabindex="0"><code>[settings]
+env_shell_expand = true
+
+[env]
 NODE_USE_ENV_PROXY = "1"
 NODE_OPTIONS = "${NODE_OPTIONS:-} --disable-warning=UNDICI-EHPA"</code></pre>
-<p class="after">設定の 2 行を抜粋。<a href="https://mise.jdx.dev/environments/#shell-style-expansion" >mise の既定の展開方法</a> で既存値を残し、<a href="https://nodejs.org/api/cli.html#--disable-warningcode-or-type" >指定したコードの警告</a> だけを抑えます。テストの期待値は変えていません。</p>
+<p class="after"><a href="https://github.com/hyt-sasaki/whyline/blob/d584d31/mise.toml#L7-L14" >設定の抜粋</a> です。今回追加したのは <code>env_shell_expand = true</code> の 1 行です。<a href="https://mise.jdx.dev/environments/#shell-style-expansion" >変数の展開</a> で既存値を残し、<a href="https://nodejs.org/api/cli.html#--disable-warningcode-or-type" >指定したコードの警告</a> だけを抑えます。環境変数 <code>MISE_ENV_SHELL_EXPAND=false</code> を明示すると、プロジェクトの設定よりも優先され、展開が無効になります。</p>
 <div class="question">
-<h3>Issue の本文がバッククォートで囲んだ <code>&#96;REQ-0000&#96;</code> だけなら、<code>body:check</code> の標準エラーは何行になるでしょうか。</h3>
-<p>本文は正常に取得でき、ほかの警告は出ない場合です。</p>
-<details><summary>答えを確かめる</summary>
-<p><strong>0 行です。</strong> コードとして書いた ID は検査対象に入りません。<a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/dev/body-check.test.ts#L67-L76" >テストの 76 行目</a> は空の標準エラーを期待しています。72 行目の 1 行という条件は、未定義の ID を通常の文章に書いた場合です。</p></details>
+<h3>修正後に <code>NODE_OPTIONS=--trace-warnings</code> を渡すと、Node にはどの指定が届くでしょうか。</h3>
+<p>mise 2026.4.28 で、変数の展開を環境変数で上書きしていない場合です。</p>
+<details><summary>実際の値を確かめる</summary>
+<pre tabindex="0"><code>--trace-warnings --disable-warning=UNDICI-EHPA</code></pre>
+<p>元の指定に、起動警告だけを抑える指定が加わります。<a href="https://github.com/hyt-sasaki/whyline/blob/d584d31/dev/body-check.test.ts#L67-L76" >子プロセスのテスト</a> では、未定義の ID を通常の文章に書いたときは警告が 1 行、コードとして書いたときは 0 行という期待値を変えずに検査できます。</p></details>
 </div>
 </section>
 <section class="section">
 <div class="eyebrow">PR「判断してほしいこと」</div>
 <h2>確かめたこと</h2>
-<div class="meta"><span>確かめた head</span><a class="mono" href="https://github.com/hyt-sasaki/whyline/commit/bd9064f" >bd9064f341516b99cdd082571dc344eb9882b00d</a></div>
-<p class="small">基点は <a href="https://github.com/hyt-sasaki/whyline/commit/4341cb7" >main の 4341cb7</a>。mise 2026.12.4 と <a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/mise.lock" >mise.lock の Node 24.23.0</a> で確認しました。Node 22.21.1 は起動警告の再現に使った補助環境です。出力は必要な行だけを抜粋しています。</p>
+<div class="meta"><span>確かめた head</span><a class="mono" href="https://github.com/hyt-sasaki/whyline/commit/d584d31" >d584d319ef4d74d278fe787bf008304760ed4e66</a></div>
+<p class="small">基点は <a href="https://github.com/hyt-sasaki/whyline/commit/4341cb7" >main の 4341cb7</a>。mise 2026.12.4 と <a href="https://github.com/hyt-sasaki/whyline/blob/d584d31/mise.lock" >mise.lock の Node 24.23.0</a> で確認しました。Node 22.21.1 は起動警告の再現に使った補助環境です。出力は必要な行だけを抜粋しています。</p>
+<article>
+<div class="result"><h3>レビュー後の修正　古い mise での変数展開</h3><span class="badge">2 バージョンで通った</span></div>
+<dl>
+<dt>確かめたこと</dt><dd>mise 2026.4.28 でも、<code>NODE_OPTIONS</code> の既存値と警告を抑える指定が両方とも効くか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>CI は 2026.4.28 と 2026.12.4 を切り替えて変数の展開を比べていません。新しい mise だけでは古い既定値に起因する失敗を再現できません。</dd>
+<dt>確かめ方と結果</dt><dd><a href="https://github.com/hyt-sasaki/whyline/compare/bd9064f...d584d31" >修正前と修正後</a> の設定を両方の mise で読み込みました。Node 24.23.0 で 2 種類の警告を意図的に発生させました。レビュー前は 2026.4.28 でスタックトレースの上限が指定した 17 フレームにならず、10 のままで両方の警告が出ました。修正後は両バージョンで上限が 17 になり、<code>OTHER</code> だけが出ました。</dd>
+<dt>これで足りる理由</dt><dd>同じ Node 24.23.0 に展開結果を渡し、実際の上限と標準エラーを確認しました。一時的なユーザー設定で展開を無効にしたときも、修正後はプロジェクトの設定が優先されました。</dd>
+</dl>
+<details><summary>変数展開の比較と Node の実出力</summary>
+<p>手元のスクリプトで <code>mise env --json</code> から対象の 2 変数だけを取り出し、Node に渡しました。<code>old</code> は修正前の bd9064f、<code>new</code> は修正後の d584d31 です。<code>limit</code> は Node の上限値、<code>target</code> と <code>other</code> はそれぞれ <code>UNDICI-EHPA</code> と <code>OTHER</code> の警告が出たかを示します。<code>miseWarn</code> は mise 自身が展開方法の変更を予告したかを表します。</p>
+<pre tabindex="0"><code>$ python3 compare.py
+mise 2026.4.28
+old env_shell_expand unset
+  --stack-trace-limit=17 --trace-warnings =&gt; ${NODE_OPTIONS:-} --disable-warning=UNDICI-EHPA limit 10 proxy 1 target True other True miseWarn True
+new env_shell_expand true
+  --stack-trace-limit=17 --trace-warnings =&gt; --stack-trace-limit=17 --trace-warnings --disable-warning=UNDICI-EHPA limit 17 proxy 1 target False other True miseWarn False
+mise 2026.12.4
+old env_shell_expand true
+  --stack-trace-limit=17 --trace-warnings =&gt; --stack-trace-limit=17 --trace-warnings --disable-warning=UNDICI-EHPA limit 17 proxy 1 target False other True miseWarn False
+new env_shell_expand true
+  --stack-trace-limit=17 --trace-warnings =&gt; --stack-trace-limit=17 --trace-warnings --disable-warning=UNDICI-EHPA limit 17 proxy 1 target False other True miseWarn False</code></pre>
+<p>次に一時的なユーザー設定だけを <code>env_shell_expand = false</code> にしました。環境変数で明示的に上書きした場合は「05」に示します。</p>
+<pre tabindex="0"><code>$ python3 global-off.py
+mise 2026.4.28
+old env_shell_expand false
+  --stack-trace-limit=17 --trace-warnings =&gt; ${NODE_OPTIONS:-} --disable-warning=UNDICI-EHPA limit 10 proxy 1 target True other True miseWarn False
+new env_shell_expand true
+  --stack-trace-limit=17 --trace-warnings =&gt; --stack-trace-limit=17 --trace-warnings --disable-warning=UNDICI-EHPA limit 17 proxy 1 target False other True miseWarn False
+mise 2026.12.4
+old env_shell_expand false
+  --stack-trace-limit=17 --trace-warnings =&gt; ${NODE_OPTIONS:-} --disable-warning=UNDICI-EHPA limit 10 proxy 1 target True other True miseWarn False
+new env_shell_expand true
+  --stack-trace-limit=17 --trace-warnings =&gt; --stack-trace-limit=17 --trace-warnings --disable-warning=UNDICI-EHPA limit 17 proxy 1 target False other True miseWarn False</code></pre>
+<p>修正後に既存の指定を 1 つだけ渡した場合の出力です。</p>
+<pre tabindex="0"><code>$ NODE_OPTIONS='--trace-warnings' mise exec -- node -e 'console.log(process.env.NODE_OPTIONS)'
+--trace-warnings --disable-warning=UNDICI-EHPA</code></pre>
+</details>
+</article>
 <article>
 <div class="result"><h3>01　環境に応じた接続先</h3><span class="badge">12 条件で通った</span></div>
 <dl>
 <dt>確かめたこと</dt><dd>プロキシがあるときは経由し、設定がないときと <code>NO_PROXY</code> に該当するときは直接接続するか。</dd>
-<dt>自動の検査で足りない理由</dt><dd>既存のテストは <a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/.github/workflows/check-workflows.test.ts#L9-L26" >保存した ruleset を渡す</a>ため、どこに接続したかは分かりません。</dd>
+<dt>自動の検査で足りない理由</dt><dd>既存のテストは <a href="https://github.com/hyt-sasaki/whyline/blob/d584d31/.github/workflows/check-workflows.test.ts#L9-L26" >保存した ruleset を渡す</a>ため、どこに接続したかは分かりません。</dd>
 <dt>確かめ方と結果</dt><dd>同じ端末に接続先とプロキシを用意し、外部に転送せず、どちらが要求を受け取ったかを記録しました。Node 24 と 22 で各 6 条件が通りました。</dd>
 <dt>これで足りる理由</dt><dd>両方の受信記録を比べれば、最初の接続先が分かります。外部 API を利用できるかは次の検査で分けて確認しました。</dd>
 </dl>
@@ -197,7 +243,7 @@ v22.21.1 https hits [('proxy', 'CONNECT')] pass True
 v22.21.1 https-lowercase hits [('proxy', 'CONNECT')] pass True
 v22.21.1 no_proxy hits [('origin', 'GET')] pass True
 v22.21.1 no_proxy-lowercase hits [('origin', 'GET')] pass True</code></pre>
-<p>同じ HTTP の条件でも、変更前はテスト用プロキシに届きませんでした。</p>
+<p>同じ HTTP の条件でも、main ではテスト用プロキシに届きませんでした。</p>
 <pre tabindex="0"><code>$ python3 ../before-loopback.py
 v24.23.0 http hits [('origin', 'GET')] pass True</code></pre>
 </details>
@@ -258,15 +304,15 @@ except origin</code></pre>
 <dl>
 <dt>確かめたこと</dt><dd>追加の環境変数を付けずに <code>mise run check</code> が通るか。</dd>
 <dt>自動の検査で足りない理由</dt><dd>ローカルテストでは実行環境の接続許可や GitHub 側の認証の成否は確かめられません。</dd>
-<dt>確かめ方と結果</dt><dd>変更前の <code>fetch failed</code> が、変更後は HTTP 403 になりました。同じ取得先に対してプロキシが CONNECT に 200 を返したあと、接続制限で止まりました。</dd>
-<dt>これで足りる理由</dt><dd>適用中の接続設定で <code>api.github.com</code> が許可対象外だと確認しました。応答には GitHub のリクエスト ID も残り回数もなく、認証の成否は判断できません。全体検査の通過は検査の担当の環境で確認します。</dd>
+<dt>確かめ方と結果</dt><dd>main の <code>fetch failed</code> が、修正後は HTTP 403 になりました。同じ取得先に対してプロキシが CONNECT に 200 を返したあと、接続制限で止まりました。</dd>
+<dt>これで足りる理由</dt><dd>適用中の許可リストに <code>api.github.com</code> はありません。応答には GitHub のリクエスト ID も残り回数もなく、認証の成否は判断できません。検査の担当の環境での成功は修正前のもので、今回の修正後の再確認は残っています。</dd>
 </dl>
 <details><summary>変更前後の実際の出力と応答ヘッダーの確認結果</summary>
-<pre tabindex="0"><code># 変更前 4341cb7
+<pre tabindex="0"><code># main 4341cb7
 $ mise run check
 [check:workflows] workflow を照合できません: fetch failed
 
-# 変更後 bd9064f
+# 修正後 d584d31
 $ mise run check
 [check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
 mise run check exit 2</code></pre>
@@ -279,9 +325,9 @@ mise run check exit 2</code></pre>
 <article>
 <div class="result"><h3>03　スキルの再取得に使うツール APM</h3><span class="badge bad">通らなかった · 終了 1</span></div>
 <dl>
-<dt>確かめたこと</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/mise.toml#L33-L35" >check:skills</a> が失敗するのは今回の変更後だけか。</dd>
+<dt>確かめたこと</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/d584d31/mise.toml#L34-L36" >check:skills</a> が失敗するのは今回の変更後だけか。</dd>
 <dt>自動の検査で足りない理由</dt><dd><code>check:workflows</code> が先に失敗すると、同時に実行中の検査が中断されます。</dd>
-<dt>確かめ方と結果</dt><dd>基点と変更後で単独実行しました。どちらも <code>DietrichGebert/ponytail</code> の再取得で HTTP 403 が返りました。</dd>
+<dt>確かめ方と結果</dt><dd>基点の <code>4341cb7</code>、修正前の <code>bd9064f</code>、修正後の <code>d584d31</code> で単独実行しました。いずれも <code>DietrichGebert/ponytail</code> の再取得で HTTP 403 が返りました。</dd>
 <dt>これで足りる理由</dt><dd>変更前から起きる別の失敗だと分かります。APM の表示にレート制限への言及はありますが、応答を裏付ける情報が足りず、原因は未確定です。</dd>
 </dl>
 <details><summary>単独実行と診断から抜き出した語</summary>
@@ -293,7 +339,7 @@ failed drift
 drift drift replay failed
 github.com github.com DietrichGebert/ponytail HTTP 403 rate limit
 check:skills ERROR failed
-mise run check:skills exit 1</code></pre>
+check:skills exit 1</code></pre>
 </details>
 </article>
 <article>
@@ -301,21 +347,21 @@ mise run check:skills exit 1</code></pre>
 <dl>
 <dt>確かめたこと</dt><dd>子プロセスの標準エラーに <code>UNDICI-EHPA</code> が混ざらず、ほかの警告は残るか。</dd>
 <dt>自動の検査で足りない理由</dt><dd>固定版の Node 24.23.0 では、プロキシを有効にするだけでは起動警告が出ませんでした。</dd>
-<dt>確かめ方と結果</dt><dd>Node 24 で 2 種類の警告を発生させると、別のコードの警告だけが表示されました。Node 22.21.1 では変更前に 3 行になる失敗を再現し、変更後は <code>body-check</code> の 4 件が通りました。</dd>
-<dt>これで足りる理由</dt><dd>固定版でコードによる選別を確認し、実際に起動警告が出る版でも、<a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/dev/body-check.test.ts#L56-L76" >子プロセスの行数検査</a> を変更せずに通せました。</dd>
+<dt>確かめ方と結果</dt><dd>Node 24 で 2 種類の警告を発生させると、別のコードの警告だけが表示されました。Node 22.21.1 では main で 3 行になる失敗を再現し、修正後は <code>body-check</code> の 4 件が通りました。</dd>
+<dt>これで足りる理由</dt><dd>固定版でコードによる選別を確認し、実際に起動警告が出る版でも、<a href="https://github.com/hyt-sasaki/whyline/blob/d584d31/dev/body-check.test.ts#L56-L76" >子プロセスの行数検査</a> を変更せずに通せました。</dd>
 </dl>
 <details><summary>Node 24 の選別と Node 22 での再現</summary>
 <pre tabindex="0"><code>$ mise exec -- node --version
 v24.23.0
 $ mise exec -- node -e 'process.emitWarning("target", {code:"UNDICI-EHPA"}); process.emitWarning("keep", {code:"OTHER"})'
-(node:77228) [OTHER] Warning: keep
+(node:103856) [OTHER] Warning: keep
 
 $ mise exec -- node --test dev/body-check.test.ts
 ℹ tests 4
 ℹ pass 4
 ℹ fail 0</code></pre>
-<p>変更前だけ、再現のためプロキシの利用を手動で有効にしました。同じ Node 22.21.1 の実行ファイルを使っています。</p>
-<pre tabindex="0"><code># 変更前 4341cb7
+<p>main だけ、再現のためプロキシの利用を手動で有効にしました。同じ Node 22.21.1 の実行ファイルを使っています。</p>
+<pre tabindex="0"><code># main 4341cb7
 $ NODE_USE_ENV_PROXY=1 mise exec -- ../node-test/v22.21.1/node-v22.21.1-linux-x64/bin/node --test dev/body-check.test.ts
 (node:77408) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
     3 !== 1
@@ -323,7 +369,7 @@ $ NODE_USE_ENV_PROXY=1 mise exec -- ../node-test/v22.21.1/node-v22.21.1-linux-x6
 # pass 3
 # fail 1
 
-# 変更後 bd9064f
+# 修正後 d584d31
 $ mise exec -- ../node-test/v22.21.1/node-v22.21.1-linux-x64/bin/node --test dev/body-check.test.ts
 # tests 4
 # pass 4
@@ -331,15 +377,15 @@ $ mise exec -- ../node-test/v22.21.1/node-v22.21.1-linux-x64/bin/node --test dev
 </details>
 </article>
 <article>
-<div class="result"><h3>05　既存の Node 設定と週次の計測</h3><span class="badge">mise の既定設定で通った</span></div>
+<div class="result"><h3>05　既存の Node 設定と週次の計測</h3><span class="badge">14 条件で通った</span></div>
 <dl>
-<dt>確かめたこと</dt><dd>既存の <code>NODE_OPTIONS</code> と、<a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/dev/weekly-reporter.ts#L14-L19" >週次の計測用オプション</a> が残るか。</dd>
+<dt>確かめたこと</dt><dd>既存の <code>NODE_OPTIONS</code> と、<a href="https://github.com/hyt-sasaki/whyline/blob/d584d31/dev/weekly-reporter.ts#L14-L19" >週次の計測用オプション</a> が残るか。</dd>
 <dt>自動の検査で足りない理由</dt><dd>既存の週次テストだけでは、mise を重ねて呼んだときにオプションがどう展開されるか分かりません。</dd>
 <dt>確かめ方と結果</dt><dd>未設定・空文字・引用符を含む値など 7 条件で、mise を 1 回と 2 回呼ぶ計 14 通りを確認しました。既存の設定が残り、子プロセスのテスト 4 件の所要時間も記録できました。</dd>
-<dt>これで足りる理由</dt><dd>文字列に加えてオプションの実際の効果も確認しました。<strong>mise の既定値 <code>env_shell_expand = true</code> が前提です。</strong> 無効にすると既存のオプションと警告の指定がどちらも反映されません。</dd>
+<dt>これで足りる理由</dt><dd>オプションの文字列に加え、Node が実際に使う上限と計測結果を確認しました。環境変数で <code>MISE_ENV_SHELL_EXPAND=false</code> を明示した場合は、プロジェクトの設定より優先され、展開されません。</dd>
 </dl>
 <details><summary>既存の上限値、週次の計測結果、変数展開を無効にした例</summary>
-<p>このテストに限り、既存の設定を再現するために上限を 17 に指定しました。表示は順に実際の上限、プロキシ利用の値、警告を抑える指定の有無です。</p>
+<p>このテストに限り、スタックトレースの上限を 17 フレームに指定しました。表示は順に実際の上限、プロキシ利用の値、警告を抑える指定の有無です。</p>
 <pre tabindex="0"><code>$ mise --version
 2026.12.4 linux-x64 (2026-12-06)
 $ mise settings get env_shell_expand
@@ -353,23 +399,25 @@ quoted 2 preserved True proxy True trace 10 added 1 targetVisible False otherVis
 
 $ mise exec -- node ../weekly-test.mjs
 {"status":0,"timings":4,"durationOK":true,"pass":true,"warning":false,"unknownOption":false}</code></pre>
-<p>計測テストは <code>weeklyEnv</code> を使い、その中から mise 経由で <code>body-check</code> のテストを動かしました。<a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/dev/audit-weekly.ts#L159-L163" >週次点検の全体</a> は <code>origin/main</code> で動くため、この変更の確認には使っていません。</p>
-<pre tabindex="0"><code># 展開を無効にした場合
+<p>計測テストは <code>weeklyEnv</code> を使い、その中から mise 経由で <code>body-check</code> のテストを動かしました。<a href="https://github.com/hyt-sasaki/whyline/blob/d584d31/dev/audit-weekly.ts#L159-L163" >週次点検の全体</a> は <code>origin/main</code> で動くため、この変更の確認には使っていません。</p>
+<pre tabindex="0"><code># 環境変数で明示的に無効にした場合（d584d31）
 $ MISE_ENV_SHELL_EXPAND=false NODE_OPTIONS='--stack-trace-limit=17' mise exec -- node -e 'console.log(Error.stackTraceLimit); process.emitWarning("target",{code:"UNDICI-EHPA"})'
 10
-(node:77726) [UNDICI-EHPA] Warning: target</code></pre>
+(node:104462) [UNDICI-EHPA] Warning: target</code></pre>
 </details>
 </article>
 <article>
-<div class="result"><h3>06　プロキシのない環境</h3><span class="badge">手元のテストは通った</span></div>
+<div class="result"><h3>06　プロキシのない環境</h3><span class="badge">手元と CI で通った</span></div>
 <dl>
 <dt>確かめたこと</dt><dd>プロキシ変数がないときも、workflow の照合と子プロセスのテストが通るか。</dd>
 <dt>自動の検査で足りない理由</dt><dd>実装の担当の環境にはプロキシが設定されています。通常の実行だけではプロキシのない条件を確認できません。</dd>
 <dt>確かめ方と結果</dt><dd>外部通信を止めたテスト用プロセスで、保存した入力を使って workflow 4 件を照合し、違反は 0 件でした。関連テストも 16 件通りました。</dd>
-<dt>これで足りる理由</dt><dd>プロキシ変数なしで実行できる範囲を確認しました。実際の CI で GitHub API と通信した結果は未検証です。</dd>
+<dt>これで足りる理由</dt><dd>プロキシ変数なしで実行できる範囲を確認しました。<a href="https://github.com/hyt-sasaki/whyline/actions/runs/52025644064/job/160859871979" >修正後の CI</a> でも <code>mise run check:ci</code> が通りました。CI で実行する検査は <code>mise run check</code> の一部です。</dd>
 </dl>
-<details><summary>外部通信を止めた検査の入力と出力</summary>
-<p>ローカル入力は <a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/.github/workflows/check-workflows.test.ts#L15-L19" >テストと同じ必須チェック 2 件</a> です。実環境へ直接接続するテストはしていません。</p>
+<details><summary>修正後の CI の結果と、外部通信を止めた手元の検査の出力</summary>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/d584d31/.github/workflows/check.yml#L20-L25" >CI で実行したコマンド</a> と対象のコミットをジョブの記録で確認しました。</p>
+<pre tabindex="0"><code>{"conclusion":"success","head_sha":"d584d319ef4d74d278fe787bf008304760ed4e66","name":"check","steps":[["Run mise run setup","success"],["Run mise run check:ci","success"]]}</code></pre>
+<p>ローカル入力は <a href="https://github.com/hyt-sasaki/whyline/blob/d584d31/.github/workflows/check-workflows.test.ts#L15-L19" >テストと同じ必須チェック 2 件</a> です。実環境へ直接接続するテストはしていません。</p>
 <pre tabindex="0"><code>$ cat ../local-input.json
 [{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"check"},{"context":"cross-review"}]}}]
 
@@ -394,7 +442,7 @@ $ mise exec --deny-net -- node --test dev/body-check.test.ts .github/workflows/c
 supplement exit 0</code></pre>
 </details>
 </section>
-<footer class="foot"><span>変更は <a href="https://github.com/hyt-sasaki/whyline/blob/bd9064f/mise.toml#L10-L13" >mise.toml の [env]</a> だけです。<code>src</code> の import の増減は 0 件です。</span><a href="https://github.com/hyt-sasaki/whyline/compare/4341cb7...bd9064f" >差分を開く</a></footer>
+<footer class="foot"><span>変更は <a href="https://github.com/hyt-sasaki/whyline/blob/d584d31/mise.toml#L7-L14" >mise.toml の [settings] と [env]</a> だけです。<code>src</code> の import の増減は 0 件です。</span><a href="https://github.com/hyt-sasaki/whyline/compare/4341cb7...d584d31" >差分を開く</a></footer>
 </main>
 </body>
 </html>
