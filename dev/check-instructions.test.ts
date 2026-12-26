@@ -11,14 +11,14 @@ const config = "config/instruction-rules.cue";
 const schema = readFileSync(join(import.meta.dirname, "..", config), "utf8").split(/\nrules:\s*"/, 1)[0];
 const instruction = "- 変更の理由を説明する。";
 const id = "RULE-a7k2";
-const proseRow = { id: "RULE-c627", category: "書き方", why_prose: "機械では決められない", broken: [] };
+const proseRow = { id: "RULE-c627", category: "書き方", assumes: "project", why_prose: "機械では決められない", broken: [] };
 const rootRow = { ...proseRow, id, category: "安全" };
 const ledgerRow = { ...proseRow, id: "RULE-b318", category: "進め方" };
 const todoRow = { ...proseRow, why_prose: "検査をまだ書いていない", next: "手作業の一部を検査へ移す。" };
 const defaultRules = [rootRow, ledgerRow, proseRow];
 const mark = (line: string, rule = id) => line + " <!-- " + rule + " -->";
-const rootGuide = (rule: string) => [
-  "# Guide", "", "## 必ず守ること", "", rule, "", "## 進め方", "",
+const rootGuide = (rule: string, guidance = "") => [
+  "# Guide", "", "## 必ず守ること", "", rule, "", "## 進め方", guidance,
   "どの単位も Issue の終わりの条件に加えて次を満たせば終わり。", "",
   "- 手作業を確かめる。 <!-- RULE-c627 -->", "",
   "## 別の節", "", "- まだ対象外の箇条。",
@@ -34,6 +34,8 @@ type Fixture = {
   jsonBase?: boolean;
   workflowGuide?: string;
   artifacts?: string;
+  skill?: string;
+  guidance?: string;
 };
 
 function fixture(opts: Fixture = {}) {
@@ -44,8 +46,13 @@ function fixture(opts: Fixture = {}) {
   try {
     for (const folder of ["dev", "ledger", "config", ".github/workflows"]) mkdirSync(join(root, folder), { recursive: true });
     copyFileSync(tester, join(root, "dev/check-instructions.ts"));
-    write("AGENTS.md", rootGuide(opts.rule ?? mark(instruction)) +
+    write("AGENTS.md", rootGuide(opts.rule ?? mark(instruction), opts.guidance) +
       (opts.artifacts ? "\n\n## Issue と PR の Artifacts\n\n" + opts.artifacts : ""));
+    if (opts.skill !== undefined) {
+      const folder = ".apm/skills/issue-pr-artifacts";
+      mkdirSync(join(root, folder), { recursive: true });
+      write(folder + "/SKILL.md", opts.skill);
+    }
     if (opts.workflowGuide !== undefined) write(".github/workflows/AGENTS.md", opts.workflowGuide);
     write("ledger/AGENTS.md", opts.ledger ?? "# REQ\n\n- 変更を確認する。 <!-- RULE-b318 -->\n");
     write("package.json", '{"type":"module"}');
@@ -109,7 +116,14 @@ test("理由ごとの項目と、実際の不備への参照を受け入れる",
 
 const whyProseDiagnostic = /why_prose.*機械では決められない・検査をまだ書いていない・リポジトリの外で守っている.*いずれか.*「リポジトリの外で守っている」.*GitHub の ruleset.*リポジトリの外で違反を実際に止める仕組みがある規則だけ/;
 const nextDiagnostic = /next.*空欄でない1行/;
+const assumesDiagnostic = /assumes.*project.*model.*してください/;
+const testedOnDiagnostic = /model.*tested_on.*モデル名.*リスト.*\[\]/;
 const metadataFailures = [
+  { name: "assumes なし", row: { ...proseRow, assumes: undefined }, diagnostic: assumesDiagnostic },
+  { name: "未知の assumes", row: { ...proseRow, assumes: "other" }, diagnostic: assumesDiagnostic },
+  { name: "model で tested_on なし", row: { ...proseRow, assumes: "model" }, diagnostic: testedOnDiagnostic },
+  { name: "project に tested_on", row: { ...proseRow, tested_on: [] }, diagnostic: /project.*tested_on.*削除/ },
+  { name: "tested_on に数値", row: { ...proseRow, assumes: "model", tested_on: [42] }, diagnostic: testedOnDiagnostic },
   { name: "分類なし", row: { ...proseRow, category: undefined }, diagnostic: /category.*安全・正本・道具・進め方・書き方/ },
   { name: "未知の分類", row: { ...proseRow, category: "品質" }, diagnostic: /category.*いずれか/ },
   { name: "理由なし", row: { ...proseRow, why_prose: undefined }, diagnostic: whyProseDiagnostic },
@@ -194,6 +208,26 @@ const artifactsRule = { ...rootRow, id: "RULE-g6t8" };
 const workflowRule = { ...proseRow, id: "RULE-z9j4" };
 const workflowTable = (row: string) => "| 決まり | 理由 | 守らせる所 |\n| --- | --- | --- |\n" + row;
 const workflowRow = "| " + mark("資料は手元で確かめる。", workflowRule.id) + " | CI を増やさない | 人のレビュー |";
+
+test("進め方の本文とスキルの番号付きの行は印があるものだけ照合する", () => {
+  const guidance = mark("管理者に聞く。", "RULE-t3r8");
+  const skill = "1. 図を確認する。\n" + mark("2. 別の読み手に渡す。", "RULE-n6d2") + "\n- 詳しい手順。";
+  const rows = [
+    ...defaultRules,
+    { ...proseRow, id: "RULE-t3r8", assumes: "model", tested_on: [] },
+    { ...proseRow, id: "RULE-n6d2", assumes: "model", tested_on: ["previous"] },
+  ];
+  const matching = fixture({ rows, guidance, skill });
+  assert.equal(matching.status, 0, matching.stderr);
+  assert.match(matching.stdout, /5 件、違反 0 件/);
+  const unlisted = fixture({ guidance, skill });
+  assert.equal(unlisted.status, 1);
+  assert.match(unlisted.stderr, /AGENTS\.md:\d+: RULE-t3r8:.*登録/);
+  assert.match(unlisted.stderr, /\.apm\/skills\/issue-pr-artifacts\/SKILL\.md:2: RULE-n6d2:.*登録/);
+  const missing = fixture({ rows, guidance, skill: "2. 別の読み手に渡す。" });
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /RULE-n6d2: 指示ファイルに ID の付いた行を/);
+});
 
 test("workflow の表は印と一覧を照合し、片方だけの場合を拒む", () => {
   const unlisted = fixture({ workflowGuide: workflowTable(workflowRow) });

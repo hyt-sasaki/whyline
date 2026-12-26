@@ -1,16 +1,39 @@
-#IDPattern: "^RULE-[a-z0-9]{4}$"
-#Unwritten: "検査をまだ書いていない"
+import "list"
+
+#IDPattern:    "^RULE-[a-z0-9]{4}$"
+#Unwritten:    "検査をまだ書いていない"
+#NonBlankLine: !~"[\r\n\u2028\u2029]" & =~"[^\\s\\p{Z}\u000b\ufeff]"
+
+models!: [...#NonBlankLine]
 
 // JSON を JavaScript で読み取るときに番号が丸まらないよう、移行前の Number.isSafeInteger と同じ上限を使う。
 #MaxSafeInteger: 9_007_199_254_740_991
 
 #Rules: {
+	if models == _|_ {
+		error("models に現在使っているモデル名を文字列のリストで書いてください。")
+	}
+
 	[!~#IDPattern]: error("ID は RULE- の後に英小文字・数字を合わせて4文字書いてください。")
 	[=~#IDPattern]: {
 		// 必須の欄が抜けたときも、値が型に合わないときも、同じ直し方を示す。
 		category!: {"安全" | "正本" | "道具" | "進め方" | "書き方" | error("「\(self)」は選べません。")}
 		if category == _|_ {
 			error("category を 安全・正本・道具・進め方・書き方 のいずれかにしてください。")
+		}
+
+		assumes!: {"project" | "model" | error("「\(self)」は選べません。")}
+		if assumes == _|_ {
+			error("assumes はリポジトリの決まりなら project、モデルの弱さを補う規則なら model にしてください。")
+		}
+		if assumes == "model" {
+			tested_on!: [...#NonBlankLine]
+			if tested_on == _|_ {
+				error("assumes が model の規則は tested_on に確かめたモデル名をリストで書いてください。未検証なら [] にしてください。")
+			}
+		}
+		if assumes == "project" {
+			tested_on?: error("assumes が project の規則から tested_on を削除してください。")
 		}
 
 		why_prose!: {"機械では決められない" | #Unwritten | "リポジトリの外で守っている" | error("「\(self)」は選べません。")}
@@ -20,7 +43,7 @@
 		}
 
 		if why_prose == #Unwritten {
-			next!: !~"[\r\n\u2028\u2029]" & =~"[^\\s\\p{Z}\u000b\ufeff]"
+			next!: #NonBlankLine
 			if next == _|_ {
 				error("「\(#Unwritten)」の規則は next に検査へ移す道筋を空欄でない1行で書いてください。")
 			}
@@ -38,20 +61,36 @@
 
 rules: #Rules
 
+// 週次の点検で、規則ごとにまだ確かめていないモデルだけを示す。
+_untested: {
+	for id, rule in rules if rule.assumes == "model" {
+		let missing = [for name in models if !list.Contains(rule.tested_on, name) {name}]
+		if len(missing) > 0 {
+			(id): missing
+		}
+	}
+}
+
+// 使うモデルを替えるときは、この一覧だけを更新する。
+models: ["gpt-6.3-astra", "Opus", "Sonnet"]
+
 rules: "RULE-r9c4": {
 	category:  "正本"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-q2j8": {
 	category:  "正本"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-w3f6": {
 	category:  "安全"
+	assumes:   "project"
 	why_prose: "検査をまだ書いていない"
 	next:      "check:workflows が守る部分と、レビューでしか確かめられない部分に分ける。"
 	broken:    []
@@ -59,6 +98,7 @@ rules: "RULE-w3f6": {
 
 rules: "RULE-u6v3": {
 	category:  "道具"
+	assumes:   "project"
 	why_prose: "検査をまだ書いていない"
 	next:      "スキルの配置先に追加されたファイルを落とす検査を書く。"
 	broken:    []
@@ -66,6 +106,8 @@ rules: "RULE-u6v3": {
 
 rules: "RULE-h3s5": {
 	category:  "書き方"
+	assumes:   "model"
+	tested_on: []
 	why_prose: "検査をまだ書いていない"
 	next:      "変更された .md に yomiyasu の lint を CI でかける。"
 	broken:    []
@@ -73,18 +115,22 @@ rules: "RULE-h3s5": {
 
 rules: "RULE-f4m7": {
 	category:  "進め方"
+	assumes:   "model"
+	tested_on: []
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-p8w2": {
 	category:  "安全"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-e6n9": {
 	category:  "書き方"
+	assumes:   "project"
 	why_prose: "検査をまだ書いていない"
 	next:      "公開する文面の固定の禁止表記だけ、差分やPR本文の検査にできるか試す。"
 	broken:    []
@@ -92,18 +138,21 @@ rules: "RULE-e6n9": {
 
 rules: "RULE-c5z3": {
 	category:  "正本"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-k4b8": {
 	category:  "進め方"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-d7s6": {
 	category:  "安全"
+	assumes:   "project"
 	why_prose: "検査をまだ書いていない"
 	next:      "追加した skip や eslint-disable など、機械で見える検査停止を先に検出する。"
 	broken:    []
@@ -111,24 +160,28 @@ rules: "RULE-d7s6": {
 
 rules: "RULE-x9v4": {
 	category:  "正本"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-b3m6": {
 	category:  "書き方"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-g8q2": {
 	category:  "正本"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-j5n7": {
 	category:  "正本"
+	assumes:   "project"
 	why_prose: "検査をまだ書いていない"
 	next:      "受け入れテストの置き場を、ファイル名の REQ ID と照合できるか試す。"
 	broken:    []
@@ -136,12 +189,14 @@ rules: "RULE-j5n7": {
 
 rules: "RULE-m2p9": {
 	category:  "進め方"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-s6y3": {
 	category:  "正本"
+	assumes:   "project"
 	why_prose: "検査をまだ書いていない"
 	next:      "置き換え関係の両端の状態と、置き換え先に depends_on がないことを検査する。"
 	broken:    [89]
@@ -149,12 +204,14 @@ rules: "RULE-s6y3": {
 
 rules: "RULE-v4c8": {
 	category:  "正本"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-z7h5": {
 	category:  "書き方"
+	assumes:   "project"
 	why_prose: "検査をまだ書いていない"
 	next:      "REQ の category の有無と、設計行列の行が function / interface だけかを別々に確かめる。"
 	broken:    []
@@ -162,18 +219,37 @@ rules: "RULE-z7h5": {
 
 rules: "RULE-g6t8": {
 	category:  "進め方"
+	assumes:   "project"
 	why_prose: "リポジトリの外で守っている"
 	broken:    [104]
 }
 
 rules: "RULE-q7n2": {
 	category:  "安全"
+	assumes:   "project"
 	why_prose: "機械では決められない"
 	broken:    []
 }
 
 rules: "RULE-z9j4": {
 	category:  "進め方"
+	assumes:   "project"
+	why_prose: "機械では決められない"
+	broken:    []
+}
+
+rules: "RULE-t3r8": {
+	category:  "進め方"
+	assumes:   "model"
+	tested_on: []
+	why_prose: "機械では決められない"
+	broken:    []
+}
+
+rules: "RULE-n6d2": {
+	category:  "進め方"
+	assumes:   "model"
+	tested_on: []
 	why_prose: "機械では決められない"
 	broken:    []
 }
