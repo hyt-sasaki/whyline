@@ -7,6 +7,11 @@ cue = "0.18"
 [settings]
 lockfile = true
 
+[env]
+NODE_USE_ENV_PROXY = "1"
+# Keep the proxy agent's startup warning out of stderr checked by child process tests.
+NODE_OPTIONS = "${NODE_OPTIONS:-} --disable-warning=UNDICI-EHPA"
+
 [tasks."check:instructions"]
 description = "Check rule markers and how instruction files are enforced"
 run = "node dev/check-instructions.ts"
