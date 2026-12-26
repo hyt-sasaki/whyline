@@ -9,7 +9,8 @@ const workflowGuide = ".github/workflows/AGENTS.md";
 const bullet = /^[-*+]\s+/;
 const categories = ["安全", "正本", "道具", "進め方", "書き方"];
 const unwritten = "検査をまだ書いていない";
-const whyProseValues = ["機械では決められない", unwritten, "リポジトリの外で守っている"];
+const external = "リポジトリの外で守っている";
+const whyProseValues = ["機械では決められない", unwritten, external];
 type Enforcer = { kind: "check"; name: string } | { kind: "viewpoint"; path: string } | { kind: "prose" };
 type Rule = { id: string; enforcer: Enforcer; line: number; unwritten: boolean };
 type Location = { file: string; line: number };
@@ -39,7 +40,8 @@ function verifyMetadata(value: Record<string, unknown>, enforcer: Enforcer, id: 
   }
   if (enforcer.kind === "prose") {
     if (typeof reason !== "string" || !whyProseValues.includes(reason)) {
-      failAt(id, where, `why_prose を ${whyProseValues.join("・")} のいずれかにしてください。`);
+      failAt(id, where, `why_prose を ${whyProseValues.join("・")} のいずれかにしてください。` +
+        `「${external}」は GitHub の ruleset など、リポジトリの外で違反を実際に止める仕組みがある規則だけに使ってください。`);
     }
   } else if (Object.hasOwn(value, "why_prose")) {
     failAt(id, where, "why_prose は prose の規則だけに残してください。");
