@@ -41,6 +41,10 @@ for (const [command, missing] of [
   ["mise run -qy untouched", "untouched"],
   ["mise run -v -j2 'no such task'", "no such task"],
   ['mise run check:ci ::: "nope"', "nope"],
+  ["mise run missing -- <PR 本文のファイル>", "missing"],
+  ["mise run --jobs 4 missing <番号>", "missing"],
+  ['mise run -q check ::: "nope" -- <base> <head>', "nope"],
+  ["mise run <タスク> ::: missing", "missing"],
 ]) {
   test(`report the task name in ${command}`, (t) => {
     const result = check(t, [
@@ -61,8 +65,10 @@ test("let mise resolve options, quoted names, aliases and multiple tasks without
     '`mise run --jobs="4" ch"ec"k`',
     "`mise run -osummary check>shell-ran`",
     "`mise run check -- --cd somewhere`",
+    "`mise run <タスク>`",
     "`mise run --jobs 4 <タスク>`",
-    "`mise run missing -- <PR 本文のファイル>`",
+    '`mise run -q "check:<種類>"`',
+    "`mise run check -- <PR 本文のファイル>`",
   ]);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stderr, "");
@@ -83,20 +89,27 @@ test("keep quoted separators literal and check each command without starting a s
   ].join("\n"));
 });
 
-for (const args of ["--jobs four check", "broken", "--unknown check", '"unclosed']) {
+for (const args of [
+  "--jobs four check", "broken", "--unknown check", '"unclosed',
+  "broken -- <file>", "--jobs four <タスク>", "--jobs <数> check",
+]) {
   test(`do not report a missing task for ${args}`, (t) => {
     const result = check(t, [`\`mise run ${args}\``]);
     assert.equal(result.status, 2, result.stderr);
     assert.match(result.stderr, /SKILL\.md:1:/);
-    assert.doesNotMatch(result.stderr, /は存在しません/);
+    assert.doesNotMatch(result.stderr, /は存在しません|__whyline_/);
   });
 }
 
-for (const args of ['"--dry-run=false"', "--at-setup 'touch shell-ran'", '--c"d"=nested', "-q'Cnested'"]) {
+for (const args of [
+  '"--dry-run=false"', "--at-setup 'touch shell-ran'", '--c"d"=nested', "-q'Cnested'",
+  "<タスク> -- ::: --cd=<場所>",
+]) {
   test(`reject unsafe mise arguments after splitting ${args}`, (t) => {
     const result = check(t, [`\`mise run ${args} check\``]);
     assert.equal(result.status, 2, result.stderr);
     assert.match(result.stderr, /SKILL\.md:1: .*使えません/);
+    assert.doesNotMatch(result.stderr, /__whyline_/);
   });
 }
 

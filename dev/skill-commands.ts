@@ -1,8 +1,13 @@
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { devNull, homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { marked } from "marked";
+
+// Let mise decide whether a placeholder is part of a task name or just an
+// argument. A fresh token cannot be mistaken for literal text in the skill.
+const PLACEHOLDER = `__whyline_${randomUUID()}__`;
 
 // Split one command into literal arguments. Never expand variables, substitutions or globs.
 function miseArgs(text: string, start: number, where: string) {
@@ -14,7 +19,11 @@ function miseArgs(text: string, start: number, where: string) {
     const c = text[i];
     if (c === "<") {
       const placeholder = /^<[^<>\n]+>/.exec(text.slice(i));
-      if (placeholder) return { args: [], end: i + placeholder[0].length };
+      if (placeholder) {
+        word = (word ?? "") + PLACEHOLDER;
+        i += placeholder[0].length - 1;
+        continue;
+      }
     }
     if (!quote && (/[;&|<>\n]/.test(c) || (c === "#" && word === undefined))) break;
     if (c === "\\" && quote !== "'" && text[i + 1] === "\n") {
@@ -39,7 +48,7 @@ function miseArgs(text: string, start: number, where: string) {
   return { args: args.map((arg) => arg.replace(/\0\d+/g, "")), end: i };
 }
 
-function missingTask(args: string[], where: string): Promise<string | undefined> {
+async function missingTask(args: string[], where: string): Promise<string | undefined> {
   // Even a dry run can load another project's executable config. Check the
   // unquoted arguments before mise sees them, without trying to locate TASK.
   for (const arg of args) {
@@ -51,7 +60,7 @@ function missingTask(args: string[], where: string): Promise<string | undefined>
       throw new Error(`${where}: mise run の検査では ${arg} を使えません。`);
     }
   }
-  return new Promise((resolve, reject) => {
+  const missing = await new Promise<string | undefined>((resolve, reject) => {
     // Dependency providers can evaluate skip_if even during a dry run.
     execFile("mise", ["run", "--dry-run", "--no-deps", "--skip-tools", ...args], {
       timeout: 30_000,
@@ -74,6 +83,10 @@ function missingTask(args: string[], where: string): Promise<string | undefined>
       reject(new Error(`${where}: mise run を検査できません: ${stderr.trim() || error.message}`));
     }).stdin?.end();
   });
+  if (!missing?.includes(PLACEHOLDER)) return missing;
+  // mise stops at the first missing task. Still check any following tasks.
+  const next = args.indexOf(":::", args.indexOf(missing) + 1);
+  return next < 0 ? undefined : missingTask(args.slice(next + 1), where);
 }
 
 async function checkFile(file: string, usage: Promise<Set<string>>): Promise<void> {
@@ -128,6 +141,7 @@ try {
   }
   if (!(await usage).size) throw new Error("whyline の使い方から動詞を取得できません。");
 } catch (error) {
-  console.error(error instanceof Error ? error.message : String(error));
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(message.replaceAll(PLACEHOLDER, "<…>"));
   process.exitCode = 2;
 }
