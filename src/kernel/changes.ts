@@ -50,9 +50,33 @@ function taskPaths(mise: string, manifest: string): string[] {
   });
 }
 
-function trackedFiles(ref: string): Set<string> {
-  return new Set(nulList(git("ls-tree", "-rz", "--format=%(objectmode) %(path)", ref, "--"))
-    .filter((entry) => entry.startsWith("100644 ") || entry.startsWith("100755 ")).map((entry) => entry.slice(7)));
+export function trackedFiles(ref: string) {
+  const regular = new Set<string>();
+  const paths: string[] = [];
+  // Custom %(path) can quote non-ASCII names even with -z. The default format preserves them.
+  for (const entry of nulList(git("ls-tree", "-rz", ref, "--"))) {
+    const path = entry.slice(entry.indexOf("\t") + 1);
+    // Match a symlink's name, but never scan it as a regular file.
+    if (entry.startsWith("100644 ") || entry.startsWith("100755 ")) regular.add(path);
+    else if (!entry.startsWith("120000 ")) continue;
+    paths.push(path);
+  }
+  return { regular, paths };
+}
+
+function matchesPrefix(path: string, prefix: string): boolean {
+  return prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix;
+}
+
+export function unmatchedPrefixes(files: string[], head: string[]): string[] {
+  const [paths, kinds] = JSON.parse(execFileSync("cue", ["export", ...files, "-e", "[paths, kinds]", "--out", "json"], {
+    encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+  })) as Record<string, string>[];
+  const matches = (prefix: string) => head.some((path) => matchesPrefix(path, prefix));
+  return Object.keys({ ...paths, ...kinds }).filter((prefix) => {
+    const slash = prefix.indexOf("/");
+    return slash !== -1 && !matches(prefix) && matches(prefix.slice(0, slash + 1));
+  });
 }
 
 function checkDependencies(ref: string, files: Set<string>, eitherRef: Set<string>): Set<string> {
@@ -97,7 +121,7 @@ function isPendingMarker(ref: string, path: string): boolean {
   return JSON.stringify(JSON.parse(result.stdout)) === JSON.stringify({ pending: { [req]: true } });
 }
 
-export function changedDefinition(files: string[], base: string): string {
+export function changedDefinition(files: string[], base: string, after = trackedFiles("HEAD").regular): string {
   const fork = git("merge-base", base, "HEAD").trim();
   const diff = nulList(git("diff", "--name-status", "--no-renames", "-z", fork, "HEAD", "--"));
   // REQ-8nye permits implementation to remove a pending marker, but not add or edit it.
@@ -107,8 +131,7 @@ export function changedDefinition(files: string[], base: string): string {
   const prefixes = Object.entries(JSON.parse(execFileSync("cue", ["export", ...files, "-e", "paths", "--out", "json"], {
     encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
   })) as Record<string, PathClass>).sort(([a], [b]) => b.length - a.length);
-  const before = trackedFiles(fork);
-  const after = trackedFiles("HEAD");
+  const before = trackedFiles(fork).regular;
   const eitherRef = new Set([...before, ...after]);
   const check = new Set([...checkDependencies(fork, before, eitherRef), ...checkDependencies("HEAD", after, eitherRef)]);
   const changed: [string, Side][] = [];
@@ -117,7 +140,7 @@ export function changedDefinition(files: string[], base: string): string {
       changed.push([path, "check"]);
       continue;
     }
-    const match = prefixes.find(([prefix]) => prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix)?.[1];
+    const match = prefixes.find(([prefix]) => matchesPrefix(path, prefix))?.[1];
     if (match && match !== "free") changed.push([path, match === "impl" ? "impl" : "check"]);
   }
   return changed.length ? `package ledger\nchanged: ${JSON.stringify(Object.fromEntries(changed))}\n` : "";

@@ -10,3 +10,10 @@ paths: {
 	"mise.toml":     "hard"     // Settings that control the check
 	"package.json":  "hard"
 }
+
+// Paths matching neither product nor spec are development changes.
+kinds: {
+	"ledger/":    "spec"
+	"docs/spec/": "spec"
+	"src/":       "product"
+}
