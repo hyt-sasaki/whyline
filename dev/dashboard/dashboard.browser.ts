@@ -79,6 +79,12 @@ await withCheckPage(async page => {
   const f = mapFixture();
   generate(map, f.api, now, state, f.project);
   const htmlMap = readFileSync(join(map, "index.html"), "utf8");
+  const unavailable = join(map, "unavailable");
+  generate(unavailable, (method, path, input) => {
+    if (path.includes("/check-runs?")) throw new Error("検査結果を取得できません");
+    return f.api(method, path, input);
+  }, now, state, f.project);
+  const withoutCheck = readFileSync(join(unavailable, "index.html"), "utf8");
   for (const width of [390, 1100, 360]) {
     await page.setViewportSize({ width, height: 844 });
     const backgrounds = new Set<string>();
@@ -129,6 +135,17 @@ await withCheckPage(async page => {
         "文字 5 段階　Tab・Enter・Space とフォーカス保持を確認");
     }
     assert.equal(backgrounds.size, 2, "明暗を切り替えても背景が変わりません");
+    const counts = page.locator(".rm-req");
+    const fractions = await counts.allInnerTexts();
+    const guide = await page.locator(".guide").innerText();
+    assert.match(await page.locator(".top-strip").innerText(), /main check 成功/);
+    await page.setContent(withoutCheck);
+    assert.match(await page.locator(".top-strip").innerText(), /main check 取得不可/);
+    assert.deepEqual(await counts.allInnerTexts(), fractions);
+    const unconfirmed = await page.locator(".guide").innerText();
+    assert.equal(unconfirmed, guide.replace("確かめ済みの要件（REQ）", "テストか規則がある要件（REQ、合否は未確認）"));
+    await measure();
+    console.log(`${width}px　main check 成功 → 取得不可　6 行の分数は同じ（M1 は ${fractions[0]}）　${unconfirmed}`);
   }
   console.log(`確認用ページと画面の保存先 ${dir}`);
 }).catch(error => {
