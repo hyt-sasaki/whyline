@@ -8,7 +8,7 @@ import { ledgerViolations, reportChecks, type CheckEntry } from "../kernel/check
 import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX } from "../kernel/evaluability.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 
-export const meta = { name: "test", category: "test" } as const satisfies ToolMeta;
+export const meta = { name: "test", category: "glue" } as const satisfies ToolMeta;
 type Outcome = { name: string; result: "pass" | "fail" | "error" | "skip" | "todo"; detail?: string };
 
 // As a Node test reporter, keep test output separate from whyline's JSON lines.

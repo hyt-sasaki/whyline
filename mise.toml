@@ -29,6 +29,10 @@ run = "node node_modules/typescript/bin/tsc -p ."
 description = "Skills in .claude/ and .agents/ match apm.lock.yaml (network)"
 run = "apm audit --ci"
 
+[tasks."check:skill-commands"]
+description = "Check whyline verbs and mise tasks in the repository's skills"
+run = "node dev/skill-commands.ts .apm/skills"
+
 [tasks."check:dev-tools"]
 description = "Run tests for development tools"
 run = "node --test 'dev/**/*.test.ts' '.github/workflows/*.test.ts'"
@@ -39,7 +43,7 @@ depends = ["check:ledger", "check:types", "scenarios", "check:skills", "check:wo
 
 [tasks.check]
 description = "All checks; must pass before pushing"
-depends = ["check:ci", "check:instructions", "check:dev-tools"]
+depends = ["check:ci", "check:instructions", "check:dev-tools", "check:skill-commands"]
 
 [tasks."audit:weekly"]
 description = "Run all local checks on the last fetched origin/main in a temporary worktree"

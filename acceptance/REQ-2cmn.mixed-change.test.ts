@@ -1,7 +1,8 @@
 // REQ-2cmn: one diff (from the base to HEAD) that touches both a check-side path and an
 // implementation-side path is a violation. The check side is check, hard and contract in
 // ledger/paths.cue, plus files called from mise tasks or package.json scripts and files that
-// acceptance tests import or read. When several prefixes match, the longest one wins.
+// acceptance tests import or read. A file classified as impl stays on the implementation side even
+// when a task or a test uses it. When several prefixes match, the longest one wins.
 // Files called from hook settings are REQ-2vgv.
 // One test on purpose: while REQ-2cmn is pending, every pending test must fail, and the
 // "no violation" cases alone already pass today.
@@ -23,15 +24,17 @@ const BASE = {
   "ledger/ledger.cue": ledger(GOAL, REQ, SPEC),
   "ledger/paths.cue": PATHS,
   "mise.toml": `[tasks.lint]\nrun = "node tools/lint.ts"\n`,
-  "package.json": `{"type":"module","scripts":{"fmt":"node scripts/fmt.ts"}}\n`,
+  "package.json": `{"type":"module","scripts":{"fmt":"node scripts/fmt.ts","start":"node src/start.ts"}}\n`,
   "acceptance/REQ-0001.flow.test.ts":
-    `import { readFileSync } from "node:fs";\nimport { helper } from "../support/helper.ts";\nhelper();\nreadFileSync("data/expected.json", "utf8");\n`,
+    `import { readFileSync } from "node:fs";\nimport { helper } from "../support/helper.ts";\nimport { used } from "../src/used.ts";\nhelper(used);\nreadFileSync("data/expected.json", "utf8");\n`,
   "data/expected.json": "{}\n",
   "support/helper.ts": "export function helper() {}\n",
   "tools/lint.ts": "\n",
   "scripts/fmt.ts": "\n",
   "rules/x.rq": "\n",
   "src/a.ts": "\n",
+  "src/start.ts": "\n",
+  "src/used.ts": "export const used = 1;\n",
   "src/contract/api.ts": "\n",
   "docs/note.md": "\n",
 };
@@ -65,6 +68,11 @@ test("a diff that touches both the check side and the implementation side is a v
     assert.equal(hits.length, 1, `${checkSide}: ${run.lines.join("\n")}`);
     assert.ok(hits[0].message.includes(checkSide) && hits[0].message.includes("src/a.ts"), hits[0].message);
   }
+
+  // Implementation files that a test imports or a script runs still count as implementation, on either side of the mix.
+  assertClean(changed(["src/used.ts", "src/start.ts", "src/a.ts"]), "implementation files only");
+  assert.equal(mixed(changed(["rules/x.rq", "src/used.ts"])).length, 1);
+  assert.equal(mixed(changed(["rules/x.rq", "src/start.ts"])).length, 1);
 
   // One side only, or free and unclassified paths next to one side, passes the check (exit 0).
   for (const paths of [["src/a.ts"], ["rules/x.rq", "acceptance/REQ-0001.flow.test.ts"], ["src/a.ts", "docs/note.md"], ["rules/x.rq", "README.md"]]) {
