@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { withCheckPage } from "../check-browser.ts";
 import { generate } from "./dashboard.ts";
-import { earlier, fixture, now } from "./fixture.ts";
+import { december26, decemberFixture, earlier, fixture, now } from "./fixture.ts";
 import { previous } from "./state.ts";
 
 await withCheckPage(async page => {
@@ -44,6 +44,27 @@ await withCheckPage(async page => {
     await page.evaluate(() => { for (const el of document.querySelectorAll("details")) el.open = true; });
     const expanded = await measure();
     console.log(`${width}px　初期 ${initial}px　全行展開 ${expanded}px　絞り込み ${Object.keys(counts).length} 種で横はみ出しなし`);
+  }
+  const example = join(dir, "december26");
+  generate(example, decemberFixture().api, december26, null);
+  for (const width of [390, 1100]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.setContent(readFileSync(join(example, "index.html"), "utf8"));
+    await page.evaluate(() => document.fonts.ready);
+    await measure();
+    assert.deepEqual(await page.locator("#requests li a").evaluateAll(links => links.map(a => a.getAttribute("href")!.split("/").at(-1))), ["194", "189"]);
+    for (const lane of await page.locator(".lane").all()) await lane.locator("summary").first().click();
+    assert.equal(await page.locator('.lane a[href$="/pull/195"]:visible').count(), 1);
+    assert.equal(await page.locator('.lane a[href$="/issues/40"], .lane a[href$="/pull/103"]').count(), 0);
+    await page.locator("summary").filter({ hasText: "止まっている下書き" }).click();
+    assert.ok(await page.locator('a[href$="/pull/103"]').isVisible());
+    assert.match(await page.locator('main > details.note[open]').innerText(), /最終更新日 2026-12-20 JST/);
+    await page.locator('[data-slice="S6"] summary').click();
+    assert.match(await page.locator('[data-slice="S6"] li').innerText(), /作業中.*#40[^]*PR #195[^]*不足/);
+    assert.match(await page.locator('#tree [data-issue="40"]').innerText(), /作業中/);
+    await measure();
+    await page.screenshot({ path: join(example, `dashboard-${width}.png`), fullPage: true });
+    console.log(`${width}px　12/26 の管理者の番 #194・#189、作業中 #40、止まっている下書き #103 を確認`);
   }
   console.log(`確認用ページと画面の保存先 ${dir}`);
 }).catch(error => {
