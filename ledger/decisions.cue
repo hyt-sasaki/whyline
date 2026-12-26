@@ -236,6 +236,15 @@ nodes: "DEC-r4w8": {
 	depends_on:    ["REQ-7hcx", "REQ-gw3j"]
 }
 
+nodes: "DEC-4bm2": {
+	kind:          "Decision"
+	title:         "paths.cue の先頭は、最初のフォルダーがあるのに何にも当たらないときだけ違反にする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "src/kernal/ のような書き間違いは、短い src/ に当たって軽い分類になり、誰も気づけない。当たらない先頭をすべて違反にすると、まだ src/ のない init 直後のリポジトリが落ちる。最初のフォルダーごと違う先頭（rulse/）は残る見逃しで、レビューの区分は「全部読む」に倒れるが、検査側に数えられないので REQ-2cmn は違反を出さない。これは分類のないファイルの側から見つけるほうがよいので、別に決める"
+	depends_on:    ["REQ-8x8h", "REQ-pjre", "REQ-mvyg"]
+}
+
 nodes: "DEC-qyj1": {
 	kind:          "Decision"
 	title:         "変更の種類（製品・仕様・開発）を paths.cue の欄から決め、whyline route が返す"

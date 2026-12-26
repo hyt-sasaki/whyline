@@ -129,7 +129,7 @@ nodes: "REQ-w6k2": {
 nodes: "SPEC-qv2f": {
 	kind:  "Spec"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-x7kd", "REQ-3aqd"]
+	reqs:  ["REQ-pjre", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h"]
 }
 
 nodes: "REQ-pjre": {
@@ -146,6 +146,14 @@ nodes: "REQ-3aqd": {
 	statement: "whyline route は、レビューの区分とともに変更の種類を返す。種類は「製品」「仕様」「開発」の 3 つで、差分のパスが paths.cue の product に当たれば製品、spec に当たれば仕様、どちらにも当たらなければ開発とする。2 種類以上に当たれば、当たった種類をすべて返す"
 	verify:    "test"
 	category:  "interface"
+}
+
+nodes: "REQ-8x8h": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "paths.cue の paths か kinds に書いた先頭のうち、最初のフォルダーは HEAD にあるのに HEAD のどのファイルにも当たらないものは、先頭ごとに違反になる。最初のフォルダーがまだない先頭と、ルートのファイルを指す先頭は、当たらなくても違反にしない"
+	verify:    "test"
+	category:  "function"
 }
 
 nodes: "REQ-2cmn": {
