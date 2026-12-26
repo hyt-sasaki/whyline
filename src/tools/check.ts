@@ -17,7 +17,7 @@ async function check(args: string[]): Promise<number> {
   const { addVerificationEdges, ledgerFiles, loadGraph, pendingRules, runRule } = await import("../kernel/graph.ts");
   const files = ledgerFiles(dir, join(kit, "ledger", "schema.cue"));
   const head = trackedFiles("HEAD");
-  const graph = loadGraph(files, () => changedDefinition(files, base, head.regular));
+  const graph = loadGraph(files, () => changedDefinition(files, base, head));
   let violations: Violation[];
   let rules = 0;
   let pending = new Set<string>();

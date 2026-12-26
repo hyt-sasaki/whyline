@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { basename, extname, join, posix } from "node:path";
+import { ledgerFiles } from "./ledger-files.ts";
 import { nodePermissions } from "./permissions.ts";
 
 type Side = "check" | "impl";
@@ -53,6 +54,7 @@ function taskPaths(mise: string, manifest: string): string[] {
 
 export function trackedFiles(ref: string) {
   const regular = new Set<string>();
+  const gitlinks = new Set<string>();
   const paths: string[] = [];
   // Custom %(path) can quote non-ASCII names even with -z. The default format preserves them.
   for (const entry of nulList(git("ls-tree", "-rz", ref, "--"))) {
@@ -60,8 +62,9 @@ export function trackedFiles(ref: string) {
     // Match every name in the tree, but read only regular files.
     paths.push(path);
     if (entry.startsWith("100644 ") || entry.startsWith("100755 ")) regular.add(path);
+    if (entry.startsWith("160000 ")) gitlinks.add(path);
   }
-  return { regular, paths };
+  return { regular, paths, gitlinks };
 }
 
 function matchesPrefix(path: string, prefix: string): boolean {
@@ -79,17 +82,22 @@ export function unmatchedPrefixes(files: string[], head: string[]): string[] {
   });
 }
 
-function checkDependencies(ref: string, files: Set<string>, eitherRef: Set<string>): Set<string> {
+function inspectSnapshot(ref: string, files: Set<string>, eitherRef: Set<string>, review: boolean) {
   const read = (path: string) => files.has(path) ? git("show", `${ref}:${path}`) : "";
-  const result = new Set(taskPaths(read("mise.toml"), read("package.json")).filter((path) => files.has(path)));
+  const check = new Set(taskPaths(read("mise.toml"), read("package.json")).filter((path) => files.has(path)));
   const tests = [...files].filter((path) => path.startsWith("acceptance/") && path.endsWith(".test.ts"))
     .map((path) => [path, read(path)]);
-  if (!tests.length) return result;
+  if (!tests.length && !review) return { check, prefixes: [] };
 
   // Even an ignored file can shadow the committed target of an extensionless require.
   const dir = join(tmpdir(), `whyline-resolve-${randomUUID()}`);
   git("-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", "--", dir, ref);
   try {
+    // Read multi-file CUE as a package in the same isolated snapshot used for module resolution.
+    const schema = join(import.meta.dirname, "../../ledger/schema.cue");
+    const prefixes = review ? readPrefixes(ledgerFiles("ledger", schema, files), dir) : [];
+    if (!tests.length) return { check, prefixes };
+
     // Only this kit-owned process loads the native parser and resolver, never project code.
     const worker = join(import.meta.dirname, "source-paths" + extname(import.meta.filename));
     const kit = join(import.meta.dirname, "../..");
@@ -103,8 +111,8 @@ function checkDependencies(ref: string, files: Set<string>, eitherRef: Set<strin
     });
     if (scanned.error) throw scanned.error;
     if (scanned.status !== 0) throw new Error(scanned.stderr.trim() || "受け入れテストの参照を調べられません");
-    for (const path of JSON.parse(scanned.stdout) as string[]) if (eitherRef.has(path)) result.add(path);
-    return result;
+    for (const path of JSON.parse(scanned.stdout) as string[]) if (eitherRef.has(path)) check.add(path);
+    return { check, prefixes };
   } finally {
     git("worktree", "remove", "--force", "--", dir);
   }
@@ -121,33 +129,39 @@ function isPendingMarker(ref: string, path: string): boolean {
   return JSON.stringify(JSON.parse(result.stdout)) === JSON.stringify({ pending: { [req]: true } });
 }
 
-function changes(base: string, after: Set<string>) {
+function changes(base: string, after: ReturnType<typeof trackedFiles>, review = false) {
   const fork = git("merge-base", base, "HEAD").trim();
-  const diff = nulList(git("diff", "--name-status", "--no-renames", "-z", fork, "HEAD", "--"));
+  const diff = nulList(git("diff", "--name-status", "--no-renames", "--ignore-submodules=none", "-z", fork, "HEAD", "--"));
   // REQ-8nye permits implementation to remove a pending marker, but not add or edit it.
   const paths = diff.filter((path, i) =>
     i % 2 === 1 && !(diff[i - 1] === "D" && isPendingMarker(fork, path)));
   if (!paths.length) return;
-  const before = trackedFiles(fork).regular;
-  const eitherRef = new Set([...before, ...after]);
-  const check = new Set([...checkDependencies(fork, before, eitherRef), ...checkDependencies("HEAD", after, eitherRef)]);
-  return { fork, paths, before, check };
+  const before = trackedFiles(fork);
+  const eitherRef = new Set([...before.regular, ...after.regular]);
+  const from = inspectSnapshot(fork, before.regular, eitherRef, review);
+  const to = inspectSnapshot("HEAD", after.regular, eitherRef, review);
+  const check = new Set([...from.check, ...to.check]);
+  const gitlinks = new Set([...before.gitlinks, ...after.gitlinks]);
+  return { fork, paths, check, gitlinks, before: from.prefixes, after: to.prefixes };
 }
 
-function classifier(check: Set<string>, files: string[], input?: string) {
-  const prefixes = Object.entries(JSON.parse(execFileSync("cue", ["export", ...files, "-e", "paths", "--out", "json"], {
-    input, encoding: "utf8", stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+function readPrefixes(files: string[], cwd?: string) {
+  return Object.entries(JSON.parse(execFileSync("cue", ["export", ...files, "-e", "paths", "--out", "json"], {
+    cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
   })) as Record<string, PathClass>).sort(([a], [b]) => b.length - a.length);
+}
+
+function classifier(check: Set<string>, prefixes: ReturnType<typeof readPrefixes>) {
   return (path: string) => {
     const match = prefixes.find(([prefix]) => matchesPrefix(path, prefix))?.[1];
     return match !== "impl" && check.has(path) ? "check" : match;
   };
 }
 
-export function changedDefinition(files: string[], base: string, after = trackedFiles("HEAD").regular): string {
+export function changedDefinition(files: string[], base: string, after = trackedFiles("HEAD")): string {
   const diff = changes(base, after);
   if (!diff) return "";
-  const classify = classifier(diff.check, files);
+  const classify = classifier(diff.check, readPrefixes(files));
   const changed: [string, Side][] = [];
   for (const path of diff.paths) {
     const match = classify(path);
@@ -157,22 +171,17 @@ export function changedDefinition(files: string[], base: string, after = tracked
 }
 
 export function reviewChanges(base: string) {
-  const after = trackedFiles("HEAD").regular;
-  const diff = changes(base, after);
+  const diff = changes(base, trackedFiles("HEAD"), true);
   if (!diff) return;
-  const { fork, paths, before, check } = diff;
-  const schema = join(import.meta.dirname, "../../ledger/schema.cue");
-  const at = (ref: string, files: Set<string>) => files.has("ledger/paths.cue")
-    ? classifier(check, [schema, "cue:", "-"], git("show", ref + ":ledger/paths.cue"))
-    : () => undefined;
-  const from = at(fork, before);
-  const to = at("HEAD", after);
-  return { fork, paths: paths.map((path) => ({ path, classes: [from(path), to(path)] })) };
+  const { fork, paths, check, gitlinks } = diff;
+  const from = classifier(check, diff.before);
+  const to = classifier(check, diff.after);
+  return { fork, gitlinks, paths: paths.map((path) => ({ path, classes: [from(path), to(path)] })) };
 }
 
-export async function implementationSize(fork: string, impl: Set<string>) {
+export async function implementationSize(fork: string, impl: Set<string>, gitlinks: Set<string>) {
   // Both names were classified, but an exact move (even of a binary) contributes no size.
-  const options = ["--no-ext-diff", "--no-textconv", "--no-color"];
+  const options = ["--no-ext-diff", "--no-textconv", "--no-color", "--ignore-submodules=none"];
   const stats = nulList(git("diff", ...options, "--find-renames=100%", "--numstat", "-z", fork, "HEAD", "--"));
   const added = { lines: 0, bytes: 0 };
   const deleted = { lines: 0, bytes: 0 };
@@ -183,7 +192,8 @@ export async function implementationSize(fork: string, impl: Set<string>) {
     const [, plus, minus, path] = /^(\d+|-)\t(\d+|-)\t(.*)$/s.exec(stats[i])!;
     if (!path) { i += 2; continue; } // -z emits a separate old and new name for renames.
     if (!impl.has(path)) continue;
-    if (plus === "-" || minus === "-") return { unknown: path };
+    // A gitlink records only a commit ID, not the change inside the submodule.
+    if (gitlinks.has(path) || plus === "-" || minus === "-") return { unknown: path };
     added.lines += Number(plus);
     deleted.lines += Number(minus);
     if (plus !== "0") paths.AMT.push(path);

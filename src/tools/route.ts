@@ -25,7 +25,7 @@ async function route(args: string[]) {
   if (contract.length) return { route: "read-contract", reasons: contract };
   if (!diff || !impl.size) return { route: "auto-merge", reasons: ["集計対象の差分は 0 行です。"] };
 
-  const size = await implementationSize(diff.fork, impl);
+  const size = await implementationSize(diff.fork, impl, diff.gitlinks);
   if ("unknown" in size) return { route: "read-contract", reasons: [`${size.unknown} の行数が分かりません。`] };
   const lines = size.added.lines + size.deleted.lines / limits.deletionDivisor;
   const bytes = size.added.bytes + size.deleted.bytes / limits.deletionDivisor;
