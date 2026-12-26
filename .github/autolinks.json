@@ -3,5 +3,6 @@
   "SPEC-": "https://github.com/search?type=code&q=repo%3Ahyt-sasaki%2Fwhyline+%22SPEC-<num>%22",
   "REQ-": "https://github.com/search?type=code&q=repo%3Ahyt-sasaki%2Fwhyline+%22REQ-<num>%22",
   "DEC-": "https://github.com/search?type=code&q=repo%3Ahyt-sasaki%2Fwhyline+%22DEC-<num>%22",
-  "VIEW-": "https://github.com/search?type=code&q=repo%3Ahyt-sasaki%2Fwhyline+%22VIEW-<num>%22"
+  "VIEW-": "https://github.com/search?type=code&q=repo%3Ahyt-sasaki%2Fwhyline+%22VIEW-<num>%22",
+  "CHAR-": "https://github.com/search?type=code&q=repo%3Ahyt-sasaki%2Fwhyline+%22CHAR-<num>%22"
 }
