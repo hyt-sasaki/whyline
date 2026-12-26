@@ -1,0 +1,8 @@
+name: whyline
+version: 0.0.0
+description: Check a whyline project and show its roadmap at session start
+targets: [claude, codex]
+includes: auto
+# Install this subdirectory. The repository root contains development tools.
+dependencies:
+  apm: []
