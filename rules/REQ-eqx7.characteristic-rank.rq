@@ -1,0 +1,11 @@
+PREFIX : <urn:harness:>
+SELECT ?id ?message ?fix WHERE {
+  ?characteristic a :Characteristic ; :id ?id ; :status "top" ; :rank ?rank .
+  FILTER EXISTS {
+    ?other a :Characteristic ; :status "top" ; :rank ?rank .
+    FILTER(?other != ?characteristic)
+  }
+  BIND(CONCAT("複数の top の特性で rank が ", STR(?rank), " になっています。") AS ?message)
+  BIND(CONCAT(?id, " を含む top の各特性に、重ならないように 1〜3 の rank を付けてください。") AS ?fix)
+}
+ORDER BY ?id

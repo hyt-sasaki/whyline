@@ -15,6 +15,7 @@ const cases: Record<string, string[]> = {
     REQ,
     // "i" is not in the ID alphabet.
     `nodes: "REQ-000i": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "rule"}`,
+    REQ.replace("REQ-0001", "REQ-1"),
     SPEC,
   ],
 };
@@ -24,6 +25,11 @@ for (const [name, lines] of Object.entries(cases)) {
     const run = check(makeRepo({ "ledger/ledger.cue": ledger(...lines) }));
     assert.equal(run.status, 1, run.stderr);
     assert.ok(violations(run).length >= 1);
+    if (name === "an ID out of format") {
+      for (const id of ["REQ-1", "REQ-000i"]) {
+        assert.ok(violations(run).some((violation) => violation.rule === "REQ-gcs4" && violation.id === id), id);
+      }
+    }
   });
 }
 
@@ -78,7 +84,7 @@ for (const [name, fields] of Object.entries(badCharacteristics)) {
   test(`${name} is reported as a ledger shape violation`, () => {
     const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, SPEC, characteristic(fields)) }));
     assert.equal(run.status, 1, run.stderr);
-    assert.ok(violations(run).some((violation) => violation.rule === "REQ-gcs4"));
+    assert.ok(violations(run).some((violation) => violation.rule === "REQ-gcs4" && violation.id === "CHAR-0001"));
   });
 }
 
