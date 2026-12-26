@@ -7,21 +7,26 @@ import { sandbox } from "./sandbox.ts";
 const root = join(import.meta.dirname, "../scenarios");
 const base = "refs/remotes/origin/main";
 type Expected = { exit: number; rules?: string[]; pending?: string[] };
-type Step = { patch: string; expected: Expected & { test?: Expected; after?: string } };
+type Step = { patch: string; expected: Expected & { test?: Expected; route?: string; after?: string } };
 
 // Even when invoked from a Git hook, sandbox() and its children must use only the temporary repository.
 for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).trim().split("\n")) {
   delete process.env[name];
 }
 
-function verify(dir: string, label: string, command: "check" | "test", expected: Expected) {
-  assert.ok([0, 1, 2].includes(expected.exit), `${label}: exit が不正です`);
+function invoke(dir: string, label: string, command: "check" | "test" | "route", exit: number) {
+  assert.ok([0, 1, 2].includes(exit), `${label}: exit が不正です`);
   const result = spawnSync(join(dir, "node_modules", ".bin", "whyline"), [command], { cwd: dir, encoding: "utf8" });
   if (result.error) throw result.error;
-  assert.equal(result.status, expected.exit, `${label}: ${result.stdout}\n${result.stderr}`);
+  assert.equal(result.status, exit, `${label}: ${result.stdout}\n${result.stderr}`);
+  return result.stdout;
+}
+
+function verify(dir: string, label: string, command: "check" | "test", expected: Expected) {
+  const stdout = invoke(dir, label, command, expected.exit);
   const actual = { rules: new Set<string>(), pending: new Set<string>() };
   if (expected.rules !== undefined || expected.pending !== undefined) {
-    for (const line of result.stdout.trim().split("\n").filter(Boolean)) {
+    for (const line of stdout.trim().split("\n").filter(Boolean)) {
       const row = JSON.parse(line);
       if (row.verdict === "violation") actual.rules.add(row.rule);
       if (row.verdict === "pending") actual.pending.add(row.id);
@@ -34,7 +39,7 @@ function verify(dir: string, label: string, command: "check" | "test", expected:
     assert.deepEqual(actual[key], new Set(ids), `${label}: ${key}`);
   }
   const details = [...actual.rules, ...Array.from(actual.pending, (id) => `pending ${id}`)];
-  console.log(`${label}: exit ${result.status}${details.length ? ` (${details.join(", ")})` : ""}`);
+  console.log(`${label}: exit ${expected.exit}${details.length ? ` (${details.join(", ")})` : ""}`);
 }
 
 for (const scenario of readdirSync(root, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -66,8 +71,15 @@ for (const scenario of readdirSync(root, { withFileTypes: true }).sort((a, b) =>
       git("-c", "user.name=Whyline Sandbox", "-c", "user.email=sandbox@example.invalid",
         "-c", "commit.gpgsign=false", "commit", "-qm", patch);
       const label = `${scenario.name}/${patch}`;
-      verify(dir, expected.test === undefined ? label : `${label} (whyline check)`, "check", expected);
+      const checkOnly = expected.test === undefined && expected.route === undefined;
+      verify(dir, checkOnly ? label : `${label} (whyline check)`, "check", expected);
       if (expected.test !== undefined) verify(dir, `${label} (whyline test)`, "test", expected.test);
+      if (expected.route !== undefined) {
+        const routeLabel = `${label} (whyline route)`;
+        const { route } = JSON.parse(invoke(dir, routeLabel, "route", 0));
+        assert.equal(route, expected.route, routeLabel);
+        console.log(`${routeLabel}: ${route}`);
+      }
     }
     function tryBad(after?: string) {
       for (const step of bad) {

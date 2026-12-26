@@ -26,11 +26,13 @@ test("見出し、2 レーンとマイルストーンのない Issue を表示�
   assert.match(text(page), /M1 の期日まであと 5 日 、 残り 7 スライスを終えるには 1 日 1.4 件/);
   assert.deepEqual(current.lanes.map(l => [l.name, ids(l.now), ids(l.next), ids(l.waiting)]), [
     ["本機能", [101], [21, 12], [22, 23, 24, 25, 26, 27, 28, 29, 30, 33, 43]],
-    ["開発者体験", [102, 103], [50, 55], [51]], ["未設定", [], [61], []],
+    ["開発者体験", [102], [50, 55], [51]], ["未設定", [], [61], []],
   ]);
-  assert.match(text(page), /本機能 いま 1 PR .* 次 2 件 .* 待ち 11 件 .* 開発者体験 いま 2 PR .* 次 2 件 .* 待ち 1 件 .* マイルストーン未設定 1 件/);
+  assert.match(text(page), /本機能 いま 1 PR .* 次 2 件 .* 待ち 11 件 .* 開発者体験 いま 1 PR .* 次 2 件 .* 待ち 1 件 .* マイルストーン未設定 1 件/);
   assert.match(text(page), /M1 の Issue は 27 件中 7 件が完了/);
   assert.equal(current.board.open, 4);
+  assert.deepEqual(ids(current.drafts), [103]);
+  assert.match(text(page), /止まっている下書き 1 件 PR #103 .*（最終更新日 2026-12-20 JST/);
   assert.match(text(html({ ...current, now: Date.parse("2026-12-26T15:00Z") }, null)), /期日は今日/);
   assert.match(text(html({ ...current, now: Date.parse("2026-12-27T15:00Z") }, null)), /期日を 1 日過ぎ/);
 });
@@ -143,6 +145,30 @@ test("管理者の番には最初の段落と、現 head の cross-review が通
   }
 });
 
+test("先送りの Issue は依存先が閉じても「次」に入らず、ほかの Issue の依存先として残る", () => {
+  const { api, issues } = fixture();
+  issues.find(i => i.number === 50)!.labels.push({ name: "kind:deferred" });
+  const data = dashboard(api, now);
+  assert.deepEqual(ids(data.decisions), [60]);
+  assert.deepEqual(data.weekly.map(w => w.oldest), current.weekly.map(w => w.oldest));
+  assert.deepEqual(ids(data.lanes[1].next), [55]);
+  assert.equal(data.tree.nodes.get(50)?.ready, false);
+  assert.deepEqual(data.tree.nodes.get(51)?.blockedBy, [50]);
+  assert.deepEqual(changes(data, then).ready, []);
+});
+
+test("ラベルの付け替え中は kind:decision と併存しても先送りを優先し、過去の週も判断待ちに数えない", () => {
+  const { api, issues } = fixture();
+  for (const id of [60, 62]) issues.find(i => i.number === id)!.labels.push({ name: "kind:deferred" });
+  const data = dashboard(api, now);
+  assert.deepEqual(data.decisions, []);
+  assert.deepEqual(ids(data.lanes[2].next), [61]);
+  assert.deepEqual(data.weekly.map(w => w.oldest), [null, null, null, null]);
+  const rendered = html(data, then);
+  assert.match(text(rendered), /管理者の番 判断 0 件 マージ待ち 1 件/);
+  assert.doesNotMatch(rendered, /週次点検に、保留中の検査も含めますか？/);
+});
+
 test("月曜 0 時 JST を含む 4 週の中央値・往復数・最長待ち・種の割合と欠測", () => {
   assert.deepEqual(current.weekly.map(w =>
     [w.start, w.end, w.days, w.samples, w.average, w.pulls, w.oldest?.toFixed(1), w.converted, w.seeds]), [
@@ -157,7 +183,7 @@ test("月曜 0 時 JST を含む 4 週の中央値・往復数・最長待ち・
   assert.ok(empty.every(w => w.days === null && w.oldest === null && w.average === null && w.seeds === 0));
   const missing = weeks(now, current.issues, current.pulls, () => null);
   assert.ok(missing.every(w => w.average === null));
-  const duplicate = { ...current.pulls.at(-1)!, closes: [19, 54] };
+  const duplicate = { ...current.pulls.at(-1)!, targets: [19, 54] };
   assert.equal(weeks(now, current.issues, [...current.pulls, duplicate], () => 0)[3].samples, 1);
 });
 test("本文から自リポジトリの有効な参照だけを読み、コード例・コメント・別リポジトリを除外する", () => {
@@ -187,13 +213,21 @@ test("公開範囲、リポジトリ、番号、head を確認してから API �
       return { ...fixture().api(method, path) as object, ...field };
     }, now), /公開リポジトリ/);
   }
-  for (const target of ["issue", "pr", "sha"]) {
+  for (const target of ["issue", "pr"]) {
     const { issues, pulls, api } = fixture();
-    if (target === "sha") pulls[0].head.sha = "../foreign";
-    else Object.assign(target === "issue" ? issues[0] : pulls[0], { number: "1/../private" });
+    Object.assign(target === "issue" ? issues[0] : pulls[0], { number: "1/../private" });
     assert.throws(() => dashboard(api, now), /番号|特定できません|head/);
   }
-  const { api } = fixture();
+  const { api, pulls } = fixture();
+  pulls[0].head.sha = "../foreign";
+  const calls: string[] = [];
+  const blocked = dashboard((method, path, input) => {
+    calls.push(path + JSON.stringify(input));
+    return api(method, path, input);
+  }, now);
+  assert.doesNotMatch(calls.join("\n"), /foreign|PR_101/);
+  assert.match(blocked.pulls[0].turn.label, /確かめられない.*head/);
+  assert.deepEqual(ids(blocked.mergeable), [102]);
   const foreign = { number: 21, title: "非公開", repository_url: "https://api.github.com/repos/private/other" };
   const data = dashboard((method, path, input) => path.startsWith("issues/61/dependencies/") ? [foreign] : api(method, path, input), now);
   assert.equal(data.tree.nodes.get(61)?.ready, true);
@@ -260,7 +294,7 @@ test("公開は既存の相互レビュー後と Issue、main、2 時間ごと�
     "github.event.workflow_run.pull_requests[0].head.repo.id != github.event.repository.id"));
   assert.match(source.steps[0].run!, /fork[^]*exit 1/);
   assert.equal(build.needs, "source");
-  assert.deepEqual(build.permissions, { contents: "read", issues: "read", "pull-requests": "read", statuses: "read" });
+  assert.deepEqual(build.permissions, { contents: "read", issues: "read", "pull-requests": "read", statuses: "read", checks: "read" });
   assert.deepEqual(build.steps[0].with, { ref: "refs/heads/main", "persist-credentials": false });
   assert.deepEqual(build.steps.filter(s => s.run).map(s => s.run), ["node dev/dashboard/dashboard.ts"]);
   assert.deepEqual(build.steps.at(-1)?.with, { path: "_site" });
@@ -284,7 +318,8 @@ test("同じ週のレビューをまとめ、100 件を超えた PR だけは 2 
     }
     const result = api(method, path, input);
     if (path === "graphql") {
-      const ids = (input as { variables: { ids: string[] } }).variables.ids;
+      const ids = (input as { variables: { ids?: string[] } }).variables.ids;
+      if (!ids) return result;
       batches.push(ids);
       if (ids.includes("PR_104")) {
         (result as { data: { nodes: { reviews: { pageInfo: { hasNextPage: boolean } } }[] } }).data.nodes[0].reviews.pageInfo.hasNextPage = true;

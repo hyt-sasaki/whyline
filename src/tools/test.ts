@@ -37,7 +37,7 @@ function typeCheck(file: string, kit: string): string | undefined {
   // The project's compiler takes precedence for installed kits; the kit checkout has its own compiler.
   const local = join(project, "node_modules/typescript/bin/tsc");
   const compiler = existsSync(local) ? local : join(kit, "node_modules/typescript/bin/tsc");
-  if (!existsSync(compiler)) throw new Error("実装待ちのテストの型検査には TypeScript が必要です");
+  if (!existsSync(compiler)) throw new Error("実装待ちのテストの型検査には TypeScript が必要です。npm i -D typescript @types/node を実行してください");
   // Use an isolated config so TS 5 and 7 compile this file, regardless of the project's include list.
   const dir = mkdtempSync(join(tmpdir(), "whyline-typecheck-"));
   try {

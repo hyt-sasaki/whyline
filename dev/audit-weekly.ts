@@ -3,6 +3,7 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { weeklyEnv, type TestTime } from "./weekly-reporter.ts";
+import { weeklyViewpoints } from "./weekly-viewpoints.ts";
 
 // One JSON line per completed main check, including the two durations for #41.
 export type WeeklyRun = {
@@ -124,7 +125,8 @@ function weeklyReport(current: WeeklyRun, previous?: ReturnType<typeof baseline>
   return lines.join("\n");
 }
 
-export function recordWeekly(history: string, run: WeeklyRun, success: boolean, previous?: ReturnType<typeof baseline>): string {
+export function recordWeekly(history: string, run: WeeklyRun, success: boolean, previous?: ReturnType<typeof baseline>,
+  viewpoints = ""): string {
   const tests = run.tests.toSorted((a, b) => b.durationMs - a.durationMs ||
     (JSON.stringify(a.id) < JSON.stringify(b.id) ? -1 : 1));
   const current = { ...run, tests };
@@ -133,7 +135,7 @@ export function recordWeekly(history: string, run: WeeklyRun, success: boolean, 
   const records = existsSync(history) ? readFileSync(history, "utf8") : "";
   const last = records.trim().split("\n").at(-1);
   const before = previous ?? (last ? baseline(compact(JSON.parse(last))) : undefined);
-  const report = weeklyReport(current, before) + "\n\n" +
+  const report = weeklyReport(current, before) + "\n\n" + (viewpoints ? viewpoints + "\n\n" : "") +
     (success ? hiddenRecord(record) : "検査に失敗したため、今回の記録は保存しません。");
   // Include the final newline printed by console.log. Never publish or save a partial run.
   if (report.length + 1 > commentLimit) {
@@ -175,7 +177,7 @@ function audit(args: string[]): void {
     const tests = readFileSync(join(dir, "tests.jsonl"), "utf8").trim().split("\n").flatMap((line) => JSON.parse(line));
     console.log(recordWeekly(history, {
       version: 1, ref: "origin/main", commit, startedAt, checkMs, whylineCheckMs, tests,
-    }, result.status === 0, previous));
+    }, result.status === 0, previous, weeklyViewpoints(commit)));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -1,14 +1,16 @@
+import { requiredSources } from "../../.github/workflows/required-checks.ts";
 import { list, repo, type Api } from "../roadmap-github.ts";
 import { development, localIssues, pinnedIssue, readIssues, roadmap, validId, type GitHubPull, type Pull } from "../roadmap/roadmap.ts";
 import { dependencyTree } from "./graph.ts";
-import { labeled, weeks } from "./weeks.ts";
+import { isDeferred, labeled, needsDecision, weeks } from "./weeks.ts";
+import { sha, turn } from "./turn.ts";
 
-const sha = /^[0-9a-f]{40}$/;
 const repositoryUrl = `https://api.github.com/repos/${repo}`;
 
 // 本文をコマンドや URL として使わない。自リポジトリの番号だけを、該当する行の先頭から読む。
-export function references(body: string | null, kind: "closes" | "blocked") {
-  const prefix = kind === "blocked" ? /^blocked\s+by\b:?\s*/i : /^(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)\b:?\s*/i;
+export function references(body: string | null, kind: "targets" | "closes" | "blocked") {
+  const prefix = kind === "blocked" ? /^blocked\s+by\b:?\s*/i : /^(?:refs|close[sd]?|fix(?:es|ed)?|resolve[sd]?)\b:?\s*/i;
+  let level = 0;
   const numbers = new Set<number>();
   let fence = "";
   for (const line of (body ?? "").replace(/<!--[^]*?(?:-->|$)/g, "").split(/\r?\n/)) {
@@ -18,34 +20,33 @@ export function references(body: string | null, kind: "closes" | "blocked") {
       continue;
     }
     if (marker) { fence = marker; continue; }
+    if (kind === "targets") {
+      const heading = /^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/.exec(line);
+      if (heading) {
+        if (heading[1].length <= level) level = 0;
+        if (/^対象の[ \t]*Issue$/i.test(heading[2])) level = heading[1].length;
+        continue;
+      }
+      if (!level) continue;
+    }
     let rest = line.replace(/^ {0,3}(?:[-*+] )?/, "");
     if (!prefix.test(rest)) continue;
+    let closes = false;
     while (rest) {
-      rest = rest.replace(prefix, "");
-      const match = /^(?:(?:([\w.-]+\/[\w.-]+)?#)|https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/)([1-9]\d*)(?=$|[\s,、。;)]|\.$)/i.exec(rest);
+      const word = prefix.exec(rest)?.[0];
+      if (word) {
+        closes = !/^refs/i.test(word);
+        rest = rest.slice(word.length);
+      }
+      const match = /^(?:(?:([\w.-]+\/[\w.-]+)?#)|https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/)([1-9]\d*)(?=$|[\s,、。;()（）]|\.$)/i.exec(rest);
       if (!match) break;
       const owner = match[1] ?? match[2] ?? repo;
       const id = Number(match[3]);
-      if (owner.toLowerCase() === repo && validId(id)) numbers.add(id);
+      if (owner.toLowerCase() === repo && validId(id) && (kind !== "closes" || closes)) numbers.add(id);
       rest = rest.slice(match[0].length).replace(/^[\s,、;]+/, "");
     }
   }
   return [...numbers];
-}
-
-function waitingToMerge(api: Api, pr: Pull): boolean {
-  if (pr.draft || pr.base.ref !== "main") return false;
-  if (!sha.test(pr.head.sha)) throw new Error("PR の head を確認できません。");
-  // statuses は新しい順。以前の成功や、同名の job の成功は使わない。
-  const statuses = list<{ context: string; state: string }>(api, `commits/${pr.head.sha}/statuses`);
-  for (const status of statuses) {
-    if (status.context !== "cross-review") continue;
-    if (status.state !== "success") return false;
-    const current = api("GET", `pulls/${pr.number}`) as GitHubPull & { mergeable: boolean | null; mergeable_state: string };
-    return current.state === "open" && current.draft === false && current.head.sha === pr.head.sha &&
-      current.base.ref === "main" && current.mergeable === true && current.mergeable_state === "clean";
-  }
-  return false;
 }
 
 type Review = { state: string; commit_id: string | null; submitted_at: string | null };
@@ -101,19 +102,25 @@ export function dashboard(api: Api, now: number) {
   const byId = new Map(issues.map(i => [i.number, i]));
   const board = roadmap(api, issues, true);
   const open = issues.filter(i => i.state === "open" && i.number !== pinnedIssue);
-  const pulls: Pull[] = [...list<GitHubPull>(api, "pulls?state=all&sort=created&direction=asc")].map(pr => {
+  const required = requiredSources();
+  const pulls = [...list<GitHubPull>(api, "pulls?state=all&sort=created&direction=asc")].map(pr => {
     if (!validId(pr.number) || typeof pr.node_id !== "string" || !/^[a-zA-Z0-9_+/=-]+$/.test(pr.node_id)) {
       throw new Error("PR の番号を確認できません。");
     }
-    return { ...pr, closes: references(pr.body, "closes").filter(n => byId.has(n)) };
+    const body = typeof pr.body === "string" ? pr.body : null;
+    const targets = references(body, "targets").filter(n => byId.has(n));
+    const closes = references(body, "closes").filter(n => byId.has(n));
+    return { ...pr, targets, closes, turn: turn(api, pr, required) };
   });
   if (new Set(pulls.map(p => p.number)).size !== pulls.length) throw new Error("PR の番号が重複しています。再取得してください。");
-  const current = pulls.filter(p => p.state === "open");
-  const linked = (id: number) => pulls.filter(p => p.closes.includes(id));
-  const active = new Set(current.flatMap(p => p.closes));
-  const decisions = open.filter(i => labeled(i, "kind:decision"));
-  const mergeable = current.filter(pr => waitingToMerge(api, pr));
-  const occupied = new Set([...active, ...decisions.map(i => i.number)]);
+  const current = pulls.filter(p => p.turn.active);
+  const drafts = pulls.filter(p => p.turn.kind === "draft");
+  const linked = (id: number) => pulls.filter(p => p.targets.includes(id));
+  const active = new Set(current.flatMap(p => p.targets));
+  const decisions = open.filter(needsDecision);
+  const deferred = open.filter(isDeferred);
+  const mergeable = current.filter(p => p.turn.kind === "manager");
+  const occupied = new Set([...active, ...decisions.map(i => i.number), ...deferred.map(i => i.number)]);
   const slices = board.progress.map(slice => {
     const children = slice.children.map(i => {
       const item = byId.get(i.number);
@@ -145,7 +152,7 @@ export function dashboard(api: Api, now: number) {
     return "未設定";
   }
   function pullStream(pr: Pull) {
-    const inferred = new Set(pr.closes.map(n => stream(byId.get(n)?.milestone?.number)));
+    const inferred = new Set(pr.targets.map(n => stream(byId.get(n)?.milestone?.number)));
     return inferred.size === 1 && !inferred.has("未設定") ? [...inferred][0] : stream(pr.milestone?.number);
   }
   const lanes = (["本機能", "開発者体験", "未設定"] as const).map(name => ({
@@ -153,7 +160,10 @@ export function dashboard(api: Api, now: number) {
     next: ready.filter(i => stream(i.milestone?.number) === name),
     waiting: waiting.filter(i => stream(i.milestone?.number) === name),
   }));
-  const weekly = weeks(now, issues, pulls, merged => reviewAverage(api, merged));
-  return { now, issues, pulls, board, slices, tree, ready, lanes, decisions, mergeable, linked, active, weekly };
+  // 同じ GraphQL が読めなくても、PR ごとの理由は載せ、往復の平均だけを欠測にする。
+  const weekly = weeks(now, issues, pulls, merged => {
+    try { return reviewAverage(api, merged); } catch { return null; }
+  });
+  return { now, issues, pulls, board, slices, tree, ready, lanes, decisions, mergeable, drafts, linked, active, weekly };
 }
 export type Dashboard = ReturnType<typeof dashboard>;

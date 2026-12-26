@@ -1,4 +1,4 @@
-import { base, pinnedIssue, validId, type Issue, type Pull } from "../roadmap/roadmap.ts";
+import { base, pinnedIssue, validId, type Issue } from "../roadmap/roadmap.ts";
 import type { Dashboard } from "./data.ts";
 import { day, localDate, localTime } from "./weeks.ts";
 import { changes, type Previous } from "./state.ts";
@@ -9,11 +9,17 @@ function escape(text: string): string {
     .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
 
-type Item = Issue | Pull;
+type Item = Issue | Dashboard["pulls"][number];
 function link(item: Item, title = true) {
   if (!validId(item.number)) throw new Error("リンクの番号が不正です。");
-  const pr = "closes" in item;
+  const pr = "turn" in item;
   return `<a href="${base}/${pr ? "pull" : "issues"}/${item.number}">${pr ? "PR " : ""}#${item.number}${title ? " " + escape(item.title) : ""}</a>`;
+}
+
+function withTurn(item: Item) {
+  if (!("turn" in item) || item.turn.kind === "closed") return link(item);
+  const closes = item.closes.map(n => `#${n}`).join("、");
+  return `${link(item)}<small>${escape(item.turn.label)}${closes ? ` ・ マージで閉じる ${closes}` : ""}</small>`;
 }
 
 function list(items: string[]) {
@@ -37,7 +43,7 @@ function laneRow(label: string, items: Item[], unit: string) {
   const summary = `<span>${label}</span><b>${items.length} ${unit}</b>`;
   if (!items.length) return `<div class="empty">${summary}</div>`;
   return `<details><summary>${summary}<span class="first">#${items[0].number} ${escape(items[0].title)}</span></summary>
-    ${list(items.map(i => link(i)))}</details>`;
+    ${list(items.map(withTurn))}</details>`;
 }
 
 function overview(d: Dashboard) {
@@ -46,6 +52,7 @@ function overview(d: Dashboard) {
     </article>`);
   const unassigned = d.lanes[2];
   const rest = [...unassigned.now, ...unassigned.next, ...unassigned.waiting];
+  const unknown = d.pulls.filter(p => !p.turn.active && p.turn.kind === "unknown");
   return `<header><a class="brand" href="${base}"><svg width="34" height="25" viewBox="0 0 34 25" aria-hidden="true">
     <path fill="none" stroke="currentColor" stroke-width="2" d="M4 5v4q0 4 5 4h7q5 0 5-5V5m-7 8q5 0 7 7h9"/>
     <circle cx="4" cy="5" r="3"/><circle cx="21" cy="5" r="3"/><circle cx="30" cy="20" r="3"/></svg>whyline</a>
@@ -55,7 +62,9 @@ function overview(d: Dashboard) {
     <a class="turn" href="#requests"><strong>管理者の番</strong><span>判断 ${d.decisions.length} 件</span>
     <span>マージ待ち ${d.mergeable.length} 件</span><b aria-hidden="true">↓</b></a>
     <section class="lanes" aria-label="2 本の流れ">${lanes.join("")}</section>
-    ${rest.length ? `<details class="note"><summary>マイルストーン未設定　${rest.length} 件</summary>${list(rest.map(i => link(i)))}</details>` : ""}
+    ${rest.length ? `<details class="note"><summary>マイルストーン未設定　${rest.length} 件</summary>${list(rest.map(withTurn))}</details>` : ""}
+    ${d.drafts.length ? `<details class="note"><summary>止まっている下書き　${d.drafts.length} 件</summary>${list(d.drafts.map(withTurn))}</details>` : ""}
+    ${unknown.length ? `<details class="note"><summary>状態を確かめられない PR　${unknown.length} 件</summary>${list(unknown.map(withTurn))}</details>` : ""}
     <nav><a href="#slices">スライス</a><a href="#changes">前回から</a><a href="#tree">依存の木</a><a href="#weeks">週ごとの指標</a></nav>`;
 }
 
@@ -65,7 +74,7 @@ function sliceRows(d: Dashboard) {
     const items = children.map(i => {
       const state = i.state === "closed" ? "完了" : d.active.has(i.number) ? "作業中" : "未着手";
       const prs = d.linked(i.number).map(p =>
-        `${link(p, false)}（${p.merged_at ? "マージ済み" : p.state === "open" ? "作業中" : "終了"}）`);
+        `${link(p, false)}（${escape(p.turn.label)}）`);
       return `<span class="badge">${state}</span> ${link(i)}${prs.length ? `<div>${prs.join(" ")}</div>` : ""}`;
     });
     return `<details data-slice="${name}"><summary><b>${name}</b><span class="muted">#${parent.number}</span>
@@ -100,7 +109,7 @@ function requests(d: Dashboard) {
   });
   return `<section id="requests"><h2>管理者の番</h2><h3>判断する Issue　${decisions.length} 件</h3>${list(decisions)}
     <h3>マージ待ちの PR　${d.mergeable.length} 件</h3>${list(d.mergeable.map(p => link(p)))}
-    <small>最新の head で cross-review が成功し、main にマージできるものを表示します。</small></section>`;
+    <small>main に競合なくマージでき、現 head の検査とレビューが通り、未解決のスレッドがなく、必須の資料がそろった PR を表示します。</small></section>`;
 }
 function dependencies({ tree, active }: Dashboard) {
   const { path, nodes, bottlenecks } = tree;
@@ -127,7 +136,7 @@ function dependencies({ tree, active }: Dashboard) {
     <details class="note"><summary>依存と着手の数え方</summary>
     <p>開いている Issue のうち固定 Issue を除き、GitHub の blocked_by と本文の「Blocked by #番号」の行を合わせます。複数の親を持つ Issue は一度だけ表示し、待っている相手をすべて示します。</p>
     <p>子孫は同じ Issue を一度だけ数え、3 件以上の上位 5 件をボトルネックとします。同数なら番号の小さい順です。循環を除いた経路のうち、出口 #43 までの最長の道を 1 本示します。ほかの Issue が待っておらず M1 に属さないものは後回しにできます。</p>
-    <p>いまは開いている PR です。次は依存先がすべて閉じた Issue で、作業中・判断待ち・子のあるスライスを除き、priority:high を先に並べます。待ちは作業中を除く依存先の完了待ちです。PR は対象 Issue の分類が一致すればそれに従い、それ以外は PR のマイルストーンを使います。</p>
+    <p>「いま」は開いている下書き以外の PR です。その「対象の Issue」に Closes や Refs で挙がる Issue を作業中とします。次は依存先がすべて閉じた Issue で、作業中・判断待ち・先送り・子のあるスライスを除き、priority:high を先に並べます。待ちは作業中を除く依存先の完了待ちです。PR は対象 Issue の分類が一致すればそれに従い、それ以外は PR のマイルストーンを使います。</p>
     </details></section>`;
 }
 
@@ -144,9 +153,10 @@ function health(d: Dashboard) {
     <tbody>${rows.join("")}</tbody></table>
     <p class="muted">「—」は対象なし、または計測に必要な情報がありません。実測の 0 と区別しています。</p>
     <details class="note"><summary>週ごとの 4 指標とペースの数え方</summary>
-      <p>PR 本文の Closes・Fixes・Resolves で指定した同じリポジトリの Issue を関連付けます。Issue の作成から最初のマージまでの経過日数を、マージした週に 1 件ずつ数えます。</p>
+      <p>PR 本文の「対象の Issue」にある Closes・Fixes・Resolves・Refs で指定した同じリポジトリの Issue を関連付けます。Issue の作成から最初のマージまでの経過日数を、マージした週に 1 件ずつ数えます。</p>
       <p>その週にマージした PR ごとに、マージまでに承認・コメント・変更要求のレビューが付いたコミットを 1 往復ずつ数えます。レビューがない PR は 0 回です。コミットや提出時刻が不明なら、その週の平均は欠測です。</p>
-      <p>判断待ちは各週末に開いていた kind:decision のうち最も古い Issue の作成からの経過日数です。現在のラベルと作成・終了時刻を使うため、ラベルの変更や再開前の期間は再現できません。</p>
+      <p>「管理者の番」の判断と週ごとの判断待ちには kind:decision の付いた Issue を数えます。kind:deferred（先送り）も付いている場合は除きます。</p>
+      <p>「判断待ち 最長」は各週末に判断を待っていた最も古い Issue の作成からの経過日数です。現在のラベルと作成・終了時刻を使うため、ラベルの変更や再開前の期間は再現できません。</p>
       <p>種は <a href="${base}/issues/126">#126</a> による昇格の印 from:seed を持つ Issue を作成週に数え、そのうち生成時までに関連 PR がマージされた割合を示します。印のない週は未計測です。</p>
       <p>経過日数は 24 時間を 1 日とします。見出しのペースは開いている親の件数を今日から期日までの日付の差で割り、小数第 1 位に切り上げます。</p>
     </details></section>`;

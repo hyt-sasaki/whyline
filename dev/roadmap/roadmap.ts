@@ -20,9 +20,9 @@ export type Issue = {
 };
 
 export type GitHubPull = Pick<Issue, "number" | "node_id" | "title" | "state" | "milestone" | "body"> & {
-  draft: boolean; merged_at: string | null; head: { sha: string }; base: { ref: string };
+  draft: boolean; updated_at: string; merged_at: string | null; head: { sha: string }; base: { ref: string; sha: string };
 };
-export type Pull = GitHubPull & { closes: number[] };
+export type Pull = GitHubPull & { targets: number[]; closes: number[] };
 
 export function validId(n: unknown): n is number {
   return typeof n === "number" && Number.isSafeInteger(n) && n > 0;
