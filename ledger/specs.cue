@@ -129,14 +129,38 @@ nodes: "REQ-w6k2": {
 nodes: "SPEC-qv2f": {
 	kind:  "Spec"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h"]
+	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h"]
 }
 
 nodes: "REQ-pjre": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "whyline route は、差分のパスと行数だけから 3 つのレビューの区分のどれかを返す。申告で軽くはできない。行数が分からない差分は「要求とテストの差分だけ読む」にする。レビューの区分とその理由を PR に表示し、「読まずにマージ」の区分で検査がすべて合格した差分だけを自動でマージする。どの分類にも当たらないパスは「全部読む」にし、実装のパスは paths.cue に明示する。行数はバイト数でも測り、削除と移動は軽く数え、free のパスは数えない。レビューの区分はコミットごとの必須のステータスとして出し、自動マージはそのコミットにだけ効く"
+	statement: "whyline route は、基点から HEAD までの差分のパスと大きさだけから、レビューの区分を 1 つ決める。区分は重い順に「全部読む」「要求とテストの差分だけ読む」「読まずにマージ」で、差分が当てはまるうちのいちばん重いものにする。check・hard に当たるパス、REQ-2cmn で検査側に加えるファイル、どの分類にも当たらないパスは「全部読む」、contract に当たるパスは「要求とテストの差分だけ読む」にする。impl の差分は、大きさが上限を超えるか行数が分からなければ「要求とテストの差分だけ読む」、そうでなければ「読まずにマージ」にする。大きさは行数とバイト数の両方で測り、削除は軽く数え、中身の変わらない移動は数えない。free のパスと、REQ-8nye で実装の PR に許す実装待ちの印の削除は数えない。同じ差分で paths.cue の分類を変えても、区分は軽くならない"
 	verify:    "test"
+	category:  "function"
+}
+
+nodes: "REQ-6edn": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "whyline route は、区分を route、理由の一覧を reasons に入れた JSON 1 行だけを出し、終了コード 0 で終わる。区分は「全部読む」を read-all、「要求とテストの差分だけ読む」を read-contract、「読まずにマージ」を auto-merge とする。理由は、その区分になったもとのパスか、差分の大きさを含む文にする。基点は whyline check と同じく --base で指定でき、見つからなければ評価できない（終了コード 2）"
+	verify:    "test"
+	category:  "interface"
+}
+
+nodes: "REQ-w3ny": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "PR のコミットごとに、レビューの区分とその理由を、必須のステータスと PR のラベルに出す"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "REQ-kkd8": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "レビューの区分が「読まずにマージ」で、検査がすべて合格した PR だけを自動でマージする。自動マージは区分を出したコミットにだけ効き、そのあとに push したコミットには効かない"
+	verify:    "manual"
 	category:  "function"
 }
 
