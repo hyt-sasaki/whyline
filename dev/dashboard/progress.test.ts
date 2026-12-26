@@ -24,7 +24,7 @@ test("状態、管理者の番、6 つの目的、くわしく、前提の順に
   assert.match(text(rest), /^ほか 1 件/);
   assert.deepEqual(links(rest), [["pull", "102"]]);
   assert.deepEqual([...body.matchAll(/<details class="deep"[^>]*><summary><b>([^<]+)/g)].map(m => m[1]),
-    ["健康", "動いているもの", "依存の木", "前回からの変化"]);
+    ["週ごとの開発状況", "動いているもの", "Issue の依存関係", "前回からの変化"]);
   assert.match(body, /id="weeks"[^]*class="lanes"[^]*id="slices"[^]*id="tree"[^]*id="changes"[^]*ページの前提と数え方/);
 });
 
@@ -34,7 +34,12 @@ test("M1〜M6 の進みは REQ、一覧は Issue を数え、期日と今日の�
   const page = html(d, null);
   const rows = [...page.matchAll(/data-stage="(M\d)">([^]*?)<\/article>/g)];
   assert.equal(rows.length, 6);
-  assert.match(text(page), /全ゴール（88 REQ） 確かめ済み \/ 全 REQ。.*M2〜M6 に期日はなく.*after の順だけ/);
+  assert.match(text(page), /全ゴール（88 REQ） 数字は「確かめ済みの要件（REQ） \/ 全部の要件」、青はその割合です。/);
+  const guide = page.match(/<p class="guide">([^]*?)<\/p>/)![1];
+  assert.doesNotMatch(guide, /ledger|goals\.cue|after/);
+  assert.match(guide, /棒は先に終える目的ほど左にあり、M1 の赤い縦線は今日です。/);
+  assert.match(guide, /数字と棒は「確かめ済みの要件（REQ） \/ 全部の要件」です。/);
+  assert.match(guide, /M2〜M6 の期日は未定です。/);
   const expected = [
     ["M1", 19, 39, 20, 7, 0], ["M2", 0, 16, 1, 1, 38], ["M3", 0, 11, 0, 1, 54],
     ["M4", 0, 11, 0, 0, 38], ["M5", 0, 3, 1, 0, 66], ["M6", 0, 8, 1, 0, 38],
@@ -45,7 +50,7 @@ test("M1〜M6 の進みは REQ、一覧は Issue を数え、期日と今日の�
     assert.ok(row.includes(`>${tested} / ${total} REQ<`), code);
     assert.ok(row.includes(`style="left:${start}%;width:`), code);
     assert.ok(row.includes(`class="rm-fill" style="width:${tested / total * 100}%"`), code);
-    assert.ok(row.includes(open + closed ? `Issue 残り ${open}` : "Issue なし"), code);
+    assert.ok(text(row).includes(open + closed ? `Issue 残り ${open}` : "Issue なし"), code);
     assert.equal(row.includes('<summary class="rm-top">'), open + closed > 0);
     const [first, rest = ""] = row.split('<details class="closed">');
     assert.equal((first.match(/\/issues\/\d+"/g) ?? []).length, open, code);
@@ -63,7 +68,20 @@ test("M1〜M6 の進みは REQ、一覧は Issue を数え、期日と今日の�
   assert.match(text(changed), /19 \/ 39 REQ Issue 残り 21/);
   assert.deepEqual(changed.match(/class="rm-fill"[^>]+/g), page.match(/class="rm-fill"[^>]+/g));
   d.board.stages[0].due = "未定";
-  assert.doesNotMatch(html(d, null), /class="rm-now"|class="rm-due"|M1 の縦線は今日/);
+  assert.doesNotMatch(html(d, null), /class="rm-now"|class="rm-due"|縦線/);
+  d.board.stages[0].due = "2026-12-27";
+  d.board.stages[0].budget = "";
+  assert.doesNotMatch(html(d, null), /class="rm-now"|縦線/);
+  assert.match(html(d, null), /棒は先に終える目的ほど左にあります。/);
+});
+
+test("スマホで棒を省くのは目的の番号によらず planned の行だけ", () => {
+  const f = mapFixture();
+  const d = dashboard(f.api, now, f.project);
+  d.board.stages[0].goal.status = "done";
+  d.board.stages[1].goal.status = "active";
+  const planned = [...html(d, null).matchAll(/class="rm-item planned" data-stage="(M\d)"/g)];
+  assert.deepEqual(planned.map(m => m[1]), ["M3", "M4", "M5", "M6"]);
 });
 
 test("REQ は検査ファイルが複数あっても 1 件、実装待ち・手動確認・ファイルなしは分母だけ", () => {
@@ -98,6 +116,12 @@ test("main の check は生成対象のコミットに一致する結果だけ�
   }, now, f.project);
   const page = html(data, null);
   assert.doesNotMatch(page, /公開しない応答|main check 成功/);
-  assert.match(text(page), /main check 取得不可.*テスト・規則あり（合否未確認）/);
+  assert.match(text(page), /main check 取得不可.*テストか規則がある要件（REQ、合否は未確認）/);
+  for (const status of ["失敗", "実行中", "結果待ち", "取得不可"] as const) {
+    const guide = html({ ...data, check: { status, at: null } }, null).match(/<p class="guide">([^]*?)<\/p>/)![1];
+    assert.doesNotMatch(guide, /確かめ済み/);
+    assert.match(guide, /数字は「テストか規則がある要件（REQ、合否は未確認） \/ 全部の要件」/);
+    assert.match(guide, /数字と棒は「テストか規則がある要件（REQ、合否は未確認） \/ 全部の要件」/);
+  }
   assert.deepEqual(data.mergeable.map(p => p.number), [101, 102]);
 });
