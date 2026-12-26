@@ -39,7 +39,7 @@ export function reviewFields(body = "") {
       if (field[1] === "防ぎ方") prevention = prevention === undefined ? value : "";
       if (field[1] === "種類") kind = kind === undefined ? value : "";
     }
-    items.push({ line: index + 1, view, prevention, kind });
+    items.push({ view, prevention, kind });
   }
   const last = lines.findLast(line => line.trim());
   if (!items.length && last?.trimEnd() === "<!-- review-verdict: fix -->") missing.add("- 要修正:");

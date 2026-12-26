@@ -5,6 +5,13 @@ type Pull = { number: number; merged_at: string | null };
 type Review = { id: number; state: string; user: { login: string } | null; body: string | null };
 type Tree = { truncated: boolean; tree: { path: string; mode: string }[] };
 
+// 対象にするマージの件数とは別に、書式のそろったレビューの件数で決める。
+const minReviewsForRemoval = 20;
+
+function prNumbers(numbers: number[]) {
+  return [...new Set(numbers)].map(number => "#" + number).join("、");
+}
+
 function latestMerges(api: Api) {
   // GitHub はマージ順を指定できない。作成順で全ページを読み、マージ日時で並べ直す。
   const merged = new Map<number, number>();
@@ -31,8 +38,9 @@ function candidates(commit: string, api: Api): string {
   const pulls = latestMerges(api);
   const kinds = new Map<string, number[]>();
   const seen = new Set<number>();
+  const incomplete: number[] = [];
   const [owner] = repo.split("/");
-  let counted = 0, excluded = 0, unclassified = 0;
+  let counted = 0, unclassified = 0;
   for (const number of pulls) {
     for (const review of list<Review>(api, `pulls/${number}/reviews`)) {
       if (review.user?.login !== owner || !["APPROVED", "COMMENTED", "CHANGES_REQUESTED"].includes(review.state) ||
@@ -41,8 +49,9 @@ function candidates(commit: string, api: Api): string {
       if (seen.has(review.id)) continue;
       seen.add(review.id);
       const { missing, items } = reviewFields(review.body);
-      if (missing.size || items.some(({ view }) => view !== "なし" && !views.has(view ?? ""))) {
-        excluded++;
+      if (missing.size || items.some(({ view, prevention }) =>
+        view === "なし" ? !prevention : !views.has(view ?? ""))) {
+        incomplete.push(number);
         continue;
       }
       counted++;
@@ -64,22 +73,25 @@ function candidates(commit: string, api: Api): string {
     }
   }
 
+  const refs = prNumbers(incomplete.sort((a, b) => a - b));
   const lines = [
-    `main への直近 ${pulls.length} 件のマージで、検査の担当のレビュー ${counted} 件を集計しました。2 節か観点欄を確認できない ${excluded} 件は除きました。`,
+    `main への直近 ${pulls.length} 件のマージで、検査の担当のレビュー ${counted} 件を集計しました。`,
+    `欄の抜け ${incomplete.length} 件${refs ? "（" + refs + "）" : ""}`,
   ];
   if (unclassified) lines.push(`「観点: なし」で種類の記載がない ${unclassified} 件は種類別に数えていません。`);
   if (!counted) lines.push("集計できるレビューがないため、指摘の件数から候補を出せません。");
+  if (counted < minReviewsForRemoval) {
+    lines.push(`指摘 0 件の観点を候補に挙げるには、あと ${minReviewsForRemoval - counted} 件のレビューが必要です。`);
+  }
   const suggestions: string[] = [];
   for (const [kind, hits] of kinds) {
     if (hits.length < 2) continue;
     const label = kind.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-    const refs = [...new Set(hits)].map(number => "#" + number).join("、");
-    suggestions.push(`足す・直す候補　<code>${label}</code> が ${hits.length} 件（${refs}）`);
+    suggestions.push(`足す・直す候補　<code>${label}</code> が ${hits.length} 件（${prNumbers(hits)}）`);
   }
   for (const [id, { total, checks }] of views) {
-    if (!counted) break;
-    if (!total) suggestions.push(`消す・まとめる候補　${id} は指摘 0 件`);
-    else if (checks === total) suggestions.push(`検査に上げる候補　${id} の ${total} 件すべてに「検査にする」と記載`);
+    if (!total && counted >= minReviewsForRemoval) suggestions.push(`消す・まとめる候補　${id} は指摘 0 件`);
+    if (total && checks === total) suggestions.push(`検査に上げる候補　${id} の ${total} 件すべてに「検査にする」と記載`);
   }
   if (views.size > 8) suggestions.push(`まとめ直す候補　観点が ${views.size} 個あるため、group と目次を検討`);
   if (suggestions.length) lines.push("", "次の候補を 1 件の Issue にまとめるか検討してください。", "",
