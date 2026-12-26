@@ -159,7 +159,7 @@ nodes: "REQ-8x8h": {
 nodes: "REQ-2cmn": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "検査側のパスと実装側のパスを同じ差分で触ると違反になる。検査側は paths.cue の check・hard・contract に当たるパスで、「全部読む」と「要求とテストの差分だけ読む」の両方のレビューの区分を含む。キット自身の開発にどこまで当てはめるかは保留。mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルも検査側に数える。フックの設定から呼ばれるファイルは REQ-2vgv で数える。ワークフローの run: 行から呼ばれるファイルは保留"
+	statement: "検査側のパスと実装側のパスを同じ差分で触ると違反になる。検査側は paths.cue の check・hard・contract に当たるパスで、「全部読む」と「要求とテストの差分だけ読む」の両方のレビューの区分を含む。キット自身の開発にどこまで当てはめるかは保留。mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルも検査側に数える。ただし、paths.cue で impl に当たるファイルは、そこから使われても実装側のまま数える。フックの設定から呼ばれるファイルは REQ-2vgv で数える。ワークフローの run: 行から呼ばれるファイルは保留"
 	verify:    "rule"
 	category:  "function"
 }

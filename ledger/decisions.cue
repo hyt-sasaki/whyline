@@ -209,6 +209,15 @@ nodes: "DEC-3tm3": {
 	depends_on:    ["REQ-2cmn", "REQ-2vgv"]
 }
 
+nodes: "DEC-1pgg": {
+	kind:          "Decision"
+	title:         "impl に分類したファイルは、テストやタスクから使われても実装側に数える"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "受け入れテストが src/a.ts を import すると src/a.ts が検査側になり、src/ だけを変えた実装の PR が違反になった。人が書いた分類を、たどって推測した分類より優先する。たどるのは、書き忘れた検査のファイルを拾うためで、impl と書いた所には要らない。src/ の中の検査の道具は、長い先頭で check と書けば表せる"
+	depends_on:    ["REQ-2cmn"]
+}
+
 nodes: "DEC-0g6f": {
 	kind:          "Decision"
 	title:         "GOAL が完了条件を満たしたかは、GOAL に足す完了条件の欄（通るべき REQ の一覧）で判定する"
