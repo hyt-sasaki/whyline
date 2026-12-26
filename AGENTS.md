@@ -7,7 +7,6 @@ TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファ�
 
 ## 必ず守ること
 
-- CI で変更が検査を通ることは `check` が守らせる。 <!-- RULE-a7k2 -->
 - `ledger/` と `rules/` は人が持つ正本。頼まれていない追加・変更・削除はしない。 <!-- RULE-r9c4 -->
   変更が必要だと思ったら、理由を添えて提案する。
 - REQ を書く・変えるときは `ledger/AGENTS.md` に従う。 <!-- RULE-q2j8 -->
@@ -22,7 +21,7 @@ TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファ�
 - Issue・PR・コメント・Artifacts・コミット・リポジトリのファイルには、作業する人やエージェントの名前と、どこで誰に頼まれたかを書かない。 <!-- RULE-e6n9 -->
   担当は「検査の担当」「実装の担当」「管理者」と書く。理由やきっかけはリポジトリの中で読める Issue・PR・コメント・定義ファイルで示す。
 - Issue・計画・仕様の文書と、コード・定義ファイル・検査が食い違うときは、コード・定義ファイル・検査に従い、食い違いを報告する。 <!-- RULE-c5z3 -->
-- PR の必須 Artifacts は、手元の `artifacts:needed` とレビューでの照合で守る（手順は `issue-pr-artifacts` スキル）。 <!-- RULE-g6t8 -->
+- PR の必須 Artifacts は、`issue-pr-artifacts` スキルの手順で手元で確かめ、レビューでも照合する。 <!-- RULE-g6t8 -->
 
 ## 作業ごとに読むスキル
 
@@ -43,17 +42,9 @@ TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファ�
 3. 検査の担当がレビューし、指摘を「実装の誤り」「仕様の誤り」「使いにくさ」に分ける。検査が通ったら管理者がマージする。
 
 直しても同じ検査が 3 回続けて通らないときは、それ以上直さずに管理者に聞く。
-規則一覧（`config/instruction-rules.json`）の「リポジトリの外で守っている」は、GitHub の ruleset などリポジトリの外で違反を実際に止める仕組みがある規則だけに使う。
 
 どの単位も Issue の終わりの条件に加えて次を満たせば終わり。
 
-- ローカルで `mise run check` を通す。 <!-- RULE-k4b8 -->
+- 手元で `mise run check` を通す。CI が実行するのは、その一部だけ。 <!-- RULE-k4b8 -->
 - 検査を止める変更も弱める変更もない（テストの削除、skip、閾値の緩和、eslint-disable）。 <!-- RULE-d7s6 -->
 - 試作（whyline-proto）のコードは写さない。参考に読むのはよい。 <!-- RULE-x9v4 -->
-
-## 構成
-
-- `ledger/schema.cue`  定義ファイルのスキーマ（Goal / Spec / Req / Decision と実装待ちの印）
-- `ledger/pending/`    実装待ちの印は REQ ごとに 1 ファイル（同じ package ledger）
-- `rules/*.rq`         違反を 1 行ずつ返す SELECT（?id ?message ?fix）
-- `fixtures/<rule>/`   ルールごとの pass / fail の定義ファイルと node:test

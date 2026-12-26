@@ -131,11 +131,12 @@ test("理由ごとの項目と、実際の不備への参照を受け入れる",
   assert.equal(external.status, 0, external.stderr);
 });
 
+const whyProseDiagnostic = /why_prose.*機械では決められない・検査をまだ書いていない・リポジトリの外で守っている.*いずれか.*「リポジトリの外で守っている」.*GitHub の ruleset.*リポジトリの外で違反を実際に止める仕組みがある規則だけ/;
 const metadataFailures = [
   { name: "分類なし", rows: [{ ...checkRow, category: undefined }, viewRow, proseRow], diagnostic: /category.*安全・正本・道具・進め方・書き方/ },
   { name: "未知の分類", rows: [{ ...checkRow, category: "品質" }, viewRow, proseRow], diagnostic: /category.*いずれか/ },
-  { name: "prose の理由なし", rows: [checkRow, viewRow, { ...proseRow, why_prose: undefined }], diagnostic: /why_prose.*機械では決められない・検査をまだ書いていない・リポジトリの外で守っている/ },
-  { name: "未知の prose の理由", rows: [checkRow, viewRow, { ...proseRow, why_prose: "その他" }], diagnostic: /why_prose.*いずれか/ },
+  { name: "prose の理由なし", rows: [checkRow, viewRow, { ...proseRow, why_prose: undefined }], diagnostic: whyProseDiagnostic },
+  { name: "未知の prose の理由", rows: [checkRow, viewRow, { ...proseRow, why_prose: "その他" }], diagnostic: whyProseDiagnostic },
   { name: "検査に prose の理由", rows: [{ ...checkRow, why_prose: "機械では決められない" }, viewRow, proseRow], diagnostic: /why_prose.*prose の規則だけ/ },
   { name: "「検査をまだ書いていない」で道筋なし", rows: [checkRow, viewRow, { ...todoRow, next: undefined }], diagnostic: /next.*空欄でない1行/ },
   { name: "「検査をまだ書いていない」で空白だけの道筋", rows: [checkRow, viewRow, { ...todoRow, next: "  " }], diagnostic: /next.*空欄でない1行/ },

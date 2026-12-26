@@ -311,7 +311,7 @@ nodes: "REQ-1e1p": {
 nodes: "SPEC-ew8p": {
 	kind:  "Spec"
 	title: "続きの計画"
-	reqs:  ["REQ-v7k2", "REQ-gw3j", "REQ-d6aq", "REQ-qprx"]
+	reqs:  ["REQ-v7k2", "REQ-gw3j", "REQ-d6aq", "REQ-qprx", "REQ-7hcx"]
 }
 
 nodes: "REQ-v7k2": {
@@ -334,6 +334,14 @@ nodes: "REQ-d6aq": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
 	statement: "active の GOAL が 1 つもなく、先行がすべて done の planned の GOAL が残っているとき、その GOAL に見送りの決定（DEC）がなければ違反になる。見送りの決定が superseded なら、見送りの記録がないものとして扱う"
+	verify:    "rule"
+	category:  "function"
+}
+
+nodes: "REQ-7hcx": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "status が done の GOAL が完了条件（REQ-gw3j）を満たさなければ、その GOAL の違反になる。dropped の GOAL と、完了条件を満たした active の GOAL は違反にしない"
 	verify:    "rule"
 	category:  "function"
 }
