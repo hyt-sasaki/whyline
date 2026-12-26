@@ -6,6 +6,7 @@ cue = "0.18"
 
 [settings]
 lockfile = true
+env_shell_expand = true
 
 [env]
 NODE_USE_ENV_PROXY = "1"
