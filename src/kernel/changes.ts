@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, extname, join, posix } from "node:path";
 import {
   type Side, classifier, committedChanges, git, ledgerFiles, matchesPrefix, nulList, readPrefixes, sideClassifier,
-} from "./paths.js";
+} from "./paths.ts";
 import { nodePermissions } from "./permissions.ts";
 
 // Inspect literal run strings and arrays of strings, never executing repository tasks.
@@ -135,7 +135,7 @@ function changes(base: string, after: ReturnType<typeof trackedFiles>, review = 
 export function changedDefinition(files: string[], base: string, after = trackedFiles("HEAD")): string {
   const diff = changes(base, after);
   if (!diff) return "";
-  const sideOf = sideClassifier(files, diff.check);
+  const sideOf = sideClassifier(readPrefixes(files), diff.check);
   const changed: [string, Side][] = [];
   for (const path of diff.paths) {
     const side = sideOf(path);

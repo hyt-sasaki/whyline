@@ -2,8 +2,6 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
-    "allowJs": true,
-    "checkJs": true,
     "rewriteRelativeImportExtensions": true,
     "rootDir": ".",
     "outDir": "../dist"

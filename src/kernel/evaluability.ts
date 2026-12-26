@@ -1,5 +1,5 @@
 import type { SpawnSyncReturns } from "node:child_process";
-import { requireBase } from "./paths.js";
+import { requireBase } from "./paths.ts";
 
 export { requireBase };
 

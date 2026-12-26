@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel) && cd \"$root\" && node --permission --allow-fs-read=\"$root\" --allow-child-process --disable-warning=PERM0002 src/kernel/guard.js || exit 1",
+            "command": "(root=$(git rev-parse --show-toplevel) && cd \"$root\" && . ./src/kernel/guard-cache.sh && exec node --permission --allow-fs-read=\"$root\" \"$@\" --allow-child-process --disable-warning=PERM0002 src/kernel/guard.ts) || exit 1",
             "timeout": 5
           }
         ]

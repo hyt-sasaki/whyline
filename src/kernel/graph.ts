@@ -6,7 +6,7 @@ import { vetDiagnostic } from "./evaluability.ts";
 
 export type Violation = { rule: string; id: string; message: string; fix: string };
 
-export { ledgerFiles } from "./paths.js";
+export { ledgerFiles } from "./paths.ts";
 
 function vetLedger(files: string[]): string | undefined {
   const result = spawnSync("cue", ["vet", "-c", ...files], { encoding: "utf8" });

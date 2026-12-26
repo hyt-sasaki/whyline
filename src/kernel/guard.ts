@@ -1,12 +1,14 @@
+import { spawnSync } from "node:child_process";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { dirname, isAbsolute, join, parse, relative, sep } from "node:path";
-import { committedChanges, git, isPendingMarker, ledgerFiles, nulList, requireBase, sideClassifier } from "./paths.js";
+import {
+  type Side, committedChanges, git, isPendingMarker, ledgerFiles, nulList, readPrefixesAsync, requireBase, sideClassifier,
+} from "./paths.ts";
 
-/** @typedef {{path: string, deletion?: boolean}} Edit */
-/** @typedef {{cwd: string, hook_event_name: string, tool_name: string, tool_input: Record<string, string>}} Hook */
+type Edit = { path: string; deletion?: boolean };
+type Hook = { cwd: string; hook_event_name: string; tool_name: string; tool_input: Record<string, string> };
 
-/** @param {Hook} call @returns {Edit[]} */
-function edits({ hook_event_name, tool_name, tool_input }) {
+function edits({ hook_event_name, tool_name, tool_input }: Hook): Edit[] {
   if (!hook_event_name || !tool_name) throw new Error("missing hook event or tool name");
   if (hook_event_name !== "PreToolUse") return [];
   if (tool_name === "Edit" || tool_name === "Write") return [{ path: tool_input.file_path }];
@@ -14,8 +16,7 @@ function edits({ hook_event_name, tool_name, tool_input }) {
   if (tool_name !== "apply_patch") return [];
 
   const lines = tool_input.command.trim().split(/\r?\n/);
-  /** @type {Edit[]} */
-  const targets = [];
+  const targets: Edit[] = [];
   if (lines[0].trimEnd() !== "*** Begin Patch" || lines.at(-1)?.trimStart() !== "*** End Patch") throw new Error("invalid patch");
   let update = false;
   for (const [i, line] of lines.entries()) {
@@ -33,9 +34,22 @@ function edits({ hook_event_name, tool_name, tool_input }) {
   return targets;
 }
 
+function linkTarget(root: string, path: string): string | undefined {
+  // Git gives us the physical root. Its ancestors cannot be links.
+  if (path === sep || path === root || root.startsWith(path + sep)) return;
+  if (path.startsWith(root + sep)) {
+    return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() ? readlinkSync(path) : undefined;
+  }
+  // An alias of the repository (or an ancestor such as /tmp) is outside Node's read grant.
+  // Ask only for the link text. The absolute path is a single argument, never shell input.
+  const link = spawnSync("readlink", [path], { encoding: "utf8" });
+  if (link.error) throw link.error;
+  if (link.status === 0) return link.stdout.replace(/\n$/, "");
+  if (link.status !== 1) throw new Error(link.stderr.trim() || "readlink failed");
+}
+
 // Resolve each link before the next "..", including links to files that do not exist yet.
-/** @param {string} cwd @param {string} path @returns {string | undefined} */
-function localPath(cwd, path, links = 0) {
+function localPath(cwd: string, path: string, links = 0): string | undefined {
   if (!path || !isAbsolute(cwd)) throw new Error("missing path or cwd");
   const root = process.cwd();
   const absolute = isAbsolute(path) ? path : cwd + sep + path;
@@ -43,10 +57,10 @@ function localPath(cwd, path, links = 0) {
   const parts = absolute.slice(current.length).split(sep);
   for (const [i, part] of parts.entries()) {
     current = join(current, part);
-    if (!current.startsWith(root + sep)) continue;
-    if (!lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()) continue;
+    const target = linkTarget(root, current);
+    if (!target) continue;
     if (links >= 40) throw new Error(`too many symbolic links: ${path}`);
-    return localPath(dirname(current), [readlinkSync(current), ...parts.slice(i + 1)].join(sep), links + 1);
+    return localPath(dirname(current), [target, ...parts.slice(i + 1)].join(sep), links + 1);
   }
   if (current.startsWith(root + sep)) return relative(root, current).split(sep).join("/");
 }
@@ -64,15 +78,16 @@ function branchPaths() {
   return paths;
 }
 
-/** @param {Hook} call */
-function guard(call) {
+async function guard(call: Hook) {
   const targets = edits(call).map(({ path, deletion }) => ({ path: localPath(call.cwd, path), deletion }));
   if (!targets.some(({ path }) => path)) return;
 
   const files = ledgerFiles(join(process.cwd(), "ledger"), join(import.meta.dirname, "../../ledger/schema.cue"));
-  const sideOf = sideClassifier(files);
-  /** @type {Record<import("./paths.js").Side, string[]>} */
-  const proposed = { check: [], impl: [] };
+  // Start CUE before Git. A missing base only matters for a classified edit.
+  const [classes, branch] = await Promise.allSettled([readPrefixesAsync(files), Promise.try(branchPaths)]);
+  if (classes.status === "rejected") throw classes.reason;
+  const sideOf = sideClassifier(classes.value);
+  const proposed: Record<Side, string[]> = { check: [], impl: [] };
   for (const { path, deletion } of targets) {
     if (!path) continue;
     const side = sideOf(path);
@@ -80,18 +95,19 @@ function guard(call) {
   }
   const { check, impl } = proposed;
   if (!check.length && !impl.length) return;
-  const touched = new Set(branchPaths().map(sideOf));
+  if (branch.status === "rejected") throw branch.reason;
+  const touched = new Set(branch.value.map(sideOf));
   if (touched.has("check") && touched.has("impl")) return; // Leave both sides open for repairs.
   if (check.length && impl.length) return `検査側（${check.join("、")}）と実装側（${impl.join("、")}）の編集を別の PR に分けてください。`;
   if (check.length && touched.has("impl")) return `実装側に変更があるため、検査側の ${check.join("、")} は別の PR で編集してください。`;
   if (impl.length && touched.has("check")) return `検査側に変更があるため、実装側の ${impl.join("、")} は別の PR で編集してください。`;
 }
 
-export function runGuard() {
+export async function runGuard() {
   try {
     if (process.argv.length !== 2) throw new Error("Usage: whyline guard");
     process.env.GIT_NO_LAZY_FETCH = "1"; // A partial clone must stay offline too.
-    const reason = guard(JSON.parse(readFileSync(0, "utf8")));
+    const reason = await guard(JSON.parse(readFileSync(0, "utf8")));
     if (reason) console.log(JSON.stringify({
       hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason },
     }));
@@ -101,4 +117,4 @@ export function runGuard() {
   }
 }
 
-if (import.meta.main) runGuard();
+if (import.meta.main) await runGuard();
