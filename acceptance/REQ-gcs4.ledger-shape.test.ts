@@ -61,7 +61,7 @@ for (const [name, fields] of Object.entries(badCharacteristics)) {
   test(`${name} is reported as a ledger shape violation`, () => {
     const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, SPEC, characteristic(fields)) }));
     assert.equal(run.status, 1, run.stderr);
-    assert.ok(violations(run).some((violation) => violation.rule === "REQ-gcs4"));
+    assert.ok(violations(run).some((violation) => violation.rule === "REQ-gcs4" && violation.id === "CHAR-0001"));
   });
 }
 
