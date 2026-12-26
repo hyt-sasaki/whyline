@@ -66,7 +66,7 @@ nodes: "CHAR-5khr": {
 	difficulty: "medium"
 	status:     "guarded"
 	concerns:   ["GOAL-9bj3"]
-	checked_by: ["REQ-ndrt", "REQ-avk3"]
+	checked_by: ["REQ-ndrt", "REQ-avk3", "REQ-hq6t"]
 }
 
 nodes: "CHAR-35mc": {
