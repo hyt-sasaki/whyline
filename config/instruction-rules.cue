@@ -121,7 +121,7 @@ rules: "RULE-d7s6": {
 	category:  "安全"
 	assumes:   "project"
 	why_prose: "検査をまだ書いていない"
-	next:      "追加した skip や eslint-disable など、機械で見える検査停止を先に検出する。"
+	next:      "検査を止めるコメントは `mise run check:lint-comments` が見つける。残りの、追加した skip と todo を先に検出する。"
 	broken:    []
 }
 

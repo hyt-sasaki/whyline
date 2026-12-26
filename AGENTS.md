@@ -46,5 +46,5 @@ TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファ�
 どの単位も Issue の終わりの条件に加えて次を満たせば終わり。
 
 - 手元で `mise run check` を通す。CI が実行するのは、その一部だけ。 <!-- RULE-k4b8 -->
-- 検査を止める変更も弱める変更もない（テストの削除、skip、閾値の緩和、eslint-disable）。 <!-- RULE-d7s6 -->
+- 検査を止める変更も弱める変更もない（テストの削除、skip、閾値の緩和、検査を止めるコメント）。 <!-- RULE-d7s6 -->
 - 試作（whyline-proto）のコードは写さない。参考に読むのはよい。 <!-- RULE-x9v4 -->
