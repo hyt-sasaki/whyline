@@ -3,27 +3,30 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CANNOT_EVALUATE } from "../src/kernel/evaluability.ts";
-import { lines, route } from "./route.ts";
+import { lines, route, type Edits } from "./route.ts";
 
 test("whyline route は、区分と理由を JSON 1 行で出し、終了コード 0 で終わる", async () => {
   for (const [expected, reason, edits] of [
-    ["read-all", "rules/x.rq", { "rules/x.rq": "b\n", "src/a.ts": "b\n" }],
-    ["read-contract", "ledger/more.cue", { "ledger/more.cue": "package ledger\n" }],
-    ["read-contract", "401", { "src/new.ts": lines(401) }],
-    ["auto-merge", "", { "src/a.ts": "b\n" }],
+    ["read-all", /rules\/x\.rq/, { "rules/x.rq": "b\n", "src/a.ts": "b\n" }],
+    ["read-contract", /ledger\/more\.cue/, { "ledger/more.cue": "package ledger\n" }],
+    ["read-contract", /401/, { "src/new.ts": lines(401) }],
+    ["auto-merge", /src\/a\.ts|\d/, { "src/a.ts": "b\n" }],
   ] as const) {
     const run = await route(edits);
     assert.equal(run.status, 0, run.stderr);
     assert.equal(run.lines.length, 1, run.lines.join("\n"));
     const output = JSON.parse(run.lines[0]) as { route: string; reasons: string[] };
-    assert.deepEqual(Object.keys(output), ["route", "reasons"]);
     assert.equal(output.route, expected);
-    assert.ok(output.reasons.length > 0, "理由がありません");
-    assert.ok(output.reasons.some((text) => text.includes(reason)), output.reasons.join("\n"));
+    assert.ok(output.reasons.some((text) => reason.test(text)), `理由に ${reason} がない: ${run.lines[0]}`);
   }
 
-  const same = await route({ "rules/x.rq": "b\n" }, "--base", "HEAD^");
-  assert.equal(JSON.parse(same.lines[0]).route, "read-all");
+  // Only the first commit touches the check side, so the class depends on which base is used.
+  const commits: Edits[] = [{ "rules/x.rq": "b\n" }, { "src/a.ts": "b\n" }];
+  for (const [expected, args] of [["read-all", []], ["auto-merge", ["--base", "HEAD^"]]] as const) {
+    const run = await route(commits, ...args);
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(JSON.parse(run.lines[0]).route, expected, args.join(" "));
+  }
   const missing = await route({ "src/a.ts": "b\n" }, "--base", "no-such-ref");
   assert.equal(missing.status, CANNOT_EVALUATE);
   assert.deepEqual(missing.lines, []);

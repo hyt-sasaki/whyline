@@ -143,7 +143,7 @@ nodes: "REQ-pjre": {
 nodes: "REQ-6edn": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "whyline route は、JSON 1 行 {\"route\": 区分, \"reasons\": [理由]} だけを出し、終了コード 0 で終わる。区分は「全部読む」を read-all、「要求とテストの差分だけ読む」を read-contract、「読まずにマージ」を auto-merge とする。理由は、その区分になったもとのパスか、差分の大きさを含む文にする。基点は whyline check と同じく --base で指定でき、見つからなければ評価できない（終了コード 2）"
+	statement: "whyline route は、区分を route、理由の一覧を reasons に入れた JSON 1 行だけを出し、終了コード 0 で終わる。区分は「全部読む」を read-all、「要求とテストの差分だけ読む」を read-contract、「読まずにマージ」を auto-merge とする。理由は、その区分になったもとのパスか、差分の大きさを含む文にする。基点は whyline check と同じく --base で指定でき、見つからなければ評価できない（終了コード 2）"
 	verify:    "test"
 	category:  "interface"
 }

@@ -14,6 +14,7 @@ const cases: [string, "read-all" | "read-contract" | "auto-merge", Edits][] = [
   ["hard", "read-all", { ...small, "mise.toml": "# b\n" }],
   ["unclassified", "read-all", { ...small, "README.md": "b\n" }],
   ["a free file that an acceptance test reads", "read-all", { ...small, "docs/expected.json": "[]\n" }],
+  ["an impl file that an acceptance test imports", "auto-merge", { "src/used.ts": "b\n" }],
   ["check beats contract", "read-all", { "rules/x.rq": "b\n", "ledger/more.cue": ledger() }],
   ["contract", "read-contract", { ...small, "ledger/more.cue": ledger() }],
   ["impl", "auto-merge", small],
