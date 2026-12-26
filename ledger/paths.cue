@@ -1,0 +1,40 @@
+package ledger
+
+// 分類の意味と当て方は schema.cue の #PathClass、分け方の理由は DEC-9wq4 にある。
+// src/ の道具は impl、このリポジトリの開発用の道具は check。長く当たった先頭を使う。
+paths: {
+	"src/":           "impl"
+	"apm/":           "impl"
+	"dev/kit-tests/": "impl" // src/ と apm/ のテスト。直すときは同じ PR で変える
+
+	"dev/":              "check"
+	"rules/":            "check"
+	"fixtures/":         "check"
+	"scenarios/":        "check"
+	"config/":           "check"
+	"ledger/schema.cue": "check"
+	"ledger/paths.cue":  "check"
+	"AGENTS.md":         "check"
+	".apm/":             "check"
+	".agents/":          "check"
+	".claude/":          "check"
+	".codex/":           "check"
+	"apm.yml":           "check"
+	"apm.lock.yaml":     "check"
+
+	"acceptance/": "contract"
+	"ledger/":     "contract"
+
+	".github/":          "hard"
+	"mise.toml":         "hard"
+	"mise.lock":         "hard"
+	"package.json":      "hard"
+	"package-lock.json": "hard"
+	"tsconfig.json":     "hard"
+	"oxlint.config.ts":  "hard"
+
+	"docs/":      "free"
+	"README.md":  "free"
+	"LICENSE":    "free"
+	".gitignore": "free"
+}
