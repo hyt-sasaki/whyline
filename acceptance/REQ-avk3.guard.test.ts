@@ -200,6 +200,7 @@ test("whyline guard denies the opposite side of a one-sided branch and stays sil
   // The kit's own repository calls the guard from both agents. Run its real hook commands in a copy that has
   // classes and an implementation change: the call must reach the guard, and the denial must reach the agent.
   const kit = kitCopy(t);
+  const inactive = pathWithoutCue("mise", "readlink", "sh");
   const outside = join(tmpdir(), "outside");
   const notebook = (notebook_path: string): Call => ({ tool_name: "NotebookEdit", tool_input: { notebook_path } });
   const claude = [edit, write, notebook];
@@ -215,12 +216,18 @@ test("whyline guard denies the opposite side of a one-sided branch and stays sil
         assert.equal(commands.length, 1, `${settings} should call whyline guard once for ${tool_name}`);
         // Agents may start in a subdirectory.
         const cwd = join(kit, "src");
-        const r = spawnSync("sh", ["-c", commands[0]], {
-          cwd, encoding: "utf8", env: { ...process.env, CLAUDE_PROJECT_DIR: kit, MISE_TRUSTED_CONFIG_PATHS: kit },
-          input: JSON.stringify({ cwd, hook_event_name: "PreToolUse", tool_name, tool_input }),
-        });
-        assert.deepEqual({ status: r.status, stderr: r.stderr }, { status: 0, stderr: "" }, `${settings} ${tool_name}`);
-        return r.stdout;
+        const run = (PATH?: string) => {
+          const r = spawnSync("sh", ["-c", commands[0]], {
+            cwd, encoding: "utf8", env: { ...process.env, PATH, CLAUDE_PROJECT_DIR: kit, MISE_TRUSTED_CONFIG_PATHS: kit },
+            input: JSON.stringify({ cwd, hook_event_name: "PreToolUse", tool_name, tool_input }),
+          });
+          assert.deepEqual({ status: r.status, stderr: r.stderr }, { status: 0, stderr: "" }, `${settings} ${tool_name} PATH=${PATH}`);
+          return r.stdout;
+        };
+        const stdout = run(process.env.PATH);
+        // The agent's shell may not have activated mise. The hook must then find node and cue by itself.
+        assert.equal(run(inactive), stdout, `${settings} should answer the same without node and cue on PATH`);
+        return stdout;
       };
       assert.equal(hook(outside), "", `${settings} should not deny a file outside the repository`);
       const denial = hook(join(kit, "acceptance/new.ts"));

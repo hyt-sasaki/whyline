@@ -47,10 +47,12 @@ export function which(name: string): string | undefined {
 }
 
 /** A PATH that has git but no cue. */
-export function pathWithoutCue(): string {
+export function pathWithoutCue(...alsoLink: string[]): string {
   const bin = mkdtempSync(join(tmpdir(), "whyline-bin-"));
-  const git = which("git");
-  if (git) symlinkSync(git, join(bin, "git"));
+  for (const name of ["git", ...alsoLink]) {
+    const path = which(name);
+    if (path) symlinkSync(path, join(bin, name));
+  }
   return bin;
 }
 

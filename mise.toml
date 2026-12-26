@@ -18,8 +18,9 @@ run = "npm ci --no-audit --no-fund"
 
 [tasks."check:ledger"]
 description = "Check the ledger, rule fixtures and CLI acceptance tests"
-# The kit checks its own ledger even on CI's shallow, detached checkout.
-run = ["node src/main.ts check --base HEAD", "node --test 'fixtures/**/*.test.ts'", "node src/main.ts test"]
+# On a PR, GitHub sets GITHUB_BASE_REF to the branch the PR merges into. A PR stacked on another one must not
+# count the lower PR's files as its own (REQ-2cmn). To try that locally, set GITHUB_BASE_REF to the lower branch.
+run = ["node src/main.ts check ${GITHUB_BASE_REF:+--base \"origin/$GITHUB_BASE_REF\"}", "node --test 'fixtures/**/*.test.ts'", "node src/main.ts test"]
 
 [tasks."check:types"]
 description = "Type-check TypeScript (no emit)"

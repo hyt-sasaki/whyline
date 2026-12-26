@@ -273,6 +273,15 @@ nodes: "DEC-wzvr": {
 	depends_on:    ["REQ-zvpj", "REQ-8x8h", "REQ-2cmn"]
 }
 
+nodes: "DEC-9wq4": {
+	kind:          "Decision"
+	title:         "whyline 自身の開発でも検査側と実装側を分け、開発用の道具の dev/ は検査側に数える"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "キットのテスト 4 本は、キットと同じ PR で直せるよう dev/kit-tests/ に分けて実装側にする。dev/ をどちらでもないとすると、dev/ だけの PR の一部が「読まずにマージ」になる。実装側にすると、道具を足すたびに変える mise.toml と混ざる。マージ済みの 49 本に当てると、分け直しは検査側で 5 本、実装側で 20 本だった。違反かどうかを決める src/kernel/ も実装側なので、小さい変更は「読まずにマージ」になる。その扱いは自動マージを入れる前に決める（#30）"
+	depends_on:    ["REQ-2cmn", "REQ-zvpj", "REQ-pjre"]
+}
+
 nodes: "DEC-rn4d": {
 	kind:          "Decision"
 	title:         "whyline guard は触った側と逆の側の編集だけを止め、判定できないときは止めない"
