@@ -7,6 +7,7 @@ import "strings"
 #SpecID: #ID & =~"^SPEC-"
 #ReqID:  #ID & =~"^REQ-"
 #DecID:  #ID & =~"^DEC-"
+
 // 観点（レビューで何をどう見るかの文章）。定義ファイルには書かず、観点のファイル名から抽出する
 #ViewID: #ID & =~"^VIEW-"
 
@@ -64,7 +65,18 @@ pending: #Pending
 // 同じ先頭には分類を 1 つしか書けない（2 つ書くと定義ファイルの検査で失敗する）。
 // check・hard・contract に当たるパスが検査側、impl が実装側、free は数えない。
 #PathClass: "check" | "hard" | "contract" | "impl" | "free"
-paths: [string]: #PathClass
+paths: [string]:       #PathClass
+paths: [=~#BadPrefix]: error(#PrefixHint)
+
+// 変更の種類の分け方（REQ-3aqd）。paths と同じ書き方と当て方で、レビューの区分とは別に書く。
+// どちらにも当たらないパスは「開発」になるので、書くのは product（配る物）と spec（仕様）だけ。
+#ChangeKind: "product" | "spec"
+kinds: [string]:       #ChangeKind
+kinds: [=~#BadPrefix]: error(#PrefixHint)
+
+// git が出すパスには決して当たらない書き方
+#BadPrefix:  #"^$|^/|//|(^|/)\.{1,2}(/|$)|[*\\]"#
+#PrefixHint: "パスの先頭は、リポジトリのルートからの書き方にしてください（例：src/、mise.toml）。先頭の / と ./、..、*、\\ は使えません。"
 
 // 差分で変わったパスと、その側（REQ-2cmn）。whyline check が git の差分と paths.cue から入れ、
 // 定義ファイルには書かない。分類に当たらないパスは入れない。
