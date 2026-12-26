@@ -7,7 +7,7 @@
 // One test on purpose: while REQ-avk3 is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -52,6 +52,23 @@ function repo(t: TestContext) {
   };
   git("switch", "-qc", "work");
   return { dir, git, put, commit };
+}
+
+/** The kit's working tree as a repository of its own, on a branch that has changed one implementation file. */
+function kitCopy(t: TestContext): string {
+  const files = spawnSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: KIT, encoding: "utf8" }).stdout;
+  const dir = makeRepo({ "ledger/fixture.cue": ledger(`paths: "src/": "impl"`, `paths: "acceptance/": "contract"`) });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const path of files.split("\0")) {
+    if (path && existsSync(join(KIT, path))) cpSync(join(KIT, path), join(dir, path), { verbatimSymlinks: true });
+  }
+  for (const args of [["add", "-A"], ["commit", "-qm", "kit"], ["update-ref", "refs/remotes/origin/main", "HEAD"]]) {
+    const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { cwd: dir, encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+  }
+  symlinkSync(join(KIT, "node_modules"), join(dir, "node_modules"));
+  writeFileSync(join(dir, "src/new.ts"), "// changed\n");
+  return dir;
 }
 
 function guard(cwd: string, call: Call, env: { PATH?: string } = {}) {
@@ -112,6 +129,13 @@ test("whyline guard denies the opposite side of a one-sided branch and stays sil
   denied(impl.dir, write(inImpl("docs/links/r/new.rq")), "rules/new.rq");
   denied(impl.dir, edit(inImpl("src/link.rq")), "rules/a.rq");
   denied(impl.dir, edit(inImpl("src/../rules/a.rq")), "rules/a.rq");
+  // The agent may have opened the repository itself through a link.
+  const opened = `${impl.dir}-link`;
+  symlinkSync(impl.dir, opened);
+  t.after(() => rmSync(opened, { force: true }));
+  denied(opened, edit(join(opened, "rules/a.rq")), "rules/a.rq");
+  denied(impl.dir, edit(join(opened, "rules/a.rq")), "rules/a.rq");
+  denied(opened, patch("*** Update File: rules/a.rq", "@@", "-", "+x"), "rules/a.rq");
   // The hook may run in a subdirectory: Codex resolves the patch paths from cwd.
   denied(inImpl("src"), patch("*** Update File: ../rules/a.rq", "@@", "-", "+x"), "rules/a.rq");
   denied(impl.dir, patch("*** Add File: rules/b.rq", "+x"), "rules/b.rq");
@@ -173,22 +197,37 @@ test("whyline guard denies the opposite side of a one-sided branch and stays sil
     assert.notEqual(r.stderr.trim(), "", `${name} should say why`);
   }
 
-  // The kit's own repository calls the guard from both agents. A file outside the repository has no side.
-  const outside = mkdtempSync(join(tmpdir(), "whyline-guard-"));
-  t.after(() => rmSync(outside, { recursive: true, force: true }));
-  const hooks = [
-    { settings: ".claude/settings.json", calls: [edit(join(outside, "x")), write(join(outside, "x")), { tool_name: "NotebookEdit", tool_input: { notebook_path: join(outside, "x") } }] },
-    { settings: ".codex/hooks.json", calls: [patch(`*** Add File: ${join(outside, "x")}`, "+x")] },
-  ];
-  for (const { settings, calls } of hooks) {
+  // The kit's own repository calls the guard from both agents. Run its real hook commands in a copy that has
+  // classes and an implementation change: the call must reach the guard, and the denial must reach the agent.
+  const kit = kitCopy(t);
+  const outside = join(tmpdir(), "outside");
+  const notebook = (notebook_path: string): Call => ({ tool_name: "NotebookEdit", tool_input: { notebook_path } });
+  const claude = [edit, write, notebook];
+  const codex = (path: string) => patch(`*** Add File: ${path}`, "+x");
+  for (const [settings, calls] of [[".claude/settings.json", claude], [".codex/hooks.json", [codex]]] as const) {
     const groups: { matcher?: string; hooks: { command: string }[] }[] =
       JSON.parse(readFileSync(join(KIT, settings), "utf8")).hooks.PreToolUse ?? [];
     for (const call of calls) {
-      const commands = groups.filter(({ matcher }) => !matcher || matcher === "*" || new RegExp(`^(?:${matcher})$`).test(call.tool_name))
-        .flatMap((group) => group.hooks.map((hook) => hook.command)).filter((command) => /\bguard\b/.test(command));
-      assert.equal(commands.length, 1, `${settings} should call whyline guard once for ${call.tool_name}`);
-      const r = spawnSync("sh", ["-c", commands[0]], { cwd: join(KIT, "src"), encoding: "utf8", input: JSON.stringify({ cwd: join(KIT, "src"), hook_event_name: "PreToolUse", ...call }) });
-      assert.deepEqual({ status: r.status, stdout: r.stdout, stderr: r.stderr }, { status: 0, stdout: "", stderr: "" }, `${settings} ${call.tool_name}`);
+      const hook = (path: string) => {
+        const { tool_name, tool_input } = call(path);
+        const commands = groups.filter(({ matcher }) => !matcher || matcher === "*" || new RegExp(`^(?:${matcher})$`).test(tool_name))
+          .flatMap((group) => group.hooks.map((entry) => entry.command)).filter((command) => /\bguard\b/.test(command));
+        assert.equal(commands.length, 1, `${settings} should call whyline guard once for ${tool_name}`);
+        // Agents may start in a subdirectory.
+        const cwd = join(kit, "src");
+        const r = spawnSync("sh", ["-c", commands[0]], {
+          cwd, encoding: "utf8", env: { ...process.env, CLAUDE_PROJECT_DIR: kit, MISE_TRUSTED_CONFIG_PATHS: kit },
+          input: JSON.stringify({ cwd, hook_event_name: "PreToolUse", tool_name, tool_input }),
+        });
+        assert.deepEqual({ status: r.status, stderr: r.stderr }, { status: 0, stderr: "" }, `${settings} ${tool_name}`);
+        return r.stdout;
+      };
+      assert.equal(hook(outside), "", `${settings} should not deny a file outside the repository`);
+      const denial = hook(join(kit, "acceptance/new.ts"));
+      assert.notEqual(denial, "", `${settings} should pass the denial on to the agent`);
+      const { permissionDecision, permissionDecisionReason } = JSON.parse(denial).hookSpecificOutput;
+      assert.equal(permissionDecision, "deny", settings);
+      assert.ok(permissionDecisionReason.includes("acceptance/new.ts"), permissionDecisionReason);
     }
   }
 });
