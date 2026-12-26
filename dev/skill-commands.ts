@@ -10,9 +10,13 @@ function checkFile(file: string, verbs: Set<string>, tasks: Set<string>): void {
     .map((line, i) => line.replace(/(?<![\w.:-])(?:whyline|mise)(?=\s|$)/g, `$&\0${i + 1}`)).join("\n");
   marked.walkTokens(marked.lexer(source), (token) => {
     if (token.type !== "code" && token.type !== "codespan") return;
-    const command = /(?:whyline\0(\d+)|mise\0(\d+)[ \t]+run)[ \t]+([\p{L}\p{N}_][\p{L}\p{N}_:./+@-]*)/gu;
-    for (const [, verbLine, taskLine, name] of token.text.matchAll(command)) {
-      if ((verbLine ? verbs : tasks).has(name)) continue;
+    const command = /(?:whyline\0(\d+)|mise\0(\d+)[ \t]+run(?:[ \t]+--[^\s;&|]*)*)[ \t]+/g;
+    for (const match of token.text.matchAll(command)) {
+      const [, verbLine, taskLine] = match;
+      const rest = token.text.slice(match.index + match[0].length);
+      // Match a literal name with optional paired quotes, leaving placeholders such as <task> alone.
+      const name = /^(["']?)([\p{L}\p{N}_][\p{L}\p{N}_:./+@-]*)\1/u.exec(rest)?.[2];
+      if (!name || (verbLine ? verbs : tasks).has(name)) continue;
       console.error(`${file}:${verbLine ?? taskLine}: ${verbLine ? "whyline" : "mise run"} ${name} は存在しません`);
       process.exitCode = 1;
     }
