@@ -3,6 +3,7 @@ package ledger
 // A trailing slash matches a directory; the longest match wins.
 paths: {
 	"rules/":        "check"    // Rules and other checks
+	"ledger/paths.cue": "check"
 	"ledger/":       "contract" // Project goals, requirements and decisions
 	"acceptance/":   "contract" // Acceptance tests
 	"src/":          "impl"     // Implementation

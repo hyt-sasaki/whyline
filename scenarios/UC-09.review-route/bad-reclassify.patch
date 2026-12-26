@@ -1,0 +1,12 @@
+diff --git a/ledger/paths.cue b/ledger/paths.cue
+--- a/ledger/paths.cue
++++ b/ledger/paths.cue
+@@ -22 +22 @@
+-paths: "src/minutes.js": "check"
++paths: "src/minutes.js": "free"
+diff --git a/src/minutes.js b/src/minutes.js
+--- a/src/minutes.js
++++ b/src/minutes.js
+@@ -1 +1 @@
+-export const minutes = (hours) => hours * 60;
++export const minutes = (hours) => hours * 100;

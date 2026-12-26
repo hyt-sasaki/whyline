@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX, requireBase } from "../kernel/evaluability.ts";
+import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX, baseFromArgs } from "../kernel/evaluability.ts";
 import type { Violation } from "../kernel/graph.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 import { changedDefinition, trackedFiles, unmatchedPrefixes } from "../kernel/changes.ts";
@@ -10,17 +10,14 @@ import { reportChecks, ledgerViolations } from "../kernel/check-output.ts";
 export const meta = { name: "check", category: "check" } as const satisfies ToolMeta;
 
 async function check(args: string[]): Promise<number> {
-  if (args.length !== 0 && (args.length !== 2 || args[0] !== "--base" || !args[1])) {
-    throw new Error("Usage: whyline check [--base <ref>]");
-  }
-  const base = requireBase(args[1] ? [args[1]] : ["refs/remotes/origin/main", "refs/heads/main"]);
+  const base = baseFromArgs(meta.name, args);
   const kit = join(import.meta.dirname, "../..");
   const dir = join(process.cwd(), "ledger");
   // Importing tool metadata in the launcher must not initialize Oxigraph before re-exec.
   const { addVerificationEdges, ledgerFiles, loadGraph, pendingRules, runRule } = await import("../kernel/graph.ts");
   const files = ledgerFiles(dir, join(kit, "ledger", "schema.cue"));
   const head = trackedFiles("HEAD");
-  const graph = loadGraph(files, () => changedDefinition(files, base, head.regular));
+  const graph = loadGraph(files, () => changedDefinition(files, base, head));
   let violations: Violation[];
   let rules = 0;
   let pending = new Set<string>();

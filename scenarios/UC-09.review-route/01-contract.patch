@@ -1,0 +1,10 @@
+diff --git a/ledger/uc09.cue b/ledger/uc09.cue
+new file mode 100644
+--- /dev/null
++++ b/ledger/uc09.cue
+@@ -0,0 +1,5 @@
++package ledger
++
++nodes: "GOAL-0009": {kind: "Goal", title: "作業時間を分で集計する", status: "active", metric: "換算ミスの件数", budget: "1 日"}
++nodes: "SPEC-0009": {kind: "Spec", title: "時間を分に換算する", reqs: ["REQ-0009"]}
++nodes: "REQ-0009": {kind: "Req", goal: "GOAL-0009", statement: "minutes は時間数を分に換算する", verify: "manual", category: "function"}

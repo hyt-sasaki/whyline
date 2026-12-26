@@ -6,21 +6,7 @@ import { vetDiagnostic } from "./evaluability.ts";
 
 export type Violation = { rule: string; id: string; message: string; fix: string };
 
-export function ledgerFiles(dir: string, schema = join(dir, "schema.cue")): string[] {
-  const cueIn = (d: string) => readdirSync(d).filter((f) => f.endsWith(".cue")).sort().map((f) => join(d, f));
-  const pending = join(dir, "pending");
-  let files: string[];
-  try {
-    files = cueIn(dir);
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      throw new Error("ledger/ が見つかりません。定義ファイルのあるリポジトリの最上位で実行してください。");
-    }
-    throw error;
-  }
-  if (existsSync(pending)) files.push(...cueIn(pending));
-  return files.includes(schema) ? files : [schema, ...files];
-}
+export { ledgerFiles } from "./ledger-files.ts";
 
 function vetLedger(files: string[]): string | undefined {
   const result = spawnSync("cue", ["vet", "-c", ...files], { encoding: "utf8" });

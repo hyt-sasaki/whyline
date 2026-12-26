@@ -1,0 +1,7 @@
+diff --git a/ledger/paths.cue b/ledger/paths.cue
+--- a/ledger/paths.cue
++++ b/ledger/paths.cue
+@@ -20 +20,3 @@
+ }
++
++paths: "src/minutes.js": "check"
