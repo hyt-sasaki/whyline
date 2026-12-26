@@ -5,6 +5,9 @@ const jst = 9 * 3_600_000;
 export const localDate = (time: number) => new Date(time + jst).toISOString().slice(0, 10);
 export const localTime = (time: number) => new Date(time + jst).toISOString().slice(0, 16).replace("T", " ") + " JST";
 export const labeled = (issue: Issue, name: string) => issue.labels.some(label => label.name === name);
+export const isDeferred = (issue: Issue) => labeled(issue, "kind:deferred");
+// ラベルの付け替え中は、いまの判断にも過去の週の判断待ちにも先送りを含めない。
+export const needsDecision = (issue: Issue) => labeled(issue, "kind:decision") && !isDeferred(issue);
 
 function median(days: number[]) {
   if (!days.length) return null;
@@ -22,7 +25,7 @@ export function weeks(now: number, issues: Issue[], pulls: Pull[], reviews: (mer
     if (!pr.merged_at) continue;
     const merged = Date.parse(pr.merged_at);
     if (merged > now) continue;
-    for (const n of pr.closes) {
+    for (const n of pr.targets) {
       if (merged < (firstMerge.get(n) ?? Infinity)) firstMerge.set(n, merged);
     }
   }
@@ -40,7 +43,7 @@ export function weeks(now: number, issues: Issue[], pulls: Pull[], reviews: (mer
       const merged = firstMerge.get(issue.number);
       if (merged !== undefined && within(merged) && created <= merged) days.push((merged - created) / day);
       // 過去のラベル履歴は使わない。現在のラベルと作成・終了時刻から各週末の待ちを復元する。
-      if (labeled(issue, "kind:decision") && created < end &&
+      if (needsDecision(issue) && created < end &&
           (issue.state === "open" || (issue.closed_at && Date.parse(issue.closed_at) >= end))) {
         pending.push((end - 1 - created) / day);
       }
