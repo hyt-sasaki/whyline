@@ -1,46 +1,122 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { marked } from "marked";
 
-function checkFile(file: string, verbs: Set<string>, tasks: Set<string>): void {
+// Split one command into literal arguments. Never expand variables, substitutions or globs.
+function miseArgs(text: string, start: number, where: string) {
+  const args: string[] = [];
+  let word: string | undefined;
+  let quote = "";
+  let i = start;
+  for (; i < text.length; i++) {
+    const c = text[i];
+    if (c === "<") {
+      const placeholder = /^<[^<>\n]+>/.exec(text.slice(i));
+      if (placeholder) return { args: [], end: i + placeholder[0].length };
+    }
+    if (!quote && (/[;&|<>\n]/.test(c) || (c === "#" && word === undefined))) break;
+    if (c === "\\" && quote !== "'" && text[i + 1] === "\n") {
+      i++;
+      continue;
+    }
+    if (!quote && /[ \t]/.test(c)) {
+      if (word !== undefined) args.push(word);
+      word = undefined;
+      continue;
+    }
+    word ??= "";
+    if (c === quote) quote = "";
+    else if (!quote && (c === "'" || c === '"')) quote = c;
+    else if (c === "\\" && quote !== "'" && (!quote || /["\\$\x60]/.test(text[i + 1]))) {
+      if (++i === text.length) throw new Error(`${where}: mise run の引数が途中で終わっています。`);
+      word += text[i];
+    } else word += c;
+  }
+  if (quote) throw new Error(`${where}: mise run の引用符が閉じていません。`);
+  if (word !== undefined) args.push(word);
+  return { args: args.map((arg) => arg.replace(/\0\d+/g, "")), end: i };
+}
+
+function missingTask(args: string[], where: string): Promise<string | undefined> {
+  // Even a dry run can load another project's executable config. Check the
+  // unquoted arguments before mise sees them, without trying to locate TASK.
+  for (const arg of args) {
+    if (arg === "--") break;
+    const changesConfig = /^--(?:at|at-setup|cd|env|flake|hook)(?:=|$)/.test(arg);
+    const overridesDryRun = /^--(?:no-dry-run(?:=|$)|dry-run=(?!true$))/.test(arg);
+    const unsafeShort = /^-[a-zA-Z]*(?:[CE]|n=)/.test(arg);
+    if (changesConfig || overridesDryRun || unsafeShort) {
+      throw new Error(`${where}: mise run の検査では ${arg} を使えません。`);
+    }
+  }
+  return new Promise((resolve, reject) => {
+    // Dependency providers can evaluate skip_if even during a dry run.
+    execFile("mise", ["run", "--dry-run", "--no-deps", "--skip-tools", ...args], {
+      timeout: 30_000,
+      // Don't let --yes grant trust or make a task file executable.
+      env: { ...process.env, MISE_COLOR: "0", MISE_NO_HOOKS: "1", __MISE_REQUIRE_EXPLICIT_TRUST: "1" },
+    }, (error, _, stderr) => {
+      if (!error) return resolve(undefined);
+      // Missing dependencies also exit 1. Only accept mise's diagnostic for a named task.
+      const name = /^(?:mise ERROR | +0: )no (?:global |non-global )?task (.+) found$/m.exec(stderr)?.[1];
+      if (error.code === 1 && name && !name.startsWith("-") && args.includes(name)) return resolve(name);
+      reject(new Error(`${where}: mise run を検査できません: ${stderr.trim() || error.message}`));
+    }).stdin?.end();
+  });
+}
+
+async function checkFile(file: string, usage: Promise<Set<string>>): Promise<void> {
   // marked has no source positions and folds newlines in code spans. Tag the
   // program names first so identical commands in prose cannot shift a report.
   const source = readFileSync(file, "utf8").replaceAll("\0", "\uFFFD").split(/\r\n?|\n/)
     .map((line, i) => line.replace(/(?<![\w.:-])(?:whyline|mise)(?=\s|$)/g, `$&\0${i + 1}`)).join("\n");
+  const snippets: string[] = [];
   marked.walkTokens(marked.lexer(source), (token) => {
-    if (token.type !== "code" && token.type !== "codespan") return;
-    const command = /(?:whyline\0(\d+)|mise\0(\d+)[ \t]+run(?:[ \t]+--[^\s;&|]*)*)[ \t]+/g;
-    for (const match of token.text.matchAll(command)) {
+    if (token.type === "code" || token.type === "codespan") snippets.push(token.text);
+  });
+  for (const text of snippets) {
+    const command = /(?:whyline\0(\d+)|mise\0(\d+)[ \t]+run)[ \t]+/g;
+    let match;
+    while ((match = command.exec(text))) {
       const [, verbLine, taskLine] = match;
-      const rest = token.text.slice(match.index + match[0].length);
-      // Match a literal name with optional paired quotes, leaving placeholders such as <task> alone.
-      const name = /^(["']?)([\p{L}\p{N}_][\p{L}\p{N}_:./+@-]*)\1/u.exec(rest)?.[2];
-      if (!name || (verbLine ? verbs : tasks).has(name)) continue;
-      console.error(`${file}:${verbLine ?? taskLine}: ${verbLine ? "whyline" : "mise run"} ${name} は存在しません`);
+      const where = `${file}:${verbLine ?? taskLine}`;
+      let name;
+      if (verbLine) {
+        name = /^(["']?)([\p{L}\p{N}_][\p{L}\p{N}_:./+@-]*)\1/u.exec(text.slice(command.lastIndex))?.[2];
+        const verbs = await usage;
+        if (!name || !verbs.size || verbs.has(name)) continue;
+      } else {
+        const { args, end } = miseArgs(text, command.lastIndex, where);
+        command.lastIndex = end;
+        if (!args.length) continue;
+        name = await missingTask(args, where);
+        if (!name) continue;
+      }
+      console.error(`${where}: ${verbLine ? "whyline" : "mise run"} ${name} は存在しません`);
       process.exitCode = 1;
     }
-  });
+  }
 }
 
 try {
   const [dir, ...extra] = process.argv.slice(2);
   if (!dir || extra.length) throw new Error("使い方: node dev/skill-commands.ts <スキルのフォルダ>");
 
-  const usage = spawnSync(process.execPath, [join(import.meta.dirname, "../src/main.ts")], { encoding: "utf8" });
-  if (usage.error) throw usage.error;
-  const verbs = new Set([...usage.stderr.matchAll(/\bwhyline ([\w-]+)/g)].map((m) => m[1]));
-  if (!verbs.size) throw new Error("whyline の使い方から動詞を取得できません。");
-
-  const list = execFileSync("mise", ["tasks", "ls", "--json", "--hidden", "--no-global"], { encoding: "utf8" });
-  const entries: { name: string; aliases: string[] }[] = JSON.parse(list);
-  const tasks = new Set(entries.flatMap(({ name, aliases }) => [name, ...aliases]));
+  // Read the CLI usage while mise checks tasks. With no verb, whyline prints
+  // usage on stderr and exits non-zero. An empty list is a check failure.
+  const usage = new Promise<Set<string>>((resolve) => {
+    execFile(process.execPath, [join(import.meta.dirname, "../src/main.ts")], (_error, _stdout, stderr) => {
+      resolve(new Set([...stderr.matchAll(/\bwhyline ([\w-]+)/g)].map((m) => m[1])));
+    });
+  });
 
   for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
     if (entry.isFile() && /\.(?:md|markdown)$/i.test(entry.name)) {
-      checkFile(join(entry.parentPath, entry.name), verbs, tasks);
+      await checkFile(join(entry.parentPath, entry.name), usage);
     }
   }
+  if (!(await usage).size) throw new Error("whyline の使い方から動詞を取得できません。");
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 2;

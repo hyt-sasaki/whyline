@@ -1,29 +1,108 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
+
+function check(t: TestContext, lines: string[], env: NodeJS.ProcessEnv = {}) {
+  const cwd = mkdtempSync(join(tmpdir(), "whyline-skill-commands-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, "mise-tasks"));
+  const script = join(cwd, "mise-tasks", "untouched");
+  writeFileSync(script, "#!/bin/sh\ntouch task-ran\n", { mode: 0o600 });
+  writeFileSync(join(cwd, "mise.toml"), `
+[tasks.check]
+alias = "verify"
+run = "touch task-ran"
+[tasks."check:ci"]
+run = "touch task-ran"
+[tasks.broken]
+depends = ["missing-dependency"]
+run = "touch task-ran"
+`);
+  writeFileSync(join(cwd, "SKILL.md"), lines.join("\n"));
+  const trusted = [cwd, process.env.MISE_TRUSTED_CONFIG_PATHS].filter(Boolean).join(delimiter);
+  const result = spawnSync(process.execPath, [join(import.meta.dirname, "skill-commands.ts"), "."], {
+    cwd, encoding: "utf8", timeout: 30_000, env: { ...process.env, MISE_TRUSTED_CONFIG_PATHS: trusted, ...env },
+  });
+  assert.ifError(result.error);
+  assert.equal(statSync(script).mode & 0o111, 0, "the check made a file executable");
+  assert.equal(existsSync(join(cwd, "task-ran")), false, "the check ran a task");
+  assert.equal(existsSync(join(cwd, "shell-ran")), false, "the check ran a shell command");
+  return result;
+}
 
 for (const [command, missing] of [
   ["mise run 'check:missing'", "check:missing"],
   ["mise run --continue-on-error nope", "nope"],
+  ["mise run --jobs 4 nope", "nope"],
+  ["mise run -q nope", "nope"],
+  ["mise run -qy untouched", "untouched"],
+  ["mise run -v -j2 'no such task'", "no such task"],
+  ['mise run check:ci ::: "nope"', "nope"],
 ]) {
   test(`report the task name in ${command}`, (t) => {
-    const cwd = mkdtempSync(join(tmpdir(), "whyline-skill-commands-"));
-    t.after(() => rmSync(cwd, { recursive: true, force: true }));
-    writeFileSync(join(cwd, "mise.toml"), '[tasks.check]\nrun = "true"\n');
-    writeFileSync(join(cwd, "SKILL.md"), [
+    const result = check(t, [
       '`mise run --continue-on-error "check"`',
       "`mise run <タスク>`",
       `\`${command}\``,
-    ].join("\n"));
-    const trusted = [cwd, process.env.MISE_TRUSTED_CONFIG_PATHS].filter(Boolean).join(delimiter);
-    const result = spawnSync(process.execPath, [join(import.meta.dirname, "skill-commands.ts"), "."], {
-      cwd, encoding: "utf8", timeout: 30_000, env: { ...process.env, MISE_TRUSTED_CONFIG_PATHS: trusted },
-    });
-    assert.ifError(result.error);
+    ]);
     assert.equal(result.status, 1, result.stderr);
     assert.equal(result.stderr.trim(), `SKILL.md:3: mise run ${missing} は存在しません`);
   });
 }
+
+test("let mise resolve options, quoted names, aliases and multiple tasks without running them", (t) => {
+  const result = check(t, [
+    "`mise run --jobs 4 check`",
+    "`mise run -q check:ci`",
+    "`mise run -j4 'verify' ::: check:ci`",
+    '`mise run --jobs="4" ch"ec"k`',
+    "`mise run -osummary check>shell-ran`",
+    "`mise run check -- --cd somewhere`",
+    "`mise run --jobs 4 <タスク>`",
+    "`mise run missing -- <PR 本文のファイル>`",
+  ]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, "");
+});
+
+test("keep quoted separators literal and check each command without starting a shell", (t) => {
+  const result = check(t, [
+    "```sh",
+    'mise run check "a ; mise run literal" "$(touch shell-ran)" `touch shell-ran` ; touch shell-ran',
+    "mise run --force check && mise run -q 'one' | mise run \\",
+    "  --jobs 4 two",
+    "```",
+  ]);
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(result.stderr.trim(), [
+    "SKILL.md:3: mise run one は存在しません",
+    "SKILL.md:3: mise run two は存在しません",
+  ].join("\n"));
+});
+
+for (const args of ["--jobs four check", "broken", "--unknown check", '"unclosed']) {
+  test(`do not report a missing task for ${args}`, (t) => {
+    const result = check(t, [`\`mise run ${args}\``]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /SKILL\.md:1:/);
+    assert.doesNotMatch(result.stderr, /は存在しません/);
+  });
+}
+
+for (const args of ['"--dry-run=false"', "--at-setup 'touch shell-ran'", '--c"d"=nested', "-q'Cnested'"]) {
+  test(`reject unsafe mise arguments after splitting ${args}`, (t) => {
+    const result = check(t, [`\`mise run ${args} check\``]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /SKILL\.md:1: .*使えません/);
+  });
+}
+
+test("a missing mise is a check failure", (t) => {
+  const result = check(t, ["`mise run check`"], { PATH: "" });
+  assert.equal(result.status, 2, result.stderr);
+  assert.match(result.stderr, /mise.*ENOENT/);
+  assert.doesNotMatch(result.stderr, /は存在しません/);
+});
