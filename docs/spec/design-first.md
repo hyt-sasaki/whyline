@@ -1,6 +1,6 @@
 # 設計（最初の段階）
 
-最初の段階のキットは、定義ファイル（CUE）とコードから毎回 1 つのグラフを作り、SPARQL の規則を流して 3 値の結果を返す小さな CLI と、それを新しいプロジェクトに据え付ける雛形・スキル・フックの組です。ツールは 5 つ（check・guard・route・query・init）で、規則・クエリ・lint の設定はデータとして足します。GOAL-m483 以降の部品は[設計（2 段階目以降）](design-later.md)にあります。
+最初の段階のキットは、定義ファイル（CUE）とコードから毎回 1 つのグラフを作り、SPARQL の規則を流して 3 値の結果を返す小さな CLI と、それを新しいプロジェクトに据え付ける雛形・スキル・フックの組です。ツールは 6 つ（check・guard・route・query・init・test）で、規則・クエリ・lint の設定はデータとして足します。GOAL-m483 以降の部品は[設計（2 段階目以降）](design-later.md)にあります。
 
 ## 全体の流れ
 
@@ -28,7 +28,7 @@ whyline/
 
 ## ツールの一覧と権限
 
-最初の段階のツールは 5 つです。計測は専用のツールを作らず、gh と mise で済ませます。
+最初の段階で設計する 6 つのツールのうち、現在の [CLI](../../src/main.ts) で使えるのは `check`、`query`、`init`、`test` の 4 つです。計測は専用のツールを作らず、gh と mise で済ませます。
 
 | 呼び方 | カテゴリー | 層 | 入力 | 出力 |
 | --- | --- | --- | --- | --- |
@@ -37,6 +37,7 @@ whyline/
 | `whyline route` | 導出 | L2 | 検査を通ったグラフ | レビューの区分と理由の JSON 1 行 |
 | `whyline query <名前> [ID]` | クエリ | L2 | 検査を通ったグラフ、`queries/<名前>.rq` | 結果の行 |
 | `whyline init [area <名前>]` | 生成 | L2 | `templates/` | リポジトリ内のファイル（あるものは触らない） |
+| `whyline test` | 接着 | L3 | 定義ファイル、実装待ちの印、`acceptance/` のテスト | 実装待ち・違反の報告と集計（JSON）、終了コード |
 | `mise run check` | 接着 | L3 | — | whyline check、tsc、ESLint、dependency-cruiser、実装待ちを理解する受け入れテストの実行、apm audit を順に呼ぶ。CI もローカルもこの 1 つを呼び、node --test を直接は呼ばない |
 | `mise run metrics` | 接着 | L3 | gh の出力 | 週次の 3 指標 |
 
@@ -52,7 +53,9 @@ whyline/
 
 実装待ちの印の置き方と、1 件 1 ファイルにする理由は[決定の定義](../../ledger/decisions.cue)の DEC-c5p5 を参照してください。`cue vet ./ledger` は下のディレクトリを読まないので、検査の入口では `ledger/` と `ledger/pending/` のファイルを並べて cue に渡します（[ファイルの集め方](../../src/kernel/graph.ts)）。
 
-ツールのカテゴリーは全部で 7 つです（guard、check、derive、generate、query、effect、glue）。最初の段階のツール 5 つが使うのはこのうち 5 つで、effect と glue に当たるツールは最初の段階にはありません。
+ツールのカテゴリーは全部で 7 つです（guard、check、derive、generate、query、effect、glue）。最初の段階で使うのはこのうち 6 つで、`effect` に当たるツールはありません。
+
+[`whyline test`](../../src/tools/test.ts) は、実装待ちのテストの型検査とプロジェクトの受け入れテストの実行をつなぐため、接着（`glue`）に当たります。プロジェクトのテストは一時ファイルやネイティブアドオンを使うことがあるので、`whyline test` には従来どおり Node.js の権限フラグによる制限を加えません。信頼できるプロジェクトでのみ実行してください。
 
 グラフのノードと辺は次のとおりです。定義ファイルから来るものと、コードから抽出するものが同じグラフに入ります。
 
