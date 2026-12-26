@@ -60,7 +60,7 @@ test("a skill may only name whyline verbs and mise tasks that exist", () => {
     [`${FENCE}sh\nwhyline check\nmise run nope\n${FENCE}`, "", "mise run nope", "skills/sample/SKILL.md:8"],
     ["Run `whyline check`.", "Then `mise run check:missing`.", "mise run check:missing", "skills/sample/references/more.md:3"],
     // A known verb earlier on the line does not excuse an unknown one after it.
-    ["Run `whyline check && whyline guard x`.", "", "whyline guard", "skills/sample/SKILL.md:6"],
+    ["Run `whyline check && whyline nope x`.", "", "whyline nope", "skills/sample/SKILL.md:6"],
     // A task name is compared whole: `check` exists, `checks` does not.
     ["Run `mise run checks`.", "", "mise run checks", "skills/sample/SKILL.md:6"],
   ];

@@ -129,6 +129,13 @@ test("whyline guard denies the opposite side of a one-sided branch and stays sil
   denied(impl.dir, write(inImpl("docs/links/r/new.rq")), "rules/new.rq");
   denied(impl.dir, edit(inImpl("src/link.rq")), "rules/a.rq");
   denied(impl.dir, edit(inImpl("src/../rules/a.rq")), "rules/a.rq");
+  // The agent may have opened the repository itself through a link.
+  const opened = `${impl.dir}-link`;
+  symlinkSync(impl.dir, opened);
+  t.after(() => rmSync(opened, { force: true }));
+  denied(opened, edit(join(opened, "rules/a.rq")), "rules/a.rq");
+  denied(impl.dir, edit(join(opened, "rules/a.rq")), "rules/a.rq");
+  denied(opened, patch("*** Update File: rules/a.rq", "@@", "-", "+x"), "rules/a.rq");
   // The hook may run in a subdirectory: Codex resolves the patch paths from cwd.
   denied(inImpl("src"), patch("*** Update File: ../rules/a.rq", "@@", "-", "+x"), "rules/a.rq");
   denied(impl.dir, patch("*** Add File: rules/b.rq", "+x"), "rules/b.rq");
