@@ -18,7 +18,8 @@ const PATHS = ledger(
   `paths: "acceptance/": "check"`,
   `paths: "src/contract/": "contract"`,
   `paths: "src/": "impl"`,
-  `paths: "docs/": "free"`,
+  // A free file still counts as check side when a task or a test uses it.
+  ...["docs/", "ledger/", "data/", "support/", "tools/", "scripts/", "mise.toml", "package.json", "README.md"].map((path) => `paths: "${path}": "free"`),
 );
 const BASE = {
   "ledger/ledger.cue": ledger(GOAL, REQ, SPEC),
@@ -74,7 +75,7 @@ test("a diff that touches both the check side and the implementation side is a v
   assert.equal(mixed(changed(["rules/x.rq", "src/used.ts"])).length, 1);
   assert.equal(mixed(changed(["rules/x.rq", "src/start.ts"])).length, 1);
 
-  // One side only, or free and unclassified paths next to one side, passes the check (exit 0).
+  // One side only, or free paths next to one side, passes the check (exit 0).
   for (const paths of [["src/a.ts"], ["rules/x.rq", "acceptance/REQ-0001.flow.test.ts"], ["src/a.ts", "docs/note.md"], ["rules/x.rq", "README.md"]]) {
     assertClean(changed(paths), paths.join(", "));
   }
