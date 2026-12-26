@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { withCheckPage } from "../check-browser.ts";
 import { generate } from "./dashboard.ts";
-import { december26, decemberFixture, earlier, fixture, now } from "./fixture.ts";
+import { december26, decemberFixture, earlier, fixture, mapFixture, now } from "./fixture.ts";
+import { axis, keyboard, readability } from "./checks.browser.ts";
 import { previous } from "./state.ts";
 
 await withCheckPage(async page => {
@@ -26,8 +27,13 @@ await withCheckPage(async page => {
     await page.setContent(html);
     await page.evaluate(() => document.fonts.ready);
     const initial = await measure();
+    const first = (await page.locator('[data-stage="M1"]').boundingBox())!;
+    assert.ok(first.y + first.height <= 844, "最初の画面で管理者の番に続いて M1 が読めません");
+    await page.locator("#streams > summary").click();
+    await page.locator(".lanes").evaluate(el => el.scrollIntoView());
     const lanes = (await page.locator(".lanes").boundingBox())!;
     assert.ok(lanes.y + lanes.height <= 844);
+    await page.locator("details.deep").filter({ has: page.locator("#changes") }).locator(":scope > summary").click();
     for (const row of await page.locator("#changes summary").all()) {
       assert.ok((await row.boundingBox())!.height < 110, "変化欄の見出しが縦に崩れています");
     }
@@ -35,6 +41,7 @@ await withCheckPage(async page => {
     assert.equal(await page.locator('[data-slice="S1"] li:visible').count(), 4);
     assert.ok(await page.locator('[data-slice="S1"] a[href$="/pull/101"]').isVisible());
     await page.screenshot({ path: join(dir, `dashboard-${width}.png`), fullPage: true });
+    await page.locator("details.deep").filter({ has: page.locator("#tree") }).locator(":scope > summary").click();
     const counts: Record<string, number> = { bottleneck: 5, ready: 5, path: 10, later: 5, cycle: 2, all: 26 };
     for (const [key, count] of Object.entries(counts)) {
       await page.locator(`input[value="${key}"] + span`).click();
@@ -53,18 +60,63 @@ await withCheckPage(async page => {
     await page.evaluate(() => document.fonts.ready);
     await measure();
     assert.deepEqual(await page.locator("#requests li a").evaluateAll(links => links.map(a => a.getAttribute("href")!.split("/").at(-1))), ["194", "189"]);
+    await page.locator("#streams > summary").click();
     for (const lane of await page.locator(".lane").all()) await lane.locator("summary").first().click();
     assert.equal(await page.locator('.lane a[href$="/pull/195"]:visible').count(), 1);
     assert.equal(await page.locator('.lane a[href$="/issues/40"], .lane a[href$="/pull/103"]').count(), 0);
     await page.locator("summary").filter({ hasText: "止まっている下書き" }).click();
     assert.ok(await page.locator('a[href$="/pull/103"]').isVisible());
-    assert.match(await page.locator('main > details.note[open]').innerText(), /最終更新日 2026-12-20 JST/);
+    assert.match(await page.locator('#streams > details.note[open]').innerText(), /最終更新日 2026-12-20 JST/);
     await page.locator('[data-slice="S6"] summary').click();
     assert.match(await page.locator('[data-slice="S6"] li').innerText(), /作業中.*#40[^]*PR #195[^]*不足/);
+    await page.locator("details.deep").filter({ has: page.locator("#tree") }).locator(":scope > summary").click();
     assert.match(await page.locator('#tree [data-issue="40"]').innerText(), /作業中/);
     await measure();
     await page.screenshot({ path: join(example, `dashboard-${width}.png`), fullPage: true });
     console.log(`${width}px　12/26 の管理者の番 #194・#189、作業中 #40、止まっている下書き #103 を確認`);
+  }
+  const map = join(dir, "map");
+  const f = mapFixture();
+  generate(map, f.api, now, state, f.project);
+  const htmlMap = readFileSync(join(map, "index.html"), "utf8");
+  for (const width of [390, 1100]) {
+    await page.setViewportSize({ width, height: 844 });
+    const backgrounds = new Set<string>();
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.setContent(htmlMap);
+      await page.evaluate(() => { window.scrollTo(0, 0); return document.fonts.ready; });
+      backgrounds.add(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor));
+      const initial = await measure();
+      const tracks = page.locator(".rm-track");
+      const [left, right] = await axis(tracks);
+      const closed = await page.evaluate(readability);
+      assert.deepEqual(closed.sizes, ["11px", "12px", "13px", "16px", "20px"]);
+      await page.screenshot({ path: join(map, `${colorScheme}-${width}.png`), fullPage: true });
+      assert.equal(await page.locator("#requests li:visible").count(), 3);
+      assert.equal(await page.locator(".rm-drawer:visible, .deep[open], #premises[open]").count(), 0);
+      assert.equal(await page.locator('[data-stage="M4"] summary').count(), 0);
+      await keyboard(page, page.locator("#requests summary"), page.locator(".more li"));
+      const m2 = page.locator('[data-stage="M2"]');
+      await keyboard(page, m2.locator(".rm-top"), m2.locator(".rm-drawer"));
+      await page.keyboard.press("Enter");
+      assert.equal(await m2.locator("li:visible").count(), 1);
+      await keyboard(page, m2.locator(".closed summary"), m2.locator(".closed li"));
+      await measure();
+      await axis(tracks);
+      await keyboard(page, page.locator("#streams > summary"), page.locator(".lanes"));
+      await keyboard(page, page.locator("#premises summary"), page.locator("#premises p").first());
+      await page.evaluate(() => { for (const el of document.querySelectorAll("details")) el.open = true; });
+      const expanded = await measure();
+      assert.deepEqual(await axis(tracks), [left, right]);
+      assert.equal(await page.locator("#requests li:visible").count(), 4);
+      assert.equal(await m2.locator("li:visible").count(), 2);
+      const opened = await page.evaluate(readability);
+      assert.deepEqual(opened.sizes, closed.sizes);
+      console.log(`${colorScheme} ${width}px　初期 ${initial}px　全展開 ${expanded}px　6 行の軸 ${left}〜${right}px　` +
+        `文字と背景の最小比 ${closed.minimum.toFixed(2)} / ${opened.minimum.toFixed(2)}（全展開 ${opened.pairs} 組）　文字 5 段階　Tab・Enter・Space とフォーカス保持を確認`);
+    }
+    assert.equal(backgrounds.size, 2, "明暗を切り替えても背景が変わりません");
   }
   console.log(`確認用ページと画面の保存先 ${dir}`);
 }).catch(error => {

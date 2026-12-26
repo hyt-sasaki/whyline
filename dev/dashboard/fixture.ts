@@ -1,5 +1,6 @@
 import { repo, type Api } from "../roadmap-github.ts";
 import type { GitHubPull } from "../roadmap/roadmap.ts";
+import type { Project } from "./progress.ts";
 
 // 実データと混ざらないよう、2 回分の公開 API 応答を固定する。#108 のマージで #50 が空く。
 export const now = Date.parse("2026-12-22T03:00:00Z");
@@ -71,6 +72,28 @@ export function fixture(prior = false) {
     if (number !== 102) state.node.statusCheckRollup.state = "FAILURE";
   }
   return result;
+}
+
+// 管理者の番は判断 2 件とマージ 2 件。M2 は未完了と完了、M3 は完了のみ、M4 は Issue なし。
+export function mapFixture() {
+  const f = fixture();
+  f.evidence.get(101)!.node.statusCheckRollup.state = "SUCCESS";
+  f.issues.push(
+    issue(63, "状態の記録方法を決める", 2, "判断に必要な情報を残します。", ["kind:decision"]),
+    issue(64, "状態の名前をそろえる", 2, "", [], hour("12-01"), hour("12-15")),
+    issue(66, "見直しの間隔を決める", 3, "", [], hour("12-01"), hour("12-14")),
+    issue(67, "既存のコードを調べる", 5),
+    issue(68, "検査の追加を試す", 6),
+  );
+  const counts: [string, number, number][] = [
+    ["GOAL-9bj3", 19, 39], ["GOAL-m483", 0, 16], ["GOAL-1vh3", 0, 11],
+    ["GOAL-ajzv", 0, 11], ["GOAL-wcvg", 0, 3], ["GOAL-hnsk", 0, 8],
+  ];
+  const project: Project = {
+    head: hash(205), commands: ["init", "check", "query", "test"],
+    requirements: counts.flatMap(([goal, tested, length]) => Array.from({ length }, (_, i) => ({ goal, tested: i < tested }))),
+  };
+  return { ...f, project };
 }
 
 // #204 の 12/26 17:35 JST。該当する Issue、PR と判定に使う応答の項目だけを再現する。
@@ -181,6 +204,12 @@ function responses(issues: ReturnType<typeof issue>[], pulls: ReturnType<typeof 
     }
     if (method !== "GET") throw new Error(`読み取り以外の呼び出し ${method}`);
     if (!path) return { full_name: repo, visibility: "public", private: false };
+    if (/^commits\/[0-9a-f]{40}\/check-runs\?check_name=check&filter=latest&per_page=100$/.test(path)) {
+      return { total_count: 1, check_runs: [{
+        head_sha: path.split("/")[1], app: { slug: "github-actions" }, name: "check",
+        status: "completed", conclusion: "success", completed_at: "2026-12-22T02:18:00Z",
+      }] };
+    }
     if (path === "issues?state=all&sort=created&direction=asc&per_page=100&page=1") {
       return [...issues, ...pulls.map(p => ({ ...p, pull_request: {} }))];
     }
