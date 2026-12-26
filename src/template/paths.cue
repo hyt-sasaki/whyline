@@ -9,6 +9,7 @@ paths: {
 	"src/":          "impl"     // Implementation
 	"docs/":         "free"     // Neither side
 	"mise.toml":     "hard"     // Settings that control the check
+	"mise.lock":     "hard"
 	"package.json":  "hard"
 }
 

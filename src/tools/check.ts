@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX, baseFromArgs } from "../kernel/evaluability.ts";
 import type { Violation } from "../kernel/graph.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
-import { changedDefinition, trackedFiles, unmatchedPrefixes } from "../kernel/changes.ts";
+import { changedDefinition, pathMismatches, trackedFiles } from "../kernel/changes.ts";
 import { reportChecks, ledgerViolations } from "../kernel/check-output.ts";
 
 export const meta = { name: "check", category: "check" } as const satisfies ToolMeta;
@@ -29,11 +29,20 @@ async function check(args: string[]): Promise<number> {
     const rulesDir = join(kit, "rules");
     const names = readdirSync(rulesDir).filter((name) => name.endsWith(".rq")).sort();
     violations = names.flatMap((name) => runRule(graph.store, join(rulesDir, name)));
-    for (const prefix of unmatchedPrefixes(files, head.paths)) {
+    const { unmatchedPrefixes, unclassified } = pathMismatches(files, head.paths);
+    for (const prefix of unmatchedPrefixes) {
       violations.push({
         rule: "REQ-8x8h", id: prefix,
         message: `先頭「${prefix}」は HEAD のどのファイルにも当たりません。`,
         fix: `ledger/paths.cue の「${prefix}」を HEAD にあるパスに直すか、削除してください。フォルダーの末尾には / を付けてください。`,
+      });
+    }
+    for (const id of unclassified) {
+      const kind = id.endsWith("/") ? "最初のフォルダー" : "ルートのファイル";
+      violations.push({
+        rule: "REQ-zvpj", id,
+        message: `HEAD の${kind}「${id}」に分類がありません。`,
+        fix: `先の PR で ledger/paths.cue の paths に${kind}「${id}」の分類を 1 行足してください。検査側でも実装側でもなければ free にしてください。`,
       });
     }
     rules = names.length;

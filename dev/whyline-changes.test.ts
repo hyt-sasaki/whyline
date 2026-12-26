@@ -9,6 +9,10 @@ import { nodePermissions } from "../src/kernel/permissions.ts";
 const pending = "ledger/pending/REQ-0001.cue";
 const marker = 'package ledger\npending: "REQ-0001": true\n';
 const cli = join(import.meta.dirname, "../src/main.ts");
+const freeAcceptance = `package ledger
+paths: {"acceptance/": "free", "data/": "free", "src/": "impl",
+        "ledger/": "contract", "mise.toml": "hard", "mise.lock": "hard"}
+`;
 
 function project(t: TestContext, files: Record<string, string>) {
   const cwd = mkdtempSync(join(tmpdir(), "whyline-changes-"));
@@ -71,6 +75,7 @@ test("mise detects a literal script in a TOML multiline string and array", async
     await t.test(form, (sub) => {
       const repo = project(sub, {
         "mise.toml": '[tasks.lint]\nrun = ' + run + "\n",
+        "ledger/fixtures.cue": 'package ledger\npaths: "tools/": "free"\n',
         "tools/lint.ts": "\n",
         "src/work.ts": "\n",
       });
@@ -101,6 +106,7 @@ test("acceptance imports and whole literal fixture paths count, but not code sam
   ] as const) {
     await t.test(path, (sub) => {
       const repo = project(sub, {
+        "ledger/fixtures.cue": 'package ledger\npaths: {"data/": "free", "sample/": "free", "samples/": "free", "examples/": "free"}\n',
         "acceptance/flows/read.test.ts": read,
         [path]: "\n",
         "src/work.ts": "\n",
@@ -124,7 +130,7 @@ test("an acceptance path may be referenced in a different commit than the file",
     await t.test(added ? "old reference, newly added file" : "new reference, deleted file", (sub) => {
       const repo = project(sub, {
         // Isolate the finding: an edit of the acceptance test itself must not trigger the rule.
-        "ledger/paths.cue": 'package ledger\npaths: {"acceptance/": "free", "src/": "impl"}\n',
+        "ledger/paths.cue": freeAcceptance,
         [source]: added ? withPath : withoutPath,
         ...(added ? {} : { [data]: "{}\n" }),
         "src/work.ts": "\n",
@@ -149,7 +155,7 @@ test("the parser reads references after regexes and resolves module specifiers o
   ] as const) {
     await t.test(file, (sub) => {
       const repo = project(sub, {
-        "ledger/paths.cue": 'package ledger\npaths: {"acceptance/": "free", "src/": "impl"}\n',
+        "ledger/paths.cue": freeAcceptance,
         "acceptance/flow.test.ts": file === "data/expected.json"
           ? 'const quote = /"/;\nreadFileSync("data/expected.json", "utf8");' : contents,
         "acceptance/src/module.ts": "\n",
@@ -173,6 +179,7 @@ test("extensionless requires resolve files and directory indexes from each track
   for (const [path, remove] of [["support/helper.js", false], ["support/group/index.js", true]] as const) {
     await t.test(path, (sub) => {
       const repo = project(sub, {
+        "ledger/fixtures.cue": 'package ledger\npaths: "support/": "free"\n',
         "acceptance/flow.test.ts": [
           'import { createRequire } from "node:module";',
           'const require = createRequire(import.meta.url);',
@@ -199,6 +206,7 @@ test("untracked and ignored working-tree files cannot hide a committed module", 
   for (const ignored of [false, true]) {
     await t.test(ignored ? "ignored" : "untracked", (sub) => {
       const repo = project(sub, {
+        "ledger/fixtures.cue": 'package ledger\npaths: {"support/": "free", ".gitignore": "free"}\n',
         "acceptance/flow.test.ts": 'require("../support/helper");',
         "src/work.ts": "\n",
         ...(ignored ? { ".gitignore": "support/helper\n" } : {}),
