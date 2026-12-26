@@ -183,8 +183,7 @@ test("whyline guard denies the opposite side of a one-sided branch and stays sil
   // The kit's own repository calls the guard from both agents. Run its real hook commands in a copy that has
   // classes and an implementation change: the call must reach the guard, and the denial must reach the agent.
   const kit = kitCopy(t);
-  writeFileSync(join(kit, "src/new.ts"), "// changed
-");
+  writeFileSync(join(kit, "src/new.ts"), "// changed\n");
   const inactive = pathWithoutCue("mise", "readlink", "sh");
   const outside = join(tmpdir(), "outside");
   const notebook = (notebook_path: string): Call => ({ tool_name: "NotebookEdit", tool_input: { notebook_path } });
