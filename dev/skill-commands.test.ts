@@ -6,7 +6,7 @@ import { delimiter, join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 function check(t: TestContext, lines: string[], env: NodeJS.ProcessEnv = {}) {
-  const cwd = mkdtempSync(join(tmpdir(), "whyline-skill-commands-"));
+  const cwd = mkdtempSync(join(env.HOME ?? tmpdir(), "whyline-skill-commands-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   mkdirSync(join(cwd, "mise-tasks"));
   const script = join(cwd, "mise-tasks", "untouched");
@@ -107,19 +107,27 @@ test("a missing mise is a check failure", (t) => {
   assert.doesNotMatch(result.stderr, /は存在しません/);
 });
 
-test("a global task cannot make a missing project task pass", (t) => {
-  const config = mkdtempSync(join(tmpdir(), "whyline-global-mise-"));
-  t.after(() => rmSync(config, { recursive: true, force: true }));
+test("ignore global TOML and file tasks even when the project is under HOME", (t) => {
+  const home = mkdtempSync(join(tmpdir(), "whyline-global-mise-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const config = join(home, ".config", "mise");
+  mkdirSync(join(config, "tasks"), { recursive: true });
   const global = join(config, "config.toml");
   writeFileSync(global, '[tasks.onlyglobal]\nrun = "touch task-ran"\n');
+  writeFileSync(join(config, "tasks", "userscript"), "#!/bin/sh\ntouch task-ran\n", { mode: 0o700 });
   const result = check(t, [
     "`mise run --jobs 4 check`",
     "`mise run -q onlyglobal`",
     "`mise run verify ::: onlyglobal`",
-  ], { MISE_CONFIG_DIR: config, MISE_GLOBAL_CONFIG_FILE: global });
+    "`mise run userscript`",
+  ], {
+    HOME: home, XDG_CONFIG_HOME: join(home, ".config"), MISE_TRUSTED_CONFIG_PATHS: home,
+    MISE_CONFIG_DIR: config, MISE_GLOBAL_CONFIG_FILE: global,
+  });
   assert.equal(result.status, 1, result.stderr);
   assert.equal(result.stderr.trim(), [
     "SKILL.md:2: mise run onlyglobal は存在しません",
     "SKILL.md:3: mise run onlyglobal は存在しません",
+    "SKILL.md:4: mise run userscript は存在しません",
   ].join("\n"));
 });

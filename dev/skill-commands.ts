@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
-import { devNull } from "node:os";
-import { join } from "node:path";
+import { devNull, homedir } from "node:os";
+import { delimiter, join } from "node:path";
 import { marked } from "marked";
 
 // Split one command into literal arguments. Never expand variables, substitutions or globs.
@@ -61,6 +61,8 @@ function missingTask(args: string[], where: string): Promise<string | undefined>
         // Keep user and system tasks out of this process's configuration search.
         MISE_CONFIG_DIR: devNull, MISE_GLOBAL_CONFIG_FILE: undefined,
         MISE_SYSTEM_CONFIG_DIR: devNull, MISE_SYSTEM_CONFIG_FILE: undefined,
+        // An ancestor scan can also find ~/.config/mise/tasks as project files.
+        MISE_CEILING_PATHS: [process.env.MISE_CEILING_PATHS, homedir()].filter(Boolean).join(delimiter),
         // Don't let --yes grant trust or make a task file executable.
         MISE_COLOR: "0", MISE_NO_HOOKS: "1", __MISE_REQUIRE_EXPLICIT_TRUST: "1",
       },
