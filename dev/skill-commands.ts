@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
+import { devNull } from "node:os";
 import { join } from "node:path";
 import { marked } from "marked";
 
@@ -54,8 +55,15 @@ function missingTask(args: string[], where: string): Promise<string | undefined>
     // Dependency providers can evaluate skip_if even during a dry run.
     execFile("mise", ["run", "--dry-run", "--no-deps", "--skip-tools", ...args], {
       timeout: 30_000,
-      // Don't let --yes grant trust or make a task file executable.
-      env: { ...process.env, MISE_COLOR: "0", MISE_NO_HOOKS: "1", __MISE_REQUIRE_EXPLICIT_TRUST: "1" },
+      env: {
+        ...process.env,
+        // "run --no-global" is picker-only and conflicts with a named task.
+        // Keep user and system tasks out of this process's configuration search.
+        MISE_CONFIG_DIR: devNull, MISE_GLOBAL_CONFIG_FILE: undefined,
+        MISE_SYSTEM_CONFIG_DIR: devNull, MISE_SYSTEM_CONFIG_FILE: undefined,
+        // Don't let --yes grant trust or make a task file executable.
+        MISE_COLOR: "0", MISE_NO_HOOKS: "1", __MISE_REQUIRE_EXPLICIT_TRUST: "1",
+      },
     }, (error, _, stderr) => {
       if (!error) return resolve(undefined);
       // Missing dependencies also exit 1. Only accept mise's diagnostic for a named task.

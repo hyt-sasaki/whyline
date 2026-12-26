@@ -106,3 +106,20 @@ test("a missing mise is a check failure", (t) => {
   assert.match(result.stderr, /mise.*ENOENT/);
   assert.doesNotMatch(result.stderr, /は存在しません/);
 });
+
+test("a global task cannot make a missing project task pass", (t) => {
+  const config = mkdtempSync(join(tmpdir(), "whyline-global-mise-"));
+  t.after(() => rmSync(config, { recursive: true, force: true }));
+  const global = join(config, "config.toml");
+  writeFileSync(global, '[tasks.onlyglobal]\nrun = "touch task-ran"\n');
+  const result = check(t, [
+    "`mise run --jobs 4 check`",
+    "`mise run -q onlyglobal`",
+    "`mise run verify ::: onlyglobal`",
+  ], { MISE_CONFIG_DIR: config, MISE_GLOBAL_CONFIG_FILE: global });
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(result.stderr.trim(), [
+    "SKILL.md:2: mise run onlyglobal は存在しません",
+    "SKILL.md:3: mise run onlyglobal は存在しません",
+  ].join("\n"));
+});
