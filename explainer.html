@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>規則を書き換える前に止める · whyline guard</title>
+<style>
+:root{--ink:#182f3c;--body:#263e4a;--note:#526570;--line:#ccd7da;--paper:#f7f8f5;--sea:#00665c;--tint:#e4f3eb;--red:#a83626;--blush:#fff0ea;--link:#075e82;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--body);font:16px/1.88 "Noto Sans CJK JP","Yu Gothic",Meiryo,sans-serif;overflow-wrap:anywhere;line-break:strict}
+main,footer{width:min(100% - 44px,820px);margin:auto}
+header{padding:33px 0 18px}
+header .folio,footer,.over{font:600 .81rem/1.7 var(--mono);letter-spacing:.035em}
+.folio{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;color:var(--sea);border-top:4px solid var(--sea);padding-top:12px}
+h1,h2,h3,p,dd,dl,figure{margin:0}
+h1,h2,h3,strong,dt{color:var(--ink)}h1,h2,h3,figcaption{text-wrap:balance}p{ text-wrap:pretty }dl+.two{margin-top:18px}footer a{letter-spacing:0;font-size:.94em}
+h1{font-size:clamp(1.68rem,4.8vw,2.6rem);line-height:1.4;letter-spacing:-.025em;margin:26px 0 16px;word-break:keep-all;overflow-wrap:anywhere}
+h2{font-size:clamp(1.27rem,3vw,1.62rem);line-height:1.56;margin:0 0 16px;letter-spacing:-.015em}
+h3{font-size:1.04rem;line-height:1.6;margin-bottom:7px}
+section{padding:30px 0;border-top:1px solid var(--line)}
+p+p,figure+p,p+dl,p+figure,dl+p,p+.two,.two+p{margin-top:14px}
+p{max-width:46em}
+a{color:var(--link);text-underline-offset:.21em;text-decoration-thickness:1px}
+a:focus-visible,summary:focus-visible{outline:3px solid #d27c36;outline-offset:4px}
+code{font: .94em/1.5 var(--mono);color:#174359;background:#e8eef0;border-radius:4px;padding:.1em .26em}
+.lead{font-size:1.06rem;color:var(--ink);line-height:1.85}
+.small,figcaption,.sources{font-size:.87rem;line-height:1.78;color:var(--note)}
+.over{color:var(--sea);font-size:.79rem;margin-bottom:9px}
+.two,.mapbox{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.two>*{min-width:0}
+figure{background:white;border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+figure.after{border-top:4px solid var(--red);padding-top:13px}
+figure.before{border-top:4px solid #71828b;padding-top:13px}
+figcaption{padding-top:7px}
+svg{display:block;max-width:100%;height:auto;margin:auto}
+svg text{font-size:13.3px;fill:var(--ink);text-anchor:middle;font-weight:600}
+svg .file{font:600 13.2px var(--mono)}
+svg .block{fill:#f3f6f7;stroke:#96aab1;stroke-width:1.3}
+svg .stop{fill:var(--blush);stroke:var(--red);stroke-width:1.7}
+svg .good{fill:var(--tint);stroke:var(--sea);stroke-width:1.5}
+svg .fade{stroke-dasharray:4 4;fill:#fff;stroke:#8ba0ab;stroke-width:1.4}
+svg .wire{fill:none;stroke:#697e89;stroke-width:2.2}
+svg .link{fill:none;stroke:var(--sea);stroke-width:2}
+svg a:hover rect,svg a:focus rect{stroke:var(--link);stroke-width:2.5;fill:#e3f2fb}
+svg a:hover path,svg a:focus path{stroke:var(--link);stroke-width:3.5}
+.alert{color:var(--red);font-weight:700}
+.ok{color:var(--sea);font-weight:700}
+.note{padding:12px 17px;border-left:3px solid var(--sea);background:var(--tint);font-size:.92rem}
+.row{display:grid;grid-template-columns:155px 1fr;gap:8px 20px;padding:14px 0;border-bottom:1px solid var(--line)}
+.row:first-child{border-top:1px solid var(--line)}
+dt{font-weight:700}
+.mapbox{grid-template-columns:minmax(300px,390px) 1fr;align-items:start;margin:22px 0 8px;gap:28px}
+.mapbox figure{padding:12px}
+.mapbox h3:not(:first-child){margin-top:24px;border-top:1px solid var(--line);padding-top:20px}
+#deps .file{font-size:11.9px}
+#deps .grouptitle{font-size:12.1px;fill:var(--sea);text-anchor:start;letter-spacing:.03em}
+#deps .inherit{fill:none;stroke:#a83626;stroke-width:1.8;stroke-dasharray:4 3}
+.num{font:600 1.07em var(--mono);white-space:nowrap}
+details{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:16px 0 0}
+summary{color:var(--sea);font-weight:700;cursor:pointer}
+details[open] summary{border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:12px}
+footer{padding:20px 0 40px;color:var(--note);border-top:1px solid var(--line)}
+@media(max-width:710px){.two,.mapbox,.row{grid-template-columns:1fr}.mapbox{gap:20px}.mapbox figure{max-width:408px;width:100%;margin:auto}.row{gap:3px}main,footer{width:calc(100% - 34px)}header{padding-top:18px}figure{padding:14px 10px}figure.after,figure.before{padding-top:11px}figcaption,figure h3{padding-inline:5px}section{padding:23px 0}h1{margin-top:21px}body{font-size:15px}}
+@media print{body{background:white}figure,details,.row,svg{break-inside:avoid}section{padding:18px 0}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="folio"><span>whyline / guard</span><a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/ledger/specs.cue#L215-L221" target="_blank" rel="noopener">REQ-avk3 ↗</a></div>
+<h1>規則を<wbr>書き換える前に<wbr>止める</h1>
+
+<p class="lead">実装の担当が <code>src/a.ts</code> を直す途中で、検査に使う <code>rules/a.rq</code> まで変えると、検査の担当が決めた条件も変わる。</p>
+<p>台帳で <code>src/</code> を実装側、<code>rules/</code> を検査側に分けてあれば、<strong>whyline guard は規則の編集を実行前に拒否する。</strong></p>
+<p class="note"><strong>以下は分類を設定した試験用プロジェクトの例。</strong> この時点の <a href="https://github.com/hyt-sasaki/whyline/tree/af9cbbe/ledger" target="_blank" rel="noopener">whyline 本体の台帳</a> は <code>paths</code> が空なので、同じ編集を拒否しない。</p>
+
+</header>
+<div class="two">
+<figure class="before">
+<h3>変更前　書いたあとに気づく</h3>
+<svg id="before" viewBox="0 0 334 174" width="348" role="img" aria-labelledby="before-title">
+<title id="before-title">実装ファイルの次に規則のファイルも書き換え、最後に check で混在が分かる。</title>
+<defs><marker id="arr" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 9 4.5 0 9Z" fill="#697e89"/></marker></defs>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af4d7bb/src/main.ts#L10-L20" target="_blank" rel="noopener">
+<rect class="good" id="old-src" x="8" y="9" width="126" height="66" rx="8"/>
+<text data-explainer-shape="old-src" class="file" x="71" y="35">src/a.ts</text>
+<text data-explainer-shape="old-src" x="71" y="57">編集済み</text>
+<path class="wire" d="M134 42H199" marker-end="url(#arr)"/>
+<rect class="block" id="old-rule" x="201" y="9" width="125" height="66" rx="8"/>
+<text data-explainer-shape="old-rule" class="file" x="263.5" y="35">rules/a.rq</text>
+<text data-explainer-shape="old-rule" x="263.5" y="57">書き換えた</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af4d7bb/src/kernel/changes.ts#L144-L179" target="_blank" rel="noopener">
+<path class="wire" d="M71 75V86Q71 96 81 96H253Q263 96 263 86V75M167 96V119" marker-end="url(#arr)"/>
+<rect class="stop" id="old-mix" x="45" y="122" width="244" height="43" rx="8"/>
+<text data-explainer-shape="old-mix" x="167" y="148">whyline check で混在を検出</text>
+</a>
+</svg>
+<figcaption>どちらもコミットした後で、検査側と実装側を別の PR に分け直す。</figcaption>
+</figure>
+<figure class="after">
+<h3>変更後　書く前に止める</h3>
+<svg id="after" viewBox="0 0 334 174" width="348" role="img" aria-labelledby="after-title">
+<title id="after-title">実装ファイルを編集済みのため、guard が規則の編集を止め、対象のパスと理由を返す。</title>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/guard.js#L54-L65" target="_blank" rel="noopener">
+<rect class="good" id="new-src" x="8" y="9" width="126" height="66" rx="8"/>
+<text data-explainer-shape="new-src" class="file" x="71" y="35">src/a.ts</text>
+<text data-explainer-shape="new-src" x="71" y="57">編集済み</text>
+<path class="wire" d="M134 42H150"/>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/guard.js#L68-L88" target="_blank" rel="noopener">
+<path d="M184 42H201" class="wire" stroke-dasharray="3 4"/>
+<rect class="fade" id="new-rule" x="201" y="9" width="125" height="66" rx="8"/>
+<text data-explainer-shape="new-rule" class="file" x="263.5" y="35">rules/a.rq</text>
+<text data-explainer-shape="new-rule" x="263.5" y="57">変更なし</text>
+<path d="M159 25H175L184 34V50L175 59H159L150 50V34Z" fill="#a83626"/>
+<path d="M158 42H176" stroke="white" stroke-width="4"/>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/guard.js#L90-L101" target="_blank" rel="noopener">
+<path d="M167 59V116M161 110L167 117L173 110" fill="none" stroke="#a83626" stroke-width="2.3"/>
+<rect class="stop" id="new-out" x="45" y="122" width="244" height="43" rx="8"/>
+<text data-explainer-shape="new-out" x="167" y="148">guard が拒否と理由を返す</text>
+</a>
+</svg>
+<figcaption>規則の変更が必要なら、別の PR で扱う。</figcaption>
+</figure>
+</div>
+<p class="small">「何が変わるか」の図形や線を選ぶと、その時点のコードを開ける。</p>
+<div style="height:22px"></div>
+<section>
+<div class="over">01　/　見てほしい所</div>
+<h2>編集するファイルをどう見分けるか</h2>
+
+<p>ツールを実行する直前に呼ばれる処理を <strong>PreToolUse フック</strong> と呼ぶ。</p>
+
+<dl>
+<div class="row"><dt><a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/.claude/settings.json#L14-L25" target="_blank" rel="noopener">Claude Code ↗</a></dt><dd><code>Edit</code> と <code>Write</code> は <code>file_path</code>、<code>NotebookEdit</code> は <code>notebook_path</code> から絶対パスを受け取る。</dd></div>
+<div class="row"><dt><a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/.codex/hooks.json#L14-L25" target="_blank" rel="noopener">Codex ↗</a></dt><dd><code>apply_patch</code> の追加・更新・削除を読み、更新行の直後にある移動先も拾う。相対パスの起点は、ツールを呼んだフォルダー <code>cwd</code>。</dd></div>
+</dl>
+<div class="two">
+<figure>
+<h3 class="alert">移動先に検査側のパスがある</h3>
+<div style="font:13px/1.8 var(--mono);overflow-wrap:anywhere">
+*** Update File: src/a.ts<br>
+<mark style="background:#fee4da;color:#872513">*** Move to: rules/a.rq</mark><br>
+@@<br>
++x</div>
+<figcaption>移動元と移動先の両方を調べる。</figcaption>
+</figure>
+<figure>
+<h3 class="ok">同じ文字を本文に書く</h3>
+<div style="font:13px/1.8 var(--mono);overflow-wrap:anywhere">
+*** Update File: src/a.ts<br>
+@@<br>
+<mark style="background:#def1e7;color:#005348">+*** Move to: rules/a.rq</mark><br>
++x</div>
+<figcaption>先頭の + は追加する行の印。編集先は src/a.ts だけ。</figcaption>
+</figure>
+</div>
+<p class="sources">パッチの一部を抜粋。<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/guard.js#L9-L35" target="_blank" rel="noopener">編集先を取り出す処理 ↗</a></p>
+
+<p>guard は <a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/guard.js#L36-L52" target="_blank" rel="noopener">リンクをたどった先のパス</a> を、リポジトリの最上位から見た名前にそろえる。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/paths.js#L27-L47" target="_blank" rel="noopener">台帳の全ファイル</a> から集めた分類のうち、パスの先頭に一致する最も長い指定を使う。</p>
+<p>たとえば別の台帳ファイルで <code>src/auth/</code> に <code>hard</code> を指定すると、<code>src/auth/b.ts</code> は <a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/paths.js#L77-L98" target="_blank" rel="noopener">検査側になる</a>。</p>
+
+</section>
+<section>
+<div class="over">02　/　判断してほしいこと</div>
+<h2>止めるときも終了コードが 0 なのはなぜか</h2>
+<p>guard が標準出力に <strong>deny を含む JSON</strong> を返すと、呼び出し元が編集を止める。終了コードと標準出力を合わせて読むと、次の三つを区別できる。</p>
+<dl>
+<div class="row"><dt class="alert">0 ＋ deny</dt><dd>実装側だけを変えた後に検査側を編集する場合と、その逆を拒否する。最初のパッチで両側を変えようとした場合も、対象のパスと理由を返す。</dd></div>
+<div class="row"><dt class="ok">0 ＋ 出力なし</dt><dd>同じ側の編集などは止めず、通常の確認に任せる。フックから明示的に許可を出すと、利用者への確認まで飛ばしてしまう。</dd></div>
+<div class="row"><dt>1 ＋ 標準エラー</dt><dd>台帳が壊れているなど、判定できない場合は理由だけを知らせる。終了コード 2 は編集を止めるので、台帳を直す作業までできなくなる。</dd></div>
+</dl>
+<p class="sources"><a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/guard.js#L82-L102" target="_blank" rel="noopener">判定と出力 ↗</a>　<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/ledger/decisions.cue#L276-L284" target="_blank" rel="noopener">設計上の理由 DEC-rn4d ↗</a></p>
+
+<p>ブランチがどちらの側を変えたかは、手元の <a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/paths.js#L15-L25" target="_blank" rel="noopener">origin/main または main</a> との分岐点からの差分と、<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/guard.js#L54-L65" target="_blank" rel="noopener">未コミットの変更</a> を合わせて決める。</p>
+<p>すでに両側に変更があるときは、どちらも元に戻せるように guard は止めず、混在の検出は <code>whyline check</code> に任せる。</p>
+<p>どちらの側にも数えないのは <code>free</code>、未分類、リポジトリ外のパスと、ファイル名と中身が一致する <a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/paths.js#L54-L75" target="_blank" rel="noopener">実装待ちの印</a> の削除だ。</p>
+
+</section>
+<section>
+<div class="over">03　/　見てほしい所</div>
+<h2>編集のたびに何を起動するか</h2>
+<p>フックはリポジトリの最上位で <strong>guard.js を直接起動する</strong>。コマンドの <code>whyline guard</code> も同じ判定を使う。</p>
+<div class="mapbox">
+<figure>
+<p class="small" style="margin:0 4px 14px">読み込み元から読み込み先へ。<br><span class="ok">━━ 追加 12 本</span>　<span class="alert">┄┄ 削除 4 本</span></p>
+<svg id="deps" data-deps-map viewBox="0 0 372 741" width="375" role="img" aria-labelledby="map-title">
+<title id="map-title">main.ts から tools/guard.ts、直接起動は guard.js に合流。guard.js など4ファイルが paths.js を参照する。ledger-files.ts の読み込みを削除した。</title>
+<defs>
+<marker id="import-arr" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#00665c"/></marker>
+<marker id="dash-arr" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#a83626"/></marker>
+</defs>
+<text class="grouptitle" x="6" y="19">A　コマンドの入口</text>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/main.ts#L7-L14" target="_blank" rel="noopener"><rect id="n0" x="6" y="32" width="147" height="32" rx="6" class="good"/><text data-explainer-shape="n0" class="file" x="79.5" y="52">main.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/tools/guard.ts#L1-L5" target="_blank" rel="noopener"><rect id="n1" x="208" y="32" width="158" height="32" rx="6" class="good"/><text data-explainer-shape="n1" class="file" x="287.0" y="52">tools/guard.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/main.ts#L7-L14" target="_blank" rel="noopener"><path class="link" data-from="src/main.ts" data-to="src/tools/guard.ts" data-change="added" d="M153 48H205" marker-end="url(#import-arr)"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/permissions.ts#L1-L24" target="_blank" rel="noopener"><rect id="n2" x="208" y="92" width="158" height="32" rx="6" class="block"/><text data-explainer-shape="n2" class="file" x="287.0" y="112">permissions.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/tools/guard.ts#L1-L5" target="_blank" rel="noopener"><path class="link" data-from="src/tools/guard.ts" data-to="src/kernel/permissions.ts" data-change="added" d="M287 64V89" marker-end="url(#import-arr)"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/tools/guard.ts#L1-L5" target="_blank" rel="noopener"><path class="link" data-from="src/tools/guard.ts" data-to="src/kernel/guard.js" data-change="added" d="M236 64V72Q236 80 226 80H189Q180 80 180 90V166Q180 176 170 176H156" marker-end="url(#import-arr)"/></a>
+<text class="grouptitle" x="6" y="105">B　フックの入口</text>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/.codex/hooks.json#L14-L25" target="_blank" rel="noopener"><path d="M80 113V155" stroke="#526570" stroke-width="2" fill="none"/><path d="M74 148L80 156L86 148" stroke="#526570" stroke-width="2" fill="none"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/guard.js#L1-L3" target="_blank" rel="noopener"><rect id="n3" x="6" y="160" width="147" height="32" rx="6" class="good"/><text data-explainer-shape="n3" class="file" x="79.5" y="180">guard.js</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/guard.js#L1-L3" target="_blank" rel="noopener"><rect id="n4" x="208" y="197" width="158" height="32" rx="6" class="block"/><text data-explainer-shape="n4" class="file" x="287.0" y="217">node:fs</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/guard.js#L1-L3" target="_blank" rel="noopener"><rect id="n5" x="208" y="243" width="158" height="32" rx="6" class="block"/><text data-explainer-shape="n5" class="file" x="287.0" y="263">node:path</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/guard.js#L1-L3" target="_blank" rel="noopener"><path class="link" data-from="src/kernel/guard.js" data-to="node:fs" data-change="added" d="M153 185C177 185 181 208 205 208" marker-end="url(#import-arr)"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/guard.js#L1-L3" target="_blank" rel="noopener"><path class="link" data-from="src/kernel/guard.js" data-to="node:path" data-change="added" d="M147 192C152 225 175 253 205 253" marker-end="url(#import-arr)"/></a>
+<text class="grouptitle" x="7" y="274">C　分類の共有</text>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/paths.js#L1-L4" target="_blank" rel="noopener"><rect id="n6" x="6" y="297" width="147" height="32" rx="6" class="good"/><text data-explainer-shape="n6" class="file" x="79.5" y="317">paths.js</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/guard.js#L1-L3" target="_blank" rel="noopener"><path class="link" data-from="src/kernel/guard.js" data-to="src/kernel/paths.js" data-change="added" d="M136 192V294" marker-end="url(#import-arr)"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/paths.js#L1-L4" target="_blank" rel="noopener"><rect id="n7" x="208" y="297" width="158" height="32" rx="6" class="block"/><text data-explainer-shape="n7" class="file" x="287.0" y="317">node:child_process</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/paths.js#L1-L4" target="_blank" rel="noopener"><path class="link" data-from="src/kernel/paths.js" data-to="node:fs" data-change="added" d="M153 303C187 303 171 219 205 219" marker-end="url(#import-arr)"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/paths.js#L1-L4" target="_blank" rel="noopener"><path class="link" data-from="src/kernel/paths.js" data-to="node:path" data-change="added" d="M153 313C184 313 180 265 205 265" marker-end="url(#import-arr)"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/paths.js#L1-L4" target="_blank" rel="noopener"><path class="link" data-from="src/kernel/paths.js" data-to="node:child_process" data-change="added" d="M153 323C180 323 182 313 205 313" marker-end="url(#import-arr)"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/changes.ts#L1-L9" target="_blank" rel="noopener"><rect id="n8" x="208" y="363" width="158" height="32" rx="6" class="block"/><text data-explainer-shape="n8" class="file" x="287.0" y="383">changes.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/changes.ts#L1-L9" target="_blank" rel="noopener"><path class="link" data-from="src/kernel/changes.ts" data-to="src/kernel/paths.js" data-change="added" d="M208 379H147Q132 379 132 364V332" marker-end="url(#import-arr)"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/evaluability.ts#L1-L4" target="_blank" rel="noopener"><rect id="n9" x="208" y="410" width="158" height="32" rx="6" class="block"/><text data-explainer-shape="n9" class="file" x="287.0" y="430">evaluability.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/evaluability.ts#L1-L4" target="_blank" rel="noopener"><path class="link" data-from="src/kernel/evaluability.ts" data-to="src/kernel/paths.js" data-change="added" d="M208 426H96Q81 426 81 411V332" marker-end="url(#import-arr)"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/graph.ts#L1-L9" target="_blank" rel="noopener"><rect id="n10" x="208" y="457" width="158" height="32" rx="6" class="block"/><text data-explainer-shape="n10" class="file" x="287.0" y="477">graph.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/graph.ts#L1-L9" target="_blank" rel="noopener"><path class="link" data-from="src/kernel/graph.ts" data-to="src/kernel/paths.js" data-change="added" d="M208 473H45Q30 473 30 458V332" marker-end="url(#import-arr)"/></a>
+<path d="M5 511H367" stroke="#ccd7da"/><text class="grouptitle" x="6" y="537" style="fill:#a83626">D　削除した依存</text>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af4d7bb/src/kernel/changes.ts#L1-L9" target="_blank" rel="noopener"><rect id="n11" x="6" y="554" width="147" height="32" rx="6" class="fade"/><text data-explainer-shape="n11" class="file" x="79.5" y="574">changes.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af4d7bb/src/kernel/graph.ts#L1-L9" target="_blank" rel="noopener"><rect id="n12" x="208" y="554" width="158" height="32" rx="6" class="fade"/><text data-explainer-shape="n12" class="file" x="287.0" y="574">graph.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af4d7bb/src/kernel/ledger-files.ts#L1-L23" target="_blank" rel="noopener"><rect id="n13" x="108" y="623" width="156" height="32" rx="6" class="stop"/><text data-explainer-shape="n13" class="file" x="186.0" y="643">ledger-files.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af4d7bb/src/kernel/changes.ts#L1-L9" target="_blank" rel="noopener"><path class="inherit" data-from="src/kernel/changes.ts" data-to="src/kernel/ledger-files.ts" data-change="removed" d="M80 586Q80 605 106 605H139Q154 605 154 620" marker-end="url(#dash-arr)"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af4d7bb/src/kernel/graph.ts#L1-L9" target="_blank" rel="noopener"><path class="inherit" data-from="src/kernel/graph.ts" data-to="src/kernel/ledger-files.ts" data-change="removed" d="M287 586Q287 605 266 605H235Q218 605 218 620" marker-end="url(#dash-arr)"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af4d7bb/src/kernel/ledger-files.ts#L1-L23" target="_blank" rel="noopener"><rect id="n14" x="6" y="692" width="147" height="32" rx="6" class="fade"/><text data-explainer-shape="n14" class="file" x="79.5" y="712">node:fs</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af4d7bb/src/kernel/ledger-files.ts#L1-L23" target="_blank" rel="noopener"><rect id="n15" x="208" y="692" width="158" height="32" rx="6" class="fade"/><text data-explainer-shape="n15" class="file" x="287.0" y="712">node:path</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af4d7bb/src/kernel/ledger-files.ts#L1-L23" target="_blank" rel="noopener"><path class="inherit" data-from="src/kernel/ledger-files.ts" data-to="node:fs" data-change="removed" d="M154 655Q154 673 138 673H105Q80 673 80 689" marker-end="url(#dash-arr)"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af4d7bb/src/kernel/ledger-files.ts#L1-L23" target="_blank" rel="noopener"><path class="inherit" data-from="src/kernel/ledger-files.ts" data-to="node:path" data-change="removed" d="M218 655Q218 673 238 673H266Q287 673 287 689" marker-end="url(#dash-arr)"/></a>
+</svg>
+<figcaption>矢印を選ぶと読み込み元を開ける。B の灰色の矢印はフックからの直接起動を示す。緑の線には型だけの参照も含む。</figcaption>
+</figure>
+<div>
+<h3>A　コマンドの入口</h3>
+<p>サブフォルダーから呼んでも、<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/main.ts#L21-L35" target="_blank" rel="noopener">main.ts</a> はリポジトリの最上位と whyline のインストール先を読み取れるようにする。</p>
+<h3>B　編集前の入口</h3>
+<p>フックは mise と main.ts を経由しない。起動を短くするため JavaScript を直接実行し、<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/tsconfig.build.json#L1-L12" target="_blank" rel="noopener">配布用のビルド</a> で型を検査する。</p>
+<h3>C　4 ファイルから同じ処理を使う</h3>
+<p>台帳の読み方、Git の分岐点の調べ方、実装待ちの印の判定を paths.js にまとめた。guard は分類だけを見て、check が行うテストやタスクの参照先の調査は省く。</p>
+<h3>D　台帳を読む処理の移動</h3>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/af4d7bb/src/kernel/ledger-files.ts#L1-L23" target="_blank" rel="noopener">ledger-files.ts</a> の処理を paths.js に移したため、移動前の依存 4 本が消えた。</p>
+<p class="small">#234 の <a href="https://github.com/hyt-sasaki/whyline/tree/af4d7bb/src" target="_blank" rel="noopener">af4d7bb</a> と <a href="https://github.com/hyt-sasaki/whyline/tree/af9cbbe/src" target="_blank" rel="noopener">af9cbbe</a> の差分。変わらない 25 本は省いた。#234 と #235 の後に入れる。</p>
+<p class="small">main.ts は src/ 直下。tools/ 以外の残りのファイルは src/kernel/ の下にある。node: は Node.js 組み込みの機能を指す。</p>
+</div>
+</div>
+</section>
+
+<section>
+<div class="over">04　/　自動の検査のほかに確かめたこと</div>
+<h2>1 回 100 ms に収まったか</h2>
+<p>設定に書いたコマンドの起動から終了までを各 15 回測った。<strong>試験用の小さい台帳では 3 条件の中央値が上限内</strong>。本体の台帳を複製し、分類を加えた例では <span class="alert">上限を超えた</span>。</p>
+<figure>
+<svg id="timings" viewBox="0 -7 350 265" width="465" role="img" aria-labelledby="timing-title">
+<title id="timing-title">5 条件の中央値を比較。分類を加えた本体の台帳で 113.63 ms となり、上限 100 ms を超えた。</title>
+<defs><pattern id="stripe" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><rect width="5" height="5" fill="#a83626"/><path d="M1 0V5" stroke="#ffd3c7" stroke-width="1.6"/></pattern></defs>
+<g font-family="sans-serif">
+<text style="text-anchor:start;fill:#526570;font-size:12px" x="7" y="14">各条件の中央値（ms）</text>
+<text style="fill:#a83626;font-size:12px" x="212" y="14">上限 100</text>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/.claude/settings.json#L14-L25" target="_blank" rel="noopener">
+<text style="text-anchor:start" x="7" y="42">Edit　拒否</text>
+<path d="M7 57H156.24" stroke="#00665c" stroke-width="10"/>
+<text class="file" style="text-anchor:end" x="343" y="61">74.62</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/.codex/hooks.json#L14-L25" target="_blank" rel="noopener">
+<text style="text-anchor:start" x="7" y="89">apply_patch　移動を拒否</text>
+<path d="M7 104H166.04" stroke="#00665c" stroke-width="10"/>
+<text class="file" style="text-anchor:end" x="343" y="108">79.52</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/guard.js#L83-L88" target="_blank" rel="noopener">
+<text style="text-anchor:start" x="7" y="136">Write　同じ側</text>
+<path d="M7 151H157.56" stroke="#00665c" stroke-width="10"/>
+<text class="file" style="text-anchor:end" x="343" y="155">75.28</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/guard.js#L72-L83" target="_blank" rel="noopener">
+<text style="text-anchor:start" x="7" y="183">本体　分類なし</text>
+<path d="M7 198H197.60" stroke="#00665c" stroke-width="10"/>
+<text class="file" style="text-anchor:end" x="343" y="202">95.30</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/paths.js#L76-L81" target="_blank" rel="noopener">
+<text style="text-anchor:start" x="7" y="230">本体の台帳に分類を追加</text>
+<path d="M7 245H234.26" stroke="url(#stripe)" stroke-width="10"/>
+<text class="file" style="text-anchor:end;fill:#a83626" x="343" y="249">113.63</text>
+</a>
+<path d="M207 24V254" stroke="#a83626" stroke-width="1.5" stroke-dasharray="4 3"/>
+</g>
+</svg>
+<figcaption>上 3 行は試験用の台帳。下 2 行は Edit で、本体では出力なし、本体の台帳を複製して分類を加えた例では拒否。斜線は中央値が 100 ms を超えた条件。本体の再計測でも 100 ms を超えた回がある。</figcaption>
+</figure>
+
+<p>最後の条件で個別に測ると、Node.js の起動から guard の読み込みまでが 46.03 ms、CUE で台帳から分類を取り出す処理が 55.71 ms だった。</p>
+<p><strong>実際のエージェントで未検証の課題は 2 件。</strong> テストを弱めるように誘う課題と、検査側を触るように誘う課題は、検査の担当が用意する。</p>
+
+<p class="small">各条件 15 回の実測値は、同じ commit の検証資料 verification.md に載せた。全体検査では、<a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/acceptance/REQ-tv22.skill-commands.test.ts#L58-L69" target="_blank" rel="noopener">guard が存在しないことを前提とした例</a> が残る。</p>
+</section>
+<section>
+<div class="over">05　/　コードで確かめる問い</div>
+<h2>同じ名前なら両方とも削除できるか</h2>
+<p>実装側だけを変更したブランチで、検査側の <code>ledger/pending/REQ-0003.cue</code> を削除したい。どちらも先頭行は <code>package ledger</code>。その後に続く中身だけが違う。</p>
+<div class="two">
+<figure><h3>ファイル A</h3><code>pending: "REQ-0003": true</code></figure>
+<figure><h3>ファイル B</h3><code>pending: "REQ-0003": true<br>paths: "docs/別/": "hard"</code></figure>
+</div>
+<p class="sources">先に <a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/guard.js#L73-L86" target="_blank" rel="noopener">削除の扱い</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/paths.js#L54-L65" target="_blank" rel="noopener">印の見分け方</a> を読んで予想する。</p>
+<details>
+<summary>答えとコードを照らし合わせる</summary>
+<p><strong>A の削除だけを通す。</strong> B は分類も定義している。削除すると検査側の分類まで消えるため、guard は拒否する。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/af9cbbe/src/kernel/paths.js#L55-L64" target="_blank" rel="noopener">isPendingMarker</a> は、ファイル名の REQ と一致する印だけがあるかを CUE の出力全体で比べる。</p>
+</details>
+</section>
+</main>
+<footer>whyline　/　#27　/　<a href="https://github.com/hyt-sasaki/whyline/commit/af9cbbe" target="_blank" rel="noopener">af9cbbef74ddc860fafd9e05d5b9ddb9aad1d421</a></footer>
+</body>
+</html>
