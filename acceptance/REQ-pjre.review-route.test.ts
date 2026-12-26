@@ -29,6 +29,7 @@ const cases: [string, "read-all" | "read-contract" | "auto-merge", Edits][] = [
   ["unknown line count", "read-contract", { "src/image.png": binary }],
   ["1000 deleted lines", "auto-merge", { "src/b.ts": null }],
   ["5000 deleted lines", "read-contract", { "src/c.ts": null }],
+  ["a long line deleted", "auto-merge", { "src/d.ts": null }],
   ["a move", "auto-merge", { "src/b.ts": null, "src/moved/b.ts": lines(1000) }],
   ["a move out of check", "read-all", { "rules/x.rq": null, "src/x.rq": lines(1000) }],
 
@@ -36,9 +37,10 @@ const cases: [string, "read-all" | "read-contract" | "auto-merge", Edits][] = [
   ["the marker removed", "auto-merge", { ...small, "ledger/pending/REQ-0001.cue": null }],
   ["the marker edited", "read-contract", { ...small, "ledger/pending/REQ-0001.cue": ledger() }],
 
-  // The diff cannot make itself lighter by editing paths.cue, but it can classify a new directory.
+  // The diff cannot make itself lighter by editing paths.cue.
   ["rules/ reclassified as free", "read-all", { "ledger/paths.cue": paths("free"), "rules/x.rq": "b\n" }],
-  ["a new directory classified as impl", "read-contract", { "ledger/paths.cue": paths("check") + 'paths: "lib/": "impl"\n', "lib/a.ts": "b\n" }],
+  ["an unclassified file classified as free", "read-all", { "ledger/paths.cue": paths("check") + 'paths: "README.md": "free"\n', "README.md": "b\n" }],
+  ["a new directory classified as impl", "read-all", { "ledger/paths.cue": paths("check") + 'paths: "lib/": "impl"\n', "lib/a.ts": "b\n" }],
 ];
 
 test("whyline route は、差分のパスと大きさから、いちばん重い区分を返す", async () => {

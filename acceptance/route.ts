@@ -30,26 +30,47 @@ const BASE = {
   "src/used.ts": "\n",
   "src/b.ts": lines(1000),
   "src/c.ts": lines(5000),
+  "src/d.ts": "a".repeat(100_000) + "\n",
 };
 
 /** Files to write in one commit (null deletes the file). */
 export type Edits = Record<string, string | Uint8Array | null>;
 
+function git(cwd: string, ...args: string[]): void {
+  const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+}
+
+function commit(dir: string, edits: Edits): void {
+  for (const [path, body] of Object.entries(edits)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    if (body === null) rmSync(join(dir, path));
+    else writeFileSync(join(dir, path), body);
+  }
+  git(dir, "add", "-A");
+  git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "change");
+}
+
 /** Commit each set of edits in order on top of the base, then run `whyline route`. */
-export async function route(commits: Edits | Edits[], ...args: string[]): Promise<Run> {
+export function route(commits: Edits | Edits[], ...args: string[]): Promise<Run> {
+  return run([commits].flat(), args);
+}
+
+/** The same with one commit, after origin/main has moved ahead by another one. */
+export function routeBehind(main: Edits, edits: Edits): Promise<Run> {
+  return run([edits], [], main);
+}
+
+async function run(commits: Edits[], args: string[], main?: Edits): Promise<Run> {
   const dir = makeRepo(BASE);
   try {
-    for (const edits of [commits].flat()) {
-      for (const [path, body] of Object.entries(edits)) {
-        mkdirSync(dirname(join(dir, path)), { recursive: true });
-        if (body === null) rmSync(join(dir, path));
-        else writeFileSync(join(dir, path), body);
-      }
-      for (const git of [["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "change"]]) {
-        const r = spawnSync("git", git, { cwd: dir, encoding: "utf8" });
-        assert.equal(r.status, 0, r.stderr);
-      }
+    if (main) {
+      git(dir, "checkout", "-q", "-b", "ahead");
+      commit(dir, main);
+      git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+      git(dir, "checkout", "-q", "-");
     }
+    for (const edits of commits) commit(dir, edits);
     return await new Promise((resolve) => {
       execFile(process.execPath, [join(KIT, "src/main.ts"), "route", ...args], {
         cwd: dir, encoding: "utf8", timeout: 60_000,

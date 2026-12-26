@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CANNOT_EVALUATE } from "../src/kernel/evaluability.ts";
-import { lines, route, type Edits } from "./route.ts";
+import { lines, route, routeBehind, type Edits } from "./route.ts";
 
 test("whyline route は、区分と理由を JSON 1 行で出し、終了コード 0 で終わる", async () => {
   for (const [expected, reason, edits] of [
@@ -27,6 +27,10 @@ test("whyline route は、区分と理由を JSON 1 行で出し、終了コー�
     assert.equal(run.status, 0, run.stderr);
     assert.equal(JSON.parse(run.lines[0]).route, expected, args.join(" "));
   }
+  // What others merged after this branch started is not part of the diff.
+  const behind = await routeBehind({ "rules/x.rq": "b\n" }, { "src/a.ts": "b\n" });
+  assert.equal(behind.status, 0, behind.stderr);
+  assert.equal(JSON.parse(behind.lines[0]).route, "auto-merge");
   const missing = await route({ "src/a.ts": "b\n" }, "--base", "no-such-ref");
   assert.equal(missing.status, CANNOT_EVALUATE);
   assert.deepEqual(missing.lines, []);
