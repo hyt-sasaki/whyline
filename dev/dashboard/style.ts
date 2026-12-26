@@ -1,7 +1,7 @@
 import { compactWidth, tokens } from "./tokens.ts";
 
 export const legend = {
-  all: "すべて", bottleneck: "ボトルネック", ready: "着手できる", path: "最長の道",
+  all: "すべて", bottleneck: "ボトルネック", ready: "着手できる", path: "いちばん長い待ちの順番",
   later: "後回しでよい", cycle: "循環",
 };
 
@@ -22,6 +22,7 @@ h1 a { color:inherit; }
 h2 { font-size:var(--type-heading); letter-spacing:-.01em; }
 small,.muted,legend,.guide,.slice-head,footer { color:var(--text-3); font-size:var(--type-note); }
 small { display:block; }
+code { font-size:inherit; background:var(--surface-sub); border-radius:var(--radius-sm); padding:0 var(--space-xxs); }
 ul,ol { padding:0; list-style:none; }
 summary { cursor:pointer; }
 .top-strip,#requests,.lane,.deep section:not(.lanes) { background:var(--panel-bg); border-radius:var(--panel-radius); }
@@ -51,6 +52,7 @@ summary { cursor:pointer; }
 .sec-top,.rm-drawer-head { justify-content:space-between; gap:var(--space-sm) var(--inset); }
 .sec-top span,.rm-right,.rm-drawer { font-size:var(--type-note); color:var(--text-3); }
 .guide { margin:var(--space-md) 0; }
+.compact-only { display:none; }
 .roadmap { display:grid; gap:var(--space-xxs); }
 .rm-item:not(:last-child),.deep { border-bottom:var(--rule); }
 .rm-item > details[open] { background:var(--panel-bg); border-radius:var(--radius-lg); }
@@ -113,6 +115,7 @@ summary.rm-top:hover .rm-body { background:var(--surface-sub); }
   gap:var(--space-xs); align-items:center; text-align:center; font-size:var(--type-note);
 }
 #slices summary b,.slice-head span:first-child { text-align:left; }
+#slices summary .muted { white-space:nowrap; }
 .slice-head { padding:var(--row-inset) 0; }
 .slice-head span:first-child { grid-column:span 2; }
 .bar {
@@ -160,14 +163,23 @@ footer { gap:var(--space-md); margin-top:var(--block-end); }
 @media(max-width:${compactWidth}) {
   main { padding:var(--inset) var(--gutter) var(--page-end-small); }
   .other { margin-left:0; }
-  .rm-top { grid-template-columns:minmax(0,1fr); }
-  .rm-body { grid-template-columns:minmax(0,1fr) var(--track-small); }
+  .wide-only,.rm-now,.planned .rm-track,.planned .rm-due,.planned .rm-remaining { display:none; }
+  .compact-only { display:inline; }
+  .rm-top { grid-template-columns:auto minmax(0,1fr) auto; }
+  .rm-body,.rm-right { display:contents; }
+  .rm-item:not(.planned) .rm-name { grid-column:span 2; }
+  .rm-item:not(.planned) .rm-req { grid-area:1 / 3; }
+  .rm-track { grid-column:1 / -1; }
+  .rm-bar { display:block; position:static; min-width:100%; }
+  .rm-iss-btn,.rm-zero { justify-self:start; white-space:nowrap; }
+  .planned .rm-top { grid-template-columns:minmax(0,1fr) auto auto; }
+  summary.rm-top:hover { background:var(--surface-sub); border-radius:var(--radius-md); }
   .lane summary,.lane .empty { grid-template-columns:1fr auto 1em; gap:var(--space-xxs); }
   .lane summary .first { grid-column:1 / -1; font-size:var(--type-note); }
   .lane summary::after { grid-area:1 / 3; }
   .lanes { gap:var(--space-md); }
   .lane { padding:var(--space-md); }
-  #slices summary,.slice-head { grid-template-columns:2em 2em minmax(0,1fr) repeat(3,3em) 1em; gap:var(--space-xxs); font-size:var(--type-label); }
+  #slices summary,.slice-head { grid-template-columns:2em 3em minmax(0,1fr) repeat(3,3em) 1em; gap:var(--space-xxs); font-size:var(--type-label); }
   #tree li { padding-left:calc(var(--level) * var(--space-md)); }
   th,td { padding:var(--space-md) var(--hairline); font-size:var(--type-note); }
   thead th,table small { font-size:var(--type-label); }
