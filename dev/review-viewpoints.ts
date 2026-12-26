@@ -1,5 +1,3 @@
-// 週次点検と相互レビューで同じ行を数える。権限を持つ job で PR のファイルを
-// 読み込まないよう、次の関数は cross-review.yml にも置き、テストで一致を確かめる。
 export function viewId(path = "", mode = "") {
   if (mode !== "100644" && mode !== "100755") return;
   return /^\.apm\/skills\/design-viewpoints\/viewpoints\/(VIEW-[0-9a-hjkmnp-tv-z]{4})\.[^./][^/]*\.md$/.exec(path)?.[1];

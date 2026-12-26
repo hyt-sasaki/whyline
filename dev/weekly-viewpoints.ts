@@ -1,4 +1,4 @@
-import { isCheckProposal, reviewFields, viewId } from "../.github/workflows/review-viewpoints.ts";
+import { isCheckProposal, reviewFields, viewId } from "./review-viewpoints.ts";
 import { github, list, repo, type Api } from "./roadmap-github.ts";
 
 type Pull = { number: number; merged_at: string | null };

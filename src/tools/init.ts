@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { CANNOT_EVALUATE } from "../kernel/evaluability.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 
-export const meta = { name: "init", category: "init" } as const satisfies ToolMeta;
+export const meta = { name: "init", category: "generate" } as const satisfies ToolMeta;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {

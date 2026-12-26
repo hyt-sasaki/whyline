@@ -1,0 +1,87 @@
+name: ロードマップを Pages に公開
+
+on:
+  push:
+    branches: [main]
+  issues:
+    types: [opened, edited, closed, reopened, labeled, unlabeled, milestoned, demilestoned, deleted, transferred]
+  # コメントによる判定も含め、相互レビューの完了を合図にする。PR の成果物もコードも使わない。
+  workflow_run:
+    workflows: [相互レビューの判定]
+    types: [completed]
+  schedule:
+    - cron: '17 */2 * * *'
+
+permissions: {}
+
+concurrency:
+  group: roadmap-pages
+  cancel-in-progress: false
+
+jobs:
+  source:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.event == 'pull_request' ||
+      github.event.workflow_run.event == 'pull_request_review' ||
+      github.event.workflow_run.event == 'issue_comment'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      # issue_comment は既定ブランチで動き、pull_requests が空のことがある。
+      # この場合も main の判定に限り、PR 情報があれば同じリポジトリか確かめる。
+      - name: fork と公開対象外の実行はトークンを渡す前に止める
+        if: >-
+          github.repository != 'hyt-sasaki/whyline' || github.event.repository.private ||
+          github.ref != 'refs/heads/main' ||
+          (github.event_name == 'workflow_run' &&
+            (github.event.workflow_run.head_repository.full_name != github.repository ||
+             github.event.workflow_run.head_repository.id != github.event.repository.id ||
+             (github.event.workflow_run.event == 'issue_comment' &&
+              github.event.workflow_run.head_branch != 'main') ||
+             ((github.event.workflow_run.event != 'issue_comment' || github.event.workflow_run.pull_requests[0]) &&
+              github.event.workflow_run.pull_requests[0].head.repo.id != github.event.repository.id)))
+        run: |
+          echo "::error::fork の PR、または公開リポジトリの main と確認できない実行では生成しません。"
+          exit 1
+      - run: echo "公開対象の main を確認しました。"
+
+  build:
+    needs: source
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: node cue
+          cache: false
+      - run: node dev/dashboard/dashboard.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,0 +1,32 @@
+PREFIX : <urn:harness:>
+# REQ-gw3j（query roadmap）の完了条件を満たさない理由を GOAL ごとに 1 行で返す。
+SELECT ?id ?message ?fix WHERE {
+  ?goal a :Goal ; :id ?id ; :status "done" .
+  BIND(NOT EXISTS { ?goal :done_when ?req } AS ?missing)
+  BIND(EXISTS {
+    ?goal :done_when ?req .
+    FILTER NOT EXISTS { ?req a :Req }
+  } AS ?undefined)
+  BIND(EXISTS { ?goal :done_when ?req . ?marker :pending ?req } AS ?pending)
+  BIND(EXISTS {
+    ?goal :done_when ?req .
+    ?req :verify "manual" .
+    FILTER NOT EXISTS { ?goal :confirmed ?req }
+  } AS ?unconfirmed)
+  FILTER(?missing || ?undefined || ?pending || ?unconfirmed)
+
+  BIND(CONCAT(
+    IF(?missing, "done の GOAL に done_when がありません。", ""),
+    IF(?undefined, "done_when に未定義の REQ があります。", ""),
+    IF(?pending, "done_when に実装待ちの REQ があります。", ""),
+    IF(?unconfirmed, "done_when のうち、verify が manual の REQ がこの GOAL の confirmed にありません。", "")
+  ) AS ?message)
+  BIND(CONCAT(
+    IF(?missing, "完了に必要な REQ の ID をこの GOAL の done_when に書いてください。", ""),
+    IF(?undefined, "この GOAL の done_when の ID を直すか、参照先の REQ を定義してください。", ""),
+    IF(?pending, "対象の REQ を実装し、同じ変更で ledger/pending/ からその REQ の印を削除してください。", ""),
+    IF(?unconfirmed, "対象の REQ を手動で確かめてから、この GOAL の confirmed にその ID を追加してください。", ""),
+    "未完了なら ", ?id, " の status を active に戻してください。"
+  ) AS ?fix)
+}
+ORDER BY ?id

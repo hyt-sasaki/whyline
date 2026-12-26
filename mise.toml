@@ -29,9 +29,13 @@ run = "node node_modules/typescript/bin/tsc -p ."
 description = "Skills in .claude/ and .agents/ match apm.lock.yaml (network)"
 run = "apm audit --ci"
 
+[tasks."check:skill-commands"]
+description = "Check whyline verbs and mise tasks in the repository's skills"
+run = "node dev/skill-commands.ts .apm/skills"
+
 [tasks."check:dev-tools"]
 description = "Run tests for development tools"
-run = "node --test 'dev/*.test.ts' '.github/workflows/*.test.ts'"
+run = "node --test 'dev/**/*.test.ts' '.github/workflows/*.test.ts'"
 
 [tasks."check:ci"]
 description = "Checks that block merging a pull request"
@@ -39,11 +43,15 @@ depends = ["check:ledger", "check:types", "scenarios", "check:skills", "check:wo
 
 [tasks.check]
 description = "All checks; must pass before pushing"
-depends = ["check:ci", "check:instructions", "check:dev-tools"]
+depends = ["check:ci", "check:instructions", "check:dev-tools", "check:skill-commands"]
 
 [tasks."audit:weekly"]
 description = "Run all local checks on the last fetched origin/main in a temporary worktree"
 run = "node dev/audit-weekly.ts"
+
+[tasks.metrics]
+description = "Summarize weekly inconsistencies, gate overrides and check times (optional audit reports as arguments)"
+run = "node dev/metrics.ts"
 
 [tasks.sandbox]
 description = "Install the packed kit and initialize a disposable Git repository"
@@ -95,3 +103,7 @@ run = "node dev/autolinks-apply.ts"
 [tasks."body:check"]
 description = "Warn about undefined IDs in the body of an issue or pull request by number"
 run = "node dev/body-check.ts"
+
+[tasks."roadmap:check"]
+description = "Render the fixed dashboard and check 390px and 1100px in Chromium"
+run = "node dev/dashboard/dashboard.browser.ts"

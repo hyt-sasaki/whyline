@@ -209,6 +209,15 @@ nodes: "DEC-3tm3": {
 	depends_on:    ["REQ-2cmn", "REQ-2vgv"]
 }
 
+nodes: "DEC-1pgg": {
+	kind:          "Decision"
+	title:         "impl に分類したファイルは、テストやタスクから使われても実装側に数える"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "受け入れテストが src/a.ts を import すると src/a.ts が検査側になり、src/ だけを変えた実装の PR が違反になった。人が書いた分類を、たどって推測した分類より優先する。たどるのは、書き忘れた検査のファイルを拾うためで、impl と書いた所には要らない。src/ の中の検査の道具は、長い先頭で check と書けば表せる"
+	depends_on:    ["REQ-2cmn"]
+}
+
 nodes: "DEC-0g6f": {
 	kind:          "Decision"
 	title:         "GOAL が完了条件を満たしたかは、GOAL に足す完了条件の欄（通るべき REQ の一覧）で判定する"
@@ -227,6 +236,24 @@ nodes: "DEC-5k3m": {
 	depends_on:    ["REQ-gw3j"]
 }
 
+nodes: "DEC-r4w8": {
+	kind:          "Decision"
+	title:         "GOAL の status は完了条件から計算せず人が書き、done と完了条件の食い違いを検査で違反にする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "完了条件を満たしても、続けるか閉じるかは管理者が決める。計算で done にすると、その判断の記録が残らない。人が書く status を残し、完了条件を満たさない done だけを違反にすれば、判断の余地を残したまま誤った done を止められる"
+	depends_on:    ["REQ-7hcx", "REQ-gw3j"]
+}
+
+nodes: "DEC-4bm2": {
+	kind:          "Decision"
+	title:         "paths.cue の先頭は、最初のフォルダーがあるのに何にも当たらないときだけ違反にする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "src/kernal/ のような書き間違いは、短い src/ に当たって軽い分類になり、誰も気づけない。当たらない先頭をすべて違反にすると、まだ src/ のない init 直後のリポジトリが落ちる。最初のフォルダーごと違う先頭（rulse/）は残る見逃しで、レビューの区分は「全部読む」に倒れるが、検査側に数えられないので REQ-2cmn は違反を出さない。これは分類のないファイルの側から見つけるほうがよいので、別に決める"
+	depends_on:    ["REQ-8x8h", "REQ-pjre", "REQ-mvyg"]
+}
+
 nodes: "DEC-qyj1": {
 	kind:          "Decision"
 	title:         "変更の種類（製品・仕様・開発）を paths.cue の欄から決め、whyline route が返す"
@@ -234,4 +261,23 @@ nodes: "DEC-qyj1": {
 	reversibility: "easy"
 	why:           "本機能と開発者体験の 2 本の流れを PR ごとに見分けるため、開発者体験で要った仕組みを本機能に取り込む（管理者が決めた）。パスの分け方を仮のファイルと paths.cue の 2 か所に持つと食い違うので paths.cue に置く。レビューの区分は whyline 自身の rules/ のように検査側でも製品になるパスがあり、区分からは種類が決まらないので別の欄にする。2 種類以上に当たれば全部返し、混ざっていることを見えるようにする"
 	depends_on:    ["REQ-3aqd"]
+}
+
+nodes: "DEC-ja5k": {
+	kind:          "Decision"
+	title:         "アーキテクチャ特性は性能効率性、相互作用能力、保守性を優先し、柔軟性は諦める"
+	status:        "provisional"
+	reversibility: "costly"
+	why:           "whyline は、push 前の検査の速さ、エージェントが出力だけで直せること、検査のスクリプトを小さく保つことを作りで優先する。管理者が単純さと実行時間を重視しており、この 3 つは後から作りを変えないと取り戻せないため。ほかの特性は REQ とテストで守る。柔軟性は優先せず、既存のコードへの導入が当面やりにくいことを受け入れる。"
+	revisit_if:    "GOAL-wcvg を始めるとき。push 前の検査が 60 秒を超えたとき"
+	depends_on:    ["CHAR-98yf", "CHAR-anf3", "CHAR-2dda", "CHAR-8a53", "CHAR-k56m", "CHAR-5khr", "CHAR-35mc", "CHAR-a227", "CHAR-1kpy", "GOAL-9bj3", "GOAL-wcvg"]
+}
+
+nodes: "DEC-1hpg": {
+	kind:          "Decision"
+	title:         "アーキテクチャ特性を定義ファイルの種類にし、順位の重なりと見直す条件のない諦めを違反にする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "選んだ結果を Decision の文章だけに書くと、上位の特性を何で守らせるかを検査で追えない。順位が重なると、特性がぶつかったときにどちらを取るか決まらない。諦めた特性に見直す条件がないと、諦めたまま忘れられる。top に rank と checked_by が要ることは定義ファイルの形で守り、規則にしない"
+	depends_on:    ["REQ-eqx7", "REQ-v8wg", "REQ-gcs4"]
 }

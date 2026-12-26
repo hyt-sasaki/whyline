@@ -30,6 +30,6 @@ jobs:
         with:
           install_args: node cue
           cache: false
-      - run: node dev/roadmap-issue.ts
+      - run: node dev/roadmap/issue.ts
         env:
           GH_TOKEN: ${{ github.token }}
