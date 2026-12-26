@@ -50,7 +50,7 @@ for (const field of ["paths", "kinds"]) {
 }
 
 test("prefixes with dots inside a name pass, and an unknown change kind does not", () => {
-  const lines = ['paths: ".github/": "hard"', 'paths: "app/[id]/page..tsx": "impl"', 'kinds: "ledger/": "spec"'];
+  const lines = ['paths: "ledger/": "contract"', 'paths: ".github/": "hard"', 'paths: "app/[id]/page..tsx": "impl"', 'kinds: "ledger/": "spec"'];
   assertClean(check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, SPEC, ...lines) })), "valid prefixes");
   assert.equal(check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, SPEC, 'kinds: "dev/": "development"') })).status, 1);
 });
