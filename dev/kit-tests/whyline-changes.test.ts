@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -39,7 +39,7 @@ function project(t: TestContext, files: Record<string, string>) {
   for (const [name, body] of Object.entries(files)) write(name, body);
   commit();
   git("update-ref", "refs/remotes/origin/main", "HEAD");
-  return { cwd, write, commit, check };
+  return { cwd, git, write, commit, check };
 }
 
 test("whyline init classifies optional layer settings as hard before the files exist", (t) => {
@@ -252,4 +252,179 @@ test("the scan subprocess can read its snapshot but cannot write to it", (t) => 
   assert.equal(child.status, 1, child.stderr);
   assert.match(child.stderr, /ERR_ACCESS_DENIED/);
   assert.equal(existsSync(output), false);
+});
+
+const tableFile = "ledger/paths.cue";
+
+function mixedFix(repo: ReturnType<typeof project>): string {
+  const result = repo.check();
+  assert.equal(result.status, 1, result.stderr + result.stdout);
+  const hits = result.stdout.trim().split("\n").map((line) => JSON.parse(line))
+    .filter(({ rule }) => rule === "REQ-2cmn");
+  assert.equal(hits.length, 1, result.stdout);
+  return hits[0].fix;
+}
+
+test("the fix names every folder, and replaying it lands the same tree", (t) => {
+  const target = project(t, {});
+  const replay = project(t, {});
+  const tree = (repo: typeof target) => repo.git("rev-parse", "HEAD^{tree}").toString().trim();
+  const initial = readFileSync(join(target.cwd, tableFile), "utf8");
+  const row = 'paths: "packages/": "impl"\n';
+  const files = new Map<string, string>();
+  for (let i = 0; i < 9; i++) {
+    files.set("rules/test" + i + "/rule.rq", "check\n");
+    files.set("src/part" + i + "/index.ts", "impl\n");
+  }
+  files.set("packages/a.ts", "a\n");
+  files.set("packages/b.ts", "b\n");
+  for (const [path, body] of files) target.write(path, body);
+  target.write(tableFile, initial + row);
+  target.commit();
+  const fix = mixedFix(target);
+  assert.match(fix, /main に入れ/);
+  assert.doesNotMatch(fix, /PR|プルリク/);
+  for (const dir of new Set([...files.keys()].map(dirname))) {
+    assert.ok(fix.includes(dir + "/ の下の "), fix);
+  }
+  const steps = [...fix.matchAll(/(\d+) 回目：(.*?)。/g)];
+  assert.ok(steps.length >= 2, fix);
+  for (const [index, [, n, items]] of steps.entries()) {
+    assert.equal(Number(n), index + 1);
+    for (const item of items.split("、")) {
+      if (item === "ledger/paths.cue の「packages/」の行") {
+        replay.write(tableFile, initial + row);
+        continue;
+      }
+      const group = /^(\S+\/) の下の (\d+) 件$/.exec(item);
+      assert.ok(group, item);
+      const paths = [...files.keys()].filter((path) => path.startsWith(group[1]));
+      assert.equal(paths.length, Number(group[2]), item);
+      for (const path of paths) {
+        replay.write(path, files.get(path)!);
+        files.delete(path);
+      }
+    }
+    replay.commit();
+    const result = replay.check();
+    assert.equal(result.status, 0, fix + result.stdout + result.stderr);
+    replay.git("update-ref", "refs/remotes/origin/main", "HEAD");
+  }
+  assert.equal(files.size, 0);
+  assert.equal(tree(replay), tree(target));
+});
+
+test("row exemptions respect the full base ledger and every name left in HEAD", async (t) => {
+  const start = 'package ledger\npaths: {"ledger/": "contract", "ledger/paths.cue": "check", "src/": "impl", '
+    + '"docs/": "free", "mise.toml": "hard", "mise.lock": "hard"}\n';
+  const child = 'paths: "src/gate/": "check"\n';
+  const files = { "src/a.ts": "\n", "docs/data": "\n" };
+  for (const [name, before, after, status] of [
+    ["a more specific row in another file protects the old check", "", 'paths: "pkg/": "impl"\n', 0],
+    ["a tracked free file would become implementation", "", 'paths: "docs/data": "impl"\n', 1],
+    ["a longer prefix still covers a file under the removed row", child, "", 1],
+    ["a requirement alongside an otherwise valid row", "", 'paths: "pkg/": "impl"\n'
+      + 'nodes: "REQ-0002": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}\n', 1],
+    ["a kind for a file that already exists", "", 'kinds: "docs/data": "product"\n', 1],
+    ["a new kind for a new file", "", 'kinds: "docs/new": "spec"\n', 0],
+  ] as const) {
+    await t.test(name, (sub) => {
+      const p = project(sub, {
+        ...files, [tableFile]: start + before, "pkg/test/a": "\n", "src/gate/a": "\n",
+        "ledger/more.cue": 'package ledger\npaths: {"pkg/test/": "check", "src/gate/a": "hard"}\n',
+      });
+      p.write("src/a.ts", "// changed\n");
+      p.write("docs/new", "\n");
+      p.write(tableFile, start + after);
+      p.commit();
+      if (status) mixedFix(p);
+      else {
+        const run = p.check();
+        assert.equal(run.status, 0, run.stdout + run.stderr);
+      }
+    });
+  }
+});
+
+test("guard allows a move with its table in one patch, including an uncommitted table", (t) => {
+  const p = project(t, { "src/a.ts": "\n" });
+  const run = (paths: string[]) => spawnSync(process.execPath, [cli, "guard"], {
+    cwd: p.cwd, encoding: "utf8", input: JSON.stringify({
+      cwd: p.cwd, hook_event_name: "PreToolUse", tool_name: "apply_patch",
+      tool_input: { command: ["*** Begin Patch", ...paths, "*** End Patch"].join("\n") },
+    }),
+  });
+  const move = ["*** Update File: src/a.ts", "*** Move to: packages/a.ts", "@@", "-", "+x"];
+  const table = ["*** Update File: ledger/paths.cue", "@@", '+paths: "packages/": "impl"'];
+  const patch = run([...move, ...table]);
+  assert.equal(patch.status, 0, patch.stderr);
+  assert.equal(patch.stdout, "");
+  p.write(tableFile, readFileSync(join(p.cwd, tableFile), "utf8").replaceAll('"src/"', '"packages/"'));
+  const after = run(move);
+  assert.equal(after.status, 0, after.stderr);
+  assert.equal(after.stdout, "");
+  const denied = run([...move, ...table, "*** Update File: rules/x.rq", "@@", "-", "+x"]);
+  assert.equal(JSON.parse(denied.stdout).hookSpecificOutput.permissionDecision, "deny");
+  assert.match(denied.stdout, /main に入れ/);
+  assert.doesNotMatch(denied.stdout, /PR|プルリク/);
+});
+
+test("an exact free file takes precedence over a package script, a folder does not", (t) => {
+  const p = project(t, {
+    "package.json": '{"scripts":{"docs":"node docs/read.ts","sample":"node docs/write.ts"}}\n',
+    "ledger/more.cue": 'package ledger\npaths: "docs/read.ts": "free"\n',
+    "docs/read.ts": "\n", "docs/write.ts": "\n",
+  });
+  p.write("src/a.ts", "\n");
+  p.write("docs/read.ts", "// changed\n");
+  p.commit();
+  const run = p.check();
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  p.write("docs/write.ts", "// changed\n");
+  p.commit();
+  assert.match(mixedFix(p), /docs\/write\.ts/);
+});
+
+test("deleting a nested check and its row keeps the old side and a usable first step", (t) => {
+  const file = "src/gate/rule.ts";
+  const base = 'package ledger\npaths: {"src/": "impl", "ledger/": "contract", "ledger/paths.cue": "check", '
+    + '"mise.toml": "hard", "mise.lock": "hard"}\n';
+  const initial = { [tableFile]: base + 'paths: "src/gate/": "check"\n', [file]: "\n", "src/a.ts": "\n" };
+  const p = project(t, initial);
+  unlinkSync(join(p.cwd, file));
+  p.write(tableFile, base);
+  p.write("src/a.ts", "a\n");
+  p.commit();
+  const fix = mixedFix(p);
+  assert.match(fix, /1 回目：src\/gate\/rule\.ts、ledger\/paths\.cue のほかの変更。2 回目：src\/a\.ts。/);
+  const replay = project(t, initial);
+  unlinkSync(join(replay.cwd, file));
+  replay.write(tableFile, base);
+  replay.commit();
+  const first = replay.check();
+  assert.equal(first.status, 0, first.stderr + first.stdout);
+  replay.git("update-ref", "refs/remotes/origin/main", "HEAD");
+  replay.write("src/a.ts", "a\n");
+  replay.commit();
+  const last = replay.check();
+  assert.equal(last.status, 0, last.stderr + last.stdout);
+});
+
+test("route keeps table changes visible and puts both paths and kinds first", (t) => {
+  const initial = 'package ledger\npaths: {"ledger/": "contract", "mise.toml": "hard", "mise.lock": "hard"}\n';
+  const p = project(t, { [tableFile]: initial });
+  const route = () => JSON.parse(execFileSync(process.execPath, [cli, "route"], { cwd: p.cwd, encoding: "utf8" }));
+  p.write(tableFile, initial + 'paths: "pkg/": "impl"\nkinds: "pkg/": "product"\n');
+  p.write("pkg/a.ts", "\n");
+  p.commit();
+  const added = route();
+  assert.equal(added.route, "read-all");
+  assert.match(added.reasons[0], /paths .*pkg\/.*impl/);
+  assert.match(added.reasons[1], /kinds .*pkg\/.*product/);
+  p.git("update-ref", "refs/remotes/origin/main", "HEAD");
+  p.write(tableFile, initial + 'paths: "pkg/": "impl"\n');
+  p.commit();
+  const removed = route();
+  assert.equal(removed.route, "read-all");
+  assert.match(removed.reasons[0], /ledger\/paths\.cue/);
 });

@@ -4,6 +4,8 @@ import { promisify } from "node:util";
 
 export type Side = "check" | "impl";
 type PathClass = Side | "hard" | "contract" | "free";
+export const PATH_TABLE = "ledger/paths.cue";
+export type PathTable = { paths: Record<string, PathClass>; kinds: Record<string, string> };
 
 export const git = (...args: string[]) => execFileSync("git", args, {
   encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
@@ -44,28 +46,34 @@ export function committedChanges(base: string) {
   return { fork, paths };
 }
 
-const prefixArgs = (files: string[]) => ["export", ...files, "-e", "paths", "--out", "json"];
-
-export function readPrefixes(files: string[], cwd?: string) {
-  return parsePrefixes(execFileSync("cue", prefixArgs(files), {
+export function readTable(files: string[], cwd?: string): PathTable {
+  const [paths, kinds] = JSON.parse(execFileSync("cue", ["export", ...files, "-e", "[paths, kinds]", "--out", "json"], {
     cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
   }));
+  return { paths, kinds };
+}
+
+const prefixArgs = (files: string[]) => ["export", ...files, "-e", "paths", "--out", "json"];
+
+export function readPrefixes(files: string[]) {
+  const stdout = execFileSync("cue", prefixArgs(files), { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  return prefixesOf(JSON.parse(stdout) as PathTable["paths"]);
 }
 
 export async function readPrefixesAsync(files: string[]) {
   const { stdout } = await promisify(execFile)("cue", prefixArgs(files));
-  return parsePrefixes(stdout);
+  return prefixesOf(JSON.parse(stdout) as PathTable["paths"]);
 }
 
-function parsePrefixes(data: string) {
-  const paths = JSON.parse(data) as Record<string, PathClass>;
+export function prefixesOf<T extends string>(paths: Record<string, T>) {
   return Object.entries(paths).sort(([a], [b]) => b.length - a.length);
 }
 
 export function classifier(check: Set<string>, prefixes: [string, PathClass][]) {
   return (path: string) => {
-    const match = prefixes.find(([prefix]) => matchesPrefix(path, prefix))?.[1];
-    return match !== "impl" && check.has(path) ? "check" : match;
+    const [prefix, match] = prefixes.find(([prefix]) => matchesPrefix(path, prefix)) ?? [];
+    if (match === "impl" || (match === "free" && prefix === path)) return match;
+    return check.has(path) ? "check" : match;
   };
 }
 
