@@ -22,7 +22,7 @@ function impact(from: string): string {
 }
 
 const roadmap = `
-  SELECT ?kind ?id WHERE {
+  SELECT ?next ?id WHERE {
     {
       ?goal a :Goal ; :id ?id ; :status "active" .
       FILTER EXISTS { ?goal :done_when ?req }
@@ -32,19 +32,19 @@ const roadmap = `
                 EXISTS { ?marker :pending ?req } ||
                 (EXISTS { ?req :verify "manual" } && NOT EXISTS { ?goal :confirmed ?req }))
       }
-      BIND("done" AS ?kind)
+      VALUES (?next ?rank) { ("finish" 1) }
     } UNION {
       ?goal a :Goal ; :id ?id ; :status "planned" .
       FILTER NOT EXISTS {
         ?goal :after ?predecessor .
         FILTER NOT EXISTS { ?predecessor a :Goal ; :status "done" }
       }
-      BIND("ready" AS ?kind)
+      VALUES (?next ?rank) { ("start" 2) }
     } UNION {
       ?decision a :Decision ; :id ?id ; :revisit_if ?condition .
-      BIND("revisit" AS ?kind)
+      VALUES (?next ?rank) { ("revisit" 3) }
     }
-  } ORDER BY ?kind ?id`;
+  } ORDER BY ?rank ?id`;
 
 async function query(args: string[]): Promise<void> {
   const [name, from] = args;
@@ -74,7 +74,7 @@ async function query(args: string[]): Promise<void> {
     const id = row.get("id")!.value;
     console.log(JSON.stringify(tests
       ? { req: id, tests: (tests.get(id) ?? []).map(({ path }) => path) }
-      : { kind: row.get("kind")!.value, id }));
+      : { next: row.get("next")!.value, id }));
   }
 }
 
