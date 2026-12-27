@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>ラジオボタンのどこを直す？ ｜ whyline #327</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --ink:#112f36;--sub:#485e60;--body:#f7f8f4;--paper:#fff;--line:#cad7d3;
+  --accent:#04685d;--bright:#0c8a71;--light:#e5f5ee;--rust:#a6381b;--pale:#fff1e8;
+  --code:#15353b;--chalk:#f3faf6;--dot:#b4c9c2;
+  --mono:"SFMono-Regular",Consolas,"DejaVu Sans Mono","Noto Sans Mono CJK JP",monospace;
+}
+@media(prefers-color-scheme:dark){
+  :root{--ink:#e4f1ed;--sub:#b1c5c3;--body:#0d1d20;--paper:#142b30;--line:#3b5657;
+   --accent:#74dfbe;--bright:#63c3aa;--light:#163d35;--rust:#ffac8f;--pale:#41271f;
+   --code:#071619;--chalk:#edf9f2;--dot:#576f6a}
+}
+*{box-sizing:border-box}
+html{font:16px/1.82 "Noto Sans CJK JP","Yu Gothic",sans-serif;color:var(--ink);background:var(--body);overflow-wrap:anywhere}
+body{max-width:1024px;margin:0 auto;padding:0 38px 34px}
+a{color:var(--accent);text-underline-offset:.24em;text-decoration-thickness:.08em}
+a:hover{color:var(--rust)}
+a:focus-visible,input:focus-visible+label,summary:focus-visible{outline:3px solid var(--bright);outline-offset:3px}
+h1,h2,h3,h4,figure,p,ul,fieldset,pre{margin:0}
+p+p,p+figure,figure+p,p+details,div+p{margin-top:1em}
+h1,h2,h3,h4,.overline{line-height:1.38}
+h1{font-size:clamp(30px,4.1vw,44px);font-weight:850;letter-spacing:-.045em;margin:.34em 0 .48em;word-break:keep-all}
+h2{font-size:clamp(24px,3.4vw,34px);letter-spacing:-.035em;margin:.3em 0 .6em}
+h3{font-size:1.23rem;margin:1.7em 0 .62em}
+h4{font-size:1rem;margin:.1rem 0 .68rem}
+small{font-size:.82rem;color:var(--sub);font-weight:500}
+code{font: .92em/1.62 var(--mono);font-variant-ligatures:none}
+mark{background:var(--pale);color:var(--rust);font-weight:700;border-bottom:2px solid var(--rust)}
+pre{background:var(--code);color:var(--chalk);padding:1em;line-height:1.5;overflow-x:auto;border-radius:7px;font-size:.91rem;max-width:100%}
+pre code{font-size:.93em}
+pre+p,pre+pre{margin-top:1em}
+pre.markup{white-space:pre-wrap;background:var(--body);border:1px solid var(--line);color:var(--ink)}
+header,footer,.brand,.run-title,.status,.sample{display:flex;align-items:center}
+header,footer,.run-title,.status{justify-content:space-between}
+header{padding:22px 0 17px;border-bottom:1px solid var(--line)}
+footer{margin-top:3.3rem;padding-top:1.2rem;border-top:1px solid var(--line);font-size:.9rem}
+.brand{gap:.7rem;font-size:.93rem;font-weight:700;letter-spacing:.01em}
+.signal,.radio{display:inline-block;border:2px solid var(--accent);border-radius:50%;padding:4px;flex:none}
+.signal:after,.radio:after{content:"";display:block;background:var(--accent);width:9px;height:9px;border-radius:50%}
+.slash{color:var(--dot)}
+.issue{font:600 1rem var(--mono);text-decoration:none}
+.intro{display:grid;grid-template-columns:1.6fr 1fr;gap:4%;padding:34px 0 30px;align-items:center}
+.lead,.intro aside,.run,.case,.inside,fieldset,.comparison{min-width:0}
+.overline{font-size:.84rem;font-weight:750;letter-spacing:.07em;color:var(--accent)}
+aside{padding:0 0 0 1.35rem;border-left:3px solid var(--rust);font-size:.87rem;line-height:1.65;color:var(--sub)}
+.status{font-size:1.05rem;line-height:1.25;color:var(--rust);text-decoration:none;font-weight:750;justify-content:flex-start;gap:.35em}
+.status b{font:750 1.45rem var(--mono)}
+.status span{margin-left:auto}
+ul{padding-left:1.2em;margin:.45rem 0}
+aside li::marker{color:var(--rust)}
+aside p{font-size:.85rem}
+.comparison{background:var(--paper);border:1px solid var(--line);border-radius:13px;overflow:clip}
+.comparison>figcaption{font-size:.9rem;font-weight:700;padding:1rem 1.4rem 0}
+.sample{gap:.7rem;padding:.67rem 1.4rem 1.25rem;font-size:1.06rem}
+.sample .radio{padding:3px}
+.radio:after{width:7px;height:7px}
+.run-grid{display:grid;grid-template-columns:1fr 1.2fr;position:relative}
+.run{padding:1rem 1.4rem 1.4rem;border-top:3px solid var(--sub);background:color-mix(in srgb,var(--line) 22%,var(--paper))}
+.run.after{border-color:var(--rust);background:var(--pale)}
+.run-title{font-weight:700;margin-bottom:.6em}
+.after .run-title{color:var(--rust)}
+.exit{font-size:.8rem}
+.exit b{font:750 1.3rem var(--mono);padding-left:.1em}
+.live{padding:0;white-space:pre-wrap;color:var(--ink);background:transparent;border-radius:0;line-height:1.72;font-size:.94rem}
+.before .live{color:var(--sub)}
+section:not(.intro){max-width:810px;margin:3rem auto 0;padding-top:2.35rem;border-top:1px solid var(--line);scroll-margin-top:1em}
+section p{max-width:47em}
+.flow{background:var(--paper);border:1px solid var(--line);border-radius:11px;padding:1.1rem}
+.flow figcaption{text-align:center;color:var(--sub);font-size:.83rem;margin-top:.2rem}
+svg{max-width:100%;display:block;height:auto;margin:0 auto}
+svg text{fill:var(--ink);font-weight:600}
+svg a:hover text{fill:var(--accent);text-decoration:underline}
+.edge,.icon{stroke:var(--accent);stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.alert{stroke:var(--rust)}
+.refs{font-size:.92rem}
+details{background:var(--paper);border:1px solid var(--line);border-radius:9px;margin-top:.7rem;max-width:100%}
+.comparison details{margin:0;border-radius:0;border:0;border-top:1px solid var(--line)}
+summary{cursor:pointer;font-weight:650;color:var(--accent);padding:.8rem 1.1rem;font-size:.95rem}
+summary:hover{color:var(--rust)}
+summary::marker{color:var(--accent)}
+.inside{padding:.55rem 1.1rem 1.2rem;font-size:.93rem}
+.case+.case{padding-top:1.2rem;margin-top:1.2rem;border-top:1px dashed var(--line)}
+.rules{margin:1.3rem 0 1.55rem;border-block:1px solid var(--line)}
+.rules>div{display:grid;grid-template-columns:7.5em auto;padding:.82rem .4rem;gap:1.2rem}
+.rules>div+div{border-top:1px solid var(--line)}
+.rules>div>code{font-size:1.03rem;font-weight:700;color:var(--rust)}
+.quiz-code{margin-top:1.15rem;background:var(--code);color:var(--chalk);border-radius:10px;padding:1rem 1.25rem}
+.quiz-code>div{display:flex;align-items:baseline;gap:1rem}
+.quiz-code>div+div{margin-top:.6rem}
+.quiz-code span{font:600 .85rem var(--mono);color:#95ceb9}
+fieldset{display:grid;grid-template-columns:1.8em 1fr;align-items:center;padding:0;border:0;margin-top:1.2rem}
+legend{margin-bottom:.7rem;font-size:.9rem;color:var(--sub)}
+input[type=radio]{appearance:auto;width:1.2rem;height:1.2rem;margin:0;accent-color:var(--accent);cursor:pointer}
+label{cursor:pointer;font-weight:600;padding:.68rem .6rem;border-bottom:1px solid var(--line)}
+input:checked+label{color:var(--accent);background:var(--light)}
+.response{display:none;grid-column:1/-1;margin-top:1rem;padding:1rem;border-left:4px solid var(--rust);background:var(--pale)}
+.answer{border-color:var(--accent);background:var(--light)}
+#a:checked ~ .answer,#b:checked ~ .for-b,#c:checked ~ .for-c{display:block}
+.commit{font-weight:600}
+.commit code{font-size:.88rem}
+.inside svg{margin:1.1rem auto}
+#unknown{border-top:2px solid var(--rust)}
+#unknown .overline{color:var(--rust)}
+@media(max-width:760px){
+ body{padding:0 19px 24px}
+ header{padding:14px 0}
+ .intro{display:block;padding:24px 0}
+ aside{margin-top:1.2rem;padding-left:.85rem}
+ .run-grid{grid-template-columns:1fr}
+ .run{padding:.85rem 1rem 1.05rem}
+ .sample{font-size:.97rem;align-items:flex-start;padding:.6rem 1rem 1.1rem}
+ .radio{margin-top:3px}
+ .comparison>figcaption{padding:.95rem 1rem 0}
+ .flow{padding:.85rem .45rem}
+ .flow figcaption{padding:0 .45rem}
+ section:not(.intro){margin:2.2rem auto 0;padding-top:1.9rem}
+ .rules>div{grid-template-columns:5.4rem 1fr;gap:.64rem;padding:.76rem 0}
+ .rules>div>code{font-size:.95rem}
+ .quiz-code{padding:.85rem .75rem;font-size:.95rem}
+ .quiz-code>div{gap:.67rem}
+ .inside{padding:.3rem .75rem 1rem}
+ summary{padding:.8rem .75rem}
+}
+@media(max-width:400px){html{font-size:15px}body{padding-inline:16px}h1{font-size:28px}.live{font-size:.95rem}}
+
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><span class="signal" aria-hidden="true"></span>whyline<span class="slash">/</span>開発者体験</div>
+<a href="https://github.com/hyt-sasaki/whyline/issues/327" class="issue">#327</a>
+</header>
+<main>
+<section class="intro">
+<div class="lead">
+<p class="overline">PR の「何が変わるか」</p>
+<h1>ラジオボタンの<wbr>どこを直す？</h1>
+<p><a href="https://github.com/hyt-sasaki/whyline/pull/324" class="">PR #324</a> の解説は手元の検査を通りましたが、ラジオボタンに <code>value="0"</code> が付いていたため、GitHub が掲載を断りました。新しい <code>explainer:check</code> は消す属性を示すので、ラジオボタンを残したまま直せます。</p>
+</div>
+<aside aria-label="未検証の内訳">
+<a href="#unknown" class="status">未検証 <b>13</b> 件 <span aria-hidden="true">↓</span></a>
+<ul>
+<li>9 件の PR の掲載状況と本文</li>
+<li>外部スキル、main の必須チェック、Issue 本文の ID の照合各 1 件</li>
+<li>この解説の掲載後の表示 1 件</li>
+</ul>
+<p>外部データを取得できず、全体検査の 2 項目が失敗しました（HTTP 403）。</p>
+</aside>
+</section>
+<figure class="comparison">
+<figcaption>同じファイルを <code>explainer:check</code> で検査</figcaption>
+<div class="sample"><span class="radio" aria-hidden="true"></span><code>&lt;input type="radio" id="a" name="q" checked <mark>value="0"</mark>&gt;</code></div>
+<div class="run-grid">
+<div class="run before">
+<div class="run-title"><span>変更前</span><span class="exit">終了コード <b>0</b></span></div>
+<pre class="live"><code>../scratch/327/cases/value.html:360px: はみ出しなし
+../scratch/327/cases/value.html:900px: はみ出しなし</code></pre>
+</div>
+<div class="run after">
+<div class="run-title"><span>変更後</span><span class="exit">終了コード <b>1</b></span></div>
+<pre class="live"><code>../scratch/327/cases/value.html: GitHub に載らないため、&lt;input&gt; の value 属性を消してください。選択肢は id と CSS の :checked で見分けてください</code></pre>
+</div>
+</div>
+<details><summary>入力した HTML とコマンド</summary><div class="inside"><pre class="markup"><code>&lt;!doctype html&gt;&lt;meta charset="utf-8"&gt;&lt;p&gt;未検証 0 件&lt;/p&gt;&lt;h2&gt;確かめたこと&lt;/h2&gt;&lt;input type="radio" id="a" name="q" checked value="0"&gt;</code></pre><pre class=""><code>$ mise run explainer:check -- ../scratch/327/cases/value.html</code></pre><p>変更前は <a href="https://github.com/hyt-sasaki/whyline/commit/944d90c" class="">944d90c</a>、変更後は <a href="https://github.com/hyt-sasaki/whyline/commit/e5e5727" class="">e5e5727</a>。同じ入力で、検査プログラムの出力を上にそのまま示しました。</p></div></details>
+</figure>
+<section id="names">
+<p class="overline">01　何を検査するか</p>
+<h2>文章に書いた例は残せる</h2>
+<p>ブラウザが HTML を読み取って作る要素と属性を調べるため、本文やコメントに書いた <code>value</code> という語はそのまま残せます。</p>
+<figure class="flow">
+<svg width="570" viewBox="0 0 366 186" role="img" aria-labelledby="flowTitle">
+<title id="flowTitle">HTML を読み取り、対象があれば描画前に止める。なければスマホと PC の幅で検査する。</title>
+<path d="M68 35H156V2H362V92H169V155H68Z" fill="var(--light)" fill-opacity=".45" stroke="var(--accent)" stroke-width="1.3" stroke-dasharray="4 4"/>
+<circle cx="82" cy="35" r="10" fill="var(--accent)"/>
+<path d="M77 35H87M82 30V40" stroke="var(--paper)" stroke-width="2.4" stroke-linecap="round"/>
+<a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.ts#L187-L193" aria-label="読み取りと判定を呼ぶコード">
+<path class="icon" d="M13 52H42L54 64V103H13ZM42 52V65H54M22 75H44M22 84H38M22 93H44"/>
+<text x="34" y="126" text-anchor="middle" font-size="15">HTML</text>
+<path class="edge" d="M62 78H93L87 72M93 78L87 84"/>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.ts#L10-L31" aria-label="要素名と属性名を判定するコード">
+<circle cx="122" cy="73" r="21" fill="var(--light)" stroke="var(--accent)" stroke-width="2"/>
+<path class="icon" d="M138 89L152 103M117 67L111 73L117 79M127 67L133 73L127 79"/>
+<text x="120" y="124" text-anchor="middle" font-size="13.5">要素名・属性名</text>
+<text x="120" y="143" text-anchor="middle" font-size="14">を判定</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.ts#L189-L194" aria-label="描画前に終了するコード">
+<path class="edge alert" d="M154 78H175V33Q175 26 182 26H252L246 20M252 26L246 32"/>
+<text x="213" y="49" text-anchor="middle" font-size="15">該当あり</text>
+<path d="M285 8H307L320 21V43L307 56H285L272 43V21Z" fill="var(--pale)" stroke="var(--rust)" stroke-width="2.4"/>
+<path class="icon alert" d="M284 32H308" style="stroke-width:5"/>
+<text x="296" y="78" text-anchor="middle" font-size="15">直し方を表示</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.ts#L199-L220" aria-label="両幅に描画するコード">
+<path class="edge" d="M154 78H175V131Q175 138 182 138H252L246 132M252 138L246 144"/>
+<text x="213" y="124" text-anchor="middle" font-size="15">該当なし</text>
+<path class="icon" d="M275 109H326V142H291M275 109V118M288 149H319M303 143V149"/>
+<rect x="263" y="121" width="20" height="33" rx="3" class="icon"/>
+<path class="icon" d="M271 149H275"/>
+<text x="296" y="177" text-anchor="middle" font-size="15">両幅で検査</text>
+</a>
+</svg>
+
+<figcaption>＋ と点線は今回加えた処理です。図の各部分からコードを開けます。</figcaption>
+</figure>
+<p><code>value</code> 属性、<code>on</code> で始まる属性、<code>&lt;script&gt;</code> 要素を見つけると、検査は該当箇所をまとめて知らせ、描画の前に終了コード 1 を返します。 該当箇所を直して検査し直すと、幅 360px と 900px で表示を確かめられます。</p>
+<p class="refs"><a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.ts#L10-L31" class="">要素と属性の判定</a>　<a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.ts#L187-L202" class="">描画に進む条件</a></p>
+<details><summary>スクリプトを動かさずに調べる仕組み</summary><div class="inside"><p>ブラウザの <code>DOMParser</code> で、表示するページとは別の文書に変換します。<code>&lt;script&gt;</code> を含む文書はページに渡しません。<a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/check-browser.ts#L11-L17" class="">ページの JavaScript と通信を止める設定</a>も維持しています。</p><p><a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.browser.ts#L45-L49" class="">自分を消すスクリプトを検出するテスト</a>では、実行すると要素が消える例でも名前を表示できました。</p></div></details>
+</section>
+<section id="decision">
+<p class="overline">02　決めたこと</p>
+<h2>選択肢を残し、<code>value</code> を消す</h2>
+<p>今回追加した検査は <a href="https://github.com/hyt-sasaki/whyline/issues/327" class="">Issue #327</a> で実際に断られた 3 種類だけを調べるため、GitHub への掲載は保証できません。</p>
+<div class="rules">
+<div><code>value</code><span>属性を消し、選択肢を <code>id</code> と CSS の <code>:checked</code> で見分けます。</span></div>
+<div><code>on…</code><span><code>onclick</code> など、名前が <code>on</code> で始まる属性を消します。</span></div>
+<div><code>&lt;script&gt;</code><span>要素を消します。開閉には HTML の <code>&lt;details&gt;</code> が使えます。</span></div>
+</div>
+<p>選択肢ごとに別の <code>id</code> を付け、同じ親の下で後ろに置いた解説を <code>#a:checked ~ .answer</code> のように指定します。</p>
+<p class="refs"><a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/.apm/skills/issue-pr-artifacts/SKILL.md#L105" class="">答え合わせの作り方</a>　<a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.browser.ts#L65-L77" class="">残せるフォームのテスト</a></p>
+</section>
+<section id="question">
+<p class="overline">03　この問いでも試せます</p>
+<h2>どちらのボタンを直す？</h2>
+<p>次の 2 行を同じ解説に入れると、どちらを直すように言われますか？</p>
+<div class="quiz-code">
+<div><span>1</span><code>&lt;button data-value="0"&gt;A&lt;/button&gt;</code></div>
+<div><span>2</span><code>&lt;template&gt;&lt;button VALUE&gt;B&lt;/button&gt;&lt;/template&gt;</code></div>
+</div>
+<details><summary>ヒント　大文字と画面に出ない部分</summary><div class="inside"><p>ブラウザは HTML の属性名を小文字にそろえます。検査は画面に出ない <code>&lt;template&gt;</code> の中も調べます。</p></div></details>
+<fieldset>
+<legend>答えを選ぶと、理由が表示されます。</legend>
+<input type="radio" name="line" id="b"><label for="b">1 行目だけ</label>
+<input type="radio" name="line" id="a"><label for="a">2 行目だけ</label>
+<input type="radio" name="line" id="c"><label for="c">1 行目と 2 行目</label>
+<div class="response for-b"><strong>1 行目は残せます。</strong> <code>data-value</code> と <code>value</code> は別の名前です。<a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.ts#L22-L26" class="">属性名を比べる条件</a>を見て、2 行目も確かめてください。</div>
+<div class="response answer"><strong>正解です。2 行目だけです。</strong> ブラウザは <code>VALUE</code> を <code>value</code> と読み取りますが、<code>data-value</code> は別の属性です。検査は画面に出ない <code>&lt;template&gt;</code> の中も調べるので、2 行目の <code>VALUE</code> を消してください。 <a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.browser.ts#L51-L56" class="">同じ条件を試すテスト</a></div>
+<div class="response for-c"><strong>直すのは 1 行だけです。</strong> <code>value</code> は属性名の全体が一致するかを調べます。<a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.ts#L15-L26" class="">要素と属性をたどるコード</a>で、どちらに一致するかを見てください。</div>
+</fieldset>
+</section>
+<section id="proof">
+<p class="overline">04　PR の「判断してほしいこと」</p>
+<h2>確かめたこと</h2>
+<p class="commit">確かめた commit　<a href="https://github.com/hyt-sasaki/whyline/commit/e5e5727" class=""><code>e5e5727884b9f405a58180e1fd4e30bcbb581d75</code></a></p>
+<p>この変更は <a href="https://github.com/hyt-sasaki/whyline/pull/328" class="">#328</a> の上です。比較の基点は <code>944d90c86280a3220c8100118b8998858195c550</code> です。</p>
+<h3>書き手と同じ手順で判定できるか</h3>
+<p>ブラウザテストは Node.js から検査を起動するので、書き手が使う <code>mise run explainer:check</code> でも 10 例を試しました。想定どおり、残せる 4 例は幅 360px と 900px で通り、直す必要がある 6 例では終了コード 1 と直し方が出ました。</p>
+<p>冒頭の 1 例に続く 9 例でも、正しい入力を受け付け、違反があれば要素名と直し方が出ることを確認しました。</p>
+<details><summary>通る 4 例の入力と出力</summary><div class="inside"><p>いずれも冒頭の例と同じ未検証の件数と見出しの後ろに、次の HTML を置きました。</p><div class="case"><h4>選択肢を id で指定 <small>終了 0</small></h4><pre class="markup"><code>&lt;style&gt;#a:checked ~ p {color:green}&lt;/style&gt;&lt;input type="radio" id="a" name="q" checked&gt;&lt;label for="a"&gt;選ぶ&lt;/label&gt;&lt;p&gt;正解&lt;/p&gt;</code></pre><pre class=""><code>$ mise run explainer:check -- ../scratch/327/cases/radio.html
+../scratch/327/cases/radio.html:360px: はみ出しなし
+../scratch/327/cases/radio.html:900px: はみ出しなし</code></pre></div><div class="case"><h4>フォームと開閉欄 <small>終了 0</small></h4><pre class="markup"><code>&lt;form&gt;&lt;fieldset tabindex="0"&gt;&lt;label for="b"&gt;答え&lt;/label&gt;&lt;input id="b" type="radio" name="answer" checked&gt;&lt;button&gt;説明&lt;/button&gt;&lt;select&gt;&lt;option&gt;はい&lt;/option&gt;&lt;/select&gt;&lt;textarea&gt;onclick&lt;/textarea&gt;&lt;/fieldset&gt;&lt;/form&gt;&lt;details name="tip"&gt;&lt;summary&gt;補足&lt;/summary&gt;答え&lt;/details&gt;</code></pre><pre class=""><code>$ mise run explainer:check -- ../scratch/327/cases/safe.html
+../scratch/327/cases/safe.html:360px: はみ出しなし
+../scratch/327/cases/safe.html:900px: はみ出しなし</code></pre></div><div class="case"><h4>本文とコメント <small>終了 0</small></h4><pre class="markup"><code>&lt;p&gt;value onclick &amp;lt;script&amp;gt;&lt;/p&gt;&lt;!-- &lt;input value onclick&gt; &lt;script&gt; --&gt;&lt;span data-value="0" data-onclick="value"&gt;例&lt;/span&gt;</code></pre><pre class=""><code>$ mise run explainer:check -- ../scratch/327/cases/text.html
+../scratch/327/cases/text.html:360px: はみ出しなし
+../scratch/327/cases/text.html:900px: はみ出しなし</code></pre></div><div class="case"><h4>CSS と記入欄の例 <small>終了 0</small></h4><pre class="markup"><code>&lt;style&gt;p::after{content:"&lt;script&gt;"}&lt;/style&gt;&lt;textarea&gt;&lt;input value="0" onclick&gt;&lt;/textarea&gt;&lt;code&gt;&amp;lt;script&amp;gt;&lt;/code&gt;</code></pre><pre class=""><code>$ mise run explainer:check -- ../scratch/327/cases/raw.html
+../scratch/327/cases/raw.html:360px: はみ出しなし
+../scratch/327/cases/raw.html:900px: はみ出しなし</code></pre></div></div></details>
+<details><summary>冒頭のほかに、拒否する 5 例の入力と出力</summary><div class="inside"><p>各例の共通部分は、冒頭の入力の見出しまでと同じです。</p><div class="case"><h4>クリック時の属性 <small>終了 1</small></h4><pre class="markup"><code>&lt;button onclick="return false"&gt;答え&lt;/button&gt;</code></pre><pre class=""><code>$ mise run explainer:check -- ../scratch/327/cases/click.html
+../scratch/327/cases/click.html: GitHub に載らないため、&lt;button&gt; の onclick 属性を消してください。開閉には &lt;details&gt; を使ってください</code></pre></div><div class="case"><h4>自分を消すスクリプト <small>終了 1</small></h4><pre class="markup"><code>&lt;script&gt;document.currentScript.remove()&lt;/script&gt;</code></pre><pre class=""><code>$ mise run explainer:check -- ../scratch/327/cases/script.html
+../scratch/327/cases/script.html: GitHub に載らないため、&lt;script&gt; 要素を消してください。開閉には &lt;details&gt; を使ってください</code></pre></div><div class="case"><h4>大文字と SVG <small>終了 1</small></h4><pre class="markup"><code>&lt;INPUT VALUE DISABLED&gt;&lt;svg OnLoad="this.remove()"&gt;&lt;/svg&gt;&lt;ScRiPt type="application/json"&gt;{}&lt;/ScRiPt&gt;</code></pre><pre class=""><code>$ mise run explainer:check -- ../scratch/327/cases/caps.html
+../scratch/327/cases/caps.html: GitHub に載らないため、&lt;input&gt; の value 属性を消してください。選択肢は id と CSS の :checked で見分けてください
+../scratch/327/cases/caps.html: GitHub に載らないため、&lt;svg&gt; の onload 属性を消してください。開閉には &lt;details&gt; を使ってください
+../scratch/327/cases/caps.html: GitHub に載らないため、&lt;script&gt; 要素を消してください。開閉には &lt;details&gt; を使ってください</code></pre></div><div class="case"><h4>入れ子の template <small>終了 1</small></h4><pre class="markup"><code>&lt;template&gt;&lt;template&gt;&lt;option VALUE="0"&gt;&lt;/option&gt;&lt;button OnPointerDown&gt;&lt;/button&gt;&lt;script&gt;&lt;/script&gt;&lt;/template&gt;&lt;/template&gt;</code></pre><pre class=""><code>$ mise run explainer:check -- ../scratch/327/cases/template.html
+../scratch/327/cases/template.html: GitHub に載らないため、&lt;option&gt; の value 属性を消してください。選択肢は id と CSS の :checked で見分けてください
+../scratch/327/cases/template.html: GitHub に載らないため、&lt;button&gt; の onpointerdown 属性を消してください。開閉には &lt;details&gt; を使ってください
+../scratch/327/cases/template.html: GitHub に載らないため、&lt;script&gt; 要素を消してください。開閉には &lt;details&gt; を使ってください</code></pre></div><div class="case"><h4>on だけの属性名 <small>終了 1</small></h4><pre class="markup"><code>&lt;button on&gt;本文&lt;/button&gt;</code></pre><pre class=""><code>$ mise run explainer:check -- ../scratch/327/cases/bare.html
+../scratch/327/cases/bare.html: GitHub に載らないため、&lt;button&gt; の on 属性を消してください。開閉には &lt;details&gt; を使ってください</code></pre></div></div></details>
+<details><summary>補足　ラジオボタンの既定値と答え合わせ</summary><div class="inside"><p>属性を省いても、ブラウザが返す <code>.value</code> は <code>on</code> です。テストだけではクリック後の表示を見ていないため、次の例でラベルを押しました。</p><pre class="markup"><code>&lt;!doctype html&gt;
+&lt;html lang="ja"&gt;&lt;meta charset="utf-8"&gt;
+&lt;meta name="viewport" content="width=device-width"&gt;
+&lt;title&gt;答え合わせ&lt;/title&gt;
+&lt;style&gt;
+.answer { display:none }
+#a:checked ~ .answer { display:block }
+&lt;/style&gt;
+&lt;p&gt;未検証 0 件&lt;/p&gt;
+&lt;code&gt;&amp;lt;input value=&amp;quot;0&amp;quot;&amp;gt;&lt;/code&gt;
+&lt;input type="radio" name="quiz" id="a"&gt;
+&lt;label for="a"&gt;選ぶ&lt;/label&gt;
+&lt;p class="answer"&gt;正解&lt;/p&gt;
+&lt;h2&gt;確かめたこと&lt;/h2&gt;
+&lt;/html&gt;</code></pre><pre class=""><code>$ mise run explainer:check -- ../scratch/327/cases/quiz.html
+../scratch/327/cases/quiz.html:360px: はみ出しなし
+../scratch/327/cases/quiz.html:900px: はみ出しなし</code></pre><p>幅、属性名の一覧、<code>hasAttribute("value")</code>、<code>.value</code>、ラベルを押す前後の表示を記録しました。</p><pre class=""><code>360 [["type","name","id"],false,"on"] hidden → visible
+900 [["type","name","id"],false,"on"] hidden → visible</code></pre><p>両幅で、例として書いた <code>&lt;input value="0"&gt;</code> は検査に通り、選ぶと解説が表示されました。実際に書いた属性と既定値を区別できました。</p></div></details>
+<h3>既存の解説をそのまま使えるか</h3>
+<p>テストの短い例には実際の解説の図や問いがそろっていないため、保存された HTML を変更せずに検査しました。</p>
+<p>別ブランチから取得した #328〜#331 と #333 の解説は、5 件とも元のファイルのまま通りました。 #324 で取得できたのは掲載前の版で、変更前は通っていた 3 個の <code>value</code> 属性を新しい検査がすべて見つけました。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/issues/327" class="">Issue #327</a> には、#324 は <code>&lt;details&gt;</code> に作り替えてから掲載したと記録されています。掲載前の 1 件は、見逃しを再現する例にだけ使いました。</p>
+<details><summary>写し 6 件の出所と実行結果</summary><div class="inside"><p>各リンクは取得したファイルの commit で固定しています。各 PR の比較元と先端を <code>--deps</code> に渡しました。</p><div class="case"><h4><a href="https://github.com/hyt-sasaki/whyline/blob/09845d6/explainer.html" class="">#328 の写し · 09845d6</a> <small>終了 0</small></h4><pre class=""><code>$ mise run explainer:check -- ../scratch/327/archives/302.html --deps 166c2fc 944d90c
+../scratch/327/archives/302.html:360px: はみ出しなし
+../scratch/327/archives/302.html:900px: はみ出しなし</code></pre></div><div class="case"><h4><a href="https://github.com/hyt-sasaki/whyline/blob/1154d0d/explainer.html" class="">#329 の写し · 1154d0d</a> <small>終了 0</small></h4><pre class=""><code>$ mise run explainer:check -- ../scratch/327/archives/29.html --deps 166c2fc 69ad268
+../scratch/327/archives/29.html:360px: はみ出しなし
+../scratch/327/archives/29.html:900px: はみ出しなし</code></pre></div><div class="case"><h4><a href="https://github.com/hyt-sasaki/whyline/blob/7e1ccd2/explainer.html" class="">#330 の写し · 7e1ccd2</a> <small>終了 0</small></h4><pre class=""><code>$ mise run explainer:check -- ../scratch/327/archives/295.html --deps 166c2fc b9f4a71
+../scratch/327/archives/295.html:360px: はみ出しなし
+../scratch/327/archives/295.html:900px: はみ出しなし</code></pre></div><div class="case"><h4><a href="https://github.com/hyt-sasaki/whyline/blob/f57d12d/explainer.html" class="">#331 の写し · f57d12d</a> <small>終了 0</small></h4><pre class=""><code>$ mise run explainer:check -- ../scratch/327/archives/304.html --deps 166c2fc bbfcb08
+../scratch/327/archives/304.html:360px: はみ出しなし
+../scratch/327/archives/304.html:900px: はみ出しなし</code></pre></div><div class="case"><h4><a href="https://github.com/hyt-sasaki/whyline/blob/f357fea/explainer.html" class="">#333 の写し · f357fea</a> <small>終了 0</small></h4><pre class=""><code>$ mise run explainer:check -- ../scratch/327/archives/308.html --deps 60c8c5f 15b23d4
+../scratch/327/archives/308.html:360px: はみ出しなし
+../scratch/327/archives/308.html:900px: はみ出しなし</code></pre></div><div class="case"><h4><a href="https://github.com/hyt-sasaki/whyline/blob/b4e5b83/explainer.html" class="">#324 の写し · b4e5b83</a> <small>終了 1</small></h4><pre class=""><code>$ mise run explainer:check -- ../scratch/327/archives/286-2.html --deps 166c2fc a95b948
+../scratch/327/archives/286-2.html: GitHub に載らないため、&lt;input&gt; の value 属性を消してください。選択肢は id と CSS の :checked で見分けてください
+../scratch/327/archives/286-2.html: GitHub に載らないため、&lt;input&gt; の value 属性を消してください。選択肢は id と CSS の :checked で見分けてください
+../scratch/327/archives/286-2.html: GitHub に載らないため、&lt;input&gt; の value 属性を消してください。選択肢は id と CSS の :checked で見分けてください</code></pre></div></div></details>
+<h3>製品の出力と依存は変わったか</h3>
+<p>製品の <code>whyline</code> については、#328 の先端と今回の変更後で比べた 34 場面に、出力や終了コードの違いはありませんでした。</p>
+<details><summary>34 場面の比較結果と src/ の依存の地図</summary><div class="inside"><p>個別のテストでは、変更前後に同じ入力を与えたときの違いは分かりません。製品の出力と依存をそれぞれ比較しました。</p><pre class=""><code>$ mise run output:diff -- 944d90c e5e5727
+比較できた 34 場面は違いなし</code></pre><svg data-deps-map width="480" viewBox="0 0 316 76" role="img" aria-label="src/ の依存の地図。追加 0 件、削除 0 件で、示す線はない">
+<a href="https://github.com/hyt-sasaki/whyline/compare/944d90c...e5e5727" aria-label="差分のファイルを見る">
+<rect x="2" y="3" width="312" height="70" rx="9" fill="var(--light)"/>
+<text x="26" y="31" font-size="14">src/ の依存</text>
+<text x="26" y="55" font-size="14">増減なし</text>
+<path d="M133 16V60" stroke="var(--dot)"/>
+<text x="181" y="31" font-size="14" text-anchor="middle">追加</text>
+<text x="181" y="56" font-size="20" text-anchor="middle">0</text>
+<text x="261" y="31" font-size="14" text-anchor="middle">削除</text>
+<text x="261" y="56" font-size="20" text-anchor="middle">0</text>
+</a>
+</svg>
+<pre class=""><code>$ mise run deps:diff -- 944d90c e5e5727 --json
+{
+  "nodes": [],
+  "edges": []
+}</code></pre><p>出力の差と <code>src/</code> の依存の増減はどちらも 0 件です。変更した開発用の検査は製品の比較に含まれないので、冒頭で直接比べました。</p></div></details>
+</section>
+<section id="unknown">
+<p class="overline">05　未検証の内訳</p>
+<h2>GitHub での確認が残る 13 件</h2>
+<p>12 月 27 日 21 時 09 分（日本時間）時点で開いていた 9 件の PR はすべて、GitHub Artifacts の取得が HTTP 403 となり、掲載の有無と本文を確認できませんでした。 外部スキルの再取得、<code>main</code> の必須チェックの取得、Issue #327 の本文にある ID と定義ファイルの照合も HTTP 403 で止まりました。この解説を GitHub に載せたあとの表示も未確認です。</p>
+<p>掲載状況を調べたのは #103、#322、#324、#328、#329、#330、#331、#332、#333 です。うち #103、#322、#332 は、手元で検査できる写しもありませんでした。</p>
+<details><summary>取得時のエラーと、全体検査で失敗した 2 項目</summary><div class="inside"><p>9 件とも同じ応答でした。例として #331 の標準出力と標準エラーをまとめて示します。</p><pre class=""><code>$ gh api repos/hyt-sasaki/whyline/pulls/331/artifacts
+GitHub repository access forbiddengh: HTTP 403</code></pre><p>全体検査は失敗後も実行を続けました。次は失敗箇所の抜粋です。</p><pre class=""><code>$ CHECK_BASE=origin/dot/whyline-302 mise run --continue-on-error --report-file ../scratch/327/logs/check.json check
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+[check:skills] [x] 2 of 8 check(s) failed
+ERROR 2 task(s) failed:
+[check:workflows] exited with status 2
+[check:skills] exited with status 1</code></pre><p>APM は外部スキルの再取得で HTTP 403 になり、再配置時の差を照合できませんでした。別の作業場所でローカルスキルを APM で配置し、配布ファイル 144 件のハッシュをロックファイルと照合しました。</p><p>本文の検査は全体検査とは別です。GitHub からの本文取得が HTTP 403 になり、次の警告が出ました。</p><pre class=""><code>$ mise run body:check 327
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</code></pre></div></details>
+</section>
+</main>
+<footer><span>whyline / <a href="https://github.com/hyt-sasaki/whyline/issues/327" class="">Issue #327</a></span><a href="#names">判定の仕組みに戻る ↑</a></footer>
+</body>
+</html>
