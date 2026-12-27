@@ -33,7 +33,10 @@ test("M1〜M6 の Issue が完了のみでも 0 件でも、管理者の判断�
 });
 
 test("見出し、2 レーンとマイルストーンのない Issue を表示し、PR を Issue に数えない", () => {
-  assert.match(text(page), /M1 の期日まであと 5 日 、 残り 7 スライスを終えるには 1 日 1.4 件/);
+  // 期日の表示を確かめる例なので、GOAL の実際の期日を直しても変わらない日付で確かめる。
+  const [m1, ...rest] = current.board.stages;
+  const dated = { ...current, board: { ...current.board, stages: [{ ...m1, due: "2026-12-27" }, ...rest] } };
+  assert.match(text(html(dated, null)), /M1 の期日まであと 5 日 、 残り 7 スライスを終えるには 1 日 1.4 件/);
   assert.deepEqual(current.lanes.map(l => [l.name, ids(l.now), ids(l.next), ids(l.waiting)]), [
     ["本機能", [101], [21, 12], [22, 23, 24, 25, 26, 27, 28, 29, 30, 33, 43]],
     ["開発者体験", [102], [50, 55], [51]], ["未設定", [], [61], []],
@@ -43,8 +46,8 @@ test("見出し、2 レーンとマイルストーンのない Issue を表示�
   assert.equal(current.board.open, 4);
   assert.deepEqual(ids(current.drafts), [103]);
   assert.match(text(page), /止まっている下書き 1 件 PR #103 .*（最終更新日 2026-12-20 JST/);
-  assert.match(text(html({ ...current, now: Date.parse("2026-12-26T15:00Z") }, null)), /期日は今日/);
-  assert.match(text(html({ ...current, now: Date.parse("2026-12-27T15:00Z") }, null)), /期日を 1 日過ぎ/);
+  assert.match(text(html({ ...dated, now: Date.parse("2026-12-26T15:00Z") }, null)), /期日は今日/);
+  assert.match(text(html({ ...dated, now: Date.parse("2026-12-27T15:00Z") }, null)), /期日を 1 日過ぎ/);
 });
 
 test("全 9 帯で閉じた子、作業中、未着手を分け、親と子、関連 PR をリンクする", () => {

@@ -32,6 +32,7 @@ test("状態、管理者の番、6 つの目的、できること地図、くわ
 test("M1〜M6 の進みは REQ、一覧は Issue を数え、期日と今日の線は M1 にだけ置く", () => {
   const f = mapFixture();
   const d = dashboard(f.api, now, f.project);
+  d.board.stages[0].due = "2026-12-27";
   const page = html(d, null);
   const rows = [...page.matchAll(/data-stage="(M\d)">([^]*?)<\/article>/g)];
   assert.equal(rows.length, 6);
