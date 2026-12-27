@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { graphql } from "./github/api.ts";
 import { idFormat } from "./id-format.ts";
 
@@ -6,7 +10,7 @@ const bodyQuery = `query($number: Int!) {
     issueOrPullRequest(number: $number) {
       __typename
       ... on Issue { body }
-      ... on PullRequest { body headRefOid }
+      ... on PullRequest { body baseRefOid headRefOid }
     }
   }
 }`;
@@ -68,7 +72,62 @@ export function definedIds({ ledger, views }: Definitions): Set<string> {
   return ids;
 }
 
-type Item = { __typename: "Issue"; body: string } | { __typename: "PullRequest"; body: string; headRefOid: string };
+type Pull = { __typename: "PullRequest"; body: string; baseRefOid: string; headRefOid: string };
+type Item = { __typename: "Issue"; body: string } | Pull;
+const sha = /^[0-9a-f]{40}$/;
+const kindNames = new Map([["product", "製品"], ["spec", "仕様"], ["development", "開発"]]);
+
+function changeKinds({ baseRefOid: base, headRefOid: head }: Pull): unknown {
+  if (!sha.test(base)) throw new Error("PR の比較元を取得できません。");
+  const git = (...args: string[]) => execFileSync("git", args, {
+    encoding: "utf8", stdio: "pipe", timeout: 15_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+  }).trim();
+  const main = git("show-ref", "--verify", "--hash", "refs/remotes/origin/main");
+  try {
+    git("merge-base", base, head);
+  } catch {
+    git("fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "origin", base, head);
+  }
+
+  // Like review-route, run the trusted main CLI. Only the disposable clone's HEAD points at the PR.
+  const cwd = mkdtempSync(join(tmpdir(), "whyline-body-"));
+  try {
+    // Keep the caller's Git directory, credentials and config out of the clone.
+    const run = (program: string, ...args: string[]) => execFileSync(program, args, {
+      cwd, encoding: "utf8", stdio: "pipe", timeout: 60_000, maxBuffer: 16 * 1024 * 1024,
+      env: { PATH: process.env.PATH, HOME: cwd, TMPDIR: cwd, GIT_CONFIG_NOSYSTEM: "1", GIT_NO_LAZY_FETCH: "1",
+        GIT_ALLOW_PROTOCOL: "file", CUE_REGISTRY: "none", NODE_OPTIONS: "--preserve-symlinks" },
+    });
+    run("git", "clone", "--shared", "--no-checkout", "--template=", "--", process.cwd(), ".");
+    run("git", "restore", "--source=" + main, "--worktree", "--", "src", "ledger/schema.cue", "package.json");
+    run("git", "update-ref", "--no-deref", "HEAD", head);
+    symlinkSync(join(import.meta.dirname, "../node_modules"), join(cwd, "node_modules"), "junction");
+    return JSON.parse(run(process.execPath, "src/main.ts", "route", "--base", base)).kinds;
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+async function hasDecision(body: string): Promise<boolean> {
+  const { marked } = await import("marked");
+  const tokens = marked.lexer(body);
+  const heading = tokens.findIndex(t => t.type === "heading" && t.depth === 2 && t.text === "本機能への取り込み");
+  if (heading < 0) return false;
+  const first = tokens.slice(heading + 1).find(t =>
+    t.type !== "space" && !(t.type === "html" && t.raw.trimStart().startsWith("<!--")));
+  return first?.type === "paragraph" && /^(取り込む|取り込まない|保留)/.test(first.text.trimStart());
+}
+
+export async function pullMessages(body: string, kinds: unknown) {
+  if (!Array.isArray(kinds) || !kinds.every(kind => kindNames.has(kind))) throw new Error("種類が分かりません。");
+  const summary = `変更の種類: ${kinds.map(kind => kindNames.get(kind)).join("・") || "なし"}`;
+  if (kinds.length !== 1 || kinds[0] !== "development" || await hasDecision(body)) return { summary };
+  const warning = "警告: 開発だけの PR です。本文の「## 本機能への取り込み」に次のどれかを 1 行で書いてください。\n" +
+    "  取り込む：REQ の案を書いた Issue の番号（マイルストーン M1〜M6）\n" +
+    "  取り込まない：理由\n" +
+    "  保留：「取り込み候補」ラベルの付いた Issue の番号";
+  return { summary, warning };
+}
 
 async function check([number, ...extra]: string[]): Promise<void> {
   if (!/^[1-9][0-9]*$/.test(number) || extra.length) {
@@ -77,7 +136,16 @@ async function check([number, ...extra]: string[]): Promise<void> {
   }
   const { issueOrPullRequest: item } = query<{ issueOrPullRequest: Item }>(bodyQuery, { number: Number(number) });
   const ref = item.__typename === "Issue" ? "refs/heads/main" : item.headRefOid;
-  if (item.__typename !== "Issue" && !/^[0-9a-f]{40}$/.test(ref)) throw new Error("PR の head を取得できません。");
+  if (item.__typename === "PullRequest") {
+    if (!sha.test(ref)) throw new Error("PR の head を取得できません。");
+    try {
+      const { summary, warning } = await pullMessages(item.body, changeKinds(item));
+      console.log(summary);
+      if (warning) console.warn(warning);
+    } catch {
+      console.warn("変更の種類を確認できませんでした。git fetch origin main で手元を更新し、PR の両コミットと whyline route の出力を確認してください。");
+    }
+  }
   const ids = await bodyIds(item.body);
   if (!ids.size) return;
   const defined = definedIds(query<Definitions>(definitionsQuery, {

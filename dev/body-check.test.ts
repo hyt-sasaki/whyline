@@ -1,10 +1,11 @@
 import { strict as assert } from "node:assert";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
-import { test } from "node:test";
-import { bodyIds, definedIds } from "./body-check.ts";
+import { test, type TestContext } from "node:test";
+import { bodyIds, definedIds, pullMessages } from "./body-check.ts";
+import { createRepo } from "./issue-pr/output-diff.ts";
 
 test("ID words follow #ID even next to Japanese, without partial or duplicate matches", async () => {
   const ids = await bodyIds("（REQ-t6kc）とREQ-t6kcの件。**DEC-y6f8**、[SPEC-0001](https://example.org)\n" +
@@ -41,42 +42,125 @@ test("count only node definitions and regular viewpoint filenames, never partial
   assert.throws(() => definedIds({ ledger: { entries: [] }, views: null }), /定義/);
 });
 
-test("the command reads the exact PR head or main for issues, and only warns even on errors", (t) => {
+function checker(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), "whyline-body-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cwd = join(dir, "repo");
+  // Only origin/main has this CLI. The test commits carry route responses in their subjects.
+  createRepo(cwd, { base: {
+    "ledger/schema.cue": readFileSync("ledger/schema.cue", "utf8"),
+    "package.json": '{"type":"module"}',
+    "src/main.ts": `import { execFileSync } from "node:child_process";
+import assert from "node:assert/strict";
+const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
+assert.deepEqual(process.argv.slice(2), ["route", "--base", git("rev-parse", "HEAD^")]);
+console.log(git("show", "-s", "--format=%s", "HEAD"));`,
+  }, change: { "src/main.ts": 'throw new Error("PR code must not run");' } });
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=fixture", "-c",
+    "user.email=fixture@example.invalid", ...args], { cwd, encoding: "utf8" }).trim();
+  const baseRefOid = git("rev-parse", "HEAD");
+  const pull = (kinds: unknown, body: string) => ({
+    __typename: "PullRequest", body, baseRefOid,
+    headRefOid: git("commit-tree", "HEAD^{tree}", "-p", baseRefOid, "-m", JSON.stringify({ kinds })),
+  });
   const log = join(dir, "calls");
   writeFileSync(join(dir, "gh"), `#!/usr/bin/env node
 const fs = require("node:fs");
 const { query, variables } = JSON.parse(fs.readFileSync(0, "utf8"));
 if (!query.startsWith("query(")) process.exit(1);
+if (query.includes("issueOrPullRequest") && (!query.includes("baseRefOid") || !query.includes("headRefOid"))) process.exit(1);
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(variables) + "\\n");
 const responses = JSON.parse(process.env.RESPONSES);
 const repository = query.includes("issueOrPullRequest") ? responses.item : responses.files;
 console.log(JSON.stringify({ data: { repository } }));`, { mode: 0o755 });
   const run = (args: string[], item: unknown) => {
     writeFileSync(log, "");
-    const result = spawnSync(process.execPath, ["dev/body-check.ts", ...args], { encoding: "utf8",
-      env: { ...process.env, PATH: [dir, dirname(process.execPath)].join(delimiter),
+    const result = spawnSync(process.execPath, [join(import.meta.dirname, "body-check.ts"), ...args], { cwd, encoding: "utf8",
+      env: { ...process.env, PATH: [dir, dirname(process.execPath), process.env.PATH].join(delimiter),
         RESPONSES: JSON.stringify({ item: { issueOrPullRequest: item }, files: { ledger, views } }) },
     });
     assert.equal(result.status, 0, result.stderr);
     const calls = readFileSync(log, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
-    return { calls, warning: result.stderr };
+    return { calls, output: result.stdout, warning: result.stderr };
   };
+  return { run, pull };
+}
+
+test("the command reads the exact PR head or main for issues, and only warns even on errors", (t) => {
+  const { run, pull: request } = checker(t);
   const paths = (ref: string) => ({ ledger: ref + ":ledger", views: ref + ":.apm/skills/design-viewpoints/viewpoints" });
-  const head = "b".repeat(40);
-  const pull = run(["141"], { __typename: "PullRequest", headRefOid: head,
-    body: "（REQ-t6kc） VIEW-0001 VIEW-0001 `VIEW-0002` VIEW-8q3d" });
-  assert.deepEqual(pull.calls, [{ number: 141 }, paths(head)]);
+  const item = request(["product"], "（REQ-t6kc） VIEW-0001 VIEW-0001 `VIEW-0002` VIEW-8q3d");
+  const pull = run(["141"], item);
+  assert.deepEqual(pull.calls, [{ number: 141 }, paths(item.headRefOid)]);
+  assert.equal(pull.output, "変更の種類: 製品\n");
   assert.match(pull.warning, /警告.*VIEW-0001.*打ち間違い.*バッククォート/);
   assert.equal(pull.warning.trim().split("\n").length, 1);
   const issue = run(["42"], { __typename: "Issue", body: "REQ-2q76" });
+  assert.equal(issue.output, "");
   assert.deepEqual(issue.calls, [{ number: 42 }, paths("refs/heads/main")]);
   assert.match(issue.warning, /警告.*REQ-2q76/);
-  assert.deepEqual(run(["5"], { __typename: "Issue", body: "`REQ-0000`" }), { calls: [{ number: 5 }], warning: "" });
+  assert.deepEqual(run(["5"], { __typename: "Issue", body: "`REQ-0000`" }), { calls: [{ number: 5 }], output: "", warning: "" });
   assert.deepEqual(run(["--help"], null).calls, []);
   assert.match(run(["123"], null).warning, /確認できません/);
   const invalid = run(["141"], { __typename: "PullRequest", headRefOid: "main", body: "REQ-0001" });
   assert.deepEqual(invalid.calls, [{ number: 141 }]);
   assert.match(invalid.warning, /確認できません/);
+});
+
+test("the schema has its own product entry and local skills keep the development default", () => {
+  const kinds = JSON.parse(execFileSync("cue", ["export", "ledger/schema.cue", "ledger/paths.cue", "-e", "kinds"],
+    { encoding: "utf8" }));
+  assert.equal(kinds["ledger/"], "spec");
+  assert.equal(kinds["ledger/schema.cue"], "product");
+  assert.equal(kinds["apm/"], "product");
+  assert.equal(kinds[".apm/"], undefined);
+});
+
+test("show all kinds from route and allow product, spec, mixed or empty changes without a decision", async () => {
+  for (const [kinds, expected] of [
+    [["product"], "製品"], [["spec"], "仕様"], [[], "なし"],
+    [["product", "spec"], "製品・仕様"],
+    [["product", "development"], "製品・開発"], [["spec", "development"], "仕様・開発"],
+    [["product", "spec", "development"], "製品・仕様・開発"],
+  ] as const) {
+    assert.deepEqual(await pullMessages("", kinds), { summary: `変更の種類: ${expected}` });
+  }
+});
+
+test("development alone needs a decision at the start of the section, outside comments and code", async () => {
+  const check = (body: string) => pullMessages(body, ["development"]);
+  const section = "## 本機能への取り込み\r\n<!-- 取り込む：#1 -->\r\n\r\n";
+  for (const body of ["", readFileSync(".github/pull_request_template.md", "utf8"), "保留：#2",
+    section + "あとで保留します\n取り込む：#1", section + "## 次の節\n保留：#2",
+    "~~~md\n" + section + "取り込む：#1\n~~~", section + "> 取り込まない：例", section + "`保留`：#2"]) {
+    const result = await check(body);
+    assert.equal(result.summary, "変更の種類: 開発");
+    assert.match(result.warning ?? "", /警告.*## 本機能への取り込み.*1 行.*取り込む：.*Issue.*M1〜M6.*取り込まない：理由.*保留：.*取り込み候補.*Issue/s);
+  }
+  for (const line of ["取り込む：#123", "取り込まない このリポジトリだけで使うため", "保留：#456"]) {
+    assert.deepEqual(await check(section + line + "\n## 次の節"), { summary: "変更の種類: 開発" });
+  }
+});
+
+test("a PR without IDs still reports its kinds and warns only for development alone", (t) => {
+  const { run, pull } = checker(t);
+  const dev = run(["7"], pull(["development"], ""));
+  assert.deepEqual(dev.calls, [{ number: 7 }]);
+  assert.equal(dev.output, "変更の種類: 開発\n");
+  assert.match(dev.warning, /警告.*## 本機能への取り込み/);
+  assert.deepEqual(run(["7"], pull(["spec", "development"], "")), {
+    calls: [{ number: 7 }], output: "変更の種類: 仕様・開発\n", warning: "",
+  });
+});
+
+test("a failed kind check neither assumes development nor suppresses undefined IDs", (t) => {
+  const { run, pull } = checker(t);
+  for (const item of [pull(undefined, "REQ-2q76"), pull(["unknown"], "REQ-2q76"),
+    { ...pull(["development"], "REQ-2q76"), baseRefOid: "main" }]) {
+    const result = run(["7"], item);
+    assert.equal(result.output, "");
+    assert.match(result.warning, /変更の種類を確認できません.*git fetch/);
+    assert.match(result.warning, /警告.*REQ-2q76/);
+    assert.doesNotMatch(result.warning, /本機能への取り込み/);
+  }
 });
