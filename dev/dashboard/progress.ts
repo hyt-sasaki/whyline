@@ -49,7 +49,7 @@ type Ledger = {
 
 export function requirements({ items, waiting }: Ledger, paths: string[], usage: string): Requirement[] {
   const filesById = Map.groupBy(paths, path => basename(path).split(".")[0]);
-  // 「whyline init」があっても「whyline init area」があるとは限らない。
+  // 「whyline query impact」があっても「whyline query roadmap」があるとは限らない。
   const commands = [...usage.matchAll(/\bwhyline [\w-]+(?: [\w-]+)*/g)].map(match => match[0]);
   return Object.entries(items).flatMap(([id, item]) => {
     if (item.kind !== "Req") return [];
