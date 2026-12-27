@@ -12,10 +12,10 @@ git(subcommand, args) := {"commands": [{
 rm(flags, outside) := {"commands": [{"argv": array.concat(array.concat(["rm"], flags), ["x"]), "outside": outside}]}
 
 test_git_force_push if {
-	every args in [["--force"], ["-f"], ["-uf", "origin"], ["origin", "main", "--force"], ["origin", "+main"]] {
+	every args in [["--force"], ["-f"], ["-uf", "origin"], ["origin", "main", "--force"], ["origin", "+main"], ["-fohello", "origin"]] {
 		count(shell.git_force_push) == 1 with input as git("push", args)
 	}
-	every args in [[], ["origin", "topic"], ["--force-with-lease"], ["--follow-tags"], ["-u", "origin", "fix"]] {
+	every args in [[], ["origin", "topic"], ["--force-with-lease"], ["--follow-tags"], ["-u", "origin", "fix"], ["-of", "origin"]] {
 		count(shell.git_force_push) == 0 with input as git("push", args)
 	}
 	count(shell.git_force_push) == 0 with input as git("commit", ["--force"])
@@ -31,10 +31,10 @@ test_git_reset_hard if {
 }
 
 test_git_clean if {
-	every args in [["-fd"], ["-f", "-e", "node_modules"], ["-fd", "-enode_modules"]] {
+	every args in [["-fd"], ["-f", "-e", "node_modules"], ["-fd", "-enode_modules"], ["-f", "-e", "-n"], ["-f", "--exclude", "-n"], ["-f", "--", "-n"]] {
 		count(shell.git_clean) == 1 with input as git("clean", args)
 	}
-	every args in [["-n"], ["-nfd"], ["-f", "--dry-run"]] {
+	every args in [["-n"], ["-nfd"], ["-f", "--dry-run"], ["-ne", "x"], ["-e", "x", "-n"]] {
 		count(shell.git_clean) == 0 with input as git("clean", args)
 	}
 }

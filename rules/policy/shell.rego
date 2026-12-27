@@ -6,8 +6,15 @@ git_force_push contains "強制 push は止めています。--force-with-lease 
 	some command in input.commands
 	command.git.subcommand == "push"
 	some arg in command.git.args
-	regex.match(`^(--force|-[46dfnoquv]*f[46dfnoquv]*|\+.+)$`, arg)
+	forces(arg)
 }
+
+forces("--force")
+
+# まとめ書きは、値を取らない文字だけが前に続く f を読む。-o は値を取るので「-of」の f は値、「-fohello」の f は強制。
+forces(arg) if regex.match(`^-[46dnquv]*f`, arg)
+
+forces(arg) if regex.match(`^\+.+`, arg)
 
 git_reset_hard contains "git reset --hard は止めています。変更を残すなら git stash を使ってください。" if {
 	some command in input.commands
@@ -21,11 +28,15 @@ git_clean contains "git clean は止めています。消えるファイルは g
 	not dry_run(command.git.args)
 }
 
-# -e は値を取る。「-enode_modules」の n を -n と読まないよう、値を取らない文字だけを許す。
+# 許す側の例外なので、確かに -n と読めるときだけ認める。「--」より後ろと、-e（--exclude）が取る値は数えない。
 dry_run(args) if {
-	some arg in args
-	regex.match(`^(--dry-run|-[dfiqxX]*n[dfinqxX]*)$`, arg)
+	some i, arg in args
+	regex.match(`^(--dry-run$|-[dfiqxX]*n)`, arg)
+	not "--" in array.slice(args, 0, i)
+	not exclude_value(args, i)
 }
+
+exclude_value(args, i) if regex.match(`^(--e[a-z]*|-[dfinqxX]*e)$`, args[i - 1])
 
 rm_rf_outside contains "作業フォルダーの外の rm -rf は止めています。" if {
 	some command in input.commands
