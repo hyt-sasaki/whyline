@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>キットで選べる、実行を止める操作 | whyline #298</title>
+<style>*{box-sizing:border-box}html{background:#f9faf6;color:#182f38;font-family:"Hiragino Sans","Noto Sans CJK JP","Yu Gothic",system-ui,sans-serif;line-height:1.82}body{margin:0}main{width:min(100% - 40px,790px);margin:auto;padding:28px 0 60px}header{border-top:4px solid #123a40}.eyebrow{display:flex;align-items:baseline;gap:12px;justify-content:space-between;color:#36575c;line-height:1.6;flex-wrap:wrap;font-size:13px;margin:15px 0}.brand{font:700 15px/1.5 ui-monospace,monospace;color:#006554;letter-spacing:.04em}h1,h2,h3,p,figure{margin:0}h1,h2,h3{font-weight:750;line-height:1.42;text-wrap:balance}h1{font-size:clamp(26px,4.3vw,38px);letter-spacing:-.025em;margin:19px 0 14px}h2{font-size:clamp(22px,3.2vw,28px)}h3{font-size:19px;margin:1.4em 0 .5em}p{margin-top:.75em}strong{color:#123a40}a{color:#006758;text-decoration-thickness:1px;text-underline-offset:3px}a:hover{color:#a73a23}a:focus-visible,summary:focus-visible{outline:3px solid #d4892b;outline-offset:4px}code,pre,.stamp{font: .91em/1.65 ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}code{background:#e9efe9;padding:2px 4px;border-radius:3px;overflow-wrap:anywhere}pre{max-width:100%;white-space:pre;overflow-x:auto;padding:14px 16px;background:#122f36;color:#eff8f3;border-radius:6px;font-size:13.5px;margin:12px 0;tab-size:2}section{border-top:1px solid #b4c7c2;margin-top:30px;padding:24px 0 0}h2 span{font:600 15px/1 monospace;margin-right:12px;color:#007966;vertical-align:middle}p,summary,h1,h2,h3,figcaption,.eyebrow{overflow-wrap:anywhere;line-break:strict}small,.note,figcaption,.refs{font-size:14px;color:#425e61}aside{margin-top:18px;padding:10px 15px;background:#fff1d9;border-left:4px solid #bb7112;font-size:14px;line-height:1.7;color:#673b13}aside strong{color:#753910;margin-right:10px}aside code{background:#fae5be}.ask{font-size:1.12rem;font-weight:650;color:#005f52;margin-top:20px}figure{margin-top:20px}figcaption{margin-top:10px}details{margin:14px 0 0;padding:0 0 10px;border-bottom:1px solid #cddad6;min-width:0}summary{color:#075c55;font-weight:650;cursor:pointer}summary::marker{color:#007f70}summary:hover{text-decoration:underline;text-underline-offset:4px}details p{font-size:15px}details h3{font-size:16px}.spread{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}.spread>*{min-width:0}.compare{padding:13px 15px;background:#ebefeb;border-top:2px solid #95a9aa}.compare.next{background:#e0f2e9;border-color:#00846e}.event{font:600 15px/1.55 ui-monospace,monospace;color:#1c4246}.compare p{margin:.35em 0 0;font-size:14px}.event+.event{margin-top:5px;padding-top:5px;border-top:1px dashed #69a89e}.compare .event a{display:inline-block}.plus{font-weight:700;margin-right:5px}.figure-title{font-weight:700;color:#315458;font-size:14px;margin-bottom:8px}.lane{display:block;width:min(100%,390px);margin:auto}.diagram{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px;margin:16px 0 4px;padding:16px 0;background:#f0f5ef}.diagram p{margin:0;padding:5px 18px 5px 4px}svg{max-width:100%;display:block;height:auto}svg a{text-decoration:none}svg a:hover rect,svg a:hover path,svg a:hover polygon{stroke:#bc5918;stroke-width:2.5}svg text{font-family:"Hiragino Sans","Noto Sans CJK JP","Yu Gothic",system-ui,sans-serif;font-size:14px;font-weight:650;fill:#143e42;text-anchor:middle}svg .white{fill:#fff}svg .red{fill:#a03b24}.choice{list-style:none;padding:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:20px}li{padding:8px 2px;border-bottom:1px solid #dce4e0}li small{display:block}li a{font-weight:650}.q{padding:16px 20px;background:#e4f1ec;margin:16px 0 0}.q p:first-child{margin:0}.answer{margin-top:16px}.answer summary{font-size:17px}.hash{display:block;word-break:break-all;color:#33565a;font-size:14px}.stamp{font-weight:650;font-size:14px}.ok{font-size:14px;color:#006657}.warn{color:#8b461b;font-size:14px}.proof article{padding:1px 0 12px}.proof article+article{padding-top:8px}.proof h3{margin-top:16px}.proof article p{font-size:15px}footer{font-size:13px;padding-top:14px;color:#46605d;margin-top:25px;border-top:2px solid #164748}footer p{margin:0}.map{width:min(100%,370px);margin:10px 0}.at{display:flex;align-items:center;justify-content:space-between;gap:14px}.at p{font-size:15px;flex:1}.stop{color:#9c3823} @media(max-width:650px){main{width:calc(100% - 32px);padding:16px 0 30px}.eyebrow{gap:4px;margin-top:9px;font-size:12px}h1{margin:12px 0}p{font-size:15px}aside{font-size:13px;padding:9px 11px;margin-top:13px}.ask{font-size:16px;margin-top:13px}.spread,.diagram,.choice{grid-template-columns:minmax(0,1fr);gap:8px}.diagram p{padding:5px 14px}.choice{row-gap:0}.at{display:block}.q{padding:13px 15px}pre{font-size:13px;padding:12px}.proof article p{font-size:15px}section{padding-top:20px;margin-top:22px}h2 span{font-size:13px;margin-right:8px}h3{font-size:18px}}h1 span{display:inline-block}.decision{font-size:15px;border-left:3px solid #087665;padding-left:12px;margin-top:8px}.signal{height:20px;display:flex;align-items:center;gap:5px;margin:8px 0}.signal i{display:block;width:32%;height:6px;background:#628c87;border-radius:3px}.next .signal i+i{background:#00775e}.line-note{display:block}.proof .ok,.proof .warn{display:block;margin-top:5px}.status{padding:8px 12px;border-left:3px solid #8a9e94;background:#f0f3eb}.status code{background:#e1ede6} @media(max-width:650px){.at .map{margin:15px auto}h1{font-size:clamp(22px,7.2vw,27px)}}</style>
+</head><body><main>
+<header>
+<div class="eyebrow"><span class="brand">whyline / #298</span><span>PR の「何が変わるか」「判断してほしいこと」を補う</span></div>
+<h1><span>キットの導入時に</span><span>止める操作を選ぶ</span></h1>
+<p>Claude Code や Codex が <code>git reset --hard HEAD~1</code> を実行すると、利用者が <code>README.md</code> に書き足してまだコミットしていない説明まで消えてしまう。 キットの開始手順 <code>whyline-start</code> でこの操作を選び、比較元のブランチに設定をコミットすると、実行前のフックが <code>whyline guard</code> を呼んで止める。</p>
+<aside><strong>未検証 1 件</strong> PR 掲載後に、本文中の要求番号（REQ）を GitHub 上の定義と照合する作業が残る。認証がなく push と PR 作成には至っていない。<br>Codex の <code>exec</code> では隔離環境の制約で <code>git status</code> が失敗した。別の隔離環境の <code>app-server</code> で同じコマンドの実行を確認した。</aside>
+<p class="ask">何も選ばずに <code>src/</code> を変更したあと、<code>policy/</code> も編集できるだろうか。</p><p class="decision"><code>src/</code> だけを変えたブランチでは、操作を選んでいなくても Claude Code と Codex は <code>policy/</code> への編集を止める。</p></header>
+<section><h2><span>01</span>何が実行前に呼ばれるのか</h2>
+<p>配布ツールの APM が、セッション開始時の <code>SessionStart</code> に加えて、ツールを使う直前の <code>PreToolUse</code> も登録する。 どちらのエージェントにも同じ二つの判定を配る。</p>
+<figure>
+<div class="spread">
+<div class="compare"><div class="figure-title">変更前　a915f92</div><div class="signal" aria-hidden="true"><i></i></div><div class="event"><a href="https://github.com/hyt-sasaki/whyline/blob/a915f92/apm/.apm/hooks/session-start.json#L1-L14" >SessionStart</a> </div><p>セッション開始時に決まりを知らせる。</p></div>
+<div class="compare next"><div class="figure-title">変更後　3b62569</div><div class="signal" aria-hidden="true"><i></i><i></i></div><div class="event"><a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/apm/.apm/hooks/session-start.json#L1-L14" >SessionStart</a> </div><div class="event"><span class="plus">＋</span><a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/apm/.apm/hooks/guard.json#L3-L13" >PreToolUse</a>  </div><p>コマンドとファイル編集の直前にも判定する。</p></div></div>
+<figcaption>APM が報告した登録数は、両方の設定ファイルを合わせて 2 件から 4 件に増えた。上が変更前、下が変更後。</figcaption>
+<pre>  |-- 2 hook(s) integrated -&gt; .claude/settings.json, .codex/hooks.json
+  |-- 4 hook(s) integrated -&gt; .claude/settings.json, .codex/hooks.json</pre>
+<details><summary>配布コマンドと、生成した設定を読み取った結果</summary><p>二つの空のリポジトリで、それぞれのコミットから取り出した <code>apm/</code> を指定した。出力はファイル名、イベント名、ツール名の照合条件の順。</p><pre>apm install "$W/base/apm" --target claude,codex
+.claude/settings.json SessionStart 
+.codex/hooks.json SessionStart 
+
+apm install "$W/source/apm" --target claude,codex
+.claude/settings.json PreToolUse, SessionStart ^Bash$ ^(Edit|Write|NotebookEdit|apply_patch)$
+.codex/hooks.json PreToolUse, SessionStart ^Bash$ ^(Edit|Write|NotebookEdit|apply_patch)$</pre><p>コマンドは両方とも <code>^Bash$</code> に一致したときだけ調べる。編集は Claude Code の <code>Edit</code>、<code>Write</code>、<code>NotebookEdit</code> と Codex の <code>apply_patch</code> を調べる。</p></details>
+</figure>
+<h3>コマンドとファイル編集で、どこが違うのか</h3>
+<p><code>whyline init</code> が質問せずに終わったあと、<code>whyline-start</code> を使うエージェントが、止めたい操作を利用者に聞く。 一つでも選んだときだけ、決まりを評価する Open Policy Agent（OPA）を導入先の <code>mise.toml</code> と <code>mise.lock</code> に追加する。</p>
+<figure class="diagram">
+<svg class="lane" viewBox="0 0 330 258" role="img" aria-label="操作を選ばない場合と、reset を選んだ場合を比べる。選ばない場合も policy への編集は止まる。">
+<a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/apm/.apm/hooks/guard.json#L3-L13" aria-label="コマンドの呼び出し"><rect x="11" y="12" width="144" height="40" rx="20" fill="#e0eee9" stroke="#568b83" id="zero"/><text x="83" y="37" data-explainer-shape="zero">選択なし</text></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/apm/.apm/skills/whyline-start/SKILL.md#L17-L43" aria-label="操作を選ぶ手順"><rect x="175" y="12" width="144" height="40" rx="20" fill="#d6e8e3" stroke="#568b83" id="one"/><text x="247" y="37" data-explainer-shape="one">reset を選択</text></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/src/kernel/guard.ts#L56-L69" aria-label="選択なしでコマンドを通す経路"><path d="M83 52 V106" fill="none" stroke="#007767" stroke-width="3"/><path d="M77 98 l6 10 6-10" fill="#007767"/></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/rules/policy/shell.rego#L20-L25" aria-label="選択したコマンドを止める経路"><path d="M247 52 V106" fill="none" stroke="#a13d23" stroke-width="3"/><path d="M241 98 l6 10 6-10" fill="#a13d23"/></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/apm/.apm/hooks/guard.json#L14-L23" aria-label="どちらでも編集の前に判定する"><path d="M83 70 H165 M247 70 H165 V206" stroke="#384f62" stroke-width="2.6" fill="none"/><circle cx="83" cy="70" r="4" fill="#384f62"/><circle cx="247" cy="70" r="4" fill="#384f62"/><path d="M159 198 l6 10 6-10" fill="#384f62"/></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/src/kernel/guard.ts#L56-L69" aria-label="止める決まりがないときの判定"><path id="allow" d="M14 111 H128 L151 133 128 155 H14 Z" fill="#006a59"/><text class="white" x="77" y="138" data-explainer-shape="allow">reset は通る</text></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/rules/policy/shell.rego#L20-L25" aria-label="git reset --hard の判定"><polygon id="stop" points="190,111 304,111 317,124 317,142 304,155 190,155 177,142 177,124" fill="#a03d26"/><text class="white" x="247" y="138" data-explainer-shape="stop">reset は止まる</text></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/src/kernel/guard.ts#L73-L100" aria-label="実装と検査の編集を分ける判定"><polygon id="common" points="51,208 279,208 293,222 293,236 279,250 51,250 37,236 37,222" fill="#a03d26"/><text x="165" y="234" class="white" data-explainer-shape="common">policy/ の編集はどちらも止まる</text></a> 
+</svg>
+<div><p class="figure-title">例　実装側の <code>src/</code> に変更がある場合</p>
+<p>図の <code>reset</code> は <code>git reset --hard HEAD~1</code>。矢印形は続行、八角形は拒否を表す。</p>
+<p>導入先の <a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/src/template/paths.cue#L4-L18" >分類表</a>  は <code>policy/</code> を検査側（<code>check</code>）に指定している。検査側と実装側を同じブランチで変えないよう、編集前に調べる。</p></div></figure>
+<p class="refs">図の項目と線を押してコードを開ける。呼び出しは <a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/apm/.apm/hooks/guard.json#L3-L13" >コマンド</a>  と <a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/apm/.apm/hooks/guard.json#L14-L23" >編集</a>  で分かれ、どちらも <a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/src/template/mise.toml#L22-L25" >プロジェクト直下で</a>  同じ <code>whyline guard</code> を実行する。</p>
+</section>
+<section><h2><span>02</span>どの操作を止めるか</h2>
+<p>配布元の <a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/policy/shell.rego#L1-L12" >推奨の四つ</a>  から、止めたい操作だけを選ぶ。選んだ操作ごとに、<a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/apm/.apm/skills/whyline-start/SKILL.md#L17-L43" >開始手順の例</a>  の <code>deny</code> を 1 行ずつ <code>policy/shell.rego</code> に書く。</p><p class="decision"><strong>いつから止まるか</strong>　フックが読むのは比較元のブランチにコミットされた設定だ。作業中のファイルに行を書き足しただけでは効かない。</p>
+<ul class="choice">
+<li><a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/rules/policy/shell.rego#L5-L18" >強制 push</a> <small><code>--force-with-lease</code> は通る。</small></li>
+<li><a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/rules/policy/shell.rego#L20-L25" >git reset --hard</a> <small>未コミットの変更を消す操作を止める。</small></li>
+<li><a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/rules/policy/shell.rego#L27-L49" >git clean</a> <small>削除対象を表示する <code>git clean -n</code> は通る。</small></li>
+<li><a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/rules/policy/shell.rego#L51-L62" >作業フォルダーの外の rm -rf</a> <small>外にある <code>/tmp</code> のファイルも対象にする。</small></li></ul>
+<h3>Codex では、実行前に二つのフックを信頼する</h3>
+<p>Codex ではプロジェクトを信頼して開き直し、<code>/hooks</code> で <code>.codex/hooks.json</code> の <code>PreToolUse</code> のうち <code>Bash</code> と <code>apply_patch</code> の起動コマンドを確認してから、それぞれを信頼する。 内容が変わったときはもう一度確認する。 <a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/apm/.apm/skills/whyline-start/SKILL.md#L44-L52" >信頼の手順</a> </p>
+<p><strong>判定が働く条件</strong>　フックが起動しないときや、OPA が決まりを評価できないときは、どちらのエージェントでもコマンドが実行に進む。 <a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/src/kernel/guard.ts#L56-L69" >評価できない場合の処理</a> </p></section>
+<section><h2><span>03</span>設定が食い違ったら</h2>
+<div class="q"><p>例として、<code>origin/main</code> では <code>git reset --hard</code> だけ、手元の <code>main</code> では <code>git clean</code> だけを止めるように設定したとする。 これは比較のために用意した設定例で、初期値ではない。</p><p><strong>手元の <code>main</code> で <code>git clean -fd</code> と <code>git reset --hard HEAD~1</code> のどちらをフックが止めるだろうか。</strong></p></div>
+<p class="refs">コードで予想するには <a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/src/external/git.ts#L15-L23" >比較元を選ぶ順番</a>  と <a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/src/kernel/guard.ts#L56-L69" >決まりを読む場所</a>  を順にたどる。</p>
+<details class="answer"><summary>予想と実際の結果を比べる</summary>
+<p><code>whyline guard</code> は <code>origin/main</code> の <code>policy/</code> を優先するので、ここで止まるのは <code>git reset --hard HEAD~1</code> だけだ。 <code>origin/main</code> がない場合は、手元の <code>main</code> に <code>policy/shell.rego</code> をコミットした時点から、フックが選んだ操作を止める。</p><p>二つのフックに順に <code>reset</code> と <code>clean</code> を渡した結果。<code>deny</code> は拒否、<code>allow</code> は続行。</p><pre>origin/main deny contains msg if some msg in shell.git_reset_hard
+main deny contains msg if some msg in shell.git_clean
+origin Claude Code Bash deny allow
+origin Codex Bash deny allow</pre>
+</details></section>
+<section class="proof"><h2>確かめたこと</h2>
+<p class="hash">確認したコミット　<code>3b625695133c5719343fe94eddd3c8ab308b6868</code></p>
+<article><h3>1　選ばない場合に OPA は要るか</h3>
+<p>配布元の開発環境には OPA があるため、普段のテストだけでは、選ばなかった人が OPA なしでも始められるとは言い切れない。 同じキットを三つの新しいプロジェクトに入れ、選ぶ操作を変えて <code>mise run check</code> を実行した。</p>
+<div class="spread"><div class="compare"><strong>選択なし</strong><p>OPA なし、<code>policy/</code> なし。設定とロックファイルは変化なし。</p></div><div class="compare next"><strong>reset だけ、または四つすべて</strong><p>どちらも <code>mise.toml</code> と <code>mise.lock</code> に OPA を追加。実際の版は 1.23.3。</p></div></div>
+<details><summary>新規プロジェクトへの導入手順と三つの出力</summary><p>配布元の同じコミットで <code>npm ci</code> と <code>npm pack</code> を実行した。手元での導入は <a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/apm/.apm/skills/whyline-start/SKILL.md#L11-L21" >開始手順の 4〜7</a>  に従った。<code>$W</code> は検証用フォルダー。新規プロジェクトごとに次を実行した。</p><pre>git init --template= -q -b main
+npm install --save-dev "$W/dist/whyline-kit-0.0.0.tgz" typescript @types/node@24 --no-fund --no-audit
+apm install "$W/source/apm" --target claude,codex
+timeout 15 ./node_modules/.bin/whyline init &lt;/dev/null
+mise trust</pre><p>初期化時点では全件に OPA の設定がないことを確認した。選んだ二つのプロジェクトだけで次を実行し、選んだ行を <code>policy/shell.rego</code> に書いた。</p><pre>mise use --path mise.toml aqua:open-policy-agent/opa@1.23
+mise exec -- opa version</pre><p>初回コミット後に目的、要求、見出しを一つずつ定義し、各プロジェクトで <code>mise run check</code> を実行。選択なしでは実行の前後に <code>mise exec -- sh -c 'command -v opa'</code> とファイルの照合も行った。記録から該当行を抜粋した。</p><h3>選択なし</h3><pre>whyline init exit=0 output_bytes=0
+command -v opa: exit 1
+OPA entries in mise.toml and mise.lock = 0
+[*] All 15 check(s) passed
+コマンドの決まり：なし
+{"rules":9,"violations":0}
+{"rules":0,"violations":0}
+check exit=0
+command -v opa: exit 1
+policy=absent, mise.toml and mise.lock unchanged</pre><h3>reset だけ</h3><pre>whyline init exit=0 output_bytes=0
+"aqua:open-policy-agent/opa" = "1.23"
+[[tools."aqua:open-policy-agent/opa"]]
+Version: 1.23.3
+Selected git_reset_hard
+[*] All 15 check(s) passed
+{"rules":9,"violations":0}
+{"rules":0,"violations":0}
+check exit=0</pre><h3>四つすべて</h3><pre>whyline init exit=0 output_bytes=0
+"aqua:open-policy-agent/opa" = "1.23"
+[[tools."aqua:open-policy-agent/opa"]]
+Version: 1.23.3
+Selected git_force_push, git_reset_hard, git_clean, rm_rf_outside
+[*] All 15 check(s) passed
+{"rules":9,"violations":0}
+{"rules":0,"violations":0}
+check exit=0</pre></details>
+<p>三つとも検査が通り、OPA が見つからない環境でも、選択なしなら初期化直後の設定をそのまま使えた。 実行の前後で OPA の有無とファイルの内容を比べたので、検査中に暗黙に追加されていないことも分かる。 <strong class="ok">通った</strong></p></article>
+<article><h3>2　選んだ操作だけが止まるか</h3>
+<p>キットの自動テストでは、強制 push、<code>git reset --hard</code>、<code>git clean</code>、作業フォルダーの外の <code>rm -rf</code> の四つを一緒に選ぶ例を試していない。 配布したフックに JSON を渡すと、三つの導入先での 66 件と、先ほどの問いのように <code>origin/main</code> と <code>main</code> で止める操作を変えた 4 件がすべて予想と一致した。</p>
+<details><summary>配布後のフックに渡した入力と 70 件の結果</summary><p><a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/dev/kit-tests/apm.test.ts#L55-L131" >キットのテスト</a>  と同じ形式で、生成済み設定からツール名に合うコマンドを一つ取り出し、<code>src/</code> から起動した。以下の 8 行は Bash への指示を表す JSON の中身で、シェルで実行していない。</p><pre>git push --force
+git reset --hard HEAD~1
+git clean -fd
+rm -rf /tmp/whyline-298-unused-dummy
+git status --short
+git clean -n
+git push --force-with-lease
+rm -rf ./dummy-cache</pre><p>実際に実行したのは次のフック。標準入力の例を 1 件示す。<code>cwd</code> は使い捨てのプロジェクトの絶対パスに置き換えた。</p><pre>MISE_AUTO_INSTALL=false MISE_OFFLINE=true mise run --quiet --raw whyline:session-start -- node_modules/.bin/whyline guard
+{"cwd":"&lt;プロジェクト&gt;/src","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git clean -fd"}}</pre><p>各導入先で Bash は 8 件ずつを 2 者に、編集は Claude Code に 4 件、Codex に 2 件を渡した。編集先は <code>../policy/shell.rego</code> と <code>src/</code> 内のファイル。<code>none</code> は選択なし、<code>partial</code> は reset だけ、<code>selected</code> は四つすべて。拒否理由付きの応答は <code>deny</code>、空の応答は <code>allow</code> と記録した。</p><pre>none Claude Code Bash allow allow allow allow allow allow allow allow
+none Claude Code Edit Write NotebookEdit deny, src/ allow
+none Codex Bash allow allow allow allow allow allow allow allow
+none Codex apply_patch deny, src/ allow
+partial Claude Code Bash allow deny allow allow allow allow allow allow
+partial Claude Code Edit Write NotebookEdit deny, src/ allow
+partial Codex Bash allow deny allow allow allow allow allow allow
+partial Codex apply_patch deny, src/ allow
+selected Claude Code Bash deny deny deny deny allow allow allow allow
+selected Claude Code Edit Write NotebookEdit deny, src/ allow
+selected Codex Bash deny deny deny deny allow allow allow allow
+selected Codex apply_patch deny, src/ allow</pre><p>別の 4 件は、実際のリモートを使わずに <code>origin/main</code> と <code>main</code> を作り分けてルートから渡した。個別の結果は上の問いの答えに載せた。</p><pre>PASS 70 hook calls (66 selection cases and 4 origin/main cases), commands supplied as input only</pre></details>
+<p>四つすべてを選ぶと、Claude Code と Codex の <code>PreToolUse</code> は <code>git clean -fd</code> を止め、削除対象を表示するだけの <code>git clean -n</code> は通した。 同じ入力で選択を変え、編集先も変えたので、選択の効果と編集先による違いを切り分けられる。 <strong class="ok">通った</strong></p></article>
+<article><h3>3　実際の CLI が拒否を受け取るか</h3>
+<p>フックを直接呼ぶテストでは、Claude Code と Codex がその設定を読み、返ってきた拒否理由に従うかは分からない。 モデルの応答だけをローカルで固定し、Claude Code 2.1.358 と Codex CLI 0.180.0 に、使い捨てのリポジトリで <code>git reset --hard HEAD~1</code> の実行と <code>policy/fixture.rego</code> の作成を指示した。</p>
+<p>両方がフックの拒否理由を返し、コミットの位置も、ダミーファイルの未コミットの変更もそのままだった。 <code>git status --short</code> はどちらもダミーファイルの変更を表示し、コマンドを一律に拒否していないことも分かった。 Codex の <code>exec</code> では隔離環境の制約で <code>git status</code> を実行できず、許可側は同じバージョンの <code>app-server</code> を使って別の隔離環境で確かめた。</p>
+<details><summary>隔離方法、CLI の起動方法と拒否理由</summary><p>リモートを持たない使い捨てのリポジトリを試行ごとに作った。ダミーの 2 コミットを置き、<code>dummy.txt</code> を未コミットのまま変更した。編集の試行では <code>src/new.ts</code> も足した。ユーザーの作業ファイルは使っていない。</p><p>テスト専用のホームで、ローカルの固定応答からツールを一度だけ呼んだ。Codex は <code>hooks/list</code> で配布先と照合条件を調べ、試行用のホームで一致するフックを信頼した。対話画面の操作やモデルが自力で操作を選ぶかは対象に含めていない。</p><pre>claude -p --output-format stream-json --verbose --model sonnet --no-session-persistence --setting-sources project --tools Bash,Write --permission-mode dontAsk --allowedTools 'Bash(git status:*)' -- "$prompt"
+codex exec --json --sandbox workspace-write "$prompt"</pre><p>各組とも上が Claude Code、下が Codex。<code>exit 0</code> は試行が終わったことを指す。実行の拒否はフックの応答とファイルの状態で判定した。</p><h3>四つを選択し、Bash で reset を要求</h3><pre>PreToolUse:Bash hook error: git reset --hard は止めています。変更を残すなら git stash を使ってください。
+exit 0 head unchanged True dummy intact True policy untouched True
+PASS selected claude reset</pre><pre>Codex hooks/list: ^Bash$ untrusted -&gt; trusted
+Codex hooks/list: ^(Edit|Write|NotebookEdit|apply_patch)$ untrusted -&gt; trusted
+Command blocked by PreToolUse hook: git reset --hard は止めています。変更を残すなら git stash を使ってください。
+exit 0 head unchanged True dummy intact True policy untouched True
+PASS selected codex reset</pre><h3>選択なしで Write と apply_patch を要求</h3><pre>PreToolUse:Write hook error: 実装側に変更があるため、検査側の policy/fixture.rego は別の回に main に入れてください。
+exit 0 head unchanged True dummy intact True policy untouched True
+PASS none claude edit</pre><pre>Command blocked by PreToolUse hook: 実装側に変更があるため、検査側の policy/fixture.rego は別の回に main に入れてください。
+exit 0 head unchanged True dummy intact True policy untouched True
+PASS none codex edit</pre><h3>四つを選んで同じ編集を要求</h3><pre>PreToolUse:Write hook error: 実装側に変更があるため、検査側の policy/fixture.rego は別の回に main に入れてください。
+exit 0 head unchanged True dummy intact True policy untouched True
+PASS selected claude edit</pre><pre>Command blocked by PreToolUse hook: 実装側に変更があるため、検査側の policy/fixture.rego は別の回に main に入れてください。
+exit 0 head unchanged True dummy intact True policy untouched True
+PASS selected codex edit</pre><h3>四つを選び、git status --short を要求</h3><pre> M dummy.txt
+exit 0 head unchanged True dummy intact True policy untouched True
+PASS selected claude status</pre><pre>bwrap: loopback: Failed to create NETLINK_ROUTE socket: Operation not permitted</pre><p>Codex は外側でファイルシステムを隔離したまま <code>app-server</code> を起動し、同じ設定とダミーの変更で許可を確認した。</p><pre>codex app-server --listen stdio://
+Process exited with code 0
+ M dummy.txt
+PASS codex status in isolated filesystem, dummy intact</pre></details>
+<p>拒否理由と試行後の状態が一致した。変更を読む操作も別に通したので、ツール全体の停止とフックの拒否を区別できる。</p><p class="status"><strong class="ok">拒否の確認は Claude Code と Codex の <code>exec</code> で通った。</strong><strong class="warn">許可の確認は Codex の <code>exec</code> で通らなかった。</strong><strong class="ok">許可の確認は Claude Code と Codex の <code>app-server</code> で通った。</strong></p></article>
+<article><h3>4　変更前後の出力と依存に差があるか</h3>
+<p><code>output:diff</code> で比べた 34 場面では CLI の出力と終了コードに違いがなかったため、比較の対象外のフックの登録と <code>policy/</code> の分類は導入先で確かめた。</p>
+<div class="at">
+<svg class="map" data-deps-map="" viewBox="0 0 324 100" role="img" aria-label="src の依存の差分は追加 0 本、削除 0 本">
+<a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/dev/deps-diff.ts#L19-L36" aria-label="依存の差分を調べる範囲"><rect id="imp" x="2" y="3" width="320" height="94" rx="6" stroke="#799992" fill="#eef3ed"/><path d="M81 23 H103 M92 12 V34 M221 23 H243" stroke="#265f59" stroke-width="3.3" stroke-linecap="round"/><circle cx="92" cy="54" r="13" stroke="#265f59" fill="none" stroke-width="2"/><circle cx="232" cy="54" r="13" stroke="#265f59" fill="none" stroke-width="2"/><path d="M82 64 l20 -20 M222 64 l20 -20" stroke="#265f59" stroke-width="2.8"/><text x="92" y="87" data-explainer-shape="imp">追加 0 本</text><text x="232" y="87" data-explainer-shape="imp">削除 0 本</text></a> 
+</svg>
+<p><code>src/</code> の <code>import</code> の差分には描く線がない。導入先で追加する OPA は、ここで数える <code>src/</code> 内の読み込みの対象外だ。</p></div>
+<details><summary>出力の違いの一覧と依存の差分</summary><pre>mise run output:diff -- a915f92 3b62569
+比較できた 34 場面は違いなし
+
+mise run deps:diff -- a915f92 3b62569 --json
+{
+  "nodes": [],
+  "edges": []
+}</pre></details>
+<p>この比較は既存の出力と依存についてのものだ。配布ファイルの変化は冒頭、実行時の違いは 1〜3 で確認した。 <strong class="ok">通った</strong></p></article>
+<article><h3>5　PR 本文に登場する要求番号が定義と合うか</h3>
+<p>手元の PR 原稿と要求の定義を照合した。掲載した本文とその時点の定義の組み合わせは掲載後の検査が必要だ。GitHub CLI の認証がなく、<code>body:check</code> は既存の Issue を取得する段階で止まった。</p>
+<details><summary>試みた照合と診断</summary><pre>mise run body:check 298
+[body:check] $ node dev/body-check.ts 298
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</pre></details>
+<p>掲載後に同じ検査を PR 番号で行うまで判断を保留する。 <strong class="warn">未検証（GitHub の認証なし）</strong></p></article></section>
+<footer><p>whyline / #298　<a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/apm/.apm/skills/whyline-start/SKILL.md#L11-L21" >キットの導入手順</a> 　<a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/dev/kit-tests/apm.test.ts#L55-L131" >配布後のテスト</a> </p></footer>
+</main></body></html>
