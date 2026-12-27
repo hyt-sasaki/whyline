@@ -1,3 +1,4 @@
+import { homedir } from "node:os";
 import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 import { forEachChild, parse, type CommandArgument, type SyntaxNode } from "unbash";
 
@@ -8,6 +9,13 @@ type Command = Scope & {
   outside: string[];
   git?: { subcommand: string; args: string[] };
 };
+
+function argument(word: CommandArgument) {
+  if (word.type === "Assignment") return word.text;
+  // Only the source spelling distinguishes ~/file from '~/file' after quote removal.
+  if (word.text === "~" || word.text.startsWith("~/")) return homedir() + word.value.slice(1);
+  return word.value;
+}
 
 function dynamic(arg: CommandArgument): boolean {
   if (arg.type === "Assignment") return arg.value.type === "ArrayValue" || dynamic(arg.value);
@@ -50,7 +58,7 @@ function prefixLength(name: string, argv: string[]) {
 function scriptIndex(argv: string[]) {
   for (let i = 1; argv[i]?.startsWith("-") && argv[i] !== "--"; i++) {
     if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(argv[i])) return i + 1;
-    if (argv[i] === "-o" || argv[i] === "-O") i++;
+    if (/^-[a-zA-Z]*[oO]$/.test(argv[i])) i++;
   }
   return 0;
 }
@@ -83,7 +91,7 @@ export function shellInput(text: string, cwd: string) {
     if (node.type !== "Command" || !node.name) return;
 
     const words = [node.name, ...node.args];
-    let argv = words.map((word) => word.type === "Assignment" ? word.text : word.value);
+    let argv = words.map(argument);
     const via = [...scope.via];
     let { args_from_stdin } = scope;
     for (;;) {
@@ -119,7 +127,8 @@ export function shellInput(text: string, cwd: string) {
     commands.push(command);
     if (name === "cd" && via.length === scope.via.length) {
       const i = afterOptions(argv, []);
-      if (argv[i] && !positions.includes(i)) scope.cwd = resolve(scope.cwd, argv[i]);
+      if (argv.length === 1) scope.cwd = homedir();
+      else if (argv[i] && !positions.includes(i)) scope.cwd = resolve(scope.cwd, argv[i]);
     }
   }
 
