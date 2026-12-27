@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>新しい場所の分類と実装を一緒に入れる | whyline #241</title>
+<title>各回の検査が通る順で変更を分ける | whyline #241</title>
 <style>
 :root{--ink:#142f34;--mute:#486065;--edge:#cad7d5;--teal:#006a56;--mint:#d6f4e6;--rust:#933d1e;--sand:#ffeddd;--paper:#f7faf8;--line:#a4b9b7;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
 *{box-sizing:border-box}
@@ -18,6 +18,7 @@ header .nav,footer{display:flex;align-items:center;justify-content:space-between
 h1,h2,h3,p,figure,pre,dl{margin:0}
 h1,h2,h3{font-weight:750;line-height:1.45;letter-spacing:.012em;text-wrap:balance}
 h1{font-size:clamp(28px,4.6vw,41px);margin:19px 0 8px}
+h1 span{display:inline-block}
 h2{font-size:clamp(21px,3.3vw,29px);margin-bottom:15px}
 h3{font-size:18px;margin-block:19px 6px}
 p+p{margin-top:9px}
@@ -33,14 +34,18 @@ p code,li code,dd code{background:#e8f0ed;padding:1px 4px;border-radius:3px}
 .tag{font-size:12px;letter-spacing:.055em;font-weight:700;color:var(--teal);margin-bottom:7px}
 .num{display:inline-block;margin-right:10px;font-size:14px}
 .compare{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0 8px}
-.side{min-width:0;background:white;border:1px solid var(--edge);border-radius:8px;overflow:hidden}
+.side{display:grid;grid-template-rows:auto 1fr auto;min-width:0;background:white;border:1px solid var(--edge);border-radius:8px;overflow:hidden}
 .side a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 13px;font-size:14px;font-weight:700}
 .old a{background:var(--sand);color:var(--rust)}
 .new a{background:var(--mint)}
-.side pre{font-size:clamp(13px,1.85vw,16px);font-weight:600;padding:12px 13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);background:white;border-radius:0}
+.side pre{font-size:clamp(13px,1.75vw,15px);font-weight:600;padding:12px 13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);background:white;border-radius:0}
 .side mark{background:var(--sand);color:var(--rust);padding:2px 3px}
 .new mark{background:var(--mint);color:var(--teal)}
 .side svg{display:block;width:44px;height:28px;flex:none}
+.side .result{margin-top:0;border-top:1px solid var(--edge);font-size:14px}
+.proof{padding:12px 15px;border-left:3px solid var(--rust);background:#fff4e9;margin:15px 0}
+.proof b{color:var(--rust)}
+.fact .bad{color:var(--rust);font-weight:650}
 .status{margin-top:19px;padding:12px 16px;background:#fffbf2;border-inline-start:3px solid #b76923;font-size:14px;line-height:1.7}
 .status strong{color:#81421a}
 .status ul{margin:4px 0;padding-left:1.25em}
@@ -109,107 +114,188 @@ footer{color:var(--mute);font-size:13px;padding-bottom:36px}
 <main>
 <header>
 <div class="nav"><b>whyline / #241</b><span>PR の「何が変わるか」「見てほしい所」を補う資料</span></div>
-<h1>新しい場所の分類と実装を一度に入れる</h1>
-<p class="lead">新しい <code>packages/</code> への実装と分類の行は、一つの差分として <code>main</code> に入れられます。検査用の <code>rules/</code> の中に実装用の <code>rules/lib/</code> を作るときは、行とファイルのどちらを先に入れるのでしょうか。</p>
+<h1><span>各回の検査が通る順で</span><wbr><span>変更を分ける</span></h1>
+<p class="lead"><code>packages/a/</code> から <code>packages/</code> 全体へ実装の範囲を広げ、<code>packages/a/s.ts</code> を直します。古い <code>packages/a/</code> の分類行だけを先に消すと、なぜ 1 回目で止まるのでしょうか。</p>
 <figure class="caption">
-<figcaption><code>whyline check</code> の最後の行。両方とも <code>packages/a.ts</code>、<code>README.md</code> とその分類を足し、<code>src/a.ts</code> を変更した結果です。</figcaption>
+<figcaption><code>whyline check</code> の案内と、そのとおりに変更した結果です。「1 回」は <code>main</code> に一つの差分を入れる単位です。この例の「ほかの変更」は古い行の削除を指します。</figcaption>
 <div class="compare">
-<div class="side old"><a href="https://github.com/hyt-sasaki/whyline/blob/c0cafbb/src/kernel/changes.ts#L133-L148" ><span>変更前　終了 1</span>
-<svg viewBox="0 0 44 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 7H23M3 21H23M30 8L41 19M41 8L30 19"/></svg></a><pre>{"rules":9,"violations":<mark>1</mark>}</pre></div>
-<div class="side new"><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/changes.ts#L145-L167" ><span>変更後　終了 0</span>
-<svg viewBox="0 0 44 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 7H11Q16 7 19 14H26M3 21H11Q16 21 19 14M29 14L33 18L42 8"/></svg></a><pre>{"rules":9,"violations":<mark>0</mark>}</pre></div>
+<div class="side old"><a href="https://github.com/hyt-sasaki/whyline/blob/e7ec075/src/kernel/path-rows.ts#L102-L147" ><span>修正前　終了 1</span>
+<svg viewBox="0 0 44 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 7H23M3 21H23M30 8L41 19M41 8L30 19"/></svg></a><pre>1 回目：ledger/paths.cue のほかの変更。</pre><pre class="result">{"rules":9,"violations":<mark>1</mark>}</pre></div>
+<div class="side new"><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/path-rows.ts#L129-L178" ><span>修正後　終了 0</span>
+<svg viewBox="0 0 44 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 7H11Q16 7 19 14H26M3 21H11Q16 21 19 14M29 14L33 18L42 8"/></svg></a><pre>1 回目：ledger/paths.cue の「packages/」の行、ledger/paths.cue の「packages/a/」の行。</pre><pre class="result">{"rules":9,"violations":<mark>0</mark>}</pre></div>
 </div>
 </figure>
+<p>古い行だけを消すと、まだある <code>packages/a/s.ts</code> を分類できません。新しい行を同じ回に入れると、<a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/ledger/specs.cue#L191-L197" >未分類の違反</a>を防げます。2 回目はファイルだけを直します。</p>
+<p>案内を出す前に、各回で行とファイルが対応し、検査側と実装側が混ざらないことを確かめます。<a href="#replay">8,005 通りの比較</a>で、途中で止まる差分は 128 通りから 0 通りになりました。</p>
+<details id="wide"><summary>修正前後の案内と各回の出力を比べる</summary>
+<pre class="wrap">修正前　e7ec075
+2 回に分けて、この順で main に入れてください。1 回目：ledger/paths.cue のほかの変更。2 回目：packages/a/s.ts、ledger/paths.cue の「packages/」の行。
+1 回目　$ whyline check　終了 1
+{"rule":"REQ-zvpj","verdict":"violation","id":"packages/","message":"HEAD の最初のフォルダー「packages/」に分類がありません。","fix":"ledger/paths.cue に paths: \"packages/\": \"impl\" のように 1 行足してください。実装は impl、規則や検査の道具は check、検査を動かす設定は hard、要求や受け入れテストは contract、どちらの側にも属さないものは free を選びます。"}
+{"rules":9,"violations":1}
+
+修正後　d62ce48
+2 回に分けて、この順で main に入れてください。1 回目：ledger/paths.cue の「packages/」の行、ledger/paths.cue の「packages/a/」の行。2 回目：packages/a/s.ts。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}</pre>
+<p class="small">案内は <code>whyline check</code> が返す <code>fix</code> の値です。<a href="https://github.com/hyt-sasaki/whyline/pull/316#pullrequestreview-6520194955" >再レビューの 3 例</a>のうち、行の範囲を広げる例です。</p>
+</details>
 <aside class="status">
-<strong>未検証 5 件</strong>
-<ul>
-<li><code>main</code> のルール照合とスキルの再導入は HTTP 403 で止まりました。</li>
-<li>Issue の計画資料の取得と、本文の要求番号のオンライン照合は、GitHub API が使えずに残っています。</li>
-<li>案内だけで変更を分けられるかは、検査の担当が初見で試します。</li>
-</ul>
-<p>導入先の外に置いた配布版を呼ぶと、変更前後とも読み取り権限の制限で <code>check</code> が終了 2 になります。以下は導入先にインストールした配布版の結果です。</p>
+<strong>順を確かめられない場合</strong>
+<p>実装側と検査側の兄弟フォルダーで、両方の行を残して全ファイルを消すと、どちらを先に消しても違反になります。<a href="#boundary">この場合に出る案内と、検査の限界を見る</a></p>
+<p><b>未検証 4 件　</b><code>main</code> のルール照合とスキルの配布元の確認は HTTP 403 で止まりました。Issue の計画資料と本文の要求番号も GitHub API で照合できていません。<a href="#remaining">確認できた範囲を見る</a></p>
 </aside>
 </header>
 <section>
 <div class="tag"><span class="num">01</span> 一緒に入れられる条件</div>
 <h2>どの行なら、実装と一緒に変えられるか</h2>
-<p><code>main</code> に一つの差分を入れる単位を「1 回」とします。「基点」は変更前の共通のコミット、<code>HEAD</code> は検査するコミットです。<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/ledger/specs.cue#L223-L245" >定義</a>に沿って、分類表 <code>ledger/paths.cue</code> の変更を行ごとに見ます。</p>
+<p>「基点」は変更前の共通のコミット、<code>HEAD</code> は検査するコミットです。<a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/ledger/specs.cue#L223-L245" >定義</a>に沿って、分類表 <code>ledger/paths.cue</code> の変更を行ごとに見ます。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/paths.ts#L29-L36" >ファイルの有無を調べる</a>ときは、同じファイルを親子両方の行で数えます。<a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/paths.ts#L87-L96" >分類を決める</a>ときは、最も長く一致する行を使います。</p>
 <dl class="notes">
-<div><dt><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/path-rows.ts#L19-L42" >行を足す</a></dt><dd><b>基点で分類の指定がないか、検査側にも実装側にも属さない <code>free</code> を指定した場所に限ります。基点にあるファイルの分類が一つも変わらないことも条件です。</b>
+<div><dt><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/path-rows.ts#L19-L42" >行を足す</a></dt><dd><b>基点で分類の指定がないか、検査側にも実装側にも属さない <code>free</code> を指定した場所に限ります。基点にあるファイルの分類が一つも変わらないことも条件です。</b>
 <small>例として、すでに <code>packages/rules/</code> が検査側なら、後から親の <code>packages/</code> を実装側にしても、長く一致する子の行が優先されます。</small></dd></div>
-<div><dt><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/path-rows.ts#L43-L53" >行を消す</a></dt><dd><b><code>HEAD</code> にその行に当たるファイルが一つも残らない。</b>
-<small><code>src/</code> を丸ごと <code>packages/</code> に移せば、行も入れ替えられます。<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/changes.ts#L149-L163" >消したファイルは基点の分類で数えます。</a> 子の行が残ったファイルを分類できても、そのファイルに当たる親の行の削除は検査側です。</small></dd></div>
-<div><dt><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/path-rows.ts#L9-L17" >分ける場合</a></dt><dd><b>既存の行の書き換え、要求や実装待ちの印を含む表の変更は検査側です。</b>
-<small>実装と一緒に入れる表に書くのは、検査側・実装側などの分類を表す <code>paths</code> と、製品・仕様の区別を表す <code>kinds</code> だけです。検査側と実装側を同じ回に変えると <a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/rules/REQ-2cmn.mixed-change.rq#L4-L14" >REQ-2cmn</a> の違反になります。</small></dd></div>
+<div><dt><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/path-rows.ts#L43-L56" >行を消す</a></dt><dd><b><code>HEAD</code> にその行に当たるファイルが一つも残らない。</b>
+<small><code>src/</code> を丸ごと <code>packages/</code> に移せば、行も入れ替えられます。<a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/changes.ts#L128-L150" >消したファイルは基点の分類で数えます。</a> 子の行が残ったファイルを分類できても、そのファイルに当たる親の行の削除は検査側です。</small></dd></div>
+<div><dt><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/path-rows.ts#L9-L17" >分ける場合</a></dt><dd><b>既存の行を書き換えるときや、要求や実装待ちの指定（<code>pending</code>）を含む表を変えるときは、検査側に数えます。</b>
+<small>実装と一緒に入れる表に書くのは、検査側・実装側などの分類を表す <code>paths</code> と、製品・仕様の区別を表す <code>kinds</code> だけです。検査側と実装側を同じ回に変えると <a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/rules/REQ-2cmn.mixed-change.rq#L4-L14" >REQ-2cmn</a> の違反になります。</small></dd></div>
 </dl>
 <div class="route">
-<p><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/guard.ts#L82-L106" ><code>whyline guard</code></a> は編集前に分類表をどちらの側にも数えません。行の内容は <code>check</code> で確認します。</p>
-<p><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/tools/route.ts#L12-L25" ><code>whyline route</code></a> は「全部読む」<code>read-all</code> のまま、足した行の場所と分類を理由の最初に示します。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/guard.ts#L82-L106" ><code>whyline guard</code></a> は編集前に分類表をどちらの側にも数えません。行の内容は <code>check</code> で確認します。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/tools/route.ts#L12-L25" ><code>whyline route</code></a> は「全部読む」<code>read-all</code> のまま、足した行の場所と分類を理由の最初に示します。</p>
 </div>
-<details><summary>冒頭の差分で出た、レビューの区分と理由を見る</summary>
-<pre>$ whyline route
+<details><summary>新しい場所の分類を足したときの検査とレビューの区分を見る</summary>
+<p><code>packages/a.ts</code> と <code>README.md</code> を分類の行と一緒に足し、<code>src/a.ts</code> も変更しました。<a href="https://github.com/hyt-sasaki/whyline/blob/9cc2d02/src/kernel/changes.ts#L133-L148" >変更前</a>と<a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/changes.ts#L128-L152" >変更後</a>の検査の最後の行と、変更後のレビューの理由です。</p>
+<pre class="wrap">変更前　$ whyline check
+{"rules":9,"violations":<mark>1</mark>}
+
+変更後　$ whyline check
+{"rules":9,"violations":<mark>0</mark>}
+
+$ whyline route
 {"route":"read-all","reasons":["ledger/paths.cue の paths に「packages/」を「impl」として追加しました。","ledger/paths.cue の paths に「README.md」を「free」として追加しました。","ledger/paths.cue の kinds に「packages/」を「product」として追加しました。","README.md は基点で「未分類」、HEAD で「free」です。","ledger/paths.cue は「check」です。","packages/a.ts は基点で「未分類」、HEAD で「impl」です。"]}</pre>
 </details>
 <details><summary>初期設定と未分類の案内はどう変わったか</summary>
-<p><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/template/paths.cue#L4-L30" ><code>whyline init</code> の雛形</a>は <code>README.md</code> を <code>free</code>、<code>.github/</code> と <code>package-lock.json</code> を検査を動かす設定の <code>hard</code> にします。</p>
-<p>新しい <code>lib/</code> に分類がなければ、<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/tools/check.ts#L45-L55" >行の例と 5 つの分類の選び方</a>を示します。下は違反の直し方を示す <code>fix</code> の値です。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/template/paths.cue#L4-L30" ><code>whyline init</code> の雛形</a>は <code>README.md</code> を <code>free</code>、<code>.github/</code> と <code>package-lock.json</code> を検査を動かす設定の <code>hard</code> にします。</p>
+<p>新しい <code>lib/</code> に分類がなければ、<a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/tools/check.ts#L45-L55" >行の例と 5 つの分類の選び方</a>を示します。下は違反の直し方を示す <code>fix</code> の値です。</p>
 <pre>$ whyline check
 ledger/paths.cue に paths: "lib/": "impl" のように 1 行足してください。実装は impl、規則や検査の道具は check、検査を動かす設定は hard、要求や受け入れテストは contract、どちらの側にも属さないものは free を選びます。</pre>
-<p><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/apm/.apm/skills/whyline-check/SKILL.md#L12-L19" >導入先に配る手順</a>にも実装と一緒に入れてよい条件と再検査の順を追記しました。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/apm/.apm/skills/whyline-check/SKILL.md#L12-L19" >導入先に配る手順</a>にも実装と一緒に入れてよい条件と再検査の順を追記しました。</p>
 </details>
 </section>
 <section>
 <div class="tag"><span class="num">02</span> 分ける順</div>
-<h2>なぜ、行より先にファイルを入れるのか</h2>
-<p>すでに検査側の <code>rules/</code> があります。その中に新しく実装用の <code>rules/lib/</code> を作り、既存の規則と実装も直す例です。</p>
-<p>先に行だけを足すと、まだ <code>rules/lib/</code> のファイルがありません。この時点で<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/changes.ts#L72-L88" >一致するファイルがない行の検査</a>で止まります。</p>
+<h2>どの順なら、途中の検査も通るか</h2>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/path-rows.ts#L160-L195" >変更前と変更後の分類の組が同じファイルをまとめ</a>、一緒に入れる行とファイルを仮に選びます。変更のたびに Git を動かさず、ファイル名の一覧と分類表を手元で更新します。</p>
+<ol>
+<li><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/paths.ts#L29-L46" >行とファイルの対応</a>を調べます。未分類のファイルは違反です。最上位のフォルダーが残るのに、一致するファイルを失った行も違反です。</li>
+<li><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/path-rows.ts#L148-L157" >実装側と検査側の混在</a>を調べます。消すファイルはその回の直前、足すファイルと直すファイルは直後の分類で数えます。</li>
+<li><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/path-rows.ts#L81-L102" >通った組み合わせ</a>だけを次の回の出発点にします。残りの変更が同じなら、そこから先の検査は一度で済みます。</li>
+</ol>
+<details id="nested"><summary>空の入れ子と、行を消しながらファイルを入れ替える例を見る</summary>
+<p><code>packages/</code> は検査側、その中の <code>packages/a/</code> は実装側です。どちらにもまだファイルがありません。親にだけ先に足すと子の行に当たるファイルがないため、子に先に足します。</p>
+<p>検査側の <code>src/</code> の中で、実装側の <code>src/gate/</code> の行を消し、<code>g.ts</code> を <code>x/h.ts</code> に入れ替えます。行と古いファイルを同じ回に消し、新しいファイルを次の回に足します。</p>
+<pre class="wrap">空の入れ子に追加
+修正前　e7ec075
+2 回に分けて、この順で main に入れてください。1 回目：packages/x.ts。2 回目：packages/a/s.ts。
+1 回目　$ whyline check　終了 1
+{"rule":"REQ-8x8h","verdict":"violation","id":"packages/a/","message":"先頭「packages/a/」は HEAD のどのファイルにも当たりません。","fix":"ledger/paths.cue の「packages/a/」を HEAD にあるパスに直すか、削除してください。フォルダーの末尾には / を付けてください。"}
+{"rules":9,"violations":1}
+
+修正後　d62ce48
+2 回に分けて、この順で main に入れてください。1 回目：packages/a/s.ts。2 回目：packages/x.ts。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+行を消してファイルを入れ替える
+修正前　e7ec075
+2 回に分けて、この順で main に入れてください。1 回目：src/gate/g.ts。2 回目：src/gate/x/h.ts、ledger/paths.cue のほかの変更。
+1 回目　$ whyline check　終了 1
+{"rule":"REQ-8x8h","verdict":"violation","id":"src/gate/","message":"先頭「src/gate/」は HEAD のどのファイルにも当たりません。","fix":"ledger/paths.cue の「src/gate/」を HEAD にあるパスに直すか、削除してください。フォルダーの末尾には / を付けてください。"}
+{"rules":9,"violations":1}
+
+修正後　d62ce48
+2 回に分けて、この順で main に入れてください。1 回目：src/gate/g.ts、ledger/paths.cue の「src/gate/」の行。2 回目：src/gate/x/h.ts。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}</pre>
+</details>
+<h3>親と子で分類が違うときは、どちらから消すか</h3>
+<p>検査側の <code>dev/</code> の中に実装側の <code>dev/kit/</code> があります。二つのフォルダーとその分類行を消し、別の <code>docs/</code> の分類も変えます。</p>
 <ol class="rail">
-<li><span class="stepno">1</span><div class="step"><b><code>rules/lib/a.ts</code> を入れる</b>
+<li><span class="stepno">1</span><div class="step"><b>検査側の <code>dev/a.ts</code> を消し、<code>docs/</code> の分類を変える</b>
+<small>この二つは検査側です。残った子のファイルが親子の両方の行に当たります。</small></div></li>
+<li><span class="stepno">2</span><div class="step"><b>実装側の <code>dev/kit/b.ts</code> と、親子の分類行を一緒に消す</b>
+<small>この回で両方のフォルダーが消え、どちらの行にも当たるファイルがなくなります。</small></div></li>
+</ol>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/path-rows.ts#L129-L178" >削除の順を決める処理</a>　·　<a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/acceptance/REQ-695g.split-order.test.ts#L29-L40" >削除を扱う 3 例</a></p>
+<h3>フォルダーを残し、分類だけを変える場合</h3>
+<p><code>packages/</code> を実装側から検査側に変えるなら、消す予定の <code>packages/a.ts</code> を先に消します。<a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/changes.ts#L128-L150" >消したファイルはその回の変更前の分類で数える</a>ためです。検査側の親の行を新たに足す場合も同じ順です。</p>
+<details><summary>親子の削除、分類の書き換え、親の行の追加で出た案内を見る</summary>
+<pre class="wrap">検査側の親と実装側の子
+2 回に分けて、この順で main に入れてください。1 回目：dev/a.ts、ledger/paths.cue のほかの変更。2 回目：dev/kit/b.ts、ledger/paths.cue の「dev/」の行、ledger/paths.cue の「dev/kit/」の行。
+
+実装側から検査側への変更
+2 回に分けて、この順で main に入れてください。1 回目：src/a.ts、packages/a.ts。2 回目：ledger/paths.cue のほかの変更。
+
+検査側の親の行を追加
+2 回に分けて、この順で main に入れてください。1 回目：src/a.ts、src/tools/a.ts。2 回目：ledger/paths.cue の「src/tools/」の行。</pre>
+</details>
+<details><summary>逆に、検査側の中に実装を足すときはどうするか</summary>
+<p>すでに検査側の <code>rules/</code> があります。その中に新しく実装用の <code>rules/lib/</code> を作り、既存の規則と実装も直す例です。</p>
+<p>先に行だけを足すと、まだ <code>rules/lib/</code> のファイルがありません。この時点で<a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/paths.ts#L29-L46" >一致するファイルがない行の検査</a>で止まります。</p>
+<ol class="rail">
+<li><span class="stepno">1</span><div class="step"><b><code>rules/lib/a.ts</code> と <code>rules/x.rq</code> を入れる</b>
 <small>この時点では親の <code>rules/</code> の分類が当たるので、検査側だけの変更です。</small></div></li>
-<li><span class="stepno">2</span><div class="step"><b><code>rules/x.rq</code> と <code>rules/lib/</code> の行を入れる</b>
-<small>1 回目に入れたファイルが行に当たります。規則の変更も分類の変更も検査側です。</small></div></li>
+<li><span class="stepno">2</span><div class="step"><b><code>rules/lib/</code> の行を入れる</b>
+<small>1 回目に入れたファイルが行に当たります。そのファイルの分類を変える行は検査側です。</small></div></li>
 <li><span class="stepno">3</span><div class="step"><b><code>src/a.ts</code> を入れる</b>
 <small>残ったのは実装側の変更だけです。</small></div></li>
 </ol>
-<p class="small"><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/path-rows.ts#L66-L128" >分ける順を組み立てる処理</a>　·　<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/acceptance/REQ-695g.split-order.test.ts#L34-L82" >案内を読み取って入れ直す検査</a></p>
-<details><summary>同じ変更で出た、変更前と変更後の案内を読む</summary>
+<p class="small"><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/path-rows.ts#L129-L211" >分ける順を組み立てる処理</a>　·　<a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/acceptance/REQ-695g.split-order.test.ts#L48-L95" >案内を読み取って入れ直す検査</a></p>
+<h3>実装を足す例の変更前後の案内</h3>
 <p><code>whyline check</code> の <code>fix</code> の値です。</p>
-<pre>変更前
+<pre class="wrap">変更前
 検査側（規則、受け入れテスト、定義ファイルの型、検査から呼ばれるファイルなど）の変更を先の PR に分け、マージしてから実装の PR を出す
 
 変更後
-3 回に分けて、この順で main に入れてください。1 回目：rules/lib/a.ts。2 回目：rules/x.rq、ledger/paths.cue の「rules/lib/」の行。3 回目：src/a.ts。</pre></details>
+3 回に分けて、この順で main に入れてください。1 回目：rules/lib/a.ts、rules/x.rq。2 回目：ledger/paths.cue の「rules/lib/」の行。3 回目：src/a.ts。</pre></details>
 </section>
 <section>
 <div class="tag"><span class="num">03</span> 変更の地図</div>
 <h2>行を見分ける処理は、どこに増えたか</h2>
-<p><code>changes.ts</code> が基点と <code>HEAD</code> の表を読み、新しい <code>path-rows.ts</code> が行を比べて分ける順を作ります。矢印の向きは、使う側から使われる側へ。ファイル名を選ぶとコードを開けます。</p>
+<p><code>changes.ts</code> が基点と <code>HEAD</code> の表を読み、新しい <code>path-rows.ts</code> が行を比べて分ける順を作ります。<code>changes.ts</code> は <a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/changes.ts#L6-L16" >照合処理を <code>whyline check</code> に渡します。</a> <code>path-rows.ts</code> が使うのも <code>paths.ts</code> にある <a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/paths.ts#L29-L46" >同じ照合処理</a>です。矢印の始点は使う側、終点は使われる側です。ファイル名を選ぶとコードを開けます。</p>
 <figure class="map">
-<svg viewBox="0 0 432 350" data-deps-map role="img" aria-label="check.ts と route.ts から changes.ts を経由し、新しい path-rows.ts が子プロセスとパスを使う。route.ts は paths.ts の表の名前も使う。">
+<svg viewBox="0 0 432 350" data-deps-map role="img" aria-label="check.ts と route.ts が changes.ts を使う。changes.ts と新しい path-rows.ts は共通の paths.ts を使う。">
 <defs>
 <marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#006a56"/></marker>
 <marker id="tipOld" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#768886"/></marker>
 </defs>
 <path d="M76 62V105" data-from="src/tools/check.ts" data-to="src/kernel/changes.ts" data-change="unchanged" marker-end="url(#tipOld)"/>
 <path d="M76 286V161" data-from="src/tools/route.ts" data-to="src/kernel/changes.ts" data-change="unchanged" marker-end="url(#tipOld)"/>
+<path d="M114 159V221Q114 235 128 235H157Q171 235 171 249V281Q171 295 185 295H194" data-from="src/kernel/changes.ts" data-to="src/kernel/paths.ts" data-change="unchanged" marker-end="url(#tipOld)"/>
 <path d="M139 133H194" data-from="src/kernel/changes.ts" data-to="src/kernel/path-rows.ts" data-change="added" marker-end="url(#tip)"/>
 <path d="M292 107V64" data-from="src/kernel/path-rows.ts" data-to="node:path" data-change="added" marker-end="url(#tip)"/>
 <path d="M324 159V201" data-from="src/kernel/path-rows.ts" data-to="node:child_process" data-change="added" marker-end="url(#tip)"/>
 <path d="M216 159V284" data-from="src/kernel/path-rows.ts" data-to="src/kernel/paths.ts" data-change="added" marker-end="url(#tip)"/>
 <path d="M139 310H194" data-from="src/tools/route.ts" data-to="src/kernel/paths.ts" data-change="added" marker-end="url(#tip)"/>
-<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/tools/check.ts#L25-L44" ><rect x="13" y="14" width="126" height="48" rx="8"/><text x="76" y="39">check.ts</text></a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/changes.ts#L122-L175" ><rect x="13" y="107" width="126" height="52" rx="8"/><text x="76" y="134">changes.ts</text></a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/tools/route.ts#L1-L26" ><rect x="13" y="286" width="126" height="48" rx="8"/><text x="76" y="311">route.ts</text></a>
-<a class="hot" href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/path-rows.ts#L1-L128" ><rect x="196" y="107" width="192" height="52" rx="8"/><text x="292" y="134">path-rows.ts</text></a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/paths.ts#L1-L13" ><rect x="196" y="286" width="192" height="48" rx="8"/><text x="292" y="311">paths.ts</text></a>
-<a class="node" href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/path-rows.ts#L56-L64" ><rect x="215" y="14" width="154" height="48" rx="24"/><text x="292" y="39">node:path</text></a>
-<a class="node" href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/path-rows.ts#L9-L17" ><rect x="236" y="203" width="182" height="48" rx="24"/><text x="327" y="228">node:child_process</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/tools/check.ts#L25-L44" ><rect x="13" y="14" width="126" height="48" rx="8"/><text x="76" y="39">check.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/changes.ts#L107-L161" ><rect x="13" y="107" width="126" height="52" rx="8"/><text x="76" y="134">changes.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/tools/route.ts#L1-L26" ><rect x="13" y="286" width="126" height="48" rx="8"/><text x="76" y="311">route.ts</text></a>
+<a class="hot" href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/path-rows.ts#L1-L211" ><rect x="196" y="107" width="192" height="52" rx="8"/><text x="292" y="134">path-rows.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/paths.ts#L5-L46" ><rect x="196" y="286" width="192" height="48" rx="8"/><text x="292" y="311">paths.ts</text></a>
+<a class="node" href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/path-rows.ts#L63-L71" ><rect x="215" y="14" width="154" height="48" rx="24"/><text x="292" y="39">node:path</text></a>
+<a class="node" href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/path-rows.ts#L9-L17" ><rect x="236" y="203" width="182" height="48" rx="24"/><text x="327" y="228">node:child_process</text></a>
 </svg>
 <figcaption>太い実線は増えた 5 本の依存、破線は既存の依存の一部です。<br>濃い四角は新しいファイル、両端が丸い枠は Node.js の組み込み機能です。</figcaption>
 </figure>
 <details><summary>追加した 5 本の依存を確認する</summary>
 <p>表の読み取りに使う <code>node:child_process</code> は CUE を起動し、<code>node:path</code> はフォルダーごとの件数をまとめます。<code>paths.ts</code> の分類表の名前を <code>route.ts</code> からも使います。</p>
-<pre>$ mise run deps:diff -- c0cafbb dd3157c --json
+<pre>$ mise run deps:diff -- 9cc2d02 d62ce48 --json
 {
   "from": "src/kernel/changes.ts",
   "to": "src/kernel/path-rows.ts",
@@ -248,30 +334,30 @@ return check.has(path) ? "check" : match;</pre>
 <p><b>A</b> は <code>docs/guide.md</code> を、<b>B</b> は <code>docs/</code> を <code>free</code> と書きました。どちらが検査側に数えられますか。</p>
 <details><summary>予想してから答えを開く</summary>
 <p><strong>B だけです。</strong> A は <code>prefix === path</code> が成り立ち、最初の行で <code>free</code> が返ります。B の <code>docs/</code> はファイル名と一致しないので、次の行の <code>check.has(path)</code> が効きます。</p>
-<p><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/paths.ts#L68-L86" >判定するコード</a>　·　<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/dev/kit-tests/whyline-changes.test.ts#L372-L386" >package.json の scripts でも比べる検査</a></p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/paths.ts#L87-L105" >判定するコード</a>　·　<a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/dev/kit-tests/whyline-changes.test.ts#L372-L386" >package.json の scripts でも比べる検査</a></p>
 </details>
 </div>
 </section>
 <section>
 <div class="tag"><span class="num">05</span> 追加の確認記録</div>
 <h2>確かめたこと</h2>
-<p class="small">確かめたコミット　<a class="sha" href="https://github.com/hyt-sasaki/whyline/commit/dd3157c" >dd3157ceff18f7aeb6daf1e70762f9cc5d11f5f1</a></p>
-<p>導入先に配布版を置き、<code>node_modules/.bin/whyline</code> を実行しました。各回を検査したあと、仮のリポジトリで比較元をその回のコミットに進めました。</p>
+<p class="small">確かめたコミット　<a class="sha" href="https://github.com/hyt-sasaki/whyline/commit/d62ce48" >d62ce48c0b887308846117f85c4d3ca2bdbdda39</a></p>
+<p>一時的な導入先に配布版をインストールし、<code>node_modules/.bin/whyline</code> を実行しました。各回を検査したあと、仮のリポジトリで比較元をその回のコミットに進めました。</p>
 <div class="fact">
 <h3>1　19 フォルダーの変更を案内から再現する</h3>
 <dl>
 <dt>確かめたこと</dt>
 <dd>9 フォルダーずつある <code>rules/</code> と <code>src/</code>、新しい <code>packages/</code> の計 19 フォルダーに加え、親の直下にも変更を置きました。計 22 ファイルと分類表を入れ直す例です。</dd>
 <dt>自動の検査で足りない理由</dt>
-<dd><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/dev/kit-tests/whyline-changes.test.ts#L268-L315" >追加した検査</a>は 19 フォルダーに分けた 20 ファイルを使います。親の直下にあるファイルと子の件数を両方示す例がまだありません。</dd>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/dev/kit-tests/whyline-changes.test.ts#L268-L315" >追加した検査</a>は 19 フォルダーに分けた 20 ファイルを使います。親の直下にあるファイルと子の件数を両方示す例がまだありません。</dd>
 <dt>確かめ方と結果</dt>
 <dd><code>fix</code> の各回で、フォルダー名と件数を未処理のファイルと突き合わせてからコミットしました。2 回とも違反 0 件で、一括で変更した場合と、分けて入れた場合の Git ツリーが一致しました。<b class="good">通った。</b></dd>
 <dt>これで足りると言える理由</dt>
-<dd>件数だけでは、別のファイルを入れたことを見逃します。Git ツリーの ID が一致すれば、分類表を含むファイルの名前と内容がすべて同じです。</dd>
+<dd>件数だけでは別のファイルを入れたことを見逃します。Git ツリーの ID が一致すれば、分類表を含むファイルの名前と内容がすべて同じです。</dd>
 </dl>
 <details><summary>省略せずに出した 19 フォルダーと各回の結果を見る</summary>
 <pre class="wrap">$ whyline check
-<span class="row">2 回に分けて、この順で main に入れてください。</span><span class="row">1 回目：</span><span>rules/g0/ の下の 1 件、</span><span>rules/g1/ の下の 1 件、</span><span>rules/g2/ の下の 1 件、</span><span>rules/g3/ の下の 1 件、</span><span>rules/g4/ の下の 1 件、</span><span>rules/g5/ の下の 1 件、</span><span>rules/g6/ の下の 1 件、</span><span>rules/g7/ の下の 1 件、</span><span>rules/g8/ の下の 1 件、</span><span>rules/x.rq。</span><span class="row">2 回目：</span><span>packages/ の下の 2 件、</span><span>src/a.ts、</span><span>src/g0/ の下の 1 件、</span><span>src/g1/ の下の 1 件、</span><span>src/g2/ の下の 1 件、</span><span>src/g3/ の下の 1 件、</span><span>src/g4/ の下の 1 件、</span><span>src/g5/ の下の 1 件、</span><span>src/g6/ の下の 1 件、</span><span>src/g7/ の下の 1 件、</span><span>src/g8/ の下の 1 件、</span><span>ledger/paths.cue の「packages/」の行。</span>
+<span class="row">2 回に分けて、この順で main に入れてください。</span><span class="row">1 回目：</span><span>rules/g0/ の下の 1 件、</span><span>rules/g1/ の下の 1 件、</span><span>rules/g2/ の下の 1 件、</span><span>rules/g3/ の下の 1 件、</span><span>rules/g4/ の下の 1 件、</span><span>rules/g5/ の下の 1 件、</span><span>rules/g6/ の下の 1 件、</span><span>rules/g7/ の下の 1 件、</span><span>rules/g8/ の下の 1 件、</span><span>rules/x.rq、</span><span>ledger/paths.cue の「packages/」の行。</span><span class="row">2 回目：</span><span>src/a.ts、</span><span>src/g0/ の下の 1 件、</span><span>src/g1/ の下の 1 件、</span><span>src/g2/ の下の 1 件、</span><span>src/g3/ の下の 1 件、</span><span>src/g4/ の下の 1 件、</span><span>src/g5/ の下の 1 件、</span><span>src/g6/ の下の 1 件、</span><span>src/g7/ の下の 1 件、</span><span>src/g8/ の下の 1 件、</span><span>packages/ の下の 2 件。</span>
 
 1 回目
 $ whyline check
@@ -290,21 +376,177 @@ $ git rev-parse 'HEAD^{tree}'
 </details>
 </div>
 <div class="fact">
-<h3>2　複数の分類行が関わる変更を入れ直す</h3>
+<h3>2　案内の各回と最後の差分を確かめる</h3>
 <dl>
 <dt>確かめたこと</dt>
-<dd>4 行の同時削除、親子 3 行の追加、親の分類変更と子の行の追加、検査用のフォルダーの移動を試しました。</dd>
+<dd>行の範囲の変更、初めてのファイルの追加、最後のファイルと行の削除、親の分類の変更などを確かめました。</dd>
 <dt>自動の検査で足りない理由</dt>
-<dd><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/acceptance/REQ-695g.split-order.test.ts#L12-L33" >受け入れテスト</a>では、実装側と検査側の両方で最後のファイルと分類行をまとめて消す場合を扱っていません。移動は既存の例と順を比べるために含めました。</dd>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/acceptance/REQ-695g.split-order.test.ts#L14-L46" >分ける順の受け入れテスト</a>には 12 フォルダーにまたがる削除や、片方の表だけに行を残す例がありません。</dd>
 <dt>確かめ方と結果</dt>
-<dd>各例で <code>fix</code> の記載どおりに変更を入れました。削除は 4 回、追加と親の分類変更はそれぞれ 3 回、移動は 2 回です。計 12 回が違反 0 件で、4 例とも最後のツリーが一致しました。<b class="good">通った。</b></dd>
+<dd>前のレビューで指摘された削除と、今回の 3 例を含む 23 例で、案内のファイルと行だけを各回に入れました。計 48 回が終了 0 で、全例で一括変更と最後のツリーが一致しました。<b class="good">通った。</b></dd>
 <dt>これで足りると言える理由</dt>
-<dd>行を先に消すと未分類になる場合と、ファイルを先に消すと行だけが残る場合を、同じ差分で確認しました。すべての組み合わせを網羅したわけではありません。</dd>
+<dd>最終結果に加え、各回で行だけが残らず、二つの側が混ざらなかったことを確認しました。規則の変更を含まず、実装と使わなくなった行だけを変える例は一度で通りました。</dd>
 </dl>
-<details><summary>4 例の案内と検査結果を見る</summary>
-<pre class="wrap">4 行の削除
+<details id="replay" open><summary>8,005 通りすべてで案内を出し、各回が通るかを調べる</summary>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/dev/kit-tests/whyline-split-order.test.ts#L68-L105" >親子の行 2 つとファイル 2 つ、既存の実装と規則の変更を組み合わせた検査</a>です。基点が正常で、最終差分の違反が実装側と検査側の混在だけのものを先に数えます。</p>
+<p><code>mixed</code> は対象、<code>missing</code> は案内なし、<code>stopped</code> は案内に従っても途中で違反になったり最後の状態が違ったりした件数です。<a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/dev/kit-tests/whyline-split-order.test.ts#L34-L66" >行とファイルの内容も最後に照合</a>します。</p>
+<pre class="wrap">修正前　e7ec075　8005 mixed, 0 missing, 128 stopped
+修正後　d62ce48　8005 mixed, 0 missing, 0 stopped
+案内を 1 件空にした一時コピー　8005 mixed, 1 missing, 0 stopped</pre>
+<p>3 行目は検査自体の確認です。最初の 1 件だけ案内を空にすると、対象件数は同じまま、案内なしを 1 件としてテストが失敗しました。</p>
+</details>
+<details><summary>配布版 23 例の案内、各回の検査結果とツリーの ID を見る</summary>
+<details><summary>行の範囲を広げる</summary><p><a href="#wide">案内と各回の出力を見る</a></p><pre class="wrap">一括　2499606dbcb5726c62572b9f396025c18590c7c2
+分割　2499606dbcb5726c62572b9f396025c18590c7c2</pre></details>
+<details><summary>空の入れ子に追加</summary><p><a href="#nested">案内と各回の出力を見る</a></p><pre class="wrap">一括　05902b610102a658a6e4774927139e2c666f28ea
+分割　05902b610102a658a6e4774927139e2c666f28ea</pre></details>
+<details><summary>行を消してファイルを入れ替える</summary><p><a href="#nested">案内と各回の出力を見る</a></p><pre class="wrap">一括　b410fb1dbb48e041337aa8f0282cdb9f798d3ce8
+分割　b410fb1dbb48e041337aa8f0282cdb9f798d3ce8</pre></details>
+<details><summary>兄弟の一方を実装側に変える</summary><p><a href="#sibling">案内と各回の出力を見る</a></p><pre class="wrap">一括　c61e395af8572532128554cfd3656fa6e233d52b
+分割　c61e395af8572532128554cfd3656fa6e233d52b</pre></details>
+<details><summary>最後の実装と分類行</summary><pre class="wrap">2 回に分けて、この順で main に入れてください。1 回目：packages/old/a.ts、ledger/paths.cue の「packages/old/」の行。2 回目：packages/rules/r.rq。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　bcf38760670c74616fe619df4a3da9736af11472</pre></details>
+<details><summary>検査側の親と実装側の子</summary><pre class="wrap">2 回に分けて、この順で main に入れてください。1 回目：dev/a.ts、ledger/paths.cue のほかの変更。2 回目：dev/kit/b.ts、ledger/paths.cue の「dev/」の行、ledger/paths.cue の「dev/kit/」の行。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　eb241c842e3334932a9da7a3276d838ab040d719</pre></details>
+<details><summary>実装側から検査側への変更</summary><pre class="wrap">2 回に分けて、この順で main に入れてください。1 回目：src/a.ts、packages/a.ts。2 回目：ledger/paths.cue のほかの変更。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　8f26c9b8851b053752da6c086b34fad4eecb753f</pre></details>
+<details><summary>検査側の親の行を追加</summary><pre class="wrap">2 回に分けて、この順で main に入れてください。1 回目：src/a.ts、src/tools/a.ts。2 回目：ledger/paths.cue の「src/tools/」の行。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　a5f2450540e462cea5d01af133ad1a4650cc7ed2</pre></details>
+<details><summary>自動レビューの src/old/ の例</summary><pre class="wrap">2 回に分けて、この順で main に入れてください。1 回目：src/old/a.ts、ledger/paths.cue の「src/old/」の行。2 回目：src/check/r.ts。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　37f14307c12841ee1fce892ffb06b663d25d5d44</pre></details>
+<details><summary>子を消して親を追加</summary><pre class="wrap">2 回に分けて、この順で main に入れてください。1 回目：src/a.ts、packages/old/a.ts、ledger/paths.cue の「packages/」の行、ledger/paths.cue の「packages/old/」の行。2 回目：packages/rules/x。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　8ab37f860ede123af9f85a0ff67ac2aac389d644</pre></details>
+<details><summary>検査側の中の実装だけを削除</summary><pre class="wrap">2 回に分けて、この順で main に入れてください。1 回目：src/a.ts、dev/kit/b、ledger/paths.cue の「dev/kit/」の行。2 回目：dev/a。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　0c0b982fd9748f6cdbc1fa9a6f8ede8df2d12832</pre></details>
+<details><summary>検査・実装・検査の 3 階層</summary><pre class="wrap">2 回に分けて、この順で main に入れてください。1 回目：dev/a、dev/kit/test/c、ledger/paths.cue のほかの変更。2 回目：src/a.ts、dev/kit/b、ledger/paths.cue の「dev/」の行、ledger/paths.cue の「dev/kit/」の行。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　1895f79430b472ce159144195ae80aaf1e2b833c</pre></details>
+<details><summary>実装側の中の検査を削除</summary><pre class="wrap">2 回に分けて、この順で main に入れてください。1 回目：pkg/test/b、ledger/paths.cue のほかの変更。2 回目：src/a.ts、pkg/a、ledger/paths.cue の「pkg/」の行。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　03dad2f2ba6b52546434f3aae86f868d7f79747b</pre></details>
+<details><summary>4 行の同時削除</summary><pre class="wrap">2 回に分けて、この順で main に入れてください。1 回目：src/a.ts、old/x、rules/app/x、src/v/x、ledger/paths.cue の「old/」の行、ledger/paths.cue の「src/v/」の行、ledger/paths.cue の「rules/app/」の行。2 回目：rules/x.rq、src/t/x、ledger/paths.cue のほかの変更。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　8311a452868005441aab445abe5dca6aa70406b5</pre></details>
+<details><summary>12 フォルダーの削除</summary><pre class="wrap">2 回に分けて、この順で main に入れてください。1 回目：packages/old/p0/ の下の 1 件、packages/old/p1/ の下の 1 件、packages/old/p10/ の下の 1 件、packages/old/p11/ の下の 1 件、packages/old/p2/ の下の 1 件、packages/old/p3/ の下の 1 件、packages/old/p4/ の下の 1 件、packages/old/p5/ の下の 1 件、packages/old/p6/ の下の 1 件、packages/old/p7/ の下の 1 件、packages/old/p8/ の下の 1 件、packages/old/p9/ の下の 1 件、ledger/paths.cue の「packages/old/」の行。2 回目：packages/rules/a。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　debe7fb7b68ae003f3e9e280ec5d9544988dab4a</pre></details>
+<details><summary>同じ場所の paths と kinds の削除</summary><pre class="wrap">2 回に分けて、この順で main に入れてください。1 回目：docs/code/x、ledger/paths.cue の「docs/code/」の行。2 回目：rules/x.rq。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　25d5a6ed67db5fe7210e10f6b92953116c988ef9</pre></details>
+<details><summary>検査側の行を残す</summary><pre class="wrap">2 回に分けて、この順で main に入れてください。1 回目：src/a.ts、pkg/x。2 回目：pkg/tools/d、rules/x.rq。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　0f0fcafb9220ded88cb619b5a24f6762e2215f64</pre></details>
+<details><summary>実装側の行を残す</summary><pre class="wrap">2 回に分けて、この順で main に入れてください。1 回目：pkg/x、rules/x.rq、ledger/paths.cue のほかの変更。2 回目：src/a.ts、pkg/sub/d、ledger/paths.cue の「pkg/」の行。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　2d27a51d7d08c5400a8e46c8f1bf10d70bf9dae1</pre></details>
+<details><summary>次の変更用の行を追加</summary><pre class="wrap">2 回に分けて、この順で main に入れてください。1 回目：src/a.ts、pkg/sub/lib/z、pkg/sub/y、pkg/x。2 回目：rules/x.rq、ledger/paths.cue の「pkg/sub/lib/」の行。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　5e1566057be4acac80bc3df2928fe5b29cfc7531</pre></details>
+<details><summary>兄弟の一方が free</summary><pre class="wrap">2 回に分けて、この順で main に入れてください。1 回目：src/a.ts、pkg/other/c、pkg/a、pkg/sub/b。2 回目：rules/x.rq。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　292cdfeec0835628ac24dc4b45ea5bfd5585a84d</pre></details>
+<details><summary>兄弟の一方に行を追加</summary><pre class="wrap">3 回に分けて、この順で main に入れてください。1 回目：pkg/a、pkg/other/c、rules/x.rq。2 回目：src/a.ts、pkg/sub/b。3 回目：ledger/paths.cue の「pkg/other/」の行。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+3 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　1a1ed74aa85418c4ea694c87cf9426797ce4db45</pre></details>
+<details><summary>kinds だけを残す</summary><pre class="wrap">2 回に分けて、この順で main に入れてください。1 回目：src/a.ts、pkg/a。2 回目：pkg/sub/b、rules/x.rq、ledger/paths.cue のほかの変更。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　ee3c9643fbe8f900968c93f7afe1a55662a935d1</pre></details>
+<details><summary>19 の子フォルダーを実装側にする</summary><pre class="wrap">3 回に分けて、この順で main に入れてください。1 回目：rules/lib0/ の下の 1 件、rules/lib1/ の下の 1 件、rules/lib10/ の下の 1 件、rules/lib11/ の下の 1 件、rules/lib12/ の下の 1 件、rules/lib13/ の下の 1 件、rules/lib14/ の下の 1 件、rules/lib15/ の下の 1 件、rules/lib16/ の下の 1 件、rules/lib17/ の下の 1 件、rules/lib18/ の下の 1 件、rules/lib2/ の下の 1 件、rules/lib3/ の下の 1 件、rules/lib4/ の下の 1 件、rules/lib5/ の下の 1 件、rules/lib6/ の下の 1 件、rules/lib7/ の下の 1 件、rules/lib8/ の下の 1 件、rules/lib9/ の下の 1 件、rules/x.rq。2 回目：ledger/paths.cue の「rules/lib0/」の行、ledger/paths.cue の「rules/lib1/」の行、ledger/paths.cue の「rules/lib2/」の行、ledger/paths.cue の「rules/lib3/」の行、ledger/paths.cue の「rules/lib4/」の行、ledger/paths.cue の「rules/lib5/」の行、ledger/paths.cue の「rules/lib6/」の行、ledger/paths.cue の「rules/lib7/」の行、ledger/paths.cue の「rules/lib8/」の行、ledger/paths.cue の「rules/lib9/」の行、ledger/paths.cue の「rules/lib10/」の行、ledger/paths.cue の「rules/lib11/」の行、ledger/paths.cue の「rules/lib12/」の行、ledger/paths.cue の「rules/lib13/」の行、ledger/paths.cue の「rules/lib14/」の行、ledger/paths.cue の「rules/lib15/」の行、ledger/paths.cue の「rules/lib16/」の行、ledger/paths.cue の「rules/lib17/」の行、ledger/paths.cue の「rules/lib18/」の行。3 回目：src/a.ts。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+3 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+
+一括・分割ともに　4d8838f26f2e01a825707e02667483fa2f443e7c</pre></details>
+</details>
+<details><summary>この 23 例に加え、親子の追加、親の変更、移動を試す</summary>
+<p>この 3 例も各回の違反は 0 件で、最後のツリーは一括変更と一致しました。以下は案内と各回の最終行です。</p>
+<pre class="wrap">親子 3 行の追加
 $ whyline check
-4 回に分けて、この順で main に入れてください。1 回目：old/x。2 回目：rules/x.rq、src/t/x、ledger/paths.cue のほかの変更。3 回目：rules/app/x。4 回目：src/a.ts、src/v/x。
+4 回に分けて、この順で main に入れてください。1 回目：packages/a、packages/rules/x、packages/sub/x、ledger/paths.cue の「packages/」の行、ledger/paths.cue の「packages/sub/」の行。2 回目：ledger/paths.cue の「packages/rules/」の行。3 回目：rules/x.rq。4 回目：src/a.ts。
 
 1 回目
 $ whyline check
@@ -319,31 +561,14 @@ $ whyline check
 $ whyline check
 {"rules":9,"violations":0}
 
-親子 3 行の追加
-$ whyline check
-3 回に分けて、この順で main に入れてください。1 回目：packages/sub/x、ledger/paths.cue の「packages/sub/」の行。2 回目：packages/rules/x、rules/x.rq、ledger/paths.cue の「packages/」の行、ledger/paths.cue の「packages/rules/」の行。3 回目：packages/a、src/a.ts。
-
-1 回目
-$ whyline check
-{"rules":9,"violations":0}
-2 回目
-$ whyline check
-{"rules":9,"violations":0}
-3 回目
-$ whyline check
-{"rules":9,"violations":0}
-
 親の変更と子の追加
 $ whyline check
-3 回に分けて、この順で main に入れてください。1 回目：docs/lib/x、ledger/paths.cue の「docs/lib/」の行。2 回目：docs/note.md、rules/x.rq、ledger/paths.cue のほかの変更。3 回目：src/a.ts。
+2 回に分けて、この順で main に入れてください。1 回目：src/a.ts、docs/lib/x、docs/note.md。2 回目：rules/x.rq、ledger/paths.cue の「docs/lib/」の行、ledger/paths.cue のほかの変更。
 
 1 回目
 $ whyline check
 {"rules":9,"violations":0}
 2 回目
-$ whyline check
-{"rules":9,"violations":0}
-3 回目
 $ whyline check
 {"rules":9,"violations":0}
 
@@ -357,7 +582,6 @@ $ whyline check
 2 回目
 $ whyline check
 {"rules":9,"violations":0}</pre>
-<p class="small">分割前は <code>fix</code> の値を抜粋。分割後は各回の最終行を表示。</p>
 </details>
 </div>
 <div class="fact">
@@ -375,9 +599,9 @@ $ whyline check
 <details><summary>繰り返した初期化と編集の許可・拒否を見る</summary>
 <pre>$ whyline init
 $ cue export ledger/paths.cue -e paths
-    "README.md": "free",
-    "package-lock.json": "hard",
-    ".github/": "hard",
+	"README.md":     "free"
+	"package-lock.json": "hard"
+	".github/":      "hard"
 $ whyline init
 $ whyline check
 {"rules":9,"violations":0}
@@ -391,9 +615,9 @@ $ whyline guard
 <h3>4　リンクを含む既存のパスを見落とさない</h3>
 <dl>
 <dt>確かめたこと</dt><dd>基点のリンク先がなくても、リンクの名前はファイルとして数えます。変更後にサブモジュールの記録が残る場合も同じです。</dd>
-<dt>自動の検査で足りない理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/dev/kit-tests/whyline-changes.test.ts#L317-L347" >分類の行を調べる検査</a>の例は通常のファイルです。リンクと通常のファイルで同じ判定が出るかは別に確認しました。</dd>
+<dt>自動の検査で足りない理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/dev/kit-tests/whyline-changes.test.ts#L317-L347" >分類の行を調べる検査</a>の例は通常のファイルです。リンクと通常のファイルで同じ判定が出るかは別に確認しました。</dd>
 <dt>確かめ方と結果</dt><dd>リンク切れの <code>docs/link</code> を実装側にする行を足す変更と、<code>docs/module</code> がサブモジュールとして残るのに行を消す変更を、それぞれ実装と一緒に入れました。どちらも想定どおり REQ-2cmn の違反が 1 件ずつです。<b class="good">通った。</b></dd>
-<dt>これで足りると言える理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/changes.ts#L57-L71" >Git にある全パスを集める処理</a>では、名前を照合する対象と、中身を読める通常ファイルを分けています。前者だけに入る 2 種類を、行の追加と削除で試しました。</dd>
+<dt>これで足りると言える理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/changes.ts#L55-L68" >Git にある全パスを集める処理</a>では、名前を照合する対象と、中身を読める通常ファイルを分けています。前者だけに入る 2 種類を、行の追加と削除で試しました。</dd>
 </dl>
 <details><summary>両方の検査の最終行を見る</summary>
 <pre>リンクの分類を変更
@@ -405,26 +629,98 @@ $ whyline check
 {"rules":9,"violations":1}</pre>
 </details>
 </div>
-<details><summary>通らなかった検査と未確認の範囲を見る</summary>
+<div class="fact" id="boundary">
+<h3>5　兄弟フォルダーの分類行を残すときの限界</h3>
+<dl>
+<dt>確かめたこと</dt>
+<dd><code>pkg/app/</code> は実装側、<code>pkg/test/</code> は検査側です。それぞれのフォルダーに 1 ファイルだけあります。両方の行を残したまま、親の下の全ファイルを消します。</dd>
+<dt>自動の検査で足りない理由</dt>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/dev/kit-tests/whyline-split-order.test.ts#L120-L131" >関数の検査</a>に加え、配布版で両方の順序と同時削除を試し、違反の種類を確かめました。</dd>
+<dt>確かめ方と結果</dt>
+<dd>どちらを先に消しても <code>pkg/</code> が残り、一致するファイルがない行が生じます。同時に消すと実装側と検査側が混ざります。<b class="bad">どの順でも通らなかった。</b> このときは分類の行とファイルを見直してから再検査するよう案内します。</dd>
+<dt>これで足りると言える理由</dt>
+<dd>2 ファイルを別々に消す 2 通りと、一度に消す場合をすべて試しました。<a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/ledger/specs.cue#L231-L237" >REQ-695g</a> が求める分け方を、この差分だけでは示せません。</dd>
+</dl>
+<details><summary>配布版で試した 3 通りの違反を読む</summary>
+<pre class="wrap">同時　$ whyline check　終了 1
+{"rule":"REQ-2cmn","verdict":"violation","id":"pkg/test/t.ts","message":"検査側の pkg/test/t.ts と実装側の pkg/app/a.ts を同じ差分で変えている","fix":"各回の検査が通る順を確認できません。ledger/paths.cue の行と対象のファイルを見直し、whyline check をもう一度実行してください。"}
+
+実装から　$ whyline check　終了 1
+{"rule":"REQ-8x8h","verdict":"violation","id":"pkg/app/","message":"先頭「pkg/app/」は HEAD のどのファイルにも当たりません。","fix":"ledger/paths.cue の「pkg/app/」を HEAD にあるパスに直すか、削除してください。フォルダーの末尾には / を付けてください。"}
+
+検査から　$ whyline check　終了 1
+{"rule":"REQ-8x8h","verdict":"violation","id":"pkg/test/","message":"先頭「pkg/test/」は HEAD のどのファイルにも当たりません。","fix":"ledger/paths.cue の「pkg/test/」を HEAD にあるパスに直すか、削除してください。フォルダーの末尾には / を付けてください。"}</pre>
+</details>
+<div class="proof">
+<b>分類を書き換える場合は、別の順で通る例もあります。</b>
+<p>実装側の <code>pkg/sub/</code> と、検査側の <code>pkg/other/</code> の行を残し、<code>pkg/</code> の行と全ファイルを消します。同時に <code>pkg/other/</code> を実装側に変えます。</p>
+<p>修正前は <code>pkg/sub/b.ts</code> を先に消し、行だけが残りました。今は <code>pkg/other/</code> を先に実装側に変え、次の回で全ファイルと親の行を消します。2 回とも通り、最後のツリーも一致しました。</p>
+</div>
+<details id="sibling"><summary>この兄弟フォルダーの修正前後を比べる</summary>
+<pre class="wrap">修正前　e7ec075
+2 回に分けて、この順で main に入れてください。1 回目：pkg/a.ts、pkg/sub/b.ts。2 回目：pkg/other/c.ts、ledger/paths.cue のほかの変更。
+1 回目　$ whyline check　終了 1
+{"rule":"REQ-8x8h","verdict":"violation","id":"pkg/sub/","message":"先頭「pkg/sub/」は HEAD のどのファイルにも当たりません。","fix":"ledger/paths.cue の「pkg/sub/」を HEAD にあるパスに直すか、削除してください。フォルダーの末尾には / を付けてください。"}
+{"rules":9,"violations":1}
+
+修正後　d62ce48
+2 回に分けて、この順で main に入れてください。1 回目：ledger/paths.cue のほかの変更。2 回目：pkg/other/c.ts、pkg/a.ts、pkg/sub/b.ts、ledger/paths.cue の「pkg/」の行。
+1 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}
+2 回目　$ whyline check　終了 0
+{"rules":9,"violations":0}</pre>
+</details>
+<details><summary>フォルダーの組み合わせを増やしたときの結果と探索範囲を見る</summary>
+<p>配布版の検査とは別に、初期値を 241 に固定した乱数で差分を作りました。前後とも分類が正常で二つの側が混ざる差分だけを選び、重複を除きました。レビューとは別に生成した例です。</p>
+<p>親子を 3 階層まで含めた 40,000 通りでは全部の案内を最後まで再現できました。兄弟を含む別の 40,000 通りでは 39,896 通りを再現し、104 通りでは順を示せませんでした。途中で止まった案内はどちらも 0 件です。</p>
+<p>104 通りは親の下に初めてファイルを足すか、最後のファイルまで消す例です。兄弟の行はどちらも残ります。58 通りは分類が変わらず、46 通りは実装側と検査側が入れ替わります。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/acceptance/REQ-695g.split-order.test.ts#L3-L7" >今の案内</a>では書き換える行を「ほかの変更」として同じ回に入れます。兄弟の片方だけにファイルがあると、もう片方の行に当たるファイルがありません。両方を同時に処理すると実装側と検査側が混ざります。</p>
+<p>この 104 通りで親の下の変更だけを取り出し、行とファイルの順をすべて試しました。今の形式で通るのは 0 通りです。比較のため、既存行を別々に書き換えられると仮定すると、分類が入れ替わる 46 通りだけは通りました。今の案内で書き換えを別々に指定することはできません。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/src/kernel/path-rows.ts#L81-L126" >探索には上限があります。</a> まず分類が同じ変更をまとめ、必要なら最上位のフォルダーごとに分けます。一度の探索は 12 組、残りの組み合わせは最大 4,096 通りです。ファイル数の上限ではありません。順を確認できなかった場合でも、あらゆる順が不可能とは限りません。</p>
+</details>
+</div>
+<details><summary>検査の担当が旧版で確かめたこと</summary>
+<p><a href="https://github.com/hyt-sasaki/whyline/pull/316#pullrequestreview-6520025038" >#316 の初回のレビュー</a>では、経緯を知らない読み手が案内だけで分けた 3 例は各回が終了 0 で、最後のツリーも一致しました。今回のコミットでの初見試行は含みません。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/pull/316#pullrequestreview-6520194955" >再レビュー</a>で、初回の乱数検査には重複があったと訂正されました。今回の比較には同じ範囲を全て試した 8,005 通りを使いました。</p>
+</details>
+<details><summary>関連テスト、開発用テスト、台帳の検査結果を見る</summary>
+<p>一括検査が外部への接続で止まったため、項目別に実行しました。対象の 4 要求と関連する検査、開発用テスト、台帳の順に出力を抜粋しました。各群には重複があります。</p>
+<pre class="wrap">$ mise exec -- node --test acceptance/REQ-{695g,y9eb,c8zs,zvpj,wfs3}*.test.ts dev/kit-tests/{whyline-changes,whyline-split-order,change-base}.test.ts
+ℹ pass 64
+ℹ fail 0
+
+$ mise run check:dev-tools
+ℹ pass 307
+ℹ fail 0
+
+$ mise run check:ledger
+{"rules":9,"violations":0}
+ℹ pass 18
+ℹ fail 0
+{"rules":0,"violations":0}</pre>
+<p>複数の検査を並行すると、編集後のフックや要求を増やしたときの計測で制限時間や倍率の上限を超えた回がありました。台帳の検査を単独で実行すると、同じ基準で通りました。</p>
+</details>
+<details id="remaining"><summary>通らなかった検査と未確認の範囲を見る</summary>
 <pre>$ mise run check
 workflow を照合できません: main の ruleset が読めません（HTTP 403）
 
 $ mise run check:skills
 [x] 2 of 8 check(s) failed
 
-$ mise run body:check 241
+$ mise run body:check 316
 本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。
 
 $ whyline check
 cannot evaluate: Access to this API has been restricted. Use --allow-fs-read to manage permissions.</pre>
-<p>APM は配布元の版を確認できず、スキルを入れ直して比べる 2 項目が止まりました。本文の要求番号は手元の定義と照合しました。</p>
+<p>OPA は公式イメージの実行ファイルと <code>mise.lock</code> の SHA-256 が一致することを確かめ、一時フォルダーに置きました。</p>
+<p>APM は配布元のコミットを確認できず、スキルを入れ直して比べる 2 項目が止まりました。本文の要求番号は手元の定義と照合しました。</p>
 <p>最後の行は導入先の外にある配布版を呼んだ結果です。基点でも同じ終了 2 でした。読み取り権限は広げていません。</p>
-<p>案内を機械的に入れ直すと、示した順で検査が通ることを確認できます。案内だけで初めての人が迷わず分けられるかは、レビュー時の試行で確認します。</p>
+
 </details>
 </section>
 </main>
-<footer><span>whyline　/　#241</span><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/ledger/specs.cue#L191-L245" >対象の定義を開く</a></footer>
+<footer><span>whyline　/　#241</span><a href="https://github.com/hyt-sasaki/whyline/blob/d62ce48/ledger/specs.cue#L191-L245" >対象の定義を開く</a></footer>
 </body>
 </html>
 
-<!-- explainer-check: ok dd3157ceff18f7aeb6daf1e70762f9cc5d11f5f1 -->
+<!-- explainer-check: ok d62ce48c0b887308846117f85c4d3ca2bdbdda39 -->
