@@ -60,7 +60,14 @@ Artifacts が本文と食い違っていないかも見る。
 「結論と筋書き → 図 → 決めたこと → 問い」を基本にし、「確かめたこと」の節を加える。それ以外の節の名前や数は固定しない。
 文書だけの PR では結論と「確かめたこと」だけでよい。図と問いは変更を理解するのに必要なときだけ足す。
 
-図は手書きのインライン SVG とし、何が何に働きかけ、どこで食い違うと困るか、変更の前後で何が変わるかを形と線で示す。描く相手はファイルに限らず、GitHub の ruleset や commit status、マージする管理者など、筋書きに出てくるものを含める。要素を並べただけで関係の読めない図にしない。根拠を確かめる順にコードへ案内する。判断に不要な範囲は必要に応じて示す。
+`explainer` の図の形、文章の量、見た目は `naruhodo` スキルに従う。
+決まりが食い違うときは `naruhodo` より `issue-pr-artifacts` を優先する。
+PR に載せる `explainer` は HTML 1 ファイルにまとめ、補足は `<details>` に入れる。
+
+画面が変わる PR では変更後の実際の画面を、出力が変わる PR では変更前後の実際の出力を最初の図に使う。
+[PR #188](https://github.com/hyt-sasaki/whyline/pull/188) ではロードマップのページを作ったが、`explainer` にその画面を載せなかった。
+
+根拠を確かめる順にコードへ案内する。判断に不要な範囲は必要に応じて示す。
 
 変更の地図は `mise run deps:diff -- <base> <head> --json` をもとに描き、SVG に `data-deps-map`、照合する依存の線に JSON の ID で `data-from`・`data-to` と、`data-change`（`added`／`removed`／`unchanged`）を付ける。
 同じ基点と変更後の commit を `mise run explainer:check -- <file> --deps <base> <head>` に渡し、地図と差分の食い違いを確かめる。
@@ -89,8 +96,11 @@ GitHub は HTML を sandbox 付きの iframe で描く。公式の文書には�
 実際の表示と違っていたら、この節を直す。
 
 - `<script>` は動かない。外部の画像、CSS、フォント、CDN は読み込まれず、通信もできない。1 つのファイルで完結させ、CSS は `<style>` に書く。
-- 図はインライン SVG で描く。Mermaid は CDN から読めないので、作るときに SVG に変換して埋め込む。
+- SVG を使うときは HTML に直接埋め込む。Mermaid は CDN から読めないので、作るときに SVG に変換して埋め込む。
 - 画像は `data:` URL で埋め込む。
+  2026 年 12 月の確認では、GitHub が `<picture>` と `srcset` を使った HTML の投稿を拒否した。
+  `<img>` 2 枚を CSS の `display` で切り替えると投稿できた。
+  画像を `data:` URL で埋め込んだ約 25 万字の HTML も投稿できた。
 - 開閉は `<details>`、選択肢の答え合わせは CSS の `:checked` で作る。`~` で解説を表示できるよう、`<input id="q1-a">`、`<label for="q1-a">`、解説をこの順に同じ親の下に置く。選択肢の長さをそろえ、正解の位置を固定しない。不正解の解説からも答えを確かめるコードへリンクする。
 - `<meta name="viewport" content="width=device-width">` を入れ、幅 360px でも横にはみ出さないようにする。
 - 文字コードは UTF-8。

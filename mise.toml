@@ -28,8 +28,9 @@ run = "npm ci --no-audit --no-fund"
 
 [tasks."check:ledger"]
 description = "Check the ledger, rule fixtures and CLI acceptance tests"
-# The kit checks its own ledger even on CI's shallow, detached checkout.
-run = ["node src/main.ts check --base HEAD", "node --test 'fixtures/**/*.test.ts'", "node src/main.ts test"]
+# CHECK_BASE is the ref to compare with (default: main). CI sets it to the branch the PR merges into, because a PR
+# stacked on another one must not count the lower PR's files as its own (REQ-2cmn). Set it to the lower branch locally.
+run = ["node src/main.ts check ${CHECK_BASE:+--base \"$CHECK_BASE\"}", "node --test 'fixtures/**/*.test.ts'", "node src/main.ts test"]
 
 [tasks."check:types"]
 description = "Type-check TypeScript (no emit)"

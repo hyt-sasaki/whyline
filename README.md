@@ -5,7 +5,12 @@ whyline は、エージェント主導の開発で「なぜ作るのか（Goal�
 
 状態: 立ち上げ中（スキーマもルールもまだ変わります）
 
-## 使い方
+## 新しいプロジェクトで使う
+
+[whyline-start](apm/.apm/skills/whyline-start/SKILL.md) の手順でキットを入れ、最初の目的（GOAL）、仕様（SPEC）、要求（REQ）を書いて検査します。
+公開する場合は[公開リポジトリで使うときの手引き](docs/public-repositories.md)も確認してください。
+
+## whyline 自体を開発する
 
 ```sh
 mise run setup      # mise.lock のツールと package-lock.json の依存を入れる
