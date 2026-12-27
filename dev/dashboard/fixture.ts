@@ -79,12 +79,14 @@ export function mapFixture() {
   const f = fixture();
   f.evidence.get(101)!.node.statusCheckRollup.state = "SUCCESS";
   f.issues.push(
-    issue(63, "状態の記録方法を決める", 2, "判断に必要な情報を残します。", ["kind:decision"]),
+    issue(63, "状態の `status` を**必須**にする", 2,
+      "## 判断\n\n[定義](docs) の `status` を**必須**にしますか？", ["kind:decision"]),
     issue(64, "状態の名前をそろえる", 2, "", [], hour("12-01"), hour("12-15")),
     issue(66, "見直しの間隔を決める", 3, "", [], hour("12-01"), hour("12-14")),
-    issue(67, "既存のコードを調べる", 5),
+    issue(67, "**例**の [項目](docs) と `<input>` と <em>文字</em>", 5),
     issue(68, "検査の追加を試す", 6),
   );
+  f.pulls[0].title = "`check` で [差分](docs) を**検査**する";
   const counts: [string, number, number][] = [
     ["GOAL-9bj3", 19, 39], ["GOAL-m483", 0, 16], ["GOAL-1vh3", 0, 11],
     ["GOAL-ajzv", 0, 11], ["GOAL-wcvg", 0, 3], ["GOAL-hnsk", 0, 8],

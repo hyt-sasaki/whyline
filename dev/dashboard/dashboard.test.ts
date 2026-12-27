@@ -127,7 +127,7 @@ test("依存の合流・輪と出口、上位 5 件の子孫を重複なく数�
   assert.equal(tree.nodes.get(25)?.descendants, 1);
   assert.equal(tree.rows.length, tree.nodes.size);
   assert.equal(new Set(tree.rows.map(r => r.id)).size, tree.nodes.size);
-  assert.match(text(page), /ボトルネック ・ 子孫 9 件/);
+  assert.match(text(page), /ボトルネック ・ この Issue の先で待っている Issue 9 件/);
   const open = [21, 22, 23, 43].map(id => tree.nodes.get(id)!.issue);
   const line = dependencyTree(open, new Map([[22, [21]], [23, [22]], [43, [23]]]), new Set());
   assert.deepEqual(line.bottlenecks, [21]);
@@ -136,6 +136,17 @@ test("依存の合流・輪と出口、上位 5 件の子孫を重複なく数�
   assert.equal(loop.nodes.get(43)?.cycle, true);
   assert.equal(loop.nodes.get(43)?.descendants, 0);
   assert.equal(loop.rows.length, 4);
+});
+
+test("週の列と依存関係の見出し、絞り込み、印、数え方を同じ言葉で示す", () => {
+  const body = text(page.slice(page.indexOf("<body>")));
+  assert.doesNotMatch(body, /健康|依存の木|最長の道|子孫|種の\s*マージ率/);
+  assert.match(body, /週ごとの開発状況 .*週ごとの開発状況 .*種の Issue マージ済み/);
+  assert.match(body, /「種の Issue」の列は、その週に作られた種の Issue がマージまで進んだ割合です。/);
+  assert.match(body, /Issue の依存関係 .*Issue の依存関係 .*出口 #43 までのいちばん長い待ちの順番/);
+  assert.match(page, /value="path"><span>いちばん長い待ちの順番<\/span>/);
+  assert.equal((page.match(/class="badge path">いちばん長い待ちの順番</g) ?? []).length, current.tree.path.length);
+  assert.match(body, /ページの前提と数え方 .*この Issue の先で待っている Issue .*いちばん長い待ちの順番.*Issue の数.*日数/);
 });
 
 test("管理者の番には最初の段落と、現 head の cross-review が通ったマージ可能な PR だけを出す", () => {
@@ -214,6 +225,28 @@ test("本文とタイトルをエスケープし、API から受け取った URL
   for (const [, url] of result.matchAll(/href="([^"]+)"/g)) {
     assert.match(url, /^(?:#[a-z]+|https:\/\/github\.com\/hyt-sasaki\/whyline(?:\/(?:issues|pull|milestone)\/[1-9]\d*|\/blob\/main\/ledger\/goals\.cue)?)$/);
   }
+});
+
+test("管理者の番の段落、Issue・PR の題名と一覧の先頭はコードだけを装飾し、HTML は文字として残す", () => {
+  const f = mapFixture();
+  const body = html(dashboard(f.api, now, f.project), then).split("<body>")[1];
+  assert.doesNotMatch(body, /\x60|\*\*|\]\(docs\)|<em>|<input>/);
+  assert.match(body, /状態の <code>status<\/code> を必須にする/);
+  assert.match(body, /判断：定義 の <code>status<\/code> を必須にしますか？（#63）/);
+  assert.match(body, /#67 例の 項目 と <code>&lt;input&gt;<\/code> と &lt;em&gt;文字&lt;\/em&gt;/);
+  assert.match(body, /class="first">#101 <code>check<\/code> で 差分 を検査する/);
+  assert.match(body, /pull\/101"><code>check<\/code> で 差分 を検査する<\/a>/);
+});
+
+test("コード内の記号や識別子を残し、強調やリンクに含まれるコードもエスケープする", () => {
+  const f = mapFixture();
+  const decision = f.issues.find(i => i.number === 63)!;
+  decision.title = "a_b_c と __重要__ な *値* と _名前_ と `**そのまま** [a](b)`";
+  decision.body = "[**`<b>&`**](https://example.invalid/a_(b)) と [説明](javascript:bad())";
+  const body = html(dashboard(f.api, now, f.project), null).split("<body>")[1];
+  assert.match(body, /a_b_c と 重要 な 値 と 名前 と <code>\*\*そのまま\*\* \[a\]\(b\)<\/code>/);
+  assert.match(body, /判断：<code>&lt;b&gt;&amp;<\/code> と 説明（#63）/);
+  assert.doesNotMatch(body, /example\.invalid|javascript:bad/);
 });
 
 test("公開範囲、リポジトリ、番号、head を確認してから API を呼ぶ", () => {
