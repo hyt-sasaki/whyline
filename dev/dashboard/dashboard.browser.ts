@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { withCheckPage } from "../check-browser.ts";
 import { generate } from "./dashboard.ts";
-import { capabilityFixture, december26, decemberFixture, earlier, fixture, mapFixture, now } from "./fixture.ts";
-import { axis, capabilityChecks, compactRows, keyboard, readability, tableLines } from "./checks.browser.ts";
+import { burnupFixture, burnupTime, capabilityFixture, december26, decemberFixture, earlier, fixture, mapFixture, now } from "./fixture.ts";
+import { axis, burnupChecks, capabilityChecks, compactRows, keyboard, readability, tableLines } from "./checks.browser.ts";
 import { previous } from "./state.ts";
 
 await withCheckPage(async page => {
@@ -166,6 +166,27 @@ await withCheckPage(async page => {
       await capabilityChecks(page, status);
       await measure();
       await page.evaluate(readability);
+    }
+  }
+  for (const hasIssues of [true, false]) {
+    const example = burnupFixture();
+    if (!hasIssues) {
+      example.checkRun.conclusion = "failure";
+      for (const issue of example.issues) if (issue.milestone?.number === 1) issue.milestone = null;
+    }
+    const output = join(dir, "burnup", hasIssues ? "issues" : "empty");
+    generate(output, example.api, burnupTime, null, example.project);
+    const content = readFileSync(join(output, "index.html"), "utf8");
+    for (const width of [360, 1200]) for (const colorScheme of ["light", "dark"] as const) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.emulateMedia({ colorScheme });
+      await page.setContent(content);
+      await page.evaluate(() => document.fonts.ready);
+      await measure();
+      await burnupChecks(page, hasIssues);
+      await measure();
+      await page.locator(".burnup").screenshot({ path: join(output, `${colorScheme}-${width}.png`) });
+      console.log(`${colorScheme} ${width}px　Issue ${hasIssues ? "あり" : "なし"}　要件の推移を開閉、文字の重なり・横はみ出しなし`);
     }
   }
   console.log(`確認用ページと画面の保存先 ${dir}`);

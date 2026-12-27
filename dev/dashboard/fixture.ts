@@ -94,6 +94,7 @@ export function mapFixture() {
   const project: Project = {
     head: hash(205), commands: ["init", "check", "query", "test"],
     assignments: readAssignments(),
+    history: { date: "2026-12-22", past: [], truncated: false },
     requirements: counts.flatMap(([goal, tested, length], stage) => Array.from({ length }, (_, i): Requirement => ({
       id: `REQ-${stage}${String(i).padStart(3, "0")}`, goal, statement: `M${stage + 1} の要件 ${i + 1}`,
       state: i < tested ? "tested" : stage ? "planned" : "untested",
@@ -129,6 +130,20 @@ export function capabilityFixture() {
     "acceptance/REQ-2cmn.mixed-change.test.ts", "rules/REQ-2cmn.mixed-change.rq",
     "rules/REQ-mmw4.decision-cycle.rq", "rules/REQ-f8py.unverified.rq",
   ], "Usage: whyline init | whyline check", f.project.assignments);
+  return f;
+}
+
+// ページの生成日はコミットの翌日。7 日前は 12/20。途中の 1 日だけ読めない。
+export const burnupTime = Date.parse("2026-12-28T00:01:00+09:00");
+export function burnupFixture() {
+  const f = capabilityFixture();
+  const point = (date: string, counted: number, reqTotal: number) =>
+    ({ date, goals: new Map([["GOAL-9bj3", { counted, reqTotal }]]) });
+  f.project.history = {
+    date: "2026-12-27", truncated: false,
+    past: [point("2026-12-18", 1, 8), point("2026-12-20", 2, 11), { date: "2026-12-21", goals: null },
+      point("2026-12-23", 4, 10), point("2026-12-26", 2, 9)],
+  };
   return f;
 }
 

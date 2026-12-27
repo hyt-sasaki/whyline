@@ -4,7 +4,7 @@ import { development, localIssues, pinnedIssue, readIssues, roadmap, validId, ty
 import { dependencyTree, mergeOrder } from "./graph.ts";
 import { isDeferred, labeled, needsDecision, weeks } from "./weeks.ts";
 import { sha, turn } from "./turn.ts";
-import { mainCheck, project, type Project } from "./progress.ts";
+import { count, mainCheck, project, type Project } from "./progress.ts";
 
 // 本文をコマンドや URL として使わない。自リポジトリの番号だけを、該当する行の先頭から読む。
 export function references(body: string | null, kind: "targets" | "closes" | "blocked" | "before") {
@@ -109,16 +109,13 @@ export function dashboard(api: Api, now: number, source?: Project) {
   if (issues.some(i => i.repository_url !== repositoryUrl)) throw new Error("Issue の公開元を確認できません。");
   const byId = new Map(issues.map(i => [i.number, i]));
   const roadmapData = roadmap(api, issues, true);
-  const { head, commands, assignments, requirements } = source ?? project();
+  const { head, commands, assignments, requirements, history } = source ?? project();
   const check = mainCheck(api, head);
   const stages = roadmapData.stages.map(stage => {
     const reqs = requirements.filter(r => r.goal === stage.id);
     const assigned = issues.filter(i => i.milestone?.number === stage.number);
     const { after = [], budget = "" } = stage.goal as { after?: string[]; budget?: string };
-    return {
-      ...stage, after, budget, assigned,
-      reqTotal: reqs.length, counted: reqs.filter(r => r.state === "tested" || r.state === "confirmed").length,
-    };
+    return { ...stage, after, budget, assigned, ...count(reqs) };
   });
   const board = { ...roadmapData, stages, reqTotal: stages.reduce((sum, s) => sum + s.reqTotal, 0) };
   const open = issues.filter(i => i.state === "open" && i.number !== pinnedIssue);
@@ -188,7 +185,7 @@ export function dashboard(api: Api, now: number, source?: Project) {
   const weekly = weeks(now, issues, pulls, merged => {
     try { return reviewAverage(api, merged); } catch { return null; }
   });
-  return { now, head, commands, check, assignments, requirements, issues, byId, pulls, board, slices, tree, ready, lanes,
+  return { now, head, commands, check, assignments, requirements, history, issues, byId, pulls, board, slices, tree, ready, lanes,
     decisions, mergeable, otherOpen, drafts, linked, active, weekly };
 }
 export type Dashboard = ReturnType<typeof dashboard>;

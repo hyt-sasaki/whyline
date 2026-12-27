@@ -85,6 +85,45 @@ export async function tableLines(page: Page) {
   assert.deepEqual(await lines(numbers, ".12em"), Array(9).fill(1), "字間を広げると親 Issue の番号が折り返します");
 }
 
+export async function burnupChecks(page: Page, hasIssues: boolean) {
+  const m1 = page.locator('[data-stage="M1"]');
+  const chart = m1.locator(".burnup");
+  await keyboard(page, m1.locator(".rm-top"), chart);
+  await m1.locator(".rm-iss-btn").click();
+  assert.ok(await chart.isVisible());
+  assert.equal(await m1.locator(".rm-drawer").isVisible(), hasIssues);
+  const layout = await m1.evaluate(row => {
+    const rect = (selector: string) => row.querySelector(selector)!.getBoundingClientRect();
+    const bar = rect(".rm-track"), delta = rect(".rm-delta"), svg = rect(".burnup > svg");
+    const labels = [...row.querySelectorAll("svg text")].map(el => ({ text: el.textContent, box: el.getBoundingClientRect() }));
+    const errors: string[] = [];
+    for (const name of ["total", "counted"]) {
+      const line = [...row.querySelectorAll<SVGPolylineElement>("polyline." + name)].at(-1)!;
+      const end = line.getPointAtLength(line.getTotalLength()).matrixTransform(line.getScreenCTM()!);
+      const dot = [...row.querySelectorAll("circle." + name)].at(-1)!.getBoundingClientRect();
+      if (Math.hypot(end.x - dot.x - dot.width / 2, end.y - dot.y - dot.height / 2) > .5) {
+        errors.push(`最新の点と線の端がずれています ${name}`);
+      }
+    }
+    for (const [i, { box, text }] of labels.entries()) {
+      if (!box.width || box.left < svg.left || box.top < svg.top || box.right > svg.right || box.bottom > svg.bottom) {
+        errors.push(`図の外に出た文字 ${text}`);
+      }
+      for (const other of labels.slice(0, i)) {
+        const b = other.box;
+        if (box.left < b.right && box.right > b.left && box.top < b.bottom && box.bottom > b.top) {
+          errors.push(`文字の重なり ${text} と ${other.text}`);
+        }
+      }
+    }
+    return { errors, labels: labels.length, below: delta.top >= bar.bottom && delta.bottom <= svg.top };
+  });
+  assert.ok(layout.labels >= 8 && layout.below, "図の文字や棒の下の増減を確認できません");
+  assert.deepEqual(layout.errors, []);
+  assert.match(await chart.innerText(), /1 日分を読めませんでした/);
+  await page.evaluate(readability);
+}
+
 // 各文字の親から背景をたどる。開いた一覧、詳細や summary の開閉記号も検査する。
 export function readability() {
   function luminance(color: string) {
