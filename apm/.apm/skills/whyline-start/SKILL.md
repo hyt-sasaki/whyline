@@ -8,7 +8,7 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 1. 誰のために何を実現したいか、達成の目安、予算（かけてよい時間や費用）、制約と譲れない点を利用者に聞く。最初に確かめる振る舞いを決める。
 2. 公開する場合は[公開リポジトリで使うときの手引き](https://github.com/hyt-sasaki/whyline/blob/9516b328ef05309c8aae3730ba9d509d5493cfd6/docs/public-repositories.md)を利用者と確認する。
 3. 新しいプロジェクトのルートで作業し、まだ Git リポジトリでなければ `git init -b main` を実行する。
-4. 配布元のルートで `git rev-parse HEAD` が出すコミット SHA を記録し、そのコミットで `npm pack` を実行する。
+4. 配布元のルートで `git rev-parse HEAD` が出すコミット SHA を記録し、そのコミットで `npm ci` と `npm pack` をこの順に実行する。
    `@types/node` は配布元の `src/template/mise.toml` にある Node.js と同じメジャーバージョンを選ぶ。
    新しいプロジェクトのルートに戻り、例えば Node.js 24 なら `npm install --save-dev "<配布物のパス>.tgz" typescript @types/node@24` で `@whyline/kit` の CLI と型検査に必要なパッケージを入れる。
    手順 5 か 6 でも記録した SHA が指すコミットを使う。
