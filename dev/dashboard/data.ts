@@ -1,7 +1,7 @@
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
 import { list, repo, type Api } from "../roadmap-github.ts";
 import { development, localIssues, pinnedIssue, readIssues, roadmap, validId, type GitHubPull, type Pull } from "../roadmap/roadmap.ts";
-import { dependencyTree } from "./graph.ts";
+import { dependencyTree, mergeOrder } from "./graph.ts";
 import { isDeferred, labeled, needsDecision, weeks } from "./weeks.ts";
 import { sha, turn } from "./turn.ts";
 import { mainCheck, project, type Project } from "./progress.ts";
@@ -9,7 +9,7 @@ import { mainCheck, project, type Project } from "./progress.ts";
 const repositoryUrl = `https://api.github.com/repos/${repo}`;
 
 // 本文をコマンドや URL として使わない。自リポジトリの番号だけを、該当する行の先頭から読む。
-export function references(body: string | null, kind: "targets" | "closes" | "blocked") {
+export function references(body: string | null, kind: "targets" | "closes" | "blocked" | "before") {
   const prefix = kind === "blocked" ? /^blocked\s+by\b:?\s*/i : /^(?:refs|close[sd]?|fix(?:es|ed)?|resolve[sd]?)\b:?\s*/i;
   let level = 0;
   const numbers = new Set<number>();
@@ -31,6 +31,15 @@ export function references(body: string | null, kind: "targets" | "closes" | "bl
       if (!level) continue;
     }
     let rest = line.replace(/^ {0,3}(?:[-*+] )?/, "");
+    if (kind === "before") {
+      if (!/^先に入れる[ \t]+PR[ \t]*[：:]/.test(rest)) continue;
+      // 理由を挟んで複数の番号が並ぶ。別のリポジトリの owner/repo#番号 は拾わない。
+      for (const [, digits] of rest.matchAll(/(?<![\w./#-])#([1-9]\d*)(?!\w)/g)) {
+        const id = Number(digits);
+        if (validId(id)) numbers.add(id);
+      }
+      continue;
+    }
     if (!prefix.test(rest)) continue;
     let closes = false;
     while (rest) {
@@ -130,9 +139,12 @@ export function dashboard(api: Api, now: number, source?: Project) {
   const drafts = pulls.filter(p => p.turn.kind === "draft");
   const linked = (id: number) => pulls.filter(p => p.targets.includes(id));
   const active = new Set(current.flatMap(p => p.targets));
-  const decisions = open.filter(needsDecision);
+  const decisions = open.filter(needsDecision).sort((a, b) => a.number - b.number);
   const deferred = open.filter(isDeferred);
-  const mergeable = current.filter(p => p.turn.kind === "manager");
+  const openPulls = new Set(pulls.filter(p => p.state === "open" && !p.merged_at).map(p => p.number));
+  const mergeable = mergeOrder(current.filter(p => p.turn.kind === "manager").map(p => ({
+    ...p, before: references(p.body, "before").filter(n => n !== p.number && openPulls.has(n)).sort((a, b) => a - b),
+  })));
   const otherOpen = pulls.filter(p => p.state === "open" && p.turn.kind !== "manager").length;
   const occupied = new Set([...active, ...decisions.map(i => i.number), ...deferred.map(i => i.number)]);
   const slices = board.progress.map(slice => {

@@ -28,7 +28,7 @@ test("12/26 17:35 JST の管理者の番は判断 #194 とマージ #189。#40 �
   const page = html(d, null);
   assert.match(text(page), /管理者の番 2 件 判断 1・マージ 1/);
   const requests = page.match(/<section id="requests">([^]*?)<\/section>/)![1];
-  assert.deepEqual([...requests.matchAll(/href="[^"]+\/(issues|pull)\/(\d+)"/g)].map(m => m.slice(1)), [["issues", "194"], ["pull", "189"]]);
+  assert.deepEqual([...requests.matchAll(/href="[^"]+\/(issues|pull)\/(\d+)"/g)].map(m => m.slice(1)), [["pull", "189"], ["issues", "194"]]);
   assert.match(text(page), /止まっている下書き 1 件 PR #103 .*最終更新日 2026-12-20 JST/);
   assert.match(text(page), /作業中 #40 .*PR #195/);
   assert.match(page, /data-issue="40"[^]*?作業中<\/span>/);

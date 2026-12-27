@@ -69,9 +69,11 @@ function requests(d: Dashboard) {
       const stage = d.board.stages.find(s => s.number === d.byId.get(id)?.milestone?.number);
       return `${stage ? "M" + stage.number + "。" : ""}#${id}${p.closes.includes(id) ? " が閉じる" : " が進む"}`;
     });
-    return `<li class="turn-row">${link(p, "title")}<span class="why">マージ：${targets.join("、") || "main に反映"}（#${p.number}）</span></li>`;
+    const before = p.before.map(n => ` ・ 先に #${n}`).join("");
+    const cycle = p.cycle ? ' <strong class="badge cycle">先に入れる PR が循環している</strong>' : "";
+    return `<li class="turn-row">${link(p, "title")}<span class="why">マージ：${targets.join("、") || "main に反映"}（#${p.number}）${before}${cycle}</span></li>`;
   });
-  const items = [...decision, ...merge];
+  const items = [...merge, ...decision];
   return `<section id="requests">
     <div class="turn-head"><h2>管理者の番 ${items.length} 件</h2><span>判断 ${decision.length}・マージ ${merge.length}</span>
     <span class="other">ほかの開いている PR ${d.otherOpen} 本</span></div>
@@ -251,6 +253,7 @@ function premises(d: Dashboard, hasMarker: boolean) {
     <p>マスの数字は要件の合計です。状態が混じると、未テスト、実装待ち、手動確認、テストありの順に優先して表示します。すべて未実装なら未実装です。main の検査が失敗しても、どの要件で失敗したかは分かりません。</p>
     <h2>管理者の番</h2>
     <p>main に競合なくマージでき、現 head の検査とレビューが通り、未解決のスレッドがなく、必須の資料がそろった PR を表示します。ほかの開いている PR には下書きも含みます。</p>
+    <p>マージを判断より上に並べます。本文の「先に入れる PR」に挙がった PR が開いている間は「先に #番号」と表示し、両方がマージできるときは先に入れるほうを上に置きます。順番が決まらないときや循環しているときは番号の小さい順です。</p>
     <h2>依存と着手の数え方</h2>
     <p>開いている Issue のうち固定 Issue を除き、GitHub の blocked_by と本文の「Blocked by #番号」の行を合わせます。複数の親を持つ Issue は一度だけ表示し、待っている相手をすべて示します。</p>
     <p>この Issue の先で待っている Issue は、同じものを一度だけ数え、3 件以上の上位 5 件をボトルネックとします。同数なら番号の小さい順です。循環を除いた経路のうち、出口 #43 までの${legend.path}を 1 本示します。「いちばん長い」は順番に含まれる Issue の数で決め、日数は使いません。ほかの Issue が待っておらず M1 に属さないものは後回しにできます。</p>
