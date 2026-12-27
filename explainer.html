@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>途中で終わった受け入れテストを見逃さない｜whyline test</title>
+<style>
+:root{color-scheme:light;--ink:#182f38;--sub:#475e68;--teal:#076457;--teal-bg:#eaf6f0;--red:#a72f28;--line:#d3dfdf;--sand:#fff6df;--paper:#fff;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#eef3f3;color:var(--ink);font:15px/1.78 system-ui,"Noto Sans CJK JP","Hiragino Sans",sans-serif;overflow-wrap:anywhere;line-break:strict}
+main{max-width:884px;margin:auto;padding:24px 20px 36px}
+header,section{min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,4vw,34px);margin:0 0 16px}
+header{border-top:5px solid var(--teal)}
+h1,h2,h3,p,dl,dd,figure{margin:0}
+h1{font-size:clamp(24px,4.3vw,35px);line-height:1.4;letter-spacing:-.035em;margin:12px 0 14px;text-wrap:balance}
+h1 span{display:inline-block;max-width:100%}
+h2{font-size:clamp(20px,3.1vw,25px);line-height:1.45;letter-spacing:-.02em}
+h3{font-size:17px;line-height:1.55;margin:22px 0 8px}
+p+p{margin-top:9px}
+a{color:#075d74;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{text-decoration-thickness:2px}
+a:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid #217df3;outline-offset:3px}
+code,.mono,.numbers,th,td{font-variant-numeric:tabular-nums}
+code,.mono{font-family:var(--mono);font-size:.93em}
+code{padding:1px 4px;border-radius:4px;background:#eaf0f2}
+.top{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;color:var(--sub);font-weight:650;font-size:13px}
+.top strong{color:var(--teal);font:700 15px var(--mono)}
+.lead{max-width:48em;font-size:16px}
+.notice{background:var(--sand);border-left:4px solid #bc7e13;border-radius:0 8px 8px 0;padding:12px 16px;margin-top:18px;color:#553607;font-size:14px}
+.notice strong{font-size:16px}
+.notice ul{padding-left:1.3em;margin:4px 0}
+.notice code{background:#fff9ec}
+.muted,figcaption,footer{color:var(--sub);font-size:13px;line-height:1.7}
+.kicker{color:var(--teal);font-weight:700;letter-spacing:.06em;font-size:13px;margin-bottom:5px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,3.8vw,36px);align-items:start;margin-top:20px}
+.split>*{min-width:0}
+svg{display:block;width:100%;height:auto;max-width:390px;margin:auto}
+svg text{font-family:system-ui,"Noto Sans CJK JP","Hiragino Sans",sans-serif;fill:var(--ink);font-size:14px;text-anchor:middle}
+svg .bold{font-weight:700}
+svg .large{font-size:18px;font-weight:750}
+svg .old{fill:#4a5d68}
+svg .new{fill:var(--teal)}
+svg .warn{fill:var(--red)}
+svg a:hover rect,svg a:hover path,svg a:focus-visible rect,svg a:focus-visible path{stroke-width:3px}
+figcaption{margin:8px auto 0;max-width:390px}
+.steps{list-style:none;padding:0;margin:0;counter-reset:item}
+.steps li{counter-increment:item;position:relative;margin-bottom:15px;padding-left:36px}
+.steps li::before{content:counter(item);position:absolute;left:0;top:1px;display:grid;place-items:center;width:25px;height:25px;color:var(--teal);font:700 14px var(--mono);border-radius:50%;background:var(--teal-bg)}
+.steps li strong{display:block;font-weight:700;margin-bottom:2px}
+.boundary{font-size:14px;background:#f4f7f8;padding:12px 14px;border-radius:8px}
+.question{margin-top:18px;font-weight:650}
+details{margin-top:12px;border:1px solid #cedddd;border-radius:9px;background:#f8fbfb;min-width:0}
+summary{padding:11px 14px;color:var(--teal);font-weight:650;cursor:pointer;line-height:1.55}
+summary:hover{text-decoration:underline;text-underline-offset:3px}
+.inside{min-width:0;border-top:1px solid var(--line);padding:13px 14px 15px;background:#fff;border-radius:0 0 9px 9px;font-size:14px}
+pre{max-width:100%;margin:10px 0 12px;padding:12px 14px;color:#e7f6f3;background:#172e37;border-radius:7px;overflow-x:auto;white-space:pre;word-break:normal;overflow-wrap:normal;line-height:1.7;font:13px/1.7 var(--mono);tab-size:2}
+pre:last-child{margin-bottom:0}
+pre code{background:none;padding:0;font:inherit;white-space:inherit}
+.commit{margin:12px 0 6px;font-size:13px;color:var(--sub)}
+.commit code{display:inline;padding:3px 5px}
+.record{border-top:1px solid var(--line);margin-top:22px}
+dl{display:grid;grid-template-columns:minmax(115px,10em) minmax(0,1fr);gap:9px 16px}
+dt{color:var(--sub);font-weight:650;font-size:14px}
+dd{min-width:0}
+.ok{color:var(--teal);font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:16px;background:#f6f9f9;table-layout:fixed;line-height:1.6}
+caption{text-align:left;margin:0 0 6px;font-size:14px;color:var(--sub)}
+th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child{width:50%;text-align:left}
+thead th{color:var(--sub);font-size:13px}
+tbody th{font-weight:500}
+tbody td{font-family:var(--mono)}
+tbody td:last-child{color:var(--teal);font-weight:700}
+footer{padding:0 6px}
+@media(max-width:700px){main{padding:12px}.split{grid-template-columns:1fr}dl{display:block}dt{margin:12px 0 2px}header,section{border-radius:12px;margin-bottom:12px;padding:17px 16px}.notice{padding:12px;font-size:13px}th,td{padding:8px 6px}th:first-child{width:49%}.lead{font-size:15px}.inside{padding:12px}summary{font-size:14px;padding:11px}body{font-size:14px}.top{font-size:12px;gap:4px 11px}.commit code{font-size:12px}}
+@media print{body{background:#fff}main{max-width:none;padding:0}header,section{border-color:#b9c3c8}figure,details,table{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="top"><strong>whyline test</strong><span>#254</span><a href="https://github.com/hyt-sasaki/whyline/blob/7eef26d/ledger/specs.cue#L113-L119" >REQ-29tc</a><span>実装の変更</span></div>
+<h1><span>テスト側が終了 0 でも、</span><span>未完了なら違反</span></h1>
+<p class="lead">実装が最初のテストで <code>process.exit(0)</code> を呼ぶと、1 件も終わらないのに管理者には「違反 0 件」と見えていた。変更後は <code>whyline test</code> が <strong>途中で終わったファイルのパス</strong> を示し、終了コード 1 を返す。</p>
+<div class="notice">
+<strong>未検証 3 件</strong>　通常の <code>mise run check</code> は失敗。
+<ul>
+<li>main の必須チェックと workflow の一致</li>
+<li>APM で外部パッケージを再取得した結果と配置済みファイルの一致</li>
+<li>GitHub 上の PR 本文の ID と、この PR の最新コミットにある定義の一致</li>
+</ul>
+<p>先に #255 をマージし、上の照合を終えるまでこの PR のマージは保留。</p>
+</div>
+</header>
+<section>
+<div class="kicker">何が変わるか</div>
+<h2>実装待ちなら、1 件目が失敗すれば残りは未完了でも通る？</h2>
+<p>実装待ちのテストは、まだ機能がないので失敗するのが期待どおりの結果だ。ここでは <code>whyline test</code> が 1 件目の失敗を受け取ったあと、2 件目が途中で終わった場合を比べる。</p>
+<div class="split">
+<figure>
+<svg id="flow" data-deps-map="" viewBox="0 0 352 362" role="img" aria-labelledby="flow-title flow-desc">
+ <title id="flow-title">実装待ちのファイルが途中で終わったときの判定</title>
+ <desc id="flow-desc">最初の失敗だけが届き、次のテストで終了した。左は変更前で、失敗を実装待ちとして通す。右は変更後で、ファイル別の集計がないので違反を返す。</desc>
+ <defs>
+  <marker id="gray-tip" markerWidth="7" markerHeight="7" refX="5.6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#687b85"/></marker>
+  <marker id="green-tip" markerWidth="7" markerHeight="7" refX="5.6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#076457"/></marker>
+  <marker id="red-tip" markerWidth="7" markerHeight="7" refX="5.6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#a72f28"/></marker>
+ </defs>
+ <a href="https://github.com/hyt-sasaki/whyline/blob/7eef26d/ledger/specs.cue#L113-L119" aria-label="対象の要求">
+  <rect id="input" x="6" y="5" width="340" height="69" rx="10" fill="#f3f7fa" stroke="#9eb4bf"/>
+  <text data-explainer-shape="input" class="bold" x="176" y="30">実装待ちのファイル</text>
+  <text data-explainer-shape="input" x="176" y="55">1 件目が失敗 → 2 件目で終了 0</text>
+ </a>
+ <g fill="none" stroke-width="2.2" stroke-linejoin="round">
+  <path d="M176 75 V91 H85 V114" stroke="#687b85" marker-end="url(#gray-tip)"/>
+  <path d="M176 75 V91 H267 V114" stroke="#076457" marker-end="url(#green-tip)"/>
+ </g>
+ <a href="https://github.com/hyt-sasaki/whyline/blob/df454e5/src/tools/test.ts#L91-L114" aria-label="変更前の実装">
+  <rect id="old-step" x="6" y="119" width="158" height="104" fill="#f5f7f8" stroke="#a6b5bc" rx="10"/>
+  <text data-explainer-shape="old-step" class="bold old" x="85" y="145">変更前</text>
+  <text data-explainer-shape="old-step" x="85" y="174">1 件目の失敗を</text>
+  <text data-explainer-shape="old-step" x="85" y="198">実装待ちにする</text>
+  <path d="M85 223 V267" stroke="#687b85" fill="none" stroke-width="2.2" marker-end="url(#gray-tip)"/>
+ </a>
+ <a href="https://github.com/hyt-sasaki/whyline/blob/7eef26d/src/tools/test.ts#L70-L86" aria-label="変更後のファイルごとの照合">
+  <rect id="new-step" x="188" y="119" width="158" height="104" fill="#e9f6f1" stroke="#217b69" stroke-width="2" rx="10"/>
+  <text data-explainer-shape="new-step" class="bold new" x="254" y="145">変更後</text>
+  <g fill="none" stroke-linejoin="round" stroke-width="1.6" aria-hidden="true">
+   <path d="M305 127 H322 L330 135 V155 H305 Z M322 127 V135 H330" stroke="#076457" stroke-dasharray="3 2"/>
+   <path d="M311 133 H317 M311 139 H324 M311 145 H324 M311 150 H324" stroke="#67958e"/>
+   <path d="M308 131 L327 151 M327 131 L308 151" stroke="#a72f28" stroke-width="2.8" stroke-linecap="round"/>
+  </g>
+  <text data-explainer-shape="new-step" x="267" y="174">ファイル別の</text>
+  <text data-explainer-shape="new-step" class="bold new" x="267" y="198">集計がない</text>
+  <path d="M267 223 V267" fill="none" stroke="#a72f28" stroke-width="2.2" marker-end="url(#red-tip)"/>
+ </a>
+ <a href="https://github.com/hyt-sasaki/whyline/blob/df454e5/src/kernel/check-output.ts#L20-L31" aria-label="変更前の終了コード">
+  <rect id="old-end" x="6" y="273" width="158" height="80" rx="39" fill="#e8eef2" stroke="#8397a1"/>
+  <text data-explainer-shape="old-end" class="large old" x="85" y="308">違反 0 件</text>
+  <text data-explainer-shape="old-end" x="85" y="333">終了 0</text>
+ </a>
+ <a href="https://github.com/hyt-sasaki/whyline/blob/7eef26d/src/tools/test.ts#L98-L129" aria-label="変更後の違反の出力">
+  <path id="new-end" d="M205 273 H329 L346 290 V336 L329 353 H205 L188 336 V290 Z" fill="#ffefec" stroke="#b53a30" stroke-width="2"/>
+  <text data-explainer-shape="new-end" class="large warn" x="267" y="308">違反 1 件</text>
+  <text data-explainer-shape="new-end" class="warn" x="267" y="333">終了 1</text>
+ </a>
+</svg>
+<figcaption>下段は <code>whyline test</code> の結果。図の枠から変更前後のコードや要求を開ける。</figcaption>
+</figure>
+<div>
+<ol class="steps">
+<li><strong><a href="https://github.com/hyt-sasaki/whyline/blob/7eef26d/src/tools/test.ts#L14-L37" >ファイルごとの集計を受け取る</a></strong>Node.js の <code>test:summary</code> にはファイル別の集計と実行全体の集計がある。全体の集計では途中で終わったファイル自体を 1 件の合格と数える場合がある。</li>
+<li><strong><a href="https://github.com/hyt-sasaki/whyline/blob/7eef26d/src/tools/test.ts#L70-L86" >パスとテスト数を照合する</a></strong>ファイル別のテスト数が 1 件以上なら、そのパスを記録する。実行したファイルのパスと一致すれば、最後まで動いたと判断する。</li>
+<li><strong><a href="https://github.com/hyt-sasaki/whyline/blob/7eef26d/src/tools/test.ts#L98-L129" >未完了なら違反を報告する</a></strong>該当する集計がなくても、実行時のエラーがあれば元の診断を残す。ほかの未完了のファイルには REQ-29tc の違反を出す。どちらも <a href="https://github.com/hyt-sasaki/whyline/blob/7eef26d/src/kernel/check-output.ts#L20-L31" >終了コードは 1</a> になる。</li>
+</ol>
+<p class="boundary">変更は <code>src/tools/test.ts</code> と実装待ちの印の削除だけ。依存関係の追加と削除は 0 件。図の矢印は判定の順序を示す。</p>
+</div>
+</div>
+</section>
+<section>
+<div class="kicker">決めたこと</div>
+<h2>どの結果を根拠にするか</h2>
+<p>終了処理の書き方を変えても、同じ条件で途中終了を検出したい。そこで <code>process.exit</code> の呼び出しを探したり差し替えたりせず、Node.js が出す集計を使う。この方法ではテスト中だけ正しく動く実装を見分けられない。<a href="https://github.com/hyt-sasaki/whyline/blob/7eef26d/ledger/decisions.cue#L295-L302" >決定 DEC-dm5c</a> に理由がある。</p>
+<p class="question">テストが正しいパスを含む JSON を標準出力に書いてから終了 0 で止まったら、完了と判定される？</p>
+<details><summary>答えと判定箇所</summary><div class="inside"><p>違反になる。<a href="https://github.com/hyt-sasaki/whyline/blob/7eef26d/src/tools/test.ts#L14-L37" >testReport</a> は標準出力のイベントを集計として扱わない。集計のように見える文字列を出す例でも、配布版はパス付きの違反を 1 件報告した。</p><pre tabindex="0"><code>{"rule":"REQ-29tc","verdict":"violation","id":"REQ-0003","message":"acceptance/深い 階層/REQ-0003.behaviour.test.ts: 受け入れテストが最後まで動いたことを確認できませんでした","fix":"acceptance/深い 階層/REQ-0003.behaviour.test.ts にテストを 1 件以上書き、途中で終了しないように直してください"}
+{"rules":0,"violations":1}
+exit 1</code></pre></div></details>
+<p class="question">テストのまとまり（<code>describe</code>）が 1 つあっても、中のテストが 0 件なら？</p>
+<details><summary>答えとテスト数の数え方</summary><div class="inside"><p>違反になる。まとまりを含めた最上位の件数 <code>counts.topLevel</code> は 1 でも、テストの件数 <code>counts.tests</code> は 0。<a href="https://github.com/hyt-sasaki/whyline/blob/7eef26d/src/tools/test.ts#L15-L20" >パスを記録する条件</a> を満たさない。</p><pre tabindex="0"><code>{"rule":"REQ-29tc","verdict":"violation","id":"REQ-0003","message":"acceptance/深い 階層/REQ-0003.behaviour.test.ts: 受け入れテストが最後まで動いたことを確認できませんでした","fix":"acceptance/深い 階層/REQ-0003.behaviour.test.ts にテストを 1 件以上書き、途中で終了しないように直してください"}
+{"rules":0,"violations":1}
+exit 1</code></pre></div></details>
+</section>
+<section>
+<div class="kicker">自動の検査のほかに確かめたこと</div>
+<h2>確かめたこと</h2>
+<p class="commit">確かめた commit　<code>7eef26dc4502186b087ed94f5b580c8c4c150b4b</code></p>
+<p class="ok">途中終了の検出と全 96 回の出力の一致を確認した。所要時間は参考値。</p>
+<div class="record">
+<h3>1. 実装待ちの失敗後に途中終了した場合</h3>
+<dl>
+<dt>確かめたこと</dt><dd>1 件目の失敗を受け取っても、未完了のファイルは違反になる。</dd>
+<dt>自動の検査で足りない理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/df454e5/acceptance/REQ-29tc.finished-test-file.test.ts#L29-L67" >#255 の受け入れテスト</a> は合格後の途中終了を含むが、失敗後の途中終了は含まない。</dd>
+<dt>確かめ方と結果</dt><dd>配布版で 1 件目を失敗させ、2 件目で 50 ms 待って終了 0 にした。上の図のとおり、違反 0 件がパス付きの違反 1 件に変わった。<span class="ok">通った。</span></dd>
+<dt>これで足りると言える理由</dt><dd>2 件目も通常の失敗にすると、変更前後とも実装待ち 2 件、違反 0 件だった。途中終了と、最後まで動いて失敗した場合を区別できた。</dd>
+</dl>
+<details><summary>配布版を使った再現手順と実際の出力</summary><div class="inside"><p>変更前は #255 の <code>df454e5689bea001428263acde14c4a878f36e5a</code> 、変更後は上のコミット。各版で依存を準備し、リポジトリのルートから実行する。</p><pre tabindex="0"><code>mise exec -- node --input-type=module &lt;&lt;'NODE'
+import { sandbox } from "./dev/sandbox.ts";
+import { GOAL, REQ, SPEC, ledger, pendingMarker } from "./acceptance/run.ts";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+
+sandbox((dir) =&gt; {
+  for (const name of ["typescript", "@types"]) {
+    symlinkSync(resolve("node_modules", name), join(dir, "node_modules", name), "dir");
+  }
+  mkdirSync(join(dir, "acceptance/深い 階層"), {recursive:true});
+  mkdirSync(join(dir, "ledger/pending"), {recursive:true});
+  const req = 'nodes: "REQ-0003": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}';
+  writeFileSync(join(dir, "ledger/case.cue"), ledger(GOAL, REQ, SPEC, req));
+  writeFileSync(join(dir, "ledger/pending/REQ-0003.cue"), pendingMarker("REQ-0003"));
+  const file = join(dir, "acceptance/深い 階層/REQ-0003.behaviour.test.ts");
+  for (const last of ['process.exit(0)', 'throw Error("expected")']) {
+    writeFileSync(file, `import { test } from "node:test";
+test("first", () =&gt; { throw Error("example"); });
+test("second", async () =&gt; {
+  await new Promise(resolve =&gt; setTimeout(resolve, 50));
+  ${last};
+});
+`);
+    const r = spawnSync("./node_modules/.bin/whyline", ["test"], {cwd:dir, encoding:"utf8"});
+    if (r.error || r.stderr) throw r.error ?? Error(r.stderr);
+    console.log(last, "exit", r.status);
+    process.stdout.write(r.stdout);
+  }
+});
+NODE</code></pre><p>途中で終わる場合の変更前と変更後</p><pre tabindex="0"><code>process.exit(0) exit 0
+{"rule":"REQ-8nye","verdict":"pending","id":"REQ-0003","message":"REQ-0003.behaviour.test.ts: 実装待ちのテスト「first」が失敗しました: example","fix":"実装でテストを通し、実装待ちの印を外してください"}
+{"rules":0,"violations":0}
+
+process.exit(0) exit 1
+{"rule":"REQ-29tc","verdict":"violation","id":"REQ-0003","message":"acceptance/深い 階層/REQ-0003.behaviour.test.ts: 受け入れテストが最後まで動いたことを確認できませんでした","fix":"acceptance/深い 階層/REQ-0003.behaviour.test.ts にテストを 1 件以上書き、途中で終了しないように直してください"}
+{"rules":0,"violations":1}</code></pre><p>2 件とも通常の失敗になる場合（変更前後で同じ出力）</p><pre tabindex="0"><code>throw Error("expected") exit 0
+{"rule":"REQ-8nye","verdict":"pending","id":"REQ-0003","message":"REQ-0003.behaviour.test.ts: 実装待ちのテスト「first」が失敗しました: example","fix":"実装でテストを通し、実装待ちの印を外してください"}
+{"rule":"REQ-8nye","verdict":"pending","id":"REQ-0003","message":"REQ-0003.behaviour.test.ts: 実装待ちのテスト「second」が失敗しました: expected","fix":"実装でテストを通し、実装待ちの印を外してください"}
+{"rules":0,"violations":0}</code></pre></div></details>
+</div>
+<div class="record">
+<h3>2. whyline test の所要時間</h3>
+<dl>
+<dt>確かめたこと</dt><dd>テスト数とファイル数を変えたときの所要時間と、出力・終了コードの一致。</dd>
+<dt>自動の検査で足りない理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/7eef26d/ledger/specs.cue#L121-L127" >REQ-3xr7</a> が測るのは <code>whyline check</code> で、今回の処理は含まない。</dd>
+<dt>確かめ方と結果</dt><dd>変更前後の実行順を交互に替え、各条件で各版を 12 回ずつ測った。全 96 回で同じ条件の出力と終了コードが一致した。<span class="ok">出力の比較は通った。</span></dd>
+<dt>これで足りると言える理由</dt><dd>1 ファイル内の件数とファイル数を別々に増やした。1,000 件の条件では中央値が 42 ms 増えた。時間の合格基準は設けていない。</dd>
+</dl>
+<table>
+<caption>実行時間の中央値（ms）</caption>
+<thead><tr><th scope="col">入力</th><th scope="col">変更前</th><th scope="col">変更後</th></tr></thead>
+<tbody>
+<tr><th scope="row">1 ファイル・1 件</th><td>642</td><td>602</td></tr>
+<tr><th scope="row">1 ファイル・1,000 件</th><td>819</td><td>861</td></tr>
+<tr><th scope="row">8 ファイル・各 1 件</th><td>2,688</td><td>2,301</td></tr>
+<tr><th scope="row">実装待ち・1 件</th><td>696</td><td>686</td></tr>
+</tbody>
+</table>
+<details><summary>計測条件と全 96 回の値（ms）</summary><div class="inside"><p>Linux、CPU 上限 4 コア、Node.js 24.23.0。各条件で各版を 1 回ずつ実行してから、同じ作業ディレクトリで起動直前から終了までを測った。通常は空の関数、実装待ちは例外を投げる関数をテストにした。</p><pre tabindex="0"><code>./node_modules/.bin/whyline test
+
+1 ファイルに 1 件
+変更前  564.48, 647.23, 818.45, 862.52, 892.96, 606.37, 610.82, 601.62, 637.08, 651.38, 550.76, 689.62
+変更後  558.51, 530.99, 658.66, 906.73, 756.16, 637.60, 613.88, 628.57, 590.09, 534.43, 482.63, 531.42
+中央値  642 → 602 ms  最大  893 → 907 ms
+
+1 ファイルに 1,000 件
+変更前  736.34, 916.41, 1007.75, 803.51, 824.95, 905.58, 813.74, 967.82, 735.52, 919.21, 780.27, 641.68
+変更後  885.07, 851.19, 818.33, 885.65, 732.86, 983.27, 931.64, 858.54, 823.78, 936.50, 864.05, 733.07
+中央値  819 → 861 ms  最大  1,008 → 983 ms
+
+8 ファイルに各 1 件
+変更前  2461.48, 3159.90, 2664.34, 2086.51, 3103.04, 2085.01, 3224.80, 2711.81, 3006.14, 2488.90, 2886.66, 2377.69
+変更後  2407.29, 2831.69, 2271.10, 1938.32, 3151.31, 2204.47, 2048.41, 1923.55, 2938.53, 2371.69, 2330.85, 2269.93
+中央値  2,688 → 2,301 ms  最大  3,225 → 3,151 ms
+
+実装待ちの 1 ファイルに 1 件
+変更前  710.82, 749.77, 853.90, 693.98, 697.74, 790.69, 831.07, 635.32, 691.70, 590.50, 667.30, 619.63
+変更後  879.34, 940.68, 682.43, 741.81, 700.22, 747.05, 689.65, 648.78, 612.12, 627.48, 631.53, 637.88
+中央値  696 → 686 ms  最大  854 → 941 ms</code></pre></div></details>
+</div>
+<div class="record">
+<h3>通常の検査と未検証の内訳</h3>
+<p>受け入れ 25 ファイルは違反 0 件。既存の REQ-avk3 は実装待ちのまま。規則のフィクスチャ 16 件、開発用テスト 242 件、シナリオ 3 本の 18 項目が通った。</p>
+<details><summary>原本での失敗と合格、全項目の実行結果</summary><div class="inside"><p>受け入れテストは #255 から変更していない。変更前は最初のテストを実行した時点で失敗し、変更後は全例が通った。</p><pre tabindex="0"><code>mise exec -- node --test acceptance/REQ-29tc.finished-test-file.test.ts</code></pre><p>変更前（抜粋）</p><pre tabindex="0"><code>✖ a test file that does not run to the end is a violation, even when it exits with 0 (984.113568ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1232.904335
+
+✖ failing tests:
+
+test at acceptance/REQ-29tc.finished-test-file.test.ts:29:1
+✖ a test file that does not run to the end is a violation, even when it exits with 0 (984.113568ms)
+  AssertionError [ERR_ASSERTION]: exits in the first test
+
+  {"rules":0,"violations":0}
+
+  0 !== 1
+exit 1</code></pre><p>変更後</p><pre tabindex="0"><code>✔ a test file that does not run to the end is a violation, even when it exits with 0 (13092.687354ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13273.364637
+exit 0</code></pre><p>ほかの検査と、失敗後も全タスクを続けた結果の抜粋</p><pre tabindex="0"><code>mise exec -- node --test acceptance/REQ-8nye.pending.test.ts dev/audit-weekly.test.ts
+mise exec -- node --test acceptance/REQ-3xr7*.test.ts
+mise run check
+mise run --continue-on-error check
+
+[check:ledger] {"rules":9,"violations":0}
+[check:ledger] ℹ tests 16
+[check:ledger] ℹ pass 16
+[check:ledger] ℹ fail 0
+[check:ledger] ℹ cancelled 0
+[check:ledger] ℹ skipped 0
+[check:ledger] ℹ todo 0
+[scenarios] Finished in 36.81s
+[check:dev-tools] ℹ tests 242
+[check:dev-tools] ℹ pass 242
+[check:dev-tools] ℹ fail 0
+[check:dev-tools] ℹ cancelled 0
+[check:dev-tools] ℹ skipped 0
+[check:dev-tools] ℹ todo 0
+[check:ledger] {"rules":0,"violations":0}
+ERROR 2 task(s) failed:
+[check:workflows] exited with status 2
+[check:skills] exited with status 1</code></pre></div></details>
+<details><summary>外部と照合できなかった 3 件</summary><div class="inside"><p>通常の検査は workflow の照合で止まった。APM は 8 項目のうち、再取得が必要な <code>drift</code> と <code>skill-subset-consistency</code> の 2 項目を確認できなかった。本文案の ID は手元の定義と一致したが、GitHub 上の本文は照合できていない。</p><pre tabindex="0"><code>mise run check:workflows
+workflow を照合できません: fetch failed
+exit 2
+
+mise exec -- node --use-env-proxy .github/workflows/check-workflows.ts
+workflow を照合できません: main の ruleset が読めません（HTTP 403）
+exit 2
+
+mise run check:skills
+[x] 2 of 8 check(s) failed
+exit 1
+
+mise run body:check 254
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。
+exit 0</code></pre></div></details>
+</div>
+</section>
+<footer>判定の根拠　<a href="https://github.com/hyt-sasaki/whyline/blob/7eef26d/ledger/specs.cue#L113-L119" >要求 REQ-29tc</a> ・ <a href="https://github.com/hyt-sasaki/whyline/blob/7eef26d/ledger/decisions.cue#L295-L302" >決定 DEC-dm5c</a> ・ <a href="https://github.com/hyt-sasaki/whyline/blob/df454e5/acceptance/REQ-29tc.finished-test-file.test.ts#L29-L67" >受け入れテスト</a> ・ <a href="https://github.com/hyt-sasaki/whyline/blob/7eef26d/src/tools/test.ts#L14-L129" >実装</a></footer>
+</main>
+</body>
+</html>
