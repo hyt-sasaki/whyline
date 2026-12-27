@@ -200,6 +200,16 @@ nodes: "DEC-we5e": {
 	depends_on:    ["REQ-t6kc"]
 }
 
+nodes: "DEC-x4n6": {
+	kind:          "Decision"
+	title:         "機能の独立を設計上の決定ごとに調べ、計画と点検で同じ対応表を使う"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "一つのファイルで別々の決定を扱うと、ファイル単位では実際にない輪が見える。機能の独立の観点に従い、要求への影響と実装の領域を二つの表に分ける。計画時は影響する REQ と決定を Issue に書く。マイルストーンの終わりに前回と比べ、散らばった決定と輪を作る決定だけを台帳に上げる。点検 Issue の Artifacts に根拠付きの辺の一覧（JSON）を正本として置き、そこから表示用の HTML を作る。後で別の Issue で、定義ファイルとコードから作るグラフへ移す。モジュール間の結合、依存の向き、テストが見逃した変異はそれぞれ GOAL-1vh3、#31、#100 で扱う"
+	revisit_if:    "2 回の点検で採用された「直す Issue」が合計 0 件なら、点検の手順と観点のファイルを外す"
+	depends_on:    ["VIEW-p4k7"]
+}
+
 nodes: "DEC-3tm3": {
 	kind:          "Decision"
 	title:         "REQ-2cmn のうち、フックの設定から呼ばれるファイルを数える部分を REQ-2vgv に分ける"

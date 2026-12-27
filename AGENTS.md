@@ -35,6 +35,7 @@ TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファ�
 | Issue や PR を書く、PR をレビューする | [pr-writing](.apm/skills/pr-writing/SKILL.md) |
 | Issue や PR を出す前、push のあと、レビューの最初に資料を確かめる | [issue-pr-artifacts](.apm/skills/issue-pr-artifacts/SKILL.md) |
 | 設計を説明する、レビューする | [design-viewpoints](.apm/skills/design-viewpoints/SKILL.md)。新しい依存は [結合のバランス](.apm/skills/design-viewpoints/viewpoints/VIEW-8q3d.coupling-balance.md) に従う |
+| GOAL を始める、REQ を変える、マイルストーンを終える | [計画で影響する REQ と決定を調べる](.apm/skills/pr-writing/SKILL.md#計画で影響する-req-と決定を調べる)・[機能の独立を点検する](.apm/skills/design-viewpoints/milestone-review.md) |
 
 whyline 自身の開発では、スキルに出てくる `./node_modules/.bin/whyline` は `node src/main.ts` に、`node_modules/@whyline/kit/ledger/schema.cue` は `ledger/schema.cue` に読み替える。
 

@@ -1,0 +1,31 @@
+name: GOAL の開始・REQ の変更
+description: GOAL を始めるときや REQ を変えるときに、影響と作業の範囲を整理します。
+body:
+  - type: textarea
+    id: target-req
+    attributes:
+      label: 対象の REQ
+      description: 始める GOAL や、追加・変更する REQ の ID を書いてください。
+    validations:
+      required: true
+  - type: textarea
+    id: affected-req-decisions
+    attributes:
+      label: 影響する REQ と決定
+      description: 影響する REQ の ID、表 1 の決定の ID と名前、変わること、参照した点検 Issue を書いてください。表がない場合も分かる範囲と未確認の理由を添えてください。
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: やってよい範囲
+      description: 変更してよいファイルや作業の範囲を書いてください。
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 終わりの条件
+      description: この作業で何を確かめれば終わりかを書いてください。
+    validations:
+      required: true

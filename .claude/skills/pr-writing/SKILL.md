@@ -15,8 +15,15 @@ description: whyline の Issue や PR のタイトルと本文を書くとき、
 
 ## Issue の本文
 
-対象の REQ、やってよい範囲、終わりの条件だけを書く。依存は Issue の blocked by で表す。
+対象の REQ、やってよい範囲、終わりの条件を書く。GOAL の開始や REQ の変更では次の欄も加える。依存は Issue の blocked by で表す。
 定義ファイルにある REQ の中身と、`AGENTS.md` にある全作業に共通の終わりの条件は写さない。
+
+### 計画で影響する REQ と決定を調べる
+
+GOAL を始めるときと、REQ を変える Issue を書くときは、直近の[点検](../design-viewpoints/milestone-review.md) Issue の Artifacts から[機能の独立](../design-viewpoints/viewpoints/VIEW-p4k7.functional-independence.md)の表 1 を引く。
+対象の REQ の行から関わる決定を探し、その列を縦に読んで同じ決定が影響するほかの REQ も拾う。
+[GOAL の開始・REQ の変更](../../../.github/ISSUE_TEMPLATE/planning.yml)の型で作業の Issue を立て、「影響する REQ と決定」に REQ の ID、表 1 の決定の ID と名前、何が変わるか、参照した点検 Issue を書く。
+表や該当する行がないときや `?` があるときは、定義ファイルとコードから分かる範囲を書き、未確認の点と理由を添える。
 
 ## PR の本文
 
