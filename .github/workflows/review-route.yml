@@ -42,7 +42,7 @@ jobs:
           GH_TOKEN: ${{ !github.event.workflow_run.pull_requests[0] && github.token || '' }}
         run: node dev/github/review-target.ts >> "$GITHUB_OUTPUT"
       - working-directory: main
-        run: npm ci --ignore-scripts --no-audit --no-fund
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
@@ -87,6 +87,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install_args: node
+          github_token: ""
           cache: false
       - name: 判定したコミットにステータスを書き、最新なら PR のラベルを更新する
         env:
