@@ -75,6 +75,8 @@ const apply: [string, (s: State) => void][] = [
   ["draft", s => { s.pull.draft = true; }],
   ["gate-override", s => { s.pull.labels.push({ name: "Gate-Override" }); }],
   ["判断欄なし", s => { s.pull.body = "Closes #30"; }],
+  ["マージしてよいかが「まだ」", s => { s.pull.body = s.pull.body.replace("：よい", "：まだ。確認中です。"); }],
+  ["マージしてよいかが空欄", s => { s.pull.body = s.pull.body.replace("：よい", "："); }],
   ["未決の質問", s => { s.pull.body = s.pull.body.replace("なし", "なし。公開範囲は要相談"); }],
   ["判断が 2 つ", s => { s.pull.body = s.pull.body.replace("なし", "なし\n- 決めてほしいこと：要確認"); }],
   ["先に入れる PR の記入漏れ", s => { s.pull.body = s.pull.body.replace("#101 と #103", ""); }],

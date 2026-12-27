@@ -43,7 +43,7 @@ function decisions(body: string | null) {
   if (sections.length !== 1) return;
   const fields = sections[0].trim().split(/\r?\n/).slice(1).filter(line => line.trim());
   const [merge, before, decision] = fields.map(line => line.replace(/^ {0,3}[-*+][ \t]+/, "").trimEnd());
-  if (fields.length !== 3 || !/^マージしてよいか[ \t]*[：:]/.test(merge) ||
+  if (fields.length !== 3 || !/^マージしてよいか[ \t]*[：:][ \t]*よい/.test(merge) ||
       !/^決めてほしいこと(?:、後に回したこと)?[ \t]*[：:][ \t]*なし$/.test(decision) ||
       !/^先に入れる[ \t]+PR[ \t]*[：:][ \t]*(?:なし|#[1-9]\d*)/.test(before)) return;
   const ids = references(body, "before");
