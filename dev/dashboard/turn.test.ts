@@ -5,14 +5,16 @@ import type { Api } from "../github/api.ts";
 import { dashboard, references } from "./data.ts";
 import { december26, decemberFixture, fixture, inspectionFixture, now } from "./fixture.ts";
 import { html } from "./html.ts";
+import { project } from "./progress.ts";
 import { snapshot } from "./state.ts";
 import { turn } from "./turn.ts";
 
+const source = project();
 const ids = (items: { number: number }[]) => items.map(i => i.number);
 const text = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 
 test("12/26 17:35 JST の管理者の番は判断 #194 とマージ #189。#40 は作業中、#103 は下書き", () => {
-  const d = dashboard(decemberFixture().api, december26);
+  const d = dashboard(decemberFixture().api, december26, source);
   assert.deepEqual(ids(d.decisions), [194]);
   assert.deepEqual(ids(d.mergeable), [189]);
   assert.deepEqual(ids(d.drafts), [103]);
@@ -70,7 +72,7 @@ test("マージ待ちの条件を一つずつ外すと件数と一覧の両方�
   for (const [name, change, expected] of cases) {
     const f = decemberFixture();
     change(f);
-    const d = dashboard(f.api, december26);
+    const d = dashboard(f.api, december26, source);
     assert.deepEqual(ids(d.mergeable), [], name);
     assert.match(d.pulls.find(p => p.number === 189)!.turn.label, expected, name);
     const page = html(d, null);
@@ -102,7 +104,7 @@ test("権限不足、読めない応答、取得途中の変更は該当 PR だ�
     [changeDetail(api, { head: { sha: "f".repeat(40) } }), /変更/],
   ];
   for (const [read, reason] of cases) {
-    const d = dashboard(read, december26);
+    const d = dashboard(read, december26, source);
     const label = d.pulls.find(p => p.number === 189)!.turn.label;
     assert.match(label, /^確かめられない/);
     assert.match(label, reason);
@@ -131,7 +133,7 @@ test("対象の Issue の節だけを読み、閉じる語と Refs を分け、�
   f.pulls[2].body = "## 対象の Issue\nCloses #21";
   f.pulls[2].updated_at = "2026-12-19T15:00:00Z";
   f.pulls[3].body = "## 対象の Issue\nRefs #33";
-  const d = dashboard(f.api, now);
+  const d = dashboard(f.api, now, source);
   assert.deepEqual([...d.active], [20, 23, 24, 26, 29, 30, 52]);
   assert.deepEqual(ids(d.lanes[0].waiting), [22, 25, 27, 28, 33, 43]);
   assert.ok(d.ready.some(i => i.number === 21));
@@ -168,7 +170,7 @@ test("検査、スレッド、変更ファイルの次ページを取りこぼ�
         return [{ filename: "dev/test.ts", status: "modified" }];
       }
       return changeDetail(api, { changed_files: 101 })(m, p, b);
-    }, december26);
+    }, december26, source);
     assert.deepEqual(ids(data.mergeable), mode === "成功" ? [189] : [], mode);
     if (mode === "成功") assert.deepEqual(pages, ["c", "t", "pulls/189/files?per_page=100&page=1", "pulls/189/files?per_page=100&page=2"]);
   }
@@ -186,13 +188,13 @@ test("必要な資料だけを調べる。署名の前の merge、ファイル�
     if (p.startsWith("pulls/189/artifacts?")) reads++;
     return f.api(m, p, b);
   };
-  assert.deepEqual(ids(dashboard(read, december26).mergeable), [189]);
+  assert.deepEqual(ids(dashboard(read, december26, source).mergeable), [189]);
   assert.equal(reads, 0);
   Object.assign(target.files[0], { status: "renamed", previous_filename: "dev/example.ts" });
-  assert.deepEqual(ids(dashboard(read, december26).mergeable), []);
+  assert.deepEqual(ids(dashboard(read, december26, source).mergeable), []);
   assert.equal(reads, 1);
   target.artifacts.push({ name: "explainer", commit_oid: f.pulls[2].head.sha });
-  assert.deepEqual(ids(dashboard(read, december26).mergeable), [189]);
+  assert.deepEqual(ids(dashboard(read, december26, source).mergeable), [189]);
 });
 
 test("別の PR の成功や一部しか読めない検査、コミット、スレッドを使わない", () => {
@@ -208,7 +210,7 @@ test("別の PR の成功や一部しか読めない検査、コミット、ス�
       }
     }
     return api(method, path, body);
-  }, december26);
+  }, december26, source);
   assert.deepEqual(ids(check({}).mergeable), [189]);
   assert.equal(queries.length, 1);
   assert.doesNotMatch(queries[0], /reviews\(last: 1\)/);
@@ -228,7 +230,7 @@ test("GraphQL を読めないときも PR ごとに理由を出し、週の集�
   const data = dashboard((method, path, body) => {
     if (path === "graphql") throw new Error("HTTP 403");
     return api(method, path, body);
-  }, now);
+  }, now, source);
   assert.deepEqual(data.mergeable, []);
   assert.match(text(html(data, null)), /確かめられない.*検査とレビュー.*HTTP 403/);
   assert.deepEqual(data.weekly.map(w => w.average), [null, null, null, null]);
@@ -247,7 +249,7 @@ test("検査の担当だけが書いた #216・#220 は指摘なしの要約で�
     assert.doesNotMatch(p, /\/reviews\?/);
     return f.api(m, p, b);
   };
-  const data = dashboard(api, december26);
+  const data = dashboard(api, december26, source);
   assert.deepEqual(ids(data.mergeable), [216, 220]);
   assert.match(text(html(data, null)), /管理者の番 2 件 判断 0・マージ 2/);
   const e = f.evidence.get(216)!;

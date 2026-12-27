@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { parseSync, type Expression } from "oxc-parser";
 import { readYaml, requiredSources } from "../../.github/workflows/required-checks.ts";
 import { repo, type Api } from "../github/api.ts";
 import { updateRoadmap } from "./issue.ts";
@@ -117,6 +118,137 @@ test("a bot PR with the same title and marker is never the target of an Issue up
   assert.deepEqual(writes, ["POST issues", "pin", "PATCH issues/204"]);
 });
 
+// Actions の式をコードとして実行せず、ここで使う参照・比較・論理演算だけを例に当てる。
+function condition(source: string) {
+  assert.equal(typeof source, "string");
+  const code = source.trim().replace(/^\$\{\{([\s\S]+)\}\}$/, "$1");
+  const { program, errors } = parseSync("condition.js", code, { preserveParens: false });
+  assert.deepEqual(errors, []);
+  const [statement] = program.body;
+  assert.ok(program.body.length === 1 && statement.type === "ExpressionStatement");
+  return (github: object) => {
+    function value(node: Expression): unknown {
+      if (node.type === "Identifier" && node.name === "github") return github;
+      if (node.type === "Literal") return node.value;
+      if (node.type === "MemberExpression") {
+        const parent = value(node.object) as Record<string, unknown> | undefined;
+        const key = node.computed ? String(value(node.property)) : node.property.name;
+        return parent && Object.hasOwn(parent, key) ? parent[key] : undefined;
+      }
+      if (node.type === "LogicalExpression") {
+        if (node.operator === "&&") return value(node.left) && value(node.right);
+        if (node.operator === "||") return value(node.left) || value(node.right);
+      }
+      if (node.type === "UnaryExpression" && node.operator === "!") return !value(node.argument);
+      if (node.type === "BinaryExpression" && (node.operator === "==" || node.operator === "!=")) {
+        const fold = (v: unknown) => typeof v === "string" ? v.toLowerCase() : v;
+        const equal = fold(value(node.left)) === fold(value(node.right));
+        return node.operator === "==" ? equal : !equal;
+      }
+      assert.fail("未対応の式: " + code.slice(node.start, node.end));
+    }
+    return value(statement.expression);
+  };
+}
+
+type Step = { if?: string; with?: unknown; run?: string; uses?: string };
+type Job = { if: string; permissions?: unknown; needs?: string; steps: Step[] };
+const main = { repository: "hyt-sasaki/whyline", ref: "refs/heads/main" };
+
+function checkBuild(steps: Step[], script: string, checkout: object) {
+  const actions = steps.filter(s => s.uses?.startsWith("actions/checkout@"));
+  assert.deepEqual(actions.map(s => s.with), [{ ref: main.ref, "persist-credentials": false, ...checkout }]);
+  assert.match(actions[0].uses!, /^actions\/checkout@[0-9a-f]{40}$/);
+  // 版の表示には順番を求めない。生成コマンドの差し替えや別の処理の追加は拒む。
+  const commands = steps.flatMap(s => s.run?.trim().split(/\r?\n/) ?? []).map(line => line.trim());
+  assert.deepEqual(commands.filter(line => !/^(?:(?:node|mise|git) --version|node -v|cue version)$/.test(line)), ["node " + script]);
+}
+
+test("公開は相互レビュー後、main の check 完了後、Issue、main、2 時間ごと。権限とコードは job ごとに分離する", () => {
+  const dir = join(import.meta.dirname, "../../.github/workflows");
+  const file = "dashboard.yml";
+  const workflow = readYaml(join(dir, file), file);
+  assert.deepEqual(workflow.permissions, {});
+  const triggers = workflow.on as Record<string, unknown>;
+  assert.deepEqual(Object.keys(triggers).sort(), ["issues", "push", "schedule", "workflow_run"]);
+  assert.deepEqual(triggers.push, { branches: ["main"] });
+  const schedule = triggers.schedule as { cron: string }[];
+  assert.equal(schedule.length, 1);
+  assert.match(schedule[0].cron, /^[0-5]?\d \*\/2 \* \* \*$/);
+  const cross = readYaml(join(dir, "cross-review.yml"), "cross-review.yml");
+  const check = readYaml(join(dir, "check.yml"), "check.yml");
+  assert.equal(cross.name, "相互レビューの判定");
+  assert.equal(check.name, "check");
+  const trigger = triggers.workflow_run as { workflows: string[] };
+  assert.deepEqual({ ...trigger, workflows: trigger.workflows.toSorted() }, { workflows: [check.name, cross.name], types: ["completed"] });
+  for (const { source } of requiredSources().values()) assert.ok(!source.startsWith(file + "/"));
+
+  const jobs = workflow.jobs as Record<string, Job>;
+  assert.deepEqual(Object.keys(jobs).sort(), ["build", "deploy", "source"]);
+  const { source, build, deploy } = jobs;
+  assert.equal(source.permissions, undefined);
+  const concurrency = workflow.concurrency as { group: string; "cancel-in-progress": boolean };
+  assert.equal(concurrency["cancel-in-progress"], false);
+  const group = condition(concurrency.group);
+  const starts = condition(source.if);
+  const guards = source.steps.filter(s => /fork[^]*exit 1/.test(s.run ?? ""));
+  assert.equal(guards.length, 1);
+  const guard = condition(guards[0].if!);
+  const stops = (github: object) => Boolean(guard(github));
+  const repository = { id: 7, private: false };
+  const head = { id: 7, full_name: main.repository };
+  const pr = (id: number) => [{ head: { repo: { id } } }];
+  const context = (name: string, event: string, change = {}) => ({
+    ...main, event_name: "workflow_run", event: { repository, workflow_run: {
+      name, event, head_branch: "main", head_repository: head, pull_requests: pr(7), ...change,
+    } },
+  });
+  for (const event_name of ["push", "schedule", "issues"]) {
+    const good = { ...main, event_name, event: { repository } };
+    assert.equal(starts(good), true);
+    assert.equal(group(good), "roadmap-pages");
+    assert.equal(stops(good), false);
+    assert.equal(stops({ ...good, repository: "other/fork" }), true);
+    assert.equal(stops({ ...good, ref: "refs/heads/topic" }), true);
+    assert.equal(stops({ ...good, event: { repository: { ...repository, private: true } } }), true);
+  }
+
+  const reviews = Object.keys(cross.on as object);
+  for (const name of [check.name, cross.name, "other"]) {
+    for (const event of ["push", ...reviews, "workflow_dispatch"]) {
+      for (const head_branch of ["main", "topic"]) {
+        const github = context(name, event, { head_branch });
+        const expected: boolean = name === check.name ? event === "push" && head_branch === "main" :
+          name === cross.name && reviews.includes(event);
+        assert.equal(starts(github), expected, [name, event, head_branch].join("/"));
+        assert.equal(group(github), name === check.name && event !== "push" ? "roadmap-ignored-check" : "roadmap-pages");
+      }
+    }
+  }
+  for (const event of ["push", ...reviews]) {
+    const name: string = event === "push" ? check.name : cross.name;
+    const run = (change: object): object => context(name, event, change);
+    assert.equal(stops(run({})), false, event);
+    assert.equal(stops(run({ head_repository: { ...head, full_name: "other/fork" } })), true, event);
+    assert.equal(stops(run({ head_repository: { ...head, id: 8 } })), true, event);
+    assert.equal(stops(run({ pull_requests: [] })), !["push", "issue_comment"].includes(event), event);
+    if (event !== "push") assert.equal(stops(run({ pull_requests: pr(8) })), true, event);
+    if (event === "issue_comment") {
+      assert.equal(stops(run({ head_branch: "topic", pull_requests: [] })), true);
+      assert.equal(stops(run({ head_branch: "topic" })), true);
+    }
+  }
+  assert.equal(build.needs, "source");
+  assert.deepEqual(build.permissions, { contents: "read", issues: "read", "pull-requests": "read", statuses: "read", checks: "read" });
+  checkBuild(build.steps, "dev/dashboard/dashboard.ts", { "fetch-depth": 0 });
+  assert.deepEqual(build.steps.filter(s => s.uses?.startsWith("actions/upload-pages-artifact@")).map(s => s.with), [{ path: "_site" }]);
+  assert.equal(deploy.needs, "build");
+  assert.deepEqual(deploy.permissions, { pages: "write", "id-token": "write" });
+  assert.equal(deploy.steps.length, 1);
+  assert.match(deploy.steps[0].uses!, /^actions\/deploy-pages@[0-9a-f]{40}$/);
+  assert.doesNotMatch(readFileSync(join(dir, file), "utf8"), /secrets\.|download-artifact|head_sha|head_ref|continue-on-error/);
+});
+
 test("only main pushes and the daily schedule can run the roadmap, without pull request permissions", () => {
   const dir = join(import.meta.dirname, "../../.github/workflows");
   const workflows = readdirSync(dir).filter(file => /\.ya?ml$/.test(file)
@@ -126,15 +258,20 @@ test("only main pushes and the daily schedule can run the roadmap, without pull 
   assert.equal(sources.has("roadmap"), false);
   for (const { source } of sources.values()) assert.ok(!source.startsWith("roadmap.yml/"));
   const workflow = readYaml(join(dir, "roadmap.yml"), "roadmap.yml");
-  assert.deepEqual(workflow.on, { push: { branches: ["main"] }, schedule: [{ cron: "23 22 * * *" }] });
+  const { schedule, ...triggers } = workflow.on as { schedule: { cron: string }[] };
+  assert.deepEqual(triggers, { push: { branches: ["main"] } });
+  assert.equal(schedule.length, 1);
+  assert.match(schedule[0].cron, /^[0-5]?\d 22 \* \* \*$/);
   assert.deepEqual(workflow.permissions, {});
-  const jobs = workflow.jobs as Record<string, { if: string; permissions: unknown; steps: { with?: unknown; run?: string }[] }>;
+  const jobs = workflow.jobs as Record<string, Job>;
   assert.deepEqual(Object.keys(jobs), ["update-issue"]);
   const job = jobs["update-issue"];
-  assert.equal(job.if, "github.repository == 'hyt-sasaki/whyline' && github.ref == 'refs/heads/main'");
+  const starts = condition(job.if);
+  assert.equal(starts(main), true);
+  assert.equal(starts({ ...main, repository: "other/fork" }), false);
+  assert.equal(starts({ ...main, ref: "refs/heads/topic" }), false);
   assert.deepEqual(job.permissions, { contents: "read", issues: "write" });
-  assert.deepEqual(job.steps[0].with, { ref: "refs/heads/main", "persist-credentials": false });
-  assert.deepEqual(job.steps.filter(s => s.run).map(s => s.run), ["node dev/roadmap/issue.ts"]);
+  checkBuild(job.steps, "dev/roadmap/issue.ts", {});
 });
 
 test("the CLI refuses PR events, other branches and other repositories before calling GitHub", () => {
