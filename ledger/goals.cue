@@ -4,16 +4,16 @@ nodes: "GOAL-9bj3": {
 	kind:   "Goal"
 	title:  "定義ファイルと検査で開発を進められる"
 	status: "active"
-	metric: "REQ 33 件が合格し、空のリポジトリで立ち上げから最初の変更までを 3 つのレビューの区分すべてで流せて、不整合の週次件数が出る"
-	budget: "3 週間と L1 の実行スクリプト 300 行"
-	due:    "2026-12-27"
+	metric: "この GOAL の REQ がすべて合格し、空のリポジトリで立ち上げから最初の変更までを 3 つのレビューの区分すべてで流せて、不整合の週次件数が出る"
+	budget: "5 週間と L1 の実行スクリプト 300 行"
+	due:    "2027-01-09"
 }
 
 nodes: "GOAL-m483": {
 	kind:   "Goal"
 	title:  "状態遷移を宣言して検査できる"
 	status: "planned"
-	metric: "REQ 16 件が合格し、小さな新規アプリ 1 つで状態遷移のあるモジュールを 1 つ作れた"
+	metric: "この GOAL の REQ がすべて合格し、小さな新規アプリ 1 つで状態遷移のあるモジュールを 1 つ作れた"
 	budget: "入口で決める"
 	after:  ["GOAL-9bj3"]
 	entry:  "GOAL-9bj3 が done。製品側の .ts を import できることを実測した"
@@ -43,7 +43,7 @@ nodes: "GOAL-wcvg": {
 	kind:   "Goal"
 	title:  "既存のコードに導入できる"
 	status: "planned"
-	metric: "REQ 3 件が合格し、decision-harness で新しい違反だけが止まる"
+	metric: "この GOAL の REQ がすべて合格し、decision-harness で新しい違反だけが止まる"
 	budget: "入口で決める"
 	after:  ["GOAL-m483", "GOAL-1vh3"]
 	entry:  "GOAL-1vh3 が done"

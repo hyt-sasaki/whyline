@@ -4,6 +4,7 @@ whyline は「なぜ（Goal）からコードまでの線」を保つための�
 TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファイル（`ledger/`）と SPARQL ルール（`rules/`）を検査する。
 `src/` は配る製品、`dev/` はこのリポジトリの開発用の道具を置く。
 準備は `mise run setup` → `mise run check`。
+編集後のフックが動かないときは、ファイルを編集するたびにルートで `mise exec -- node src/main.ts check` を実行し、`violation` の行で違反（存在しない ID への参照など）と直し方を確かめる。
 
 ## 必ず守ること
 

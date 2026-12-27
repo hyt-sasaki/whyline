@@ -32,6 +32,7 @@ test("状態、管理者の番、6 つの目的、できること地図、くわ
 test("M1〜M6 の進みは REQ、一覧は Issue を数え、期日と今日の線は M1 にだけ置く", () => {
   const f = mapFixture();
   const d = dashboard(f.api, now, f.project);
+  d.board.stages[0].due = "2026-12-27";
   const page = html(d, null);
   const rows = [...page.matchAll(/data-stage="(M\d)">([^]*?)<\/article>/g)];
   assert.equal(rows.length, 6);
@@ -104,16 +105,16 @@ test("印、手動、検査ファイル、目的と入口、未テストの順�
   const items = {
     M1: { kind: "Goal", status: "active" }, M2: { kind: "Goal", status: "planned" },
     waiting: { ...req, verify: "manual" }, manual: { ...req, verify: "manual" }, tested: req, planned: req,
-    "REQ-4h3p": active, "REQ-e3mf": active, "REQ-gw3j": active, "REQ-pjre": active, other: active,
+    "REQ-e3mf": active, "REQ-gw3j": active, "REQ-pjre": active, other: active,
   } as const;
   const ledger = { items, waiting: { waiting: true } };
   const files = ["waiting.test.ts", "manual.test.ts", "tested.test.ts"];
   const usage = "Usage: whyline init | whyline query impact <ID> | whyline route [--base <ref>]";
   const result = requirements(ledger, files, usage);
   assert.deepEqual(result.map(r => r.state), [
-    "pending", "manual", "tested", "planned", "planned", "untested", "planned", "untested", "untested",
+    "pending", "manual", "tested", "planned", "untested", "planned", "untested", "untested",
   ]);
-  assert.equal(requirements(ledger, files, usage + " | whyline init area <名前>")[4].state, "untested");
+  assert.equal(requirements(ledger, files, usage + " | whyline query roadmap")[5].state, "untested");
 });
 
 test("割り当て表にある ID が定義ファイルにないときは失敗する。逆は割り当てなしとして許す", () => {

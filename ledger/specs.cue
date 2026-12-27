@@ -3,7 +3,7 @@ package ledger
 nodes: "SPEC-ynxh": {
 	kind:  "Spec"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-n2qg", "REQ-wfs3", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-n2qg", "REQ-wfs3", "REQ-29tc", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
 }
 
 nodes: "REQ-t6kc": {
@@ -106,6 +106,14 @@ nodes: "REQ-wfs3": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
 	statement: "規則ごとに合格と違反のフィクスチャが 1 つずつなければ落ちる。違反のフィクスチャで赤くならない規則も落ちる"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "REQ-29tc": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "whyline test は、受け入れテストのファイルが最後まで動いたことを確かめられなければ、そのファイルの終了コードが 0 でも違反にし、ファイルのパスを示す。読み込みやテストの途中で終わったときと、テストが 1 件もないときを含む。実装待ちの印があっても違反にする"
 	verify:    "test"
 	category:  "function"
 }
@@ -313,7 +321,7 @@ nodes: "REQ-pap6": {
 nodes: "REQ-w9qt": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "lint・依存・型の規則は雛形にコピーせず、npm パッケージの設定を読み込む薄いファイルにする。キットの版を上げると規則が更新される"
+	statement: "キットが配る lint・依存・型の設定は、製品にコピーせず、npm パッケージの設定を読み込む薄いファイルで使う。どれを使うかは製品が選ぶ。キットの版を上げると、選んだ設定の規則が更新される"
 	verify:    "test"
 	category:  "constraint"
 }
@@ -331,52 +339,6 @@ nodes: "REQ-bt3z": {
 	goal:      "GOAL-9bj3"
 	statement: "立ち上げスキルに従うと、空のリポジトリが「雛形があり、最初の GOAL と REQ が定義ファイルにあり、検査が通る」状態になる"
 	verify:    "manual"
-	category:  "function"
-}
-
-nodes: "SPEC-46e1": {
-	kind:  "Spec"
-	title: "製品コードの骨格"
-	reqs:  ["REQ-4h3p", "REQ-a7jj", "REQ-cq0q", "REQ-dj2y", "REQ-1e1p"]
-}
-
-nodes: "REQ-4h3p": {
-	kind:      "Req"
-	goal:      "GOAL-9bj3"
-	statement: "whyline init area <名前> が src/<名前>/{domain,app,adapters} と公開の入口を置く"
-	verify:    "test"
-	category:  "function"
-}
-
-nodes: "REQ-a7jj": {
-	kind:      "Req"
-	goal:      "GOAL-9bj3"
-	statement: "依存が adapters → app → domain の向きに逆らう、または domain が I/O のモジュールを import すると落ちる"
-	verify:    "test"
-	category:  "function"
-}
-
-nodes: "REQ-cq0q": {
-	kind:      "Req"
-	goal:      "GOAL-9bj3"
-	statement: "app と adapters の関数の複雑さが上限（2）を超えると落ちる"
-	verify:    "test"
-	category:  "function"
-}
-
-nodes: "REQ-dj2y": {
-	kind:      "Req"
-	goal:      "GOAL-9bj3"
-	statement: "別のモジュールの内部（公開の入口以外）を import すると落ちる"
-	verify:    "test"
-	category:  "function"
-}
-
-nodes: "REQ-1e1p": {
-	kind:      "Req"
-	goal:      "GOAL-9bj3"
-	statement: "判別共用体の分岐漏れが落ちる"
-	verify:    "test"
 	category:  "function"
 }
 
@@ -451,7 +413,7 @@ nodes: "REQ-1rkk": {
 nodes: "REQ-26ed": {
 	kind:      "Req"
 	goal:      "GOAL-m483"
-	statement: "whyline check は domain を読み込み、Workflow・State・Transition・ExtensionPoint・Variant をグラフに加える。抽出結果はリポジトリに保存しない。読み込みはリポジトリの読み取りだけを許した権限で走り、通信、書き込み、子プロセスの起動はできない。Node.js の権限フラグは通信を止めないので、通信の禁止は CI では OS の隔離（コンテナやネットワーク名前空間）で保証し、手元では新しい Node.js で止まるかを先に確かめる。製品の domain は型を剥がすだけで読めるよう、erasableSyntaxOnly と拡張子つきの相対 import で書く"
+	statement: "whyline check は、defineWorkflow か defineExtensionPoint を使うモジュールの domain を読み込み、Workflow・State・Transition・ExtensionPoint・Variant をグラフに加える。抽出結果はリポジトリに保存しない。読み込みはリポジトリの読み取りだけを許した権限で走り、通信、書き込み、子プロセスの起動はできない。Node.js の権限フラグは通信を止めないので、通信の禁止は CI では OS の隔離（コンテナやネットワーク名前空間）で保証し、手元では新しい Node.js で止まるかを先に確かめる。製品の domain は型を剥がすだけで読めるよう、erasableSyntaxOnly と拡張子つきの相対 import で書く"
 	verify:    "test"
 	category:  "function"
 }
@@ -475,7 +437,7 @@ nodes: "REQ-2sa6": {
 nodes: "REQ-3k90": {
 	kind:      "Req"
 	goal:      "GOAL-m483"
-	statement: "遷移の関数は同期で純粋である。domain で async、時刻、乱数、I/O を使うと落ちる"
+	statement: "遷移の関数は同期で純粋である。defineWorkflow を使うモジュールの domain で async、時刻、乱数、I/O を使うか、I/O のモジュールを import すると落ちる"
 	verify:    "test"
 	category:  "function"
 }
@@ -507,7 +469,7 @@ nodes: "REQ-629a": {
 nodes: "SPEC-0d86": {
 	kind:  "Spec"
 	title: "構造の規則"
-	reqs:  ["REQ-3rch", "REQ-43k0", "REQ-47v0", "REQ-4p1a"]
+	reqs:  ["REQ-3rch", "REQ-43k0", "REQ-47v0"]
 }
 
 nodes: "REQ-3rch": {
@@ -531,14 +493,6 @@ nodes: "REQ-47v0": {
 	goal:      "GOAL-m483"
 	statement: "あるモジュールの状態名や種類名を、別のモジュールが文字列で直書きすると落ちる。検査の対象は比較と case の値に現れる文字列に限り、代入やログは対象にしない。比較相手の型や判別キーまで見るかは GOAL-m483 で試す。lint の規則で見つけ、規則に渡す名前は抽出結果から組み立てる。ソースを文字列として検索しない"
 	verify:    "test"
-	category:  "function"
-}
-
-nodes: "REQ-4p1a": {
-	kind:      "Req"
-	goal:      "GOAL-m483"
-	statement: "3 層と構造の規則は domain を持つモジュールだけに当てる。domain を持たないモジュールには、理由の DEC がなければ違反になる"
-	verify:    "rule"
 	category:  "function"
 }
 
@@ -635,7 +589,7 @@ nodes: "SPEC-7nfm": {
 nodes: "REQ-abcq": {
 	kind:      "Req"
 	goal:      "GOAL-1vh3"
-	statement: "モジュールの公開の入口と外部 API の、互換性を壊す変更は、対応する DEC がなければ落ちる"
+	statement: "製品が公開の入口に指定したファイルと外部 API の、互換性を壊す変更は、対応する DEC がなければ落ちる"
 	verify:    "test"
 	category:  "function"
 }
@@ -775,21 +729,13 @@ nodes: "REQ-jv5k": {
 nodes: "SPEC-k27r": {
 	kind:  "Spec"
 	title: "基準と段階導入"
-	reqs:  ["REQ-kdzf", "REQ-kg17", "REQ-kjyt"]
+	reqs:  ["REQ-kdzf", "REQ-kjyt"]
 }
 
 nodes: "REQ-kdzf": {
 	kind:      "Req"
 	goal:      "GOAL-wcvg"
 	statement: "whyline init --adopt が、今ある違反を 1 つの DEC に属する例外として書き出し、直後の検査が通る"
-	verify:    "test"
-	category:  "function"
-}
-
-nodes: "REQ-kg17": {
-	kind:      "Req"
-	goal:      "GOAL-wcvg"
-	statement: "3 層の規則を、モジュールごとに有効にできる。有効にしたモジュールは戻せない（戻すには DEC が要る）"
 	verify:    "test"
 	category:  "function"
 }

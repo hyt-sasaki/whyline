@@ -41,9 +41,9 @@ export function reviewFields(body = "") {
     }
     items.push({ view, prevention, kind });
   }
-  const last = lines.findLast(line => line.trim());
-  if (!items.length && last?.trimEnd() === "<!-- review-verdict: fix -->") missing.add("- 要修正:");
-  return { missing, items };
+  const fix = lines.findLast(line => line.trim())?.trimEnd() === "<!-- review-verdict: fix -->";
+  if (!items.length && fix) missing.add("- 要修正:");
+  return { missing, items, hasFindings: items.length > 0 || fix };
 }
 
 export function isCheckProposal(prevention = "") {
