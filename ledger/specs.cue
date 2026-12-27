@@ -175,7 +175,7 @@ nodes: "REQ-kkd8": {
 nodes: "REQ-3aqd": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "whyline route は、レビューの区分とともに変更の種類を返す。種類は「製品」「仕様」「開発」の 3 つで、差分のパスが paths.cue の product に当たれば製品、spec に当たれば仕様、どちらにも当たらなければ開発とする。2 種類以上に当たれば、当たった種類をすべて返す"
+	statement: "whyline route は、REQ-6edn の JSON に、変更の種類の一覧を kinds として足す。種類は「製品」を product、「仕様」を spec、「開発」を development とする。差分のパスが paths.cue の kinds で product に当たれば製品、spec に当たれば仕様、どちらにも当たらなければ開発で、当て方は paths と同じにする。消したパスは基点の kinds、足したパスは HEAD の kinds、両方にあるパスは両方の kinds で決める。REQ-8nye で実装の PR に許す実装待ちの印の削除は数えない。当たった種類をすべて、product、spec、development の順に 1 回ずつ並べ、差分がなければ空の配列にする"
 	verify:    "test"
 	category:  "interface"
 }
