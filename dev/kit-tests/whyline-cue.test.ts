@@ -3,12 +3,12 @@ import { execFileSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { GOAL, REQ, SPEC, assertClean, check, ledger, makeRepo, pendingMarker } from "../../acceptance/run.ts";
+import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, pendingMarker } from "../../acceptance/run.ts";
 
 function implementation(t: TestContext, requirements: string[] = []) {
   const marker = "ledger/pending/REQ-0001.cue";
   const cwd = makeRepo({
-    "ledger/project.cue": ledger(GOAL, REQ, SPEC, 'paths: {"ledger/": "contract", "src/": "impl"}', ...requirements),
+    "ledger/project.cue": ledger(GOAL, REQ, GROUP, 'paths: {"ledger/": "contract", "src/": "impl"}', ...requirements),
     [marker]: pendingMarker("REQ-0001"),
     "src/work.ts": "",
   });
