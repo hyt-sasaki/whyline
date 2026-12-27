@@ -2,6 +2,8 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { offlineCue } from "../../dev/external/cue.ts";
+import { gitOutput, localGit } from "../../dev/external/git.ts";
 import { validTarget, type Candidate, type Target } from "../../dev/github/merge-target.ts";
 
 // 書き込み権限のない job で実行する。PR のファイルを作業場所に展開せず、
@@ -9,20 +11,21 @@ import { validTarget, type Candidate, type Target } from "../../dev/github/merge
 export function route(target: Target, root = process.cwd()): string | Candidate {
   if (!validTarget(target)) throw new Error("対象の PR とコミットが不明です。");
   const cwd = mkdtempSync(join(tmpdir(), "whyline-route-"));
-  const run = (command: string, ...args: string[]) => execFileSync(command, args, {
-    cwd, timeout: 90_000, encoding: "utf8", stdio: "pipe", maxBuffer: 16 * 1024 * 1024,
-    env: { PATH: process.env.PATH, HOME: cwd, GIT_CONFIG_NOSYSTEM: "1", GIT_NO_LAZY_FETCH: "1",
-      GIT_ALLOW_PROTOCOL: "file", CUE_REGISTRY: "none" },
-  });
+  const options = {
+    cwd, timeout: 90_000, stdio: "pipe", maxBuffer: 16 * 1024 * 1024,
+    env: { PATH: process.env.PATH, HOME: cwd, ...localGit, ...offlineCue },
+  } as const;
+  const git = (...args: string[]) => gitOutput(args, options);
   try {
-    const main = run("git", "-C", root, "rev-parse", "HEAD").trim();
-    run("git", "clone", "--shared", "--no-checkout", "--template=", "--", root, ".");
-    run("git", "update-ref", "--no-deref", "HEAD", target.head);
+    const main = git("-C", root, "rev-parse", "HEAD").trim();
+    git("clone", "--shared", "--no-checkout", "--template=", "--", root, ".");
+    git("update-ref", "--no-deref", "HEAD", target.head);
     // 判定の道具、フックと配布スキルは小さな変更や移動でも管理者が読む（#323）。
-    const paths = run("git", "diff", "--no-renames", "--name-only", "-z", "--ignore-submodules=none",
+    const paths = git("diff", "--no-renames", "--name-only", "-z", "--ignore-submodules=none",
       main + "...HEAD", "--", "src", "apm");
     if (paths) return "src/ または apm/ に変更があります。";
-    const result = JSON.parse(run(process.execPath, join(root, "src/main.ts"), "route", "--base", main));
+    const result = JSON.parse(execFileSync(process.execPath, [join(root, "src/main.ts"), "route", "--base", main],
+      { ...options, encoding: "utf8" }));
     if (result.route !== "auto-merge") return "main の判定が「読まずにマージ」ではありません。";
     return { number: target.number, head: target.head, main };
   } finally {
