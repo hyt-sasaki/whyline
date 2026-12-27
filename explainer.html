@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>最初のテストはどこに書く？｜whyline-start</title>
+<style>
+:root{color-scheme:light;--ink:#142e3c;--sub:#465e68;--green:#006951;--red:#9b3f25;--line:#c8d6d7;--paper:#fff;--wash:#eef6f5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.75 -apple-system,BlinkMacSystemFont,"Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif;overflow-wrap:anywhere}
+main{margin:auto;padding:24px clamp(16px,5vw,48px) 48px;max-width:940px}
+h1,h2,h3,p,dl,dd,figure,ol{margin:0}
+h1{font-size:clamp(25px,4.75vw,40px);line-height:1.35;letter-spacing:-.034em;margin:19px 0 10px;text-wrap:balance}
+h2{font-size:clamp(21px,3.4vw,27px);line-height:1.5;letter-spacing:-.02em;margin-bottom:10px}
+h3{font-size:18px;line-height:1.6}
+a{color:#00645c;text-decoration-thickness:1px;text-underline-offset:.19em}
+a:hover,a:focus-visible{color:#813b0c}
+a:focus-visible,summary:focus-visible{outline:3px solid #d78d34;outline-offset:4px}
+code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+code{font-size:.92em}
+.kicker{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding-bottom:11px;border-bottom:2px solid var(--ink);color:var(--sub);font-size:13px;font-weight:600}
+.kicker span:first-child{color:var(--green);font-weight:800;letter-spacing:.07em}
+.lede{max-width:46em}
+aside{margin-top:18px;padding:12px 16px;background:#fff7e7;border-left:4px solid #b5640e;font-size:14px;line-height:1.7}
+aside strong{color:#783c08;display:block;margin-bottom:3px;font-size:15px}
+aside ol{list-style-position:outside;padding-left:1.45em}
+section{margin-top:30px}
+.label{font-size:13px;color:var(--sub);font-weight:650}
+figure{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:14px 0 12px}
+.diff{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;padding:13px 14px;font-size:15px;line-height:1.72}
+.diff>*{min-width:0}
+.removed{background:#fff5ee;border-left:4px dashed #b45232}
+.added{background:#ebf8f2;border-left:4px solid #00705b}
+.diff a{font-weight:750}
+.removed a{color:#943517}
+.removed mark{background:#fee1d1}
+.added mark{background:#bef0d9}
+mark{color:inherit;padding:1px 2px}
+.trace{display:block;max-width:515px;width:100%;margin:8px auto}
+.trace text{font-family:inherit;fill:var(--ink);font-size:14px;font-weight:650}
+.trace .small{font-size:12.5px}
+.trace .before{fill:var(--red)}
+.trace .after{fill:var(--green)}
+.trace a:hover text{text-decoration:underline}
+figcaption,.fine{font-size:14px;color:var(--sub)}
+figcaption{padding:5px 12px 12px}
+.flow{list-style:none;padding:0 0 0 5px;margin-top:15px}
+.flow li{position:relative;padding:0 0 18px 48px;min-height:50px}
+.flow li:last-child{padding-bottom:0}
+.flow li:not(:last-child)::before{content:"";position:absolute;left:15px;top:23px;bottom:-6px;border-left:2px solid #76ae9d}
+.num{display:grid;place-items:center;position:absolute;left:0;top:-1px;width:32px;height:32px;border-radius:50%;background:var(--ink);color:white;font:700 15px/1 ui-monospace,monospace}
+.flow li:last-child .num{background:var(--green)}
+.flow b{display:block}
+.flow p{font-size:15px;color:var(--sub)}
+.question{background:var(--wash);margin-top:20px;padding:14px 17px;border-top:2px solid var(--green)}
+details{min-width:0;margin-top:9px}
+summary{cursor:pointer;color:var(--green);font-weight:700;font-size:15px;line-height:1.65}
+summary::marker{color:#297762}
+details[open]>summary{margin-bottom:10px}
+.question>details{margin:0}
+.question summary{font-size:16px}
+.question p{font-size:15px}
+#record{padding-top:21px;border-top:2px solid var(--ink)}
+.record{border-bottom:1px solid var(--line);padding:13px 0 18px}
+.record>summary{font-size:17px;padding-right:.2em;color:var(--ink)}
+.record>summary span{color:var(--green);font-size:13px;letter-spacing:.04em;padding-right:7px}
+.record>p,.record dd{font-size:15px}
+.record dl{margin:10px 0 3px}
+.record dt{margin:12px 0 2px;font-weight:730;color:var(--sub);font-size:14px}
+.record dd{margin:0}
+pre{font-size:13px;line-height:1.65;color:#f5fafb;background:#112e39;padding:14px;overflow-x:auto;max-width:100%;margin:10px 0;border-radius:5px;tab-size:2;white-space:pre;overflow-wrap:normal}
+.status{color:var(--green);font-weight:750}
+.stop,.record>summary .stop{color:var(--red);font-weight:750}
+.smallnote{font-size:13px;color:var(--sub);padding-top:14px}
+@media(max-width:565px){
+main{padding-top:15px}
+body{font-size:15px}
+.kicker{font-size:12px}
+h1{margin-top:15px}
+.diff{display:block;padding:10px 12px;font-size:14px}
+.diff a{display:block;margin-bottom:3px}
+aside{font-size:13px;padding:10px 12px}
+section{margin-top:23px}
+.flow li{padding-left:42px}
+.flow p,.record>p,.record dd{font-size:14px}
+.question{padding:12px}
+}
+</style>
+</head>
+<body><main>
+<header>
+<div class="kicker"><span>WHYLINE &nbsp; / &nbsp; #283</span><span>PR の「何が変わるか」と「判断してほしいこと」</span></div>
+<h1>最初のテストはどこに書く？</h1>
+<p class="lede">要求（REQ）のテストは <strong><code>acceptance/</code></strong> に書きます。<a href="https://github.com/hyt-sasaki/whyline/issues/36" target="_blank" rel="noopener">空のリポジトリでの試行</a> では、置き場所と TypeScript の準備で 2 回止まりました。初めて使う人に <code>whyline-start</code> の 13 手順の中で両方を案内します。</p>
+<aside>
+<strong>マージは保留　｜　未検証 4 件</strong>
+<ol>
+<li>検査の担当による初見の再試行。</li>
+<li>whyline 本体の全検査は main の必須チェックを取得できず停止（HTTP 403）。</li>
+<li>本体の開発用スキルの再取得も停止（HTTP 403）。</li>
+<li>Issue と PR の本文にある ID の GitHub 経由での照合。手元の定義とは照合済みです。</li>
+</ol>
+</aside>
+</header>
+<section>
+<p class="label">配布する SKILL.md　／　手順 11 の実際の文面</p>
+<figure>
+<div class="diff removed"><a href="https://github.com/hyt-sasaki/whyline/blob/df76684/apm/.apm/skills/whyline-start/SKILL.md#L18" target="_blank" rel="noopener">変更前</a><div>自動で確かめる REQ は <mark>whyline-change の手順でテストか規則を用意し</mark>、未実装なら実装待ちの印を付ける。</div></div>
+<div class="diff added"><a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/apm/.apm/skills/whyline-start/SKILL.md#L24-L25" target="_blank" rel="noopener">変更後</a><div>自動で確かめる REQ には受け入れテストか規則を用意する。受け入れテストは <mark><code>acceptance/&lt;REQ の ID&gt;.&lt;確かめること&gt;.test.ts</code> に <code>node:test</code></mark> で書く。未実装なら whyline-change の手順 4 に従って実装待ちの印を付ける。</div></div>
+<svg class="trace" viewBox="0 0 340 168" role="img" aria-labelledby="trace-title trace-desc" data-deps-map="">
+<title id="trace-title">手順 11 からテストと実装待ちの印へ</title>
+<desc id="trace-desc">変更前はテストの作り方を別の手順に委ねていました。変更後はテストをその場で書き、未実装なら印を付けるためだけに手順 4 に進みます。</desc>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#006951"/></marker></defs>
+<g fill="none" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">
+<path d="M66 30H145M191 30H216" stroke="#ae4a2d" stroke-dasharray="4 5"/>
+<path d="M158 24l11 12m0-12-11 12" stroke="#ae4a2d" stroke-width="3"/>
+<path d="M66 95H112" stroke="#006951" marker-end="url(#tip)"/>
+<path d="M216 95H288" stroke="#006951" marker-end="url(#tip)"/>
+<path d="M233 95V117Q233 122 238 122H244L251 138H281Q305 138 305 114" stroke="#006951" stroke-dasharray="4 3" marker-end="url(#tip)"/>
+<circle cx="233" cy="95" r="3.8" fill="#006951" stroke="none"/>
+<circle cx="305" cy="95" r="14" fill="#ebf8f2" stroke="#006951"/>
+<path d="M298 95L303 100 312 90" stroke="#006951"/>
+<path d="M11 58H329" stroke="#cedbda" stroke-width="1"/>
+</g>
+<a href="https://github.com/hyt-sasaki/whyline/blob/df76684/apm/.apm/skills/whyline-start/SKILL.md#L18" target="_blank" rel="noopener">
+<circle cx="45" cy="30" r="19" stroke="#a8422b" stroke-width="2" fill="#fff5ef"/>
+<text class="before" x="45" y="35" text-anchor="middle">11</text>
+<rect x="217" y="12" width="112" height="36" rx="4" fill="#fff5ee" stroke="#aa583b" stroke-dasharray="4 3" id="unknown"/>
+<text class="before" x="273" y="35" text-anchor="middle" data-explainer-shape="unknown">テストはどこ？</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/apm/.apm/skills/whyline-start/SKILL.md#L24-L25" target="_blank" rel="noopener">
+<circle cx="45" cy="95" r="19" fill="#006951"/>
+<text x="45" y="100" text-anchor="middle" style="fill:white">11</text>
+<path d="M114 75H200L216 91V113H114Z" fill="#e2f5ed" stroke="#006951" stroke-width="1.7"/>
+<path d="M200 75V91H216" fill="none" stroke="#006951" stroke-width="1.7"/>
+<text x="164" y="100" text-anchor="middle" class="after">テスト</text>
+</a>
+<text x="305" y="71" class="small after" text-anchor="middle">検査へ</text>
+<text x="104" y="143" class="small" text-anchor="end">未実装なら</text>
+<a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/apm/.apm/skills/whyline-change/SKILL.md#L11" target="_blank" rel="noopener">
+<path d="M249 157V120L275 124 265 130 275 136 249 133Z" fill="#dff5eb" stroke="#006951" stroke-width="1.8"/>
+<text x="115" y="143" class="small after">印は手順 4</text>
+</a>
+</svg>
+<figcaption>変更後はテストをその場で書き、実装待ちの印だけを <a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/apm/.apm/skills/whyline-change/SKILL.md#L10-L11" target="_blank" rel="noopener">whyline-change</a> で確認します。図の線は手順の流れです。</figcaption>
+</figure>
+</section>
+<section>
+<h2>型検査の準備はいつする？</h2>
+<p>手順 4 で CLI と一緒に済ませます。導入先の検査では定義と受け入れテストの両方を確かめます。</p>
+<ol class="flow">
+<li><span class="num">1</span><b>何ができれば達成か</b><p>目的と制約に加え、<a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/ledger/schema.cue#L15-L21" target="_blank" rel="noopener">達成の目安と予算</a> を聞きます。例は「書名を入力してすぐに確認できる」「1 時間、費用なし」です。</p></li>
+<li><span class="num">4</span><b>どの版を入れるか</b><p>CLI とスキルは同じコミットから。<a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/src/template/mise.toml#L1-L4" target="_blank" rel="noopener">雛形の Node.js 24</a> に合わせ、TypeScript と <code>@types/node@24</code> を入れます。</p></li>
+<li><span class="num">8</span><b>何を最初のコミットに含めるか</b><p><code>node_modules/</code> を除外し、<a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/apm/.apm/skills/whyline-start/SKILL.md#L18-L20" target="_blank" rel="noopener">生成した一式</a> を検査側・実装側・どちらでもないものに分けます。例えば <code>apm.yml</code> は検査側にしました。分類を雛形のままにすると、今回の例では 7 件の違反になりました。</p></li>
+<li><span class="num">9</span><b>どう名前を付けるか</b><p><a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/ledger/schema.cue#L5-L8" target="_blank" rel="noopener">種類名と 4 文字</a> で ID を決めます。書名を登録する要求を <code>REQ-bk01</code> とすると、テストは <code>acceptance/REQ-bk01.add-title.test.ts</code> です。</p></li>
+<li><span class="num">12</span><b>失敗したのはなぜか</b><p>実装待ちの印を付けたテストが失敗しても、<code>pending</code> だけなら導入先の検査は終了 0 です。<a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/apm/.apm/skills/whyline-start/SKILL.md#L26-L30" target="_blank" rel="noopener">失敗の理由</a> が未実装だと確かめ、定義・テスト・印を次のコミットにまとめます。</p></li>
+</ol>
+<div class="question">
+<details><summary>実装ができてテストが通ったら、印を残したままでも検査は通る？</summary>
+<p>検査は止まります。テストが通っても印が残ると、<a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/src/tools/test.ts#L122-L126" target="_blank" rel="noopener">判定は違反</a> になります。<a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/src/kernel/check-output.ts#L25-L30" target="_blank" rel="noopener">終了コードを決める処理</a> は違反だけを数えます。</p></details>
+</div>
+</section>
+<section id="record">
+<h2>確かめたこと</h2>
+<p class="fine">確かめたコミット　<a class="mono" href="https://github.com/hyt-sasaki/whyline/commit/da74ab7" target="_blank" rel="noopener">da74ab79652cb76f8a925f944e06a0a1bc68e0f9</a></p>
+<p class="fine">01〜03 は導入先、04 はマージ前に残る確認です。各項目を開くと結果と根拠を読めます。</p>
+<details class="record">
+<summary><span>01</span>同じ SHA の CLI とスキルを両方の経路で導入　<span>通った</span></summary>
+<p>手順 5 の GitHub 経由と手順 6 の手元のパス経由で、同じ手順と型を導入できるか確かめました。</p>
+<dl>
+<dt>自動の検査で足りない理由</dt>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/dev/kit-tests/apm.test.ts#L19-L30" target="_blank" rel="noopener">配布テスト</a> は手元のフォルダーを使います。公開した SHA の指定や npm で実際に入る型の版は対象外です。</dd>
+<dt>確かめ方と結果</dt>
+<dd>同じ配布物を 2 つの空のリポジトリに入れ、スキルの導入元だけを変えました。両方で <code>.agents/</code> と <code>.claude/</code> の対象 2 ファイルが原本と一致し、Node.js と型のメジャーバージョンはともに 24 でした。<strong class="status">通った。</strong></dd>
+<dt>これで足りると言える理由</dt>
+<dd>初期化前に読んだ雛形と生成された設定は同じでした。両方の導入先で、配布されたスキルに登場するコマンドも照合しました。</dd>
+</dl>
+<details><summary>手順 4〜7 のコマンドと出力（抜粋）</summary>
+<pre>配布元
+$ git rev-parse HEAD
+da74ab79652cb76f8a925f944e06a0a1bc68e0f9
+$ npm pack --silent --pack-destination &lt;保存先&gt;
+whyline-kit-0.0.0.tgz
+
+導入先 2 か所で同じ配布物を使用
+$ npm install --save-dev &quot;&lt;保存先&gt;/whyline-kit-0.0.0.tgz&quot; typescript @types/node@24
+$ npm ls --depth=0
+├── @types/node@24.19.5
+├── @whyline/kit@0.0.0
+└── typescript@7.1.2
+
+手順 5（GitHub）
+$ apm install &quot;hyt-sasaki/whyline/apm#da74ab79652cb76f8a925f944e06a0a1bc68e0f9&quot; --target claude,codex
+  [+] github.com/hyt-sasaki/whyline/apm #da74ab79652cb76f8a925f944e06a0a1bc68e0f9 @da74ab79
+手順 6（手元）
+$ apm install &quot;&lt;配布元の絶対パス&gt;/apm&quot; --target claude,codex
+  |-- 5 skill(s) integrated -&gt; .agents/skills/, .claude/skills/
+
+どちらの導入先でも
+$ ./node_modules/.bin/whyline init
+$ head -4 mise.toml
+[tools]
+node = &quot;24&quot;
+cue = &quot;0.18&quot;
+&quot;github:microsoft/apm&quot; = &quot;0.39&quot;
+$ mise trust</pre>
+</details>
+</details>
+<details class="record">
+<summary><span>02</span>初回コミットに生成物を含め、分類の有無を比較　<span>通った</span></summary>
+<p>初期化で作る 3 項目に npm と APM の生成物を加えても、検査が止まらないか確かめました。</p>
+<dl>
+<dt>自動の検査で足りない理由</dt>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/dev/sandbox.ts#L14-L28" target="_blank" rel="noopener">既存の試行用リポジトリ</a> は初回コミットを雛形の 3 項目に限っています。スキルの配置先とロックファイルの分類漏れは分かりません。</dd>
+<dt>確かめ方と結果</dt>
+<dd>初回に手元の経路では 27 ファイル、GitHub 経由ではライセンスの写し 10 ファイルを含む 37 ファイルをコミットしました。手元の経路で <code>ledger/paths.cue</code> だけを雛形に戻すと 7 件の違反で終了 1、分類を戻すと 0 件で終了 0 です。<strong class="status">通った。</strong></dd>
+<dt>これで足りると言える理由</dt>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/src/tools/check.ts#L36-L51" target="_blank" rel="noopener">検査対象はコミット済みのパス</a> です。2 経路とも生成物をコミットした状態で確かめ、未追跡のファイルは残りませんでした。</dd>
+</dl>
+<details><summary>コミットした範囲、7 件の内訳と比較結果</summary>
+<pre>$ git status --short
+?? .agents/
+?? .claude/
+?? .codex/
+?? .gitignore
+?? apm.lock.yaml
+?? apm.yml
+?? ledger/
+?? mise.lock
+?? mise.toml
+?? package-lock.json
+?? package.json
+$ git check-ignore node_modules/ apm_modules/
+node_modules/
+apm_modules/
+
+初回コミット後
+$ git ls-files | wc -l
+手元      27
+GitHub    37
+
+雛形だけで比較
+$ mise run check
+{&quot;rules&quot;:9,&quot;violations&quot;:7}
+REQ-zvpj の id を抜粋
+.agents/, .claude/, .codex/, .gitignore, apm.lock.yaml, apm.yml, package-lock.json
+終了コード 1
+
+今回の例で加えた分類
+paths: {
+  &quot;.agents/&quot;: &quot;check&quot;
+  &quot;.claude/&quot;: &quot;check&quot;
+  &quot;.codex/&quot;: &quot;check&quot;
+  &quot;.gitignore&quot;: &quot;free&quot;
+  &quot;apm.lock.yaml&quot;: &quot;check&quot;
+  &quot;apm.yml&quot;: &quot;check&quot;
+  &quot;package-lock.json&quot;: &quot;hard&quot;
+}
+
+分類を戻した後
+$ mise run check
+{&quot;rules&quot;:9,&quot;violations&quot;:0}
+終了コード 0</pre>
+</details>
+</details>
+<details class="record">
+<summary><span>03</span>実装待ちの理由を読み、定義とテストを保存　<span>通った</span></summary>
+<p>書名の登録を例に、実装待ちの理由を読んでからコミットし、そのあとも同じ結果になるか確かめました。</p>
+<dl>
+<dt>自動の検査で足りない理由</dt>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/acceptance/REQ-csb2.init-check-runs-tests.test.ts#L42-L56" target="_blank" rel="noopener">既存の受け入れテスト</a> は型検査に必要なファイルをコピーします。手順 4 のインストールから手順 13 のコミットまでの組み合わせは試していません。</dd>
+<dt>確かめ方と結果</dt>
+<dd>本の登録を確かめるテストを <code>node:test</code> で書き、実装待ちの印を付けました。失敗の理由にある <code>src/books.mjs</code> は実際にまだありません。どちらの経路でも、コミット前後ともに <code>pending</code> は 1 件で終了 0 でした。<strong class="status">通った。</strong></dd>
+<dt>これで足りると言える理由</dt>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/src/tools/test.ts#L99-L107" target="_blank" rel="noopener">実装待ちの型検査</a> を通ってテストが動き、<code>cannot evaluate</code> は出ませんでした。導入元が違っても 4 回の出力は一致しました。</dd>
+</dl>
+<details><summary>実際に書いたテストと検査結果（抜粋）</summary>
+<pre>acceptance/REQ-bk01.add-title.test.ts
+import assert from &quot;node:assert/strict&quot;;
+import { execFileSync } from &quot;node:child_process&quot;;
+import { existsSync } from &quot;node:fs&quot;;
+import { test } from &quot;node:test&quot;;
+
+test(&quot;登録した書名を表示する&quot;, () =&gt; {
+  assert.ok(existsSync(&quot;src/books.mjs&quot;), &quot;src/books.mjs がありません&quot;);
+  const title = execFileSync(process.execPath, [&quot;src/books.mjs&quot;, &quot;add&quot;, &quot;銀河鉄道の夜&quot;], { encoding: &quot;utf8&quot; });
+  assert.equal(title.trim(), &quot;銀河鉄道の夜&quot;);
+});
+
+コミットの前後で一致した出力から抜粋
+$ mise run check
+[*] All 15 check(s) passed
+{&quot;rules&quot;:9,&quot;violations&quot;:0}
+{&quot;rules&quot;:0,&quot;violations&quot;:0}
+出力の判定と理由
+verdict = pending
+message = REQ-bk01.add-title.test.ts: 実装待ちのテスト「登録した書名を表示する」が失敗しました: src/books.mjs がありません
+終了コード 0
+
+$ git diff --name-only HEAD^ HEAD
+acceptance/REQ-bk01.add-title.test.ts
+ledger/pending/REQ-bk01.cue
+ledger/project.cue
+$ git status --short --branch
+## main</pre>
+</details>
+</details>
+<details class="record">
+<summary><span>04</span>マージ前に残る確認　<span class="stop">未検証 4 件</span></summary>
+<p>初見の再試行と、whyline 本体で外部に照会する検査が残っています。</p>
+<dl>
+<dt>自動の検査で足りない理由</dt>
+<dd>初めて読む人がどこで迷うかは自動で判定できません。ほかの 3 件は GitHub への照会が必要です。</dd>
+<dt>確かめ方と結果</dt>
+<dd>① 初見の再試行は検査の担当が行います。② main の必須チェックと ③ 外部スキルの取得は HTTP 403 でした。④ 本文の ID 照合は GitHub から取得できず、手元で Issue と PR 案を定義に照らしました。<strong class="stop">未検証（別の読み手による試行と外部への再照会が必要）。</strong></dd>
+<dt>この確認で分かる範囲</dt>
+<dd>手元の試行で確認できたのは、案内した手順が実行できるところまでです。初見の再試行と、接続できる環境での検査を待ってマージを判断します。</dd>
+</dl>
+<details><summary>whyline 本体の検査で止まった箇所と本文の照合（抜粋）</summary><pre>$ mise run check
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+終了コード 2
+
+$ mise run check:skills
+- GitHub refused the anonymous request to github.com while verifying that commit 4b36f09c2754e7663f93afe1ee8b79b684e59356 of https://github.com/DietrichGebert/ponytail.git is reachable (HTTP 403) without an auth challenge, so APM sent no credential.
+[x] 2 of 8 check(s) failed
+終了コード 1
+
+$ mise run body:check 283
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。
+
+手元の定義と dev/body-check.ts で照合
+Issue #283 IDs: REQ-tv22 undefined: 0
+title IDs: REQ-tv22 undefined: 0
+body IDs: none undefined: 0</pre></details>
+</details>
+</section>
+<p class="smallnote">対象は <a href="https://github.com/hyt-sasaki/whyline/issues/283" target="_blank" rel="noopener">Issue #283</a> の配布用スキル 2 ファイルです。CLI、雛形、規則に変更はありません。</p>
+</main>
+</body>
+</html>
