@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>空白を一つ足すと、なぜ短くなるのか ｜ whyline #196</title>
+<style>
+:root{color-scheme:light;--ink:#142e39;--mute:#48616c;--edge:#cfdbd9;--paper:#fbfbf7;--link:#065a75;--teal:#0c665e;--deep:#163b41;--sand:#fff2d8;--rust:#933d24;--sky:#e0f2ec}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.85 "Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif;overflow-wrap:anywhere}
+main{margin:auto;max-width:870px;padding:26px clamp(16px,5vw,42px) 72px}
+header{border-top:4px solid var(--teal);padding-top:14px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.3em;font-weight:700;color:var(--teal);font-size:13px;letter-spacing:.04em}
+h1,h2,h3,p,figure,dl,dd,pre{margin:0}
+h1,h2,h3{line-height:1.48;letter-spacing:-.025em;text-wrap:balance}
+h1{font-size:clamp(26px,4.65vw,40px);margin:.55em 0 .52em}
+h2{font-size:clamp(22px,3.4vw,29px);margin-bottom:.6em}
+h3{font-size:18px}
+p+p{margin-top:.6em}
+a{color:var(--link);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{color:var(--rust)}
+a:focus-visible,summary:focus-visible{outline:3px solid #cc6a26;outline-offset:3px}
+code,pre{font-family:ui-monospace,"SFMono-Regular",Consolas,"Noto Sans Mono CJK JP",monospace}
+code{font-size:.9em;background:#e4edea;border-radius:4px;padding:.08em .28em;overflow-wrap:anywhere}
+.intro{max-width:44em;line-height:1.8}
+.notice{background:var(--sand);color:#553b1f;border-inline-start:4px solid #ba601f;padding:14px 18px;margin-top:20px;font-size:14px;line-height:1.75}
+.notice strong{display:block;font-size:18px;color:#803b18;margin-bottom:4px}
+.notice code{background:#f4e2c4}
+section{border-top:1px solid var(--edge);padding-top:26px;margin-top:34px}
+.eyebrow{font-size:13px;letter-spacing:.04em;color:var(--teal);font-weight:700;margin-bottom:6px}
+figure{border:1px solid var(--edge);background:white;border-radius:14px;padding:16px}
+svg{width:100%;height:auto;display:block;max-width:412px;margin:auto}
+svg text{fill:var(--ink);font-size:13px;font-family:"Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif;font-weight:600}
+svg .small{font-size:12px;font-weight:500}
+svg .red{fill:var(--rust)}svg .green{fill:var(--teal)}
+svg .white{fill:white}
+svg a:hover rect,svg a:focus-visible rect{stroke:var(--link);stroke-width:2}
+svg a{cursor:pointer}
+figcaption,.note,.commit{font-size:14px;color:var(--mute);line-height:1.75}
+figcaption{border-top:1px solid var(--edge);padding-top:10px;margin-top:12px}
+.split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:24px}
+.split>*{min-width:0}
+.example{padding:10px 12px;background:#e9efef;border-radius:6px;font-size:14px;margin:.9em 0}
+.example b{background:#166c60;color:white;padding:0 4px;border-radius:4px}
+.links{margin-top:.9em;font-size:14px}
+.links>a{display:inline-block;margin-right:12px}
+.question{background:var(--deep);border-radius:14px;color:white;padding:22px 24px}
+.question .eyebrow{color:#95e2cf}
+.question a{color:#b5eee8}
+.question code{color:white;background:#2a555a}
+.question details{background:#224b51;border:1px solid #5e8588}
+.question summary{color:white}
+.question details p{margin:.3em 1em 1em}
+.commit{margin:0 0 14px}.commit code{font-size:13px}
+article{padding-top:20px;margin-top:22px;border-top:1px dashed #abbdb9}
+article h3{margin-bottom:.55em}
+dl{display:grid;grid-template-columns:minmax(105px,23%) minmax(0,1fr);gap:9px 16px;font-size:15px}
+dt{font-weight:700;color:var(--teal)}
+dd{min-width:0}
+details{border-radius:8px;border:1px solid var(--edge);background:white;margin-top:14px;min-width:0}
+summary{cursor:pointer;color:var(--link);font-size:15px;font-weight:700;padding:10px 14px}
+details .detail{padding:0 12px 12px;font-size:14px}
+pre{overflow-x:auto;background:#142e39;color:#f3f8f7;border-radius:6px;font-size:13px;line-height:1.75;padding:12px;white-space:pre;max-width:100%;margin-top:9px}
+.detail p{margin-top:10px}
+footer{margin-top:32px;padding-top:18px;border-top:1px solid var(--edge);font-size:14px;color:var(--mute)}
+@media(max-width:710px){.split{grid-template-columns:minmax(0,1fr);gap:14px}main{padding-top:16px}figure{padding:12px}.notice{padding:12px 14px}.question{padding:18px}section{padding-top:22px;margin-top:26px}}
+@media(max-width:520px){body{font-size:15px;line-height:1.82}dl{display:block}dt{margin-top:9px;margin-bottom:1px;font-size:14px}.top{font-size:12px}figure{padding:10px}h1{letter-spacing:-.04em}h3{font-size:17px}.notice{font-size:13px}.detail{font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="top"><span>whyline 　/　 #196</span><span>PR 本文「何が変わるか」の補足</span></div>
+<h1>空白を一つ足すと、なぜ短くなるのか</h1>
+<div class="intro"><p><a href="https://github.com/hyt-sasaki/whyline/pull/188" >PR #188</a> では、リンクに日本語の文が続いたため、資料の投稿を GitHub に 3 回断られた。</p><p>資料を載せる前に、<code>mise run artifacts:put</code> が URL の先頭から次の空白までを調べる。今は URL から空白までが UTF-8 で 150 バイトを超えると、最初の通信より前に行番号と直し方が分かる。</p></div>
+<aside class="notice"><strong>未検証 4 件</strong>
+<p><code>main</code> の必須チェックとワークフローの照合、外部スキルの再取得とロックの照合、Issue #196 の本文に未定義の要求 ID などがないかの確認、この PR への資料の掲載。</p>
+<p>必須チェックを取得できず、手元の全体検査は停止した。プロキシ経由での必須チェックの取得、外部スキルの取得、PR の作成はいずれも HTTP 403 で、資料の掲載は試せなかった。</p>
+</aside>
+</header>
+<section>
+<div class="eyebrow">01　長さの数え方</div>
+<h2>行全体と、URL から数えた長さ</h2>
+<div class="split">
+<div>
+<p><a href="https://github.com/hyt-sasaki/whyline/issues/196" >Issue #196</a> と同じ 115 文字・193 バイトの行をテスト用に作った。</p><p>先頭の <code>[集計](</code> は URL の手前にあるので、9 バイトを除いた 184 バイトが検査の対象になる。</p>
+<div class="example">空白を入れる位置<br><span>[集計](…/data.ts)</span><b>空白</b>に同じデータを渡して…</div>
+<p><code>)</code> の直後に半角の空白を一つ足すと、行は 194 バイトに増えても、数えるのは URL と <code>)</code> の 73 バイトまでだ。</p>
+<p class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/04debcb/dev/artifacts-put.test.ts#L60-L83" >テストの再現例を読む</a> </p>
+</div>
+<figure>
+<svg id="count" viewBox="0 0 344 239" role="img" aria-labelledby="count-title count-desc">
+<title id="count-title">半角空白を入れた前後で、数える長さを比べる</title>
+<desc id="count-desc">リンクの URL と閉じかっこは 73 バイト。続く文の 111 バイトを加えると 184 バイトで上限を超える。空白を入れれば 73 バイトで止まる。</desc>
+<text x="7" y="20">空白なし</text><text class="red" x="336" y="20" text-anchor="end">184 バイト・停止</text>
+<a href="https://github.com/hyt-sasaki/whyline/blob/04debcb/dev/artifacts-put.ts#L14-L16" aria-label="数え方のコード" >
+<rect x="8" y="35" width="127" height="42" fill="#18635f" rx="5" id="url-top"/>
+<text class="white" x="71.5" y="61" text-anchor="middle" data-explainer-shape="url-top">URL と )　73</text>
+<rect x="135" y="35" width="193" height="42" fill="#a14329" rx="5" id="jp-top"/>
+<text class="white" x="207" y="61" text-anchor="middle" data-explainer-shape="jp-top">続く文　111</text>
+</a>
+<path d="M8 81v7H328v-7" stroke="#a14329" stroke-width="2" fill="none"/>
+<path d="M269 27v76" stroke="#142e39" stroke-width="1.7" stroke-dasharray="4 3"/>
+<text class="small" x="270" y="119" text-anchor="middle">上限 150</text>
+<text x="7" y="148">空白あり</text><text class="green" x="336" y="148" text-anchor="end">73 バイト・通過</text>
+<a href="https://github.com/hyt-sasaki/whyline/blob/04debcb/dev/artifacts-put.test.ts#L73-L83" aria-label="空白を入れたテスト" >
+<rect x="8" y="163" width="127" height="42" fill="#18635f" rx="5" id="url-bottom"/>
+<text class="white" x="71.5" y="189" text-anchor="middle" data-explainer-shape="url-bottom">URL と )　73</text>
+<rect x="145" y="163" width="193" height="42" fill="#edf0ec" stroke="#a9b7b4" stroke-dasharray="4 3" rx="5" id="jp-bottom"/>
+<text x="241.5" y="189" text-anchor="middle" data-explainer-shape="jp-bottom">続く文は数えない</text>
+</a>
+<path d="M8 209v7H135v-7" stroke="#18635f" stroke-width="2" fill="none"/>
+<path d="M140 156v65h14" stroke="#18635f" stroke-width="1.5" fill="none"/>
+<text x="160" y="226" class="small green">空白で区切る</text>
+</svg>
+<figcaption>棒の長さはバイト数を表す。上下の棒から、<a href="https://github.com/hyt-sasaki/whyline/blob/04debcb/dev/artifacts-put.ts#L10-L23" >数える処理</a> とテストを開ける。</figcaption>
+</figure>
+</div>
+</section>
+<section>
+<div class="eyebrow">02　決めたこと</div>
+<h2>GitHub に接続する前に全文を調べる</h2>
+<div class="split">
+<figure>
+<svg id="flow" data-deps-map="" viewBox="0 0 340 486" role="img" aria-labelledby="flow-title flow-desc">
+<title id="flow-title">上限を超える入力をどこで止めるか</title>
+<desc id="flow-desc">変更前は PR の情報を取得して投稿し、GitHub が拒否した。変更後は手元の検査で分岐し、上限を超えたら通信せず停止する。上限以内のときだけ PR の確認と投稿へ進む。</desc>
+<defs>
+<marker id="grey-arrow" markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto"><path d="M0 0L6 3.5 0 7Z" fill="#586f77"/></marker>
+<marker id="green-arrow" markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto"><path d="M0 0L6 3.5 0 7Z" fill="#0c665e"/></marker>
+</defs>
+<text x="69" y="20" text-anchor="middle">変更前</text>
+<text x="238" y="20" text-anchor="middle" class="green">変更後</text>
+<path d="M139 9V478" stroke="#cdd8d5" stroke-dasharray="3 4"/>
+<a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/dev/artifacts-put.ts#L35-L47" aria-label="変更前の処理" >
+<rect id="old-doc" x="8" y="38" width="122" height="48" rx="7" fill="#eaf0ef"/>
+<text x="69" y="67" text-anchor="middle" data-explainer-shape="old-doc">入力ファイル</text>
+<path d="M69 86V146" fill="none" stroke="#586f77" stroke-width="2" marker-end="url(#grey-arrow)"/>
+<rect id="old-get" x="8" y="150" width="122" height="57" rx="7" fill="#eaf0ef"/>
+<text x="69" y="173" text-anchor="middle" data-explainer-shape="old-get">PR を確認</text>
+<text class="small" x="69" y="193" text-anchor="middle" data-explainer-shape="old-get">本文を読む</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/dev/artifacts-put.ts#L48-L61" aria-label="変更前の送信" >
+<path d="M69 207V248" fill="none" stroke="#586f77" stroke-width="2" marker-end="url(#grey-arrow)"/>
+<rect id="old-put" x="8" y="252" width="122" height="47" rx="7" fill="#eaf0ef"/>
+<text x="69" y="281" text-anchor="middle" data-explainer-shape="old-put">本文を送信</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/issues/196" aria-label="投稿を断られた経緯" >
+<path d="M69 299V335" fill="none" stroke="#586f77" stroke-width="2" marker-end="url(#grey-arrow)"/>
+<rect id="old-end" x="8" y="339" width="122" height="48" rx="7" fill="#fbe8e0"/>
+<text class="red small" x="69" y="368" text-anchor="middle" data-explainer-shape="old-end">GitHub が拒否</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/04debcb/dev/artifacts-put.ts#L55-L56" aria-label="通信の前にファイルを読む" >
+<rect id="new-doc" x="162" y="38" width="156" height="48" rx="7" fill="#e0f2ec"/>
+<text x="240" y="67" text-anchor="middle" data-explainer-shape="new-doc">本文を読む</text>
+<path d="M240 86V106" fill="none" stroke="#0c665e" stroke-width="2" marker-end="url(#green-arrow)"/>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/04debcb/dev/artifacts-put.ts#L10-L23" aria-label="全行を調べる" >
+<path d="M240 110L321 152 240 194 159 152Z" fill="#e0f2ec" stroke="#0c665e" stroke-width="1.8"/>
+<text x="240" y="157" text-anchor="middle" class="green">全行を検査</text>
+<path d="M240 194V246" fill="none" stroke="#a14329" stroke-width="2.5"/>
+<text x="250" y="225" class="red small">超過あり</text>
+<path d="M182 247h116l14 14v23l-14 14H182l-14-14v-23Z" fill="#a14329"/>
+<text x="240" y="268" class="white" text-anchor="middle">行番号を表示</text>
+<text x="240" y="287" class="white small" text-anchor="middle">通信なしで停止</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/04debcb/dev/artifacts-put.ts#L57-L69" aria-label="上限以内なら PR を確認する" >
+<path d="M159 152H151V367H175" stroke="#0c665e" stroke-width="2.5" fill="none" marker-end="url(#green-arrow)"/>
+<text x="240" y="324" text-anchor="middle" class="small green">全件 150 バイト以内</text>
+<rect id="new-get" x="179" y="339" width="122" height="57" rx="7" fill="#e0f2ec"/>
+<text x="240" y="362" text-anchor="middle" data-explainer-shape="new-get">PR を確認</text>
+<text class="small" x="240" y="382" text-anchor="middle" data-explainer-shape="new-get">HTML も検査</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/04debcb/dev/artifacts-put.ts#L71-L77" aria-label="PR の再確認後に本文を送信する" >
+<path d="M240 396V423" stroke="#0c665e" stroke-width="2" fill="none" marker-end="url(#green-arrow)"/>
+<rect id="new-put" x="179" y="427" width="122" height="47" rx="7" fill="#0c665e"/>
+<text x="240" y="456" text-anchor="middle" class="white" data-explainer-shape="new-put">本文を送信</text>
+</a>
+</svg>
+<figcaption>左は #188 のように長さで断られた場合。右は手元での分岐。図の各段階から根拠を開ける。製品の <code>src/</code> に依存関係の変更はない。</figcaption>
+</figure>
+<div>
+<p>Markdown でも HTML でも資料の本文を最後まで調べる。上限を超えた箇所があれば行番号をまとめて示し、PR の情報を取得する前に止まる。</p>
+<p><code>http://</code> と <code>https://</code> から数え、閉じかっこや HTML のタグでも区切らない。URL 自体が長ければ、たとえばコードへのリンクでは commit の SHA を 7 桁に短くする。画像の <code>data:</code> URL は対象外だ。</p>
+<p>上限以内なら、PR の base（変更先）と head（変更元）の commit を確認する。<code>explainer</code> では HTML の表示も検査する。投稿の直前に両方の commit を再確認する。</p>
+<div class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/04debcb/dev/artifacts-put.ts#L10-L23" >長さの判定</a> <a href="https://github.com/hyt-sasaki/whyline/blob/04debcb/dev/artifacts-put.ts#L51-L77" >通信の順序</a> <a href="https://github.com/hyt-sasaki/whyline/blob/04debcb/.apm/skills/issue-pr-artifacts/SKILL.md#L97" >資料の書き方</a> </div>
+</div>
+</div>
+</section>
+<section class="question">
+<div class="eyebrow">03　コードを読んで予想する</div>
+<h2>検査のあとでファイルを直したら？</h2>
+<p>最初に PR の情報を問い合わせている間に手元の Markdown ファイルを書き換えたら、どちらの本文が送られるだろうか。</p>
+<p class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/04debcb/dev/artifacts-put.ts#L55-L77" >ファイルを読む所から順に見る</a> </p>
+<details><summary>答えと根拠を開く</summary>
+<p>PR の base と head のどちらも更新されていなければ、書き換える前の本文を送る。検査に使った <code>body</code> を一時ファイルに保存し、元のファイルを読み直さないからだ。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/04debcb/dev/artifacts-put.ts#L62-L77" >一時ファイルの作成と送信</a> を見ると、投稿に使うファイル名を確認できる。</p>
+</details>
+</section>
+<section id="evidence">
+<div class="eyebrow">04　PR 本文「判断してほしいこと」の補足</div>
+<h2>確かめたこと</h2>
+<p class="commit">確かめた commit　<code>04debcb7fba33ed73f04768a90558722f88418a2</code></p>
+<p>GitHub と通信する <code>gh</code> だけを呼び出しと送信内容を記録するコマンドに置き換え、手元で <code>mise run artifacts:put</code> を実行した。記録の 999999 はテスト専用の番号で、実際の PR に送信した記録ではない。</p>
+<article>
+<h3>1　空白がない行で、通信する前に止まるか</h3>
+<dl>
+<dt>テストで足りない理由</dt><dd>テストは Node.js から直接実行する。普段使う mise のタスクを含めて、実際に接続を試みた回数までは調べない。</dd>
+<dt>確かめ方と結果</dt><dd>再現例を 3 行目に置いた。行番号と直し方を表示して終了コード 1、IP 接続の試行は 0 回。空白を入れると PR の情報を 2 回取得し、投稿の処理を 1 回呼んで終了コード 0。<strong>通った。</strong></dd>
+<dt>根拠の範囲</dt><dd>違反時の通信の有無は、子プロセスも含む接続の記録と、テスト用の <code>gh</code> の記録で確かめた。空白を入れた本文と送信内容もバイト単位で一致した。</dd>
+</dl>
+<details><summary>実行したコマンドと出力</summary>
+<div class="detail"><p>検査用の環境で実行した。コマンドと出力のうち、診断と判定に使った箇所を示す。</p>
+<pre>$ strace -f -e trace=connect -o /workspace/scratch/196/entry/too_long/connect.txt mise run artifacts:put -- 999999 walkthrough /workspace/scratch/196/entry/too_long/file.md
+URL の始まりから次の空白までが UTF-8 で 150 バイトを超えています。
+3 行目（184 バイト）
+リンクの後ろに空白を入れてください。URL 自体が長ければ短くしてください。
+$ grep -c 'AF_INET' /workspace/scratch/196/entry/too_long/connect.txt
+0</pre>
+<pre>$ mise run artifacts:put -- 999999 walkthrough /workspace/scratch/196/entry/fixed/file.md
+walkthrough	04debcb7fba33ed73f04768a90558722f88418a2</pre>
+<p>通信の代わりに記録した呼び出し</p>
+<pre>too_long exit 1 gh 0
+IP connect calls 0
+fixed exit 0 gh GET,GET,PUT</pre>
+</div>
+</details>
+</article>
+<article>
+<h3>2　空白や文字の種類で境界が変わらないか</h3>
+<dl>
+<dt>テストで足りない理由</dt><dd>自動テストにある日本語、タブ、全角の空白に加え、英字の大文字と小文字、絵文字、改行の違いを組み合わせた場合も調べた。</dd>
+<dt>確かめ方と結果</dt><dd>4 種類の URL の始まり、6 種類の末尾、6 種類の空白、149・150・151 バイトを組み合わせた。上限以内の 288 例は通り、151 バイトの 144 例はすべて行番号と長さが一致した。<strong>通った。</strong></dd>
+<dt>根拠の範囲</dt><dd>長さごとに文字と空白を替えて結果を照合した。同じ行に長い URL が二つある場合も、両方の長さと行番号が出た。</dd>
+</dl>
+<details><summary>組み合わせと実際の出力</summary>
+<div class="detail">
+<p>末尾を英字、閉じかっこ、日本語、閉じかっこと文、HTML のタグを含む文、絵文字に替えた。区切りは半角と全角の空白、タブ、改行しない空白、em スペース、垂直タブ。行末は LF・CRLF・CR とした。</p>
+<p>出力の <code>144 cases fail</code> は、想定どおり投稿を止めた 151 バイトの 144 例を指す。</p>
+<pre>$ python3 /workspace/scratch/196/entry/matrix.py
+matrix-pass exit 0 gh GET,GET,PUT
+288 cases pass
+matrix-fail exit 1 gh 0
+144 cases fail
+double exit 1 gh 0</pre>
+<p>テスト用のスクリプトから、上限以内の本文と超過を含む本文を別々に <code>mise run artifacts:put</code> に渡した。</p>
+</div>
+</details>
+</article>
+<article>
+<h3>3　検査した本文と、投稿する本文は一致するか</h3>
+<dl>
+<dt>テストで足りない理由</dt><dd>自動テストでは投稿の途中で元ファイルや PR を変えていない。HTML の表示検査もテスト用のコマンドに置き換えている。</dd>
+<dt>確かめ方と結果</dt><dd>最初の問い合わせ中に元ファイルを変更しても、記録した本文は検査したものと一致した。base と head をそれぞれ途中で変更すると、どちらも投稿の前に止まった。長い <code>data:</code> 画像を入れた資料は Chromium で表示を検査し、検査済みの印が付いた。<strong>通った。</strong></dd>
+<dt>根拠の範囲</dt><dd>Markdown は全文、HTML は全文に印を足した内容を比較した。GitHub が実際に受理し表示するかは、手元の記録から判断できない。</dd>
+</dl>
+<details><summary>送信前の再確認と HTML 検査の出力</summary>
+<div class="detail">
+<p>GET は PR 情報の取得、PUT は投稿。いずれもテスト用の記録。</p>
+<pre>$ python3 /workspace/scratch/196/entry/check.py
+head_change exit 1 gh GET,GET
+base_change exit 1 gh GET,GET
+wrong_head exit 1 gh GET
+reread exit 0 gh GET,GET,PUT
+missing_label exit 1 gh GET
+long_html exit 1 gh 0
+data_img exit 0 gh GET,GET,PUT</pre>
+<p>head が更新されたときの診断</p>
+<pre>$ mise run artifacts:put -- 999999 walkthrough /workspace/scratch/196/entry/head_change/file.md
+検査中に PR の base または head が更新されたため、載せませんでした。</pre>
+<p>6,000 文字のデータを含む画像を埋め込んだときの出力</p>
+<pre>$ mise run artifacts:put -- 999999 explainer /workspace/scratch/196/entry/data_img/explainer.html
+/tmp/whyline-artifacts-T2XzMD/explainer.html:360px: はみ出しなし
+/tmp/whyline-artifacts-T2XzMD/explainer.html:900px: はみ出しなし
+explainer	04debcb7fba33ed73f04768a90558722f88418a2</pre>
+</div>
+</details>
+</article>
+<article>
+<h3>4　スキルの配置先とロックが一致するか</h3>
+<dl>
+<dt>テストで足りない理由</dt><dd>外部の 3 スキルを再取得できず、通常の APM の検査が途中で止まった。</dd>
+<dt>確かめ方と結果</dt><dd>変更前と変更後のローカルスキルを、別々の作業用ディレクトリで <code>apm install</code> により配置し直した。両方で監査 15 項目が通り、生成結果の差は資料用スキルのコピー 2 ファイルとロックのハッシュ 4 か所。<strong>手元での照合は通った。</strong></dd>
+<dt>根拠の範囲</dt><dd>変更前の生成結果が #243 のローカル分と一致することを確認し、変更分だけを反映した。外部スキルの定義は変わらず、ロックのハッシュと手元の 140 ファイルが一致した。外部の配布元との照合は未検証。</dd>
+</dl>
+<details><summary>ローカルスキルの再配置と照合結果</summary>
+<div class="detail">
+<p>どちらの作業用ディレクトリでも、プロジェクト内のスキル 3 件と元の配置先 2 か所を指定した。実行結果の抜粋。</p>
+<pre>$ apm install
+  |-- 3 skill(s) integrated -&gt; .agents/skills/, .claude/skills/
+$ apm audit --ci
+[+] No drift detected
+[*] All 15 check(s) passed</pre>
+<pre>$ sha256sum .{apm,agents,claude}/skills/issue-pr-artifacts/SKILL.md
+08589a98112887dee530a8bb28c9bd388215be16f297b7909406eb0e639d943a  .apm/skills/issue-pr-artifacts/SKILL.md
+08589a98112887dee530a8bb28c9bd388215be16f297b7909406eb0e639d943a  .agents/skills/issue-pr-artifacts/SKILL.md
+08589a98112887dee530a8bb28c9bd388215be16f297b7909406eb0e639d943a  .claude/skills/issue-pr-artifacts/SKILL.md</pre>
+</div></details>
+</article>
+<article>
+<h3>外部での確認が残る理由</h3>
+<p>必須チェックの取得に失敗し、手元の全体検査は通らなかった。Issue #196 の本文にある要求 ID などを定義ファイルと照合する <code>body:check</code> は、終了コードが 0 でも照合できなかったと警告した。PR の作成時にも HTTP 403 が返り、この環境では実際の掲載を試せなかった。</p>
+<details><summary>取得できなかった検査と出力</summary>
+<div class="detail">
+<pre>$ mise run check
+[check:workflows] workflow を照合できません: fetch failed
+[check:workflows] ERROR task failed</pre>
+<p>通常実行と、同じタスクで Node.js にプロキシとシステムの証明書を使わせた場合の順に示す。</p>
+<pre>$ mise run check:workflows
+workflow を照合できません: fetch failed
+$ mise run check:workflows
+workflow を照合できません: main の ruleset が読めません（HTTP 403）</pre>
+<pre>$ mise run check:skills
+[x] 2 of 8 check(s) failed
+[check:skills] ERROR task failed
+$ mise run body:check 196
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</pre>
+</div>
+</details>
+</article>
+</section>
+<footer>基点は <a href="https://github.com/hyt-sasaki/whyline/commit/813ce4f" >#243 の 813ce4f</a> 。<a href="https://github.com/hyt-sasaki/whyline/compare/813ce4f...04debcb" >#196 の変更だけを比較する</a> </footer>
+</main>
+</body>
+</html>
