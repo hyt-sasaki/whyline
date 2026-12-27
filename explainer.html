@@ -106,10 +106,9 @@ h1{letter-spacing:0}
 <p class="lead">「読まずにマージ」は管理者が差分を読む手間を省ける区分です。今もマージ操作は管理者が担います。PR の行き先（マージ先のブランチ）だけを変えると、<a href="https://github.com/hyt-sasaki/whyline/pull/329" >前の判定が残ります</a>。そのまま自動化すると、読むべき差分を見逃します。</p>
 <p class="lead"><strong>今の main で区分を出し直し、検査とレビューがそろった「読まずにマージ」の PR に絞ります。本文の「マージしてよいか」が「よい」で始まる場合だけ通します。</strong> 偽の GitHub で PR #102 の差分を替えて試しました。</p>
 <aside class="notice">
-<strong>未検証 7 件</strong>
-<p><b>修正後の 14357b6 で外部照合 2 件が HTTP 403 で停止。</b> main の保護設定の取得と、スキル管理ツール APM による配布元の照合です。</p>
-<p><b>マージ後の本番試行は 5 件。</b> ① 3 区分の PR、② src/ と apm/ の除外、③ 判定後の push、④ 検査・ページ・ロードマップの完了、⑤ Closes で Issue が閉じるかです。</p>
-<p>旧版 c963f7a は検査の担当が全検査を通しました。Issue 本文の要求 ID は手元の定義と照合済みです。</p>
+<strong>未検証 5 件</strong>
+<p><b>この変更が main に入ったあと、実際の GitHub で試します。</b> ① 3 区分の PR、② src/ と apm/ の除外、③ 判定後の push、④ 検査・ページ・ロードマップの完了、⑤ Closes で Issue が閉じるかです。</p>
+<p>検査の担当は <b>14357b6</b> で、実装の担当の環境で HTTP 403 になった外部照合 2 件を含む全検査の通過を確認しました。Issue 本文の要求 ID も定義と照合済みです。</p>
 </aside>
 </header>
 
@@ -160,7 +159,7 @@ h1{letter-spacing:0}
 <text x="89" y="28" data-explainer-shape="doc">README.md</text>
 <text x="89" y="48" data-explainer-shape="doc">読まずにマージ</text>
 <text x="89" y="96" data-explainer-shape="contract">ledger/specs.cue</text>
-<text x="89" y="116" data-explainer-shape="contract">要求・テストだけ</text>
+<text x="89" y="116" data-explainer-shape="contract" font-size="11.2">要求とテストの差分だけ読む</text>
 <text x="89" y="160" data-explainer-shape="hard">check.yml</text>
 <text x="89" y="180" data-explainer-shape="hard">全部読む</text>
 <text x="89" y="224" data-explainer-shape="protected">src/ または apm/</text>
@@ -382,7 +381,7 @@ fork | PUT 0 | merged false | dispatch 0 | 対象の PR が変わったか、手
 47 検出 merge-route.ts 保護された設定
 マージ要求を検出 47/47</pre></details></article>
 <article><h3>4　マージと後続起動のどちらで止まったか</h3><dl><dt>追加で試す理由</dt><dd>GitHub のエラーや空の応答は、関数単位の成功例だけでは再現できません。</dd><dt>手順と結果</dt><dd>偽の GitHub の読取失敗ではマージ要求 0 件。マージ失敗では起動 0 件。成功時は main へ 3 件を要求し、ページだけが失敗すると残り 2 件を起動して失敗した名前を報告しました。<b class="pass">通った。</b></dd><dt>分かる範囲</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/github/auto-merge.test.ts#L203-L229" >失敗時の検査</a> と入口の記録から、マージを再送しないこと、起動できないものを見分けることが分かります。実際の権限や公開の完了は本番試行で確認します。</dd></dl></article>
-<article><h3>5　先行 PR と今回の差分を区別できるか</h3><dl><dt>追加で試す理由</dt><dd>先行 PR #373 は #364 を含みます。main との比較だけでは、今回の自動マージで変えた範囲が分かりません。</dd><dt>手順と結果</dt><dd>main からは 43 ファイル、#364 からは 39 ファイル、<strong>#373 からは今回の 15 ファイル</strong>です。#373 を取り込む前の 14357b6 からは 26 ファイル、取り込んだ直後の 5efae08 からは 2 ファイルです。どの比較でも CLI の出力 34 場面は一致し、src/ の依存の追加と削除は 0 件でした。<b class="pass">通った。</b></dd><dt>分かる範囲</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/issue-pr/output-diff.ts#L32-L63" >同じ入力</a> で比べたのは CLI の振る舞いです。今回変わるのは GitHub 上の判定とマージの手順です。</dd></dl><figure>
+<article><h3>5　先行 PR と今回の差分を区別できるか</h3><dl><dt>追加で試す理由</dt><dd>先行 PR #373 は #364 を含みます。main との比較だけでは、今回の自動マージで変えた範囲が分かりません。</dd><dt>手順と結果</dt><dd>main からは 43 ファイル、#364 からは 39 ファイル、<strong>#373 からは今回の 15 ファイル</strong>です。#373 を取り込む前の 8234200 からは 26 ファイル、取り込んだ直後の 5efae08 からは 2 ファイルです。どの比較でも CLI の出力 34 場面は一致し、src/ の依存の追加と削除は 0 件でした。<b class="pass">通った。</b></dd><dt>分かる範囲</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/issue-pr/output-diff.ts#L32-L63" >同じ入力</a> で比べたのは CLI の振る舞いです。今回変わるのは GitHub 上の判定とマージの手順です。</dd></dl><figure>
 <svg data-deps-map viewBox="0 0 380 96" role="img" aria-label="src の依存の変更は追加ゼロ、削除ゼロ" style="max-width:460px">
 <rect id="deps" x="1" y="1" width="378" height="94" rx="8" fill="#f2f6f8" stroke="#c0d4da"/>
 <g stroke="#076b59" fill="none" stroke-width="3.5" stroke-linejoin="round">
@@ -421,11 +420,11 @@ mise run deps:diff -- 61ef3831813f94a5d173af378e5d073daedb887a 14357b6a76293aaef
   "edges": []
 }
 
-git diff --stat 14357b6a76293aaef261e34f87413065fe9920aa 14357b6a76293aaef261e34f87413065fe9920aa（末尾）
+git diff --stat 8234200c010bc982130828a1ed61301b0dc77c59 14357b6a76293aaef261e34f87413065fe9920aa（末尾）
  26 files changed, 482 insertions(+), 184 deletions(-)
-mise run output:diff -- 14357b6a76293aaef261e34f87413065fe9920aa 14357b6a76293aaef261e34f87413065fe9920aa
+mise run output:diff -- 8234200c010bc982130828a1ed61301b0dc77c59 14357b6a76293aaef261e34f87413065fe9920aa
 比較できた 34 場面は違いなし
-mise run deps:diff -- 14357b6a76293aaef261e34f87413065fe9920aa 14357b6a76293aaef261e34f87413065fe9920aa --json
+mise run deps:diff -- 8234200c010bc982130828a1ed61301b0dc77c59 14357b6a76293aaef261e34f87413065fe9920aa --json
 {
   "nodes": [],
   "edges": []
@@ -440,7 +439,7 @@ mise run deps:diff -- 5efae0831b414108f7779b32f5dbc3695878e0c9 14357b6a76293aaef
   "nodes": [],
   "edges": []
 }</pre></details></article>
-<article><h3>6　外部の設定と照合できるか</h3><dl><dt>追加で試す理由</dt><dd>手元の設定例だけでは、main の実際の保護やスキルの配布元を確定できません。</dd><dt>手順と結果</dt><dd>旧版 c963f7a は検査の担当が全検査を通し、古い main から出した実際の PR でも区分を出し直せました。修正後の 14357b6 では、main のルールセットの取得と、APM によるスキル <code>ponytail</code> の固定コミットの照合が HTTP 403 で止まりました。<b class="stop">通らなかった。</b></dd><dt>分かる範囲</dt><dd>必須の 2 件を指定した模擬応答と workflow 6 件の整合は確認できました。実際のルールセットとスキルは検査の担当の環境で再照合が必要です。</dd></dl><details><summary>失敗した処理と模擬応答での照合</summary><pre>mise run --continue-on-error --report-file check-report.json check
+<article><h3>6　外部の設定と照合できるか</h3><dl><dt>追加で試す理由</dt><dd>模擬応答だけでは、main の実際の保護やスキルの配布元を確認できません。</dd><dt>手順と結果</dt><dd>実装の担当の環境では、main のルールセット取得と、スキル管理ツール APM による <code>ponytail</code> の固定コミットの照合が HTTP 403 で止まりました。検査の担当は同じ <code>14357b6</code> で、<code>check:workflows</code>、<code>check:skills</code> を含む全検査の通過を確認しました。開発用テストは 419 件です。<b class="pass">検査の担当の環境で通った。</b></dd><dt>分かる範囲</dt><dd>検査の担当は <code>node_modules</code> なしの読み込みも確認しました。古い main から出した実際の PR の再判定は、旧版 <code>c963f7a</code> で確認したものです。実際の自動マージと後続の動作は、冒頭の 5 件で確かめます。</dd></dl><details><summary>実装の担当の環境での HTTP 403 と模擬応答の記録</summary><pre>mise run --continue-on-error --report-file check-report.json check
 [check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
 [check:skills]     - GitHub refused the anonymous request to github.com while verifying that commit 4b36f09c2754e7663f93afe1ee8b79b684e59356 of https://github.com/DietrichGebert/ponytail.git is reachable (HTTP 403) without an auth challenge, so APM sent no credential.
 [check:skills] [x] 2 of 8 check(s) failed
