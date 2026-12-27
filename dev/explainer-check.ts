@@ -6,6 +6,31 @@ import type { DependencyDiff } from "./deps-diff.ts";
 
 const widths = [360, 900];
 
+// GitHub が実際に断った形だけを、ページに載せる前に調べる（#327）。
+function markupViolations(html: string): string[] {
+  const errors: string[] = [];
+  const roots: ParentNode[] = [new DOMParser().parseFromString(html, "text/html")];
+  for (const root of roots) {
+    for (const element of root.querySelectorAll("*")) {
+      // template の中身は文書とは別のツリーにある。
+      if (element instanceof HTMLTemplateElement) roots.push(element.content);
+      // form では子の name が localName や getAttributeNames を隠すことがある。
+      const tag = element instanceof HTMLFormElement ? "form" : element.localName;
+      if (tag === "script") {
+        errors.push("GitHub に載らないため、<script> 要素を消してください。開閉には <details> を使ってください");
+      }
+      for (const name of Element.prototype.getAttributeNames.call(element)) {
+        if (name === "value") {
+          errors.push(`GitHub に載らないため、<${tag}> の value 属性を消してください。選択肢は id と CSS の :checked で見分けてください`);
+        } else if (name.startsWith("on")) {
+          errors.push(`GitHub に載らないため、<${tag}> の ${name} 属性を消してください。開閉には <details> を使ってください`);
+        }
+      }
+    }
+  }
+  return errors;
+}
+
 function recordViolations(): string[] {
   const visible = (el: Element) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
   const heading = [...document.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6")]
@@ -161,6 +186,12 @@ async function main(): Promise<void> {
   }
   await withCheckPage(async page => {
     const html = await readFile(file, "utf8");
+    const markupErrors = await page.evaluate(markupViolations, html);
+    if (markupErrors.length) {
+      for (const error of markupErrors) console.error(`${file}: ${error}`);
+      process.exitCode = 1;
+      return;
+    }
     const diff = base && head ? JSON.parse(execFileSync(process.execPath,
       [fileURLToPath(new URL("./deps-diff.ts", import.meta.url)), base, head, "--json"], {
         encoding: "utf8", maxBuffer: 32 * 1024 * 1024,

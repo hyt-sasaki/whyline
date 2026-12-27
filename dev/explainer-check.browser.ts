@@ -29,6 +29,53 @@ function example(name: string) {
   return html.replace("</html>", `${count}${heading}</html>`);
 }
 
+test("ラジオボタンの value を見つけ、選択肢を見分ける方法を示す", () => {
+  const result = run(count + heading + '<input type="radio" name="answer" value="0">');
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /<input>.*value 属性.*消.*id.*CSS.*:checked/);
+});
+
+test("on で始まる属性は大文字でも、要素名と個々の属性名を示す", () => {
+  const result = run(count + heading + '<button ONCLICK="" onpointerdown>答え</button>');
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /<button>.*onclick 属性.*消/);
+  assert.match(result.stderr, /<button>.*onpointerdown 属性.*消/);
+});
+
+test("自分を消す script も実行せずに見つける", () => {
+  const result = run(count + heading + "<ScRiPt>document.currentScript.remove()</ScRiPt>");
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /<script>.*消/);
+});
+
+test("template の中や input 以外の要素でも属性を調べる", () => {
+  const result = run(count + heading + '<template><option VALUE>例</option><svg onload=""></svg></template>');
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /<option>.*value 属性/);
+  assert.match(result.stderr, /<svg>.*onload 属性/);
+});
+
+test("入力欄の name が form のプロパティと重なっても属性を調べる", () => {
+  const result = run(count + heading +
+    '<form onexample><input name="localName"><input name="getAttributeNames"></form>');
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /<form>.*onexample 属性.*消/);
+});
+
+test("id と :checked を使う答え合わせ、コメントや本文に書いた例は通る", () => {
+  const result = run(`${count}${heading}
+    <style>#a:checked ~ p { color: green }</style>
+    <form><fieldset tabindex="0">
+      <input type="radio" name="answer" id="a" checked><label for="a">選ぶ</label><p>正解</p>
+      <button>答え</button><select><option>例</option></select><textarea>value onclick</textarea>
+    </fieldset></form>
+    <details name="notes"><summary>例</summary>
+      <!-- <input value="0" onclick> <script></script> -->
+      <code data-value="0" title="onclick">value="0" onclick &lt;script&gt;</code>
+    </details>`);
+  assert.equal(result.status, 0, result.stderr);
+});
+
 test("「確かめたこと」は本文の語だけでは足りず、見出しに直すと通る", () => {
   const result = run(count + "<p>確かめたこと</p>");
   assert.equal(result.status, 1, result.stderr);
