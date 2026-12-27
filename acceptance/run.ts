@@ -15,10 +15,23 @@ export const KIT = join(import.meta.dirname, "..");
 export const GOAL = `nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}`;
 // verify is "manual": with "rule" or "test" and no rule file or acceptance test, REQ-0001 would be a REQ-f8py violation.
 export const REQ = `nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}`;
-export const SPEC = `nodes: "SPEC-0001": {kind: "Spec", title: "s", reqs: ["REQ-0001"]}`;
+export const GROUP = `nodes: "GROUP-0001": {kind: "Group", title: "s", reqs: ["REQ-0001"]}`;
+// dev/kit-tests/ is on the implementation side and still imports the old name; #345 removes it.
+export { GROUP as SPEC };
 
 /** A ledger file in the product repository. The schema comes from the kit. */
 export const ledger = (...lines: string[]) => ["package ledger", "", ...lines, ""].join("\n");
+
+const made: string[] = [];
+// Every test file is a process of its own, so this runs after its last test. A test cannot forget to clean up.
+process.on("exit", () => { for (const dir of made) rmSync(dir, { recursive: true, force: true }); });
+
+/** A temp directory that goes away with the test process. */
+export function tempDir(name: string): string {
+  const dir = mkdtempSync(join(tmpdir(), `whyline-${name}-`));
+  made.push(dir);
+  return dir;
+}
 
 /**
  * Make a product repository in a temp directory.
@@ -26,7 +39,7 @@ export const ledger = (...lines: string[]) => ["package ledger", "", ...lines, "
  * so either can serve as the base.
  */
 export function makeRepo(files: Record<string, string>, opts: { git?: boolean } = {}): string {
-  const dir = mkdtempSync(join(tmpdir(), "whyline-acc-"));
+  const dir = tempDir("acc");
   for (const [path, body] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), body);
@@ -50,7 +63,7 @@ export function kitCopy(t: TestContext, ...lines: string[]): string {
   const dir = makeRepo({ "ledger/fixture.cue": ledger(...lines) });
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const path of files.split("\0")) {
-    if (path && existsSync(join(KIT, path))) cpSync(join(KIT, path), join(dir, path), { verbatimSymlinks: true });
+    if (path && existsSync(join(KIT, path))) cpSync(join(KIT, path), join(dir, path), { recursive: true, verbatimSymlinks: true });
   }
   for (const args of [["add", "-A"], ["commit", "-qm", "kit"], ["update-ref", "refs/remotes/origin/main", "HEAD"]]) {
     const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { cwd: dir, encoding: "utf8" });
@@ -70,7 +83,7 @@ export function which(name: string): string | undefined {
 
 /** A PATH that has git but no cue. */
 export function pathWithoutCue(...alsoLink: string[]): string {
-  const bin = mkdtempSync(join(tmpdir(), "whyline-bin-"));
+  const bin = tempDir("bin");
   for (const name of ["git", ...alsoLink]) {
     const path = which(name);
     if (path) symlinkSync(path, join(bin, name));
@@ -82,7 +95,7 @@ export function pathWithoutCue(...alsoLink: string[]): string {
 export function pathWithBrokenExport(): string {
   const cue = which("cue");
   if (!cue) throw new Error("cue is not on PATH");
-  const bin = mkdtempSync(join(tmpdir(), "whyline-bin-"));
+  const bin = tempDir("bin");
   const fake = join(bin, "cue");
   writeFileSync(
     fake,
@@ -96,7 +109,7 @@ export function pathWithBrokenExport(): string {
 export function pathWithCrashingVet(): string {
   const cue = which("cue");
   if (!cue) throw new Error("cue is not on PATH");
-  const bin = mkdtempSync(join(tmpdir(), "whyline-bin-"));
+  const bin = tempDir("bin");
   const fake = join(bin, "cue");
   writeFileSync(
     fake,

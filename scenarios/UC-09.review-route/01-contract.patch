@@ -6,5 +6,5 @@ new file mode 100644
 +package ledger
 +
 +nodes: "GOAL-0009": {kind: "Goal", title: "作業時間を分で集計する", status: "active", metric: "換算ミスの件数", budget: "1 日"}
-+nodes: "SPEC-0009": {kind: "Spec", title: "時間を分に換算する", reqs: ["REQ-0009"]}
++nodes: "GROUP-0009": {kind: "Group", title: "時間を分に換算する", reqs: ["REQ-0009"]}
 +nodes: "REQ-0009": {kind: "Req", goal: "GOAL-0009", statement: "minutes は時間数を分に換算する", verify: "manual", category: "function"}

@@ -1,22 +1,22 @@
 // REQ-gcs4: an undefined field, a wrong type, or an ID out of format in the ledger is a violation.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, REQ, SPEC, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
+import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
 
 const cases: Record<string, string[]> = {
   "an undefined field": [
     GOAL,
     `nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "rule", owner: "x"}`,
-    SPEC,
+    GROUP,
   ],
-  "a wrong type": [GOAL, `nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: 1, verify: "rule"}`, SPEC],
+  "a wrong type": [GOAL, `nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: 1, verify: "rule"}`, GROUP],
   "an ID out of format": [
     GOAL,
     REQ,
     // "i" is not in the ID alphabet.
     `nodes: "REQ-000i": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "rule"}`,
     REQ.replace("REQ-0001", "REQ-1"),
-    SPEC,
+    GROUP,
   ],
 };
 
@@ -34,7 +34,7 @@ for (const [name, lines] of Object.entries(cases)) {
 }
 
 test("the same ledger without the mistake passes", () => {
-  const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, SPEC) }));
+  const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP) }));
   assertClean(run);
 });
 
@@ -42,7 +42,7 @@ for (const field of ["paths", "kinds"]) {
   const value = field === "paths" ? "impl" : "product";
   test(`a ${field} prefix that git never prints is reported as a ledger shape violation`, () => {
     for (const prefix of ["", "/src/", "./src/", "src/../rules/", "src//a.ts", "src/*.ts", "src\\\\a.ts"]) {
-      const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, SPEC, `${field}: "${prefix}": "${value}"`) }));
+      const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, `${field}: "${prefix}": "${value}"`) }));
       assert.equal(run.status, 1, `${prefix}: ${run.stderr}`);
       assert.ok(violations(run).some(({ rule, message }) => rule === "REQ-gcs4" && message.includes("パスの先頭")), run.lines.join("\n"));
     }
@@ -51,13 +51,13 @@ for (const field of ["paths", "kinds"]) {
 
 test("prefixes with dots inside a name pass, and an unknown change kind does not", () => {
   const lines = ['paths: "ledger/": "contract"', 'paths: ".github/": "hard"', 'paths: "app/[id]/page..tsx": "impl"', 'kinds: "ledger/": "spec"'];
-  assertClean(check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, SPEC, ...lines) })), "valid prefixes");
-  assert.equal(check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, SPEC, 'kinds: "dev/": "development"') })).status, 1);
+  assertClean(check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, ...lines) })), "valid prefixes");
+  assert.equal(check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, 'kinds: "dev/": "development"') })).status, 1);
 });
 
 test("a category outside the list is reported as a ledger shape violation", () => {
   const categorized = REQ.replace(/}$/, ', category: "other"}');
-  const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, categorized, SPEC) }));
+  const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, categorized, GROUP) }));
   assert.equal(run.status, 1, run.stderr);
   assert.ok(violations(run).some((violation) => violation.rule === "REQ-gcs4"));
 });
@@ -65,7 +65,7 @@ test("a category outside the list is reported as a ledger shape violation", () =
 test("each of the four allowed categories passes", () => {
   for (const category of ["function", "interface", "quality", "constraint"]) {
     const categorized = REQ.replace(/}$/, `, category: "${category}"}`);
-    const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, categorized, SPEC) }));
+    const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, categorized, GROUP) }));
     assertClean(run, category);
   }
 });
@@ -82,7 +82,7 @@ const badCharacteristics: Record<string, string> = {
 };
 for (const [name, fields] of Object.entries(badCharacteristics)) {
   test(`${name} is reported as a ledger shape violation`, () => {
-    const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, SPEC, characteristic(fields)) }));
+    const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, characteristic(fields)) }));
     assert.equal(run.status, 1, run.stderr);
     assert.ok(violations(run).some((violation) => violation.rule === "REQ-gcs4" && violation.id === "CHAR-0001"));
   });
@@ -90,6 +90,6 @@ for (const [name, fields] of Object.entries(badCharacteristics)) {
 
 test("a characteristic whose fields match its status passes", () => {
   for (const fields of ['status: "top", rank: 1, checked_by: ["REQ-0001"]', 'status: "guarded"']) {
-    assertClean(check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, SPEC, characteristic(fields)) })), fields);
+    assertClean(check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, characteristic(fields)) })), fields);
   }
 });

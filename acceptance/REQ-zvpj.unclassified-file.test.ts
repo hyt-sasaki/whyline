@@ -8,14 +8,14 @@ import { spawnSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { GOAL, KIT, REQ, SPEC, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
+import { GOAL, KIT, REQ, GROUP, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
 
 const LEDGER = `paths: "ledger/": "contract"`;
 const SRC = `paths: "src/": "impl"`;
 
 function run(lines: string[], paths: string[], untracked?: string) {
   const files = Object.fromEntries(paths.map((path) => [path, "\n"]));
-  const dir = makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, SPEC), "ledger/paths.cue": ledger(...lines), ...files });
+  const dir = makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP), "ledger/paths.cue": ledger(...lines), ...files });
   try {
     if (untracked) writeFileSync(join(dir, untracked), "\n");
     return check(dir);

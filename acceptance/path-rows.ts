@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import type { TestContext } from "node:test";
-import { GOAL, REQ, SPEC, ledger, makeRepo } from "./run.ts";
+import { GOAL, REQ, GROUP, ledger, makeRepo } from "./run.ts";
 import { commit, whyline, type Edits } from "./route.ts";
 
 export const TABLE = "ledger/paths.cue";
@@ -21,7 +21,7 @@ export function table(changes: Record<string, string | null> = {}, kinds: Rows =
 
 export function repo(t: TestContext, extra: Record<string, string> = {}) {
   const dir = makeRepo({
-    "ledger/ledger.cue": ledger(GOAL, REQ, SPEC), [TABLE]: table(), "mise.toml": "\n",
+    "ledger/ledger.cue": ledger(GOAL, REQ, GROUP), [TABLE]: table(), "mise.toml": "\n",
     "acceptance/helper.ts": "\n", "rules/x.rq": "\n", "src/a.ts": "\n", "docs/note.md": "\n", ...extra,
   });
   t.after(() => rmSync(dir, { recursive: true, force: true }));

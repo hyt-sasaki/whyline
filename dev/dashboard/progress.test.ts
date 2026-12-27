@@ -168,8 +168,8 @@ test("定義ファイルと割り当て表の ID が一致し、全要件が地�
   assert.deepEqual(shown.sort(), p.requirements.map(r => r.id).sort());
 
   const ids = new Set(["REQ-mvyg"]);
-  assert.throws(() => check(new Set(), ids), /定義ファイルにない ID REQ-mvyg を dev\/dashboard\/entries\.cue の places から削除/);
-  assert.throws(() => check(ids, new Set()), /REQ-mvyg の入口と条件を dev\/dashboard\/entries\.cue の places に追加/);
+  assert.throws(() => check(new Set(), ids), /定義ファイルにない ID REQ-mvyg を ledger\/entries\.cue の places から削除/);
+  assert.throws(() => check(ids, new Set()), /REQ-mvyg の入口と条件を ledger\/entries\.cue の places に追加/);
 });
 
 test("main の check は生成対象のコミットに一致する結果だけを表示し、未確認や失敗を成功にしない", () => {

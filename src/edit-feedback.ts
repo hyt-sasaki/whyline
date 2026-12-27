@@ -1,11 +1,12 @@
+import { notifyAfterEdit } from "./external/agent-hook.ts";
+import { tuneCueForHook } from "./external/cue.ts";
+import { disableLazyFetch } from "./external/git.ts";
 import { CANNOT_EVALUATE_PREFIX } from "./kernel/evaluability.ts";
 import { check } from "./tools/check.ts";
 
 try {
-  process.env.GIT_NO_LAZY_FETCH = "1";
-  // Reduce worker and garbage collection overhead in the short-lived CUE processes.
-  process.env.GOMAXPROCS ??= "2";
-  process.env.GOGC ??= "300";
+  disableLazyFetch();
+  tuneCueForHook();
   const { entries } = await check([]);
   const violations = entries.filter(({ verdict }) => verdict === "violation");
   if (violations.length) {
@@ -17,7 +18,7 @@ try {
       if (summary.length + details.length + detail.length <= 10_000) details += detail;
     }
     const additionalContext = summary + (details || "\n全件は mise exec -- node src/main.ts check で確認してください。");
-    console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext } }));
+    console.log(notifyAfterEdit(additionalContext));
   }
 } catch (error) {
   console.error(CANNOT_EVALUATE_PREFIX, error instanceof Error ? error.message : error);

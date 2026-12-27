@@ -1,9 +1,9 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, normalize } from "node:path";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
 import type { Api } from "../github/api.ts";
-import { readAssignments, type Assignments } from "./assignments.ts";
+import { readAssignments, tableFile, type Assignments } from "./assignments.ts";
 import { readHistory, type Counts, type History } from "./history.ts";
 import { sha } from "./turn.ts";
 
@@ -53,7 +53,9 @@ export function project(): Project {
   if (usage.error || usage.signal || usage.status !== 2) throw new Error("whyline の使い方を取得できません。");
   const commands = [...new Set([...usage.stderr.matchAll(/\bwhyline ([\w-]+)/g)].map(m => m[1]))];
   if (!commands.length) throw new Error("whyline の使い方からコマンドを読み取れません。");
-  const ledger = readLedger(ledgerFiles("ledger"));
+  // 割り当て表は readAssignments で一度だけ読む。
+  const definitions = ledgerFiles("ledger").filter(file => file !== normalize(tableFile));
+  const ledger = readLedger(definitions);
   const files: string[] = [];
   for (const dir of ["acceptance", "rules"]) {
     for (const file of readdirSync(dir, { recursive: dir === "acceptance", withFileTypes: true })) {
@@ -69,7 +71,7 @@ type Ledger = {
   items: Record<string,
     { kind: "Req"; goal: string; statement: string; verify: "test" | "rule" | "manual" } |
     { kind: "Goal"; status: string; confirmed?: readonly string[] } |
-    { kind: "Spec" | "Decision" | "Characteristic" }>;
+    { kind: "Group" | "Decision" | "Characteristic" }>;
   waiting: Record<string, boolean>;
 };
 

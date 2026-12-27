@@ -3,6 +3,7 @@ import { existsSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
+import { tableFile } from "./assignments.ts";
 import { localDate } from "./weeks.ts";
 
 export type Counts = { counted: number; reqTotal: number };
@@ -42,7 +43,8 @@ export function readHistory(head: string, count: (ledger: string[], paths: strin
       const blobs = new Map<string, string>();
       for (const entry of git("ls-tree", "-rz", id, "--", "ledger", "acceptance", "rules").split("\0")) {
         const match = /^100(?:644|755) blob ([0-9a-f]+)\t(.+)$/s.exec(entry);
-        if (match) blobs.set(match[2], match[1]);
+        // 過去の割り当て表は Git から中身を取り出す前に除く。
+        if (match && match[2] !== tableFile) blobs.set(match[2], match[1]);
       }
       // 過去のパスは展開しない。CUE だけを内容ごとに一度取り出し、検査にはファイル名だけを使う。
       const files = new Set(blobs.keys());

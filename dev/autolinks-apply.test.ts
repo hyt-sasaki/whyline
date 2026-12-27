@@ -22,10 +22,10 @@ test("autolinks match #ID and search for each full ID in this repository", () =>
 test("schema drift names the prefixes to add and remove, and the local command", () => {
   const config = Object.fromEntries(idFormat().prefixes.map((prefix) => [prefix, req.url_template]));
   assert.throws(() => configuredLinks({ ...config, "REQ-": "https://example.org/" }), /REQ-.*<num>/);
-  delete config["SPEC-"];
-  assert.throws(() => configuredLinks(config), /足す接頭辞（SPEC-）.*消す接頭辞（なし）.*mise run autolinks:apply/);
+  delete config["GROUP-"];
+  assert.throws(() => configuredLinks(config), /足す接頭辞（GROUP-）.*消す接頭辞（なし）.*mise run autolinks:apply/);
   config["OLD-"] = req.url_template;
-  assert.throws(() => configuredLinks(config), /足す接頭辞（SPEC-）.*消す接頭辞（OLD-）.*mise run autolinks:apply/);
+  assert.throws(() => configuredLinks(config), /足す接頭辞（GROUP-）.*消す接頭辞（OLD-）.*mise run autolinks:apply/);
 });
 
 function stub(current = [previous, outside]) {
@@ -48,15 +48,15 @@ test("preview only reads, and distinguishes replacements from unmanaged links", 
 test("--yes only replaces matching prefixes and adds missing ones, without resending IDs", () => {
   const old = { ...dec, id: 3, url_template: "https://example.org/old/<num>" };
   const { api, calls, print } = stub([previous, outside, old]);
-  const spec = { key_prefix: "SPEC-", url_template: "https://example.org/spec/<num>", is_alphanumeric: true };
+  const group = { key_prefix: "GROUP-", url_template: "https://example.org/group/<num>", is_alphanumeric: true };
   let confirmed = false;
-  applyAutolinks([req, dec, spec], true, api, print, () => { confirmed = true; });
+  applyAutolinks([req, dec, group], true, api, print, () => { confirmed = true; });
   assert.ok(confirmed);
   assert.deepEqual(calls, [
     ["GET", endpoint], ["GET", endpoint],
     ["DELETE", endpoint + "/7"], ["POST", endpoint, req],
     ["DELETE", endpoint + "/3"], ["POST", endpoint, dec],
-    ["POST", endpoint, spec],
+    ["POST", endpoint, group],
   ]);
 });
 

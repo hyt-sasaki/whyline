@@ -43,6 +43,10 @@ run = "node node_modules/typescript/bin/tsc -p ."
 description = "Skills in .claude/ and .agents/ match apm.lock.yaml (network)"
 run = "apm audit --ci"
 
+[tasks."check:skill-links"]
+description = "Check skill links and read the shared skills through both agent directories"
+run = "node dev/agents/check-skill-links.ts"
+
 [tasks."check:skill-commands"]
 description = "Check whyline verbs and mise tasks in the repository's skills"
 run = "node dev/skill-commands.ts .apm/skills"
@@ -65,7 +69,7 @@ run = "node .dependency-cruiser.mjs"
 
 [tasks."check:ci"]
 description = "Checks that block merging a pull request"
-depends = ["check:ledger", "check:types", "check:deps", "scenarios", "check:skills", "check:workflows"]
+depends = ["check:skill-links", "check:ledger", "check:types", "check:deps", "scenarios", "check:skills", "check:workflows"]
 
 [tasks.check]
 description = "All checks; must pass before pushing"

@@ -7,4 +7,4 @@ nodes: "GOAL-0002": {kind: "Goal", title: "g2", status: "planned", metric: "m", 
 nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}
 nodes: "REQ-0002": {kind: "Req", goal: "GOAL-0002", statement: "s", verify: "test"}
 nodes: "REQ-0003": {kind: "Req", goal: "GOAL-0002", statement: "s", verify: "rule"}
-nodes: "SPEC-0001": {kind: "Spec", title: "s", reqs: ["REQ-0001", "REQ-0002", "REQ-0003"]}
+nodes: "GROUP-0001": {kind: "Group", title: "s", reqs: ["REQ-0001", "REQ-0002", "REQ-0003"]}

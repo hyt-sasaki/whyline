@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
-import { tableFile } from "./assignments.ts";
+import { tableField, tableFile } from "./assignments.ts";
 
 // 実際の表を書き換えず、同じスキーマに例を渡す。
 function vet(entries: readonly object[], places: readonly object[]) {
-  return spawnSync("cue", ["vet", tableFile, "-d", "#Table", "json:", "-"], {
+  return spawnSync("cue", ["vet", tableFile, "-d", `${tableField}.#Table`, "json:", "-"], {
     input: JSON.stringify({ entries, places }), encoding: "utf8", timeout: 15_000,
   });
 }

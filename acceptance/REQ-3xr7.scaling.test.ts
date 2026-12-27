@@ -1,10 +1,11 @@
 // REQ-3xr7: use the current ledger, and compare medians of three actual CLI invocations.
+// The other acceptance tests run at the same time. Their load stretches the elapsed time of some sizes and not others
+// (one doubling measured 3.7 times instead of 1.2), so this measures CPU time and takes the sizes in turn.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { performance } from "node:perf_hooks";
 import { test } from "node:test";
 import { KIT } from "./run.ts";
 
@@ -31,31 +32,36 @@ test("doubling the number of REQs between 2, 4 and 8 copies takes at most 2.5 ti
   const extras: Record<string, object> = {};
   let serial = 0;
   let generated = 0;
-  const times: { count: number; medianMs: number; trialsMs: number[] }[] = [];
-  for (const scale of [2, 4, 8]) {
+  const sizes = [2, 4, 8].map((scale) => {
     while (generated < (scale - 1) * reqs.length) {
       const id = idAt(serial++);
       if (id in nodes) continue;
       // Synthetic rows add size, not new acceptance obligations for the original requirements.
       extras[id] = { ...reqs[generated++ % reqs.length], id, verify: "manual" };
     }
-    writeFileSync(join(root, "ledger/scale.cue"), "package ledger\nnodes: " + JSON.stringify(extras));
-    const trialsMs = Array.from({ length: 3 }, () => {
-      const started = performance.now();
-      const result = spawnSync(process.execPath, [join(KIT, "src/main.ts"), "check", "--base", "HEAD"], {
+    return { count: scale * reqs.length, rows: "package ledger\nnodes: " + JSON.stringify(extras), trialsMs: [] as number[] };
+  });
+  for (let trial = 0; trial < 3; trial++) {
+    for (const { rows, trialsMs } of sizes) {
+      writeFileSync(join(root, "ledger/scale.cue"), rows);
+      // The last line of `times` is the user and system time of whyline and the processes it waited for.
+      const result = spawnSync("sh", ["-c", '"$@"; status=$?; times >&2; exit $status', "sh",
+        process.execPath, join(KIT, "src/main.ts"), "check", "--base", "HEAD"], {
         cwd: root, encoding: "utf8", timeout: 30_000, maxBuffer: 8 * 1024 * 1024,
       });
-      const ms = performance.now() - started;
       assert.ifError(result.error);
       assert.equal(result.status, 0, result.stderr + result.stdout.slice(0, 1000));
       for (const line of result.stdout.trimEnd().split("\n")) {
         const { id } = JSON.parse(line) as { id?: string };
         assert.ok(id === undefined || !(id in extras), `synthetic REQ ${id} produced a finding`);
       }
-      return ms;
-    });
-    times.push({ count: scale * reqs.length, medianMs: [...trialsMs].sort((a, b) => a - b)[1], trialsMs });
+      const spent = /(\d+)m([\d.]+)s (\d+)m([\d.]+)s\n$/.exec(result.stderr);
+      assert.ok(spent, result.stderr);
+      const [userMin, userSec, systemMin, systemSec] = spent.slice(1).map(Number);
+      trialsMs.push(Math.round(((userMin + systemMin) * 60 + userSec + systemSec) * 1000));
+    }
   }
+  const times = sizes.map(({ count, trialsMs }) => ({ count, medianMs: trialsMs.toSorted((a, b) => a - b)[1], trialsMs }));
   const [first, second, third] = times;
   const ratios = [second.medianMs / first.medianMs, third.medianMs / second.medianMs];
   const slope = (third.medianMs - first.medianMs) / (third.count - first.count);

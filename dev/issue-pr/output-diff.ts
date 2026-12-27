@@ -6,8 +6,8 @@ import { dirname, join } from "node:path";
 const root = join(import.meta.dirname, "../..");
 const goal = 'nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}';
 const req = 'nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}';
-const spec = 'nodes: "SPEC-0001": {kind: "Spec", title: "s", reqs: ["REQ-0001"]}';
-const valid = [goal, req, spec].join("\n");
+const group = 'nodes: "GROUP-0001": {kind: "Group", title: "s", reqs: ["REQ-0001"]}';
+const valid = [goal, req, group].join("\n");
 const decision = (id: string, depends: string[] = [], status = "agreed") =>
   `nodes: "DEC-${id}": {kind: "Decision", title: "d", status: "${status}", reversibility: "easy", why: "w", depends_on: ${JSON.stringify(depends)}}`;
 const done = goal.replace("active", "done");
@@ -37,7 +37,7 @@ export const scenes: Scene[] = [
   { name: "GOAL の状態を書き間違える", ledger: goal.replace("active", "actve") },
   { name: "GOAL に必須の欄がない", ledger: 'nodes: "GOAL-0001": kind: "Goal"' },
   { name: "REQ の参照先がない", ledger: req },
-  { name: "SPEC の参照先がない", ledger: spec },
+  { name: "GROUP の参照先がない", ledger: group },
   { name: "決定の参照先がない", ledger: decision("0001", ["DEC-9999"]) },
   { name: "受け入れテストがない", ledger: valid.replace("manual", "test") },
   { name: "規則がない", ledger: valid.replace("manual", "rule") },

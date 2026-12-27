@@ -5,11 +5,11 @@
 // "missing file" cases alone already fail today because no VIEW node is ever extracted.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, REQ, SPEC, assertClean, check, ledger, makeRepo, violations, type Run } from "./run.ts";
+import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, violations, type Run } from "./run.ts";
 
 const VIEWS = ".apm/skills/design-viewpoints/viewpoints";
 const DEC = `nodes: "DEC-0001": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", depends_on: ["VIEW-0001"]}`;
-const repo = (files: Record<string, string>) => check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, SPEC, DEC), ...files }));
+const repo = (files: Record<string, string>) => check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, DEC), ...files }));
 const dangling = (run: Run) =>
   violations(run).some((v) => v.rule === "REQ-nwaz" && `${v.id} ${v.message}`.includes("VIEW-0001"));
 

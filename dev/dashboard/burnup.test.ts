@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, writeFileS
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { readAssignments } from "./assignments.ts";
+import { readAssignments, tableFile } from "./assignments.ts";
 import { generate } from "./dashboard.ts";
 import { dashboard } from "./data.ts";
 import { burnupFixture, burnupTime } from "./fixture.ts";
@@ -33,6 +33,7 @@ test("第 1 親の #85 以降を日本時間で日ごとに数える。追加、
   git("", "init", "-q");
   write("ledger/schema.cue", "package ledger\npending: {}\n");
   write("dev/dashboard/entries.cue", "読んではいけない過去の表");
+  write(tableFile, "package ledger\ncapabilityMap: {");
   write("acceptance/sub/a.test.ts", "throw new Error('実行しない');");
   write("rules/a.duplicate.rq", "");
   write("rules/sub/b.ignored.rq", "");

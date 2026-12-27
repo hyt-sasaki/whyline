@@ -6,6 +6,52 @@ import type { DependencyDiff } from "./deps-diff.ts";
 
 const widths = [360, 900];
 
+function markupViolations(html: string): string[] {
+  // #327 で値を付けて GitHub に載せられた属性。SVG の viewBox なども小文字で照合する。
+  const allowedAttributes = new Set([
+    "align", "alignment-baseline", "alt", "border", "cellpadding", "cellspacing", "charset", "checked",
+    "class", "clip-path", "clip-rule", "color", "colspan", "content", "cx", "cy", "d", "datetime",
+    "decoding", "dir", "dominant-baseline", "dx", "dy", "fill", "fill-opacity", "fill-rule", "filter",
+    "font-family", "font-size", "font-size-adjust", "font-stretch", "font-style", "font-variant",
+    "font-weight", "for", "gradienttransform", "gradientunits", "height", "href", "id", "lang",
+    "letter-spacing", "loading", "marker-end", "marker-mid", "marker-start", "markerheight", "markerunits",
+    "markerwidth", "name", "offset", "opacity", "open", "orient", "points", "preserveaspectratio", "r",
+    "refx", "refy", "rel", "role", "rowspan", "rx", "ry", "scope", "span", "src", "start", "stddeviation",
+    "stop-color", "stop-opacity", "stroke", "stroke-dasharray", "stroke-dashoffset", "stroke-linecap",
+    "stroke-linejoin", "stroke-miterlimit", "stroke-opacity", "stroke-width", "style", "tabindex", "target",
+    "text-anchor", "text-decoration", "text-overflow", "text-rendering", "title", "transform", "type",
+    "valign", "vector-effect", "version", "viewbox", "width", "x", "x1", "x2", "xlink:href", "xmlns",
+    "xmlns:xlink", "y", "y1", "y2",
+  ]);
+  const errors: string[] = [];
+  const roots: ParentNode[] = [new DOMParser().parseFromString(html, "text/html")];
+  for (const root of roots) {
+    for (const element of root.querySelectorAll("*")) {
+      // template の中身は文書とは別のツリーにある。
+      if (element instanceof HTMLTemplateElement) roots.push(element.content);
+      // form では子の name が localName や属性を読むメソッドを隠すことがある。
+      const tag = element instanceof HTMLFormElement ? "form" : element.localName;
+      if (tag === "script") {
+        errors.push("GitHub に載らないため、<script> 要素を消してください。開閉には <details> を使ってください");
+      }
+      for (const rawName of Element.prototype.getAttributeNames.call(element)) {
+        const name = rawName.toLowerCase();
+        if (allowedAttributes.has(name) || name.startsWith("data-") || name.startsWith("aria-")) continue;
+        if (name === "value") {
+          errors.push(`GitHub に載らないため、<${tag}> の value 属性を消してください。選択肢は id と CSS の :checked で見分けてください`);
+        } else if (name.startsWith("on")) {
+          errors.push(`GitHub に載らないため、<${tag}> の ${name} 属性を消してください`);
+        } else if (Element.prototype.getAttribute.call(element, rawName) !== "") {
+          // 解析後は disabled と disabled="" を区別できないので、空の属性は value と on… だけを断る。
+          errors.push(`<${tag}> の ${rawName} 属性は GitHub に載せられる属性の一覧にありません。` +
+            "CSS の style に移すか、消してください。載ることを確かめた属性は一覧に足してください");
+        }
+      }
+    }
+  }
+  return errors;
+}
+
 function recordViolations(): string[] {
   const visible = (el: Element) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
   const heading = [...document.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6")]
@@ -161,6 +207,12 @@ async function main(): Promise<void> {
   }
   await withCheckPage(async page => {
     const html = await readFile(file, "utf8");
+    const markupErrors = await page.evaluate(markupViolations, html);
+    if (markupErrors.length) {
+      for (const error of markupErrors) console.error(`${file}: ${error}`);
+      process.exitCode = 1;
+      return;
+    }
     const diff = base && head ? JSON.parse(execFileSync(process.execPath,
       [fileURLToPath(new URL("./deps-diff.ts", import.meta.url)), base, head, "--json"], {
         encoding: "utf8", maxBuffer: 32 * 1024 * 1024,

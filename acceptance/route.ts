@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { GOAL, KIT, REQ, SPEC, ledger, makeRepo, pendingMarker, type Run } from "./run.ts";
+import { GOAL, KIT, REQ, GROUP, ledger, makeRepo, pendingMarker, type Run } from "./run.ts";
 
 export const lines = (count: number) => "a\n".repeat(count);
 export const paths = (rules: string) => ledger(
@@ -16,7 +16,7 @@ export const paths = (rules: string) => ledger(
   `paths: "docs/": "free"`,
 );
 const BASE = {
-  "ledger/ledger.cue": ledger(GOAL, REQ, SPEC),
+  "ledger/ledger.cue": ledger(GOAL, REQ, GROUP),
   "ledger/paths.cue": paths("check"),
   "ledger/auth.cue": ledger(`paths: "src/auth/": "check"`),
   "ledger/pending/REQ-0001.cue": pendingMarker("REQ-0001"),

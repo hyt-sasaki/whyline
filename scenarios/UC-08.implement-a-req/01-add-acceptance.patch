@@ -13,7 +13,7 @@ new file mode 100644
 +package ledger
 +
 +nodes: "GOAL-0008": {kind: "Goal", title: "作業時間を分で集計する", status: "active", metric: "換算ミスの件数", budget: "1 日"}
-+nodes: "SPEC-0008": {kind: "Spec", title: "時間を分に換算するコマンド", reqs: ["REQ-0008"]}
++nodes: "GROUP-0008": {kind: "Group", title: "時間を分に換算するコマンド", reqs: ["REQ-0008"]}
 +nodes: "REQ-0008": {kind: "Req", goal: "GOAL-0008", statement: "node src <時間数> は時間を分に換算し、数値だけを 1 行で出力する", verify: "test", category: "function"}
 diff --git a/ledger/pending/REQ-0008.cue b/ledger/pending/REQ-0008.cue
 new file mode 100644
