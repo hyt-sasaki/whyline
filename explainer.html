@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>その import に、検査を足す？ | whyline #133</title>
+<style>
+:root{--ink:#102f39;--muted:#465e68;--teal:#006456;--line:#c8d9d7;--rust:#8a3f0b;--paper:#fff;--cream:#fff6e5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.75 system-ui,"Noto Sans CJK JP",sans-serif;overflow-wrap:anywhere;line-break:strict}
+main{max-width:860px;margin:auto;padding:clamp(20px,4vw,40px) clamp(16px,4vw,38px) 40px}
+h1,h2,h3,p,ol,ul,dl,pre{margin:0}
+h1,h2,h3,summary{font-weight:700;line-height:1.45}
+h1{font-size:clamp(23px,4.5vw,38px);letter-spacing:-.03em;margin:12px 0}
+h2{font-size:clamp(20px,3vw,26px);margin:0 0 12px}
+h3{font-size:17px}
+a{color:var(--teal);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:2px}
+a:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid #ad5511;outline-offset:3px}
+code,pre{font: .92em/1.6 ui-monospace,"Noto Sans Mono",monospace;font-variant-ligatures:none}
+code{color:#15385a}
+.kicker{display:flex;align-items:center;gap:.7em;color:var(--muted);font-size:13px;letter-spacing:.04em;font-weight:700}
+.kicker:before{content:"";display:block;width:24px;height:4px;background:var(--teal)}
+.intro{max-width:44em;line-height:1.8}
+.notice{margin-top:18px;border-inline-start:4px solid #b25a15;background:var(--cream);padding:13px 16px;font-size:15px}
+.notice strong{color:var(--rust)}
+.notice p+p{margin-top:5px}
+.notice a{color:var(--rust)}
+section{margin-top:clamp(28px,5vw,46px)}
+.hint{font-size:15px;color:var(--muted);margin:.25em 0 1.1em}
+.change{margin:18px 0 12px;max-width:376px;background:#f4f8f7;border-radius:3px;padding:14px 12px 11px}
+.change .labels{display:flex;align-items:start;justify-content:space-around;color:var(--muted);font-size:13px;text-align:center;line-height:1.45}
+.change .labels span{flex:1}
+.change .labels b{color:var(--teal)}
+.change svg{width:100%;max-height:122px;display:block}
+.path{list-style:none;padding:0;margin-top:12px;counter-reset:step}
+.path li{position:relative;counter-increment:step;display:grid;grid-template-columns:37px minmax(0,1fr) minmax(0,1.25fr);column-gap:16px;padding:10px 0 24px}
+.path li:before{content:counter(step);grid-area:1/1;display:grid;align-items:center;text-align:center;align-self:start;border-radius:50%;width:36px;height:36px;background:var(--teal);color:white;font:700 18px/1 system-ui;z-index:1}
+.path li:not(:last-child):after{position:absolute;left:17px;top:47px;bottom:-8px;width:2px;background:var(--line);content:""}
+.path h3{grid-area:1/2;margin:5px 0}
+.path h3:after{content:"";display:block;position:absolute;bottom:1px;left:14px;height:6px;width:6px;transform:rotate(45deg);border:solid #52736d;border-width:0 2px 2px 0}
+.path li:last-child h3:after{display:none}
+.path .example{grid-area:1/3;font-size:15px;position:relative;padding-left:20px}
+.example:before{content:"";position:absolute;left:-10px;top:13px;width:18px;height:1px;background:#658d85}
+.example:after{content:"";position:absolute;left:5px;background:var(--teal);border-radius:1px;width:3px;height:13px;top:7px}
+.path li:nth-child(4):after{background:none;border-inline-start:2px dashed #b98552}
+.path li:last-child{padding-bottom:8px}
+.path li:last-child:before{background:var(--cream);outline:2px solid var(--rust);outline-offset:-2px;color:var(--rust);border-radius:5px}
+.path li:last-child h3,.path li:last-child a{color:var(--rust)}
+.path li:last-child .example:after{background:var(--rust);border-radius:0}
+.decision{margin:12px 0 0;padding-top:15px;border-top:1px solid var(--line)}
+.quiz{padding:20px 22px;background:#edf6f4;border-radius:3px}
+.quiz h2{font-size:20px}
+.quiz details{margin-top:12px;border-top:1px solid #a9c8c2}
+.quiz summary{padding-bottom:2px}
+summary{padding:16px 0;cursor:pointer;color:var(--teal);line-height:1.65}
+summary::marker{color:var(--teal)}
+details[open]>summary{padding-bottom:10px}
+.quiz details p{margin-top:8px}
+.ref{font-size:14px;color:var(--muted);margin:.4em 0 1em}
+.ref code{display:inline-block;max-width:100%;overflow-wrap:anywhere}
+.evidence{border-top:1px solid var(--line);font-size:15px}
+.evidence:last-child{border-bottom:1px solid var(--line)}
+.evidence[open]{padding-bottom:20px}
+.evidence summary{font-size:16px}
+dt{margin:10px 0 2px;color:var(--muted);font-size:14px;font-weight:700}
+dd{margin:0}
+pre{max-width:100%;padding:14px 16px;background:#142f3b;color:#f0faf7;overflow-x:auto;border-radius:3px;margin-top:9px;font-size:13px;tab-size:4}
+.evidence p{margin-top:12px}
+@media(max-width:650px){
+ .path li{grid-template-columns:34px minmax(0,1fr);column-gap:10px;padding-bottom:20px}
+ .path li:before{width:30px;height:30px;font-size:16px}
+ .path li:not(:last-child):after{left:14px;top:41px}
+ .path h3{font-size:16px;margin:2px 0 6px}
+ .path h3:after{left:11px}
+ .path .example{grid-area:2/2;line-height:1.7;padding-left:0}
+ .example:before{width:18px;left:-29px}
+ .example:after{left:-12px}
+ .notice,.quiz{padding:13px 14px}
+ .kicker{font-size:12px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<p class="kicker">whyline <a href="https://github.com/hyt-sasaki/whyline/issues/133" >#133</a>　PR「何が変わるか」の補足</p>
+<h1>その import に、検査を足す？</h1>
+<p class="intro">製品の <code>src/</code> から開発用の <code>dev/</code> を読み込むと、<a href="https://github.com/hyt-sasaki/whyline/blob/12da15c/src/tsconfig.build.json#L3-L9" >配布物の組み立て</a>で止まります。同じ検査を CI に重ねると、費用と待ち時間が増えます。<strong>今回変えるのはレビュー手順だけです。</strong>検査を足す前に防ぎ方を選ぶ表を加えます。</p>
+<div class="notice">
+<p><strong>未検証 4 件</strong>　GitHub が読み取りを拒みました（HTTP 403）。</p>
+<p>外部依存を含むスキルの再配置（APM）、スキルの照合、<code>main</code> の必須検査の照合、Issue #133 の本文の自動照合が残っています。<strong>全体の検査は通っていません。</strong> <a href="#pending" >記録を見る</a></p>
+</div>
+</header>
+<section>
+<h2>どの段階で防げるか</h2>
+<p>初めての指摘でも、過去の Issue や PR で似た失敗を探し、今の規則や検査と比べます。<a href="https://github.com/hyt-sasaki/whyline/blob/12da15c/.apm/skills/pr-writing/SKILL.md#L90-L103" >レビューに加えた表</a>は上から読み、<strong>まだ防げないことだけ</strong>次へ進めます。</p>
+<figure class="change">
+<div class="labels"><span>変更前<br>確認項目</span><span><b>変更後</b><br>防ぎ方を選ぶ手順を追加</span></div>
+<svg viewBox="0 0 288 102" role="img" aria-label="従来の確認項目に、5 段階の手順を追加。1 から 4 で防げたら右の縦棒で終わり、残るものだけ下の 5 へ。" xmlns="http://www.w3.org/2000/svg">
+<g stroke="#67838a" fill="none" stroke-width="3" stroke-linecap="round">
+<path d="M41 15h63M41 23h55M41 31h60M184 15h63M184 23h55M184 31h60"/>
+<path d="M125 50h33m-8-8 8 8-8 8" stroke-width="2"/>
+</g>
+<path fill="none" stroke="#006456" stroke-width="2" d="M188 39v38m0-33h51m-51 10h51m-51 10h51m-51 10h51m0-34v8m0 2v8m0 2v8m0 2v8"/>
+<path fill="none" stroke="#8a3f0b" stroke-width="2" d="M188 78v7"/>
+<g fill="#006456">
+<circle cx="188" cy="44" r="3.5"/><circle cx="188" cy="54" r="3.5"/><circle cx="188" cy="64" r="3.5"/><circle cx="188" cy="74" r="3.5"/>
+</g>
+<rect x="184" y="85" width="8" height="8" fill="#8a3f0b"/>
+</svg>
+</figure>
+<p class="hint">右に延びる線の先で防げたら、そこで終わりです。たとえば仕様書に写した目的と要求の一覧が不要なら、1 で終わります。各段には別の PR を挙げました。</p>
+<ol class="path">
+<li><h3>写しを消せる？</h3>
+<p class="example"><a href="https://github.com/hyt-sasaki/whyline/pull/137" >#137</a>　仕様書の一覧を<a href="https://github.com/hyt-sasaki/whyline/blob/12da15c/docs/spec/spec-first.md#L40-L42" >定義へのリンク</a>に替えました。写しの直し忘れがなくなります。</p></li>
+<li><h3>同じデータから作れる？</h3>
+<p class="example"><a href="https://github.com/hyt-sasaki/whyline/pull/188" >#188</a>　固定 Issue と GitHub Pages が、完了した Issue の数を<a href="https://github.com/hyt-sasaki/whyline/blob/12da15c/dev/roadmap/roadmap.ts#L51-L59" >同じ処理</a>で数えます。</p></li>
+<li><h3>型・配置・権限で防げる？</h3>
+<p class="example"><a href="https://github.com/hyt-sasaki/whyline/pull/148" >#148</a>　冒頭の例です。開発用の <code>dev/</code> を<a href="https://github.com/hyt-sasaki/whyline/blob/12da15c/src/tsconfig.build.json#L3-L9" >組み立ての範囲</a>（<code>src/</code>）の外に置きました。</p></li>
+<li><h3>いつもの操作にまとめられる？</h3>
+<p class="example"><a href="https://github.com/hyt-sasaki/whyline/pull/129" >#129</a>　説明資料を<a href="https://github.com/hyt-sasaki/whyline/blob/12da15c/dev/artifacts-put.ts#L59-L73" >掲載する操作</a>に検査を組み込みました。この操作なら検査を飛ばせません。</p></li>
+<li><h3>操作にまとめても残る？<br>ここで検査の置き場所を決める</h3>
+<p class="example"><a href="https://github.com/hyt-sasaki/whyline/pull/167" >#167</a>　指示ファイルと規則の一覧で ID が食い違えば、<a href="https://github.com/hyt-sasaki/whyline/blob/12da15c/mise.toml#L70-L80" >手元の検査</a>と<a href="https://github.com/hyt-sasaki/whyline/blob/12da15c/dev/audit-weekly.ts#L184-L196" >週次の点検</a>で分かります。</p></li>
+</ol>
+<p class="decision">手元で防ぎきれず、見逃すと重大な欠陥が <code>main</code> に入る場合に CI を検討します。重複と費用、待ち時間を<a href="https://github.com/hyt-sasaki/whyline/blob/12da15c/.github/workflows/AGENTS.md#L3-L14" >既存の基準</a>に照らします。</p>
+</section>
+<section class="quiz">
+<h2>掲載の途中で PR が変わったら？</h2>
+<p>4 の例で、説明資料の検査中に別のコミットが PR に加わりました。資料が検査に通れば、そのまま掲載されるでしょうか。<a href="https://github.com/hyt-sasaki/whyline/blob/12da15c/dev/artifacts-put.ts#L53-L73" >掲載の直前の処理を読む</a></p>
+<details>
+<summary>答えを確かめる</summary>
+<p>掲載を止めます。検査の前後で PR の比較元と変更先のコミットを読み直し、どちらかが変わったら、検査した資料を別の変更に結び付けずに終了します。</p>
+</details>
+</section>
+<section>
+<h2>確かめたこと</h2>
+<p class="ref">確かめた commit　<code>12da15caa335c7885f09c08ae796b9880136b037</code></p>
+<p class="hint">PR「見てほしい所」と「判断してほしいこと」の根拠です。各項目を開くと、方法と出力の抜粋を読めます。</p>
+<details class="evidence">
+<summary>5 行の実例はマージ済みで、配置先からも読める</summary>
+<dl>
+<dt>確かめたこと</dt><dd>元の手順と 2 つの配置先で、5 行が同じ順に並び、各行のリンク先が実際に失敗を防いだ変更か。</dd>
+<dt>自動の検査で足りない理由</dt><dd>リンクの数は自動で調べられますが、表の説明が過去の変更の狙いと合うかは、PR の本文と差分を読む必要があります。</dd>
+<dt>確かめ方と結果</dt><dd>3 ファイルを表として読み取り、各行に PR が 1 件あることと、CI の基準へのリンク先を照合しました。5 件とも <code>main</code> に取り込まれ、差分は説明と一致します。コピーのコマンド名をわざと誤ると、手元の検査がその行を示しました。通った。</dd>
+<dt>これで足りると言える理由</dt><dd>全行と両方の配置先を調べました。たとえば <a href="https://github.com/hyt-sasaki/whyline/issues/77" >#77</a> の計画のうち、目的と要求の一覧を実際に消した範囲だけを #137 から採りました。</dd>
+</dl>
+<pre tabindex="0">$ git log --first-parent --merges --format='%h %s' origin/main | grep -E 'Merge pull request #(137|188|148|129|167) ' | awk '{print $1, $5}'
+6173b4c #188
+73d9c04 #167
+864fe7d #148
+f3d74a5 #137
+dfe62f6 #129
+
+$ mise exec -- node --input-type=module &lt; review-entries.mjs
+.apm/skills/pr-writing/SKILL.md  5 rows / 5 merged PRs / CI guide OK / commands OK
+.agents/skills/pr-writing/SKILL.md  5 rows / 5 merged PRs / CI guide OK / commands OK
+.claude/skills/pr-writing/SKILL.md  5 rows / 5 merged PRs / CI guide OK / commands OK
+SKILL.md:100: mise run artifacts:put-typo は存在しません (exit 1)</pre>
+<p><code>review-entries.mjs</code> は今回の確認用です。表を Markdown パーサーで読み、<a href="https://github.com/hyt-sasaki/whyline/blob/12da15c/dev/skill-commands.ts" >コマンド名の検査</a>を各配置先と誤記のあるコピーに対して実行しました。</p>
+</details>
+<details class="evidence">
+<summary>2 と 3 の例を再現した結果</summary>
+<dl>
+<dt>確かめたこと</dt><dd>固定 Issue と GitHub Pages で、完了した Issue の数がそろうか。製品から開発用の道具を読み込むと組み立てが止まるか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>数や終了コードはテストにできます。今回の表の例に合わせて、同じ入力を変えた前後の両方の表示と、読み込みを 1 行だけ加えたときの診断を見比べました。</dd>
+<dt>確かめ方と結果</dt><dd>テスト用の第 1 段階（M1）の Issue を 1 件閉じると、<a href="https://github.com/hyt-sasaki/whyline/blob/12da15c/dev/roadmap/issue.ts#L8-L17" >固定 Issue</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/12da15c/dev/dashboard/data.ts#L108-L115" >GitHub Pages</a> の完了数はともに 7 件から 8 件に増えました。別のコピーで配布物を組み立て、成功を確認してから <code>src/main.ts</code> に <code>import "../dev/sandbox.ts";</code> を足すと、TypeScript が範囲外のファイルを指摘しました。通った。</dd>
+<dt>これで足りると言える理由</dt><dd>同じ 1 件が両方の表示に反映され、1 行の変更で既存のビルドが止まることを切り分けられました。公開中の Issue やページは変更していません。</dd>
+</dl>
+<pre tabindex="0">$ mise exec -- node --input-type=module &lt; roadmap.mjs
+M1  固定 Issue 7/27  GitHub Pages 7/27
+M1  固定 Issue 8/27  GitHub Pages 8/27
+
+$ node node_modules/typescript/bin/tsc -p src/tsconfig.build.json
+src/main.ts(34,8): error TS6059: File '…/dev/sandbox.ts' is not under 'rootDir' '…/src'. 'rootDir' is expected to contain all source files.</pre>
+<p>上段は<a href="https://github.com/hyt-sasaki/whyline/blob/12da15c/dev/dashboard/fixture.ts" >テスト用データ</a>から生成した両方の表示を読み取る確認用スクリプトの出力です。下段は追加後の診断です。作業場所を示すパスの先頭だけを「…」で省きました。組み立ての終了コードは追加前が 0、追加後が 2 でした。</p>
+</details>
+<details class="evidence">
+<summary>4 の例で、掲載を止めた 2 通りの条件</summary>
+<dl>
+<dt>確かめたこと</dt><dd>説明資料の検査で問題が見つかったときと、検査中に PR が変わったときに、掲載まで進んでしまわないか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>横幅の判定だけでは、掲載を試みた回数が分かりません。</dd>
+<dt>確かめ方と結果</dt><dd>GitHub との通信を手元のテスト用処理に置き換え、通常の掲載コマンドを実行しました。はみ出す資料と、検査中に PR の変更先が変わる場合は送信 0 回。幅が収まり PR に更新がない場合だけ 1 回で、「検査済み」と記録したコミットも PR の変更先と一致しました。通った。</dd>
+<dt>これで足りると言える理由</dt><dd>実際にブラウザーで幅を調べてから、掲載の直前まで同じ処理を通りました。確認できたのは掲載を止める条件までです。GitHub には送っていません。</dd>
+</dl>
+<pre tabindex="0">$ mise run artifacts:put -- 1 explainer wide.html
+explainer の検査が通らなかったため、載せませんでした。
+wide: exit 1, PUT 0
+
+$ mise run artifacts:put -- 1 explainer fit.html
+PUT simulated: explainer, commit verified
+fit: exit 0, PUT 1
+
+$ mise run artifacts:put -- 1 explainer fit.html
+検査中に PR の base または head が更新されたため、載せませんでした。
+head changed: exit 1, PUT 0</pre>
+<p>番号 1 はテスト用です。各結果の最終行は、確認用スクリプトが記録した終了コードと掲載要求（PUT）の回数です。</p>
+</details>
+<details class="evidence">
+<summary>配置先 2 ファイルと apm.lock.yaml、出力 34 場面</summary>
+<dl>
+<dt>確かめたこと</dt><dd>今回のスキルを配置すると何が更新されるか。利用者から見える出力が変わらないか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>通常のスキルの照合は外部依存の取得で止まりました。手元のファイルを使い、変更分だけを再現できるか調べました。</dd>
+<dt>確かめ方と結果</dt><dd>隔離した作業場所で外部依存 4 件を外し、変更前後のスキルを APM で配置しました。以前の <a href="https://github.com/hyt-sasaki/whyline/pull/358" >#358</a> でも同じ方法で確定済みの差分を再現しました。今回は配置先 2 ファイルと <code>apm.lock.yaml</code> のハッシュ 4 か所だけに差分があります。出力を比較できた 34 場面に違いはありません。通った。</dd>
+<dt>これで足りると言える理由</dt><dd>手元で再現した配置先は元のファイルと同じ内容で、<code>apm.lock.yaml</code> の残りは変更前のままです。外部依存まで含めた配置の再現は次の項目に残しました。</dd>
+</dl>
+<pre tabindex="0">$ apm install
+[*] Updated local content in 0.3s.
+$ apm audit --ci
+[*] All 15 check(s) passed
+
+$ git diff --numstat origin/main...HEAD
+15	0	.agents/skills/pr-writing/SKILL.md
+15	0	.apm/skills/pr-writing/SKILL.md
+15	0	.claude/skills/pr-writing/SKILL.md
+4	4	apm.lock.yaml
+
+$ mise run output:diff -- a915f92772e12183d310514d1d7867e463aacd8b 12da15caa335c7885f09c08ae796b9880136b037
+比較できた 34 場面は違いなし</pre>
+<p>上段の APM は外部依存を外したコピーで実行しました。変更前後の比較元はこの PR が分岐した <code>main</code> です。</p>
+</details>
+<details class="evidence" id="pending">
+<summary>未検証の 4 件と、全体の検査が止まった理由</summary>
+<dl>
+<dt>確かめたこと</dt><dd>外部依存を含む APM の再配置、スキルの照合、<code>main</code> の必須検査の照合、Issue #133 の本文の自動照合です。</dd>
+<dt>自動の検査で足りない理由</dt><dd>4 件とも自動で確かめられますが、GitHub から依存先や設定、本文を読み取る必要があります。</dd>
+<dt>確かめ方と結果</dt><dd>通常の APM の配置に失敗しました。全体の検査で通らなかったのはスキルと必須検査の照合です。Issue の本文は公開ページで読めましたが、自動照合は警告を出しました。未検証（HTTP 403）。</dd>
+<dt>これで足りると言える理由</dt><dd>まだ足りません。読み取りができる環境で同じコミットを使い、通常の配置で差分が出ないこと、全体の検査が通ること、本文の照合に警告が出ないことを確かめる必要があります。</dd>
+</dl>
+<pre tabindex="0">$ apm install
+[x] Installation failed with 4 error(s) in 1.9s. No install transaction changes were committed.
+
+$ mise run check
+[check:skills] ERROR task failed
+$ mise run --continue-on-error check
+[check:skills]     - GitHub refused the anonymous request to github.com
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+
+$ mise run body:check 133
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</pre>
+</details>
+</section>
+</main>
+</body>
+</html>
