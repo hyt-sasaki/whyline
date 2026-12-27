@@ -1,9 +1,9 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, normalize } from "node:path";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
 import type { Api } from "../github/api.ts";
-import { readAssignments, type Assignments } from "./assignments.ts";
+import { readAssignments, tableFile, type Assignments } from "./assignments.ts";
 import { sha } from "./turn.ts";
 
 export type Requirement = {
@@ -28,8 +28,10 @@ export function project(): Project {
   if (usage.error || usage.signal || usage.status !== 2) throw new Error("whyline の使い方を取得できません。");
   const commands = [...new Set([...usage.stderr.matchAll(/\bwhyline ([\w-]+)/g)].map(m => m[1]))];
   if (!commands.length) throw new Error("whyline の使い方からコマンドを読み取れません。");
+  // 割り当て表は readAssignments で一度だけ読む。
+  const definitions = ledgerFiles("ledger").filter(file => file !== normalize(tableFile));
   const ledger = JSON.parse(execFileSync("cue", [
-    "export", ...ledgerFiles("ledger"), "-e", "{items: nodes, waiting: pending}",
+    "export", ...definitions, "-e", "{items: nodes, waiting: pending}",
   ], options)) as Ledger;
   const files: string[] = [];
   for (const [dir, suffix] of [["acceptance", ".test.ts"], ["rules", ".rq"]]) {
