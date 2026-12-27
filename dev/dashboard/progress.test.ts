@@ -20,10 +20,10 @@ test("状態、管理者の番、6 つの目的、できること地図、くわ
   assert.match(text(section), /^管理者の番 4 件 判断 2・マージ 2 ほかの開いている PR 1 本/);
   const [shown, rest] = section.split('<details class="more">');
   const links = (s: string) => [...s.matchAll(/href="[^"]+\/(issues|pull)\/(\d+)"/g)].map(m => m.slice(1));
-  assert.deepEqual(links(shown), [["issues", "60"], ["issues", "63"], ["pull", "101"]]);
+  assert.deepEqual(links(shown), [["pull", "101"], ["pull", "102"], ["issues", "60"]]);
   assert.match(text(shown), /マージ：M1。#20 が閉じる（#101）/);
   assert.match(text(rest), /^ほか 1 件/);
-  assert.deepEqual(links(rest), [["pull", "102"]]);
+  assert.deepEqual(links(rest), [["issues", "63"]]);
   assert.deepEqual([...body.matchAll(/<details class="deep"[^>]*><summary><b>([^<]+)/g)].map(m => m[1]),
     ["週ごとの開発状況", "動いているもの", "Issue の依存関係", "前回からの変化"]);
   assert.match(body, /id="weeks"[^]*class="lanes"[^]*id="slices"[^]*id="tree"[^]*id="changes"[^]*ページの前提と数え方/);

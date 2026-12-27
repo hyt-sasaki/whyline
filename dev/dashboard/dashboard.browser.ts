@@ -59,7 +59,7 @@ await withCheckPage(async page => {
     await page.setContent(readFileSync(join(example, "index.html"), "utf8"));
     await page.evaluate(() => document.fonts.ready);
     await measure();
-    assert.deepEqual(await page.locator("#requests li a").evaluateAll(links => links.map(a => a.getAttribute("href")!.split("/").at(-1))), ["194", "189"]);
+    assert.deepEqual(await page.locator("#requests li a").evaluateAll(links => links.map(a => a.getAttribute("href")!.split("/").at(-1))), ["189", "194"]);
     await page.locator("#streams > summary").click();
     for (const lane of await page.locator(".lane").all()) await lane.locator("summary").first().click();
     assert.equal(await page.locator('.lane a[href$="/pull/195"]:visible').count(), 1);
@@ -73,10 +73,11 @@ await withCheckPage(async page => {
     assert.match(await page.locator('#tree [data-issue="40"]').innerText(), /作業中/);
     await measure();
     await page.screenshot({ path: join(example, `dashboard-${width}.png`), fullPage: true });
-    console.log(`${width}px　12/26 の管理者の番 #194・#189、作業中 #40、止まっている下書き #103 を確認`);
+    console.log(`${width}px　12/26 の管理者の番 #189・#194、作業中 #40、止まっている下書き #103 を確認`);
   }
   const map = join(dir, "map");
   const f = mapFixture();
+  f.pulls[0].body += "\n- 先に入れる PR：#102（手順を先に変える）";
   generate(map, f.api, now, state, f.project);
   const htmlMap = readFileSync(join(map, "index.html"), "utf8");
   const unavailable = join(map, "unavailable");
@@ -101,7 +102,9 @@ await withCheckPage(async page => {
         ? "数字は「確かめ済みの要件（REQ） / 全部の要件」、青はその割合です。棒は先に終える目的ほど左にあり、M1 の赤い縦線は今日です。"
         : "数字と棒は「確かめ済みの要件（REQ） / 全部の要件」です。";
       assert.equal(await page.locator(".guide").innerText(), guide + "M2〜M6 の期日は未定です。");
-      assert.equal(await page.locator("#requests .why code").innerText(), "status");
+      const visible = page.locator("#requests li:visible");
+      assert.deepEqual(await visible.locator("a").evaluateAll(links => links.map(a => a.getAttribute("href")!.split("/").at(-1))), ["102", "101", "60"]);
+      assert.match(await visible.nth(1).innerText(), /先に #102/);
       const closed = await page.evaluate(readability);
       assert.deepEqual(closed.sizes, ["11px", "12px", "13px", "16px", "20px"]);
       await page.screenshot({ path: join(map, `${colorScheme}-${width}.png`), fullPage: true });
@@ -125,6 +128,7 @@ await withCheckPage(async page => {
       assert.equal(await page.locator('.rm-drawer a[href$="/issues/67"]').innerText(), "#67 例の 項目 と <input> と <em>文字</em>");
       assert.equal(await page.locator(".first code").first().innerText(), "check");
       assert.equal(await page.locator("#requests li:visible").count(), 4);
+      assert.equal(await page.locator("#requests .why code:visible").innerText(), "status");
       assert.equal(await m2.locator("li:visible").count(), 2);
       const opened = await page.evaluate(readability);
       assert.deepEqual(opened.sizes, closed.sizes);
