@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { withCheckPage } from "../check-browser.ts";
 import { generate } from "./dashboard.ts";
-import { december26, decemberFixture, earlier, fixture, mapFixture, now } from "./fixture.ts";
-import { axis, compactRows, keyboard, readability, tableLines } from "./checks.browser.ts";
+import { capabilityFixture, december26, decemberFixture, earlier, fixture, mapFixture, now } from "./fixture.ts";
+import { axis, capabilityChecks, compactRows, keyboard, readability, tableLines } from "./checks.browser.ts";
 import { previous } from "./state.ts";
 
 await withCheckPage(async page => {
@@ -44,7 +44,7 @@ await withCheckPage(async page => {
     await page.locator("details.deep").filter({ has: page.locator("#tree") }).locator(":scope > summary").click();
     const counts: Record<string, number> = { bottleneck: 5, ready: 5, path: 10, later: 5, cycle: 2, all: 26 };
     for (const [key, count] of Object.entries(counts)) {
-      await page.locator(`input[value="${key}"] + span`).click();
+      await page.locator(`#tree input[value="${key}"] + span`).click();
       assert.equal(await page.locator("#tree li:visible").count(), count, key);
       await measure();
     }
@@ -146,6 +146,18 @@ await withCheckPage(async page => {
     assert.equal(unconfirmed, guide.replace("確かめ済みの要件（REQ）", "テストか規則がある要件（REQ、合否は未確認）"));
     await measure();
     console.log(`${width}px　main check 成功 → 取得不可　6 行の分数は同じ（M1 は ${fractions[0]}）　${unconfirmed}`);
+  }
+  const capabilities = join(dir, "capabilities");
+  const exampleMap = capabilityFixture();
+  generate(capabilities, exampleMap.api, now, state, exampleMap.project);
+  for (const width of [390, 1100]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.setContent(readFileSync(join(capabilities, "index.html"), "utf8"));
+    await page.evaluate(() => document.fonts.ready);
+    await measure();
+    await capabilityChecks(page);
+    await measure();
+    await page.evaluate(readability);
   }
   console.log(`確認用ページと画面の保存先 ${dir}`);
 }).catch(error => {

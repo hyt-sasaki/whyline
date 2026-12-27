@@ -5,9 +5,9 @@ on:
     branches: [main]
   issues:
     types: [opened, edited, closed, reopened, labeled, unlabeled, milestoned, demilestoned, deleted, transferred]
-  # コメントによる判定も含め、相互レビューの完了を合図にする。PR の成果物もコードも使わない。
+  # 相互レビューと main の check の完了を合図にする。成否は生成時の main で読み直す。
   workflow_run:
-    workflows: [相互レビューの判定]
+    workflows: [相互レビューの判定, check]
     types: [completed]
   schedule:
     - cron: '17 */2 * * *'
@@ -15,20 +15,25 @@ on:
 permissions: {}
 
 concurrency:
-  group: roadmap-pages
+  # source で除外する PR の check が、公開待ちの main の実行を置き換えないようにする。
+  group: ${{ github.event.workflow_run.name == 'check' && github.event.workflow_run.event != 'push' && 'roadmap-ignored-check' || 'roadmap-pages' }}
   cancel-in-progress: false
 
 jobs:
   source:
     if: >-
       github.event_name != 'workflow_run' ||
-      github.event.workflow_run.event == 'pull_request' ||
-      github.event.workflow_run.event == 'pull_request_review' ||
-      github.event.workflow_run.event == 'issue_comment'
+      (github.event.workflow_run.name == 'check' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main') ||
+      (github.event.workflow_run.name == '相互レビューの判定' &&
+       (github.event.workflow_run.event == 'pull_request' ||
+        github.event.workflow_run.event == 'pull_request_review' ||
+        github.event.workflow_run.event == 'issue_comment'))
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      # issue_comment は既定ブランチで動き、pull_requests が空のことがある。
+      # push は PR にひも付かず、既定ブランチの issue_comment でも pull_requests が空のことがある。
       # この場合も main の判定に限り、PR 情報があれば同じリポジトリか確かめる。
       - name: fork と公開対象外の実行はトークンを渡す前に止める
         if: >-
@@ -39,7 +44,8 @@ jobs:
              github.event.workflow_run.head_repository.id != github.event.repository.id ||
              (github.event.workflow_run.event == 'issue_comment' &&
               github.event.workflow_run.head_branch != 'main') ||
-             ((github.event.workflow_run.event != 'issue_comment' || github.event.workflow_run.pull_requests[0]) &&
+             (github.event.workflow_run.event != 'push' &&
+              (github.event.workflow_run.event != 'issue_comment' || github.event.workflow_run.pull_requests[0]) &&
               github.event.workflow_run.pull_requests[0].head.repo.id != github.event.repository.id)))
         run: |
           echo "::error::fork の PR、または公開リポジトリの main と確認できない実行では生成しません。"

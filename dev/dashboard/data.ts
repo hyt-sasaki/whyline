@@ -110,7 +110,7 @@ export function dashboard(api: Api, now: number, source?: Project) {
     const { after = [], budget = "" } = stage.goal as { after?: string[]; budget?: string };
     return {
       ...stage, after, budget, assigned,
-      reqTotal: reqs.length, tested: reqs.filter(r => r.tested).length,
+      reqTotal: reqs.length, tested: reqs.filter(r => r.state === "tested").length,
     };
   });
   const board = { ...roadmapData, stages, reqTotal: stages.reduce((sum, s) => sum + s.reqTotal, 0) };
@@ -178,7 +178,7 @@ export function dashboard(api: Api, now: number, source?: Project) {
   const weekly = weeks(now, issues, pulls, merged => {
     try { return reviewAverage(api, merged); } catch { return null; }
   });
-  return { now, head, commands, check, issues, byId, pulls, board, slices, tree, ready, lanes,
+  return { now, head, commands, check, requirements, issues, byId, pulls, board, slices, tree, ready, lanes,
     decisions, mergeable, otherOpen, drafts, linked, active, weekly };
 }
 export type Dashboard = ReturnType<typeof dashboard>;

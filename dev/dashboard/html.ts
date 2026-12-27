@@ -3,23 +3,8 @@ import type { Dashboard } from "./data.ts";
 import { day, localDate, localTime } from "./weeks.ts";
 import { changes, type Previous } from "./state.ts";
 import { styles, legend } from "./style.ts";
-
-function escape(text: string): string {
-  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
-}
-
-// エスケープ後の入力にはない <番号> にコードを退避し、その中の記号には触れない。
-// 題名自体が Issue や PR へのリンクなので、文中のリンクは表示名だけを残す。
-function inline(text: string) {
-  const code: string[] = [];
-  return escape(text)
-    .replace(/(`{1,2})([^\n]+?)\1/g, (_, _ticks, value: string) => `<${code.push(value) - 1}>`)
-    .replace(/\[([^[\]\n]+)\]\((?:[^()\n]|\([^()\n]*\))*\)/g, "$1")
-    .replace(/(\*{1,3})(?!\s)([^*\n]+)(?<!\s)\1/g, "$2")
-    .replace(/(?<!\w)(_{1,3})(?!\s)([^_\n]+)(?<!\s)\1(?!\w)/g, "$2")
-    .replace(/<(\d+)>/g, (_, index: string) => `<code>${code[Number(index)]}</code>`);
-}
+import { capabilities } from "./capabilities.ts";
+import { escape, inline } from "./markup.ts";
 
 type Item = Issue | Dashboard["pulls"][number];
 function link(item: Item, format: "full" | "number" | "title" = "full") {
@@ -142,8 +127,8 @@ function roadmap(d: Dashboard, { marker, due }: ReturnType<typeof milestoneDate>
     const button = s.total
       ? `<span class="rm-iss-btn"><span>Issue <span class="rm-remaining">残り </span>${s.total - s.closed}</span> <span aria-hidden="true" class="rm-chev">▶</span></span>`
       : '<span class="rm-zero">Issue なし</span>';
-    const top = `<span class="rm-body"><span class="rm-name" title="${escape(s.goal.title)}"><span class="rm-code">M${s.number}</span>${name}</span>${bar}</span>
-      <span class="rm-right">${s.number === 1 ? due : ""}<span class="rm-req${active ? " active" : ""}">${s.tested} / ${s.reqTotal} REQ</span>${button}</span>`;
+    const top = `<label class="rm-body" for="cap-M${s.number}"><span class="rm-name" title="${escape(s.goal.title)}"><span class="rm-code">M${s.number}</span>${name}</span>${bar}</label>
+      <span class="rm-right">${s.number === 1 ? due : ""}<label class="rm-req${active ? " active" : ""}" for="cap-M${s.number}">${s.tested} / ${s.reqTotal} REQ</label>${button}</span>`;
     return `<article class="rm-item${s.goal.status === "planned" ? " planned" : ""}" data-stage="M${s.number}">${s.total
       ? `<details><summary class="rm-top">${top}</summary>${stageIssues(s)}</details>`
       : `<div class="rm-top">${top}</div>`}</article>`;
@@ -154,7 +139,8 @@ function roadmap(d: Dashboard, { marker, due }: ReturnType<typeof milestoneDate>
   return `<section id="roadmap" class="block"><div class="sec-top"><h2>ロードマップ</h2>
     <span>全ゴール（${d.board.reqTotal} REQ）</span></div>
     <p class="guide"><span class="wide-only">数字は${ratio}、青はその割合です。${order}</span><span class="compact-only">数字と棒は${ratio}です。</span>M2〜M6 の期日は未定です。</p>
-    <div class="roadmap">${rows.join("")}</div></section>`;
+    <div class="roadmap">${rows.join("")}</div>
+    <p class="cap-guide">目的名か分数で下の<a href="#capabilities">できること地図</a>を絞り込みます。Issue を押すと一覧が開きます。</p></section>`;
 }
 
 function streams(d: Dashboard) {
@@ -260,6 +246,9 @@ function premises(d: Dashboard, hasMarker: boolean) {
     <p>このページは main の ${escape(d.head.slice(0, 7))} から作りました。時刻は日本時間です。動くコマンドは whyline の使い方に載っているものです。検査の時刻は完了時、実行中は開始時です。</p>
     <p>REQ は目的ごとの要件です。全件のうち、受け入れテストか規則があるものを一度ずつ数え、実装待ちと手動確認は分子から除きます。このコミットの check が成功したときだけ「確かめ済み」と表示します。</p>
     <p>作業を追加しても進みが下がらないよう、棒の塗り分けには REQ の割合を使います。Issue は残りの作業を見つけるために表示します。${hasMarker ? '<span class="wide-only">M1 の縦線は期日と予算の週数から置き、期間外では端に寄せます。</span>' : ""}</p>
+    <h2>できること地図</h2>
+    <p>入口と受け入れ条件の分類は推定です。対応表にない要件は「割り当てなし」にまとめます。印のある要件は実装待ち、人が確かめるものは手動確認、受け入れテストか規則のファイルがあればテストありです。残りは、目的が進行中でないかコマンドがなければ未実装、それ以外は未テストです。</p>
+    <p>マスの数字は要件の合計です。状態が混じると、未テスト、実装待ち、手動確認、テストありの順に優先して表示します。すべて未実装なら未実装です。main の検査が失敗しても、どの要件で失敗したかは分かりません。</p>
     <h2>管理者の番</h2>
     <p>main に競合なくマージでき、現 head の検査とレビューが通り、未解決のスレッドがなく、必須の資料がそろった PR を表示します。ほかの開いている PR には下書きも含みます。</p>
     <h2>依存と着手の数え方</h2>
@@ -278,11 +267,12 @@ function premises(d: Dashboard, hasMarker: boolean) {
 
 export function html(data: Dashboard, before: Previous): string {
   const date = milestoneDate(data.board.stages[0], data.now);
+  const map = capabilities(data);
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-  <title>ロードマップ ・ whyline</title><style>${styles}</style></head>
-  <body><main>${status(data)}${requests(data)}${roadmap(data, date)}${details(data, before)}${premises(data, !!date.marker)}
+  <title>ロードマップ ・ whyline</title><style>${styles}${map.css}</style></head>
+  <body><main>${status(data)}${requests(data)}${roadmap(data, date)}${map.body}${details(data, before)}${premises(data, !!date.marker)}
   <footer>${localTime(data.now)} 集計　<a href="${base}/issues/${pinnedIssue}">固定 Issue #${pinnedIssue}</a> ・ <a href="${base}/blob/main/ledger/goals.cue">目標と期日</a></footer>
   </main></body></html>`;
 }
