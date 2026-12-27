@@ -1,4 +1,3 @@
-import { assignments, categories, entries, unassigned } from "./assignments.ts";
 import type { Dashboard } from "./data.ts";
 import { escape } from "./markup.ts";
 import type { MainCheck, Requirement } from "./progress.ts";
@@ -6,6 +5,7 @@ import { localTime } from "./weeks.ts";
 
 type State = Requirement["state"];
 type Item = Requirement & { stage: string };
+const unassigned = "割り当てなし";
 const priority = ["untested", "pending", "manual", "tested", "confirmed", "planned"] as const;
 
 export function cellState(items: Pick<Requirement, "state">[]) {
@@ -38,7 +38,9 @@ function groups(items: Item[]) {
   return result;
 }
 
-export function capabilities({ board, requirements, head, check }: Dashboard) {
+export function capabilities({ board, requirements, assignments, head, check }: Dashboard) {
+  const { conditions, places } = assignments;
+  const entries = [...assignments.entries.keys(), unassigned];
   const names = labels(check);
   const stages = new Map(board.stages.map(s => [s.id, "M" + s.number]));
   const items = requirements.map(r => ({ ...r, stage: stages.get(r.goal) ?? "other" }));
@@ -48,10 +50,10 @@ export function capabilities({ board, requirements, head, check }: Dashboard) {
 
   function cell(entry: string, column: number, reqs: Item[]) {
     const other = entry === unassigned;
-    const start = other ? '<td colspan="5">' : "<td>";
+    const start = other ? `<td colspan="${conditions.length}">` : "<td>";
     if (!reqs.length) return start + "—</td>";
     const id = `cap-${entries.indexOf(entry)}-${column}`;
-    const title = other ? entry : entry + " ・ " + categories[column];
+    const title = other ? entry : entry + " ・ " + conditions[column];
     const sets = groups(reqs);
     const links = [...sets].map(([key, subset]) => {
       const state = cellState(subset);
@@ -70,18 +72,18 @@ export function capabilities({ board, requirements, head, check }: Dashboard) {
         <small>${evidence.join(" ") || "対応するテスト・規則のファイルなし"}</small></li>`;
     });
     details.push(`<article id="${id}" class="cap-view ${[...sets.keys()].join(" ")} cap-detail" tabindex="-1">
-      <div class="sec-top"><h3>${title}</h3><a href="#capabilities">地図に戻る</a></div>
+      <div class="sec-top"><h3>${escape(title)}</h3><a href="#capabilities">地図に戻る</a></div>
       <ul>${rows.join("")}</ul></article>`);
     return `${start}<span class="cap-empty">—</span>${links.join("")}</td>`;
   }
 
-  const byEntry = Map.groupBy(items, item => assignments.get(item.id)?.entry ?? unassigned);
+  const byEntry = Map.groupBy(items, item => places.get(item.id)?.entry ?? unassigned);
   const rows = entries.flatMap(entry => {
     const members = byEntry.get(entry);
     if (!members) return [];
-    const cells = entry === unassigned ? cell(entry, 0, members) : categories.map((_, col) =>
-      cell(entry, col, members.filter(r => assignments.get(r.id)!.column === col))).join("");
-    return [`<tr class="cap-view ${[...groups(members).keys()].join(" ")}"><th scope="row">${entry}</th>${cells}</tr>`];
+    const cells = entry === unassigned ? cell(entry, 0, members) : conditions.map((condition, col) =>
+      cell(entry, col, members.filter(r => places.get(r.id)!.condition === condition))).join("");
+    return [`<tr class="cap-view ${[...groups(members).keys()].join(" ")}"><th scope="row">${escape(entry)}</th>${cells}</tr>`];
   });
 
   const purposes = goals.map(goal => `<label><input type="radio" name="purpose" id="cap-${goal}" value="${goal}"${goal === "all" ? " checked" : ""}><span>${goal === "all" ? "すべて" : goal}</span></label>`);
@@ -110,7 +112,7 @@ export function capabilities({ board, requirements, head, check }: Dashboard) {
     <fieldset><legend>状態</legend>${states.join("")}</fieldset>
     <p class="cap-guide">マスを押すと要件の詳細に移ります。<span class="compact-only">地図は横に動かせます。</span></p>
     <div class="cap-scroll" tabindex="0" role="region" aria-label="入口と受け入れ条件ごとの要件数">
-      <table><thead><tr><th scope="col">入口</th>${categories.map(c => `<th scope="col">${c}</th>`).join("")}</tr></thead>
+      <table><thead><tr><th scope="col">入口</th>${conditions.map(c => `<th scope="col">${escape(c)}</th>`).join("")}</tr></thead>
       <tbody>${rows.join("")}</tbody></table>
     </div>
     <p class="cap-none">該当する要件はありません。</p>
