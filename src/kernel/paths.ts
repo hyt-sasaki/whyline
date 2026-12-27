@@ -62,9 +62,13 @@ export function prefixesOf<T extends string>(paths: Record<string, T>) {
   return Object.entries(paths).sort(([a], [b]) => b.length - a.length);
 }
 
+export function longestMatch<T extends string>(path: string, prefixes: [string, T][]) {
+  return prefixes.find(([prefix]) => matchesPrefix(path, prefix));
+}
+
 export function classifier(check: Set<string>, prefixes: [string, PathClass][]) {
   return (path: string) => {
-    const [prefix, match] = prefixes.find(([prefix]) => matchesPrefix(path, prefix)) ?? [];
+    const [prefix, match] = longestMatch(path, prefixes) ?? [];
     if (match === "impl" || (match === "free" && prefix === path)) return match;
     return check.has(path) ? "check" : match;
   };
