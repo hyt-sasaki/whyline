@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>新しい場所の分類と実装を一緒に入れる | whyline #241</title>
+<style>
+:root{--ink:#142f34;--mute:#486065;--edge:#cad7d5;--teal:#006a56;--mint:#d6f4e6;--rust:#933d1e;--sand:#ffeddd;--paper:#f7faf8;--line:#a4b9b7;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.8 -apple-system,BlinkMacSystemFont,"Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif;overflow-wrap:anywhere}
+main,footer{margin:auto;max-width:890px;padding:0 clamp(17px,4.5vw,42px)}
+main{padding-bottom:16px}
+header,section{border-top:1px solid var(--line);padding-block:clamp(24px,4vw,38px)}
+header{border-top:5px solid var(--ink)}
+header .nav,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 16px}
+.nav{font-size:13px;color:var(--mute);font-weight:600}
+.nav b{letter-spacing:.035em;font:700 15px var(--mono);color:var(--teal)}
+h1,h2,h3,p,figure,pre,dl{margin:0}
+h1,h2,h3{font-weight:750;line-height:1.45;letter-spacing:.012em;text-wrap:balance}
+h1{font-size:clamp(28px,4.6vw,41px);margin:19px 0 8px}
+h2{font-size:clamp(21px,3.3vw,29px);margin-bottom:15px}
+h3{font-size:18px;margin-block:19px 6px}
+p+p{margin-top:9px}
+a{color:var(--teal);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover,a:focus-visible,summary:hover{color:var(--rust)}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--rust);outline-offset:4px}
+code,kbd,pre,.sha,.stepno,.num{font-family:var(--mono);letter-spacing:0}
+code{font-size:.93em}
+p code,li code,dd code{background:#e8f0ed;padding:1px 4px;border-radius:3px}
+.lead{max-width:41em;font-size:clamp(16px,2vw,18px)}
+.small,figcaption{color:var(--mute);font-size:14px}
+.caption{margin-top:14px;line-height:1.7}
+.tag{font-size:12px;letter-spacing:.055em;font-weight:700;color:var(--teal);margin-bottom:7px}
+.num{display:inline-block;margin-right:10px;font-size:14px}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0 8px}
+.side{min-width:0;background:white;border:1px solid var(--edge);border-radius:8px;overflow:hidden}
+.side a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 13px;font-size:14px;font-weight:700}
+.old a{background:var(--sand);color:var(--rust)}
+.new a{background:var(--mint)}
+.side pre{font-size:clamp(13px,1.85vw,16px);font-weight:600;padding:12px 13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);background:white;border-radius:0}
+.side mark{background:var(--sand);color:var(--rust);padding:2px 3px}
+.new mark{background:var(--mint);color:var(--teal)}
+.side svg{display:block;width:44px;height:28px;flex:none}
+.status{margin-top:19px;padding:12px 16px;background:#fffbf2;border-inline-start:3px solid #b76923;font-size:14px;line-height:1.7}
+.status strong{color:#81421a}
+.status ul{margin:4px 0;padding-left:1.25em}
+.status li+li{margin-top:3px}
+.status p{margin-top:6px}
+details{border-top:1px solid var(--edge);margin-top:13px;padding:10px 0 0;min-width:0}
+summary{cursor:pointer;color:var(--teal);font-size:15px;font-weight:650}
+details[open]>summary{margin-bottom:11px}
+details p{font-size:15px}
+pre{max-width:100%;overflow-x:auto;color:#edf7f4;background:#153338;tab-size:2;line-height:1.65;font-size:13px;padding:14px 16px;border-radius:6px;white-space:pre}
+pre+pre,pre+p,p+pre{margin-top:10px}
+pre.wrap{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.86}
+pre.wrap span{display:inline-block;max-width:100%;vertical-align:top}pre.wrap .row{display:block}pre.wrap .hash{font-size:clamp(10.5px,2.98vw,13px)}
+.notes{margin-top:17px;border-bottom:1px solid var(--edge)}
+.notes>div{padding:14px 0;display:grid;grid-template-columns:125px 1fr;gap:0 20px;border-top:1px solid var(--edge)}
+dt{font-weight:700}dd{margin:0}
+.notes dt{color:var(--teal)}
+.notes b{display:block;font-weight:680}
+.notes small{display:block;line-height:1.75;margin-top:6px;color:var(--mute);font-size:14px}
+.rail{padding:0;margin:19px 0;list-style:none}
+.rail li{position:relative;display:grid;grid-template-columns:46px 1fr;gap:0 16px;padding-bottom:21px;isolation:isolate}
+.rail li:last-child{padding-bottom:0}
+.rail li:not(:last-child):before{content:"";position:absolute;left:21px;top:42px;bottom:-10px;width:3px;background:#8eb4ae;z-index:-1}
+.stepno{display:grid;place-items:center;width:46px;height:46px;background:#fff;border:2px solid var(--teal);color:var(--teal);border-radius:50%;font-weight:700;font-size:18px}
+.rail li:last-child .stepno{background:var(--teal);color:white}
+.step b{color:var(--ink)}
+.step small{display:block;font-size:14px;color:var(--mute);margin-top:3px}
+.route{border-left:3px solid var(--teal);padding-left:15px;margin-top:16px}
+.route p{font-size:15px}
+.map{margin:15px auto;max-width:580px}
+.map svg{width:100%;height:auto;display:block;background:white;border:1px solid var(--edge);border-radius:9px}
+.map svg text{font:600 14px var(--mono);fill:#163136;dominant-baseline:middle;text-anchor:middle}
+.map svg rect{fill:#f7faf8;stroke:#9ab3b2;stroke-width:1.5}
+.map svg .hot rect{fill:#006a56;stroke:#006a56}
+.map svg .hot text{fill:white}
+.map svg .node text{font-size:13px}
+.map svg a:hover rect,.map svg a:focus-visible rect{stroke:var(--rust);stroke-width:3}
+.map [data-change]{fill:none;stroke:var(--teal);stroke-width:3}
+.map [data-change="unchanged"]{stroke:#768886;stroke-width:2;stroke-dasharray:5 4}
+.map figcaption{padding-top:8px;text-align:center}
+.question{background:#e9f5ed;padding:16px 18px;border-radius:7px;margin-top:13px}
+.question details{border-color:#b5cdc3}
+.question code{background:transparent}
+.fact{border-left:3px solid var(--teal);padding-left:17px;margin:23px 0}
+.fact h3{margin:0 0 11px;font-size:18px}
+.fact dt{font-size:13.5px;letter-spacing:.025em;color:var(--teal);margin-top:10px}
+.fact dd{font-size:15px;line-height:1.75}
+.fact .good{color:var(--teal);font-weight:650;white-space:nowrap}
+.sha{font-size:14px;overflow-wrap:anywhere}
+footer{color:var(--mute);font-size:13px;padding-bottom:36px}
+@media(max-width:680px){
+  .compare{grid-template-columns:1fr;gap:8px}
+  .side a{padding:5px 12px}.side pre{font-size:14px;padding:7px 12px}
+  .side svg{height:24px}
+  .notes>div{grid-template-columns:1fr;gap:5px}
+  .status{padding:10px 12px;margin-top:15px}
+  .rail li{grid-template-columns:37px 1fr;gap:0 11px}
+  .stepno{width:37px;height:37px;font-size:16px}.rail li:not(:last-child):before{top:36px;left:17px}
+  .fact{padding-left:12px}pre{padding:12px;font-size:12.5px}
+  .nav{font-size:12px}.question{padding:13px}
+}
+@media print{body{background:white}a{color:inherit}figure,.step,.fact{break-inside:avoid}pre{white-space:pre-wrap;overflow-wrap:anywhere}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="nav"><b>whyline / #241</b><span>PR の「何が変わるか」「見てほしい所」を補う資料</span></div>
+<h1>新しい場所の分類と実装を一度に入れる</h1>
+<p class="lead">新しい <code>packages/</code> への実装と分類の行は、一つの差分として <code>main</code> に入れられます。検査用の <code>rules/</code> の中に実装用の <code>rules/lib/</code> を作るときは、行とファイルのどちらを先に入れるのでしょうか。</p>
+<figure class="caption">
+<figcaption><code>whyline check</code> の最後の行。両方とも <code>packages/a.ts</code>、<code>README.md</code> とその分類を足し、<code>src/a.ts</code> を変更した結果です。</figcaption>
+<div class="compare">
+<div class="side old"><a href="https://github.com/hyt-sasaki/whyline/blob/c0cafbb/src/kernel/changes.ts#L133-L148" ><span>変更前　終了 1</span>
+<svg viewBox="0 0 44 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 7H23M3 21H23M30 8L41 19M41 8L30 19"/></svg></a><pre>{"rules":9,"violations":<mark>1</mark>}</pre></div>
+<div class="side new"><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/changes.ts#L145-L167" ><span>変更後　終了 0</span>
+<svg viewBox="0 0 44 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 7H11Q16 7 19 14H26M3 21H11Q16 21 19 14M29 14L33 18L42 8"/></svg></a><pre>{"rules":9,"violations":<mark>0</mark>}</pre></div>
+</div>
+</figure>
+<aside class="status">
+<strong>未検証 5 件</strong>
+<ul>
+<li><code>main</code> のルール照合とスキルの再導入は HTTP 403 で止まりました。</li>
+<li>Issue の計画資料の取得と、本文の要求番号のオンライン照合は、GitHub API が使えずに残っています。</li>
+<li>案内だけで変更を分けられるかは、検査の担当が初見で試します。</li>
+</ul>
+<p>導入先の外に置いた配布版を呼ぶと、変更前後とも読み取り権限の制限で <code>check</code> が終了 2 になります。以下は導入先にインストールした配布版の結果です。</p>
+</aside>
+</header>
+<section>
+<div class="tag"><span class="num">01</span> 一緒に入れられる条件</div>
+<h2>どの行なら、実装と一緒に変えられるか</h2>
+<p><code>main</code> に一つの差分を入れる単位を「1 回」とします。「基点」は変更前の共通のコミット、<code>HEAD</code> は検査するコミットです。<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/ledger/specs.cue#L223-L245" >定義</a>に沿って、分類表 <code>ledger/paths.cue</code> の変更を行ごとに見ます。</p>
+<dl class="notes">
+<div><dt><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/path-rows.ts#L19-L42" >行を足す</a></dt><dd><b>基点で分類の指定がないか、検査側にも実装側にも属さない <code>free</code> を指定した場所に限ります。基点にあるファイルの分類が一つも変わらないことも条件です。</b>
+<small>例として、すでに <code>packages/rules/</code> が検査側なら、後から親の <code>packages/</code> を実装側にしても、長く一致する子の行が優先されます。</small></dd></div>
+<div><dt><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/path-rows.ts#L43-L53" >行を消す</a></dt><dd><b><code>HEAD</code> にその行に当たるファイルが一つも残らない。</b>
+<small><code>src/</code> を丸ごと <code>packages/</code> に移せば、行も入れ替えられます。<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/changes.ts#L149-L163" >消したファイルは基点の分類で数えます。</a> 子の行が残ったファイルを分類できても、そのファイルに当たる親の行の削除は検査側です。</small></dd></div>
+<div><dt><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/path-rows.ts#L9-L17" >分ける場合</a></dt><dd><b>既存の行の書き換え、要求や実装待ちの印を含む表の変更は検査側です。</b>
+<small>実装と一緒に入れる表に書くのは、検査側・実装側などの分類を表す <code>paths</code> と、製品・仕様の区別を表す <code>kinds</code> だけです。検査側と実装側を同じ回に変えると <a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/rules/REQ-2cmn.mixed-change.rq#L4-L14" >REQ-2cmn</a> の違反になります。</small></dd></div>
+</dl>
+<div class="route">
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/guard.ts#L82-L106" ><code>whyline guard</code></a> は編集前に分類表をどちらの側にも数えません。行の内容は <code>check</code> で確認します。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/tools/route.ts#L12-L25" ><code>whyline route</code></a> は「全部読む」<code>read-all</code> のまま、足した行の場所と分類を理由の最初に示します。</p>
+</div>
+<details><summary>冒頭の差分で出た、レビューの区分と理由を見る</summary>
+<pre>$ whyline route
+{"route":"read-all","reasons":["ledger/paths.cue の paths に「packages/」を「impl」として追加しました。","ledger/paths.cue の paths に「README.md」を「free」として追加しました。","ledger/paths.cue の kinds に「packages/」を「product」として追加しました。","README.md は基点で「未分類」、HEAD で「free」です。","ledger/paths.cue は「check」です。","packages/a.ts は基点で「未分類」、HEAD で「impl」です。"]}</pre>
+</details>
+<details><summary>初期設定と未分類の案内はどう変わったか</summary>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/template/paths.cue#L4-L30" ><code>whyline init</code> の雛形</a>は <code>README.md</code> を <code>free</code>、<code>.github/</code> と <code>package-lock.json</code> を検査を動かす設定の <code>hard</code> にします。</p>
+<p>新しい <code>lib/</code> に分類がなければ、<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/tools/check.ts#L45-L55" >行の例と 5 つの分類の選び方</a>を示します。下は違反の直し方を示す <code>fix</code> の値です。</p>
+<pre>$ whyline check
+ledger/paths.cue に paths: "lib/": "impl" のように 1 行足してください。実装は impl、規則や検査の道具は check、検査を動かす設定は hard、要求や受け入れテストは contract、どちらの側にも属さないものは free を選びます。</pre>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/apm/.apm/skills/whyline-check/SKILL.md#L12-L19" >導入先に配る手順</a>にも実装と一緒に入れてよい条件と再検査の順を追記しました。</p>
+</details>
+</section>
+<section>
+<div class="tag"><span class="num">02</span> 分ける順</div>
+<h2>なぜ、行より先にファイルを入れるのか</h2>
+<p>すでに検査側の <code>rules/</code> があります。その中に新しく実装用の <code>rules/lib/</code> を作り、既存の規則と実装も直す例です。</p>
+<p>先に行だけを足すと、まだ <code>rules/lib/</code> のファイルがありません。この時点で<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/changes.ts#L72-L88" >一致するファイルがない行の検査</a>で止まります。</p>
+<ol class="rail">
+<li><span class="stepno">1</span><div class="step"><b><code>rules/lib/a.ts</code> を入れる</b>
+<small>この時点では親の <code>rules/</code> の分類が当たるので、検査側だけの変更です。</small></div></li>
+<li><span class="stepno">2</span><div class="step"><b><code>rules/x.rq</code> と <code>rules/lib/</code> の行を入れる</b>
+<small>1 回目に入れたファイルが行に当たります。規則の変更も分類の変更も検査側です。</small></div></li>
+<li><span class="stepno">3</span><div class="step"><b><code>src/a.ts</code> を入れる</b>
+<small>残ったのは実装側の変更だけです。</small></div></li>
+</ol>
+<p class="small"><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/path-rows.ts#L66-L128" >分ける順を組み立てる処理</a>　·　<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/acceptance/REQ-695g.split-order.test.ts#L34-L82" >案内を読み取って入れ直す検査</a></p>
+<details><summary>同じ変更で出た、変更前と変更後の案内を読む</summary>
+<p><code>whyline check</code> の <code>fix</code> の値です。</p>
+<pre>変更前
+検査側（規則、受け入れテスト、定義ファイルの型、検査から呼ばれるファイルなど）の変更を先の PR に分け、マージしてから実装の PR を出す
+
+変更後
+3 回に分けて、この順で main に入れてください。1 回目：rules/lib/a.ts。2 回目：rules/x.rq、ledger/paths.cue の「rules/lib/」の行。3 回目：src/a.ts。</pre></details>
+</section>
+<section>
+<div class="tag"><span class="num">03</span> 変更の地図</div>
+<h2>行を見分ける処理は、どこに増えたか</h2>
+<p><code>changes.ts</code> が基点と <code>HEAD</code> の表を読み、新しい <code>path-rows.ts</code> が行を比べて分ける順を作ります。矢印の向きは、使う側から使われる側へ。ファイル名を選ぶとコードを開けます。</p>
+<figure class="map">
+<svg viewBox="0 0 432 350" data-deps-map role="img" aria-label="check.ts と route.ts から changes.ts を経由し、新しい path-rows.ts が子プロセスとパスを使う。route.ts は paths.ts の表の名前も使う。">
+<defs>
+<marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#006a56"/></marker>
+<marker id="tipOld" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#768886"/></marker>
+</defs>
+<path d="M76 62V105" data-from="src/tools/check.ts" data-to="src/kernel/changes.ts" data-change="unchanged" marker-end="url(#tipOld)"/>
+<path d="M76 286V161" data-from="src/tools/route.ts" data-to="src/kernel/changes.ts" data-change="unchanged" marker-end="url(#tipOld)"/>
+<path d="M139 133H194" data-from="src/kernel/changes.ts" data-to="src/kernel/path-rows.ts" data-change="added" marker-end="url(#tip)"/>
+<path d="M292 107V64" data-from="src/kernel/path-rows.ts" data-to="node:path" data-change="added" marker-end="url(#tip)"/>
+<path d="M324 159V201" data-from="src/kernel/path-rows.ts" data-to="node:child_process" data-change="added" marker-end="url(#tip)"/>
+<path d="M216 159V284" data-from="src/kernel/path-rows.ts" data-to="src/kernel/paths.ts" data-change="added" marker-end="url(#tip)"/>
+<path d="M139 310H194" data-from="src/tools/route.ts" data-to="src/kernel/paths.ts" data-change="added" marker-end="url(#tip)"/>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/tools/check.ts#L25-L44" ><rect x="13" y="14" width="126" height="48" rx="8"/><text x="76" y="39">check.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/changes.ts#L122-L175" ><rect x="13" y="107" width="126" height="52" rx="8"/><text x="76" y="134">changes.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/tools/route.ts#L1-L26" ><rect x="13" y="286" width="126" height="48" rx="8"/><text x="76" y="311">route.ts</text></a>
+<a class="hot" href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/path-rows.ts#L1-L128" ><rect x="196" y="107" width="192" height="52" rx="8"/><text x="292" y="134">path-rows.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/paths.ts#L1-L13" ><rect x="196" y="286" width="192" height="48" rx="8"/><text x="292" y="311">paths.ts</text></a>
+<a class="node" href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/path-rows.ts#L56-L64" ><rect x="215" y="14" width="154" height="48" rx="24"/><text x="292" y="39">node:path</text></a>
+<a class="node" href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/path-rows.ts#L9-L17" ><rect x="236" y="203" width="182" height="48" rx="24"/><text x="327" y="228">node:child_process</text></a>
+</svg>
+<figcaption>太い実線は増えた 5 本の依存、破線は既存の依存の一部です。<br>濃い四角は新しいファイル、両端が丸い枠は Node.js の組み込み機能です。</figcaption>
+</figure>
+<details><summary>追加した 5 本の依存を確認する</summary>
+<p>表の読み取りに使う <code>node:child_process</code> は CUE を起動し、<code>node:path</code> はフォルダーごとの件数をまとめます。<code>paths.ts</code> の分類表の名前を <code>route.ts</code> からも使います。</p>
+<pre>$ mise run deps:diff -- c0cafbb dd3157c --json
+{
+  "from": "src/kernel/changes.ts",
+  "to": "src/kernel/path-rows.ts",
+  "change": "added"
+},
+{
+  "from": "src/kernel/path-rows.ts",
+  "to": "node:child_process",
+  "change": "added"
+},
+{
+  "from": "src/kernel/path-rows.ts",
+  "to": "node:path",
+  "change": "added"
+},
+{
+  "from": "src/kernel/path-rows.ts",
+  "to": "src/kernel/paths.ts",
+  "change": "added"
+},
+{
+  "from": "src/tools/route.ts",
+  "to": "src/kernel/paths.ts",
+  "change": "added"
+}</pre>
+<p class="small">出力のうち、追加した線の情報を抜粋。</p>
+</details>
+</section>
+<section>
+<div class="tag"><span class="num">04</span> コードを読む問い</div>
+<h2>同じ <code>free</code> でも、結果は変わるか</h2>
+<p>受け入れテストが <code>docs/guide.md</code> を読み、検査から使うファイルの集合 <code>check</code> に名前が入っています。下のコードで <code>path</code> はこのファイル名、<code>prefix</code> は分類表で最も長く一致した名前、<code>match</code> はその分類です。</p>
+<pre>if (match === "impl" || (match === "free" &amp;&amp; prefix === path)) return match;
+return check.has(path) ? "check" : match;</pre>
+<div class="question">
+<p><b>A</b> は <code>docs/guide.md</code> を、<b>B</b> は <code>docs/</code> を <code>free</code> と書きました。どちらが検査側に数えられますか。</p>
+<details><summary>予想してから答えを開く</summary>
+<p><strong>B だけです。</strong> A は <code>prefix === path</code> が成り立ち、最初の行で <code>free</code> が返ります。B の <code>docs/</code> はファイル名と一致しないので、次の行の <code>check.has(path)</code> が効きます。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/paths.ts#L68-L86" >判定するコード</a>　·　<a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/dev/kit-tests/whyline-changes.test.ts#L372-L386" >package.json の scripts でも比べる検査</a></p>
+</details>
+</div>
+</section>
+<section>
+<div class="tag"><span class="num">05</span> 追加の確認記録</div>
+<h2>確かめたこと</h2>
+<p class="small">確かめたコミット　<a class="sha" href="https://github.com/hyt-sasaki/whyline/commit/dd3157c" >dd3157ceff18f7aeb6daf1e70762f9cc5d11f5f1</a></p>
+<p>導入先に配布版を置き、<code>node_modules/.bin/whyline</code> を実行しました。各回を検査したあと、仮のリポジトリで比較元をその回のコミットに進めました。</p>
+<div class="fact">
+<h3>1　19 フォルダーの変更を案内から再現する</h3>
+<dl>
+<dt>確かめたこと</dt>
+<dd>9 フォルダーずつある <code>rules/</code> と <code>src/</code>、新しい <code>packages/</code> の計 19 フォルダーに加え、親の直下にも変更を置きました。計 22 ファイルと分類表を入れ直す例です。</dd>
+<dt>自動の検査で足りない理由</dt>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/dev/kit-tests/whyline-changes.test.ts#L268-L315" >追加した検査</a>は 19 フォルダーに分けた 20 ファイルを使います。親の直下にあるファイルと子の件数を両方示す例がまだありません。</dd>
+<dt>確かめ方と結果</dt>
+<dd><code>fix</code> の各回で、フォルダー名と件数を未処理のファイルと突き合わせてからコミットしました。2 回とも違反 0 件で、一括で変更した場合と、分けて入れた場合の Git ツリーが一致しました。<b class="good">通った。</b></dd>
+<dt>これで足りると言える理由</dt>
+<dd>件数だけでは、別のファイルを入れたことを見逃します。Git ツリーの ID が一致すれば、分類表を含むファイルの名前と内容がすべて同じです。</dd>
+</dl>
+<details><summary>省略せずに出した 19 フォルダーと各回の結果を見る</summary>
+<pre class="wrap">$ whyline check
+<span class="row">2 回に分けて、この順で main に入れてください。</span><span class="row">1 回目：</span><span>rules/g0/ の下の 1 件、</span><span>rules/g1/ の下の 1 件、</span><span>rules/g2/ の下の 1 件、</span><span>rules/g3/ の下の 1 件、</span><span>rules/g4/ の下の 1 件、</span><span>rules/g5/ の下の 1 件、</span><span>rules/g6/ の下の 1 件、</span><span>rules/g7/ の下の 1 件、</span><span>rules/g8/ の下の 1 件、</span><span>rules/x.rq。</span><span class="row">2 回目：</span><span>packages/ の下の 2 件、</span><span>src/a.ts、</span><span>src/g0/ の下の 1 件、</span><span>src/g1/ の下の 1 件、</span><span>src/g2/ の下の 1 件、</span><span>src/g3/ の下の 1 件、</span><span>src/g4/ の下の 1 件、</span><span>src/g5/ の下の 1 件、</span><span>src/g6/ の下の 1 件、</span><span>src/g7/ の下の 1 件、</span><span>src/g8/ の下の 1 件、</span><span>ledger/paths.cue の「packages/」の行。</span>
+
+1 回目
+$ whyline check
+{"rules":9,"violations":0}
+2 回目
+$ whyline check
+{"rules":9,"violations":0}
+
+一度に入れた場合
+$ git rev-parse 'HEAD^{tree}'
+<span class="hash">bd3ed17e55a23ea7b2e1462b98dd9c47ce84d3f4</span>
+分けて入れた場合
+$ git rev-parse 'HEAD^{tree}'
+<span class="hash">bd3ed17e55a23ea7b2e1462b98dd9c47ce84d3f4</span></pre>
+<p class="small">分割前は <code>fix</code> の値を抜粋。分割後は各回の最終行を表示。</p>
+</details>
+</div>
+<div class="fact">
+<h3>2　複数の分類行が関わる変更を入れ直す</h3>
+<dl>
+<dt>確かめたこと</dt>
+<dd>4 行の同時削除、親子 3 行の追加、親の分類変更と子の行の追加、検査用のフォルダーの移動を試しました。</dd>
+<dt>自動の検査で足りない理由</dt>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/acceptance/REQ-695g.split-order.test.ts#L12-L33" >受け入れテスト</a>では、実装側と検査側の両方で最後のファイルと分類行をまとめて消す場合を扱っていません。移動は既存の例と順を比べるために含めました。</dd>
+<dt>確かめ方と結果</dt>
+<dd>各例で <code>fix</code> の記載どおりに変更を入れました。削除は 4 回、追加と親の分類変更はそれぞれ 3 回、移動は 2 回です。計 12 回が違反 0 件で、4 例とも最後のツリーが一致しました。<b class="good">通った。</b></dd>
+<dt>これで足りると言える理由</dt>
+<dd>行を先に消すと未分類になる場合と、ファイルを先に消すと行だけが残る場合を、同じ差分で確認しました。すべての組み合わせを網羅したわけではありません。</dd>
+</dl>
+<details><summary>4 例の案内と検査結果を見る</summary>
+<pre class="wrap">4 行の削除
+$ whyline check
+4 回に分けて、この順で main に入れてください。1 回目：old/x。2 回目：rules/x.rq、src/t/x、ledger/paths.cue のほかの変更。3 回目：rules/app/x。4 回目：src/a.ts、src/v/x。
+
+1 回目
+$ whyline check
+{"rules":9,"violations":0}
+2 回目
+$ whyline check
+{"rules":9,"violations":0}
+3 回目
+$ whyline check
+{"rules":9,"violations":0}
+4 回目
+$ whyline check
+{"rules":9,"violations":0}
+
+親子 3 行の追加
+$ whyline check
+3 回に分けて、この順で main に入れてください。1 回目：packages/sub/x、ledger/paths.cue の「packages/sub/」の行。2 回目：packages/rules/x、rules/x.rq、ledger/paths.cue の「packages/」の行、ledger/paths.cue の「packages/rules/」の行。3 回目：packages/a、src/a.ts。
+
+1 回目
+$ whyline check
+{"rules":9,"violations":0}
+2 回目
+$ whyline check
+{"rules":9,"violations":0}
+3 回目
+$ whyline check
+{"rules":9,"violations":0}
+
+親の変更と子の追加
+$ whyline check
+3 回に分けて、この順で main に入れてください。1 回目：docs/lib/x、ledger/paths.cue の「docs/lib/」の行。2 回目：docs/note.md、rules/x.rq、ledger/paths.cue のほかの変更。3 回目：src/a.ts。
+
+1 回目
+$ whyline check
+{"rules":9,"violations":0}
+2 回目
+$ whyline check
+{"rules":9,"violations":0}
+3 回目
+$ whyline check
+{"rules":9,"violations":0}
+
+フォルダーの移動
+$ whyline check
+2 回に分けて、この順で main に入れてください。1 回目：rules/x.rq、src/t/a.rq、src/u/a.rq、ledger/paths.cue の「src/u/」の行、ledger/paths.cue のほかの変更。2 回目：src/a.ts。
+
+1 回目
+$ whyline check
+{"rules":9,"violations":0}
+2 回目
+$ whyline check
+{"rules":9,"violations":0}</pre>
+<p class="small">分割前は <code>fix</code> の値を抜粋。分割後は各回の最終行を表示。</p>
+</details>
+</div>
+<div class="fact">
+<h3>3　導入先で初期化を繰り返し、編集前の判定を確かめる</h3>
+<dl>
+<dt>確かめたこと</dt>
+<dd>17 ファイルを置いた導入先で初期化をやり直しても、手書きの行が残るかを見ました。分類表とファイルを同時に編集する場合も確認しました。</dd>
+<dt>自動の検査で足りない理由</dt>
+<dd>よくある 14 ファイルに <code>.apm/skills/a/SKILL.md</code>、<code>oxlint.config.ts</code>、<code>.dependency-cruiser.cjs</code> を加え、2 回目の初期化と配布版の編集前の判定までを合わせた例がありません。</dd>
+<dt>確かめ方と結果</dt>
+<dd>1 回目は 17 件の分類を確認し、<code>notes/</code> の行を足してから再実行しました。表は同じ内容のままです。別の導入先で <code>guard</code> に分類表を伴う追加と移動を渡すと、どちらも出力はなく、規則も一緒に変える編集だけが拒否されました。<b class="good">通った。</b></dd>
+<dt>これで足りると言える理由</dt>
+<dd>初期化の前後で表の全文を比較しました。編集前の判定では同じ移動に <code>rules/x.rq</code> だけを加えて結果が変わることを確認しました。</dd>
+</dl>
+<details><summary>繰り返した初期化と編集の許可・拒否を見る</summary>
+<pre>$ whyline init
+$ cue export ledger/paths.cue -e paths
+    "README.md": "free",
+    "package-lock.json": "hard",
+    ".github/": "hard",
+$ whyline init
+$ whyline check
+{"rules":9,"violations":0}
+
+$ whyline guard
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"検査側（rules/x.rq）と実装側（src/a.ts）は、別々に main に入れてください。"}}</pre>
+<p class="small">分類表は 3 行を抜粋。2 回の <code>init</code> と許可時の <code>guard</code> は出力がないため、最後に拒否時の出力だけを示します。</p>
+</details>
+</div>
+<div class="fact">
+<h3>4　リンクを含む既存のパスを見落とさない</h3>
+<dl>
+<dt>確かめたこと</dt><dd>基点のリンク先がなくても、リンクの名前はファイルとして数えます。変更後にサブモジュールの記録が残る場合も同じです。</dd>
+<dt>自動の検査で足りない理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/dev/kit-tests/whyline-changes.test.ts#L317-L347" >分類の行を調べる検査</a>の例は通常のファイルです。リンクと通常のファイルで同じ判定が出るかは別に確認しました。</dd>
+<dt>確かめ方と結果</dt><dd>リンク切れの <code>docs/link</code> を実装側にする行を足す変更と、<code>docs/module</code> がサブモジュールとして残るのに行を消す変更を、それぞれ実装と一緒に入れました。どちらも想定どおり REQ-2cmn の違反が 1 件ずつです。<b class="good">通った。</b></dd>
+<dt>これで足りると言える理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/src/kernel/changes.ts#L57-L71" >Git にある全パスを集める処理</a>では、名前を照合する対象と、中身を読める通常ファイルを分けています。前者だけに入る 2 種類を、行の追加と削除で試しました。</dd>
+</dl>
+<details><summary>両方の検査の最終行を見る</summary>
+<pre>リンクの分類を変更
+$ whyline check
+{"rules":9,"violations":1}
+
+サブモジュールの行を削除
+$ whyline check
+{"rules":9,"violations":1}</pre>
+</details>
+</div>
+<details><summary>通らなかった検査と未確認の範囲を見る</summary>
+<pre>$ mise run check
+workflow を照合できません: main の ruleset が読めません（HTTP 403）
+
+$ mise run check:skills
+[x] 2 of 8 check(s) failed
+
+$ mise run body:check 241
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。
+
+$ whyline check
+cannot evaluate: Access to this API has been restricted. Use --allow-fs-read to manage permissions.</pre>
+<p>APM は配布元の版を確認できず、スキルを入れ直して比べる 2 項目が止まりました。本文の要求番号は手元の定義と照合しました。</p>
+<p>最後の行は導入先の外にある配布版を呼んだ結果です。基点でも同じ終了 2 でした。読み取り権限は広げていません。</p>
+<p>案内を機械的に入れ直すと、示した順で検査が通ることを確認できます。案内だけで初めての人が迷わず分けられるかは、レビュー時の試行で確認します。</p>
+</details>
+</section>
+</main>
+<footer><span>whyline　/　#241</span><a href="https://github.com/hyt-sasaki/whyline/blob/dd3157c/ledger/specs.cue#L191-L245" >対象の定義を開く</a></footer>
+</body>
+</html>
+
+<!-- explainer-check: ok dd3157ceff18f7aeb6daf1e70762f9cc5d11f5f1 -->
