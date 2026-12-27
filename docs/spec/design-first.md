@@ -28,12 +28,12 @@ whyline/
 
 ## ツールの一覧と権限
 
-最初の段階で設計する 6 つのツールのうち、現在の [CLI](../../src/main.ts) で使えるのは `check`、`query`、`init`、`test` の 4 つです。計測は専用のツールを作らず、gh と mise で済ませます。
+[CLI](../../src/main.ts) から使えるツールは次の 6 つです。計測は専用のツールを作らず、gh と mise で済ませます。
 
 | 呼び方 | カテゴリー | 層 | 入力 | 出力 |
 | --- | --- | --- | --- | --- |
 | `whyline check` | 検査 | L1 | 定義ファイル、ファイル名、git の差分 | 違反 1 件 1 行と終了コード |
-| `whyline guard` | guard | L1 | フックの JSON（標準入力） | 許可、または拒否と理由 |
+| `whyline guard` | guard | L1 | フックの JSON（標準入力） | 拒否と理由、コマンドを評価できないときの知らせ、それ以外は出力なし |
 | `whyline route` | 導出 | L2 | 検査を通ったグラフ | レビューの区分と理由の JSON 1 行 |
 | `whyline query <名前> [ID]` | クエリ | L2 | 検査を通ったグラフ、`queries/<名前>.rq` | 結果の行 |
 | `whyline init` | 生成 | L2 | `templates/` | リポジトリ内のファイル（あるものは触らない） |
@@ -95,7 +95,7 @@ GOAL の完了条件と DEC の見直し条件は、自然文のほかに、通�
 
 ## レビューの区分の導出と `whyline guard`
 
-パスの分類は `paths.cue` の 1 か所に書きます。検査も、レビューの区分の導出も、`whyline guard` も、これを `cue export` した JSON を読みます。
+パスの分類は `paths.cue` の 1 か所に書きます。検査も、レビューの区分の導出も、編集時の `whyline guard` も、これを `cue export` した JSON を読みます。
 
 ```cue
 package paths
@@ -113,15 +113,17 @@ auto_max_lines: 400
 
 - **レビューの区分は重いほうを採ります。** `check` か `hard` に 1 つでも当たれば「全部読む」、`contract` に当たるか実装の差分が 400 行を超えれば「要求とテストの差分だけ読む」、それ以外は「読まずにマージ」です。
 - **パターンの照合は Node.js 標準の `path.matchesGlob` を使います。** 自前の照合は書きません。
-- **`whyline guard` は 2 段です。** 決まった破壊的コマンド（`git push --force`、`git reset --hard`、`git clean`、作業フォルダー外の `rm -rf`）は Claude Code の permissions の deny に書きます。`whyline guard` が見るのは deny で書けない 1 点だけで、Edit と Write の対象が、いまのブランチがすでに触っている側と逆の側なら拒否します。
-- **`whyline guard` が見るのは Claude Code と Codex の編集ツールだけです。** シェルなど、ほかの手段での編集は、CI の mixed-change 規則が止めます。
+- **`whyline guard` は編集とシェルのコマンドを判定します。** ブランチで実装側と検査側の片方だけを変えているとき、もう片方を編集しようとすると拒否します（REQ-avk3）。今の PreToolUse フックは編集時だけ動き、`Bash` の呼び出しを加える作業は [#298](https://github.com/hyt-sasaki/whyline/issues/298) で扱います。
+- **コマンドの判定には、手元の `origin/main`、なければ `main` の先端を PR の基点として使います。** 基点の `policy/` にある Rego の決まりは、作業フォルダーで削除しても効きます。決まりがなければ、シェルの読み解きも OPA の起動もせず、何も出力しません。決まりがあれば、たとえば `xargs git clean -fd` を unbash で読み解き、前置きの `xargs` と本体の `git clean -fd` を分けて OPA に渡します（入力の版は 1、REQ-k602）。OPA が `data.policy.deny` を評価し、理由が 1 つでもあれば、`guard` はそのすべてを添えてコマンドを拒否します（REQ-hq6t）。
+- **プロジェクトは[キットの推奨](../../rules/policy/shell.rego)を `policy/` で 1 つずつ選べます（REQ-b8mt）。** 対象は強制 push、`git reset --hard`、`git clean`、作業フォルダーの外を消す `rm -rf` です。この 4 つの推奨は、`git push --force-with-lease` と一覧を出すだけの `git clean -n` を拒否しません。
+- **選んだ決まりを評価できないときは、コマンドを止めずに毎回理由を知らせます（REQ-p8th）。** たとえば OPA がなければ、`guard` は `additionalContext` に理由を入れ、終了コード 0 を返します。基点が手元にないときは、作業フォルダーに `policy/` があれば知らせます。`whyline check` は作業フォルダーの `policy/` を調べ、決まりを評価できない場合やキットにない推奨を選んだ場合に終了コード 2 を返します。決まりがなければ、標準エラーに「コマンドの決まり：なし」と出します。
 - **`whyline guard` の速さ。** 上限は、最初の 1 回が 200 ms、2 回目からが 120 ms です。最初の 1 回は、Node.js が TypeScript を変換する時間が加わるので分けます。コマンドを止める判定にも同じ上限を当てます。測るときは、フックの設定に書いたコマンドを 15 回動かし、中央値を取ります。mise が道具を探す時間も含めます。超えたときは、上限を変えずに管理者に知らせます。機械によって時間が変わるので、テストでは落としません。`whyline guard` は mise を通さず、フックから Node.js を権限フラグ付きで直接起動します。
-- **`whyline guard` は事故を止める役です。** Bash の入力を正規表現で調べるので、抜け道をすべては塞げません。試作では git -C を付けた強制 push と、+ を付けた push が最初は抜けました。強制 push を止める最後の守りは GitHub のルールセットに置きます。
+- **`whyline guard` は、変数、スクリプトの中身、Git の別名に隠れた操作までは判定できません。** 強制 push を止める最後の守りは GitHub のルールセットに置きます。
 - **分類にないパスは「全部読む」にします。** 実装の側も paths.cue に `implementation` として書き、どれにも当たらないパス（ルートの CLAUDE.md など）は重いほうの区分に回します。
 - **paths.cue の先頭そのものも検査します。** 書き方の誤りは定義ファイルの形で、何にも当たらない先頭は REQ-8x8h で、`whyline check` が違反にします。どの先頭にも当たらないファイルは、REQ-zvpj で違反にします。
 - **検査が呼ぶファイルも検査側です。** フックの設定、mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルを、`whyline check` がたどって検査側に加えます。ワークフローの run: 行から呼ばれるファイルは保留です。
 - **大きさは行数とバイト数の両方で見ます。** 上限と削除の数え方は[決定の定義](../../ledger/decisions.cue)の DEC-km0x を参照してください。モジュールごとに 1 日の合計を知らせる仕組みは保留です。
-- **`whyline guard` が比べる元は PR の基点です。** 基点は作業の始めに 1 回だけ取得し、呼ばれるたびには取りに行きません。パスはリンクをたどった実体で判定します。止めない場合と、判定できないときの扱いは[要求の定義](../../ledger/specs.cue)の REQ-avk3 を参照してください。
+- **`whyline guard` が比べる元は PR の基点です。** 基点は作業の始めに 1 回だけ取得し、呼ばれるたびには取りに行きません。編集先のパスはリンクをたどった実体で判定します。編集を止めない場合と、判定できないときの扱いは[要求の定義](../../ledger/specs.cue)の REQ-avk3 を参照してください。
 - **生成されたファイルは、生成元と同じ分類として扱います。**
 - **実装の PR が実装待ちの印に対してできること**は、[要求の定義](../../ledger/specs.cue)の REQ-8nye を参照してください。
 
@@ -156,10 +158,9 @@ auto_max_lines: 400
 
 | フックと設定 | 働き |
 | --- | --- |
-| PreToolUse | `whyline guard` を呼び、実装中のブランチでの検査側ファイルの編集を拒否する |
+| PreToolUse | 編集の前に `whyline guard` を呼び、実装側と検査側にまたがる変更を拒否する。コマンドの実行前に呼ぶ設定は #298 で扱う |
 | PostToolUse | ファイルの編集のあとに `whyline check` を実行し、違反と直し方をエージェントに返す。編集は止めない |
 | SessionStart | `whyline query roadmap` の結果をエージェントの文脈に入れる |
-| permissions の deny | 決まった破壊的コマンドを拒否する |
 | エージェント向けの指示 | 検査を弱めない、レビューの区分に従う、文章を写さず ID で参照する、の 3 点 |
 
 - **スキルとコマンドの食い違いは検査します。** スキルの本文に出てくる `whyline <動詞>` と `mise run <タスク>` を、CLI の動詞一覧と `mise tasks` に突き合わせるテストを 1 本置きます（REQ-tv22）。
@@ -217,7 +218,7 @@ CI は GitHub Actions のワークフロー 1 本です。
 4. **コードとの対応。** ファイル名からの抽出、dangling と unverified の規則、`whyline query`（impact・pending）、実装待ちの扱いを入れます。
 5. **レビューの区分。** paths.cue、差分の抽出、mixed-change の規則、`whyline route`、CI のラベルと自動マージを入れます。
 6. **続きの計画。** handoff の規則と `roadmap` のクエリを入れます。
-7. **`whyline guard`。** permissions の deny と `whyline guard` を入れます。
+7. **`whyline guard`。** 編集先と、プロジェクトが選んだコマンドの決まりを判定します。
 8. **3 層の見本。** `config/` の dependency-cruiser・Oxlint・tsconfig と、`fixtures/project/` を入れます。
 9. **雛形・スキル・配布。** `templates/`、`whyline init`、スキル 4 つ、フック、APM パッケージ、npm の配布物を入れます。
 10. **計測と予算。** Issue テンプレート、`mise run metrics`、300 行の検査を入れます。検査全体の時間は、落とさずに週次の点検で報告します。

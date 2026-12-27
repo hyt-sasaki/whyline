@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { lstatSync, readlinkSync } from "node:fs";
+import { existsSync, lstatSync, readlinkSync } from "node:fs";
 import { dirname, isAbsolute, join, parse, relative, sep } from "node:path";
-import { denyEdit, readEdits } from "../external/agent-hook.ts";
+import { deny, notifyBeforeTool, readHook } from "../external/agent-hook.ts";
 import { disableLazyFetch, git, nulList, requireBase } from "../external/git.ts";
+import { basePolicy } from "../external/opa.ts";
 import { ledgerFiles } from "./ledger-files.ts";
 import {
   PATH_TABLE, type Side, committedChanges, isPendingMarker, readPrefixesAsync, sideClassifier,
@@ -52,8 +53,26 @@ function branchPaths() {
   return paths;
 }
 
+async function guardCommand(cwd: string, command: string) {
+  let base: string | undefined;
+  try {
+    base = requireBase();
+    const files = nulList(git("ls-tree", "-rz", base, "--", "policy/"));
+    if (!files.some((file) => file.endsWith(".rego"))) return;
+    const [denials, { shellInput }] = await Promise.all([basePolicy(base), import("../external/shell.ts")]);
+    const input = shellInput(command, cwd);
+    if (!input.commands.length && input.problems.length) throw new Error(input.problems.join("\n"));
+    return denials(input).join("\n");
+  } catch (error) {
+    if (!base && !existsSync("policy")) return;
+    const reason = error instanceof Error ? error.message : String(error);
+    console.log(notifyBeforeTool(`コマンドの決まりを評価できないため、このコマンドは止めません。\n${reason}`));
+  }
+}
+
 async function guard() {
-  const { cwd, edits } = readEdits();
+  const { cwd, edits, command } = readHook();
+  if (command !== undefined) return guardCommand(cwd, command);
   // Only check can decide which rows changed. Resolve aliases before excluding the table.
   const targets = edits.map(({ path, deletion }) => ({ path: localPath(cwd, path), deletion }))
     .filter(({ path }) => path && path !== PATH_TABLE);
@@ -85,7 +104,7 @@ export async function runGuard() {
     if (process.argv.length !== 2) throw new Error("Usage: whyline guard");
     disableLazyFetch();
     const reason = await guard();
-    if (reason) console.log(denyEdit(reason));
+    if (reason) console.log(deny(reason));
   } catch (error) {
     console.error("whyline guard:", error instanceof Error ? error.message : error);
     process.exitCode = 1; // Exit 2 would block the edit needed to fix the ledger.

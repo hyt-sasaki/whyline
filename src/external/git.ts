@@ -27,6 +27,13 @@ export function repositoryRoot() {
   return root.status === 0 ? root.stdout.replace(/\n$/, "") : process.cwd();
 }
 
+// Node's stdin is a socket. Give the reader a real pipe for the archive and keep its original stdin for JSON.
+export function runWithArchive(ref: string, pattern: string, command: string[], input: string) {
+  const script = `ref=$1 pattern=$2; shift 2
+    { git archive --format=tar.gz "$ref" -- "$pattern" | "$@" /dev/fd/3 3<&0 <&4; } 4<&0`;
+  return spawnSync("/bin/sh", ["-c", script, "whyline", ref, pattern, ...command], { ...output, input });
+}
+
 export async function streamDiff(args: string[], read: (chunk: string) => void) {
   const patch = spawn("git", args, { stdio: ["ignore", "pipe", "inherit"] });
   patch.stdout.setEncoding("latin1").on("data", read);

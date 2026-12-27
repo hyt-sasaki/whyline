@@ -1,6 +1,7 @@
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkPolicy } from "../external/opa.ts";
 import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX, baseFromArgs, checkLedger } from "../kernel/evaluability.ts";
 import { ledgerFiles } from "../kernel/ledger-files.ts";
 import type { Violation } from "../kernel/graph.ts";
@@ -65,6 +66,10 @@ export async function check(args: string[]) {
 export async function runCheck(args: string[]): Promise<number> {
   try {
     const { entries, rules } = await check(args);
+    const selected = existsSync("policy") && readdirSync("policy", { recursive: true, withFileTypes: true })
+      .some((file) => file.isFile() && file.name.endsWith(".rego"));
+    if (selected) await checkPolicy();
+    else console.error("コマンドの決まり：なし");
     return reportChecks(entries, rules);
   } catch (error) {
     console.error(CANNOT_EVALUATE_PREFIX, error instanceof Error ? error.message : error);
