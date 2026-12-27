@@ -50,7 +50,7 @@ export function kitCopy(t: TestContext, ...lines: string[]): string {
   const dir = makeRepo({ "ledger/fixture.cue": ledger(...lines) });
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const path of files.split("\0")) {
-    if (path && existsSync(join(KIT, path))) cpSync(join(KIT, path), join(dir, path), { verbatimSymlinks: true });
+    if (path && existsSync(join(KIT, path))) cpSync(join(KIT, path), join(dir, path), { recursive: true, verbatimSymlinks: true });
   }
   for (const args of [["add", "-A"], ["commit", "-qm", "kit"], ["update-ref", "refs/remotes/origin/main", "HEAD"]]) {
     const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { cwd: dir, encoding: "utf8" });
