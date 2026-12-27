@@ -83,13 +83,13 @@ dl{display:block}dd+dt{margin-top:13px}
 <header>
 <div class="folio"><span>WHYLINE &nbsp; / &nbsp; #309</span>開発用の検査</div>
 <h1>外部コマンドは<br>どこから呼ぶ？</h1>
-<p class="lead">開発用の CUE と git の起動や設定は、変更前の <code>main</code> で <strong>18 ファイル</strong> に分かれていた。時間の上限や失敗の扱いを直すたび、検査の担当は影響する場所を探し直す。</p>
-<p>起動や設定をまとめた場所を「窓口」と呼ぶ。手元の <code>mise run check</code> は、窓口を通さずに呼んだ位置と直す先を示す。新しいファイルでも見つかるだろうか。</p>
+<p class="lead">定義を読み出す CUE と履歴を調べる git の起動や設定は、変更前の <code>main</code> で開発用の <strong>18 ファイル</strong> に分かれていた。検査の担当は、時間の上限や失敗の扱いを直すたびに影響する場所を探し直す。</p>
+<p>起動や設定をまとめた場所を「窓口」と呼ぶ。新しいファイルで窓口を通さずに呼んだらどうなるか。手元の <code>mise run check</code> が呼んだ位置と直す先を示す。</p>
 
 <aside class="notice" aria-label="マージの条件">
-<p><strong>未検証 4 件</strong>　① main の必須検査の照合、② 外部スキルの再取得、③ PR 本文のオンライン照合、④ GitHub での資料の掲載先と表示。</p>
-<p>①② は HTTP 403 で全体検査が失敗した。③④ は PR 作成後に確かめる。</p>
-<p><strong>マージはまだ。</strong> #364 を先に入れる。main からの変更は検査側だけで、実装側の変更は 0 件。キットのテストも変更せず、検査対象から外した。</p>
+<p><strong>外部照合の未検証 0 件</strong>　<code>61ef383</code> で必須検査と外部スキルを照合した。手元で HTTP 403 が出た 2 件は、検査の担当の環境で両方とも通った。</p>
+<p><strong>PR 作成後の 3 件は未実施。</strong> PR の CI、本文のオンライン照合、資料の正式な掲載と表示を確かめる。</p>
+<p><strong>マージは #364 の後。</strong> 実装側の変更は 0 件。キットのテストは検査対象からも外した。</p>
 </aside>
 </header>
 
@@ -446,10 +446,11 @@ identical and expected = 28/28</code></pre>
 </article>
 
 <article class="record">
-<h3>6　残る 4 件は外部での確認が必要</h3>
-<p>手元のテストでは、GitHub 上の必須検査や外部スキルの取得元が正しいか判断できない。main を基点に全体検査を最後まで実行したが、どちらも HTTP 403 で照合できなかった。</p>
+<h3>6　外部照合の結果と、PR 作成後に確かめること</h3>
+<p>GitHub の必須検査と外部スキルの取得元は、手元のテストだけでは確かめられない。手元では両方とも HTTP 403 で照合できなかったため、検査の担当が同じコミット <code>61ef383</code> で確かめた。</p>
+<p>検査の担当の報告では、main の必須検査を照合する <code>check:workflows</code> と、外部スキルを取得して照合する <code>check:skills</code> の 2 件とも <strong>通った</strong>。</p>
 <details>
-<summary>止まった 2 つの検査と、Issue #309 を使った通信確認</summary>
+<summary>手元の実行時に出た HTTP 403 と、Issue #309 を使った通信確認</summary>
 <pre><code>CHECK_BASE=a915f92772e12183d310514d1d7867e463aacd8b
 export CHECK_BASE
 mise run --continue-on-error check
@@ -461,9 +462,14 @@ mise run --continue-on-error check
 
 mise run body:check 309
 本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</code></pre>
-<p>失敗した箇所を抜粋した。<code>check:skills</code> の取得先は外部スキル ponytail のリポジトリで、続く対処方法は省いた。<code>--continue-on-error</code> はほかの検査も最後まで実行する指定で、全体の終了コードは 2 だった。<code>body:check 309</code> は Issue を使った通信の確認で、警告が出ても終了 0 だった。PR 本文は作成後に PR 番号を指定して照合する。</p>
+<p>手元の実行記録から失敗した箇所を抜粋した。<code>check:skills</code> の取得先は外部スキル ponytail のリポジトリで、続く対処方法は省いた。<code>--continue-on-error</code> はほかの検査も最後まで実行する指定で、全体の終了コードは 2 だった。<code>body:check 309</code> は Issue を使った通信の確認で、警告が出ても終了 0 だった。PR 本文は作成後に PR 番号を指定して照合する。</p>
 </details>
-<p>① 必須検査と ② 外部スキルの照合は通らなかった。③ PR 本文と ④ この版への資料のひも付け・表示は未検証（PR の作成と正式な掲載が必要）。</p>
+<p>この資料を作った時点では、次の 3 件は未検証（PR 作成後に確認するため）。</p>
+<ol>
+<li>PR の CI がこの変更で通るか。</li>
+<li>PR 番号を使って本文の ID と本機能への取り込み欄を照合できるか。</li>
+<li>説明資料がこのコミットにひも付き、GitHub の Artifacts 欄から開いて読めるか。</li>
+</ol>
 </article>
 </section>
 <footer>先行する #364 の統合を確かめ、main から再判定する。確認する場所は <a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/partners.ts#L26-L60" >許可の一覧</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/boundary.test.ts#L70-L140" >検査と直し方</a>。</footer>
