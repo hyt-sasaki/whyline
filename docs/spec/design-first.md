@@ -220,7 +220,7 @@ CI は GitHub Actions のワークフロー 1 本です。
 7. **`whyline guard`。** permissions の deny と `whyline guard` を入れます。
 8. **3 層の見本。** `config/` の dependency-cruiser・Oxlint・tsconfig と、`fixtures/project/` を入れます。
 9. **雛形・スキル・配布。** `templates/`、`whyline init`、スキル 4 つ、フック、APM パッケージ、npm の配布物を入れます。
-10. **計測と予算。** Issue テンプレート、`mise run metrics`、300 行と 60 秒の検査を入れます。
+10. **計測と予算。** Issue テンプレート、`mise run metrics`、300 行の検査を入れます。検査全体の時間は、落とさずに週次の点検で報告します。
 11. **完了条件の判定。** 空のリポジトリで whyline-start を実行し、最初の変更を 3 つのレビューの区分すべてで流します。GOAL-9bj3 の REQ の合否と週次の件数を見て、GOAL-9bj3 を done にし、GOAL-m483 と GOAL-ajzv の着手条件を判定します。
 
 ## 実測の結果

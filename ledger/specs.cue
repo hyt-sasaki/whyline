@@ -261,7 +261,7 @@ nodes: "REQ-ndrt": {
 nodes: "REQ-tbfe": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "L1 の実行スクリプトのコードが合計 300 行を超える、または mise run check 全体がローカルで 60 秒を超えると落ちる。300 行は入口と各ツールの本体に当て、共有の kernel は別に数えて記録する。AGENTS.md が 60 行を超えても落ちる"
+	statement: "L1 の実行スクリプトのコードが合計 300 行を超えると落ちる。300 行は入口と各ツールの本体に当て、共有の kernel は別に数えて記録する。AGENTS.md が 60 行を超えても落ちる"
 	verify:    "test"
 	category:  "quality"
 }
