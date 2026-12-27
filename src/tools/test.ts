@@ -1,6 +1,6 @@
-import { spawnSync } from "node:child_process";
+import { execFile, type ExecFileOptionsWithStringEncoding } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { TestEvent } from "node:test/reporters";
@@ -36,7 +36,19 @@ export default async function* testReport(events: AsyncIterable<TestEvent>): Asy
   }
 }
 
-function typeCheck(file: string, kit: string): string | undefined {
+function runNode(label: string, args: string[], options: ExecFileOptionsWithStringEncoding = {}) {
+  return new Promise<{ status: number; stdout: string; stderr: string }>((resolve, reject) => {
+    execFile(process.execPath, args, options, (error, stdout, stderr) => {
+      // A nonzero exit still carries test results or compiler diagnostics.
+      const status = error ? error.code : 0;
+      if (error?.signal) reject(new Error(`${label}が終了しませんでした: ${error.signal}`));
+      else if (typeof status !== "number") reject(error);
+      else resolve({ status, stdout, stderr });
+    });
+  });
+}
+
+async function typeCheck(file: string, kit: string): Promise<string | undefined> {
   const project = process.cwd();
   // The project's compiler takes precedence for installed kits; the kit checkout has its own compiler.
   const local = join(project, "node_modules/typescript/bin/tsc");
@@ -54,9 +66,7 @@ function typeCheck(file: string, kit: string): string | undefined {
         typeRoots: [project, kit].map((root) => join(root, "node_modules/@types")),
       },
     }));
-    const result = spawnSync(process.execPath, [compiler, "--project", config], { encoding: "utf8" });
-    if (result.error) throw result.error;
-    if (result.status === null) throw new Error(`型検査が終了しませんでした: ${result.signal}`);
+    const result = await runNode("型検査", [compiler, "--project", config]);
     if (result.status !== 0) {
       const diagnostic = (result.stdout + result.stderr).trim();
       if (!/\berror TS\d+:/.test(diagnostic)) throw new Error(`型検査を実行できません: ${diagnostic || result.status}`);
@@ -67,15 +77,13 @@ function typeCheck(file: string, kit: string): string | undefined {
   }
 }
 
-function execute(file: string): { finished: boolean; outcomes: Outcome[] } {
+async function execute(file: string) {
   // An acceptance test can invoke whyline test in a fixture; start a new Node test runner.
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
-  const result = spawnSync(process.execPath, [
+  const result = await runNode("受け入れテスト", [
     "--test", "--test-reporter", import.meta.url, file,
-  ], { encoding: "utf8", env, maxBuffer: 8 * 1024 * 1024 });
-  if (result.error) throw result.error;
-  if (result.status === null) throw new Error(`受け入れテストが終了しませんでした: ${result.signal}`);
+  ], { env, maxBuffer: 8 * 1024 * 1024 });
   const reports = result.stdout.trim().split("\n").filter(Boolean)
     .map((line) => JSON.parse(line) as Outcome | { file: string });
   const finished = reports.some((report) => "file" in report && report.file === file);
@@ -94,12 +102,13 @@ async function test(args: string[]): Promise<number> {
   const graph = loadGraph(ledgerFiles(join(root, "ledger"), join(kit, "ledger/schema.cue")));
   if ("diagnostic" in graph) return reportChecks(ledgerViolations(graph.diagnostic), 0);
   const pending = pendingRules(graph.store);
-  const entries: CheckEntry[] = [];
-  for (const { path: file, req } of acceptanceTests(root)) {
+  const files = acceptanceTests(root);
+  async function runFile({ path: file, req }: typeof files[number]) {
+    const entries: CheckEntry[] = [];
     const id = req ?? basename(file);
     const waiting = req !== undefined && pending.has(req);
-    const typeError = waiting ? typeCheck(file, kit) : undefined;
-    const { finished, outcomes } = execute(file);
+    const typeError = waiting ? await typeCheck(file, kit) : undefined;
+    const { finished, outcomes } = await execute(file);
     const name = finished ? basename(file) : relative(root, file);
     const row = (message: string, fix: string, verdict: CheckEntry["verdict"] = "violation") => {
       entries.push({ id, rule: "REQ-8nye", verdict, message: `${name}: ${message}`, fix });
@@ -111,7 +120,7 @@ async function test(args: string[]): Promise<number> {
         message: `${name}: 受け入れテストが最後まで動いたことを確認できませんでした`,
         fix: `${name} にテストを 1 件以上書き、途中で終了しないように直してください`,
       });
-      continue;
+      return entries;
     }
     if (waiting && outcomes.length === 0) {
       row("実際に失敗するテストがありません", "実装待ちの振る舞いを確かめるテストを実行してください");
@@ -127,8 +136,18 @@ async function test(args: string[]): Promise<number> {
         row(`テスト「${outcome.name}」が失敗しました: ${outcome.detail}`, "テストの失敗を確認し、原因を直してください");
       }
     }
+    return entries;
   }
-  return reportChecks(entries, 0);
+
+  // Share one iterator and keep each file's place in the sorted list.
+  const queue = files.entries();
+  const results: CheckEntry[][] = [];
+  const concurrency = Math.min(availableParallelism(), files.length);
+  const workers = await Promise.allSettled(Array.from({ length: concurrency }, async () => {
+    for (const [index, file] of queue) results[index] = await runFile(file);
+  }));
+  for (const worker of workers) if (worker.status === "rejected") throw worker.reason;
+  return reportChecks(results.flat(), 0);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
