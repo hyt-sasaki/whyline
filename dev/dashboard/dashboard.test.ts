@@ -9,7 +9,7 @@ import { repo, type Api } from "../roadmap-github.ts";
 import { updateRoadmap } from "../roadmap/issue.ts";
 import { pages, pinnedIssue } from "../roadmap/roadmap.ts";
 import { dashboard, references } from "./data.ts";
-import { dependencyTree } from "./graph.ts";
+import { dependencyTree, mergeOrder } from "./graph.ts";
 import { html } from "./html.ts";
 import { changes, previous, snapshot } from "./state.ts";
 import { weeks } from "./weeks.ts";
@@ -30,6 +30,83 @@ test("M1〜M6 の Issue が完了のみでも 0 件でも、管理者の判断�
   assert.deepEqual(ids(data.decisions), [60, 63]);
   assert.deepEqual(ids(data.mergeable), [101, 102]);
   assert.deepEqual(ids(data.drafts), [103]);
+});
+
+test("先に入れる PR は指定の行だけから読み、重複、コメント、コード例、別のリポジトリを除く", () => {
+  const body = [
+    "## 判断してほしいこと", "先に #105", "<!--", "- 先に入れる PR：#106", "-->",
+    "~~~md", "- 先に入れる PR：#107", "~~~", "> - 先に入れる PR：#108",
+    "- 先に入れる PR：#102（準備）と #103、#102 <!-- #104 --> other/repo#110",
+    "- 先に入れる PR: #111 #0 #112x #9007199254740992", "Closes #20", "<!-- 先に入れる PR：#113",
+  ].join("\r\n");
+  assert.deepEqual(references(body, "before"), [102, 103, 111]);
+  assert.deepEqual(references(body, "closes"), [20]);
+  assert.deepEqual(references("- 先に入れる PR：なし", "before"), []);
+  assert.deepEqual(references(null, "before"), []);
+});
+
+test("先に入れる PR が開いている間だけ番号を出し、下書きや検査待ちをマージの件数に加えない", () => {
+  const f = mapFixture();
+  f.pulls[0].body += "\n- 先に入れる PR：#102、#103、#102、#101、#20、#104、#999（順に反映）";
+  const requests = () => {
+    const d = dashboard(f.api, now, f.project);
+    const section = html(d, null).match(/<section id="requests">([^]*?)<\/section>/)![1];
+    return { order: ids(d.mergeable), other: d.otherOpen, notes: text(section).match(/先に #\d+/g) ?? [] };
+  };
+  assert.deepEqual(requests(), { order: [102, 101], other: 1, notes: ["先に #102", "先に #103"] });
+  f.evidence.get(102)!.node.statusCheckRollup.state = "PENDING";
+  assert.deepEqual(requests(), { order: [101], other: 2, notes: ["先に #102", "先に #103"] });
+  f.pulls[1].state = "closed";
+  f.pulls[1].merged_at = "2026-12-22T02:00:00Z";
+  assert.deepEqual(requests(), { order: [101], other: 1, notes: ["先に #103"] });
+  f.pulls[2].state = "closed";
+  assert.deepEqual(requests(), { order: [101], other: 0, notes: [] });
+});
+
+test("先に入れる PR の行がなければ取得順にかかわらず番号順にする", () => {
+  const f = mapFixture();
+  f.pulls.reverse();
+  f.issues.reverse();
+  const d = dashboard(f.api, now, f.project);
+  assert.deepEqual(ids(d.mergeable), [101, 102]);
+  assert.deepEqual(ids(d.decisions), [60, 63]);
+});
+
+test("分岐と合流では、先に入れる PR がそろうたびに残りから最小の番号を選ぶ", () => {
+  const graph = [
+    { number: 5, before: [] }, { number: 4, before: [3] }, { number: 3, before: [] },
+    { number: 2, before: [3] }, { number: 1, before: [4, 2] },
+  ];
+  assert.deepEqual(ids(mergeOrder(graph)), [3, 2, 4, 1, 5]);
+});
+
+test("循環の前後にある PR との順番を守り、無関係な PR には番号順を使う", () => {
+  const graph = [
+    { number: 1, before: [2] }, { number: 2, before: [4] }, { number: 3, before: [] },
+    { number: 4, before: [2, 5] }, { number: 5, before: [] },
+  ];
+  const ordered = mergeOrder(graph);
+  assert.deepEqual(ids(ordered), [3, 5, 2, 4, 1]);
+  assert.deepEqual(ids(ordered.filter(p => p.cycle)), [2, 4]);
+});
+
+test("循環している 2 本を番号順でページに残し、循環の外で待つ PR には警告を付けない", t => {
+  const f = mapFixture();
+  f.pulls[2].draft = false;
+  f.evidence.get(103)!.node.statusCheckRollup.state = "SUCCESS";
+  f.pulls[0].body += "\n- 先に入れる PR：#102";
+  f.pulls[1].body += "\n- 先に入れる PR：#103";
+  f.pulls[2].body += "\n- 先に入れる PR：#102";
+  const dir = mkdtempSync(join(tmpdir(), "dashboard-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  generate(dir, f.api, now, null, f.project);
+  const section = readFileSync(join(dir, "index.html"), "utf8").match(/<section id="requests">([^]*?)<\/section>/)![1];
+  const rows = [...section.matchAll(/<li class="turn-row">([^]*?)<\/li>/g)].map(m => text(m[1]));
+  assert.match(rows[0], /（#102）.*先に #103.*先に入れる PR が循環している/);
+  assert.match(rows[1], /（#103）.*先に #102.*先に入れる PR が循環している/);
+  assert.match(rows[2], /（#101）.*先に #102/);
+  assert.doesNotMatch(rows[2], /循環/);
+  assert.equal(rows.length, 5);
 });
 
 test("見出し、2 レーンとマイルストーンのない Issue を表示し、PR を Issue に数えない", () => {

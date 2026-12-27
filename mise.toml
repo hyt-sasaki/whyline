@@ -17,6 +17,10 @@ NODE_OPTIONS = "${NODE_OPTIONS:-} --disable-warning=UNDICI-EHPA"
 description = "Check rule markers and how instruction files are enforced"
 run = "node dev/check-instructions.ts"
 
+[tasks."check:req-decisions"]
+description = "Check that a Decision refers to each new REQ"
+run = "node dev/check-req-decisions.ts"
+
 [tasks.setup]
 description = "Install the tools in mise.lock and the packages in package-lock.json"
 # mise run installs missing tools before any task, so only npm is left here.
@@ -58,7 +62,7 @@ depends = ["check:ledger", "check:types", "scenarios", "check:skills", "check:wo
 
 [tasks.check]
 description = "All checks; must pass before pushing"
-depends = ["check:ci", "check:instructions", "check:dev-tools", "check:skill-commands", "check:lint", "check:lint-comments"]
+depends = ["check:ci", "check:instructions", "check:req-decisions", "check:dev-tools", "check:skill-commands", "check:lint", "check:lint-comments"]
 
 [tasks."audit:weekly"]
 description = "Run all local checks on the last fetched origin/main in a temporary worktree"
