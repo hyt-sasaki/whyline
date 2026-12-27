@@ -237,3 +237,5 @@ CI は GitHub Actions のワークフロー 1 本です。
 | Node.js の現行 LTS での同じ組み合わせ | 未確認。実装の段 1 で確かめる |
 
 この文書で決めたことは、定義ファイル（`ledger/decisions.cue`）の DEC-cn3m・DEC-h2vq・DEC-51z1・DEC-d2a0・DEC-ey9c・DEC-2236・DEC-p6zk・DEC-wqjw にあります。
+
+<!-- 区分の切り替わりを確かめる試し。マージしない。 -->
