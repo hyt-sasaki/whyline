@@ -20,13 +20,24 @@ export const SPEC = `nodes: "SPEC-0001": {kind: "Spec", title: "s", reqs: ["REQ-
 /** A ledger file in the product repository. The schema comes from the kit. */
 export const ledger = (...lines: string[]) => ["package ledger", "", ...lines, ""].join("\n");
 
+const made: string[] = [];
+// Every test file is a process of its own, so this runs after its last test. A test cannot forget to clean up.
+process.on("exit", () => { for (const dir of made) rmSync(dir, { recursive: true, force: true }); });
+
+/** A temp directory that goes away with the test process. */
+export function tempDir(name: string): string {
+  const dir = mkdtempSync(join(tmpdir(), `whyline-${name}-`));
+  made.push(dir);
+  return dir;
+}
+
 /**
  * Make a product repository in a temp directory.
  * With git, it has one commit on main, and origin/main points to the same commit,
  * so either can serve as the base.
  */
 export function makeRepo(files: Record<string, string>, opts: { git?: boolean } = {}): string {
-  const dir = mkdtempSync(join(tmpdir(), "whyline-acc-"));
+  const dir = tempDir("acc");
   for (const [path, body] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), body);
@@ -70,7 +81,7 @@ export function which(name: string): string | undefined {
 
 /** A PATH that has git but no cue. */
 export function pathWithoutCue(...alsoLink: string[]): string {
-  const bin = mkdtempSync(join(tmpdir(), "whyline-bin-"));
+  const bin = tempDir("bin");
   for (const name of ["git", ...alsoLink]) {
     const path = which(name);
     if (path) symlinkSync(path, join(bin, name));
@@ -82,7 +93,7 @@ export function pathWithoutCue(...alsoLink: string[]): string {
 export function pathWithBrokenExport(): string {
   const cue = which("cue");
   if (!cue) throw new Error("cue is not on PATH");
-  const bin = mkdtempSync(join(tmpdir(), "whyline-bin-"));
+  const bin = tempDir("bin");
   const fake = join(bin, "cue");
   writeFileSync(
     fake,
@@ -96,7 +107,7 @@ export function pathWithBrokenExport(): string {
 export function pathWithCrashingVet(): string {
   const cue = which("cue");
   if (!cue) throw new Error("cue is not on PATH");
-  const bin = mkdtempSync(join(tmpdir(), "whyline-bin-"));
+  const bin = tempDir("bin");
   const fake = join(bin, "cue");
   writeFileSync(
     fake,

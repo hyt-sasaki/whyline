@@ -6,11 +6,10 @@
 // Each case copies the kit to a temp directory, adds a rule and fixtures, and runs that command there.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { KIT, ledger } from "./run.ts";
+import { KIT, ledger, tempDir } from "./run.ts";
 
 // A rule that reports every Goal titled "bad".
 const RULE = `PREFIX : <urn:harness:>
@@ -27,7 +26,7 @@ const FAIL = goal("bad");
 
 /** Copy the kit, add files, and run the fixture tests. Returns the exit code and output. */
 function fixtureTests(extra: Record<string, string> = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "whyline-kit-"));
+  const dir = tempDir("kit");
   for (const name of ["src", "rules", "fixtures", "ledger", "package.json"]) {
     cpSync(join(KIT, name), join(dir, name), { recursive: true });
   }
