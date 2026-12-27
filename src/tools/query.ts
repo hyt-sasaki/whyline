@@ -9,7 +9,7 @@ function impact(from: string): string {
   return `
     SELECT DISTINCT ?id WHERE {
       VALUES ?kind { :Req :Spec }
-      ?req a ?kind ; :id ?id .
+      ?req a ?kind .
       { ?req :goal/:after* ${from} }
       UNION { ${from} :reqs ?req }
       UNION { VALUES ?req { ${from} } }
@@ -19,6 +19,7 @@ function impact(from: string): string {
         # Follow decisions that depend on the origin, then their REQ, SPEC or GOAL references.
         ?decision :depends_on+ ${from} ; :depends_on/(:reqs|^:goal)? ?req .
       }
+      ?req (^:serves|^:refers)*/:id ?id .
     } ORDER BY ?id`;
 }
 
