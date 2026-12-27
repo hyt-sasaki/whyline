@@ -1,6 +1,6 @@
 ---
 name: whyline-start
-description: 新しいプロジェクトで目的と制約を聞き取り、whyline を導入して最初の GOAL・SPEC・REQ を検査するときに使う。
+description: 新しいプロジェクトで目的と制約を聞き取り、whyline を導入して最初の GOAL・GROUP・REQ を検査するときに使う。
 ---
 
 # 新しいプロジェクトで最初の定義を検査する
@@ -19,8 +19,9 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    まだコミットがなければ、`.gitignore` と手順 4〜7 で作ったファイル一式（`package.json`、`package-lock.json`、`apm.yml`、`apm.lock.yaml`、`.agents/`、`.claude/`、`.codex/`、`mise.toml`、`mise.lock`、`ledger/`）を `git status --short` で確認する。
    手順 9 の `schema.cue` の `#PathClass` を参照し、`ledger/paths.cue` の `paths` でこれらを分類してから、`main` に一式を最初にコミットする。
 9. `node_modules/@whyline/kit/ledger/schema.cue` の `#ID` に従い、種類名に `-` と 4 文字を続けて各 ID を自分で決める。
-   同じスキーマに従って `ledger/project.cue` の `nodes` に最初の目的（GOAL）、仕様（SPEC）、要求（REQ）を書く。
-10. REQ に確認する操作と期待する結果、確かめ方を書き、`goal` で GOAL を、SPEC の `reqs` で REQ を指す。
+   同じスキーマに従って `ledger/project.cue` の `nodes` に最初の目的（GOAL）、要求（REQ）とその見出し（GROUP）を書く。
+10. REQ に確認する操作と期待する結果、確かめ方を書き、`goal` で GOAL を指す。
+    GROUP の `title` に見出しを書き、`reqs` にその見出しで束ねる REQ の ID を並べる。
 11. 自動で確かめる REQ には受け入れテストか規則を用意する。受け入れテストは `acceptance/<REQ の ID>.<確かめること>.test.ts` に `node:test` で書く。
     未実装なら [whyline-change の手順 4](../whyline-change/SKILL.md) に従って実装待ちの印を付ける。
 12. `mise run check` を実行し、`whyline check` が違反を報告したら `message` と `fix` を読んで対応し、再実行する。
