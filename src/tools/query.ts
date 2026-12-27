@@ -8,7 +8,8 @@ export const meta = { name: "query", category: "query" } as const satisfies Tool
 function impact(from: string): string {
   return `
     SELECT DISTINCT ?id WHERE {
-      ?req a :Req ; :id ?id .
+      VALUES ?kind { :Req :Spec }
+      ?req a ?kind ; :id ?id .
       { ?req :goal/:after* ${from} }
       UNION { ${from} :reqs ?req }
       UNION { VALUES ?req { ${from} } }
