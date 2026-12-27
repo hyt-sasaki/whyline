@@ -1,0 +1,99 @@
+name: PR をどこまで読むかの判定
+
+on:
+  workflow_run:
+    workflows: [check]
+    types: [completed]
+
+permissions: {}
+env:
+  MISE_LOCKED: "1"
+
+jobs:
+  route:
+    if: >-
+      github.repository == 'hyt-sasaki/whyline' && github.ref == 'refs/heads/main' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/check.yml'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      number: ${{ steps.target.outputs.number }}
+      result: ${{ steps.route.outputs.result }}
+    steps:
+      # workflow_run の github.sha は main のコミット。書き込み側も同じ版を使う。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: main
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          working_directory: main
+          install_args: node cue
+          add_shims_to_path: false
+          cache: false
+      - id: target
+        working-directory: main
+        env:
+          GH_TOKEN: ${{ !github.event.workflow_run.pull_requests[0] && github.token || '' }}
+        run: node dev/github/review-target.ts >> "$GITHUB_OUTPUT"
+      - working-directory: main
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          path: pr
+          fetch-depth: 0
+          persist-credentials: false
+      - id: route
+        working-directory: pr
+        env:
+          CHECK_BASE: ${{ steps.target.outputs.base }}
+        run: |
+          # PR の設定で依存を取得しない。診断の中のパスも workflow コマンドとして解釈させない。
+          if ! env -i PATH="$PATH" HOME="$RUNNER_TEMP" GIT_CONFIG_NOSYSTEM=1 CUE_REGISTRY=none \
+            node "$GITHUB_WORKSPACE/main/src/main.ts" route --base "$CHECK_BASE" \
+            > "$RUNNER_TEMP/route.json" 2> "$RUNNER_TEMP/route.err"; then
+            jq -Rs . "$RUNNER_TEMP/route.err" >&2
+            exit 1
+          fi
+          # パスに改行があっても、最初の理由だけを JSON 1 行で次の job に渡す。
+          result=$(jq -ac '{route, reasons: .reasons[:1]}' "$RUNNER_TEMP/route.json")
+          printf 'result=%s\n' "$result" >> "$GITHUB_OUTPUT"
+
+  publish-status:
+    needs: route
+    # 判定が失敗しても error を書いて古い区分を外す。
+    if: ${{ !cancelled() && needs.route.outputs.number != '' }}
+    concurrency:
+      group: review-route-pr-${{ needs.route.outputs.number }}
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write # PR のラベルだけを個別に付け外しする
+      statuses: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: node
+          cache: false
+      - name: 判定したコミットにステータスを書き、最新なら PR のラベルを更新する
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.route.outputs.number }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          RESULT: ${{ needs.route.result == 'success' && needs.route.outputs.result || '' }}
+        run: |
+          printf '%s\n' "$RESULT" > "$RUNNER_TEMP/route.json"
+          node dev/github/review-route.ts "$NUMBER" "$COMMIT" "$RUNNER_TEMP/route.json"
