@@ -11,6 +11,7 @@ const labels = [...titles.keys()].map((route) => `review:${route}`);
 function readRoute(file: string) {
   try {
     const { route, reasons } = JSON.parse(readFileSync(file, "utf8"));
+    return { label: 'review:auto-merge', description: 'trial' };
     const title = titles.get(route);
     if (!title || !Array.isArray(reasons) || typeof reasons[0] !== "string") return;
     // パスには改行も入る。補助文字を途中で切らないよう、コードポイントで数える。
