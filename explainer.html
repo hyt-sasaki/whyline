@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>新しい REQ を指す Decision の検査 ｜ whyline #222</title>
+<style>
+:root{color-scheme:light;--ink:#142f36;--muted:#496168;--paper:#fff;--water:#e3f4ef;--green:#006450;--red:#a23626;--rose:#fff0e9;--rule:#cedbdc}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f6;color:var(--ink);font:16px/1.76 system-ui,"Noto Sans CJK JP",sans-serif;line-break:strict;overflow-wrap:anywhere}
+main{max-width:880px;margin:auto;background:var(--paper);border-top:6px solid var(--green);padding:clamp(18px,5vw,52px)}
+header{margin:0 0 1.3em}
+.kicker{display:flex;align-items:center;justify-content:space-between;gap:.5em;flex-wrap:wrap;color:var(--green);font-size:.8rem;font-weight:700;letter-spacing:.04em}
+h1,h2,h3,p,figure,pre,dl,dd{margin:0}
+h1{margin:.46em 0;font-size:clamp(1.62rem,4.6vw,2.25rem);letter-spacing:-.035em;line-height:1.35;text-wrap:balance}
+h2{font-size:clamp(1.26rem,3.6vw,1.52rem);line-height:1.55;letter-spacing:-.02em;margin-bottom:.7em}
+h3{font-size:1.06rem;line-height:1.55;margin-bottom:.65em}
+p+p{margin-top:.62em}
+h2 small{font-size:.72em;color:var(--green);font-family:monospace;margin-right:.8em}
+a{color:#005b68;text-underline-offset:.2em;text-decoration-thickness:1px}
+a:hover{color:#983421}
+a:focus-visible,summary:focus-visible{outline:3px solid #df831b;outline-offset:3px}
+code,pre,.mono{font-family:ui-monospace,"DejaVu Sans Mono",monospace;font-size:.9em}
+code{padding:.07em .25em;background:#edf3f4;border-radius:4px}
+section{border-top:1px solid var(--rule);padding-top:1.5em;margin-top:1.65em}
+.notice{padding:.8em 1em;border-left:4px solid #b6572f;background:#fff5e9;color:#6b321a;border-radius:0 8px 8px 0;font-size:.92rem}
+.notice strong{display:block;font-size:1rem;line-height:1.55;margin-bottom:.35em}
+.notice p+p{margin-top:.3em}
+figure{margin:1em 0}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.panel{border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:#fafcfb;padding:.8em .6em}
+.panel h3{text-align:center;font-size:1rem;margin:0 0 .3em}
+.bad{color:var(--red)}
+.ok{color:var(--green)}
+svg{display:block;width:100%;max-width:355px;height:auto;margin:auto}
+svg text{text-anchor:middle;fill:var(--ink);font-size:14px;font-weight:600}
+svg text.id{font:700 16px ui-monospace,"DejaVu Sans Mono",monospace}
+svg a:hover rect,svg a:focus rect{stroke:#005b68;stroke-width:2.6}
+figcaption,.note{color:var(--muted);font-size:.9rem;margin-top:.68em}
+.flow{margin:.8em 0 0;background:#f5f9fa;border-radius:10px;padding:.7em 1em}
+details{border:1px solid var(--rule);border-radius:8px;margin-top:1em;min-width:0}
+summary{cursor:pointer;font-weight:700;color:var(--green);padding:.67em .92em}
+details[open]>summary{border-bottom:1px solid var(--rule)}
+.answer{padding:.8em 1em}
+pre{white-space:pre;overflow-x:auto;overflow-wrap:normal;padding:1em;line-height:1.65;border-radius:0 0 7px 7px;background:#16333c;color:#f0fffc;font-size:.83rem}
+article{padding:1.15em 0;border-bottom:1px dashed var(--rule)}
+article:last-child{border-bottom:none;padding-bottom:0}
+dt{margin-top:.68em;font-size:.81rem;color:var(--muted);font-weight:700}
+dd{margin-top:.08em}
+.commit{font-size:.88rem;color:var(--muted);padding:.65em .9em;border-radius:7px;background:#ecf4f3}
+.tag{background:var(--water);color:var(--green);display:inline-block;border-radius:5px;font-size:.82rem;padding:.12em .54em;white-space:nowrap}
+@media(max-width:480px){body{font-size:15px;line-height:1.7}section{margin-top:1.45em;padding-top:1.2em}.notice{font-size:.86rem}.kicker{font-size:.75rem}.panel{padding:.7em .35em}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="kicker"><span>whyline　#222</span><span>PR「何が変わるか」の補足</span></div>
+<h1>新しい REQ を指す Decision はあるか</h1>
+
+<p>PR #156 で追加した仕様（REQ）をレビューする人は、<a href="https://github.com/hyt-sasaki/whyline/blob/d34560f/ledger/specs.cue#L81-L87">REQ-n2qg</a> から採用理由を書いた決定（Decision）をたどれません。</p>
+<p>これからは新しい REQ を指す Decision がなければ、<a href="https://github.com/hyt-sasaki/whyline/blob/1d78810/mise.toml#L56-L58"><code>mise run check</code></a> が直し方を示して止まります。</p>
+
+</header>
+<aside class="notice" aria-label="マージ前の確認">
+<strong>未検証 3 件　<span style="font-size:.85em">GitHub との照合</span></strong>
+<p>① <code>mise run check</code> は main の必須チェックを取得できず、<code>.github/required-checks.yml</code> との照合で止まりました。</p>
+
+<p>続行するとスキルの固定版を取得できず、② 固定版から同じ内容を再現できるか、③ 選んだスキルが一致するかを確認できませんでした。</p>
+<p><code>body:check 222</code> も取得に失敗しました。Issue の ID は別の方法で照合しました。<a href="#network">照合の記録へ</a></p>
+
+</aside>
+<section>
+<h2><small>01</small>どの REQ を指しているか</h2>
+<p>Decision が指す ID の一覧を <a href="https://github.com/hyt-sasaki/whyline/blob/1d78810/ledger/schema.cue#L45-L55"><code>depends_on</code></a> と呼びます。</p>
+<figure>
+<div class="panels">
+<div class="panel">
+<h3 class="bad">#156　新しい仕様に参照なし</h3>
+<svg viewBox="0 0 320 240" role="img" aria-label="DEC-0g6f の参照は既存の REQ-gw3j だけ。新しい REQ-n2qg を指す矢印はなく、違反になる。">
+<defs><marker id="arrow1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path fill="#5b7379" d="M0 0L10 5L0 10z"/></marker></defs>
+<a href="https://github.com/hyt-sasaki/whyline/blob/d34560f/ledger/decisions.cue#L212-L219">
+<rect id="d156" x="62" y="6" width="196" height="61" rx="11" fill="#e5edf1" stroke="#7e9da3"/>
+<text data-explainer-shape="d156" x="160" y="29" class="id">DEC-0g6f</text>
+<text data-explainer-shape="d156" x="160" y="51">GOAL の完了条件</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/d34560f/ledger/decisions.cue#L218">
+<path d="M160 67V83H80Q76 83 76 88V154" fill="none" stroke="#5b7379" stroke-width="3.2" marker-end="url(#arrow1)"/>
+<text x="125" y="113" style="font:12px monospace">depends_on</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/1d78810/dev/check-req-decisions.ts#L28-L36">
+<path d="M160 83H239Q244 83 244 88V105 M244 143V155" fill="none" stroke="#a23626" stroke-width="2.5" stroke-dasharray="4 4"/>
+<circle cx="244" cy="124" r="14" fill="#a23626"/>
+<path d="M238 118L250 130M238 130L250 118" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/d34560f/ledger/specs.cue#L317-L323">
+<rect id="old156" x="4" y="158" width="144" height="71" rx="9" fill="#f0f3f5" stroke="#9ab2b6"/>
+<text x="76" y="184" data-explainer-shape="old156">既存の仕様</text>
+<text x="76" y="209" data-explainer-shape="old156" class="id">REQ-gw3j</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/d34560f/ledger/specs.cue#L81-L87">
+<rect id="new156" x="172" y="158" width="144" height="71" rx="9" fill="#ffebe2" stroke="#a23626" stroke-width="2"/>
+<text x="244" y="184" data-explainer-shape="new156" style="fill:#a23626">新しい仕様</text>
+<text x="244" y="209" data-explainer-shape="new156" class="id">REQ-n2qg</text>
+</a>
+</svg>
+</div>
+
+<div class="panel">
+<h3 class="ok">#220　新しい仕様にも参照あり</h3>
+<svg viewBox="0 0 320 240" role="img" aria-label="仮決定 DEC-v8cr が既存の REQ-8nye と新しい REQ-csb2 を指すため通る。">
+<defs>
+<marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path fill="#5b7379" d="M0 0L10 5L0 10z"/></marker>
+<marker id="arrow3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path fill="#006450" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<a href="https://github.com/hyt-sasaki/whyline/blob/4ff0de5/ledger/decisions.cue#L285-L293">
+<rect id="d220" x="62" y="6" width="196" height="61" rx="11" fill="#e5edf1" stroke="#7e9da3"/>
+<text data-explainer-shape="d220" x="160" y="29" class="id">DEC-v8cr</text>
+<text data-explainer-shape="d220" x="160" y="51">雛形の検査（仮決定）</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/4ff0de5/ledger/decisions.cue#L292">
+<path d="M160 67V83H80Q76 83 76 88V154" fill="none" stroke="#5b7379" stroke-width="3.2" marker-end="url(#arrow2)"/>
+<text x="125" y="113" style="font:12px monospace">depends_on</text>
+<path d="M160 83H239Q244 83 244 88V154" fill="none" stroke="#006450" stroke-width="3.2" marker-end="url(#arrow3)"/>
+<circle cx="244" cy="118" r="14" fill="#006450"/>
+<path d="M237 118L242 123L251 113" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/4ff0de5/ledger/specs.cue#L175-L181">
+<rect id="old220" x="4" y="158" width="144" height="71" rx="9" fill="#f0f3f5" stroke="#9ab2b6"/>
+<text x="76" y="184" data-explainer-shape="old220">既存の仕様</text>
+<text x="76" y="209" data-explainer-shape="old220" class="id">REQ-8nye</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/4ff0de5/ledger/specs.cue#L257-L263">
+<rect id="new220" x="172" y="158" width="144" height="71" rx="9" fill="#dff4ed" stroke="#006450" stroke-width="2"/>
+<text x="244" y="184" data-explainer-shape="new220" style="fill:#006450">新しい仕様</text>
+<text x="244" y="209" data-explainer-shape="new220" class="id">REQ-csb2</text>
+</a>
+</svg>
+</div>
+</div>
+<figcaption>別々の PR を比べています。矢印は実際の参照、点線と × は参照の抜けです。図の ID や線から定義と検査を開けます。</figcaption>
+</figure>
+</section>
+<section>
+<h2><small>02</small>どの仕様を比べるか</h2>
+
+<p>比較の出発点を<a href="https://github.com/hyt-sasaki/whyline/blob/1d78810/dev/check-base.ts#L12-L24">基点</a>と呼びます。</p>
+<p>手元では作業ブランチと <code>origin/main</code>（なければ <code>main</code>）の共通祖先を、PR イベントでは記録されたマージ先のコミットを使います。</p>
+<p>基点の台帳になかった REQ だけを選び、<a href="https://github.com/hyt-sasaki/whyline/blob/1d78810/dev/check-req-decisions.ts#L25-L36">作業中の台帳ですべての Decision の参照先と照合</a>します。</p>
+<p>意味を保つ書き換えと仕様の追加は、引き続き<a href="https://github.com/hyt-sasaki/whyline/blob/1d78810/ledger/AGENTS.md#L8">別々に承認を受けます</a>。</p>
+
+<figure class="flow">
+<svg data-deps-map="" viewBox="0 0 320 190" role="img" aria-label="開発時の mise run check から、新しい check:req-decisions を実行する。配布物の src の依存は増減しない。">
+<a href="https://github.com/hyt-sasaki/whyline/blob/1d78810/mise.toml#L56-L58">
+<rect id="entry" x="20" y="5" width="280" height="39" rx="9" fill="#e1edf2" stroke="#7f9fa6"/>
+<text x="160" y="30" class="id" data-explainer-shape="entry">mise run check</text>
+<path d="M160 44V72M154 66L160 72L166 66" fill="none" stroke="#006450" stroke-width="3"/>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/1d78810/mise.toml#L14-L16">
+<rect id="task" x="20" y="77" width="280" height="42" rx="9" fill="#dff4ed" stroke="#006450" stroke-width="2"/>
+<circle cx="43" cy="98" r="12" fill="#006450"/>
+<path d="M37 98H49M43 92V104" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/>
+<text x="175" y="103" class="id" data-explainer-shape="task">check:req-decisions</text>
+</a>
+<path d="M5 136H315" stroke="#b6cacb" stroke-dasharray="4 4"/>
+<a href="https://github.com/hyt-sasaki/whyline/blob/1d78810/dev/deps-diff.ts#L18-L42">
+<rect id="source" x="20" y="149" width="280" height="35" rx="6" fill="#edf2f4" stroke="#8aa3a8"/>
+<circle cx="43" cy="166" r="12" fill="#496168"/>
+<path d="M37 163H49M37 169H49" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/>
+<text x="175" y="172" data-explainer-shape="source">src/ の依存　増減 0 件</text>
+</a>
+</svg>
+<figcaption>矢印は開発用タスクの呼び出しです。この PR では、配布する <code>whyline check</code> の変更も必須 CI の追加もありません。</figcaption>
+</figure>
+</section>
+<section>
+<h2><small>03</small>既存の Decision に追記したら？</h2>
+
+<p>どの Decision もまだ指していない REQ を 2 件追加しました。既存の Decision の <code>depends_on</code> に一方の ID を、<code>why</code>（理由の本文）にもう一方の ID を書くと、違反は何件でしょうか。</p>
+
+<p class="note"><a href="https://github.com/hyt-sasaki/whyline/blob/1d78810/dev/check-req-decisions.ts#L28-L31">判定する 4 行を読む</a></p>
+<details>
+<summary>答えと理由を開く</summary>
+<div class="answer">
+
+<p><strong>違反は 1 件です。</strong>既存の Decision でも <code>depends_on</code> にある ID は通り、<code>why</code> にだけ書いた ID は違反になります。</p>
+
+<p class="note"><a href="https://github.com/hyt-sasaki/whyline/blob/1d78810/dev/check-req-decisions.test.ts#L57-L73">既存の Decision と本文を比べるテスト</a></p>
+</div>
+</details>
+</section>
+<section>
+<h2>確かめたこと</h2>
+<div class="commit">確かめた commit　<a class="mono" href="https://github.com/hyt-sasaki/whyline/commit/1d78810">1d78810143375636d6a28619b24ff815a59b96b3</a></div>
+<article>
+<h3>1　REQ を足してから Decision を足す</h3>
+<dl>
+<dt>確かめたこと</dt>
+<dd>開発者が使う <code>mise run check</code> から新しい検査が動き、参照を足すと違反が消えるか。</dd>
+<dt>自動の検査で足りない理由</dt>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/1d78810/dev/check-req-decisions.test.ts#L26-L33">回帰テスト</a>は検査を直接呼ぶため、<code>mise run check</code> への登録漏れは検出できません。</dd>
+<dt>確かめ方と結果</dt>
+
+<dd>別の作業ツリーに REQ-2222 だけを足すと <code>mise run check</code> は終了コード 1 で止まりました。DEC-2222 から指すと <code>mise run check:req-decisions</code> は終了コード 0 で通りました。</dd>
+
+<dt>これで足りると言える理由</dt>
+<dd>台帳の変更は REQ とそれを指す Decision の追加だけです。配布する <code>whyline check</code> はどちらでも違反 0 件でした。</dd>
+</dl>
+<details>
+<summary>実行したコマンドと出力の抜粋</summary>
+<pre># REQ-2222 だけを追加
+$ mise run check
+[check:req-decisions] 追加した REQ の照合: 1 件、違反 1 件
+[check:req-decisions] REQ-2222 を足す理由を ledger/decisions.cue の Decision に書き、depends_on で指してください。
+[check:req-decisions] ERROR task failed
+# 終了コード 1
+
+# DEC-2222 の depends_on に REQ-2222 を指定
+$ mise run check:req-decisions
+追加した REQ の照合: 1 件、違反 0 件
+# 終了コード 0
+
+# 両方の台帳で配布側の検査も実行
+$ node src/main.ts check --base HEAD
+{"rules":9,"violations":0}</pre>
+</details>
+</article>
+<article>
+<h3>2　#156 と #220 の実際の差分を再現する</h3>
+<dl>
+<dt>確かめたこと</dt>
+<dd>当時の台帳で、別の REQ を指す Decision と追加した REQ を指す仮決定を区別できるか。</dd>
+<dt>自動の検査で足りない理由</dt>
+<dd>回帰テスト用に作った小さな台帳では、当時のスキーマや実際の参照先までは確かめられません。</dd>
+<dt>確かめ方と結果</dt>
+
+<dd>各 PR の基点をイベントに指定し、当時の台帳で確かめました。#156 は REQ-n2qg だけが違反になりました。#220 は仮決定 DEC-v8cr を足す前だけ REQ-csb2 が違反になり、追加後は通りました。</dd>
+
+<dt>これで足りると言える理由</dt>
+<dd>#156 の Decision は別の仕様だけを指しています。#220 の<a href="https://github.com/hyt-sasaki/whyline/commit/4ff0de5">最後の変更</a>は Decision の追加だけで、同じ REQ の判定が変わりました。</dd>
+</dl>
+<details>
+<summary>当時の版と検査の出力</summary>
+<div class="answer">
+<p>各 head を別の作業ツリーに展開し、今回の検査と実行に必要なファイルだけを置きました。台帳は当時の内容と一致しています。</p>
+<p>比較した版　<a href="https://github.com/hyt-sasaki/whyline/compare/6e0e998...d34560f">#156</a> ／ <a href="https://github.com/hyt-sasaki/whyline/compare/9bf99e7...67db2c7">#220 修正前</a> ／ <a href="https://github.com/hyt-sasaki/whyline/compare/9bf99e7...4ff0de5">#220 修正後</a></p>
+</div>
+<pre># 各 event ファイルの pull_request.base.sha に基点の完全な SHA を設定
+# 6e0e998 → d34560f
+$ GITHUB_EVENT_NAME=pull_request GITHUB_EVENT_PATH="$root/event156.json" mise run check:req-decisions
+追加した REQ の照合: 1 件、違反 1 件
+REQ-n2qg を足す理由を ledger/decisions.cue の Decision に書き、depends_on で指してください。
+# 終了コード 1
+
+# 9bf99e7 → 67db2c7
+$ GITHUB_EVENT_NAME=pull_request GITHUB_EVENT_PATH="$root/event220.json" mise run check:req-decisions
+追加した REQ の照合: 1 件、違反 1 件
+REQ-csb2 を足す理由を ledger/decisions.cue の Decision に書き、depends_on で指してください。
+# 終了コード 1
+
+# 9bf99e7 → 4ff0de5
+$ GITHUB_EVENT_NAME=pull_request GITHUB_EVENT_PATH="$root/event220.json" mise run check:req-decisions
+追加した REQ の照合: 1 件、違反 0 件
+# 終了コード 0</pre>
+</details>
+</article>
+<article>
+<h3>3　すでにある REQ に遡って違反を出さない</h3>
+<dl>
+<dt>確かめたこと</dt>
+<dd>Decision から参照がない既存の REQ を検査の対象から外せるか。</dd>
+<dt>自動の検査で足りない理由</dt>
+<dd>テスト用の台帳には、Issue を立てた時点の 62 件すべては含まれていません。</dd>
+<dt>確かめ方と結果</dt>
+
+<dd><a href="https://github.com/hyt-sasaki/whyline/tree/cfbdd7f/ledger">#220 のマージ時点</a>で 95 件中 62 件、<a href="https://github.com/hyt-sasaki/whyline/tree/000c71c/ledger">#252 の時点</a>で 97 件中 60 件に参照がなく、どちらも違反 0 件で通りました。</dd>
+
+<dt>これで足りると言える理由</dt>
+<dd>両方の台帳にあった未参照の REQ は 1 件も報告されず、<a href="https://github.com/hyt-sasaki/whyline/blob/1d78810/dev/check-req-decisions.ts#L28">基点の ID で対象を選ぶ処理</a>と結果が一致します。</dd>
+</dl>
+<details>
+<summary>台帳の集計と比較結果</summary>
+<pre># 各作業ツリーで CUE の nodes を集計
+$ cue export ledger/*.cue ledger/pending/*.cue -e nodes
+# kind が Req の ID と Decision の depends_on にない ID の件数
+# cfbdd7f
+REQ 95, unreferenced 62
+# 000c71c と今回の head
+REQ 97, unreferenced 60
+
+# cfbdd7f の台帳を同じ版の基点と照合
+$ GITHUB_EVENT_NAME=pull_request GITHUB_EVENT_PATH="$root/event62.json" mise run check:req-decisions
+追加した REQ の照合: 0 件、違反 0 件
+# 終了コード 0
+
+# 000c71c を基点に今回の head を照合
+$ GITHUB_EVENT_NAME=pull_request GITHUB_EVENT_PATH="$root/event252.json" mise run check:req-decisions
+追加した REQ の照合: 0 件、違反 0 件
+# 終了コード 0</pre>
+</details>
+</article>
+<article id="network">
+<h3>4　マージ前に残る外部との照合</h3>
+<dl>
+<dt>確かめたこと</dt>
+<dd>GitHub から main の必須チェック、スキルの固定版、Issue 本文を取得できるか。</dd>
+<dt>自動の検査で足りない理由</dt>
+<dd>通常の検査は最初の取得失敗で止まるため、残るタスクと認証なしの取得を別に試しました。</dd>
+<dt>確かめ方と結果</dt>
+
+<dd>必須チェックの照合とスキルの監査で<strong>未検証 3 件</strong>が残りました。<code>body:check 222</code> は警告で終わりました。別に取得した Issue 本文を<a href="https://github.com/hyt-sasaki/whyline/blob/1d78810/dev/body-check.ts#L29-L66">同じ処理</a>で照合すると、未定義の ID は例示の <code>REQ-xxxx</code> だけでした。</dd>
+
+<dt>残る確認と今回の結果だけでは足りない理由</dt>
+<dd>取得の失敗だけでは main の設定と手元の一覧が一致するか、スキルの内容や選択に違いがあるかは分かりません。マージ前に 3 件の再確認が必要です。</dd>
+</dl>
+<details>
+<summary>失敗した検査と通信結果の抜粋</summary>
+<pre>$ mise run check
+[check:workflows] workflow を照合できません: fetch failed
+[check:workflows] ERROR task failed
+# 終了コード 2
+
+$ mise run --continue-on-error --report-file "$root/check-report.json" check
+ERROR 2 task(s) failed:
+[check:workflows] exited with status 2
+[check:skills] exited with status 1
+
+$ NODE_USE_ENV_PROXY=1 mise run check:workflows
+workflow を照合できません: main の ruleset が読めません（HTTP 403）
+
+$ curl -q -sS --max-time 20 --dump-header "$root/get-headers" -o "$root/get-body" -w 'GET %{http_code} %{content_type} %{size_download}\n' https://api.github.com/repos/hyt-sasaki/whyline/rules/branches/main
+GET 403 text/plain 34
+# ヘッダーと本文の抜粋（X-GitHub-Request-Id なし）
+HTTP/2 403
+content-type: text/plain
+GitHub repository access forbidden
+
+$ mise run check:skills
+[x] 2 of 8 check(s) failed
+# drift の再現中、DietrichGebert/ponytail の固定版の確認で HTTP 403
+# 再現が止まり、skill-subset-consistency も未確認
+
+$ mise run body:check 222
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。
+
+$ gh api repos/hyt-sasaki/whyline/issues/222 --jq .body &gt; "$root/issue.txt"
+# bodyIds と definedIds で取得した本文を main（ed6516d）の定義と照合
+# 実行結果の抜粋。REQ-xxxx は修正案の例
+[ 'REQ-n2qg', 'REQ-csb2', 'DEC-v8cr', 'REQ-xxxx' ] { undefinedIds: [ 'REQ-xxxx' ] }</pre>
+</details>
+</article>
+</section>
+</main>
+</body>
+</html>
+
+<!-- explainer-check: ok 1d78810143375636d6a28619b24ff815a59b96b3 -->
