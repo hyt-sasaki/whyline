@@ -14,13 +14,17 @@ const denied = {
     "git reset --hard HEAD~1", "git reset --quiet --hard", "git -c core.pager=cat reset --hard", "/usr/bin/git reset --hard",
     // Inside other commands.
     "if true; then git reset --hard; fi", "echo $(git reset --hard)", "X=1 git reset --hard", "bash -c 'git reset --hard'",
-    "export X=1; git reset --hard",
+    "export X=1; git reset --hard", "bash -euo pipefail -c 'git reset --hard'",
     // Behind a prefix. "-" means -i, and -P takes a value (macOS and BSD).
     "env - git reset --hard", "env -P /usr/bin git reset --hard", "timeout 5 git reset --hard",
   ],
   git_clean: ["git clean -fd", "xargs git clean -fd", "sudo -u root git clean -fd"],
   rm_rf_outside: [
     "rm -rf ../outside", "rm -r -f ../outside", "cd .. && rm -rf outside", "(cd /tmp && rm -rf child)",
+    // An unquoted ~ and a cd without arguments mean the home directory.
+    "rm -rf ~/outside", "cd ~ && rm -rf outside", "cd && rm -rf outside",
+    // A prefix can move the command, too.
+    "env -C .. rm -rf outside", "env --chdir=.. rm -rf outside",
   ],
 };
 const allowed = [
@@ -29,6 +33,10 @@ const allowed = [
   "echo 'git push --force'", "git commit -m 'git reset --hard を禁止する'", "cat <<'EOF'\ngit reset --hard\nEOF",
   // A cd inside parentheses ends with them.
   "(cd /tmp); rm -rf child",
+  // The move ends with the prefixed command.
+  "env -C .. ls; rm -rf inside",
+  // A quoted ~ is a name like any other.
+  "rm -rf '~/inside'",
   // Only a part can be read, and that part is safe.
   "if true; then git status",
 ];
