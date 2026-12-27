@@ -1,13 +1,13 @@
 # whyline
 
-whyline は、エージェント主導の開発で「なぜ作るのか（Goal）」から Spec・Req を経てコードまでの線が切れないようにするためのキットです。
+whyline は、エージェント主導の開発で「なぜ作るのか（Goal）」から Req を経てコードまでの線が切れないようにするためのキットです。
 定義ファイルを CUE で書き、JSON-LD に書き出して SPARQL のルールで検査します。検査は小さな TypeScript CLI が行い、ローカルと CI で同じコマンドを使います。
 
 状態: 立ち上げ中（スキーマもルールもまだ変わります）
 
 ## 新しいプロジェクトで使う
 
-[whyline-start](apm/.apm/skills/whyline-start/SKILL.md) の手順でキットを入れ、最初の目的（GOAL）、仕様（SPEC）、要求（REQ）を書いて検査します。
+[whyline-start](apm/.apm/skills/whyline-start/SKILL.md) の手順でキットを入れ、最初の目的（GOAL）、要求（REQ）とその見出し（GROUP）を書いて検査します。
 公開する場合は[公開リポジトリで使うときの手引き](docs/public-repositories.md)も確認してください。
 
 ## whyline 自体を開発する

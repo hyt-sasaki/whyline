@@ -50,14 +50,14 @@ test("既存の REQ の書き換えは対象外で、追加した REQ は Decisi
   assert.match(fixed.stdout, /1 件、違反 0 件/);
 });
 
-test("既存の Decision も数え、本文や Spec にしかない参照は数えず、抜けをすべて示す", t => {
+test("既存の Decision も数え、本文や Group にしかない参照は数えず、抜けをすべて示す", t => {
   const { write, check, commit, git } = fixture(t);
   write("decisions.cue", { "DEC-1111": decision });
   commit();
   git("switch", "-qc", "topic");
   write("specs.cue", {
     "REQ-2222": req, "REQ-3333": req, "REQ-4444": req, "REQ-5555": req,
-    "SPEC-1234": { kind: "Spec", title: "仕様", reqs: ["REQ-4444"] },
+    "GROUP-1234": { kind: "Group", title: "見出し", reqs: ["REQ-4444"] },
   });
   write("decisions.cue", {
     "DEC-1111": { ...decision, depends_on: ["REQ-2222", "REQ-3333"] },

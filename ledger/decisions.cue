@@ -105,7 +105,7 @@ nodes: "DEC-g2zn": {
 	status:        "agreed"
 	reversibility: "easy"
 	why:           "意味を保つ書き換えで、振る舞いは変えない。Issue と PR のタイトルを直すうちに、仕様の語が伝わりにくいことがわかった。「経路」はグラフの経路と、「保留」は判断の先送りと紛らわしい。「区画」「持ち主」「契約の差分」は、名前から何を指すか読み取れない。そこで、レビューの区分、実装待ち、モジュール、要求とテストの差分に言い換え、「持ち主」は「1 か所に書く」という決まりの形に書き直す。英語の識別子（route、pending、contract）は変えない。"
-	depends_on: ["GOAL-1vh3", "GOAL-9bj3", "GOAL-m483", "SPEC-qv2f", "REQ-2cmn", "REQ-47v0", "REQ-5y0y", "REQ-629a", "REQ-7ydd", "REQ-8nye", "REQ-abcq", "REQ-bnem", "REQ-fad6", "REQ-p048", "REQ-pjre"]
+	depends_on: ["GOAL-1vh3", "GOAL-9bj3", "GOAL-m483", "GROUP-qv2f", "REQ-2cmn", "REQ-47v0", "REQ-5y0y", "REQ-629a", "REQ-7ydd", "REQ-8nye", "REQ-abcq", "REQ-bnem", "REQ-fad6", "REQ-p048", "REQ-pjre"]
 }
 
 nodes: "DEC-r8vk": {
@@ -418,6 +418,15 @@ nodes: "DEC-p6zk": {
 	supersedes:    ["DEC-3cs0"]
 }
 
+nodes: "DEC-g4rp": {
+	kind:          "Decision"
+	title:         "REQ を束ねる見出しの種類を SPEC から GROUP に変え、15 件の番号を付け直す"
+	status:        "agreed"
+	reversibility: "costly"
+	why:           "SPEC は「この場面ではどうなるか」を書く仕様に使う（管理者が決めた）。見出しの SPEC を残すと、同じ接頭辞が 2 つの種類を指す。ID は変えない決まりの例外は、この 1 回だけにする。4 文字の部分は残すので、前の番号からたどれる。前の番号は使い回さない。見出しをなくす案は、REQ をひとまとまりで読む手がかりと、見出しを起点にした影響の一覧がなくなるので採らない"
+	depends_on:    ["REQ-gcs4", "REQ-e3mf"]
+}
+
 nodes: "DEC-c7qe": {
 	kind:          "Decision"
 	title:         "検査全体の時間では落とさず、週次の点検で報告して短くする"
@@ -435,4 +444,14 @@ nodes: "DEC-ak7y": {
 	why:           "各エージェントの設定の文字の照合では、前置きや入れ子で抜けた。危ない 24 通りのうち、Codex の規則は 10、Claude Code の deny は 15、読み解いてから判定する方法は 24 を止めた。止めたいものは製品ごとに違うので、全員には当てずに選ばせる（管理者が決めた）。評価できないときは止めずに知らせる。止めると、OPA を入れるまで何も実行できず、直すこともできない。判定に基点を使うのは、手元で決まりを消しても止めるため"
 	revisit_if:    "選んだ決まりが評価できないまま、止めるはずのコマンドが実行されたとき"
 	depends_on:    ["REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th"]
+}
+
+nodes: "DEC-h7mk": {
+	kind:          "Decision"
+	title:         "検査側に数えるフックは、Claude Code と Codex がリポジトリから読む 3 つの設定に書かれたものにする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "利用者のホームの設定や settings.local.json は PR の差分に出ない。git のフックは置き場が道具ごとに違い、多くは mise のタスクから数えられる。Codex は hooks.json と config.toml の両方を読むので、片方だけでは抜けられる。Claude Code の手引きは command と args を分ける形をすすめるので、args も読む。引数に渡しただけのファイルも数えるが、多く数えても PR を分ける手間で済む。数え漏らすと、検査を弱める変更が実装と同じ PR に入る"
+	revisit_if:    "対応するエージェントが増えたとき、または、呼んでいないファイルが検査側に数えられて PR を分けることが 2 回起きたとき"
+	depends_on:    ["REQ-2vgv", "REQ-2cmn"]
 }

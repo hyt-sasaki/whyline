@@ -45,7 +45,7 @@ type Ledger = {
   items: Record<string,
     { kind: "Req"; goal: string; statement: string; verify: "test" | "rule" | "manual" } |
     { kind: "Goal"; status: string; confirmed?: readonly string[] } |
-    { kind: "Spec" | "Decision" | "Characteristic" }>;
+    { kind: "Group" | "Decision" | "Characteristic" }>;
   waiting: Record<string, boolean>;
 };
 

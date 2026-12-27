@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { extname, join } from "node:path";
+import { repositoryRoot } from "./external/git.ts";
 import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX } from "./kernel/evaluability.ts";
 import { nodePermissions } from "./kernel/permissions.ts";
 import type { ToolMeta } from "./kernel/permissions.ts";
@@ -20,11 +21,7 @@ if (!tool) {
 } else {
   const kit = join(import.meta.dirname, "..");
   // A hook can start below the ledger. Its input still carries the original cwd.
-  let cwd = process.cwd();
-  if (tool.category === "guard") {
-    const root = spawnSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" });
-    if (root.status === 0) cwd = root.stdout.replace(/\n$/, "");
-  }
+  const cwd = tool.category === "guard" ? repositoryRoot() : process.cwd();
   const { status, signal, error } = spawnSync(process.execPath, [
     ...nodePermissions(tool.category, [cwd, kit]),
     join(import.meta.dirname, "tools", tool.name + extname(import.meta.filename)),

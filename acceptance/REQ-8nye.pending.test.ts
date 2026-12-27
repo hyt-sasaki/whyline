@@ -5,15 +5,15 @@
 // `whyline check` handles the ledger and rules; `whyline test` runs the acceptance tests. CI and local call the same commands.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, REQ, SPEC, check, ledger, makeRepo, pendingMarker, runTests, violations, type Run } from "./run.ts";
+import { GOAL, REQ, GROUP, check, ledger, makeRepo, pendingMarker, runTests, violations, type Run } from "./run.ts";
 
 // A violation needs a REQ whose rule exists in the kit. REQ-nwaz (dangling references) is used:
-// the product ledger names it, and a Spec points to a missing REQ so that the rule fires.
+// the product ledger names it, and a Group points to a missing REQ so that the rule fires.
 // Its GOAL is planned, so the REQ itself needs no rule file in the product repository.
 const PLANNED = `nodes: "GOAL-0002": {kind: "Goal", title: "g2", status: "planned", metric: "m", budget: "b", after: ["GOAL-0001"], entry: "e"}`;
 const NWAZ = `nodes: "REQ-nwaz": {kind: "Req", goal: "GOAL-0002", statement: "s", verify: "rule"}`;
-const DANGLING = `nodes: "SPEC-0002": {kind: "Spec", title: "s", reqs: ["REQ-zzzz"]}`;
-const base = ledger(GOAL, PLANNED, REQ, NWAZ, SPEC, DANGLING);
+const DANGLING = `nodes: "GROUP-0002": {kind: "Group", title: "s", reqs: ["REQ-zzzz"]}`;
+const base = ledger(GOAL, PLANNED, REQ, NWAZ, GROUP, DANGLING);
 
 const lines = (run: Run) => run.lines.map((l) => JSON.parse(l) as Record<string, unknown>);
 const summary = (run: Run) => lines(run).at(-1) as { rules: number; violations: number };
@@ -37,7 +37,7 @@ test("a marker covers only its own REQ", () => {
   // REQ-0002 is a test REQ of the active GOAL with no acceptance test: a REQ-f8py violation that the REQ-nwaz marker must not hide.
   const unverified = `nodes: "REQ-0002": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}`;
   const run = check(makeRepo({
-    "ledger/ledger.cue": ledger(GOAL, PLANNED, REQ, NWAZ, SPEC, DANGLING, unverified),
+    "ledger/ledger.cue": ledger(GOAL, PLANNED, REQ, NWAZ, GROUP, DANGLING, unverified),
     "ledger/pending/REQ-nwaz.cue": pendingMarker("REQ-nwaz"),
   }));
   assert.equal(run.status, 1, run.stderr);
@@ -53,7 +53,7 @@ const failing = `import assert from "node:assert/strict";\nimport { test } from 
 const typeError = `import assert from "node:assert/strict";\nimport { test } from "node:test";\nconst n: number = "not a number";\ntest("fails", () => { assert.equal(n, 2); });\n`;
 
 const repoWith = (body: string, pending: boolean) => makeRepo({
-  "ledger/ledger.cue": ledger(GOAL, REQ, SPEC, TREQ),
+  "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, TREQ),
   "acceptance/REQ-0003.behaviour.test.ts": body,
   ...(pending ? { "ledger/pending/REQ-0003.cue": pendingMarker("REQ-0003") } : {}),
 });

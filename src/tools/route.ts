@@ -9,8 +9,7 @@ export const meta = { name: "route", category: "derive" } as const satisfies Too
 // DEC-km0x. Apply the weight once to the totals, never round individual files.
 const limits = { lines: 400, bytes: 32_000, deletionDivisor: 10 };
 
-async function route(args: string[]) {
-  const diff = reviewChanges(baseFromArgs(meta.name, args));
+async function route(diff: ReturnType<typeof reviewChanges>) {
   const all = (diff?.added ?? []).map(({ key, prefix, value }) =>
     `${PATH_TABLE} の ${key} に「${prefix}」を「${value}」として追加しました。`);
   const contract: string[] = [];
@@ -39,7 +38,8 @@ async function route(args: string[]) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    console.log(JSON.stringify(await route(process.argv.slice(2))));
+    const diff = reviewChanges(baseFromArgs(meta.name, process.argv.slice(2)));
+    console.log(JSON.stringify({ ...await route(diff), kinds: diff?.kinds ?? [] }));
   } catch (error) {
     console.error(CANNOT_EVALUATE_PREFIX, error instanceof Error ? error.message : error);
     process.exitCode = CANNOT_EVALUATE;

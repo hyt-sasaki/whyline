@@ -11,7 +11,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { GOAL, REQ, SPEC, assertClean, check, ledger, makeRepo, violations, type Run } from "./run.ts";
+import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, violations, type Run } from "./run.ts";
 
 const PATHS = ledger(
   `paths: "rules/": "check"`,
@@ -22,7 +22,7 @@ const PATHS = ledger(
   ...["docs/", "ledger/", "data/", "support/", "tools/", "scripts/", "mise.toml", "package.json", "README.md"].map((path) => `paths: "${path}": "free"`),
 );
 const BASE = {
-  "ledger/ledger.cue": ledger(GOAL, REQ, SPEC),
+  "ledger/ledger.cue": ledger(GOAL, REQ, GROUP),
   "ledger/paths.cue": PATHS,
   "mise.toml": `[tasks.lint]\nrun = "node tools/lint.ts"\n`,
   "package.json": `{"type":"module","scripts":{"fmt":"node scripts/fmt.ts","start":"node src/start.ts"}}\n`,

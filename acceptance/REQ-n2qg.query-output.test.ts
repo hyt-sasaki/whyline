@@ -15,7 +15,7 @@ test("query impact は 1 行に 1 件、REQ の ID と受け入れテストの�
 });
 
 test("受け入れテストのない REQ は tests が空の配列になる", () => {
-  const result = query(repo, "impact", "SPEC-0001");
+  const result = query(repo, "impact", "GROUP-0001");
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(result.lines.map((l) => JSON.parse(l)), [{ req: "REQ-0004", tests: [] }]);
 });

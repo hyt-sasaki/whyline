@@ -3,7 +3,7 @@
 // When check exits 2 is up to the REQs that state the conditions (REQ-zdez), and their tests check it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, REQ, SPEC, check, ledger, makeRepo, violations, type Run } from "./run.ts";
+import { GOAL, REQ, GROUP, check, ledger, makeRepo, violations, type Run } from "./run.ts";
 
 function assertSummary(run: Run, count: number) {
   const summary = JSON.parse(run.lines[run.lines.length - 1]);
@@ -13,7 +13,7 @@ function assertSummary(run: Run, count: number) {
 }
 
 test("a clean ledger exits 0 with only the summary line", () => {
-  const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, SPEC) }));
+  const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP) }));
   assert.equal(run.status, 0, run.stderr);
   assert.equal(run.lines.length, 1, "summary line only");
   assertSummary(run, 0);
@@ -22,7 +22,7 @@ test("a clean ledger exits 0 with only the summary line", () => {
 test("two violations of the same rule exit 1 with one JSON line each and a final summary", () => {
   const repo = makeRepo({
     "ledger/ledger.cue": ledger(
-      GOAL, REQ, SPEC,
+      GOAL, REQ, GROUP,
       `nodes: "REQ-0002": {kind: "Req", goal: "GOAL-zzzz", statement: "s", verify: "manual"}`,
       `nodes: "REQ-0003": {kind: "Req", goal: "GOAL-yyyy", statement: "s", verify: "manual"}`,
     ),

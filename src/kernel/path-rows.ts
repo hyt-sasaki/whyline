@@ -1,6 +1,7 @@
-import { spawnSync } from "node:child_process";
 import { posix } from "node:path";
-import { PATH_TABLE, type PathTable, type Side, classifier, git, matchesPrefix, pathMismatches, prefixesOf, sideClassifier } from "./paths.ts";
+import { readCueFile } from "../external/cue.ts";
+import { git } from "../external/git.ts";
+import { PATH_TABLE, type PathTable, type Side, classifier, matchesPrefix, pathMismatches, prefixesOf, sideClassifier } from "./paths.ts";
 
 type Snapshot = { table: PathTable; files: Set<string> };
 type Addition = { key: keyof PathTable; prefix: string; value: string; safe: boolean };
@@ -9,11 +10,8 @@ type Rows = ReturnType<typeof rowChanges>;
 // Export the file on its own. Reading only the package's paths would hide a pending marker or requirement here.
 export function onlyRows(ref: string, regular: Set<string>) {
   if (!regular.has(PATH_TABLE)) return false;
-  const result = spawnSync("cue", ["export", "cue:", "-", "--out", "json"], {
-    input: git("show", ref + ":" + PATH_TABLE), encoding: "utf8",
-  });
-  if (result.error) throw result.error;
-  return result.status === 0 && Object.keys(JSON.parse(result.stdout)).every((key) => key === "paths" || key === "kinds");
+  const table = readCueFile(git("show", ref + ":" + PATH_TABLE));
+  return table !== undefined && Object.keys(table).every((key) => key === "paths" || key === "kinds");
 }
 
 export function rowChanges(before: Snapshot, after: Snapshot, pure: boolean, inferred: Set<string>) {
