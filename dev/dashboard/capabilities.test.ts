@@ -60,3 +60,14 @@ test("推定の印を出し、表にない REQ も 1 件ずつ、エスケープ
   assert.deepEqual([stateOf("tested"), stateOf("confirmed"), stateOf("pending"), stateOf("manual"), stateOf("untested"), stateOf("planned")],
     [2, 1, 2, 3, 2, 1]);
 });
+
+test("追加した入口の名前は行と詳細の両方でエスケープする", () => {
+  const example = capabilityFixture();
+  const { entries, places } = example.project.assignments;
+  const entry = "GET /items/<id>";
+  entries.set(entry, "api");
+  places.set("REQ-zzzz", { id: "REQ-zzzz", entry, condition: "正常系" });
+  const page = capabilities(dashboard(example.api, now, example.project)).body;
+  assert.match(page, /<th scope="row">GET \/items\/&lt;id&gt;<\/th>/);
+  assert.match(page, /<h3>GET \/items\/&lt;id&gt; ・ 正常系<\/h3>/);
+});
