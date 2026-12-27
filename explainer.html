@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>whyline の依存の向きと循環を検査する · #259</title>
+<style>
+:root{--ink:#162e36;--light:#536772;--paper:#fff;--teal:#076858;--bg:#f1f6f5;--line:#cfdeda;--red:#ac3924;--amber:#744413}
+*{box-sizing:border-box}
+html{background:var(--bg);color:var(--ink);font:16px/1.75 system-ui,"Noto Sans CJK JP","Hiragino Kaku Gothic ProN",Meiryo,sans-serif;overflow-wrap:anywhere}
+body{margin:0}
+main{width:min(100%,940px);margin:auto;background:#fff}
+header,section,footer{padding:28px clamp(16px,5vw,52px)}
+header{border-top:6px solid var(--teal);padding-bottom:24px}
+section,footer{border-top:1px solid var(--line)}
+a{color:#075d73;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover,a:focus-visible{color:#982f17}
+a:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #21876c;outline-offset:3px}
+h1,h2,h3,h4,p{margin:0}
+h1,h2,h3{line-height:1.45;text-wrap:balance}
+h1{font-size:clamp(1.48rem,4.5vw,2.2rem);font-weight:760;letter-spacing:.01em;margin:.23em 0 .44em}
+h2{font-size:clamp(1.32rem,3.6vw,1.68rem);margin:0 0 .65em}
+h3{font-size:1.12rem;margin:1.24em 0 .45em}
+p+p{margin-top:.5em}
+code,pre,.eyebrow,.index{font-family:"SFMono-Regular",Consolas,monospace}
+code{font-size:.91em;background:#eaf3f2;border-radius:4px;padding:.08em .26em}
+.eyebrow,.index{font-size:.82rem;color:var(--teal);font-weight:700;letter-spacing:.04em}
+.index{display:block;margin-bottom:.28em}
+.alert{background:#fff5df;color:#663c09;border-inline-start:4px solid #ce7907;padding:12px 16px;margin:0 0 18px;line-height:1.57;font-size:.94rem}
+.alert strong{display:block;font-size:1.04rem;margin-bottom:.18em}
+.alert code{background:#f9e9c6}
+.alert p+p{margin-top:.18em}
+.next{color:var(--teal);font-weight:700;margin-top:12px}
+small,.quiet,figcaption,footer{color:var(--light);font-size:.9rem}
+figcaption{margin-top:.36rem}
+figure{margin:1rem 0 0}
+svg{display:block;width:100%;max-width:590px;height:auto;margin:auto;overflow:visible}
+svg text{font:600 15px system-ui,"Noto Sans CJK JP",sans-serif;text-anchor:middle;fill:var(--ink)}
+svg .mono{font-family:monospace;font-size:14px}
+svg .aux{font-size:13px;fill:var(--light)}
+svg .bad{fill:var(--red)}
+svg .good{fill:var(--teal)}
+svg a:hover text,svg a:focus text{text-decoration:underline}
+.box{fill:#ecf6f3;stroke:#33796d;stroke-width:1.3}
+.stop{fill:#fff2eb;stroke:#b74329;stroke-width:1.3}
+.ghost{fill:#f3f6f7;stroke:#758d96;stroke-width:1.3}
+.path,.blocked,.neutral{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.path{stroke:#076858}.blocked{stroke:#ac3924;stroke-dasharray:5 5}
+.neutral{stroke:#748891}
+.cross{stroke:#ac3924;stroke-width:3.2;stroke-linecap:round;fill:none}
+.frame{border:1px solid var(--line);border-radius:10px;padding:16px 12px;background:#fbfdfc}
+.pair{display:grid;gap:16px;grid-template-columns:1fr 1fr}
+.pair>*{min-width:0}
+.links{display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:10px;font-size:.91rem}
+.rules{display:grid;grid-template-columns:minmax(160px,auto) 1fr;align-items:baseline;gap:6px 18px;font-size:.94rem;margin:18px 0}
+.rules dd,.rules dt{margin:0}
+.decide{margin-top:18px;display:grid;gap:18px}
+.decide article{padding-left:16px;border-left:3px solid #bdd9d1}
+.decide h3{margin:0 0 6px}
+article p{line-height:1.75}
+.evidence{border-top:1px solid var(--line);margin-top:22px;padding-top:18px}
+.evidence h3{margin:0 0 9px}
+.result{color:var(--teal);font-weight:700}
+details{margin-top:12px;border:1px solid var(--line);border-radius:8px}
+summary{font-size:.93rem;font-weight:650;background:#f2f7f6;border-radius:8px;color:#155b50;cursor:pointer;padding:11px 14px}
+summary:hover{background:#e6f2ed}
+details[open] summary{border-radius:8px 8px 0 0}
+pre{max-width:100%;background:#132f38;color:#e8f4f0;white-space:pre;overflow-x:auto;line-height:1.65;font-size:.825rem;border-radius:8px;padding:14px 16px;margin:12px 0}
+details pre{margin:0;border-radius:0 0 7px 7px}
+fieldset{border:0;padding:0;margin:15px 0 0;min-width:0}
+legend{padding:0;font-weight:650;margin-bottom:.5rem}
+input{width:1.08em;height:1.08em;accent-color:var(--teal);margin:0 .36em 0 0;vertical-align:middle}
+label{display:inline-block;margin:5px 0;vertical-align:middle;width:calc(100% - 2.2rem);border:1px solid #b8d0ca;border-radius:7px;padding:8px 12px;cursor:pointer}
+input:checked+label{border-color:var(--teal);background:#e7f4ef}
+.answer{display:none;padding:13px 16px;margin-top:12px;background:#ecf5f3;border-radius:8px}
+#q-a:checked~.a,#q-b:checked~.b,#q-c:checked~.c{display:block}
+.seq{font-weight:600;color:var(--teal);padding-right:.35em}
+@media(max-width:700px){
+ .pair{grid-template-columns:1fr;gap:10px}.rules{grid-template-columns:1fr;gap:3px}
+ .rules dd{margin-bottom:8px}header,section{padding-top:21px;padding-bottom:21px}
+ .frame{padding:12px 5px}figcaption{padding-inline:5px}.alert{padding:10px 12px}
+ .decide article{padding-left:11px}header p{font-size:.96rem}h3{font-size:1.06rem}
+}
+@media print{html,body{background:#fff}article,svg{break-inside:avoid}}
+</style></head>
+<body><main>
+<header>
+<div class="eyebrow">whyline　/　#259　/　PR「何が変わるか」</div>
+<h1>whyline の依存の<span style="white-space:nowrap">向きと循環</span>を検査する</h1>
+<aside class="alert">
+<strong>未検証 2 件　マージ前に再確認</strong>
+<p>GitHub が HTTP 403 を返し、main のマージ条件と、管理ツール APM が取得するスキルの内容を照合できませんでした。</p><p><code>check:ci</code> と <code>check</code> はこのため失敗し、マージには両方の照合をやり直す必要があります。</p>
+</aside>
+<p>これまで、whyline の開発者は <code>src/kernel/</code> から <code>src/tools/check.ts</code> への依存を必須の検査で見つけられませんでした。</p><p>この向きの依存があると、ツールを変えたときに共通処理の <code>kernel/</code> まで影響を受けます。</p><p>依存を調べる dependency-cruiser も、TypeScript 7.0.2 ではファイルを 0 件しか解析できず、成功を返しました。</p><p>今後は <code>check:ci</code> が型だけの import も調べ、規則に反したらファイル名と直し方を示して止まります。</p>
+<p class="next">解析したファイルが 0 件でも、違反が 256 件でも成功を返すツールで、どう見逃しを防ぐのでしょうか。</p>
+<div class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/.github/workflows/check.yml#L25" target="_blank" rel="noopener noreferrer">CI の入口</a><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/mise.toml#L54-L60" target="_blank" rel="noopener noreferrer">check:ci の検査一覧</a><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/dev/deps-diff.test.ts#L46-L98" target="_blank" rel="noopener noreferrer">規則ごとのテスト</a></div>
+</header><section><span class="index">01　/　PR「何が変わるか」</span><h2>どの import で止まるか</h2>
+<div class="pair"><figure class="frame"><svg viewBox="0 0 352 219" role="img" aria-label="kernel から tools への同じ import。変更前は検査を素通りし、変更後は check:deps で止まる">
+<defs><marker id="ok" markerWidth="6" markerHeight="6" refX="5.1" refY="3" orient="auto" viewBox="0 0 6 6"><path d="M0 0 L6 3 L0 6 Z" fill="#076858"/></marker><marker id="no" markerWidth="6" markerHeight="6" refX="5.1" refY="3" orient="auto" viewBox="0 0 6 6"><path d="M0 0 L6 3 L0 6 Z" fill="#ac3924"/></marker><marker id="old" markerWidth="6" markerHeight="6" refX="5.1" refY="3" orient="auto" viewBox="0 0 6 6"><path d="M0 0 L6 3 L0 6 Z" fill="#748891"/></marker></defs>
+<a href="https://github.com/hyt-sasaki/whyline/blob/20d65e3/mise.toml#L54-L56" target="_blank" rel="noopener noreferrer"><text class="aux" x="88" y="18">変更前　20d65e3</text><rect id="oldkernel" class="ghost" x="12" y="32" width="62" height="36" rx="8"/><text class="mono" x="43.0" y="55.0" data-explainer-shape="oldkernel">kernel</text><path class="neutral" marker-end="url(#old)" d="M76 50H100"/><rect id="oldtool" class="ghost" x="102" y="32" width="62" height="36" rx="8"/><text class="mono" x="133.0" y="55.0" data-explainer-shape="oldtool">tools</text><path class="neutral" style="stroke-width:1.2" d="M43 68v6h90v-6m-45 6v3"/><path class="neutral" marker-end="url(#old)" d="M88 77V165"/><text class="aux" x="126" y="122">検査なし</text><rect id="oldend" class="ghost" x="12" y="170" width="152" height="36" rx="8"/><text class="" x="88.0" y="193.0" data-explainer-shape="oldend">見逃す</text></a>
+<path d="M176 5V213" class="neutral" style="stroke-width:1;stroke-dasharray:3 5"/>
+<a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/mise.toml#L54-L60" target="_blank" rel="noopener noreferrer"><text class="aux" x="264" y="18">変更後　1c07bb3</text><rect id="newkernel" class="ghost" x="188" y="32" width="62" height="36" rx="8"/><text class="mono" x="219.0" y="55.0" data-explainer-shape="newkernel">kernel</text><path class="neutral" marker-end="url(#old)" d="M252 50H276"/><rect id="newtool" class="ghost" x="278" y="32" width="62" height="36" rx="8"/><text class="mono" x="309.0" y="55.0" data-explainer-shape="newtool">tools</text><path class="neutral" style="stroke-width:1.2" d="M219 68v6h90v-6m-45 6v3"/><path class="path" marker-end="url(#ok)" d="M264 77V91"/><rect id="gate" class="box" x="188" y="94" width="152" height="36" rx="8"/><text class="mono" x="264.0" y="117.0" data-explainer-shape="gate">check:deps</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/.dependency-cruiser.mjs#L9-L15" target="_blank" rel="noopener noreferrer"><path class="blocked" marker-end="url(#no)" d="M264 132V165"/><circle cx="264" cy="146" r="10" fill="white"/><path class="cross" d="M258 140l12 12m0 -12l-12 12"/><rect id="newend" class="stop" x="188" y="170" width="152" height="36" rx="8"/><text class="bad" x="264.0" y="193.0" data-explainer-shape="newend">違反で止まる</text></a>
+</svg><figcaption>同じ import を含む変更を <code>check:ci</code> に通した場合。図の箱と矢印から該当する設定を開けます。</figcaption></figure><figure class="frame"><svg viewBox="0 0 352 219" role="img" aria-label="main.ts から check.ts、check.ts から kernel へは許可。kernel から main.ts とツール、別ツール同士、循環は違反">
+<a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/src/main.ts#L7" target="_blank" rel="noopener noreferrer"><rect id="main" class="box" x="75" y="8" width="120" height="36" rx="8"/><text class="mono" x="135.0" y="31.0" data-explainer-shape="main">main.ts</text><path class="path" marker-end="url(#ok)" d="M135 46V87"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/src/tools/check.ts#L4-L9" target="_blank" rel="noopener noreferrer"><rect id="tool" class="box" x="75" y="90" width="120" height="36" rx="8"/><text class="mono" x="135.0" y="113.0" data-explainer-shape="tool">tools/check.ts</text><path class="path" marker-end="url(#ok)" d="M135 128V169"/><rect id="core" class="box" x="75" y="172" width="120" height="36" rx="8"/><text class="mono" x="135.0" y="195.0" data-explainer-shape="core">kernel/</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/.dependency-cruiser.mjs#L9-L15" target="_blank" rel="noopener noreferrer"><path class="blocked" marker-end="url(#no)" d="M74 190H18V26H72"/><circle cx="18" cy="108" r="10" fill="white"/><path class="cross" d="M12 102l12 12m0 -12l-12 12"/><path class="blocked" marker-end="url(#no)" d="M95 170V128"/><circle cx="95" cy="148" r="10" fill="white"/><path class="cross" d="M89 142l12 12m0 -12l-12 12"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/.dependency-cruiser.mjs#L16-L22" target="_blank" rel="noopener noreferrer"><rect id="other" class="ghost" x="242" y="90" width="102" height="36" rx="8"/><text class="" x="293.0" y="113.0" data-explainer-shape="other">別のツール</text><path class="blocked" marker-end="url(#no)" d="M197 108H239"/><circle cx="218" cy="108" r="10" fill="white"/><path class="cross" d="M212 102l12 12m0 -12l-12 12"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/.dependency-cruiser.mjs#L23-L29" target="_blank" rel="noopener noreferrer"><circle cx="258" cy="176" r="6" class="ghost"/><circle cx="322" cy="176" r="6" class="ghost"/><path class="blocked" marker-end="url(#no)" d="M258 168C258 131 322 131 322 168"/><path class="blocked" marker-end="url(#no)" d="M322 184C322 217 258 217 258 184"/><circle cx="290" cy="143" r="10" fill="white"/><path class="cross" d="M284 137l12 12m0 -12l-12 12"/><text class="bad" x="290" y="181">循環</text></a>
+</svg><figcaption><code>src/</code> 内の例。矢印は import する側から読み込む先を指し、破線の × は違反を示します。　右下は、たどると元のファイルに戻る循環です。</figcaption></figure></div>
+<dl class="rules">
+<dt><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/.dependency-cruiser.mjs#L9-L15" target="_blank" rel="noopener noreferrer"><code>kernel-independence</code></a></dt><dd><code>kernel/</code> から <code>tools/</code> や <code>main.ts</code> への import を外す。</dd>
+<dt><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/.dependency-cruiser.mjs#L16-L22" target="_blank" rel="noopener noreferrer"><code>independent-tools</code></a></dt><dd>別のツールから読み込む共通の処理を <code>kernel/</code> に移す。</dd>
+<dt><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/.dependency-cruiser.mjs#L23-L29" target="_blank" rel="noopener noreferrer"><code>no-cycles</code></a></dt><dd>循環する import を外し、共通部分を独立したファイルに移す。</dd>
+</dl><figure><svg data-deps-map viewBox="0 0 352 110" role="img" aria-label="変更の地図。両方を同じ設定で読むとそれぞれ 83 依存で、増減はゼロ">
+<a href="https://github.com/hyt-sasaki/whyline/tree/20d65e3/src" target="_blank" rel="noopener noreferrer"><rect id="oldsrc" class="box" x="3" y="5" width="144" height="99" rx="8"/><text class="mono" x="75" y="26" data-explainer-shape="oldsrc">20d65e3</text><text class="good" x="75" y="49" data-explainer-shape="oldsrc">依存 83 件</text><path d="M47 82l24 -11m8 0l24 11" class="path"/><circle cx="42" cy="84" r="5" fill="#076858"/><circle cx="75" cy="69" r="5" fill="#076858"/><circle cx="108" cy="84" r="5" fill="#076858"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/dev/deps-diff.ts#L57-L79" target="_blank" rel="noopener noreferrer"><path class="path" d="M163 49H189 M163 60H189"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/tree/1c07bb3/src" target="_blank" rel="noopener noreferrer"><rect id="newsrc" class="box" x="205" y="5" width="144" height="99" rx="8"/><text class="mono" x="277" y="26" data-explainer-shape="newsrc">1c07bb3</text><text class="good" x="277" y="49" data-explainer-shape="newsrc">依存 83 件</text><path d="M249 82l24 -11m8 0l24 11" class="path"/><circle cx="244" cy="84" r="5" fill="#076858"/><circle cx="277" cy="69" r="5" fill="#076858"/><circle cx="310" cy="84" r="5" fill="#076858"/></a>
+</svg>
+<figcaption>変更の地図　TypeScript 7.1.2 で変更前後の依存元と依存先の組を全 83 件照合すると、追加も削除もありません。　<a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/dev/deps-diff.ts#L19-L33" target="_blank" rel="noopener noreferrer">比較方法</a>　差分に描く線は 0 本です。左右の記号は同じ依存関係を表します。</figcaption></figure></section><section><span class="index">02　/　PR「見てほしい所」</span><h2>見逃しを防ぐために決めたこと</h2>
+<div class="decide"><article><h3>型を消す前に同じ設定で読む</h3>
+<p><code>check:deps</code> と、依存の増減を示す <code>deps:diff</code> は、どちらもコンパイルで消える <code>import type</code> を変換前に読みます。</p><p>解析には 7.1.2 を固定し、別名 <code>typescript-for-deps</code> の 5.9.3 は既存の互換性テスト用に残しました。</p><p>5.9.3 は dependency-cruiser の対応範囲に入りますが、今回の設定では 7 系を使うため検査時には除外します。</p>
+<div class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/config/dependency-cruiser.cjs#L3-L14" target="_blank" rel="noopener noreferrer">共通の解析設定</a><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/package.json#L6-L15" target="_blank" rel="noopener noreferrer">開発用の依存</a><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/dev/kit-tests/whyline-test.test.ts#L53-L62" target="_blank" rel="noopener noreferrer">5.9.3 を使うテスト</a></div></article>
+<article><h3>解析したファイルが 0 件なら止める</h3>
+<p><code>check:deps</code> と <code>deps:diff</code> は、TypeScript が使えなければ入れ直しを案内し、<code>src/</code> で解析したファイルが 0 件でも失敗します。</p><div class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/config/dependency-cruiser.cjs#L3-L7" target="_blank" rel="noopener noreferrer">解析できるかの判定</a><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/.dependency-cruiser.mjs#L35-L44" target="_blank" rel="noopener noreferrer">check:deps の件数判定</a><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/dev/deps-diff.ts#L19-L33" target="_blank" rel="noopener noreferrer">deps:diff の件数判定</a></div></article>
+<article><h3>違反が 256 件でも止める</h3>
+<p>dependency-cruiser のコマンドは違反数を終了コードに使うため、この環境では 256 件で 0 に戻ります。</p><p><code>check:deps</code> は集計結果のエラー数を直接読み、1 件でもあれば終了コード 1 を返します。</p>
+<div class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/.dependency-cruiser.mjs#L41-L44" target="_blank" rel="noopener noreferrer">集計から終了コードを決める箇所</a><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/dev/deps-diff.test.ts#L92-L99" target="_blank" rel="noopener noreferrer">256 件のテスト</a></div></article></div></section><section><span class="index">03　/　PR「見てほしい所」</span><h2>型だけで往復したらどうなるか</h2>
+<p><code>src/tools/a.ts</code> と <code>b.ts</code> が互いの型だけを読み込むと、どの規則が何件の違反を報告するでしょうか。</p>
+<pre tabindex="0">// src/tools/a.ts
+import type { B } from "./b.ts";
+export interface A { b?: B }
+
+// src/tools/b.ts
+import type { A } from "./a.ts";
+export interface B { a?: A }</pre>
+<fieldset><legend>選ぶと答えと根拠が開きます</legend>
+<input id="q-a" type="radio" name="guess"><label for="q-a">型だけなので違反は 0 件</label>
+<input id="q-b" type="radio" name="guess"><label for="q-b">ツール間と循環の合計 4 件</label>
+<input id="q-c" type="radio" name="guess"><label for="q-c">循環だけが違反で計 2 件</label>
+<div class="answer a"><strong>型も検査します。</strong> 往復の各 import がツール間の依存にも循環にも当たるため、<code>independent-tools</code> と <code>no-cycles</code> が 2 件ずつ、計 4 件です。<div class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/config/dependency-cruiser.cjs#L3-L14" target="_blank" rel="noopener noreferrer">型の読み方</a><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/.dependency-cruiser.mjs#L16-L22" target="_blank" rel="noopener noreferrer">ツール間の規則</a><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/.dependency-cruiser.mjs#L23-L29" target="_blank" rel="noopener noreferrer">循環の規則</a><a href="#quiz-log">実際の出力</a></div></div><div class="answer b"><strong>正解です。</strong> 往復の各 import がツール間の依存にも循環にも当たるため、<code>independent-tools</code> と <code>no-cycles</code> が 2 件ずつ、計 4 件です。<div class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/config/dependency-cruiser.cjs#L3-L14" target="_blank" rel="noopener noreferrer">型の読み方</a><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/.dependency-cruiser.mjs#L16-L22" target="_blank" rel="noopener noreferrer">ツール間の規則</a><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/.dependency-cruiser.mjs#L23-L29" target="_blank" rel="noopener noreferrer">循環の規則</a><a href="#quiz-log">実際の出力</a></div></div><div class="answer c"><strong>ツール間の規則も当たります。</strong> 往復の各 import がツール間の依存にも循環にも当たるため、<code>independent-tools</code> と <code>no-cycles</code> が 2 件ずつ、計 4 件です。<div class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/config/dependency-cruiser.cjs#L3-L14" target="_blank" rel="noopener noreferrer">型の読み方</a><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/.dependency-cruiser.mjs#L16-L22" target="_blank" rel="noopener noreferrer">ツール間の規則</a><a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/.dependency-cruiser.mjs#L23-L29" target="_blank" rel="noopener noreferrer">循環の規則</a><a href="#quiz-log">実際の出力</a></div></div>
+</fieldset></section><section><span class="index">04　/　PR「判断してほしいこと」</span>
+<h2>確かめたこと</h2>
+<p>確かめた commit　<a href="https://github.com/hyt-sasaki/whyline/commit/1c07bb3" target="_blank" rel="noopener noreferrer"><code>1c07bb34a63c804ba8db7d9c776b381905ed60d9</code></a></p>
+<p class="quiet">比較の基点は <a href="https://github.com/hyt-sasaki/whyline/blob/20d65e3/mise.toml#L54-L56" target="_blank" rel="noopener noreferrer">20d65e3</a>。以下の「通った」は各確認で期待した結果を得たことを表します。検査全体の未検証事項は冒頭の 2 件です。</p>
+<article class="evidence"><h3><span class="seq">A</span>違反があれば check:ci が止まるか</h3>
+<p><strong>追加した理由　</strong>規則のテストは Node.js から直接実行するので、<code>check:ci</code> が違反を受けて失敗するかまでは確かめません。</p>
+<p><strong>方法と結果　</strong>作業用のコピーに 1 種類ずつ加えた 4 通り（kernel → tools、kernel → main、tools → tools、kernel 内の循環）すべてで、<code>check:deps</code> は規則名と直し方を出し、<code>check:ci</code> は終了コード 1 を返しました。違反を取り除くと、依存検査は終了コード 0 に戻りました。 <span class="result">違反を検出し、復元後は成功。確認は通った</span></p>
+<details><summary>違反を取り除いた状態での依存検査</summary><pre tabindex="0">$ mise run check:deps
+[check:deps] $ node .dependency-cruiser.mjs
+
+✔ no dependency violations found (29 modules, 83 dependencies cruised)
+
+
+exit=0</pre></details><details><summary>4 通りの追加コードと check:ci の出力（該当行）</summary><pre tabindex="0">// src/kernel/probe.ts
+import type { meta } from &quot;../tools/check.ts&quot;;
+export type Probe = typeof meta;
+$ mise run -j 3 check:ci
+[check:deps] $ node .dependency-cruiser.mjs
+[check:deps]   error kernel-independence: src/kernel/probe.ts → src/tools/check.ts
+[check:deps]     この import を外し、共通の型や処理を src/kernel/ に移してください。
+[check:deps] x 1 dependency violations (1 errors, 0 warnings). 30 modules, 84 dependencies cruised.
+[check:deps] ERROR task failed
+exit=1
+
+// src/kernel/probe.ts
+import &quot;../main.ts&quot;;
+$ mise run -j 3 check:ci
+[check:deps] $ node .dependency-cruiser.mjs
+[check:deps]   error kernel-independence: src/kernel/probe.ts → src/main.ts
+[check:deps]     この import を外し、共通の型や処理を src/kernel/ に移してください。
+[check:deps] x 1 dependency violations (1 errors, 0 warnings). 30 modules, 84 dependencies cruised.
+[check:deps] ERROR task failed
+exit=1
+
+// src/tools/probe.ts
+export const load = () =&gt; import(&quot;./check.ts&quot;);
+$ mise run -j 3 check:ci
+[check:deps] $ node .dependency-cruiser.mjs
+[check:deps]   error independent-tools: src/tools/probe.ts → src/tools/check.ts
+[check:deps]     src/tools/ の別のツールへの import を外し、共通の処理を src/kernel/ に移してください。
+[check:deps] x 1 dependency violations (1 errors, 0 warnings). 30 modules, 84 dependencies cruised.
+[check:deps] ERROR task failed
+exit=1
+
+// src/kernel/probe.ts
+import type { B } from &quot;./probe-b.ts&quot;;
+export interface A { b?: B }
+// src/kernel/probe-b.ts
+import type { A } from &quot;./probe.ts&quot;;
+export interface B { a?: A }
+$ mise run -j 3 check:ci
+[check:deps] $ node .dependency-cruiser.mjs
+[check:deps]   error no-cycles: src/kernel/probe.ts → src/kernel/probe-b.ts
+[check:deps]     循環を作る import を外してください。共通部分を src/kernel/ の別のファイルに移し、必要な所から import してください。
+[check:deps]   error no-cycles: src/kernel/probe-b.ts → src/kernel/probe.ts
+[check:deps]     循環を作る import を外してください。共通部分を src/kernel/ の別のファイルに移し、必要な所から import してください。
+[check:deps] x 2 dependency violations (2 errors, 0 warnings). 31 modules, 85 dependencies cruised.
+[check:deps] ERROR task failed
+exit=1</pre></details><details id="quiz-log"><summary>問いの 2 ファイルだけで確認した出力（KIT は変更後のディレクトリ）</summary><pre tabindex="0">$ node &quot;$KIT/.dependency-cruiser.mjs&quot;
+
+  error no-cycles: src/tools/b.ts → src/tools/a.ts
+    循環を作る import を外してください。共通部分を src/kernel/ の別のファイルに移し、必要な所から import してください。
+
+  error no-cycles: src/tools/a.ts → src/tools/b.ts
+    循環を作る import を外してください。共通部分を src/kernel/ の別のファイルに移し、必要な所から import してください。
+
+  error independent-tools: src/tools/b.ts → src/tools/a.ts
+    src/tools/ の別のツールへの import を外し、共通の処理を src/kernel/ に移してください。
+
+  error independent-tools: src/tools/a.ts → src/tools/b.ts
+    src/tools/ の別のツールへの import を外し、共通の処理を src/kernel/ に移してください。
+
+
+x 4 dependency violations (4 errors, 0 warnings). 2 modules, 2 dependencies cruised.
+
+exit=1</pre></details>
+<p style="margin-top:11px"><strong>判断の根拠　</strong>並列数を 3 にして外部照合より先に検査を走らせたため、どの違反で止まったかを出力から確認できます。</p></article>
+<article class="evidence"><h3><span class="seq">B</span>違反数が 256 の倍数でも失敗するか</h3>
+<p><strong>追加した理由　</strong>違反を 255 件、自動テストと同じ 256 件、257 件、再び 0 に戻る 512 件の順で試しました。</p>
+<p><strong>方法と結果　</strong>kernel から tools への型だけの import を 1 ファイルに 1 件ずつ置きました。同じ入力で dependency-cruiser を直接実行すると、終了コードは順に 255、0、1、0 となり、<code>check:deps</code> はすべて 1 でした。 <span class="result">4 条件とも違反を検出。確認は通った</span></p>
+<details><summary>違反数ごとの集計と終了コード（該当行）</summary><pre tabindex="0">$ mise exec -- node node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config .dependency-cruiser.mjs --output-type err-long src
+x 255 dependency violations (255 errors, 0 warnings). 284 modules, 338 dependencies cruised.
+exit=255
+
+$ mise run check:deps
+x 255 dependency violations (255 errors, 0 warnings). 284 modules, 338 dependencies cruised.
+exit=1
+
+$ mise exec -- node node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config .dependency-cruiser.mjs --output-type err-long src
+x 256 dependency violations (256 errors, 0 warnings). 285 modules, 339 dependencies cruised.
+exit=0
+
+$ mise run check:deps
+x 256 dependency violations (256 errors, 0 warnings). 285 modules, 339 dependencies cruised.
+exit=1
+
+$ mise exec -- node node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config .dependency-cruiser.mjs --output-type err-long src
+x 257 dependency violations (257 errors, 0 warnings). 286 modules, 340 dependencies cruised.
+exit=1
+
+$ mise run check:deps
+x 257 dependency violations (257 errors, 0 warnings). 286 modules, 340 dependencies cruised.
+exit=1
+
+$ mise exec -- node node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config .dependency-cruiser.mjs --output-type err-long src
+x 512 dependency violations (512 errors, 0 warnings). 541 modules, 595 dependencies cruised.
+exit=0
+
+$ mise run check:deps
+x 512 dependency violations (512 errors, 0 warnings). 541 modules, 595 dependencies cruised.
+exit=1</pre></details>
+<p style="margin-top:11px"><strong>判断の根拠　</strong>同じ件数の違反を検出した 2 つのコマンドで、終了コードを比べました。<a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/.dependency-cruiser.mjs#L35-L44" target="_blank" rel="noopener noreferrer">検査の判定</a>はエラー数が 0 かどうかだけを使います。</p></article>
+<article class="evidence"><h3><span class="seq">C</span>型だけの依存と解析失敗を区別するか</h3>
+<p><strong>追加した理由　</strong>自動テストは TypeScript がない場合を扱いますが、複数のバージョンで <code>check:deps</code> と <code>deps:diff</code> を試す例はありません。</p>
+<p><strong>方法と結果　</strong>JavaScript があっても、TypeScript 7.0.2、5.9.3、未導入、解析対象 0 件のいずれでも両方が終了コード 1 を返しました。7.1.2 では、追加した <code>import type</code> を <code>check:deps</code> は違反として、<code>deps:diff</code> は追加された依存 1 件として示しました。 <span class="result">解析できない場合は中断。確認は通った</span></p>
+<details><summary>変更前の警告と、両方を 7.1.2 で読んだ比較（集計を含む）</summary><pre tabindex="0"># 変更前の TypeScript 7.0.2 で実行
+$ mise exec -- node node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config config/dependency-cruiser.cjs --output-type err-long src
+✔ no dependency violations found (0 modules, 0 dependencies cruised)
+
+‼ missing-tsc-transpiler: dependency-cruiser detected a TypeScript environment,
+    but not a compatible TypeScript compiler (typescript: &gt;=2.0.0 &lt;7.0.0||&gt;=7.1.0 &lt;8.0.0). This means
+    it&#x27;s likely to have missed TypeScript sources and dependencies.
+
+    Install typescript to get better results (e.g. npm i -D typescript@^6 or typescript@^7.1).
+
+    =&gt; typescript@7.0 is not supported as its API lacks what dependency-cruiser needs.
+exit=0
+
+# 変更後の設定を両方の src/ に適用。各作業用コピーから呼び出す。KIT は変更後のディレクトリ。
+$ node node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config &quot;$KIT/config/dependency-cruiser.cjs&quot; --output-type json src
+# 出力の集計
+20d65e3 totalCruised: 29 totalDependenciesCruised: 83 src edges: 83
+1c07bb3 totalCruised: 29 totalDependenciesCruised: 83 src edges: 83
+$ mise run deps:diff -- 20d65e3 1c07bb3 --json
+{
+  &quot;nodes&quot;: [],
+  &quot;edges&quot;: []
+}</pre></details><details><summary>試した条件ごとの出力（該当行）</summary><pre tabindex="0"># 7.0.2
+
+$ mise run check:deps
+Error: TypeScript を解析できません。mise run setup で固定した版を入れ直してください。
+exit=1
+
+$ mise run deps:diff -- HEAD~1 HEAD --json
+  ERROR: TypeScript を解析できません。mise run setup で固定した版を入れ直してください。
+exit=1
+
+# 5.9.3
+
+$ mise run check:deps
+Error: TypeScript を解析できません。mise run setup で固定した版を入れ直してください。
+exit=1
+
+$ mise run deps:diff -- HEAD~1 HEAD --json
+  ERROR: TypeScript を解析できません。mise run setup で固定した版を入れ直してください。
+exit=1
+
+# 未導入
+
+$ mise run check:deps
+Error: TypeScript を解析できません。mise run setup で固定した版を入れ直してください。
+exit=1
+
+$ mise run deps:diff -- HEAD~1 HEAD --json
+  ERROR: TypeScript を解析できません。mise run setup で固定した版を入れ直してください。
+exit=1
+
+# 7.1.2 で解析対象を空にした例
+
+$ mise run check:deps
+Error: 解析したモジュールが 0 件です。src/ と解析の設定を確認してください。
+exit=1
+
+$ mise run deps:diff -- HEAD~1 HEAD --json
+HEAD~1: 解析したモジュールが 0 件です
+exit=1
+
+# 7.1.2
+$ mise run check:deps
+
+  error kernel-independence: src/kernel/probe.ts → src/tools/check.ts
+    この import を外し、共通の型や処理を src/kernel/ に移してください。
+
+
+x 1 dependency violations (1 errors, 0 warnings). 31 modules, 84 dependencies cruised.
+
+[check:deps] $ node .dependency-cruiser.mjs
+[check:deps] ERROR task failed
+
+exit=1
+
+$ mise run deps:diff -- HEAD~1 HEAD --json
+    {
+      &quot;from&quot;: &quot;src/kernel/probe.ts&quot;,
+      &quot;to&quot;: &quot;src/tools/check.ts&quot;,
+      &quot;change&quot;: &quot;added&quot;
+    }
+exit=0</pre></details>
+<p style="margin-top:11px"><strong>判断の根拠　</strong>同じ作業用コピーで TypeScript を入れ替え、型の依存 1 件を加えた差分と、解析対象を空にした場合を分けて試しました。</p></article>
+<article class="evidence"><h3><span class="seq">D</span>配布するファイルに影響するか</h3>
+<p><strong>追加した理由　</strong>配布用の JavaScript も TypeScript で生成するため、規則のテストだけではバージョンを替えた影響が分かりません。</p>
+<p><strong>方法と結果　</strong>前後とも配布対象は 33 ファイルで、全件の名前と内容を比べると、差は <code>package.json</code> の開発用 TypeScript のバージョンだけでした。 <span class="result">意図した変更だけと確認。確認は通った</span></p>
+<details><summary>パッケージの作成手順と比較結果</summary><pre tabindex="0"># 20d65e3、1c07bb3 の各作業用コピーで実行
+$ mise run setup
+$ mise exec -- node node_modules/typescript/bin/tsc --version
+$ mise exec -- npm pack --dry-run --json
+# ファイル一覧と SHA-256 の比較結果
+20d65e3 Version 7.0.2
+files: 33 dev-only files: []
+1c07bb3 Version 7.1.2
+files: 33 dev-only files: []
+changed packed files: [&#x27;package.json&#x27;]</pre></details>
+<p style="margin-top:11px"><strong>判断の根拠　</strong>それぞれのロックファイルで準備し、<a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/package.json#L20-L28" target="_blank" rel="noopener noreferrer">配布前のビルド</a>で生成するファイルも含めて、全件の SHA-256 を照合しました。</p></article>
+<article class="evidence"><h3>残る確認　外部照合 2 件</h3><p>main のマージ条件を照合する <code>check:workflows</code> と、スキルの管理ツール APM が取得元からの再現を試す <code>check:skills</code> が HTTP 403 で失敗しました。APM では取得できず、内容の一致も確認できませんでした。</p>
+<p>この 2 件は GitHub に接続できる環境で再確認が必要です。<strong>通らなかった</strong></p>
+<details><summary>外部照合の出力（該当行）</summary><pre tabindex="0">$ mise run --continue-on-error check:ci
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+[check:skills] | [x]      | skill-subset-consistency | not verified: the install replay       |
+[check:skills] | [x]      | drift                    | drift replay failed; see details       |
+ERROR 2 task(s) failed:
+[check:workflows] exited with status 2
+[check:skills] exited with status 1
+exit=2
+
+$ mise run --continue-on-error check
+ERROR 2 task(s) failed:
+[check:workflows] exited with status 2
+[check:skills] exited with status 1
+exit=2</pre></details>
+</article></section><footer>関連資料　<a href="https://github.com/hyt-sasaki/whyline/issues/259" target="_blank" rel="noopener noreferrer">Issue #259</a>　<a href="https://github.com/hyt-sasaki/whyline/issues/31#issuecomment-8102407277" target="_blank" rel="noopener noreferrer">解析 0 件を調べた記録</a>　<a href="https://github.com/hyt-sasaki/whyline/blob/1c07bb3/dev/deps-diff.ts#L19-L33" target="_blank" rel="noopener noreferrer">依存の比較方法</a></footer></main></body></html>
