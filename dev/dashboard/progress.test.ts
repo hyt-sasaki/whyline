@@ -9,9 +9,19 @@ import { mainCheck, project, requirements } from "./progress.ts";
 
 const text = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 
+// 表示例の日付と目的の状態をそろえる。実際に M1 が完了しても同じ例を使う。
+function example(f: ReturnType<typeof mapFixture>) {
+  const data = dashboard(f.api, now, f.project);
+  for (const stage of data.board.stages) {
+    stage.goal.status = stage.number === 1 ? "active" : "planned";
+    stage.due = stage.number === 1 ? "2026-12-27" : "未定";
+  }
+  data.board.stages[0].budget = "3 週間";
+  return data;
+}
+
 test("状態、管理者の番、6 つの目的、できること地図、くわしく、前提の順に並べ、4 件目から畳む", () => {
-  const f = mapFixture();
-  const page = html(dashboard(f.api, now, f.project), null);
+  const page = html(example(mapFixture()), null);
   assert.match(page, /content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"/);
   assert.doesNotMatch(page, /<script|<details[^>]*\sopen\b/);
   const body = page.slice(page.indexOf("<body>"));
@@ -32,8 +42,7 @@ test("状態、管理者の番、6 つの目的、できること地図、くわ
 
 test("M1〜M6 の進みは REQ、一覧は Issue を数え、期日と今日の線は M1 にだけ置く", () => {
   const f = mapFixture();
-  const d = dashboard(f.api, now, f.project);
-  d.board.stages[0].due = "2026-12-27";
+  const d = example(f);
   const page = html(d, null);
   const rows = [...page.matchAll(/data-stage="(M\d)">([^]*?)<\/article>/g)];
   assert.equal(rows.length, 6);
@@ -67,7 +76,7 @@ test("M1〜M6 の進みは REQ、一覧は Issue を数え、期日と今日の�
   }
   const extra = { ...f.issues.find(i => i.number === 67)!, number: 69, milestone: { number: 1, due_on: null } };
   f.issues.push(extra);
-  const changed = html(dashboard(f.api, now, f.project), null);
+  const changed = html(example(f), null);
   assert.match(text(changed), /19 \/ 39 REQ Issue 残り 21/);
   assert.deepEqual(changed.match(/class="rm-fill"[^>]+/g), page.match(/class="rm-fill"[^>]+/g));
   d.board.stages[0].due = "未定";
@@ -79,8 +88,7 @@ test("M1〜M6 の進みは REQ、一覧は Issue を数え、期日と今日の�
 });
 
 test("スマホで棒を省くのは目的の番号によらず planned の行だけ", () => {
-  const f = mapFixture();
-  const d = dashboard(f.api, now, f.project);
+  const d = example(mapFixture());
   d.board.stages[0].goal.status = "done";
   d.board.stages[1].goal.status = "active";
   const planned = [...html(d, null).matchAll(/class="rm-item planned" data-stage="(M\d)"/g)];
