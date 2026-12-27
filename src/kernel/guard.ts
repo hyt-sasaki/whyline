@@ -3,7 +3,7 @@ import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { dirname, isAbsolute, join, parse, relative, sep } from "node:path";
 import { ledgerFiles } from "./ledger-files.ts";
 import {
-  type Side, committedChanges, git, isPendingMarker, nulList, readPrefixesAsync, requireBase, sideClassifier,
+  PATH_TABLE, type Side, committedChanges, git, isPendingMarker, nulList, readPrefixesAsync, requireBase, sideClassifier,
 } from "./paths.ts";
 
 type Edit = { path: string; deletion?: boolean };
@@ -80,8 +80,10 @@ function branchPaths() {
 }
 
 async function guard(call: Hook) {
-  const targets = edits(call).map(({ path, deletion }) => ({ path: localPath(call.cwd, path), deletion }));
-  if (!targets.some(({ path }) => path)) return;
+  // Only check can decide which rows changed. Resolve aliases before excluding the table.
+  const targets = edits(call).map(({ path, deletion }) => ({ path: localPath(call.cwd, path), deletion }))
+    .filter(({ path }) => path && path !== PATH_TABLE);
+  if (!targets.length) return;
 
   const files = ledgerFiles(join(process.cwd(), "ledger"), join(import.meta.dirname, "../../ledger/schema.cue"));
   // Start CUE before Git. A missing base only matters for a classified edit.
@@ -97,11 +99,11 @@ async function guard(call: Hook) {
   const { check, impl } = proposed;
   if (!check.length && !impl.length) return;
   if (branch.status === "rejected") throw branch.reason;
-  const touched = new Set(branch.value.map(sideOf));
+  const touched = new Set(branch.value.filter((path) => path !== PATH_TABLE).map(sideOf));
   if (touched.has("check") && touched.has("impl")) return; // Leave both sides open for repairs.
-  if (check.length && impl.length) return `検査側（${check.join("、")}）と実装側（${impl.join("、")}）の編集を別の PR に分けてください。`;
-  if (check.length && touched.has("impl")) return `実装側に変更があるため、検査側の ${check.join("、")} は別の PR で編集してください。`;
-  if (impl.length && touched.has("check")) return `検査側に変更があるため、実装側の ${impl.join("、")} は別の PR で編集してください。`;
+  if (check.length && impl.length) return `検査側（${check.join("、")}）と実装側（${impl.join("、")}）は、別々に main に入れてください。`;
+  if (check.length && touched.has("impl")) return `実装側に変更があるため、検査側の ${check.join("、")} は別の回に main に入れてください。`;
+  if (impl.length && touched.has("check")) return `検査側に変更があるため、実装側の ${impl.join("、")} は別の回に main に入れてください。`;
 }
 
 export async function runGuard() {

@@ -4,13 +4,26 @@ package ledger
 paths: {
 	"rules/":        "check"    // Rules and other checks
 	"ledger/paths.cue": "check"
+	"AGENTS.md":     "check"
+	"CLAUDE.md":     "check"
+	".agents/":      "check"
+	".claude/":      "check"
+	".codex/":       "check"
+	".apm/":         "check"
+	"apm.yml":       "check"
+	"apm.lock.yaml": "check"
 	"ledger/":       "contract" // Project goals, requirements and decisions
 	"acceptance/":   "contract" // Acceptance tests
 	"src/":          "impl"     // Implementation
 	"docs/":         "free"     // Neither side
+	"README.md":     "free"
+	"LICENSE":       "free"
+	".gitignore":    "free"
 	"mise.toml":     "hard"     // Settings that control the check
 	"mise.lock":     "hard"
 	"package.json":  "hard"
+	"package-lock.json": "hard"
+	".github/":      "hard"
 	"oxlint.config.ts":        "hard"
 	".dependency-cruiser.cjs": "hard"
 	"tsconfig.json":           "hard"

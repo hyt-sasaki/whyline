@@ -5,9 +5,13 @@ import { tmpdir } from "node:os";
 import { basename, extname, join, posix } from "node:path";
 import { ledgerFiles } from "./ledger-files.ts";
 import {
-  type Side, classifier, committedChanges, git, matchesPrefix, nulList, readPrefixes, sideClassifier,
+  PATH_TABLE, type PathTable, type Side, classifier, committedChanges, git, nulList,
+  prefixesOf, readPrefixes, readTable, sideClassifier,
 } from "./paths.ts";
+import { mixed, onlyRows, rowChanges, splitFix } from "./path-rows.ts";
 import { nodePermissions } from "./permissions.ts";
+
+export { pathMismatches } from "./paths.ts";
 
 // Inspect literal run strings and arrays of strings, never executing repository tasks.
 // Shell expansion, inline code and arbitrary interpreter options are not resolved.
@@ -63,31 +67,13 @@ export function trackedFiles(ref: string) {
   return { regular, paths, gitlinks };
 }
 
-export function pathMismatches(paths: Record<string, string>, kinds: Record<string, string>, head: string[]) {
-  const matches = (prefix: string) => head.some((path) => matchesPrefix(path, prefix));
-  const unmatchedPrefixes = Object.keys({ ...paths, ...kinds }).filter((prefix) => {
-    const slash = prefix.indexOf("/");
-    return slash !== -1 && !matches(prefix) && matches(prefix.slice(0, slash + 1));
-  });
-
-  const classifications = Object.keys(paths);
-  const unclassified = new Set<string>();
-  if (classifications.length) {
-    for (const path of head) {
-      if (classifications.some((prefix) => matchesPrefix(path, prefix))) continue;
-      const slash = path.indexOf("/");
-      unclassified.add(slash === -1 ? path : path.slice(0, slash + 1));
-    }
-  }
-  return { unmatchedPrefixes, unclassified };
-}
-
-function inspectSnapshot(ref: string, files: Set<string>, eitherRef: Set<string>, review: boolean) {
+function inspectSnapshot(ref: string, files: Set<string>, eitherRef: Set<string>, needTable: boolean) {
   const read = (path: string) => files.has(path) ? git("show", `${ref}:${path}`) : "";
   const check = new Set(taskPaths(read("mise.toml"), read("package.json")).filter((path) => files.has(path)));
   const tests = [...files].filter((path) => path.startsWith("acceptance/") && path.endsWith(".test.ts"))
     .map((path) => [path, read(path)]);
-  if (!tests.length && !review) return { check, prefixes: [] };
+  const empty: PathTable = { paths: {}, kinds: {} };
+  if (!tests.length && !needTable) return { check, table: empty };
 
   // Even an ignored file can shadow the committed target of an extensionless require.
   const dir = join(tmpdir(), `whyline-resolve-${randomUUID()}`);
@@ -95,8 +81,8 @@ function inspectSnapshot(ref: string, files: Set<string>, eitherRef: Set<string>
   try {
     // Read multi-file CUE as a package in the same isolated snapshot used for module resolution.
     const schema = join(import.meta.dirname, "../../ledger/schema.cue");
-    const prefixes = review ? readPrefixes(ledgerFiles("ledger", schema, files), dir) : [];
-    if (!tests.length) return { check, prefixes };
+    const table = needTable ? readTable(ledgerFiles("ledger", schema, files), dir) : empty;
+    if (!tests.length) return { check, table };
 
     // Only this kit-owned process loads the native parser and resolver, never project code.
     const worker = join(import.meta.dirname, "source-paths" + extname(import.meta.filename));
@@ -112,37 +98,55 @@ function inspectSnapshot(ref: string, files: Set<string>, eitherRef: Set<string>
     if (scanned.error) throw scanned.error;
     if (scanned.status !== 0) throw new Error(scanned.stderr.trim() || "受け入れテストの参照を調べられません");
     for (const path of JSON.parse(scanned.stdout) as string[]) if (eitherRef.has(path)) check.add(path);
-    return { check, prefixes };
+    return { check, table };
   } finally {
     git("worktree", "remove", "--force", "--", dir);
   }
 }
 
-function changes(base: string, after: ReturnType<typeof trackedFiles>, review = false) {
+function changes(base: string, after: ReturnType<typeof trackedFiles>, review = false, hasPaths = true) {
   const { fork, paths } = committedChanges(base);
   if (!paths.length) return;
+  const headFiles = new Set(after.paths);
+  const deleted = paths.some((path) => !headFiles.has(path));
+  // Removing the last impl row does not erase the old side of a deleted file.
+  if (!hasPaths && !deleted) return;
   const before = trackedFiles(fork);
   const eitherRef = new Set([...before.regular, ...after.regular]);
-  const from = inspectSnapshot(fork, before.regular, eitherRef, review);
-  const to = inspectSnapshot("HEAD", after.regular, eitherRef, review);
+  const changedTable = paths.includes(PATH_TABLE);
+  const from = inspectSnapshot(fork, before.regular, eitherRef, review || changedTable || deleted);
+  const to = inspectSnapshot("HEAD", after.regular, eitherRef, review || changedTable);
   const check = new Set([...from.check, ...to.check]);
   const gitlinks = new Set([...before.gitlinks, ...after.gitlinks]);
-  return { fork, paths, check, gitlinks, before: from.prefixes, after: to.prefixes };
+  const baseSnapshot = { table: from.table, files: new Set(before.paths) };
+  const headSnapshot = { table: to.table, files: headFiles };
+  const rows = changedTable ? rowChanges(baseSnapshot, headSnapshot,
+    (!baseSnapshot.files.has(PATH_TABLE) || onlyRows(fork, before.regular)) && onlyRows("HEAD", after.regular), check) : undefined;
+  return { fork, paths, check, gitlinks, before: baseSnapshot, after: headSnapshot, rows };
 }
 
-export function changedDefinition(files: string[], base: string, after = trackedFiles("HEAD"), hasPaths = true): string {
-  if (!hasPaths) {
-    // No implementation side can exist for REQ-2cmn. Still reject histories with no common base.
-    git("merge-base", base, "HEAD");
-    return "";
-  }
-  const diff = changes(base, after);
+export function changedDefinition(
+  files: string[], base: string, after = trackedFiles("HEAD"), hasPaths = true, onMixed?: (fix: string) => void,
+): string {
+  const diff = changes(base, after, false, hasPaths);
   if (!diff) return "";
-  const sideOf = sideClassifier(readPrefixes(files), diff.check);
+  const sideOf = sideClassifier(diff.rows ? prefixesOf(diff.after.table.paths) : readPrefixes(files), diff.check);
+  const oldSide = sideClassifier(prefixesOf(diff.before.table.paths), diff.check);
   const changed: [string, Side][] = [];
+  const sides = new Map<string, Side | undefined>();
   for (const path of diff.paths) {
-    const side = sideOf(path);
+    if (path === PATH_TABLE) {
+      if (!diff.rows?.exempt) changed.push([path, "check"]);
+      continue;
+    }
+    const side = diff.after.files.has(path) ? sideOf(path) : oldSide(path);
+    sides.set(path, side);
     if (side) changed.push([path, side]);
+  }
+  if (onMixed && mixed([...sides.values()], diff.rows)) {
+    // Even an unchanged table can have an empty nested row that needs its first file.
+    const start = diff.rows ? diff.before : { ...diff.before, table: readTable(files) };
+    onMixed(splitFix(sides, diff.rows, start, diff.after, oldSide));
   }
   return changed.length ? `package ledger\nchanged: ${JSON.stringify(Object.fromEntries(changed))}\n` : "";
 }
@@ -151,9 +155,9 @@ export function reviewChanges(base: string) {
   const diff = changes(base, trackedFiles("HEAD"), true);
   if (!diff) return;
   const { fork, paths, check, gitlinks } = diff;
-  const from = classifier(check, diff.before);
-  const to = classifier(check, diff.after);
-  return { fork, gitlinks, paths: paths.map((path) => ({ path, classes: [from(path), to(path)] })) };
+  const from = classifier(check, prefixesOf(diff.before.table.paths));
+  const to = classifier(check, prefixesOf(diff.after.table.paths));
+  return { fork, gitlinks, added: diff.rows?.added ?? [], paths: paths.map((path) => ({ path, classes: [from(path), to(path)] })) };
 }
 
 export async function implementationSize(fork: string, impl: Set<string>, gitlinks: Set<string>) {

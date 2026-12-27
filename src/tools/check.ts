@@ -26,13 +26,17 @@ export async function check(args: string[]) {
   if ("diagnostic" in ledger) {
     violations = ledgerViolations(ledger.diagnostic);
   } else {
-    const extra = changedDefinition(files, base, head, Object.keys(ledger.paths).length > 0);
+    let split: string | undefined;
+    const extra = changedDefinition(files, base, head, Object.keys(ledger.paths).length > 0, (fix) => { split = fix; });
     const store = ledgerStore(files, extra, ledger.jsonld);
     pending = pendingRules(store);
     addVerificationEdges(store, process.cwd());
     const rulesDir = join(kit, "rules");
     const names = readdirSync(rulesDir).filter((name) => name.endsWith(".rq")).sort();
     violations = names.flatMap((name) => runRule(store, join(rulesDir, name)));
+    for (const entry of violations) {
+      if (entry.rule === "REQ-2cmn" && split) entry.fix = split;
+    }
     const { unmatchedPrefixes, unclassified } = pathMismatches(ledger.paths, ledger.kinds, head.paths);
     for (const prefix of unmatchedPrefixes) {
       violations.push({
@@ -46,7 +50,8 @@ export async function check(args: string[]) {
       violations.push({
         rule: "REQ-zvpj", id,
         message: `HEAD の${kind}「${id}」に分類がありません。`,
-        fix: `先の PR で ledger/paths.cue の paths に${kind}「${id}」の分類を 1 行足してください。検査側でも実装側でもなければ free にしてください。`,
+        fix: `ledger/paths.cue に paths: ${JSON.stringify(id)}: "impl" のように 1 行足してください。`
+          + "実装は impl、規則や検査の道具は check、検査を動かす設定は hard、要求や受け入れテストは contract、どちらの側にも属さないものは free を選びます。",
       });
     }
     rules = names.length;
