@@ -33,3 +33,4 @@ if (!tool) {
   if (error || signal) console.error(`${CANNOT_EVALUATE_PREFIX} ${error?.message ?? signal}`);
   process.exitCode = status ?? (tool.category === "guard" ? 1 : CANNOT_EVALUATE);
 }
+// 試し
