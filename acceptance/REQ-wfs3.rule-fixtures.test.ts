@@ -1,8 +1,8 @@
 // REQ-wfs3: every rule needs one passing and one failing fixture, or the fixture tests fail.
 // A rule that reports nothing on its failing fixture also fails them.
 //
-// The fixtures live in fixtures/<REQ>/pass.cue and fixtures/<REQ>/fail.cue, and the fixture tests run with
-// the same command as `mise run check`: node --test 'fixtures/**/*.test.ts'.
+// The fixtures live in fixtures/<REQ>/pass.cue and fixtures/<REQ>/fail.cue, and fixtures/rules.test.ts tests them.
+// `mise run check` runs every test under fixtures/ once. Only this file is repeated here: the others do not look for missing fixtures.
 // Each case copies the kit to a temp directory, adds a rule and fixtures, and runs that command there.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -38,7 +38,7 @@ function fixtureTests(extra: Record<string, string> = {}) {
   }
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT; // run as a separate test run, not as a child of this one
-  const r = spawnSync(process.execPath, ["--test", "fixtures/**/*.test.ts"], {
+  const r = spawnSync(process.execPath, ["--test", "fixtures/rules.test.ts"], {
     cwd: dir,
     env,
     encoding: "utf8",
