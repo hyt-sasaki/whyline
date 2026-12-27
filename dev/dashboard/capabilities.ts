@@ -6,18 +6,18 @@ import { localTime } from "./weeks.ts";
 
 type State = Requirement["state"];
 type Item = Requirement & { stage: string };
-const priority = ["untested", "pending", "manual", "tested", "planned"] as const;
+const priority = ["untested", "pending", "manual", "tested", "confirmed", "planned"] as const;
 
 export function cellState(items: Pick<Requirement, "state">[]) {
   return priority.find(state => items.some(r => r.state === state))!;
 }
 
 function labels(check: MainCheck) {
-  const tested = check.status === "成功" ? ["確かめ済み", "passed"] :
-    check.status === "失敗" ? ["テストあり・main の検査が失敗", "failed"] : ["テストあり・結果待ち", "waiting"];
+  const tested = check.status === "成功" ? ["確かめ済み（テストか規則）", "passed"] :
+    check.status === "失敗" ? ["テストか規則あり・main の検査が失敗", "failed"] : ["テストか規則あり・結果待ち", "waiting"];
   return {
     untested: ["未テスト", "untested"], pending: ["実装待ち", "pending"], manual: ["手動確認", "manual"],
-    tested, planned: ["未実装", "planned"],
+    tested, confirmed: ["人が確かめた", "passed"], planned: ["未実装", "planned"],
   } satisfies Record<State, string[]>;
 }
 
@@ -63,10 +63,11 @@ export function capabilities({ board, requirements, head, check }: Dashboard) {
     });
     const rows = reqs.map(r => {
       const [label, tone] = names[r.state];
-      const files = r.files.map(file => `<code>${escape(file)}</code>`);
+      const evidence = r.files.map(file => `<code>${escape(file)}</code>`);
+      if (r.state === "confirmed") evidence.unshift(`<code>${escape(r.goal)}</code> の confirmed に記録`);
       return `<li class="cap-view ${filters(r).join(" ")}"><b>${escape(r.id)}</b> ・ ${escape(r.stage)}
         <span class="badge ${tone}">${label}</span><p>${escape(r.statement)}</p>
-        <small>${files.join(" ") || "対応するテスト・規則のファイルなし"}</small></li>`;
+        <small>${evidence.join(" ") || "対応するテスト・規則のファイルなし"}</small></li>`;
     });
     details.push(`<article id="${id}" class="cap-view ${[...sets.keys()].join(" ")} cap-detail" tabindex="-1">
       <div class="sec-top"><h3>${title}</h3><a href="#capabilities">地図に戻る</a></div>
@@ -101,9 +102,10 @@ export function capabilities({ board, requirements, head, check }: Dashboard) {
   }).join("\n");
 
   const at = check.at === null ? "" : " ・ " + localTime(check.at);
+  const note = check.status === "成功" ? "" : "（テストと規則の合否は未確認）";
   const body = `<section id="capabilities" class="block" tabindex="-1">
     <div class="sec-top"><h2>できること地図</h2><span>入口と分類は推定</span></div>
-    <p class="cap-guide">main ${escape(head.slice(0, 7))} ・ 検査${check.status}${at}</p>
+    <p class="cap-guide">main ${escape(head.slice(0, 7))} ・ 検査${check.status}${at}${note}</p>
     <fieldset><legend>目的</legend>${purposes.join("")}</fieldset>
     <fieldset><legend>状態</legend>${states.join("")}</fieldset>
     <p class="cap-guide">マスを押すと要件の詳細に移ります。<span class="compact-only">地図は横に動かせます。</span></p>

@@ -42,11 +42,11 @@ export async function compactRows(page: Page) {
     const name = rect(".rm-name"), count = rect(".rm-req"), button = rect(".rm-iss-btn,.rm-zero");
     const due = row.querySelector(".rm-due")?.getBoundingClientRect();
     const track = rect(".rm-track"), bar = rect(".rm-bar"), fill = rect(".rm-fill");
-    const [tested, total] = row.querySelector(".rm-req")!.textContent!.match(/\d+/g)!.map(Number);
+    const [counted, total] = row.querySelector(".rm-req")!.textContent!.match(/\d+/g)!.map(Number);
     return {
       left: box.left + parseFloat(style.paddingLeft), right: box.right - parseFloat(style.paddingRight),
       track: [track.left, track.right], bar: [bar.left, bar.right], fill: fill.width,
-      expected: track.width * tested / total,
+      expected: track.width * counted / total,
       nameAndCount: sideBySide(name, count), countAndButton: sideBySide(count, button),
       stacked: name.bottom <= track.top && track.bottom <= button.top && due && sideBySide(due, button),
       nameLines: Math.round(name.height / parseFloat(getComputedStyle(row.querySelector(".rm-name")!).lineHeight)),
@@ -130,7 +130,7 @@ export function readability() {
 }
 
 // 固定例では whyline check の正常系に M1 が 2 件、M2 が 1 件ある。
-export async function capabilityChecks(page: Page) {
+export async function capabilityChecks(page: Page, status: "成功" | "失敗") {
   const map = page.locator("#capabilities");
   const scroller = map.locator(".cap-scroll");
   const totals = () => map.locator(".cap-count:visible").allInnerTexts();
@@ -138,8 +138,17 @@ export async function capabilityChecks(page: Page) {
   const detail = map.locator(".cap-detail:visible");
   const ids = () => detail.locator("li:visible b").allInnerTexts();
   const width = page.viewportSize()!.width;
-  assert.deepEqual(await totals(), ["8", "2", "1", "2", "2", "1"]);
-  assert.match(await check.innerText(), /3 件中 2 件\s*確かめ済み/);
+  const m1 = page.locator('[data-stage="M1"]');
+  const tested = status === "成功" ? "確かめ済み（テストか規則）" : "テストか規則あり・main の検査が失敗";
+  const guide = await map.locator(".cap-guide").first().innerText();
+  assert.ok(guide.includes("検査" + status));
+  assert.equal(guide.includes("テストと規則の合否は未確認"), status === "失敗");
+  assert.equal(await m1.locator(".rm-req").innerText(), "3 / 9 REQ");
+  const bar = (await m1.locator(".rm-bar").boundingBox())!;
+  const fill = (await m1.locator(".rm-fill").boundingBox())!;
+  assert.ok(Math.abs(fill.width - bar.width * 3 / 9) < .5, "人が確かめた 1 件が棒に含まれていません");
+  assert.deepEqual(await totals(), ["11", "2", "2", "3", "2", "1", "1"]);
+  assert.equal(await check.textContent(), "3 件中 2 件 " + tested);
   assert.equal(await map.locator(".cap-empty:visible").count(), 0);
   const [outer, inner, moved, fixed] = await scroller.evaluate(el => {
     const left = () => el.querySelector("th")!.getBoundingClientRect().left;
@@ -167,7 +176,7 @@ export async function capabilityChecks(page: Page) {
 
   await page.locator('[data-stage="M2"] .rm-name').click();
   assert.ok(await map.locator("#cap-M2").isChecked());
-  assert.deepEqual(await totals(), ["1", "0", "0", "0", "0", "1"]);
+  assert.deepEqual(await totals(), ["1", "0", "0", "0", "0", "0", "1"]);
   assert.equal(await map.locator("tbody tr:visible").count(), 1);
   assert.equal(await check.innerText(), "1 件 未実装");
   await check.focus();
@@ -177,11 +186,12 @@ export async function capabilityChecks(page: Page) {
   assert.ok(await map.locator(".cap-none").isVisible());
   assert.equal(await detail.count(), 0);
   assert.equal(await map.locator(".cap-cell:visible").count(), 0);
-  await page.locator('[data-stage="M1"] .rm-req').click();
-  assert.deepEqual(await totals(), ["6", "2", "1", "1", "2", "0"]);
-  assert.equal(await check.innerText(), "2 件 確かめ済み");
+  await m1.locator(".rm-req").click();
+  assert.deepEqual(await totals(), ["9", "2", "2", "2", "2", "1", "0"]);
+  assert.equal(await check.textContent(), "2 件 " + tested);
   await check.click();
   assert.deepEqual(await ids(), ["REQ-2cmn", "REQ-mmw4"]);
+  assert.deepEqual(await detail.locator(".badge:visible").allInnerTexts(), [tested, tested]);
   assert.equal(await detail.locator("code:visible").count(), 3);
   const files = detail.locator("li:visible").first().locator("code");
   assert.deepEqual(await files.allInnerTexts(), ["acceptance/REQ-2cmn.mixed-change.test.ts", "rules/REQ-2cmn.mixed-change.rq"]);
@@ -190,10 +200,27 @@ export async function capabilityChecks(page: Page) {
     assert.ok(rule > test, "2 個目のファイル名が途中で折り返されています");
   }
   await detail.locator("a").click();
+  await map.locator("#cap-confirmed + span").click();
+  const cell = map.locator(".cap-cell:visible");
+  assert.equal(await cell.innerText(), "1 件 人が確かめた");
+  await cell.click();
+  assert.deepEqual(await ids(), ["REQ-bt3z"]);
+  assert.match(await detail.innerText(), /GOAL-9bj3 の confirmed に記録/);
+  await detail.locator("a").click();
+  await map.locator("#cap-manual + span").click();
+  assert.equal(await cell.innerText(), "2 件 手動確認");
+  await cell.click();
+  assert.deepEqual(await ids(), ["REQ-amv5", "REQ-vvf7"]);
+  await detail.locator("a").click();
+  await map.locator("#cap-pending + span").click();
+  await map.locator("tr").filter({ hasText: "Hooks / CI / 規約" }).locator(".cap-cell:visible").click();
+  assert.deepEqual(await ids(), ["REQ-qprx"]);
+  assert.equal(await detail.locator(".badge:visible").innerText(), "実装待ち");
+  await detail.locator("a").click();
   await map.locator("#cap-any + span").click();
   await page.locator('[data-stage="M4"] .rm-name').click();
   assert.equal(await map.locator(".cap-cell:visible").innerText(), "1 件 手動確認");
   await map.locator("#cap-all + span").click();
-  assert.deepEqual(await totals(), ["8", "2", "1", "2", "2", "1"]);
-  console.log(`${width}px　地図 ${inner}px / 枠 ${outer}px　目的・状態と両方の絞り込み、該当なし、割り当てなし、詳細への移動を確認`);
+  assert.deepEqual(await totals(), ["11", "2", "2", "3", "2", "1", "1"]);
+  console.log(`${width}px　main 検査${status}　M1 3 / 9（人 1 件、テストか規則 2 件）　地図 ${inner}px / 枠 ${outer}px　目的・状態と両方の絞り込み、該当なし、割り当てなし、詳細への移動を確認`);
 }

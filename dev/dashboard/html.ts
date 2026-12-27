@@ -121,7 +121,7 @@ function roadmap(d: Dashboard, { marker, due }: ReturnType<typeof milestoneDate>
     const start = Math.max(0, ...s.after.map(id => ends.get(id) ?? NaN));
     if (!Number.isFinite(start)) throw new Error(`M${s.number} の after と表示順を確認してください。`);
     ends.set(s.id, start + width);
-    const fraction = s.reqTotal ? s.tested / s.reqTotal : 0;
+    const fraction = s.reqTotal ? s.counted / s.reqTotal : 0;
     const active = s.goal.status === "active";
     const bar = `<span class="rm-track" aria-hidden="true">
       <span class="rm-bar${active ? " active" : ""}" style="left:${start}%;width:${width}%">
@@ -130,17 +130,19 @@ function roadmap(d: Dashboard, { marker, due }: ReturnType<typeof milestoneDate>
       ? `<span class="rm-iss-btn"><span>Issue <span class="rm-remaining">残り </span>${s.total - s.closed}</span> <span aria-hidden="true" class="rm-chev">▶</span></span>`
       : '<span class="rm-zero">Issue なし</span>';
     const top = `<label class="rm-body" for="cap-M${s.number}"><span class="rm-name" title="${escape(s.goal.title)}"><span class="rm-code">M${s.number}</span>${name}</span>${bar}</label>
-      <span class="rm-right">${s.number === 1 ? due : ""}<label class="rm-req${active ? " active" : ""}" for="cap-M${s.number}">${s.tested} / ${s.reqTotal} REQ</label>${button}</span>`;
+      <span class="rm-right">${s.number === 1 ? due : ""}<label class="rm-req${active ? " active" : ""}" for="cap-M${s.number}">${s.counted} / ${s.reqTotal} REQ</label>${button}</span>`;
     return `<article class="rm-item${s.goal.status === "planned" ? " planned" : ""}" data-stage="M${s.number}">${s.total
       ? `<details><summary class="rm-top">${top}</summary>${stageIssues(s)}</details>`
       : `<div class="rm-top">${top}</div>`}</article>`;
   });
-  const tested = d.check.status === "成功" ? "確かめ済みの要件（REQ）" : "テストか規則がある要件（REQ、合否は未確認）";
-  const ratio = `「${tested} / 全部の要件」`;
+  const passed = d.check.status === "成功";
+  const numerator = passed ? "確かめ済みの要件（REQ）" : "人が確かめた要件と、テストか規則がある要件";
+  const ratio = `「${numerator} / 全部の要件」`;
+  const note = passed ? "人が確かめた要件も含めます。" : "テストと規則の合否だけが未確認です。";
   const order = marker ? "棒は先に終える目的ほど左にあり、M1 の赤い縦線は今日です。" : "棒は先に終える目的ほど左にあります。";
   return `<section id="roadmap" class="block"><div class="sec-top"><h2>ロードマップ</h2>
     <span>全ゴール（${d.board.reqTotal} REQ）</span></div>
-    <p class="guide"><span class="wide-only">数字は${ratio}、青はその割合です。${order}</span><span class="compact-only">数字と棒は${ratio}です。</span>M2〜M6 の期日は未定です。</p>
+    <p class="guide"><span class="wide-only">数字は${ratio}、青はその割合です。</span><span class="compact-only">数字と棒は${ratio}です。</span>${note}<span class="wide-only">${order}</span>M2〜M6 の期日は未定です。</p>
     <div class="roadmap">${rows.join("")}</div>
     <p class="cap-guide">目的名か分数で下の<a href="#capabilities">できること地図</a>を絞り込みます。Issue を押すと一覧が開きます。</p></section>`;
 }
@@ -246,11 +248,14 @@ function premises(d: Dashboard, hasMarker: boolean) {
   return `<details id="premises"><summary>ページの前提と数え方</summary>
     <h2>状態と進み</h2>
     <p>このページは main の ${escape(d.head.slice(0, 7))} から作りました。時刻は日本時間です。動くコマンドは whyline の使い方に載っているものです。検査の時刻は完了時、実行中は開始時です。</p>
-    <p>REQ は目的ごとの要件です。全件のうち、受け入れテストか規則があるものを一度ずつ数え、実装待ちと手動確認は分子から除きます。このコミットの check が成功したときだけ「確かめ済み」と表示します。</p>
+    <p>M1〜M6 の各行では、目的（GOAL）ごとの要件（REQ）の総数を分母にします。実装待ちの印がある要件は、次の条件を満たしても分母だけに入れます。</p>
+    <p>人が確かめる要件（<code>manual</code>）は、同じ GOAL の <code>confirmed</code> に要件 ID があるときだけ分子に入れます。<code>test</code> と <code>rule</code> で分子に入るのは、対応する受け入れテストか規則のファイルがある要件だけです。各要件を一度ずつ数え、分数と同じ割合で棒を塗ります。</p>
+    <p>ページを作った <code>main</code> のコミットで <code>check</code> が成功したときは、分子を「確かめ済み」と表示します。成功していないときも、分数と棒は変わりません。テストと規則の合否だけが未確認で、人が確かめた記録はそのままです。</p>
     <p>作業を追加しても進みが下がらないよう、棒の塗り分けには REQ の割合を使います。Issue は残りの作業を見つけるために表示します。${hasMarker ? '<span class="wide-only">M1 の縦線は期日と予算の週数から置き、期間外では端に寄せます。</span>' : ""}</p>
     <h2>できること地図</h2>
-    <p>入口と受け入れ条件の分類は推定です。対応表にない要件は「割り当てなし」にまとめます。印のある要件は実装待ち、人が確かめるものは手動確認、受け入れテストか規則のファイルがあればテストありです。残りは、目的が進行中でないかコマンドがなければ未実装、それ以外は未テストです。</p>
-    <p>マスの数字は要件の合計です。状態が混じると、未テスト、実装待ち、手動確認、テストありの順に優先して表示します。すべて未実装なら未実装です。main の検査が失敗しても、どの要件で失敗したかは分かりません。</p>
+    <p>入口と受け入れ条件の分類は推定です。対応表にない要件は「割り当てなし」にまとめます。印のある要件は実装待ちです。実装待ちを除く <code>manual</code> のうち、分子に入る要件は「人が確かめた」、残りは「手動確認」です。</p>
+    <p>テストか規則がある要件の色と文言は、ページを作った <code>main</code> のコミットの <code>check</code> の結果で決めます。main の検査が失敗しても、どの要件で失敗したかは分かりません。検査ファイルがない test と rule は、目的が進行中でないかコマンドがなければ未実装、それ以外は未テストです。</p>
+    <p>マスの数字は要件の合計です。状態が混じるマスでは、未テスト、実装待ち、手動確認、テストか規則あり、人が確かめた、未実装の順に優先し、その状態の件数を合計に添えます。</p>
     <h2>管理者の番</h2>
     <p>main に競合なくマージでき、現 head の検査とレビューが通り、未解決のスレッドがなく、必須の資料がそろった PR を表示します。ほかの開いている PR には下書きも含みます。</p>
     <p>マージを判断より上に並べます。本文の「先に入れる PR」に挙がった PR が開いている間は「先に #番号」と表示し、両方がマージできるときは先に入れるほうを上に置きます。順番が決まらないときや循環しているときは番号の小さい順です。</p>
