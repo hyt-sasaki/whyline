@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>モデルを替えたら、どの規則を試す？｜whyline #219</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#182e3c;--dim:#435d69;--sea:#00665d;--rule:#cfdeda;--ice:#f2f7f5;--pale:#e2f3ed;--ochre:#8d3a16;--amber:#fff5e8}
+html{background:#fff;color:var(--ink);font:16px/1.8 -apple-system,BlinkMacSystemFont,"Yu Gothic Medium","Hiragino Kaku Gothic ProN","Noto Sans CJK JP",sans-serif;word-break:normal;overflow-wrap:anywhere;line-break:strict}
+body{margin:0}
+main{max-width:918px;margin:auto;padding:28px clamp(16px,5vw,48px) 72px}
+a{color:var(--sea);text-underline-offset:.2em;text-decoration-thickness:1px}
+a:hover,a:focus-visible,summary:hover{color:#004641;background:var(--pale)}
+a:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid #ac5927;outline-offset:3px}
+p,ul,ol,dl,figure{margin:0}
+p+p{margin-top:.6rem}
+h1,h2,h3{line-height:1.48;margin:0;text-wrap:balance;letter-spacing:.01em}
+h1{font-size:clamp(1.4rem,4.5vw,2rem);margin:.35rem 0 .65rem}
+h2{font-size:clamp(1.26rem,3.3vw,1.6rem);margin:0 0 .75rem}
+h3{font-size:1.1rem}
+code,pre{font-family:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono","Noto Sans Mono CJK JP",monospace;font-size:.92em}
+code{color:#183e4e;background:var(--ice);border-radius:4px;padding:.08em .25em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.tag,.muted,figcaption,dt,.meta{font-size:.88rem;color:var(--dim)}
+.tag{color:var(--sea);font-weight:700;letter-spacing:.04em;line-height:1.55}
+header{border-top:3px solid var(--sea);padding-top:14px}
+.notice{background:var(--amber);border-left:4px solid #c15c23;border-radius:0 9px 9px 0;padding:14px 20px;margin-top:16px;font-size:.96rem;line-height:1.65}
+.notice>strong{color:var(--ochre);font-size:1.06rem}
+.notice code{background:transparent;padding:0;color:inherit}
+.notice ul{padding-left:1.2em;margin-top:.18em}
+.notice li::marker{color:var(--ochre)}
+section{border-top:1px solid var(--rule);padding-top:24px;margin-top:30px}
+section>.tag{margin-bottom:4px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(20px,4vw,40px);align-items:start;margin-top:20px}
+.split>*{min-width:0}
+figure{margin:auto;width:100%;max-width:390px}
+svg{width:100%;height:auto;display:block;overflow:visible}
+svg text{fill:var(--ink);font-size:14px;font-weight:600;text-anchor:middle}
+svg .symbol{font-family:ui-monospace,"Liberation Mono",monospace;font-weight:500}
+svg .fine{font-size:13px;fill:var(--dim)}
+svg .reverse{fill:white}
+svg .line{stroke:#2a736b;stroke-width:2.2;fill:none;stroke-linejoin:round;stroke-linecap:round;marker-end:url(#tip)}
+svg .stop{stroke:#70848e;stroke-width:2;stroke-dasharray:4 4;fill:none}
+figcaption{margin-top:10px;line-height:1.6}
+.gloss{border-top:2px solid var(--sea)}
+.gloss div{border-bottom:1px solid var(--rule);padding:12px 0}
+dt{font-weight:700;color:var(--sea);letter-spacing:.01em}
+dd{margin:3px 0 0}
+.gloss dd{font-size:.96rem;line-height:1.75}
+.steps{padding-left:1.7em}
+.steps li{padding-left:.26em;margin-top:.65em}
+.steps li::marker{color:var(--sea);font-weight:bold}
+.question{margin-top:22px;background:var(--ice);border-radius:9px;padding:18px}
+.question code{background:white}
+.question p{font-weight:500}
+.question details{border-top:1px solid #bfd6cb;margin-top:.8em}
+.question summary{padding:9px 0 0}
+.question details p{font-weight:400;margin-top:.5em}
+.meta{margin:.35em 0 .8em;line-height:1.8}
+.result{border-top:1px solid var(--rule);margin-top:19px;padding-top:20px}
+.result h3{margin-bottom:12px}
+dl.record{display:grid;grid-template-columns:11.5em minmax(0,1fr);gap:10px 18px;line-height:1.75}
+.record dd{margin:0;min-width:0}
+.record dt{padding-top:1px}
+.outcome{display:inline-block;color:var(--sea);font-weight:700}
+.fail{color:var(--ochre)}
+.record details{margin:9px 0 3px;border:1px solid var(--rule);border-radius:7px;max-width:100%;overflow:hidden}
+summary{cursor:pointer;color:var(--sea);font-weight:bold;font-size:.91rem;line-height:1.7}
+.record summary{padding:9px 12px;background:var(--ice)}
+.record details p{margin:12px 12px 8px;font-size:.88rem;color:var(--dim);line-height:1.6}
+pre{margin:0;max-width:100%;padding:13px 15px;overflow-x:auto;white-space:pre;line-height:1.65;background:#142f3b;color:#f6fcff;font-size:.82rem;tab-size:2}
+.mini{font-weight:normal;font-size:.92rem}
+.refs{margin-top:20px;font-size:.92rem}
+footer{border-top:1px solid var(--rule);padding-top:12px;margin-top:28px;font-size:.9rem;color:var(--dim)}
+@media(max-width:710px){.split{display:block}figure{margin-bottom:20px}dl.record{display:block}.record dt{margin-top:12px}.record dd{margin-top:2px}main{padding-top:14px}.notice{padding:11px 13px;font-size:.92rem}.notice>strong{font-size:1rem}header{padding-top:11px}section{margin-top:24px;padding-top:18px}.question{padding:15px}.meta code{overflow-wrap:anywhere}}
+@media(max-width:420px){html{font-size:15px;line-height:1.72}h1{font-size:1.45rem}.notice{line-height:1.58}.notice li{margin-top:.22em}.notice code{font-size:.98em}main{padding-left:15px;padding-right:15px}}
+@media print{main{max-width:none;padding:0}.split{display:block}figure,.result{break-inside:avoid}pre{white-space:pre-wrap;overflow-wrap:anywhere}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<p class="tag">whyline　<a href="https://github.com/hyt-sasaki/whyline/issues/219" >#219</a>　／　PR「何が変わるか」</p>
+<h1>モデルを替えたら、どの規則を試す？</h1>
+<p>日本語の推敲を求める <a href="https://github.com/hyt-sasaki/whyline/blob/000c71c/AGENTS.md#L16" ><code>RULE-h3s5</code></a> を新しいモデルで確かめたか、検査の担当はこれまでの週次報告からは読み取れませんでした。</p>
+<p><strong>週次報告には未確認のモデルが残る規則を毎週載せます。今回は 4 規則のそれぞれに、未確認のモデル名が 3 つ並びます。</strong></p>
+<aside class="notice" aria-label="マージの判断に残る項目">
+<strong>外部との照合・集計　未検証 3 件</strong>
+<p><b><code>mise run check</code> は通りませんでした。</b> 週次の点検も終了コード 2 で失敗し、マージの判断は保留です。</p>
+<ul>
+<li><code>check:workflows</code>　<code>main</code> の必須チェックの設定を取得できず、照合できませんでした（HTTP 403）。</li>
+<li><code>check:skills</code>　APM が外部スキルを取得できず、照合できませんでした（HTTP 403）。</li>
+<li>「観点の見直し」は GitHub から集計に必要な情報を取得できず、未集計です。</li>
+</ul>
+</aside>
+</header>
+<section>
+<p class="tag">PR「見てほしい所」</p>
+<h2>どの名前が週次報告に残るか</h2>
+<p>モデルの弱さを補う規則には <code>assumes: "model"</code> という印があります。使うモデルは <code>models</code> に、規則の必要性を確かめたモデルはその規則の <code>tested_on</code> に、版の数字を含む名前で書きます。</p>
+<div class="split">
+<figure>
+<svg id="flow" role="img" aria-labelledby="flow-title flow-desc" data-deps-map="" viewBox="0 0 344 502">
+<title id="flow-title">使うモデルを追加してから、週次の 1 行が消えるまで</title>
+<desc id="flow-desc">変更前はモデルと規則を結ぶ欄がなく、週次に未確認の名前は出なかった。変更後は、使うモデルからこの規則で確認済みのモデルを除く。三角で示す alpha-2 が残っている間は毎週この規則が 1 行出る。alpha-2 で規則が必要と分かって名前を記録すると、未確認がなくなって行が消える。</desc>
+<defs>
+<marker id="tip" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="8" refY="5" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#2a736b"/></marker>
+</defs>
+<rect x="1" y="1" width="342" height="65" rx="9" fill="#f3f5f6"/>
+<text x="28" y="38" class="fine">以前</text>
+<circle cx="66" cy="33" r="6.5" fill="#376481"/><path d="M88 25 96 40 80 40Z" fill="#b44a19"/>
+<path d="M105 33H139M161 33H191" class="stop"/>
+<path d="M143 26 157 40M143 40 157 26" fill="none" stroke="#667785" stroke-width="2.8" stroke-linecap="round"/>
+<rect id="empty" x="194" y="12" width="138" height="42" rx="6" class="stop"/>
+<text x="263" y="38" data-explainer-shape="empty" class="fine">週次に記載なし</text>
+<text x="32" y="93" class="fine">変更後</text>
+<path class="line" d="M83 199V209Q83 219 93 219H134Q144 219 144 229V242"/>
+<path class="line" d="M261 199V209Q261 219 251 219H210Q200 219 200 229V242"/>
+<rect id="left" x="1" y="105" width="164" height="94" rx="10" fill="#edf4f9" stroke="#b5cbd9"/>
+<text x="83" y="131" data-explainer-shape="left">使うモデル</text>
+<circle cx="40" cy="153" r="6.5" fill="#376481"/>
+<text x="96" y="158" class="symbol" data-explainer-shape="left">alpha-1</text>
+<path d="M40 169 48 184 32 184Z" fill="#b44a19"/>
+<text x="96" y="182" class="symbol" data-explainer-shape="left">alpha-2</text>
+<rect id="right" x="179" y="105" width="164" height="94" rx="10" fill="#edf4f9" stroke="#b5cbd9"/>
+<text x="261" y="131" data-explainer-shape="right">この規則で確認</text>
+<circle cx="218" cy="153" r="6.5" fill="#376481"/>
+<text x="274" y="158" class="symbol" data-explainer-shape="right">alpha-1</text>
+<path d="M58 245H286L258 289H86Z" stroke="#277769" stroke-width="1.5" fill="#e0f3ec" stroke-linejoin="round"/>
+<text x="172" y="272">確認済みを除く</text>
+<path class="line" d="M172 289V310"/>
+<rect id="row" x="55" y="313" width="234" height="43" rx="7" fill="#00665d"/>
+<path d="M83 326 91 341 75 341Z" fill="#ffce95"/>
+<text x="183" y="339" class="reverse" data-explainer-shape="row">alpha-2 を毎週表示</text>
+<path class="line" d="M55 334H29Q17 334 17 322V280Q17 268 29 268H68"/>
+<path class="line" d="M172 356V379"/>
+<rect id="recorded" x="55" y="382" width="234" height="49" rx="8" fill="#edf4f9" stroke="#b5cbd9"/>
+<circle cx="78" cy="406" r="6.5" fill="#376481"/>
+<path d="M100 398 108 413 92 413Z" fill="#b44a19"/>
+<text x="196" y="411" data-explainer-shape="recorded">確認欄に三角も追加</text>
+<path class="line" d="M172 431V453"/>
+<rect id="clear" x="55" y="457" width="234" height="42" rx="7" class="stop"/>
+<path d="M76 478 82 484 94 470" fill="none" stroke="#00665d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="184" y="483" data-explainer-shape="clear">この行が消える</text>
+</svg>
+<figcaption>図はテスト用の例です。丸は以前から使うモデル、三角は新しく加えたモデルです。規則が必要と分かった場合の例を示します。矢印はデータの流れを示します。</figcaption>
+</figure>
+<div>
+<dl class="gloss">
+<div><dt>以前の週次報告</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/4341cb7/dev/audit-weekly.ts#L172-L180" >所要時間と「観点の見直し」</a>を載せていました。モデルごとの確認状況はありませんでした。</dd></div>
+<div><dt>入力する 2 つの欄</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/000c71c/config/instruction-rules.cue#L7-L10" >使うモデルの一覧</a>と<a href="https://github.com/hyt-sasaki/whyline/blob/000c71c/config/instruction-rules.cue#L28-L40" >規則ごとの確認記録</a>を比べます。図の例では、どちらにもある丸の <code>alpha-1</code> を除きます。</dd></div>
+<div><dt>未確認の名前がある間</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/000c71c/config/instruction-rules.cue#L67-L75" >未確認の名前を選ぶ処理</a>を<a href="https://github.com/hyt-sasaki/whyline/blob/000c71c/dev/audit-weekly.ts#L201-L209" >所要時間を測ったコミット</a>に適用します。週次の点検は、使うモデルのうち未確認の名前が残る規則を毎回 1 行ずつ示します。</dd></div>
+<div><dt>最後の 1 件が消えたら</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/000c71c/dev/audit-weekly.ts#L92-L114" >見出しも手順も出しません</a>。一覧を読めなかった場合は「未集計」と出して、0 件と区別します。</dd></div>
+</dl>
+<p class="muted" style="margin-top:12px">リポジトリの決まりを表す <code>project</code> の 20 規則は、モデルが替わってもこの一覧に入りません。</p>
+</div>
+</div>
+</section>
+<section>
+<p class="tag">PR「判断してほしいこと」</p>
+<h2>次の点検で、どの規則を残すか</h2>
+<p><a href="https://github.com/hyt-sasaki/whyline/issues/24" >Issue #24 で決めた手順</a>を週次に載せます。規則を残すかはそれぞれの試行後に判断します。この PR では試行も規則の削除もしていません。</p>
+<ol class="steps">
+<li>一覧の規則を一つ選び、その規則を残すリポジトリと外すリポジトリを 3 つずつ用意します。</li>
+<li>その行のモデルごとに、規則を足すきっかけになった失敗を誘う課題を、規則あり・なしで同じ回数だけ解かせます。必ず成功する課題では必要性を見分けられないので、適した課題がなければ <code>whyline-trials</code> に作ります。</li>
+<li>規則なしでその失敗が起きたら、規則を残し、確かめたモデル名を <code>tested_on</code> に足します。失敗が起きなければ、その規則を消す PR を出します。</li>
+</ol>
+<div class="question">
+<h3>次の週の 1 行を予想する</h3>
+<p>テスト用の規則で <code>alpha-1</code> と <code>alpha-2</code> を使い、<code>tested_on</code> に <code>alpha-0</code> と <code>alpha-2</code> があるとき、次の週に出る名前はどれでしょうか。</p>
+<details><summary>答えを開く</summary><p><strong>残るのは <code>alpha-1</code> です。</strong><code>alpha-0</code> はもう使わず、<code>alpha-2</code> はこの規則で確かめたので、どちらも一覧には出ません。 <a href="https://github.com/hyt-sasaki/whyline/blob/000c71c/config/instruction-rules.cue#L67-L75" >規則ごとに名前を選ぶ条件を見る</a></p></details>
+</div>
+</section>
+<section>
+<h2>確かめたこと</h2>
+<p class="meta">検査した head　<code>000c71cdf4632306ec39e12b0eb1278a4eb877c2</code><br>比較元　<code>4341cb7079e7c2b7f1c471977a1fc3882994d32d</code>　／　<code>src/</code> の依存関係の変更は 0 件</p>
+<article class="result"><h3>1　週次の点検で 4 規則と手順が出るか</h3><dl class="record">
+<dt>確かめたこと</dt><dd>使っているモデルと、規則を試したモデルを混同せずに表示すること。</dd>
+<dt>自動の検査で足りない理由</dt><dd>形式の検査はモデルを実際に使ったかどうかを判定できません。関数のテストだけでは、実際の週次報告に手順が載るかも分かりません。</dd>
+<dt>確かめ方と結果</dt><dd>使うモデルは <a href="https://github.com/hyt-sasaki/whyline/blob/94a284c/config/instruction-rules.cue#L77-L78" >PR #201 の一覧</a>を引き継ぎ、規則あり・なしを比べた記録が見つからない 4 規則では <code>tested_on</code> を空のままにしました。手元の複製で <code>origin/main</code> がレビュー中の PR の head を指すようにし、週次の点検を実行しました。各行には 3 モデルの名前が並び、手順は末尾に 1 回だけ出ました。 週次全体の失敗は 5 に記載します。 <strong class="outcome">通った</strong><details><summary>実行したコマンドと週次の出力を開く</summary>
+<p>手元の複製で実行。以下は測定したコミットと、新しい節の全文です。</p><pre tabindex="0">mise run audit:weekly
+
+main `000c71cdf4632306ec39e12b0eb1278a4eb877c2`（2026-12-26T23:56:28.884Z）
+
+## 未検証のモデルがある規則（4 件）
+
+- &lt;code&gt;RULE-h3s5&lt;/code&gt;　&lt;code&gt;gpt-6.3-astra&lt;/code&gt;、&lt;code&gt;claude-opus-5-6&lt;/code&gt;、&lt;code&gt;claude-sonnet-5-6&lt;/code&gt;
+- &lt;code&gt;RULE-f4m7&lt;/code&gt;　&lt;code&gt;gpt-6.3-astra&lt;/code&gt;、&lt;code&gt;claude-opus-5-6&lt;/code&gt;、&lt;code&gt;claude-sonnet-5-6&lt;/code&gt;
+- &lt;code&gt;RULE-t3r8&lt;/code&gt;　&lt;code&gt;gpt-6.3-astra&lt;/code&gt;、&lt;code&gt;claude-opus-5-6&lt;/code&gt;、&lt;code&gt;claude-sonnet-5-6&lt;/code&gt;
+- &lt;code&gt;RULE-n6d2&lt;/code&gt;　&lt;code&gt;gpt-6.3-astra&lt;/code&gt;、&lt;code&gt;claude-opus-5-6&lt;/code&gt;、&lt;code&gt;claude-sonnet-5-6&lt;/code&gt;
+
+1. 規則を 1 つずつ取り上げ、規則あり・なしのリポジトリを 3 つずつ用意してください。
+2. 規則を足すきっかけになった失敗を誘う課題を選んでください。なければ `whyline-trials` に作ってください。その規則の横にあるモデルごとに、規則あり・なしで同じ課題を同じ回数だけ解かせてください。
+3. 規則なしでその失敗が起きたら、`config/instruction-rules.cue` でその規則の `tested_on` にモデル名を追加してください。起きなければ、規則を消す PR を出してください。</pre>
+<p>週次を実行した複製の外で、変更前の main と今回の head を指定しました。製品コードの依存関係の差分です。</p><pre tabindex="0">mise run deps:diff -- 4341cb7079e7c2b7f1c471977a1fc3882994d32d 000c71cdf4632306ec39e12b0eb1278a4eb877c2 --json
+{
+  "nodes": [],
+  "edges": []
+}</pre></details></dd>
+<dt>これで足りると言える理由</dt><dd>以前の<a href="https://github.com/hyt-sasaki/whyline/blob/7b2c89a/verification.md#L142-L148" >モデル名の記録</a>と<a href="https://github.com/hyt-sasaki/whyline/pull/201#pullrequestreview-6513845694" >PR #201 のレビュー</a>にある版を照合しました。<a href="https://github.com/hyt-sasaki/whyline/blob/000c71c/config/instruction-rules.cue#L110-L116" >RULE-h3s5</a>、<a href="https://github.com/hyt-sasaki/whyline/blob/000c71c/config/instruction-rules.cue#L119-L126" >RULE-f4m7</a>、<a href="https://github.com/hyt-sasaki/whyline/blob/000c71c/config/instruction-rules.cue#L244-L250" >RULE-t3r8</a>、<a href="https://github.com/hyt-sasaki/whyline/blob/000c71c/config/instruction-rules.cue#L252-L258" >RULE-n6d2</a> の確認欄はすべて空です。規則が今も必要かどうかは試行するまで分かりません。</dd></dl></article><article class="result"><h3>2　毎週同じ行が出て、確認した規則だけが消えるか</h3><dl class="record">
+<dt>確かめたこと</dt><dd>使うモデルを 1 つ追加してから、未確認が 0 件になるまでの表示と前回の報告書の読み取り。</dd>
+<dt>自動の検査で足りない理由</dt><dd>この動きは自動化できます。<a href="https://github.com/hyt-sasaki/whyline/blob/000c71c/dev/audit-weekly.test.ts#L27-L77" >今回のテスト</a>は関数を直接呼ぶため、前回の報告書を渡して週次の点検を繰り返す所までは扱いません。</dd>
+<dt>確かめ方と結果</dt><dd>モデルの追加から全規則の確認までの動きは、テスト用の名前を入れた別の複製で調べました。 週次を実行するコードは同じまま、外部通信を要する検査を含まないテスト用の構成にしました。モデルを足すと 4 行、同じ条件でもう一度点検しても 4 行あり、1 規則に確認を記録すると 3 行、すべてに記録すると見出しも手順も消えました。 <strong class="outcome">通った</strong><details><summary>6 回の実行条件・行数と、1 規則の確認後の出力を開く</summary>
+<p>テスト用の構成で実行したコマンドの例です。2 回目以降は直前のファイル名を指定しました。</p><pre tabindex="0">mise run audit:weekly
+mise run audit:weekly -- --previous report-before.md</pre>
+<p>検査は次の 3 つに限定しました。実際の head の検査とは別の実行です。</p><pre tabindex="0">node src/main.ts check --base HEAD
+node dev/check-instructions.ts
+node --test dev/weekly-viewpoints.test.ts</pre>
+<p>順に、追加前・追加後・同じ条件・1 規則の確認後・全規則の確認後・追加したモデルを外した後です。規則の行数を数えました。</p><pre tabindex="0">grep -cE '^- &lt;code&gt;RULE-' report-{before,added,repeat,partial,resolved,previous}.md
+report-before.md:0
+report-added.md:4
+report-repeat.md:4
+report-partial.md:3
+report-resolved.md:0
+report-previous.md:0</pre>
+<p>見出しと手順の有無も数えました。2 は見出しと手順が 1 つずつ、0 はどちらもなしです。</p><pre tabindex="0">grep -cE '^## 未検証のモデルがある規則|whyline-trials' report-{before,added,repeat,partial,resolved,previous}.md
+report-before.md:0
+report-added.md:2
+report-repeat.md:2
+report-partial.md:2
+report-resolved.md:0
+report-previous.md:0</pre>
+<p>1 規則の確認後の抜粋です。RULE-h3s5 だけが消えました。</p><pre tabindex="0">grep -E '^(## 未検証|^- &lt;code&gt;RULE)' report-partial.md
+## 未検証のモデルがある規則（3 件）
+- &lt;code&gt;RULE-f4m7&lt;/code&gt;　&lt;code&gt;alpha-2&lt;/code&gt;
+- &lt;code&gt;RULE-t3r8&lt;/code&gt;　&lt;code&gt;alpha-2&lt;/code&gt;
+- &lt;code&gt;RULE-n6d2&lt;/code&gt;　&lt;code&gt;alpha-2&lt;/code&gt;</pre></details></dd>
+<dt>これで足りると言える理由</dt><dd>使うモデルと確認欄だけを順に変え、初回以外は前回の報告書も渡しました。確認後にモデルを外しても、使わなくなった名前は表示されませんでした。</dd></dl></article><article class="result"><h3>3　版の数字を抜いたり、規則の分類を壊したりすると止まるか</h3><dl class="record">
+<dt>確かめたこと</dt><dd>使うモデルと確認済みのモデルの両方で、版の数字がない名前を拒むこと。従来の分類と指示ファイルの規則 ID も照合すること。</dd>
+<dt>自動の検査で足りない理由</dt><dd>一部の入力は<a href="https://github.com/hyt-sasaki/whyline/blob/000c71c/dev/check-instructions.test.ts#L121-L141" >自動テスト</a>にあります。24 規則を 1 つずつ壊す検査や、検査側を故意に変えてテストが失敗するか調べる処理はありません。</dd>
+<dt>確かめ方と結果</dt><dd>規則の印や分類、モデル名などを 1 か所ずつ変えた 149 例を、すべて検査で退けました。版のない名前を許すなど、実装に 1 か所ずつ入れた 15 通りの誤りも、すべてテストで検出しました。 <strong class="outcome">通った</strong><details><summary>誤った入力の診断と、実装を変えた 15 例の結果を開く</summary>
+<p>複製で 1 か所ずつ変えて実行し、その都度復元しました。代表的な診断と手元の集計です。</p><pre tabindex="0">node dev/check-instructions.ts
+
+tested_on 版なし RULE-h3s5 exit=1 rules."RULE-h3s5".tested_on.1: 版の付いたモデル名（例：claude-opus-5-6）を書いてください。:
+models 不正 models exit=1 rules: models は現在使っているモデル名のリストです。版の付いたモデル名（例：claude-opus-5-6）を書いてください。:
+rejected 149 {'assumes 欠落': 24, 'assumes 不正値': 24, 'project に tested_on': 20, '印 欠落': 24, '印 別 ID': 24, 'tested_on 欠落': 4, 'tested_on 版なし': 4, 'tested_on 数値': 4, 'tested_on 空白': 4, 'tested_on 改行': 4, 'tested_on 非リスト': 4, 'models 不正': 9}
+original 0 指示ファイルの照合: 24 件、違反 0 件</pre>
+<p>故意に入れた誤りごとに、対象のテストが失敗したことを確認しました。実行例と手元の集計です。</p><pre tabindex="0">node --test --test-name-pattern "models の抜け" dev/check-instructions.test.ts
+node --test --test-name-pattern "点検した版" dev/audit-weekly.test.ts
+
+1 使用中の版なしを許可 検出
+2 確認済みの版なしを許可 検出
+3 確認欄の省略を許可 検出
+4 project に確認欄を許可 検出
+5 確認済みと未確認を反転 検出
+6 対象を project だけに変更 検出
+7 確認済みの行も表示 検出
+8 点検した版を使わない 検出
+9 0 件の見出しを表示 検出
+10 リポジトリ数を変更 検出
+11 課題の置き先を省略 検出
+12 削除提案の条件を反転 検出
+13 規則欄が読めないとき黙る 検出
+14 記号をそのまま表示 検出
+15 既存の観点を落とす 検出
+detected 15 of 15</pre></details></dd>
+<dt>これで足りると言える理由</dt><dd>入力と実装を別々に変え、元に戻したデータが通ることも確かめました。<a href="https://github.com/hyt-sasaki/whyline/blob/000c71c/config/instruction-rules.cue#L5-L10" >名前の形式</a>で検査できるのは、空白だけではない 1 行に半角数字があることまでです。</dd></dl></article><article class="result"><h3>4　既存の集計や履歴は変わらないか</h3><dl class="record">
+<dt>確かめたこと</dt><dd>変更前と同じデータを入れたときの報告書、所要時間の履歴、次回に読み戻す内容。</dd>
+<dt>自動の検査で足りない理由</dt><dd>テスト用のデータなら自動で比べられます。変更前のコードと同じ入力で全体を突き合わせるテストはまだありません。</dd>
+<dt>確かめ方と結果</dt><dd>検査の成否、前回の記録の有無、「観点の見直し」の有無を組み合わせ、変更前後の週次報告と保存内容を 8 通りで比べました。どの組み合わせでも、未確認の規則がなければ全体が一致し、あれば追加した一覧と手順だけが違いました。 <strong class="outcome">通った</strong><details><summary>変更前と変更後を比べた出力を開く</summary>
+<p>この確認用に手元だけで用意したスクリプトで変更前後の recordWeekly と readPrevious を呼び出しました。以下はテスト用データでの実行結果です。</p><pre tabindex="0">mise exec -- node compare.mjs
+
+zero rows: reports and history identical 8/8
+four rows: only the model section differs 8/8
+old and new readers agree for every successful report
+## 観点の見直し
+
+main への直近 20 件のマージで、検査の担当のレビュー 20 件を集計しました。
+欄の抜け 0 件
+
+次の候補を 1 件の Issue にまとめるか検討してください。
+
+- 消す・まとめる候補　VIEW-8q3d は指摘 0 件</pre></details></dd>
+<dt>これで足りると言える理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/000c71c/dev/audit-weekly.ts#L155-L176" >報告書の組み立てと保存</a>を変更前と同じ条件で比べました。観点の集計にはテスト用のレビューを使い、実際の GitHub のレビューは含めていません。</dd></dl></article><article class="result"><h3>5　外部サービスとの照合は終わったか</h3><dl class="record">
+<dt>確かめたこと</dt><dd>必須チェックの設定、外部スキル、実際のレビューを使う「観点の見直し」の 3 件。</dd>
+<dt>自動の検査で足りない理由</dt><dd>テスト用データで処理を確かめても、外部の設定や実際のレビュー内容との一致は確認できません。</dd>
+<dt>確かめ方と結果</dt><dd>通常の検査で通信に失敗し、週次の点検を通した実行でも必須チェックとスキルの照合が HTTP 403 で止まりました。実際の観点の集計もできませんでした。 <strong class="outcome fail">通らなかった。外部の情報を取得できず 3 件が未検証です。</strong><details><summary>通常の検査と週次の点検の失敗箇所を開く</summary>
+<p>通常の検査の抜粋です。</p><pre tabindex="0">mise run check
+
+[check:workflows] workflow を照合できません: fetch failed
+[check:workflows] ERROR task failed</pre>
+<p>週次の点検の抜粋です。</p><pre tabindex="0">mise run audit:weekly
+
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+[check:skills] [x] 2 of 8 check(s) failed
+ERROR 2 task(s) failed:
+[check:workflows] exited with status 2
+[check:skills] exited with status 1
+
+## 観点の見直し
+
+観点かレビューの一覧を取得できなかったため未集計です。対象の commit と gh の認証・通信を確認してください。
+
+検査に失敗したため、今回の記録は保存しません。
+[audit:weekly] ERROR task failed</pre></details></dd>
+<dt>これで足りると言える理由</dt><dd>失敗時も規則の一覧を表示し、今回の所要時間を保存しないことは確認できました。外部との一致を判断するには取得できる環境での再確認が必要です。</dd></dl></article>
+</section>
+<footer>whyline　／　#219　モデルを替えたときの週次の点検</footer>
+</main>
+</body>
+</html>
