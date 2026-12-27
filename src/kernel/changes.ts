@@ -6,7 +6,7 @@ import { basename, extname, join, posix } from "node:path";
 import { ledgerFiles } from "./ledger-files.ts";
 import {
   PATH_TABLE, type PathTable, type Side, classifier, committedChanges, git, nulList,
-  prefixesOf, readTable, sideClassifier,
+  prefixesOf, readPrefixes, readTable, sideClassifier,
 } from "./paths.ts";
 import { mixed, onlyRows, rowChanges, splitFix } from "./path-rows.ts";
 import { nodePermissions } from "./permissions.ts";
@@ -130,8 +130,7 @@ export function changedDefinition(
 ): string {
   const diff = changes(base, after, false, hasPaths);
   if (!diff) return "";
-  const table = diff.rows ? diff.after.table : readTable(files);
-  const sideOf = sideClassifier(prefixesOf(table.paths), diff.check);
+  const sideOf = sideClassifier(diff.rows ? prefixesOf(diff.after.table.paths) : readPrefixes(files), diff.check);
   const oldSide = sideClassifier(prefixesOf(diff.before.table.paths), diff.check);
   const changed: [string, Side][] = [];
   const sides = new Map<string, Side | undefined>();
@@ -144,10 +143,10 @@ export function changedDefinition(
     sides.set(path, side);
     if (side) changed.push([path, side]);
   }
-  if (mixed([...sides.values()], diff.rows)) {
+  if (onMixed && mixed([...sides.values()], diff.rows)) {
     // Even an unchanged table can have an empty nested row that needs its first file.
-    const start = diff.rows ? diff.before : { ...diff.before, table };
-    onMixed?.(splitFix(sides, diff.rows, start, diff.after, oldSide));
+    const start = diff.rows ? diff.before : { ...diff.before, table: readTable(files) };
+    onMixed(splitFix(sides, diff.rows, start, diff.after, oldSide));
   }
   return changed.length ? `package ledger\nchanged: ${JSON.stringify(Object.fromEntries(changed))}\n` : "";
 }

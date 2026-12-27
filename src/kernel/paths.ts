@@ -74,6 +74,11 @@ export function readTable(files: string[], cwd?: string): PathTable {
 
 const prefixArgs = (files: string[]) => ["export", ...files, "-e", "paths", "--out", "json"];
 
+export function readPrefixes(files: string[]) {
+  const stdout = execFileSync("cue", prefixArgs(files), { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  return prefixesOf(JSON.parse(stdout) as PathTable["paths"]);
+}
+
 export async function readPrefixesAsync(files: string[]) {
   const { stdout } = await promisify(execFile)("cue", prefixArgs(files));
   return prefixesOf(JSON.parse(stdout) as PathTable["paths"]);
