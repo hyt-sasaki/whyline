@@ -1,9 +1,10 @@
 // Helpers for the acceptance tests: build a throwaway product repository and run `whyline check` in it.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
+import type { TestContext } from "node:test";
 
 export const KIT = join(import.meta.dirname, "..");
 
@@ -36,6 +37,23 @@ export function makeRepo(files: Record<string, string>, opts: { git?: boolean } 
     git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "init");
     git("update-ref", "refs/remotes/origin/main", "HEAD");
   }
+  return dir;
+}
+
+/** The kit's working tree as a repository of its own, committed on main, with extra ledger lines. */
+export function kitCopy(t: TestContext, ...lines: string[]): string {
+  const files = spawnSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: KIT, encoding: "utf8" }).stdout;
+  const dir = makeRepo({ "ledger/fixture.cue": ledger(...lines) });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const path of files.split("\0")) {
+    if (path && existsSync(join(KIT, path))) cpSync(join(KIT, path), join(dir, path), { verbatimSymlinks: true });
+  }
+  for (const args of [["add", "-A"], ["commit", "-qm", "kit"], ["update-ref", "refs/remotes/origin/main", "HEAD"]]) {
+    const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { cwd: dir, encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+  }
+  // Copied, not linked: Node's permissions allow reading this repository only.
+  cpSync(join(KIT, "node_modules"), join(dir, "node_modules"), { recursive: true, verbatimSymlinks: true });
   return dir;
 }
 

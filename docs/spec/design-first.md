@@ -159,6 +159,7 @@ auto_max_lines: 400
 | フックと設定 | 働き |
 | --- | --- |
 | PreToolUse | `whyline guard` を呼び、実装中のブランチでの検査側ファイルの編集を拒否する |
+| PostToolUse | ファイルの編集のあとに `whyline check` を実行し、違反と直し方をエージェントに返す。編集は止めない |
 | SessionStart | `whyline query roadmap` の結果をエージェントの文脈に入れる |
 | permissions の deny | 決まった破壊的コマンドを拒否する |
 | エージェント向けの指示 | 検査を弱めない、レビューの区分に従う、文章を写さず ID で参照する、の 3 点 |
