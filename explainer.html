@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>設定を追加したときの分類漏れを防ぐ | whyline init</title>
+<style>
+:root{--fg:#152943;--muted:#445775;--blue:#204abc;--line:#ccd7e5;--sky:#eef4ff;--teal:#006448;--mint:#e3f6ed;--red:#913315;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#fdfdfb;color:var(--fg);font:16px/1.78 system-ui,"Noto Sans CJK JP","Hiragino Kaku Gothic ProN",sans-serif;overflow-wrap:anywhere}
+main{max-width:896px;padding:0 clamp(16px,4vw,40px) 42px;margin:auto}
+header{border-top:5px solid var(--blue);padding-top:14px}
+h1,h2,h3,p,ul,figure,dl,dd,pre{margin:0}
+h1,h2,h3{font-weight:720;line-height:1.45;letter-spacing:-.018em}
+h1{font-size:clamp(1.63rem,4.3vw,2.34rem);margin:.52em 0 .24em}
+h2{font-size:clamp(1.22rem,3vw,1.58rem);margin:.3rem 0 .7rem}
+h3{font-size:1.06rem;margin:1.15rem 0 .4rem}
+p+p{margin-top:.55rem}
+a{color:var(--blue);text-underline-offset:.22em;text-decoration-thickness:1px}
+a:hover,a:focus-visible{color:#983d19;text-decoration-thickness:2px}
+a:focus-visible,summary:focus-visible{outline:3px solid #e99b2e;outline-offset:3px}
+code,pre,.mono{font:normal .94em/1.6 var(--mono)}
+code{padding:.05em .22em;background:#edf1f7;border-radius:4px;color:#123056}
+pre{max-width:100%;overflow-x:auto;tab-size:2;font-size:.82rem;background:#10263f;color:#f1f7ff;padding:.85rem 1rem;border-radius:7px;white-space:pre;overflow-wrap:normal;margin:.6rem 0}
+.meta{font-size:.82rem;color:var(--muted);justify-content:space-between;gap:.25rem 1rem;display:flex;flex-wrap:wrap;align-items:center}
+.meta b{font:700 .87rem var(--mono);color:var(--blue)}
+.lead{font-size:1.04rem;line-height:1.72}
+.unit{display:inline-block}
+aside{border-left:3px solid #b35a1c;background:#fff3df;color:#583419;padding:.58rem .8rem;margin-top:.95rem;font-size:.87rem;line-height:1.65}
+aside b{display:inline-block;margin-right:.6rem;color:var(--red)}
+section{border-top:1px solid var(--line);padding-top:1.45rem;margin-top:1.8rem;scroll-margin-top:1rem}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:1rem 1.7rem}
+.row>*{min-width:0}
+.hero{margin-top:1.25rem}
+.label{font:700 .76rem/1.45 var(--mono);letter-spacing:.06em;color:var(--blue)}
+.caption,figcaption,footer{font-size:.86rem;color:var(--muted);line-height:1.68}
+figcaption{margin-top:.45rem}
+svg{display:block;width:100%;height:auto;max-width:440px;margin:auto}
+svg text{font:650 14px system-ui,"Noto Sans CJK JP",sans-serif;fill:var(--fg)}
+svg .code{font:600 14px var(--mono)}
+svg .small{font-size:12px}
+svg .light{fill:#fff}
+svg .muted{fill:var(--muted)}
+svg .paper{fill:white;stroke:var(--line);stroke-width:1.5}
+svg .good{fill:var(--teal)}
+svg .center{text-anchor:middle}
+svg .arrow{fill:none;stroke:#2b57be;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+svg .hit{stroke:transparent;stroke-width:14;pointer-events:stroke;fill:none}
+svg a:hover rect,svg a:focus-visible rect{stroke:#cf671e;stroke-width:2.4}
+svg a:hover .arrow,svg a:focus-visible .arrow{stroke:#cf671e}
+nav{font-size:.9rem;display:flex;flex-wrap:wrap;gap:.38rem 1.1rem;margin-top:.85rem}
+details{min-width:0;border:1px solid var(--line);background:white;border-radius:8px;margin-top:.75rem;padding:.64rem .8rem;font-size:.94rem}
+details[open] summary{margin-bottom:.65rem}
+summary{cursor:pointer;font-weight:700;color:var(--blue);line-height:1.62}
+.quiz{background:var(--sky);padding:1.2rem clamp(14px,3vw,25px);border-radius:9px;border-top:0}
+.quiz pre{font-size:.82rem;padding:.68rem .8rem}
+.badge{display:inline-block;background:var(--mint);color:var(--teal);font-weight:700;font-size:.8rem;letter-spacing:.03em;margin-right:.45rem;padding:.12rem .45rem;border-radius:4px}
+article{border-top:1px solid var(--line);margin-top:1.1rem;scroll-margin-top:1rem}
+dt{color:#254370;font-weight:650;font-size:.9rem;margin-top:.67rem}
+dd{font-size:.94rem}
+footer{border-top:1px solid var(--line);margin-top:1.7rem;padding-top:1rem}
+@media(max-width:705px){.row{grid-template-columns:minmax(0,1fr);gap:.9rem}body{font-size:15px}.lead{font-size:.98rem}.meta{font-size:.76rem}.meta b{font-size:.8rem}aside{font-size:.83rem}.hero{margin-top:.9rem}section{margin-top:1.4rem;padding-top:1.2rem}details{padding:.56rem .64rem}.caption,figcaption,footer{font-size:.82rem}}
+</style>
+</head>
+<body>
+<main id="top">
+<header>
+<div class="meta"><b>whyline init / REQ-w9qt</b><span>PR「何が変わるか」「見てほしい所」の補足</span></div>
+<h1><span class="unit">設定を追加したときの</span><span class="unit">分類漏れを防ぐ</span></h1>
+<p class="lead">製品のコードを 3 層に分けて検査する見本があります。新しい製品に見本の設定を 3 つとも追加すると、<code>whyline check</code> が報告する分類漏れは 3 件から 0 件に減ります。</p>
+<aside><b>外部との照合で未検証 3 件</b>HTTP 403 で main の必須チェックの設定と外部スキルを照合できませんでした。Issue #31 の ID もオンラインでは照合できず、<a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/ledger/specs.cue#L321-L327" >要件</a>と<a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/ledger/decisions.cue#L352-L361" >決定</a>を手元で確認しました。</aside>
+</header>
+<div class="row hero">
+<figure>
+<svg id="outputs" viewBox="0 0 350 300" role="group" aria-label="製品の whyline check は変更前に違反 3 件、変更後に 0 件。設定名を台帳に 3 行追加すると、すべてが hard になる。">
+<a href="https://github.com/hyt-sasaki/whyline/blob/d67c698/src/template/paths.cue#L10-L14" aria-label="変更前の paths.cue を見る" >
+<rect x="3" y="3" width="344" height="72" rx="9" fill="#172a42"/>
+<circle cx="22" cy="23" r="6" fill="#ffad86"/>
+<text x="38" y="28" class="light small">変更前　whyline check</text>
+<text x="325" y="28" class="light small" text-anchor="end">終了 1</text>
+<text x="19" y="56" class="code light">{"rules":9,"violations":<tspan fill="#ffad86">3</tspan>}</text>
+<path d="M313 46l11 11m0-11-11 11" stroke="#ffad86" stroke-width="3" stroke-linecap="round"/>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/src/tools/init.ts#L14-L28" aria-label="whyline init が雛形をコピーする処理" >
+<path class="arrow" d="M175 76v12m-5-5 5 5 5-5M175 208v13m-5-5 5 5 5-5"/><path class="hit" d="M175 76v12M175 208v13"/>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/src/template/paths.cue#L14-L16" aria-label="雛形に加わった設定名と分類の 3 行" >
+<rect x="3" y="91" width="344" height="116" rx="7" fill="#e3f6ed" stroke="#98c9b6"/>
+<text x="32" y="113" class="small good">ledger/paths.cue に加わる 3 行</text>
+<path d="M17 122h316" stroke="#a0c5b9"/>
+<path d="M15 139h10m-5-5v10m-5 20h10m-5-5v10m-5 20h10m-5-5v10" fill="none" stroke="#006448" stroke-width="2"/>
+<text x="32" y="143" class="code small good"> "oxlint.config.ts":</text>
+<text x="32" y="168" class="code small good"> ".dependency-cruiser.cjs":</text>
+<text x="32" y="193" class="code small good"> "tsconfig.json":</text>
+<text x="330" y="143" class="code small good" text-anchor="end">"hard"</text>
+<text x="330" y="168" class="code small good" text-anchor="end">"hard"</text>
+<text x="330" y="193" class="code small good" text-anchor="end">"hard"</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/src/tools/check.ts#L36-L52" aria-label="変更後に分類を調べる処理を見る" >
+<rect x="3" y="224" width="344" height="72" rx="9" fill="#172a42"/>
+<circle cx="22" cy="244" r="6" fill="#76e4bb"/>
+<text x="38" y="249" class="light small">変更後　whyline check</text>
+<text x="325" y="249" class="light small" text-anchor="end">終了 0</text>
+<text x="19" y="277" class="code light">{"rules":9,"violations":<tspan fill="#76e4bb">0</tspan>}</text>
+<path d="M310 271l6 6 10-12" fill="none" stroke="#76e4bb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</a>
+</svg>
+<figcaption>実際の出力の最終行です。<code>rules</code> は検査した規則数、<code>violations</code> は違反数です。図からコードを開けます。</figcaption>
+</figure>
+<div>
+<span class="label">01 / 生成されるもの</span>
+<h2>なぜ設定を追加しても通る？</h2>
+<p><code>whyline init</code> は、ファイル名と分類を記録する台帳 <code>ledger/paths.cue</code> を作ります。増えるのは台帳の 3 行だけです。使う設定は製品ごとに選べます。</p>
+<p><code>hard</code> は検査を左右する設定に付ける分類で、この分類のファイルを変更する PR はレビューで差分を全部読みます。 <a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/config/layers/example.test.ts#L4-L13" >製品の設定例</a>は <code>.dependency-cruiser.cjs</code> を使います。<a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/ledger/paths.cue#L33-L35" >whyline 本体</a>の拡張子は <code>.mjs</code> です。</p>
+<nav aria-label="目次"><a href="#route">テストの狙い</a><a href="#quiz">既存製品への影響</a><a href="#evidence">確かめたこと</a></nav>
+</div>
+</div>
+<section id="route">
+<span class="label">02 / テストの狙い</span>
+<h2>未分類と <code>hard</code> をどう見分ける？</h2>
+<div class="row">
+<figure>
+<svg id="branches" viewBox="0 0 350 220" role="group" aria-label="同じ設定ファイルの分類が未分類でも hard でも、レビュー区分は同じ read-all になる。レビュー区分だけでは区別できない。">
+<a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/dev/kit-tests/whyline-changes.test.ts#L45-L55" aria-label="テストが CUE を読む行を見る" >
+<rect class="paper" x="21" y="3" width="308" height="39" rx="8"/>
+<text class="center code" x="175" y="28">.dependency-cruiser.cjs</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/d67c698/src/template/paths.cue#L4-L14" aria-label="変更前は該当する行がない" >
+<path class="arrow" d="M140 43v15H81v19m-5-6 5 6 5-6"/><path class="hit" d="M140 43v15H81v19"/>
+<rect x="5" y="80" width="152" height="55" rx="7" fill="#fff2e7" stroke="#bd643f" stroke-dasharray="5 3" stroke-width="1.4"/>
+<text class="center small" x="81" y="100">変更前</text><text class="center" x="81" y="123">未分類</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/src/template/paths.cue#L14-L16" aria-label="変更後は hard と明記される" >
+<path class="arrow" d="M210 43v15h59v19m-5-6 5 6 5-6"/><path class="hit" d="M210 43v15h59v19"/>
+<rect x="193" y="80" width="152" height="55" rx="7" fill="#e3f6ed" stroke="#00764d" stroke-width="1.4"/>
+<text class="center small" x="269" y="100">変更後</text><text class="center code good" x="269" y="123">hard</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/src/tools/route.ts#L16-L25" aria-label="異なる分類で同じ区分を返すコード" >
+<path class="arrow" d="M81 136v16h188v-16m-94 16v20m-5-6 5 6 5-6"/>
+<path class="hit" d="M81 136v16h188v-16m-94 16v20"/>
+<rect x="54" y="176" width="242" height="40" rx="20" fill="#e8efff" stroke="#7094ee"/>
+<text class="center" x="175" y="201">read-all　全部読む</text>
+</a>
+</svg>
+<figcaption>上段は製品側のファイル名、中段は台帳の分類、下段はレビューの区分です。</figcaption>
+</figure>
+<div>
+<p><code>whyline route</code> は未分類でも <code>hard</code> でも <code>read-all</code>（全部読む）を返します。 理由の一覧 <code>reasons</code> には、各ファイルの分類が出ます。</p>
+<p>そこでテストは製品に生成した <code>ledger/paths.cue</code> を CUE で読み、3 つの名前を一つずつ引いて値が <code>hard</code> かを確かめます。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/dev/kit-tests/whyline-changes.test.ts#L34-L42" >製品を初期化する処理</a>から<a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/dev/kit-tests/whyline-changes.test.ts#L45-L55" >追加したテスト</a>へ進むと、設定ファイルがなくても検査が通ることを確かめる行まで追えます。</p>
+</div>
+</div>
+<details>
+<summary>whyline 本体の依存にも変更がある？</summary>
+<div class="row">
+<p>変更したのは製品に配る雛形と開発用テストです。<a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/dev/deps-diff.ts#L19-L34" >本体の <code>src/</code> を比べた地図</a>に、依存の追加・削除はありません。</p>
+<svg id="deps" data-deps-map="" viewBox="0 0 350 82" role="group" aria-label="d67c698 から 3f922f5 で src の依存の追加と削除はともに 0 件">
+<a href="https://github.com/hyt-sasaki/whyline/tree/d67c698/src" aria-label="変更前の src" ><rect class="paper" x="3" y="4" width="142" height="40" rx="7"/><text class="center code" x="74" y="29">d67c698</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/dev/deps-diff.ts#L19-L34" aria-label="差分の集計方法" ><path class="arrow" d="M162 19h26m-26 10h26"/><text x="175" y="70" class="center small">依存の追加 0 件 ・ 削除 0 件</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/tree/3f922f5/src" aria-label="変更後の src" ><rect class="paper" x="205" y="4" width="142" height="40" rx="7"/><text class="center code" x="276" y="29">3f922f5</text></a>
+</svg>
+</div>
+</details>
+</section>
+<section id="quiz" class="quiz">
+<span class="label">03 / コードから予想する</span>
+<h2>古い <code>ledger/paths.cue</code> がある製品でもう一度 <code>whyline init</code> を実行すると、3 行は自動で加わりますか。</h2>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/src/tools/init.ts#L19-L23" >コピー先を選ぶ条件</a>の中で、<code>entry</code> はコピー先にあるファイルの情報です。</p>
+<pre>return !entry;</pre>
+<details id="answer"><summary>答えを開く</summary>
+<p><strong>加わりません。</strong><code>init</code> は存在しないファイルだけをコピーします。</p>
+<p>古い台帳に設定名がないままファイルを足すと、<a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/ledger/specs.cue#L191-L197" >分類漏れ</a>になります。既存の製品では、使う設定の名前と分類 <code>hard</code> を台帳に書き足してください。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/src/tools/init.ts#L14-L28" >コピーの処理</a>と<a href="#existing" >既存ファイルを使った実測</a>を照合できます。</p>
+</details>
+</section>
+<section id="evidence">
+<span class="label">04 / 製品での実測</span>
+<h2>確かめたこと</h2>
+<p class="caption">確かめた commit　<a href="https://github.com/hyt-sasaki/whyline/commit/3f922f5" class="mono" >3f922f5e8a31c847a19b4f7261d81623098eef2b</a></p>
+<article>
+<h3>1. 配布物から作った製品で、設定をいくつ選んでも検査が通るか</h3>
+<dl>
+<dt>自動の検査で足りない理由</dt><dd>追加したテストはリポジトリの <code>src/main.ts</code> を呼ぶため、配布物に正しい雛形が入っているかは別に確かめました。</dd>
+<dt>確かめ方と結果</dt><dd>変更前後のパッケージを別々の空の Git リポジトリに入れ、初期化後に見本の設定 3 ファイルを登録しました。最初の図はこの比較です。続いて新しい配布物で、使う設定を変えました。設定を 1 つも使わない場合から 3 つとも使う場合まで、全 8 通りで <code>whyline check</code> は違反 0 件でした。
+<details><summary>配布物と全 8 通りの結果を開く</summary>
+<p>各版で梱包し、別々の製品にインストールしました。初期化直後は台帳と <code>mise.toml</code>、<code>mise.lock</code> をコミットしました。以下は新しい版の実行例です。</p>
+<pre>$ npm pack --silent --pack-destination "$work/after"
+whyline-kit-0.0.0.tgz
+$ npm install --no-save --no-package-lock --no-audit --no-fund ../whyline-kit-0.0.0.tgz
+added 7 packages in 2s
+$ node_modules/.bin/whyline init   exit=0
+$ cue export ledger/paths.cue -e paths
+{
+    "rules/": "check",
+    "ledger/paths.cue": "check",
+    "ledger/": "contract",
+    "acceptance/": "contract",
+    "src/": "impl",
+    "docs/": "free",
+    "mise.toml": "hard",
+    "mise.lock": "hard",
+    "package.json": "hard",
+    "oxlint.config.ts": "hard",
+    ".dependency-cruiser.cjs": "hard",
+    "tsconfig.json": "hard"
+}</pre>
+<p>8 個の製品を個別に初期化し、選んだ設定だけを Git に登録して同じコマンドを実行しました。各行の <code>files</code> はその製品で使った設定の一覧です。</p>
+<pre>$ node_modules/.bin/whyline check
+files=[] exit=0 {"rules":9,"violations":0}
+files=["oxlint.config.ts"] exit=0 {"rules":9,"violations":0}
+files=[".dependency-cruiser.cjs"] exit=0 {"rules":9,"violations":0}
+files=["oxlint.config.ts",".dependency-cruiser.cjs"] exit=0 {"rules":9,"violations":0}
+files=["tsconfig.json"] exit=0 {"rules":9,"violations":0}
+files=["oxlint.config.ts","tsconfig.json"] exit=0 {"rules":9,"violations":0}
+files=[".dependency-cruiser.cjs","tsconfig.json"] exit=0 {"rules":9,"violations":0}
+files=["oxlint.config.ts",".dependency-cruiser.cjs","tsconfig.json"] exit=0 {"rules":9,"violations":0}</pre>
+<p>変更前後で <code>whyline route</code> の区分は同じでも、理由には各ファイルの分類が表示されます。</p>
+<pre>$ node_modules/.bin/whyline route   exit=0
+{"route":"read-all","reasons":[".dependency-cruiser.cjs は「未分類」です。","oxlint.config.ts は「未分類」です。","tsconfig.json は「未分類」です。"]}
+
+$ node_modules/.bin/whyline route   exit=0
+{"route":"read-all","reasons":[".dependency-cruiser.cjs は「hard」です。","oxlint.config.ts は「hard」です。","tsconfig.json は「hard」です。"]}</pre>
+</details>
+<p><span class="badge">通った</span>3 ファイルの有無で作れる組み合わせをすべて試しました。</p></dd>
+<dt>これで分かること</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/src/kernel/changes.ts#L66-L82" >分類漏れを調べる処理</a>は、Git に登録したファイルを台帳と照合します。<a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/ledger/specs.cue#L183-L189" >ルートに置くファイルは存在しなくても違反にならない</a>ので、使わない設定を作る必要はありません。</dd>
+</dl>
+</article>
+<article>
+<h3>2. 1 行の欠落や拡張子の違いをテストが見つけるか</h3>
+<dl>
+<dt>自動の検査で足りない理由</dt><dd>正しい雛形で新しいテストが通るだけでは、誤った値を検出できるかまで分かりません。</dd>
+<dt>確かめ方と結果</dt><dd>検証用の <code>src/template/paths.cue</code> で、1 行の削除と <code>check</code> への誤分類を各 3 通り、<code>.cjs</code> を <code>.mjs</code> に変える誤りを 1 通り試しました。
+<details><summary>7 通りの誤りとテストが示したファイル名を開く</summary>
+<p>検証用のコピーで雛形だけを 1 か所ずつ変えました。<code>missing</code> は行の削除、<code>wrong-class</code> は <code>check</code> への置き換え、<code>wrong-extension</code> は拡張子の取り違えです。</p>
+<pre>$ node --test --test-name-pattern='whyline init classifies' dev/kit-tests/whyline-changes.test.ts
+missing oxlint.config.ts exit=1 AssertionError [ERR_ASSERTION]: oxlint.config.ts
+wrong-class oxlint.config.ts exit=1 AssertionError [ERR_ASSERTION]: oxlint.config.ts
+missing .dependency-cruiser.cjs exit=1 AssertionError [ERR_ASSERTION]: .dependency-cruiser.cjs
+wrong-class .dependency-cruiser.cjs exit=1 AssertionError [ERR_ASSERTION]: .dependency-cruiser.cjs
+wrong-extension .dependency-cruiser.cjs exit=1 AssertionError [ERR_ASSERTION]: .dependency-cruiser.cjs
+missing tsconfig.json exit=1 AssertionError [ERR_ASSERTION]: tsconfig.json
+wrong-class tsconfig.json exit=1 AssertionError [ERR_ASSERTION]: tsconfig.json</pre>
+</details>
+<p><span class="badge">通った</span>7 通りとも、期待どおりテストが対象のファイル名を示して失敗しました。</p></dd>
+<dt>これで分かること</dt><dd>どの設定でも<a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/dev/kit-tests/whyline-changes.test.ts#L45-L55" >ファイル名ごとに値を直接調べる条件</a>が働きます。<code>read-all</code> になる別の分類も見分けられました。</dd>
+</dl>
+</article>
+<article id="existing">
+<h3>3. 新しい配布物で既存の台帳を保てるか</h3>
+<dl>
+<dt>自動の検査で足りない理由</dt><dd>今回のテストは新規の製品を使うため、以前の雛形で作ったファイルがある場合も試しました。</dd>
+<dt>確かめ方と結果</dt><dd>変更前の配布物から生成した <code>ledger/paths.cue</code> を残し、変更後の配布物で初期化しました。
+<details><summary>初期化とファイル比較の結果を開く</summary>
+<pre>$ node_modules/.bin/whyline init   exit=0
+$ cmp "$work/before/generated.cue" ledger/paths.cue   exit=0</pre>
+<p>比較したファイルの内容は 1 バイトも変わりませんでした。</p>
+</details>
+<p><span class="badge">通った</span>既存の台帳に変更はありませんでした。</p></dd>
+<dt>これで分かること</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/src/tools/init.ts#L19-L23" >コピー先の選択</a>はファイルの有無で決まります。既にある通常のファイルは内容にかかわらずそのまま残ります。</dd>
+</dl>
+</article>
+</section>
+<footer><a href="#top">先頭に戻る</a>　・　<a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/ledger/specs.cue#L321-L327" >REQ-w9qt</a>　・　<a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/ledger/decisions.cue#L352-L361" >DEC-w4rn</a>　・　<a href="https://github.com/hyt-sasaki/whyline/blob/3f922f5/ledger/specs.cue#L191-L197" >分類漏れの要件</a></footer>
+</main>
+</body>
+</html>
+
+<!-- explainer-check: ok 3f922f5e8a31c847a19b4f7261d81623098eef2b -->
