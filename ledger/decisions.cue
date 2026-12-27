@@ -436,3 +436,13 @@ nodes: "DEC-ak7y": {
 	revisit_if:    "選んだ決まりが評価できないまま、止めるはずのコマンドが実行されたとき"
 	depends_on:    ["REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th"]
 }
+
+nodes: "DEC-h7mk": {
+	kind:          "Decision"
+	title:         "検査側に数えるフックは、Claude Code と Codex がリポジトリから読む 3 つの設定に書かれたものにする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "利用者のホームの設定や settings.local.json は PR の差分に出ない。git のフックは置き場が道具ごとに違い、多くは mise のタスクから数えられる。Codex は hooks.json と config.toml の両方を読むので、片方だけでは抜けられる。Claude Code の手引きは command と args を分ける形をすすめるので、args も読む。引数に渡しただけのファイルも数えるが、多く数えても PR を分ける手間で済む。数え漏らすと、検査を弱める変更が実装と同じ PR に入る"
+	revisit_if:    "対応するエージェントが増えたとき、または、呼んでいないファイルが検査側に数えられて PR を分けることが 2 回起きたとき"
+	depends_on:    ["REQ-2vgv", "REQ-2cmn"]
+}

@@ -207,7 +207,7 @@ nodes: "REQ-2cmn": {
 nodes: "REQ-2vgv": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "フックの設定から呼ばれるファイルも、REQ-2cmn の検査側に数える。どのフックの設定を読むかは保留"
+	statement: "フックの設定から呼ばれるファイルも、REQ-2cmn の検査側に数える。読む設定は .claude/settings.json、.codex/hooks.json、.codex/config.toml の 3 つ。フックの command と args の中の語のうち、リポジトリのファイルのパスと同じものを、呼ばれるファイルとする。語が変数やコマンドの結果で始まり / が続くとき（$CLAUDE_PROJECT_DIR/ など）は、その / のあとを比べる。設定を読めないときは、評価できない（REQ-fk92）"
 	verify:    "test"
 	category:  "function"
 }
