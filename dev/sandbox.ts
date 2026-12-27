@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, unlinkSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,22 +7,36 @@ import { CANNOT_EVALUATE } from "../src/kernel/evaluability.ts";
 
 const kit = join(import.meta.dirname, "..");
 
-export function sandbox(use: (dir: string) => void, keep = false): void {
-  const dir = mkdtempSync(join(tmpdir(), "whyline-sandbox-"));
+let template: string | undefined;
+
+/** A product repository with the packed kit installed. Built once per process, because packing and installing are slow. */
+function initialized(): string {
+  if (template) return template;
+  const dir = mkdtempSync(join(tmpdir(), "whyline-sandbox-template-"));
+  process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
   const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, stdio: "pipe" });
+  const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: kit, encoding: "utf8" });
+  const tarball = join(dir, packed.trim());
+  execFileSync("npm", ["install", "--no-save", "--no-package-lock", "--no-audit", "--no-fund", tarball], {
+    cwd: dir, stdio: "pipe",
+  });
+  unlinkSync(tarball);
+  git("init", "-q", "-b", "main");
+  execFileSync(join(dir, "node_modules", ".bin", "whyline"), ["init"], { cwd: dir, stdio: "pipe" });
+  git("add", "--", "mise.toml", "mise.lock", "ledger");
+  git("-c", "user.name=Whyline Sandbox", "-c", "user.email=sandbox@example.invalid",
+    "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-qm", "whyline init");
+  return template = dir;
+}
+
+export function sandbox(use: (dir: string) => void, keep = false): void {
+  const source = initialized();
+  const dir = mkdtempSync(join(tmpdir(), "whyline-sandbox-"));
   let retained = false;
   try {
-    const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: kit, encoding: "utf8" });
-    const tarball = join(dir, packed.trim());
-    execFileSync("npm", ["install", "--no-save", "--no-package-lock", "--no-audit", "--no-fund", tarball], {
-      cwd: dir, stdio: "pipe",
-    });
-    unlinkSync(tarball);
-    git("init", "-q", "-b", "main");
-    execFileSync(join(dir, "node_modules", ".bin", "whyline"), ["init"], { cwd: dir, stdio: "pipe" });
-    git("add", "--", "mise.toml", "mise.lock", "ledger");
-    git("-c", "user.name=Whyline Sandbox", "-c", "user.email=sandbox@example.invalid",
-      "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-qm", "whyline init");
+    cpSync(source, dir, { recursive: true, verbatimSymlinks: true });
+    // Git records file times, and the copies have new ones.
+    execFileSync("git", ["reset", "-q"], { cwd: dir, stdio: "pipe" });
     use(dir);
     retained = keep;
   } finally {

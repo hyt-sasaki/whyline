@@ -13,6 +13,8 @@ env_shell_expand = true
 NODE_USE_ENV_PROXY = "1"
 # Keep the proxy agent's startup warning out of stderr checked by child process tests.
 NODE_OPTIONS = "${NODE_OPTIONS:-} --disable-warning=UNDICI-EHPA"
+# Reuse the code Node compiles. Entries are keyed by the source and the Node version, so an edited file is compiled again.
+NODE_COMPILE_CACHE = "{{config_root}}/.cache/node"
 
 [tasks."check:instructions"]
 description = "Check rule markers and how instruction files are enforced"
