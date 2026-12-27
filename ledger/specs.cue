@@ -121,7 +121,7 @@ nodes: "REQ-29tc": {
 nodes: "REQ-3xr7": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "同じ条件で定義ファイルの REQ の件数を倍にしたとき、whyline check の時間は 2.5 倍を超えない。件数ごとの時間は 3 回の計測の中央値を使う"
+	statement: "同じ条件で定義ファイルの REQ の件数を倍にしたとき、whyline check が使う CPU 時間は 2.5 倍を超えない。件数ごとの時間は 3 回の計測の中央値を使う"
 	verify:    "test"
 	category:  "quality"
 }
