@@ -63,10 +63,7 @@ export function trackedFiles(ref: string) {
   return { regular, paths, gitlinks };
 }
 
-export function pathMismatches(files: string[], head: string[]) {
-  const [paths, kinds] = JSON.parse(execFileSync("cue", ["export", ...files, "-e", "[paths, kinds]", "--out", "json"], {
-    encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
-  })) as Record<string, string>[];
+export function pathMismatches(paths: Record<string, string>, kinds: Record<string, string>, head: string[]) {
   const matches = (prefix: string) => head.some((path) => matchesPrefix(path, prefix));
   const unmatchedPrefixes = Object.keys({ ...paths, ...kinds }).filter((prefix) => {
     const slash = prefix.indexOf("/");
@@ -133,7 +130,12 @@ function changes(base: string, after: ReturnType<typeof trackedFiles>, review = 
   return { fork, paths, check, gitlinks, before: from.prefixes, after: to.prefixes };
 }
 
-export function changedDefinition(files: string[], base: string, after = trackedFiles("HEAD")): string {
+export function changedDefinition(files: string[], base: string, after = trackedFiles("HEAD"), hasPaths = true): string {
+  if (!hasPaths) {
+    // No implementation side can exist for REQ-2cmn. Still reject histories with no common base.
+    git("merge-base", base, "HEAD");
+    return "";
+  }
   const diff = changes(base, after);
   if (!diff) return "";
   const sideOf = sideClassifier(readPrefixes(files), diff.check);

@@ -1,35 +1,39 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX, baseFromArgs } from "../kernel/evaluability.ts";
+import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX, baseFromArgs, checkLedger } from "../kernel/evaluability.ts";
+import { ledgerFiles } from "../kernel/ledger-files.ts";
 import type { Violation } from "../kernel/graph.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 import { changedDefinition, pathMismatches, trackedFiles } from "../kernel/changes.ts";
-import { reportChecks, ledgerViolations } from "../kernel/check-output.ts";
+import { reportChecks, ledgerViolations, type CheckEntry } from "../kernel/check-output.ts";
 
 export const meta = { name: "check", category: "check" } as const satisfies ToolMeta;
 
-async function check(args: string[]): Promise<number> {
+export async function check(args: string[]) {
   const base = baseFromArgs(meta.name, args);
   const kit = join(import.meta.dirname, "../..");
   const dir = join(process.cwd(), "ledger");
-  // Importing tool metadata in the launcher must not initialize Oxigraph before re-exec.
-  const { addVerificationEdges, ledgerFiles, loadGraph, pendingRules, runRule } = await import("../kernel/graph.ts");
   const files = ledgerFiles(dir, join(kit, "ledger", "schema.cue"));
+  // Start CUE while Oxigraph loads, only after the launcher has applied the tool permissions.
+  const [ledger, { addVerificationEdges, ledgerStore, pendingRules, runRule }] = await Promise.all([
+    checkLedger(files), import("../kernel/graph.ts"),
+  ]);
   const head = trackedFiles("HEAD");
-  const graph = loadGraph(files, () => changedDefinition(files, base, head));
   let violations: Violation[];
   let rules = 0;
   let pending = new Set<string>();
-  if ("diagnostic" in graph) {
-    violations = ledgerViolations(graph.diagnostic);
+  if ("diagnostic" in ledger) {
+    violations = ledgerViolations(ledger.diagnostic);
   } else {
-    pending = pendingRules(graph.store);
-    addVerificationEdges(graph.store, process.cwd());
+    const extra = changedDefinition(files, base, head, Object.keys(ledger.paths).length > 0);
+    const store = ledgerStore(files, extra, ledger.jsonld);
+    pending = pendingRules(store);
+    addVerificationEdges(store, process.cwd());
     const rulesDir = join(kit, "rules");
     const names = readdirSync(rulesDir).filter((name) => name.endsWith(".rq")).sort();
-    violations = names.flatMap((name) => runRule(graph.store, join(rulesDir, name)));
-    const { unmatchedPrefixes, unclassified } = pathMismatches(files, head.paths);
+    violations = names.flatMap((name) => runRule(store, join(rulesDir, name)));
+    const { unmatchedPrefixes, unclassified } = pathMismatches(ledger.paths, ledger.kinds, head.paths);
     for (const prefix of unmatchedPrefixes) {
       violations.push({
         rule: "REQ-8x8h", id: prefix,
@@ -47,14 +51,16 @@ async function check(args: string[]): Promise<number> {
     }
     rules = names.length;
   }
-  return reportChecks(violations.map((entry) => ({
+  const entries: CheckEntry[] = violations.map((entry) => ({
     ...entry, verdict: pending.has(entry.rule) ? "pending" : "violation",
-  })), rules);
+  }));
+  return { entries, rules };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    process.exitCode = await check(process.argv.slice(2));
+    const { entries, rules } = await check(process.argv.slice(2));
+    process.exitCode = reportChecks(entries, rules);
   } catch (error) {
     console.error(CANNOT_EVALUATE_PREFIX, error instanceof Error ? error.message : error);
     process.exitCode = CANNOT_EVALUATE;
