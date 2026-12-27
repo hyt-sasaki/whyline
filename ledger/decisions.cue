@@ -485,3 +485,13 @@ nodes: "DEC-w2gx": {
 	revisit_if:    "影響の一覧が長くなり、直す前に読まれなくなったとき"
 	depends_on:    ["DEC-n5tq", "REQ-h2vc", "REQ-j9tf", "SPEC-4wd7", "SPEC-m8kt", "SPEC-r5ye"]
 }
+
+nodes: "DEC-a9pd": {
+	kind:          "Decision"
+	title:         "GOAL に、誰が何に困り何を得たいかを書く欄 need を足し、省けるようにする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "GOAL の題名は「〜できる」という機能の言い方で、要件の文にない場面をどちらに決めるかを、目的から選べなかったため。題名を書き直す案は、一覧で読む短い名前がなくなるので選ばない。必須にする案は、いま使っている定義ファイルが違反になり、立ち上げのときに形だけの文を書かせるので選ばない"
+	revisit_if:    "need を読まずに仕様を決めたための手戻りが 2 回起きたとき"
+	depends_on:    ["REQ-7rj7", "GOAL-9bj3"]
+}
