@@ -316,7 +316,7 @@ nodes: "DEC-ja5k": {
 	status:        "provisional"
 	reversibility: "costly"
 	why:           "whyline は、push 前の検査の速さ、エージェントが出力だけで直せること、検査のスクリプトを小さく保つことを作りで優先する。管理者が単純さと実行時間を重視しており、この 3 つは後から作りを変えないと取り戻せないため。ほかの特性は REQ とテストで守る。柔軟性は優先せず、既存のコードへの導入が当面やりにくいことを受け入れる。"
-	revisit_if:    "GOAL-wcvg を始めるとき。push 前の検査が 60 秒を超えたとき"
+	revisit_if:    "GOAL-wcvg を始めるとき。push 前の検査を、短くする作業をしても 60 秒以内に戻せないとき"
 	depends_on:    ["CHAR-98yf", "CHAR-anf3", "CHAR-2dda", "CHAR-8a53", "CHAR-k56m", "CHAR-5khr", "CHAR-35mc", "CHAR-a227", "CHAR-1kpy", "GOAL-9bj3", "GOAL-wcvg"]
 }
 
@@ -377,4 +377,13 @@ nodes: "DEC-p6zk": {
 	why:           "DEC-3cs0 のうち、DEC-w4rn が変えない部分を引き継ぐ。コピーすると製品ごとに規則が古びる。戻すと製品側の全ファイルに手が入る。lint・依存・型の設定は、雛形には入れず、使う製品だけが読み込む"
 	depends_on:    ["REQ-w9qt"]
 	supersedes:    ["DEC-3cs0"]
+}
+
+nodes: "DEC-c7qe": {
+	kind:          "Decision"
+	title:         "検査全体の時間では落とさず、週次の点検で報告して短くする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "検査全体の時間は、同じコードでも機械で変わる。短くした写しで 4 コアは 51 秒、2 コアは 105 秒だった。60 秒で落とすとコードが正しくても落ちるので、落とすのは行数のように、どの機械でも同じ結果になる上限だけにする（管理者が決めた）。300 秒に上げて落とす案は、遅くなっても長く気づかないので採らない。急に遅くなる作りは、件数を倍にしたときの伸び方で止める"
+	depends_on:    ["REQ-tbfe", "REQ-3xr7", "CHAR-98yf"]
 }

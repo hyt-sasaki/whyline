@@ -3,13 +3,13 @@ package ledger
 nodes: "CHAR-98yf": {
 	kind:       "Characteristic"
 	name:       "性能効率性"
-	scenario:   "push の前に mise run check を動かす → 60 秒以内に結果が出る"
+	scenario:   "週次の点検で main の mise run check の時間を測る → 60 秒を超えていたら、短くする作業を Issue にする"
 	importance: "high"
 	difficulty: "high"
 	status:     "top"
 	rank:       1
 	concerns:   ["GOAL-9bj3"]
-	checked_by: ["REQ-tbfe"]
+	checked_by: ["REQ-3xr7"]
 }
 
 nodes: "CHAR-anf3": {
