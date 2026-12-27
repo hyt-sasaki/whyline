@@ -12,8 +12,9 @@ TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファ�
   変更が必要だと思ったら、理由を添えて提案する。
 - REQ を書く・変えるときは `ledger/AGENTS.md` に従う。 <!-- RULE-q2j8 -->
 - `.github/workflows/` を変えるときは `.github/workflows/AGENTS.md` に従う。 <!-- RULE-w3f6 -->
-- `.claude/skills/` と `.agents/skills/` は APM が配置するもの。手で編集しない。 <!-- RULE-u6v3 -->
-  外部のスキルは `apm.yml` を、このリポジトリのスキルは `.apm/skills/` を変えて `apm install` し、`apm.lock.yaml` と一緒にコミットする。
+- `.claude/skills/` と `.agents/skills/` の中身は手で編集しない。 <!-- RULE-u6v3 -->
+  下の表で名前が `whyline-` から始まる 3 つはシンボリックリンクなので、配布元の `apm/.apm/skills/` を直す。
+  APM が配置するほかのスキルは、外部のものなら `apm.yml` を、このリポジトリのものなら `.apm/skills/` を変えて `apm install` し、`apm.lock.yaml` と一緒にコミットする。
 - 日本語の文書（計画書や仕様など）を書くときは、yomiyasu と tsuzuri のスキルで整える。 <!-- RULE-h3s5 -->
 - `src/` を実装するときは ponytail スキルを full で使い、頼まれていない機能や要らないコードを足さない。 <!-- RULE-f4m7 -->
   REQ と受け入れテストが求めることは、ponytail より優先する。文書や計画を書くときは ponytail を使わない。
@@ -28,9 +29,14 @@ TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファ�
 
 | 作業 | 読むスキル |
 | --- | --- |
+| 要求と決定を整理して検査の PR を出す | [whyline-upstream](apm/.apm/skills/whyline-upstream/SKILL.md) |
+| Issue を検査の PR と実装の PR に分けて進める | [whyline-change](apm/.apm/skills/whyline-change/SKILL.md) |
+| マージ後に見つけた不整合と、見逃した検査を記録する | [whyline-inconsistency](apm/.apm/skills/whyline-inconsistency/SKILL.md) |
 | Issue や PR を書く、PR をレビューする | [pr-writing](.apm/skills/pr-writing/SKILL.md) |
 | Issue や PR を出す前、push のあと、レビューの最初に資料を確かめる | [issue-pr-artifacts](.apm/skills/issue-pr-artifacts/SKILL.md) |
 | 設計を説明する、レビューする | [design-viewpoints](.apm/skills/design-viewpoints/SKILL.md)。新しい依存は [結合のバランス](.apm/skills/design-viewpoints/viewpoints/VIEW-8q3d.coupling-balance.md) に従う |
+
+whyline 自身の開発では、スキルに出てくる `./node_modules/.bin/whyline` は `node src/main.ts` に、`node_modules/@whyline/kit/ledger/schema.cue` は `ledger/schema.cue` に読み替える。
 
 ## 進め方
 
@@ -40,8 +46,8 @@ TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファ�
 パスごとの分類は `ledger/paths.cue` にある。1 つの PR で両方の側を変えると、`whyline check` が違反にする。
 `dev/` は検査側に分類するが、書くのは実装の担当。`src/` の変更とは別の PR にする。
 
-1. 検査の担当が検査の PR を出す（受け入れテストか規則、フィクスチャ、その REQ の実装待ちの印）。管理者が読んでマージする。
-2. 実装の担当が実装の PR を出す。変えてよいのは実装側のパスと、その REQ の実装待ちの印の削除だけ。
+1. 検査の担当がフィクスチャを含む検査の PR を出し、管理者が読んでマージする。
+2. 実装の担当が実装の PR を出す。変えてよいのは実装側のパスと、対象の REQ の実装待ちの印の削除だけ。
 3. 検査の担当がレビューし、指摘を「実装の誤り」「仕様の誤り」「使いにくさ」に分ける。検査が通ったら管理者がマージする。
 
 直しても同じ検査が 3 回続けて通らないときは、それ以上直さずに管理者に聞く。 <!-- RULE-t3r8 -->
