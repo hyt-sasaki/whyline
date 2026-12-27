@@ -1,17 +1,11 @@
-import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { namedNode, quad, Store } from "oxigraph";
-import { vetDiagnostic } from "./evaluability.ts";
+import { exportExpression, vetLedger } from "../external/cue.ts";
 
 export type Violation = { rule: string; id: string; message: string; fix: string };
 
 export { ledgerFiles } from "./ledger-files.ts";
-
-function vetLedger(files: string[]): string | undefined {
-  const result = spawnSync("cue", ["vet", "-c", ...files], { encoding: "utf8" });
-  return vetDiagnostic(result);
-}
 
 export function loadGraph(files: string[]): { store: Store } | { diagnostic: string } {
   const diagnostic = vetLedger(files);
@@ -22,9 +16,7 @@ export function loadGraph(files: string[]): { store: Store } | { diagnostic: str
 export function ledgerStore(files: string[], extra?: string, exported?: unknown): Store {
   // Reuse the initial export unless the committed diff adds facts to the graph.
   const jsonld = !extra && exported !== undefined ? JSON.stringify(exported)
-    : execFileSync("cue", ["export", ...files, ...(extra ? ["-"] : []), "-e", "jsonld", "--out", "json"], {
-      input: extra, encoding: "utf8", stdio: [extra ? "pipe" : "ignore", "pipe", "pipe"],
-    });
+    : exportExpression(files, "jsonld", { input: extra });
   const store = new Store();
   store.load(jsonld, { format: "application/ld+json" });
   return store;
