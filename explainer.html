@@ -145,10 +145,11 @@ input:checked+label{color:var(--accent);background:var(--light)}
 <p><a href="https://github.com/hyt-sasaki/whyline/pull/324" class="">PR #324</a> の解説は手元の検査を通りましたが、ラジオボタンに <code>value="0"</code> が付いていたため、GitHub が掲載を断りました。新しい <code>explainer:check</code> は消す属性を示すので、ラジオボタンを残したまま直せます。</p>
 </div>
 <aside aria-label="未検証の内訳">
-<a href="#unknown" class="status">未検証 <b>13</b> 件 <span aria-hidden="true">↓</span></a>
+<a href="#unknown" class="status">未検証 <b>14</b> 件 <span aria-hidden="true">↓</span></a>
 <ul>
-<li>9 件の PR の掲載状況と本文</li>
-<li>外部スキル、main の必須チェック、Issue 本文の ID の照合各 1 件</li>
+<li>9 件の PR に解説があるかと、その内容</li>
+<li>外部スキルと main の必須チェックの取得各 1 件</li>
+<li>Issue と PR の本文の ID の照合各 1 件</li>
 <li>この解説の掲載後の表示 1 件</li>
 </ul>
 <p>外部データを取得できず、全体検査の 2 項目が失敗しました（HTTP 403）。</p>
@@ -168,7 +169,7 @@ input:checked+label{color:var(--accent);background:var(--light)}
 <pre class="live"><code>../scratch/327/cases/value.html: GitHub に載らないため、&lt;input&gt; の value 属性を消してください。選択肢は id と CSS の :checked で見分けてください</code></pre>
 </div>
 </div>
-<details><summary>入力した HTML とコマンド</summary><div class="inside"><pre class="markup"><code>&lt;!doctype html&gt;&lt;meta charset="utf-8"&gt;&lt;p&gt;未検証 0 件&lt;/p&gt;&lt;h2&gt;確かめたこと&lt;/h2&gt;&lt;input type="radio" id="a" name="q" checked value="0"&gt;</code></pre><pre class=""><code>$ mise run explainer:check -- ../scratch/327/cases/value.html</code></pre><p>変更前は <a href="https://github.com/hyt-sasaki/whyline/commit/944d90c" class="">944d90c</a>、変更後は <a href="https://github.com/hyt-sasaki/whyline/commit/e5e5727" class="">e5e5727</a>。同じ入力で、検査プログラムの出力を上にそのまま示しました。</p></div></details>
+<details><summary>入力した HTML とコマンド</summary><div class="inside"><pre class="markup"><code>&lt;!doctype html&gt;&lt;meta charset="utf-8"&gt;&lt;p&gt;未検証 0 件&lt;/p&gt;&lt;h2&gt;確かめたこと&lt;/h2&gt;&lt;input type="radio" id="a" name="q" checked value="0"&gt;</code></pre><pre class=""><code>$ mise run explainer:check -- ../scratch/327/cases/value.html</code></pre><p>変更前は <a href="https://github.com/hyt-sasaki/whyline/commit/944d90c" class="">944d90c</a>、変更後は <a href="https://github.com/hyt-sasaki/whyline/commit/c51ad6b" class="">c51ad6b</a>。同じ入力で、検査プログラムの出力を上にそのまま示しました。変更前に使った検査とブラウザの設定は、取り込んだ main でも同じです。</p></div></details>
 </figure>
 <section id="names">
 <p class="overline">01　何を検査するか</p>
@@ -180,25 +181,25 @@ input:checked+label{color:var(--accent);background:var(--light)}
 <path d="M68 35H156V2H362V92H169V155H68Z" fill="var(--light)" fill-opacity=".45" stroke="var(--accent)" stroke-width="1.3" stroke-dasharray="4 4"/>
 <circle cx="82" cy="35" r="10" fill="var(--accent)"/>
 <path d="M77 35H87M82 30V40" stroke="var(--paper)" stroke-width="2.4" stroke-linecap="round"/>
-<a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.ts#L187-L193" aria-label="読み取りと判定を呼ぶコード">
+<a href="https://github.com/hyt-sasaki/whyline/blob/c51ad6b/dev/explainer-check.ts#L187-L193" aria-label="読み取りと判定を呼ぶコード">
 <path class="icon" d="M13 52H42L54 64V103H13ZM42 52V65H54M22 75H44M22 84H38M22 93H44"/>
 <text x="34" y="126" text-anchor="middle" font-size="15">HTML</text>
 <path class="edge" d="M62 78H93L87 72M93 78L87 84"/>
 </a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.ts#L10-L31" aria-label="要素名と属性名を判定するコード">
+<a href="https://github.com/hyt-sasaki/whyline/blob/c51ad6b/dev/explainer-check.ts#L10-L31" aria-label="要素名と属性名を判定するコード">
 <circle cx="122" cy="73" r="21" fill="var(--light)" stroke="var(--accent)" stroke-width="2"/>
 <path class="icon" d="M138 89L152 103M117 67L111 73L117 79M127 67L133 73L127 79"/>
 <text x="120" y="124" text-anchor="middle" font-size="13.5">要素名・属性名</text>
 <text x="120" y="143" text-anchor="middle" font-size="14">を判定</text>
 </a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.ts#L189-L194" aria-label="描画前に終了するコード">
+<a href="https://github.com/hyt-sasaki/whyline/blob/c51ad6b/dev/explainer-check.ts#L189-L194" aria-label="描画前に終了するコード">
 <path class="edge alert" d="M154 78H175V33Q175 26 182 26H252L246 20M252 26L246 32"/>
 <text x="213" y="49" text-anchor="middle" font-size="15">該当あり</text>
 <path d="M285 8H307L320 21V43L307 56H285L272 43V21Z" fill="var(--pale)" stroke="var(--rust)" stroke-width="2.4"/>
 <path class="icon alert" d="M284 32H308" style="stroke-width:5"/>
 <text x="296" y="78" text-anchor="middle" font-size="15">直し方を表示</text>
 </a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.ts#L199-L220" aria-label="両幅に描画するコード">
+<a href="https://github.com/hyt-sasaki/whyline/blob/c51ad6b/dev/explainer-check.ts#L199-L220" aria-label="両幅に描画するコード">
 <path class="edge" d="M154 78H175V131Q175 138 182 138H252L246 132M252 138L246 144"/>
 <text x="213" y="124" text-anchor="middle" font-size="15">該当なし</text>
 <path class="icon" d="M275 109H326V142H291M275 109V118M288 149H319M303 143V149"/>
@@ -211,8 +212,8 @@ input:checked+label{color:var(--accent);background:var(--light)}
 <figcaption>＋ と点線は今回加えた処理です。図の各部分からコードを開けます。</figcaption>
 </figure>
 <p><code>value</code> 属性、<code>on</code> で始まる属性、<code>&lt;script&gt;</code> 要素を見つけると、検査は該当箇所をまとめて知らせ、描画の前に終了コード 1 を返します。 該当箇所を直して検査し直すと、幅 360px と 900px で表示を確かめられます。</p>
-<p class="refs"><a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.ts#L10-L31" class="">要素と属性の判定</a>　<a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.ts#L187-L202" class="">描画に進む条件</a></p>
-<details><summary>スクリプトを動かさずに調べる仕組み</summary><div class="inside"><p>ブラウザの <code>DOMParser</code> で、表示するページとは別の文書に変換します。<code>&lt;script&gt;</code> を含む文書はページに渡しません。<a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/check-browser.ts#L11-L17" class="">ページの JavaScript と通信を止める設定</a>も維持しています。</p><p><a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.browser.ts#L45-L49" class="">自分を消すスクリプトを検出するテスト</a>では、実行すると要素が消える例でも名前を表示できました。</p></div></details>
+<p class="refs"><a href="https://github.com/hyt-sasaki/whyline/blob/c51ad6b/dev/explainer-check.ts#L10-L31" class="">要素と属性の判定</a>　<a href="https://github.com/hyt-sasaki/whyline/blob/c51ad6b/dev/explainer-check.ts#L187-L202" class="">描画に進む条件</a></p>
+<details><summary>スクリプトを動かさずに調べる仕組み</summary><div class="inside"><p>ブラウザの <code>DOMParser</code> で、表示するページとは別の文書に変換します。<code>&lt;script&gt;</code> を含む文書はページに渡しません。<a href="https://github.com/hyt-sasaki/whyline/blob/c51ad6b/dev/check-browser.ts#L11-L17" class="">ページの JavaScript と通信を止める設定</a>も維持しています。</p><p><a href="https://github.com/hyt-sasaki/whyline/blob/c51ad6b/dev/explainer-check.browser.ts#L45-L49" class="">自分を消すスクリプトを検出するテスト</a>では、実行すると要素が消える例でも名前を表示できました。</p></div></details>
 </section>
 <section id="decision">
 <p class="overline">02　決めたこと</p>
@@ -224,7 +225,7 @@ input:checked+label{color:var(--accent);background:var(--light)}
 <div><code>&lt;script&gt;</code><span>要素を消します。開閉には HTML の <code>&lt;details&gt;</code> が使えます。</span></div>
 </div>
 <p>選択肢ごとに別の <code>id</code> を付け、同じ親の下で後ろに置いた解説を <code>#a:checked ~ .answer</code> のように指定します。</p>
-<p class="refs"><a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/.apm/skills/issue-pr-artifacts/SKILL.md#L105" class="">答え合わせの作り方</a>　<a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.browser.ts#L65-L77" class="">残せるフォームのテスト</a></p>
+<p class="refs"><a href="https://github.com/hyt-sasaki/whyline/blob/c51ad6b/.apm/skills/issue-pr-artifacts/SKILL.md#L105" class="">答え合わせの作り方</a>　<a href="https://github.com/hyt-sasaki/whyline/blob/c51ad6b/dev/explainer-check.browser.ts#L65-L77" class="">残せるフォームのテスト</a></p>
 </section>
 <section id="question">
 <p class="overline">03　この問いでも試せます</p>
@@ -240,19 +241,19 @@ input:checked+label{color:var(--accent);background:var(--light)}
 <input type="radio" name="line" id="b"><label for="b">1 行目だけ</label>
 <input type="radio" name="line" id="a"><label for="a">2 行目だけ</label>
 <input type="radio" name="line" id="c"><label for="c">1 行目と 2 行目</label>
-<div class="response for-b"><strong>1 行目は残せます。</strong> <code>data-value</code> と <code>value</code> は別の名前です。<a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.ts#L22-L26" class="">属性名を比べる条件</a>を見て、2 行目も確かめてください。</div>
-<div class="response answer"><strong>正解です。2 行目だけです。</strong> ブラウザは <code>VALUE</code> を <code>value</code> と読み取りますが、<code>data-value</code> は別の属性です。検査は画面に出ない <code>&lt;template&gt;</code> の中も調べるので、2 行目の <code>VALUE</code> を消してください。 <a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.browser.ts#L51-L56" class="">同じ条件を試すテスト</a></div>
-<div class="response for-c"><strong>直すのは 1 行だけです。</strong> <code>value</code> は属性名の全体が一致するかを調べます。<a href="https://github.com/hyt-sasaki/whyline/blob/e5e5727/dev/explainer-check.ts#L15-L26" class="">要素と属性をたどるコード</a>で、どちらに一致するかを見てください。</div>
+<div class="response for-b"><strong>1 行目は残せます。</strong> <code>data-value</code> と <code>value</code> は別の名前です。<a href="https://github.com/hyt-sasaki/whyline/blob/c51ad6b/dev/explainer-check.ts#L22-L26" class="">属性名を比べる条件</a>を見て、2 行目も確かめてください。</div>
+<div class="response answer"><strong>正解です。2 行目だけです。</strong> ブラウザは <code>VALUE</code> を <code>value</code> と読み取りますが、<code>data-value</code> は別の属性です。検査は画面に出ない <code>&lt;template&gt;</code> の中も調べるので、2 行目の <code>VALUE</code> を消してください。 <a href="https://github.com/hyt-sasaki/whyline/blob/c51ad6b/dev/explainer-check.browser.ts#L51-L56" class="">同じ条件を試すテスト</a></div>
+<div class="response for-c"><strong>直すのは 1 行だけです。</strong> <code>value</code> は属性名の全体が一致するかを調べます。<a href="https://github.com/hyt-sasaki/whyline/blob/c51ad6b/dev/explainer-check.ts#L15-L26" class="">要素と属性をたどるコード</a>で、どちらに一致するかを見てください。</div>
 </fieldset>
 </section>
 <section id="proof">
 <p class="overline">04　PR の「判断してほしいこと」</p>
 <h2>確かめたこと</h2>
-<p class="commit">確かめた commit　<a href="https://github.com/hyt-sasaki/whyline/commit/e5e5727" class=""><code>e5e5727884b9f405a58180e1fd4e30bcbb581d75</code></a></p>
-<p>この変更は <a href="https://github.com/hyt-sasaki/whyline/pull/328" class="">#328</a> の上です。比較の基点は <code>944d90c86280a3220c8100118b8998858195c550</code> です。</p>
+<p class="commit">確かめた commit　<a href="https://github.com/hyt-sasaki/whyline/commit/c51ad6b" class=""><code>c51ad6b8ed74456033b75811c649d7a86ae9c0f6</code></a></p>
+<p><a href="https://github.com/hyt-sasaki/whyline/pull/328" class="">#328</a> の上から始め、<a href="https://github.com/hyt-sasaki/whyline/pull/328" class="">#328</a> がマージされたあとに <code>main</code> を取り込みました。今回の差分の基点は <code>8d6e84d181d658bd0c477cfcf8903673dc521ec6</code> です。</p>
 <h3>書き手と同じ手順で判定できるか</h3>
 <p>ブラウザテストは Node.js から検査を起動するので、書き手が使う <code>mise run explainer:check</code> でも 10 例を試しました。想定どおり、残せる 4 例は幅 360px と 900px で通り、直す必要がある 6 例では終了コード 1 と直し方が出ました。</p>
-<p>冒頭の 1 例に続く 9 例でも、正しい入力を受け付け、違反があれば要素名と直し方が出ることを確認しました。</p>
+<p>冒頭の 1 例を含む 10 例に加え、補足の 1 例でラジオボタンを押したあとの表示も確かめました。</p>
 <details><summary>通る 4 例の入力と出力</summary><div class="inside"><p>いずれも冒頭の例と同じ未検証の件数と見出しの後ろに、次の HTML を置きました。</p><div class="case"><h4>選択肢を id で指定 <small>終了 0</small></h4><pre class="markup"><code>&lt;style&gt;#a:checked ~ p {color:green}&lt;/style&gt;&lt;input type="radio" id="a" name="q" checked&gt;&lt;label for="a"&gt;選ぶ&lt;/label&gt;&lt;p&gt;正解&lt;/p&gt;</code></pre><pre class=""><code>$ mise run explainer:check -- ../scratch/327/cases/radio.html
 ../scratch/327/cases/radio.html:360px: はみ出しなし
 ../scratch/327/cases/radio.html:900px: はみ出しなし</code></pre></div><div class="case"><h4>フォームと開閉欄 <small>終了 0</small></h4><pre class="markup"><code>&lt;form&gt;&lt;fieldset tabindex="0"&gt;&lt;label for="b"&gt;答え&lt;/label&gt;&lt;input id="b" type="radio" name="answer" checked&gt;&lt;button&gt;説明&lt;/button&gt;&lt;select&gt;&lt;option&gt;はい&lt;/option&gt;&lt;/select&gt;&lt;textarea&gt;onclick&lt;/textarea&gt;&lt;/fieldset&gt;&lt;/form&gt;&lt;details name="tip"&gt;&lt;summary&gt;補足&lt;/summary&gt;答え&lt;/details&gt;</code></pre><pre class=""><code>$ mise run explainer:check -- ../scratch/327/cases/safe.html
@@ -309,10 +310,10 @@ input:checked+label{color:var(--accent);background:var(--light)}
 ../scratch/327/archives/286-2.html: GitHub に載らないため、&lt;input&gt; の value 属性を消してください。選択肢は id と CSS の :checked で見分けてください
 ../scratch/327/archives/286-2.html: GitHub に載らないため、&lt;input&gt; の value 属性を消してください。選択肢は id と CSS の :checked で見分けてください</code></pre></div></div></details>
 <h3>製品の出力と依存は変わったか</h3>
-<p>製品の <code>whyline</code> については、#328 の先端と今回の変更後で比べた 34 場面に、出力や終了コードの違いはありませんでした。</p>
-<details><summary>34 場面の比較結果と src/ の依存の地図</summary><div class="inside"><p>個別のテストでは、変更前後に同じ入力を与えたときの違いは分かりません。製品の出力と依存をそれぞれ比較しました。</p><pre class=""><code>$ mise run output:diff -- 944d90c e5e5727
+<p>製品の <code>whyline</code> は、取り込んだ <code>main</code> と今回の変更後で比べた 34 場面に、出力や終了コードの違いはありませんでした。</p>
+<details><summary>34 場面の比較結果と src/ の依存の地図</summary><div class="inside"><p>個別のテストでは、変更前後に同じ入力を与えたときの違いは分かりません。製品の出力と依存をそれぞれ比較しました。</p><pre class=""><code>$ mise run output:diff -- 8d6e84d c51ad6b
 比較できた 34 場面は違いなし</code></pre><svg data-deps-map width="480" viewBox="0 0 316 76" role="img" aria-label="src/ の依存の地図。追加 0 件、削除 0 件で、示す線はない">
-<a href="https://github.com/hyt-sasaki/whyline/compare/944d90c...e5e5727" aria-label="差分のファイルを見る">
+<a href="https://github.com/hyt-sasaki/whyline/compare/8d6e84d...c51ad6b" aria-label="差分のファイルを見る">
 <rect x="2" y="3" width="312" height="70" rx="9" fill="var(--light)"/>
 <text x="26" y="31" font-size="14">src/ の依存</text>
 <text x="26" y="55" font-size="14">増減なし</text>
@@ -323,7 +324,7 @@ input:checked+label{color:var(--accent);background:var(--light)}
 <text x="261" y="56" font-size="20" text-anchor="middle">0</text>
 </a>
 </svg>
-<pre class=""><code>$ mise run deps:diff -- 944d90c e5e5727 --json
+<pre class=""><code>$ mise run deps:diff -- 8d6e84d c51ad6b --json
 {
   "nodes": [],
   "edges": []
@@ -331,16 +332,17 @@ input:checked+label{color:var(--accent);background:var(--light)}
 </section>
 <section id="unknown">
 <p class="overline">05　未検証の内訳</p>
-<h2>GitHub での確認が残る 13 件</h2>
-<p>12 月 27 日 21 時 09 分（日本時間）時点で開いていた 9 件の PR はすべて、GitHub Artifacts の取得が HTTP 403 となり、掲載の有無と本文を確認できませんでした。 外部スキルの再取得、<code>main</code> の必須チェックの取得、Issue #327 の本文にある ID と定義ファイルの照合も HTTP 403 で止まりました。この解説を GitHub に載せたあとの表示も未確認です。</p>
+<h2>GitHub での確認が残る 14 件</h2>
+<p>12 月 27 日 21 時 09 分（日本時間）時点で開いていた 9 件の PR はすべて、GitHub Artifacts の取得が HTTP 403 となり、掲載の有無と本文を確認できませんでした。 外部スキルと <code>main</code> の必須チェックの取得、Issue #327 と PR #334 の本文の ID をそれぞれ照合する検査も HTTP 403 で止まりました。この解説を GitHub に載せたあとの表示も未確認です。</p>
 <p>掲載状況を調べたのは #103、#322、#324、#328、#329、#330、#331、#332、#333 です。うち #103、#322、#332 は、手元で検査できる写しもありませんでした。</p>
 <details><summary>取得時のエラーと、全体検査で失敗した 2 項目</summary><div class="inside"><p>9 件とも同じ応答でした。例として #331 の標準出力と標準エラーをまとめて示します。</p><pre class=""><code>$ gh api repos/hyt-sasaki/whyline/pulls/331/artifacts
-GitHub repository access forbiddengh: HTTP 403</code></pre><p>全体検査は失敗後も実行を続けました。次は失敗箇所の抜粋です。</p><pre class=""><code>$ CHECK_BASE=origin/dot/whyline-302 mise run --continue-on-error --report-file ../scratch/327/logs/check.json check
+GitHub repository access forbiddengh: HTTP 403</code></pre><p>全体検査は失敗後も実行を続けました。次は失敗箇所の抜粋です。</p><pre class=""><code>$ CHECK_BASE=origin/main mise run --continue-on-error --report-file ../scratch/327/logs/check.json check
 [check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
 [check:skills] [x] 2 of 8 check(s) failed
 ERROR 2 task(s) failed:
 [check:workflows] exited with status 2
-[check:skills] exited with status 1</code></pre><p>APM は外部スキルの再取得で HTTP 403 になり、再配置時の差を照合できませんでした。別の作業場所でローカルスキルを APM で配置し、配布ファイル 144 件のハッシュをロックファイルと照合しました。</p><p>本文の検査は全体検査とは別です。GitHub からの本文取得が HTTP 403 になり、次の警告が出ました。</p><pre class=""><code>$ mise run body:check 327
+[check:skills] exited with status 1</code></pre><p>APM は外部スキルの再取得で HTTP 403 になり、再配置時の差を照合できませんでした。別の作業場所でローカルスキルを APM で配置し、配布ファイル 144 件のハッシュをロックファイルと照合しました。</p><p>本文の検査は全体検査とは別です。検査からの本文取得が HTTP 403 になり、どちらも同じ警告が出ました。別途 REST API から取得した本文を同じ判定に渡すと、照合対象の ID はどちらも 0 件でした。</p><pre class=""><code>$ mise run body:check 327
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</code></pre><pre class=""><code>$ mise run body:check 334
 本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</code></pre></div></details>
 </section>
 </main>
