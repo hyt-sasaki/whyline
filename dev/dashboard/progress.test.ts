@@ -164,7 +164,7 @@ test("定義ファイルと割り当て表の ID が一致し、全要件が地�
   check(new Set(p.requirements.map(r => r.id)), new Set(p.assignments.places.keys()));
   const page = capabilities(dashboard(fixture().api, now, p)).body;
   assert.doesNotMatch(page, /<th scope="row">割り当てなし<\/th>/);
-  const shown = [...page.matchAll(/<b>(REQ-\w+)<\/b>/g)].map(m => m[1]);
+  const shown = [...page.matchAll(/<b>((?:REQ|SPEC)-\w+)<\/b>/g)].map(m => m[1]);
   assert.deepEqual(shown.sort(), p.requirements.map(r => r.id).sort());
 
   const ids = new Set(["REQ-mvyg"]);
