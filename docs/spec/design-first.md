@@ -18,7 +18,7 @@ whyline/
   queries/       L0 クエリ
   config/        L0 製品に配る設定（Oxlint、dependency-cruiser、tsconfig、mise、CI）
   templates/     init が置く雛形（人が書き足す場所と、config を読み込む薄いファイル）
-  fixtures/      規則ごとの合格と違反、3 層の検査用の小さなプロジェクト
+  fixtures/      規則ごとの合格と違反、3 層の見本を確かめる小さなプロジェクト
   acceptance/    受け入れテスト
   src/           入口の main.ts、L1 共通部の kernel/、ツールの tools/
   apm/           APM パッケージ（スキル、フック、エージェント向けの指示）
@@ -36,7 +36,7 @@ whyline/
 | `whyline guard` | guard | L1 | フックの JSON（標準入力） | 許可、または拒否と理由 |
 | `whyline route` | 導出 | L2 | 検査を通ったグラフ | レビューの区分と理由の JSON 1 行 |
 | `whyline query <名前> [ID]` | クエリ | L2 | 検査を通ったグラフ、`queries/<名前>.rq` | 結果の行 |
-| `whyline init [area <名前>]` | 生成 | L2 | `templates/` | リポジトリ内のファイル（あるものは触らない） |
+| `whyline init` | 生成 | L2 | `templates/` | リポジトリ内のファイル（あるものは触らない） |
 | `whyline test` | 接着 | L3 | 定義ファイル、実装待ちの印、`acceptance/` のテスト | 実装待ち・違反の報告と集計（JSON）、終了コード |
 | `mise run check` | 接着 | L3 | — | whyline check、tsc、Oxlint、dependency-cruiser、実装待ちを理解する受け入れテストの実行、apm audit を順に呼ぶ。CI もローカルもこの 1 つを呼び、node --test を直接は呼ばない |
 | `mise run metrics` | 接着 | L3 | gh の出力 | 週次の 3 指標 |
@@ -127,18 +127,16 @@ auto_max_lines: 400
 
 ## 雛形と init
 
-`whyline init` が置くのは、人が書き足す場所と、キットの設定を読み込む薄いファイルだけです。規則の本体は npm パッケージに残すので、キットの版を上げれば製品側の規則も更新されます。
+`whyline init` が置くのは、人が書き足す場所と、キットを呼ぶ薄いファイルだけです。lint・依存・型の設定は置かず、使いたい製品がキットの設定を読み込みます（REQ-w9qt）。規則の本体は npm パッケージに残すので、キットの版を上げれば製品側の規則も更新されます。
 
 | 置くもの | 中身 |
 | --- | --- |
 | `ledger/` | package 宣言だけの骨組み。型はキットの `schema.cue` を使う |
 | `paths.cue` | 既定の分類（検査側・契約・自由） |
 | `mise.toml` | キットのレシピを `import` する 1 行と、製品固有のレシピを書く場所 |
-| `oxlint.config.ts`・`.dependency-cruiser.cjs`・`tsconfig.json` | キットの `config/` を読み込む 1〜3 行 |
 | `.github/workflows/check.yml` | キットの再利用可能ワークフローを、コミットを固定して呼ぶ |
 | `.github/ISSUE_TEMPLATE/inconsistency.yml` | 必須項目つきのテンプレート |
 | `apm.yml` | キットの APM パッケージへの依存 |
-| `src/<名前>/{domain,app,adapters}/` と `src/<名前>/index.ts` | `whyline init area <名前>` のときだけ |
 
 - **すでにあるファイルには触りません。** 再実行は足りないものを足すだけで、上書きのオプションは持ちません（REQ-pap6）。
 - **雛形の版は持ちません。** 製品の package.json にあるキットの版が、そのまま規則と設定の版です。
@@ -166,19 +164,25 @@ auto_max_lines: 400
 - **スキルとコマンドの食い違いは検査します。** スキルの本文に出てくる `whyline <動詞>` と `mise run <タスク>` を、CLI の動詞一覧と `mise tasks` に突き合わせるテストを 1 本置きます（REQ-tv22）。
 - **APM が Claude Code のフックと permissions を配れるかは未確認です。** 配れなければ、`whyline init` が `.claude/settings.json` を置きます。実装の段 9 で確かめます。
 
-## 製品コードの骨格の検査
+## 構造を守る受け入れテストと 3 層の見本
 
-3 層は、キットの `config/` に置いた既製のツールの設定で守ります。自前の解析は書きません。
+構造の決まりは全員には当てません。製品が守りたい性質を REQ に書き、道具を呼ぶ受け入れテストで確かめます。`whyline` に専用の仕組みは足しません。
 
-| 設定 | 規則 |
+- **1 つの `test()` で 3 つを確かめます。** わざと違反させた見本で狙った規則名とファイル名が出ること、本物の `src/` で違反が出ないこと、見本を除いて 1 件以上のファイルを対象の場所で調べたことです。どれかが欠けると、何も調べない設定、設定が壊れて落ちただけの結果、コードが対象の外へ移ったことのどれかを見逃します。
+- **終了コードだけで判定しません。** dependency-cruiser は違反の件数を終了コードにするので 256 件で 0 に戻り、TypeScript 7.0 では 1 件も読まずに 0 で終わります（実測）。出力の規則名とファイル名を読みます。
+- **道具の設定は検査側です。** 受け入れテストに書いた設定ファイルは `whyline check` がたどって検査側に数えます。設定が `extends` で読むファイルまではたどりません。`oxlint.config.ts`・`.dependency-cruiser.cjs`・`tsconfig.json` は、まだなくても雛形の `paths.cue` に検査側として書いておきます（ルートのファイルを指す行は、ファイルがなくても違反になりません）。
+- **残る穴は、設定の対象を狭める PR です。** 見本の置き場所だけを調べる設定に変えても見本は落ちるので、外れた場所の違反は通ります。設定だけの PR も「全部読む」に区分されるので、そこで人が見ます。しきい値の緩和を止める REQ-5vw6（GOAL-m483）は、対象の範囲を含みません。含めるかは GOAL-m483 の入口で決めます。
+
+3 層の見本は、読み込むだけで使える設定と、上の形の受け入れテスト 1 本です。どのフォルダーに当てるかは製品の設定に書き、`domain` という名前からは推測しません。
+
+| 設定 | 見本が守ること |
 | --- | --- |
-| dependency-cruiser | app は adapters を import しない。domain は自分の domain フォルダーの中だけを import する（Node.js の組み込みも npm パッケージも不可）。モジュールの外からは `src/<モジュール>/index.ts` だけを import できる。循環は不可。パーサは SWC に固定し、解析したモジュールが 0 件なら失敗にする（TypeScript 7 では既定のパーサが 0 件で素通りした。） |
-| Oxlint | `src/*/app/**` と `src/*/adapters/**` は complexity の上限 2。switch の分岐漏れは、型を使う規則の switch-exhaustiveness-check で落とす |
+| dependency-cruiser | app は adapters を import しない。domain は自分の domain フォルダーの中だけを import する（Node.js の組み込みも npm パッケージも不可）。モジュールの外からは公開の入口だけを import できる。循環は不可。TypeScript 7.1 以降で読み、読めない版では落とす |
+| Oxlint | app と adapters は complexity の上限 2。switch の分岐漏れは、型を使う規則の switch-exhaustiveness-check で落とす |
 | tsconfig | strict。型検査は TypeScript 7 |
 
-- **3 層の規則は、domain フォルダーを持つモジュールにだけ当たります。** 3 層にしないモジュール（フレームワークの流儀のままの CRUD、外部連携だけのモジュール）は、モジュールの公開の入口と循環の規則だけを受けます。
-- **設定のテストもフィクスチャです。** `fixtures/project/` に合格するモジュール 1 つと、規則ごとの違反ファイルを置き、設定を流して期待どおりに赤くなるかを 1 本のテストで確かめます。
-- **検査を止めるコメントは使えません。** Oxlint には、検査を止めるコメントを無効にする設定がありません。そのため、コメントを探す検査を lint とは別に置いて違反にします。依存の向きの例外は、DEC を書いたときだけ設定に足せます。
+- **見本はキットの中で確かめます。** `fixtures/project/` に合格するモジュール 1 つと、規則ごとの違反ファイルを置き、設定を流して期待どおりに落ちるかを確かめます。
+- **検査を止めるコメントは使えません。** Oxlint には、検査を止めるコメントを無効にする設定がありません。そのため、コメントを探す検査を lint とは別に置いて違反にします。
 
 ## 配布と CI
 
@@ -213,7 +217,7 @@ CI は GitHub Actions のワークフロー 1 本です。
 5. **レビューの区分。** paths.cue、差分の抽出、mixed-change の規則、`whyline route`、CI のラベルと自動マージを入れます。
 6. **続きの計画。** handoff の規則と `roadmap` のクエリを入れます。
 7. **`whyline guard`。** permissions の deny と `whyline guard` を入れます。
-8. **骨格の設定。** `config/` の dependency-cruiser・Oxlint・tsconfig と、`fixtures/project/` を入れます。
+8. **3 層の見本。** `config/` の dependency-cruiser・Oxlint・tsconfig と、`fixtures/project/` を入れます。
 9. **雛形・スキル・配布。** `templates/`、`whyline init`、スキル 4 つ、フック、APM パッケージ、npm の配布物を入れます。
 10. **計測と予算。** Issue テンプレート、`mise run metrics`、300 行と 60 秒の検査を入れます。
 11. **完了条件の判定。** 空のリポジトリで whyline-start を実行し、最初の変更を 3 つのレビューの区分すべてで流します。GOAL-9bj3 の REQ の合否と週次の件数を見て、GOAL-9bj3 を done にし、GOAL-m483 と GOAL-ajzv の着手条件を判定します。
