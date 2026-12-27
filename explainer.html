@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>PR の資料は誰が確かめる？ | whyline #295</title>
+<style>:root{color-scheme:light;--ink:#192f3c;--teal:#096b5d;--muted:#496174;--line:#d7e2e4;--paper:#fff;--red:#a1321f}
+*{box-sizing:border-box}
+body{background:#f2f5f4;color:var(--ink);margin:0;font:16px/1.8 "Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif;overflow-wrap:anywhere;line-break:strict}
+main{max-width:800px;padding:0 clamp(17px,5.6vw,62px);background:var(--paper);margin:auto;box-shadow:0 0 45px #19313c08;border-top:5px solid var(--teal)}
+header{padding:19px 0 12px}
+.top,footer,.label{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top,footer,.kicker,figcaption,.commit{font-size:13px;color:var(--muted)}
+.top b{font-size:21px;color:var(--teal);letter-spacing:-.6px}
+.top span{margin-left:auto}
+h1,h2,h3{line-height:1.45;word-break:auto-phrase;letter-spacing:-.02em;text-wrap:pretty}
+h1{font-size:clamp(25px,4.5vw,38px);margin:21px 0 12px;font-weight:800}
+h2{font-size:clamp(21px,3.5vw,27px);margin:5px 0 15px}
+h3{font-size:18px;margin:28px 0 9px}
+p{margin:10px 0}
+.lead{font-size:1.04em}
+a{color:#096459;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{color:#063e36;text-decoration-thickness:2px}
+a:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid #ad6400;outline-offset:3px}
+code,samp{font-family:"SFMono-Regular",Consolas,"Liberation Mono","Noto Sans Mono CJK JP",monospace}
+code{font-size:.92em;padding:1px 4px;background:#edf2f4;border-radius:4px}
+aside{padding:12px 17px;margin:21px 0 7px;border-left:4px solid #a76616;background:#fff6e4;color:#644012;line-height:1.7;font-size:14px}
+aside p{margin:2px 0}
+aside code{background:none;color:inherit}
+section{padding:24px 0 29px;border-bottom:1px solid var(--line)}
+.kicker{font-weight:bold;color:var(--teal);margin:0;line-height:1.55}
+figure{margin:16px 0}
+.comparison{border-radius:12px;border:1px solid #becfd2;overflow:hidden}
+.comparison figcaption{background:#1b3745;color:#f7ffff;padding:11px 18px;font-weight:bold}
+.comparison figcaption code{background:#ffffff15;font-size:14px}
+.input,.before,.after{padding:14px 18px}
+.input{font-size:14px;line-height:1.9}
+.input code{display:inline-block;min-width:7.8em}
+.before{background:#eef8f4}
+.after{border-top:1px solid white;background:#fff2ed}
+.label{font-size:14px;font-weight:bold;color:var(--teal);gap:8px;margin-bottom:6px}
+.label a{margin-left:auto;font:13px monospace;color:inherit}
+.after .label{color:var(--red)}
+samp{font-size:14px;line-height:1.8;display:block;overflow-wrap:anywhere}
+samp b{color:var(--red)}
+details{border-top:1px solid var(--line);padding:0;margin:8px 0;font-size:14px;min-width:0}
+details details{margin:0 0 0 5px}
+summary{cursor:pointer;font-weight:600;color:var(--teal);padding:12px 3px}
+summary span{font-size:12px;white-space:nowrap;background:#edf3f2;color:var(--ink);padding:3px 6px;border-radius:3px}
+pre{max-width:100%;background:#192f3c;padding:14px;color:#f2fbff;overflow-x:auto;border-radius:7px;font-size:13px;line-height:1.7}
+pre code{font-size:inherit;padding:0;background:none}
+.flow{padding:16px 0 4px}
+.map{display:block;width:100%;max-width:515px;margin:0 auto 14px}
+.map text{text-anchor:middle;font-size:13px;fill:var(--ink)}
+.map text.id{font-family:monospace;font-weight:700;font-size:14px}
+.map text.change{fill:white}
+.map text.strong{font-weight:700}
+.map .was{fill:#f4f7f8;stroke:#bbccd0}
+.map a{text-decoration:none}
+.map a:hover>rect{stroke:#ab6614;stroke-width:2}
+.flow figcaption{text-align:center}
+.evidence p{border-left:3px solid #358576;padding-left:14px;margin:15px 0}
+.evidence p:last-child{border-color:#acb9c4}
+.evidence a{font-size:14px;white-space:nowrap}
+.quiz{margin:24px 0 0;padding:19px;background:#f0f7f6;border-radius:9px}
+.quiz details{font-size:16px}
+.quiz summary{padding-bottom:0}
+.deps{width:100%;max-width:362px;display:block}
+.commit{font-family:monospace}
+.verdict{font-weight:bold;color:var(--teal);margin:4px 0}
+footer{padding:24px 0 36px}
+@media(max-width:520px){
+body{font-size:15px;line-height:1.75}
+h1{font-size:24px}
+h3{font-size:17px}
+.top{gap:9px;font-size:12px}
+.top b{font-size:19px}
+.input,.after,.before,.comparison figcaption{padding:12px 13px}
+.input code{display:inline;min-width:0}
+.input,.comparison figcaption{font-size:13px}
+.quiz{padding:15px}
+samp{font-size:13px}
+}
+.input + .input{border-top:1px solid var(--line)}.input strong{display:block;margin-top:4px}.input br{display:none}</style>
+</head><body><main>
+<header><div class="top"><b>whyline</b> <a href="https://github.com/hyt-sasaki/whyline/issues/295" rel="noopener">Issue #295</a> <span>規則の一覧</span></div>
+<h1>PR の資料は誰が確かめる？</h1>
+<p class="lead">PR の作成者が必要な資料（Artifacts）を手元で調べ、検査の担当がレビューで実際の資料と照らします。</p>
+<p>資料が欠けても GitHub はマージを止めませんが、<code>RULE-g6t8</code> の「リポジトリの外で守っている」を読むと、手元での確認を省いてよいと誤解しかねません。資料の確認と全体検査の理由を「CI に置かないと決めた」に直し、リポジトリの外で違反を止める規則だけに仕組みの名前を必須にしました。</p>
+<aside><strong>未検証 3 件</strong>
+<p>全体検査は通りませんでした。HTTP 403 で <code>main</code> の必須チェックを取得できず、外部スキルの再取得も失敗しました。本文の検査も GitHub 上で Issue #295 の要件 ID などを照合できませんでした。</p></aside>
+</header>
+<section id="output">
+<p class="kicker">01　PR「何が変わるか」の補足</p>
+<h2>「外で守っている」とだけ書いても通る？</h2>
+<p>規則の一覧を調べる <code>check:instructions</code> に、同じ入力を渡しました。</p>
+<figure class="comparison">
+<figcaption>PR の必須資料を確かめる規則　<code>RULE-g6t8</code></figcaption>
+<div class="input"><code>why_prose</code>　規則を文章で守らせる理由<br><strong>「リポジトリの外で守っている」</strong></div>
+<div class="input"><code>enforced_by</code>　外で違反を止める仕組みの名前<br><strong>未記入</strong></div>
+<div class="before"><div class="label"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#12685d"/><path d="M5 10l3 3 7-7" stroke="white" stroke-width="2.2" fill="none"/></svg>変更前　終了 0　<a href="https://github.com/hyt-sasaki/whyline/blob/166c2fc/config/instruction-rules.cue#L224-L229" rel="noopener">166c2fc</a> </div>
+<samp>指示ファイルの照合: 24 件、違反 0 件</samp></div>
+<div class="after"><div class="label"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 1H14L19 6V14L14 19H6L1 14V6Z" fill="#aa3823"/><path d="M6 6l8 8M6 14l8-8" stroke="white" stroke-width="2.2"/></svg>変更後　終了 1　<a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/config/instruction-rules.cue#L53-L62" rel="noopener">b9f4a71</a> </div>
+<samp>rules."RULE-g6t8": 「リポジトリの外で守っている」の規則は <b>enforced_by</b> に違反を止める仕組みの名前を空欄でない1行で書いてください（例：GitHub の ruleset の必須チェック）。仕組みがなければ <b>why_prose</b> を選び直してください。「CI に置かないと決めた」は、手元で走らせる検査があり、CI に置かない理由が .github/workflows/AGENTS.md にある規則だけに使ってください。:</samp></div>
+</figure>
+<details><summary>実行したコマンドと図で省いた行</summary><p>変更前と変更後で、同じコマンドを実行しました。変更後の診断の先頭行は上の図にあります。</p><pre tabindex="0"><code>$ mise run check:instructions
+[check:instructions] $ node dev/check-instructions.ts</code></pre><pre tabindex="0"><code>変更後の診断の続き
+    ./config/instruction-rules.cue:56:5
+config/instruction-rules.cue: #Rules にない欄は削除してください。同じ ID の内容が異なる場合は1件だけ残してください。
+[check:instructions] ERROR task failed</code></pre></details>
+</section>
+<section id="choices">
+<p class="kicker">02　PR「見てほしい所」の補足</p>
+<h2>どの規則で理由を変える？</h2>
+<p><a href="https://github.com/hyt-sasaki/whyline/issues/264" rel="noopener">決定 #264</a>  に従い、<code>why_prose</code> に4つ目の選択肢を追加しました。</p>
+<figure class="flow"><svg class="map" viewBox="0 0 362 292" role="group" aria-labelledby="map-title map-desc">
+<title id="map-title">手元の検査を求める2件だけ、同じ新しい理由に移る</title>
+<desc id="map-desc">RULE-g6t8 と RULE-k4b8 の線が合流します。方針を定める RULE-z9j4 の線はそのまま続きます。各項目を開くと定義を読めます。</desc>
+<text x="73" y="19" class="strong">変更前</text>
+<text x="289" y="19" class="strong">変更後</text>
+<a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/config/instruction-rules.cue#L46-L51" rel="noopener"><title>4つの理由を確認する</title>
+<path d="M145 67H159C185 67 168 112 197 112H208M145 157H159C185 157 168 112 197 112" fill="none" stroke="#087965" stroke-width="3"/>
+<path d="M206 105L216 112 206 119Z" fill="#087965"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/166c2fc/config/instruction-rules.cue#L224-L229" rel="noopener">
+<rect id="old-g" x="1" y="28" width="144" height="78" rx="8" class="was"/>
+<text x="73" y="50" data-explainer-shape="old-g" class="id">RULE-g6t8</text>
+<text x="73" y="73" data-explainer-shape="old-g">リポジトリの</text>
+<text x="73" y="96" data-explainer-shape="old-g">外で守っている</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/166c2fc/config/instruction-rules.cue#L149-L154" rel="noopener">
+<rect id="old-k" x="1" y="118" width="144" height="78" rx="8" class="was"/>
+<text x="73" y="140" data-explainer-shape="old-k" class="id">RULE-k4b8</text>
+<text x="73" y="163" data-explainer-shape="old-k">機械では</text>
+<text x="73" y="186" data-explainer-shape="old-k">決められない</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/config/instruction-rules.cue#L9" rel="noopener">
+<rect id="new-c" x="217" y="73" width="144" height="78" rx="9" fill="#096b5d"/>
+<text x="289" y="95" data-explainer-shape="new-c" class="change">変更した2件</text>
+<text x="289" y="118" data-explainer-shape="new-c" class="change strong">CI に置かないと</text>
+<text x="289" y="141" data-explainer-shape="new-c" class="change strong">決めた</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/166c2fc/config/instruction-rules.cue#L238-L243" rel="noopener">
+<rect id="old-z" x="1" y="208" width="144" height="78" rx="8" class="was"/>
+<text x="73" y="230" data-explainer-shape="old-z" class="id">RULE-z9j4</text>
+<text x="73" y="253" data-explainer-shape="old-z">機械では</text>
+<text x="73" y="276" data-explainer-shape="old-z">決められない</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/config/instruction-rules.cue#L254-L259" rel="noopener">
+<path d="M145 247H217" fill="none" stroke="#536377" stroke-width="2.5" stroke-dasharray="5 3"/>
+<rect id="new-z" x="217" y="208" width="144" height="78" rx="8" class="was"/>
+<text x="289" y="230" data-explainer-shape="new-z">変更なし</text>
+<text x="289" y="253" data-explainer-shape="new-z" class="strong">機械では</text>
+<text x="289" y="276" data-explainer-shape="new-z" class="strong">決められない</text></a>
+</svg>
+<figcaption>実線は変更、破線は維持。図の規則と線から定義を開けます。</figcaption></figure>
+<div class="evidence">
+<p><code>RULE-g6t8</code> で求める資料は、手元の <code>artifacts:needed</code> が PR の差分と本文から決めます。 <a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/config/instruction-rules.cue#L240-L245" rel="noopener">変更後の値</a> <a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/AGENTS.md#L25" rel="noopener">手順</a> <a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/.github/workflows/AGENTS.md#L14" rel="noopener">CI に置かない理由</a> </p>
+<p><code>RULE-k4b8</code> が手元で求める <code>mise run check</code> のうち、CI で実行するのは、致命的な欠陥を防ぐためにマージを止める必要がある検査だけです。 <a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/config/instruction-rules.cue#L165-L170" rel="noopener">変更後の値</a> <a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/AGENTS.md#L51" rel="noopener">手順</a> <a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/.github/workflows/AGENTS.md#L3-L7" rel="noopener">CI に置く基準</a> <a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/mise.toml#L66-L72" rel="noopener">検査の内訳</a> </p>
+<p><code>RULE-z9j4</code> は CI で資料を検査しない方針を定めるので、従来の「機械では決められない」を保ちます。 <a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/.github/workflows/AGENTS.md#L3-L14" rel="noopener">CI の方針</a> </p></div>
+<h3>理由と仕組みの名前の書き分け</h3>
+<p>手元で走らせる検査があり、CI に置かない理由を <code>.github/workflows/AGENTS.md</code> で確認できる場合だけ、<code>why_prose</code> に「CI に置かないと決めた」を選びます。</p>
+<p>「リポジトリの外で守っている」を選んだら、違反を止める仕組みの名前を <code>enforced_by</code> に空欄でない1行で書きます。ほかの理由にはこの欄を書きません。</p>
+<p>規則一覧の検査で確認できるのは、<code>enforced_by</code> 欄の有無と書式までです。その仕組みが実際に違反を止めるかは、レビューで確かめます。 <a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/config/instruction-rules.cue#L53-L62" rel="noopener">欄の条件</a> <a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/config/instruction-rules.cue#L7" rel="noopener">1行の条件</a> </p>
+<div class="quiz"><div class="kicker">コードから予想する</div>
+<p>別の規則の <code>why_prose</code> を「検査をまだ書いていない」から「リポジトリの外で守っている」に変え、仕組みの名前を1行で書いても、<code>next</code>（検査へ移す道筋）を残したままで通るでしょうか。</p>
+<p>ヒント　<code>#Unwritten</code> は「検査をまだ書いていない」を指します。<a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/config/instruction-rules.cue#L64-L72" rel="noopener">next を許す条件を読む</a> </p>
+<details><summary>答えと直し方</summary><p><strong>通りません。</strong><code>next</code> を書けるのは「検査をまだ書いていない」のときだけなので、<code>next</code> を削除すると通ります。 <a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/dev/check-instructions.test.ts#L158" rel="noopener">この例のテスト</a> </p></details>
+</div>
+</section>
+<section id="proof">
+<p class="kicker">03　PR「判断してほしいこと」の補足</p>
+<h2>確かめたこと</h2>
+<p class="commit">確認した commit　<a href="https://github.com/hyt-sasaki/whyline/commit/b9f4a71" rel="noopener">b9f4a714d719aac1bc76a507a0ba9b3e76f00122</a> </p>
+<p><code>dev/check-instructions.test.ts</code> は一覧を差し替えるため、実際の24件を使った表示と変更範囲は別に確認しました。 <a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/dev/check-instructions.test.ts#L64-L71" rel="noopener">テストで使う一覧</a> </p>
+<h3>1　エラーだけで選び直せるか</h3>
+<p><code>RULE-g6t8</code> を名前なしで「リポジトリの外で守っている」に戻すとエラーに ID と直し方が出て、理由を選び直すと違反は0件に戻りました。 <a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/dev/check-instructions.test.ts#L275-L286" rel="noopener">再発を防ぐテスト</a> </p>
+<p>同じ行で理由と名前だけを変えたので、名前の抜けと、不要な名前を付けた場合の案内を区別できます。名前を付けて通す例は書式の確認用です。</p>
+<details><summary>入力ごとの出力を見る</summary><p>外で守る例には「GitHub の ruleset の必須チェック」を使いました。空欄を含む誤った名前では、空でない1行に直す案内を確認しました。</p><details><summary>理由を「CI に置かないと決めた」に直す <span>終了 0</span></summary><pre tabindex="0"><code>$ mise run check:instructions
+[check:instructions] $ node dev/check-instructions.ts
+指示ファイルの照合: 24 件、違反 0 件</code></pre></details><details><summary>空の文字列を指定する <span>終了 1</span></summary><pre tabindex="0"><code>$ mise run check:instructions
+[check:instructions] $ node dev/check-instructions.ts
+rules.&quot;RULE-g6t8&quot;.enforced_by: invalid value &quot;&quot; (out of bound =~&quot;[^\\s\\p{Z}\v\ufeff]&quot;):
+    ./config/instruction-rules.cue:7:41
+    ./config/instruction-rules.cue:54:18
+    ./config/instruction-rules.cue:245:15
+rules.&quot;RULE-g6t8&quot;: 「リポジトリの外で守っている」の規則は enforced_by に違反を止める仕組みの名前を空欄でない1行で書いてください（例：GitHub の ruleset の必須チェック）。仕組みがなければ why_prose を選び直してください。「CI に置かないと決めた」は、手元で走らせる検査があり、CI に置かない理由が .github/workflows/AGENTS.md にある規則だけに使ってください。:
+    ./config/instruction-rules.cue:56:5
+config/instruction-rules.cue: #Rules にない欄は削除してください。同じ ID の内容が異なる場合は1件だけ残してください。
+[check:instructions] ERROR task failed</code></pre></details><details><summary>全角空白・半角空白・タブだけを書く <span>終了 1</span></summary><pre tabindex="0"><code>$ mise run check:instructions
+[check:instructions] $ node dev/check-instructions.ts
+rules.&quot;RULE-g6t8&quot;.enforced_by: invalid value &quot;\u3000 \t&quot; (out of bound =~&quot;[^\\s\\p{Z}\v\ufeff]&quot;):
+    ./config/instruction-rules.cue:7:41
+    ./config/instruction-rules.cue:54:18
+    ./config/instruction-rules.cue:245:15
+rules.&quot;RULE-g6t8&quot;: 「リポジトリの外で守っている」の規則は enforced_by に違反を止める仕組みの名前を空欄でない1行で書いてください（例：GitHub の ruleset の必須チェック）。仕組みがなければ why_prose を選び直してください。「CI に置かないと決めた」は、手元で走らせる検査があり、CI に置かない理由が .github/workflows/AGENTS.md にある規則だけに使ってください。:
+    ./config/instruction-rules.cue:56:5
+config/instruction-rules.cue: #Rules にない欄は削除してください。同じ ID の内容が異なる場合は1件だけ残してください。
+[check:instructions] ERROR task failed</code></pre></details><details><summary>名前の途中で改行する <span>終了 1</span></summary><pre tabindex="0"><code>$ mise run check:instructions
+[check:instructions] $ node dev/check-instructions.ts
+rules.&quot;RULE-g6t8&quot;.enforced_by: invalid value &quot;外\n部&quot; (out of bound !~&quot;[\r\n\u2028\u2029]&quot;):
+    ./config/instruction-rules.cue:7:16
+    ./config/instruction-rules.cue:54:18
+    ./config/instruction-rules.cue:245:15
+rules.&quot;RULE-g6t8&quot;: 「リポジトリの外で守っている」の規則は enforced_by に違反を止める仕組みの名前を空欄でない1行で書いてください（例：GitHub の ruleset の必須チェック）。仕組みがなければ why_prose を選び直してください。「CI に置かないと決めた」は、手元で走らせる検査があり、CI に置かない理由が .github/workflows/AGENTS.md にある規則だけに使ってください。:
+    ./config/instruction-rules.cue:56:5
+config/instruction-rules.cue: #Rules にない欄は削除してください。同じ ID の内容が異なる場合は1件だけ残してください。
+[check:instructions] ERROR task failed</code></pre></details><details><summary>手元で検査する規則に名前を付ける <span>終了 1</span></summary><pre tabindex="0"><code>$ mise run check:instructions
+[check:instructions] $ node dev/check-instructions.ts
+rules.&quot;RULE-g6t8&quot;.enforced_by: why_prose が「リポジトリの外で守っている」以外の規則から enforced_by を削除してください。:
+    ./config/instruction-rules.cue:61:18
+config/instruction-rules.cue: #Rules にない欄は削除してください。同じ ID の内容が異なる場合は1件だけ残してください。
+[check:instructions] ERROR task failed</code></pre></details><details><summary>外で守る例にテスト用の名前を付ける <span>終了 0</span></summary><pre tabindex="0"><code>$ mise run check:instructions
+[check:instructions] $ node dev/check-instructions.ts
+指示ファイルの照合: 24 件、違反 0 件</code></pre></details><details><summary>一覧にない理由「その他」を選ぶ <span>終了 1</span></summary><pre tabindex="0"><code>$ mise run check:instructions
+[check:instructions] $ node dev/check-instructions.ts
+rules.&quot;RULE-g6t8&quot;.why_prose: 「その他」は選べません。:
+    ./config/instruction-rules.cue:46:90
+    ./config/instruction-rules.cue:46:16
+    ./config/instruction-rules.cue:81:8
+    ./config/instruction-rules.cue:243:13
+rules.&quot;RULE-g6t8&quot;: why_prose を 機械では決められない・検査をまだ書いていない・リポジトリの外で守っている・CI に置かないと決めた のいずれかにしてください。「リポジトリの外で守っている」は GitHub の ruleset など、リポジトリの外で違反を実際に止める仕組みがある規則だけに使ってください。「CI に置かないと決めた」は、手元で走らせる検査があり、CI に置かない理由が .github/workflows/AGENTS.md にある規則だけに使ってください。:
+    ./config/instruction-rules.cue:48:4
+config/instruction-rules.cue: #Rules にない欄は削除してください。同じ ID の内容が異なる場合は1件だけ残してください。
+[check:instructions] ERROR task failed</code></pre></details><p>このほか CR、CRLF、行区切り、段落区切り、末尾の改行、改行しない空白、U+FEFF、数値もすべて終了 1 でした。</p></details>
+<p class="verdict">通った</p>
+<h3>2　ほかの22件に変更がないか</h3>
+<p>変更前後の24件をすべての欄で比べると、差は <code>RULE-g6t8</code> と <code>RULE-k4b8</code> の <code>why_prose</code> だけでした。すべての ID と欄を比べたので、ほかの22件に加え、<code>RULE-g6t8</code> の <code>broken: [104]</code> も確認できます。</p>
+<p>「リポジトリの外で守っている」を選ぶ規則は0件です。<a href="https://github.com/hyt-sasaki/whyline/blob/b9f4a71/dev/check-instructions.test.ts#L107-L115" rel="noopener">名前があれば通る例</a>  で今後も選べることを確認しています。</p>
+<details><summary>全件を照合したコマンドと出力</summary><pre tabindex="0"><code>$ mise exec -- node - &lt;&lt;&#x27;JS&#x27;
+const {execFileSync}=require(&#x27;node:child_process&#x27;);
+const {deepStrictEqual}=require(&#x27;node:assert&#x27;);
+const read = ref =&gt; JSON.parse(execFileSync(
+  &#x27;cue&#x27;, [&#x27;export&#x27;,&#x27;cue:&#x27;, &#x27;-&#x27;, &#x27;-e&#x27;, &#x27;rules&#x27;], {
+    input: execFileSync(&#x27;git&#x27;, [&#x27;show&#x27;, ref+&#x27;:config/instruction-rules.cue&#x27;])
+  }
+));
+const before = read(&#x27;166c2fc&#x27;), after = read(&#x27;b9f4a71&#x27;);
+for (const id of Object.keys(before).sort()) {
+  if (before[id].why_prose !== after[id].why_prose)
+    console.log(id, before[id].why_prose, &#x27;→&#x27;, after[id].why_prose);
+}
+for (const id of [&#x27;RULE-g6t8&#x27;,&#x27;RULE-k4b8&#x27;])
+  before[id].why_prose = &#x27;CI に置かないと決めた&#x27;;
+deepStrictEqual(before, after);
+console.log(&#x27;全&#x27;, Object.keys(after).length, &#x27;件、上の 2 欄以外は一致&#x27;);
+console.log(&#x27;RULE-z9j4&#x27;, after[&#x27;RULE-z9j4&#x27;].why_prose);
+console.log(&#x27;外で守る規則&#x27;, Object.values(after).filter(r =&gt;
+  r.why_prose === &#x27;リポジトリの外で守っている&#x27;).length, &#x27;件&#x27;);
+JS
+RULE-g6t8 リポジトリの外で守っている → CI に置かないと決めた
+RULE-k4b8 機械では決められない → CI に置かないと決めた
+全 24 件、上の 2 欄以外は一致
+RULE-z9j4 機械では決められない
+外で守る規則 0 件</code></pre></details>
+<p class="verdict">通った</p>
+<h3>製品の依存関係</h3>
+<svg data-deps-map viewBox="0 0 320 44" role="img" aria-label="src 内の依存の差分は0件" class="deps"><rect id="deps-box" x="1" y="1" width="318" height="42" fill="#eff3f5" rx="5"/><text data-explainer-shape="deps-box" x="160" y="28" font-size="14" text-anchor="middle" fill="#334459">src/　追加 0 本　削除 0 本</text></svg>
+<details><summary>依存の地図の元データ</summary><pre tabindex="0"><code>$ mise run deps:diff -- 166c2fcc36fd64c00628ff6f5382a5925ae8fce9 b9f4a714d719aac1bc76a507a0ba9b3e76f00122 --json
+{
+  &quot;nodes&quot;: [],
+  &quot;edges&quot;: []
+}</code></pre></details>
+<h3>未検証の3件</h3>
+<p>1. <code>main</code> の必須チェックと workflow の一致<br>2. 外部スキルを再取得したときの一致<br>3. GitHub から Issue #295 の本文を読み、要件 ID などを定義と照合する処理</p><p>別に取得した本文を手元の同じ処理で調べると、照合対象の要件 ID などは0件でした。本文にある3つの規則の ID は、変更前の一覧にあります。</p>
+<details><summary>照合できなかったコマンドと出力の抜粋</summary><pre tabindex="0"><code>$ mise run check
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+$ mise run --continue-on-error check
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+[check:skills]     - GitHub refused the anonymous request to github.com while verifying that commit 4b36f09c2754e7663f93afe1ee8b79b684e59356 of https://github.com/DietrichGebert/ponytail.git is reachable (HTTP 403)
+ERROR 2 task(s) failed:
+[check:workflows] exited with status 2
+[check:skills] exited with status 1
+$ mise run body:check 295
+[body:check] $ node dev/body-check.ts 295
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</code></pre></details>
+</section>
+<footer>whyline　<a href="https://github.com/hyt-sasaki/whyline/compare/166c2fc...b9f4a71" rel="noopener">変更した2ファイル</a> <a href="https://github.com/hyt-sasaki/whyline/issues/295" rel="noopener">Issue #295</a> </footer>
+</main></body></html>
