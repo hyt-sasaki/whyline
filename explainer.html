@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>指摘があるのに「0 件」と出るのを防ぐ | whyline #217</title>
+<style>
+:root{color-scheme:light;--text:#172e37;--ink:#123846;--teal:#006457;--muted:#485d66;--line:#d5dfdc;--sand:#fff6e3;--warm:#85400e;--mint:#e6f4f0;--paper:#fff;--canvas:#f8faf8;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box;min-width:0}
+html{font-size:16px;scroll-padding-top:16px}
+body{margin:0;background:var(--canvas);color:var(--text);font-family:"Hiragino Sans","Noto Sans CJK JP","Yu Gothic",sans-serif;line-height:1.85;overflow-wrap:anywhere}
+main{margin:0 auto;width:min(100%,860px);padding:0 clamp(16px,4vw,36px) 44px}
+a{color:var(--teal);text-decoration-thickness:1px;text-underline-offset:.22em}
+a:hover{color:#123846;text-decoration-thickness:2px}
+a:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid #097d79;outline-offset:3px}
+header{border-bottom:1px solid #b7cac4;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:17px 0 13px;font-size:13px;letter-spacing:.02em}
+.brand{font:700 15px var(--mono);color:var(--ink);letter-spacing:.02em}
+header a{text-decoration:none;font-weight:650}
+header div{display:flex;gap:12px;align-items:center}
+header div a{border-left:1px solid #bdceca;padding-left:12px}
+h1,h2,h3,p,figure,dl,dd,ol{margin:0}
+h1,h2,h3{line-height:1.45;color:var(--ink);font-weight:750}
+h1{font-size:clamp(1.58rem,4.3vw,2.5rem);letter-spacing:-.03em;margin:10px 0 22px;text-wrap:balance}
+h1 span{color:var(--teal)}
+h2{font-size:clamp(1.28rem,3vw,1.62rem);letter-spacing:-.02em;margin-bottom:17px}
+h3{font-size:clamp(1.05rem,2.6vw,1.24rem);letter-spacing:-.01em}
+p+p{margin-top:10px}
+.kicker{margin-top:25px;font-size:13px;color:var(--muted);font-weight:600;letter-spacing:.04em}
+#status{padding:16px 22px 17px;background:var(--sand);border-left:4px solid #b66724;border-radius:0 8px 8px 0;color:#532e12}
+#status strong{font-size:1.2rem;letter-spacing:.02em;color:var(--warm)}
+#status p{font-size:.92rem;margin:5px 0 7px}
+#status ol{padding-left:1.4em;font-size:.95rem;line-height:1.7}
+#status li+li{margin-top:5px}
+#status a{color:#6b370e;text-decoration-color:#be8e64}
+#status code{background:#f9e6c6}
+#status .row{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;line-height:1.55}
+#status .row small{font-size:.83rem;font-weight:650;color:var(--warm)}
+.intro{margin:20px 0 26px}
+.intro p+p{font-weight:650;margin-top:8px}
+section{border-top:1px solid var(--line);margin-top:30px;padding-top:28px}
+code{font-family:var(--mono);font-size:.92em;background:#e8eeec;padding:.12em .26em;border-radius:4px}
+figure{background:var(--paper);margin:18px 0;border:1px solid var(--line);border-radius:10px;padding:16px 15px 12px}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.panels>div+div{border-left:1px dashed #c8d8d4;padding-left:16px}
+svg{display:block;width:100%;height:auto;max-width:360px;margin:0 auto}
+svg text{fill:var(--text);font-family:inherit;font-size:13px;font-weight:650;text-anchor:middle}
+svg .small{font-size:11.5px;font-weight:500}
+svg .white{fill:white}
+svg a:hover path,svg a:hover rect{stroke-width:2.4px}
+svg a:hover text{text-decoration:underline}
+figcaption{color:var(--muted);font-size:.82rem;margin-top:8px;text-align:center}
+.phase{font-size:.85rem;font-weight:700;color:var(--muted);margin-bottom:4px;text-align:center}
+.phase.after{color:var(--teal)}
+details{border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+summary{cursor:pointer;color:var(--teal);padding:12px 14px;line-height:1.6;font-size:.94rem;font-weight:650;display:flex;align-items:center;justify-content:space-between;gap:10px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"＋";flex-shrink:0;font:500 1.12rem var(--mono)}
+details[open]>summary::after{content:"−"}
+summary:hover{background:#f2f8f5;border-radius:8px}
+details[open]>summary{border-bottom:1px solid var(--line)}
+.question{border-color:#9fbeb5;background:#edf7f3;margin-top:14px}
+.question>summary{padding:14px 18px;color:#035647;font-size:1rem}
+.answer{padding:16px 18px;background:white;border-radius:0 0 8px 8px}
+.head{font-size:.92rem;color:var(--muted);display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap}
+.head a{font-family:var(--mono);font-size:.95em}
+article{padding:21px clamp(16px,3vw,25px) 22px;margin-top:16px;border:1px solid var(--line);border-radius:10px;background:#fff}
+article:target{border-color:var(--teal);box-shadow:0 0 0 2px #d0e6de}
+.article-heading{display:flex;align-items:baseline;gap:10px;margin-bottom:15px}
+.num{font:600 .92rem var(--mono);color:var(--teal)}
+dl{display:grid;grid-template-columns:11.6rem minmax(0,1fr);gap:10px 20px;font-size:.943rem;line-height:1.76}
+dt{font-weight:650;color:var(--muted);font-size:.855rem;padding-top:.15em}
+.result{display:inline-block;color:var(--teal);font-weight:700;background:var(--mint);line-height:1.5;border-radius:4px;font-size:.87rem;padding:1px 6px;margin:3px 0}
+.result.warn{background:var(--sand);color:var(--warm)}
+article details{margin-top:16px;background:var(--canvas)}
+.proof{padding:14px}
+.proof p{color:var(--muted);font-weight:650;font-size:.82rem}
+.proof p:not(:first-child){margin-top:16px}
+pre{margin:5px 0 0;border-radius:6px;background:#102f3c;color:#f2fbfc;font:13px/1.7 var(--mono);max-width:100%;overflow-x: auto;white-space:pre;padding:12px 14px;tab-size:4}
+pre code{font:inherit;white-space:pre;overflow-wrap:normal;color:inherit;background:transparent;padding:0}
+pre.out{color:#15463e;background:#e4f0eb}
+footer{border-top:1px solid var(--line);padding-top:15px;margin-top:30px;display:flex;justify-content:space-between;gap:10px;font-size:.85rem;color:var(--muted)}
+@media(max-width:710px){
+  dl{display:block}dt{margin-bottom:3px;padding-top:0}dd+dt{margin-top:13px}
+  .panels{grid-template-columns:1fr;gap:12px}
+  .panels>div+div{border-left:0;border-top:1px dashed #c8d8d4;padding:12px 0 0}
+}
+@media(max-width:510px){
+  body{font-size:.95rem;line-height:1.77}header{padding:13px 0 11px;font-size:.76rem}
+  .brand{font-size:.88rem}header div{gap:8px}header div a{padding-left:8px}
+  h1{margin:6px 0 15px;font-size:clamp(1.42rem,6.62vw,1.8rem);line-height:1.4}
+  .kicker{font-size:.77rem;letter-spacing:0;margin-top:16px}
+  #status{padding:13px 12px 14px}#status ol,#status p{font-size:.875rem}
+  #status strong{font-size:1.1rem}.intro{margin:16px 0}
+  section{padding-top:22px;margin-top:22px}h2{margin-bottom:12px}
+  figure{padding:12px 6px}figcaption{padding:0 4px}
+  .proof{padding:9px}pre{font-size:12px;padding:10px}summary{font-size:.885rem;padding:10px 12px}
+  article{padding:16px 13px 15px;margin-top:13px}.article-heading{gap:8px}
+  dl{font-size:.91rem}.head a{font-size:.84rem}
+}
+
+#status{padding:12px 18px} #status ol{margin-top:5px;font-size:.9rem}
+.lead{font-size:1.03rem;line-height:1.75;margin-bottom:17px}
+.intro p+p{font-weight:400}
+.choice{padding-left:1.5em;margin:14px 0 0}
+.choice li+li{margin-top:6px}
+.caption{font-size:.88rem;color:var(--muted)}
+svg .strong{font-size:14px;font-weight:700}
+svg a:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+nav{font-size:.89rem;display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:15px}
+@media(max-width:510px){#status{padding:10px 11px}#status ol{font-size:.83rem;line-height:1.55}.lead{font-size:.93rem;margin-bottom:10px}h1{margin-bottom:10px}}
+</style>
+</head><body><main id="top">
+<header><a class="brand" href="#top">whyline</a><div><a href="https://github.com/hyt-sasaki/whyline/issues/217" >Issue #217</a><a href="#story">図で見る</a><a href="#checks">確かめたこと</a></div></header>
+<p class="kicker">週次点検の「観点の見直し」　／　PR の「何が変わるか」</p>
+<h1>なぜ、指摘のある観点が<br><span>「0 件」</span>で消す候補に？</h1>
+<p class="lead"><a href="https://github.com/hyt-sasaki/whyline/pull/200#pullrequestreview-6513845634" >#200</a> で修正を求めた「直し方だけで直せるか」（<code>VIEW-e6xz</code>）を、週次点検を読む人が不要だと誤解しかねません。指摘のあるレビューで「観点」などの欄が抜けていたら、「消す・まとめる候補」は 1 件も出しません。</p>
+<aside id="status" aria-label="マージ前に残る確認"><div class="row"><strong>未検証 4 件</strong><small>マージの判断は保留</small></div><p>GitHub の HTTP 403 で、次の確認が残りました。</p>
+<ol>
+<li>main の必須チェックの照合（全体検査で失敗）</li>
+<li>外部スキルの導入と監査（全体検査で失敗）</li>
+<li>週次点検での観点ファイル一覧の直接取得（「未集計」のため<a href="#check1">同じ commit の Git で補完</a>）</li>
+<li>本文の ID と定義の照合（GraphQL で Issue 本文を取得できず警告）</li>
+</ol><p>週次点検中に main の性能テストも時間切れになりました。<a href="#check4">再確認の結果を見る</a></p></aside>
+<div class="intro"><p>PR の「判断してほしいこと」にあるとおり、<a href="https://github.com/hyt-sasaki/whyline/pull/243" >#243</a> のあとにマージします。どちらも <code>apm.lock.yaml</code> を変えるため、<a href="https://github.com/hyt-sasaki/whyline/compare/813ce4f...961e784" >#243 からの差分</a> を見てください。</p></div>
+<section id="story"><h2>なぜ 5 件のレビューが判断に入らなかったか</h2>
+<p>main が <a href="https://github.com/hyt-sasaki/whyline/commit/4341cb7" >4341cb7</a> の時点で、直近にマージされた 20 件の PR を調べました。再レビューも 1 件ずつ数えるので、レビューは 34 件あります。欄が抜けた 5 件は、すべて修正を求めていました。</p>
+<figure><div class="panels"><div><p class="phase ">変更前　<a href="https://github.com/hyt-sasaki/whyline/commit/813ce4f" >813ce4f</a></p><svg viewBox="0 0 340 304" role="img" aria-labelledby="titleold"><title id="titleold">集計分だけで候補を決め、五つの抜けを無視してしまう</title><defs><marker id="oldwarm" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#984914"/></marker><marker id="oldcool" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#12685b"/></marker></defs><a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/dev/weekly-viewpoints.ts#L37-L57" ><rect id="oldgood" x="6" y="9" width="157" height="59" rx="9" fill="#e6f4f0" stroke="#237565" stroke-width="1.5"/>
+<text data-explainer-shape="oldgood" x="84.5" y="36.5">欄がそろった</text>
+<text data-explainer-shape="oldgood" x="84.5" y="55.5" class="small">29 件を集計</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/dev/review-viewpoints.ts#L6-L46" ><rect id="oldbad" x="177" y="9" width="157" height="59" rx="9" fill="#fff6e3" stroke="#ab5c22" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text data-explainer-shape="oldbad" x="255.5" y="36.5">指摘あり・欄の抜け</text>
+<text data-explainer-shape="oldbad" x="255.5" y="55.5" class="small">5 件を集計から外す</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/dev/weekly-viewpoints.ts#L51-L57" ><path d="M255 69 V99" stroke="#984914" stroke-width="2.5" fill="none" stroke-dasharray="4 4"/><path d="M242 99H268" stroke="#984914" stroke-width="4"/><text x="255" y="123" class="small">ここで見落とす</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/dev/weekly-viewpoints.ts#L92-L95" ><path d="M84 69V143" stroke="#12685b" stroke-width="2.5" fill="none" marker-end="url(#oldcool)"/><rect id="olddecide" x="6" y="145" width="157" height="58" rx="9" fill="#e6f4f0" stroke="#237565" stroke-width="1.5"/>
+<text data-explainer-shape="olddecide" x="84.5" y="172.0">レビュー 20 件以上</text>
+<text data-explainer-shape="olddecide" x="84.5" y="191.0" class="small">集計できた数で決定</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/813ce4f/dev/weekly-viewpoints.ts#L92-L95" ><path d="M84 204V220H170V234" stroke="#12685b" stroke-width="2.5" fill="none" marker-end="url(#oldcool)"/><rect id="oldshow" x="35" y="236" width="270" height="60" rx="9" fill="#fff6e3" stroke="#ab5c22" stroke-width="1.5"/>
+<text data-explainer-shape="oldshow" x="170.0" y="264.0">消す・まとめる候補</text>
+<text data-explainer-shape="oldshow" x="170.0" y="283.0" class="small">VIEW-e6xz は指摘 0 件</text></a></svg></div><div><p class="phase after">変更後　<a href="https://github.com/hyt-sasaki/whyline/commit/961e784" >961e784</a></p><svg viewBox="0 0 340 304" role="img" aria-labelledby="titlenew" data-deps-map><title id="titlenew">五つの抜けを判定に含めると、削除候補の表示を止めて該当する PR を示す</title><defs><marker id="newwarm" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#984914"/></marker><marker id="newcool" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#12685b"/></marker></defs><a href="https://github.com/hyt-sasaki/whyline/blob/961e784/dev/weekly-viewpoints.ts#L38-L59" ><rect id="newgood" x="6" y="9" width="157" height="59" rx="9" fill="#e6f4f0" stroke="#237565" stroke-width="1.5"/>
+<text data-explainer-shape="newgood" x="84.5" y="36.5">欄がそろった</text>
+<text data-explainer-shape="newgood" x="84.5" y="55.5" class="small">29 件を集計</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/961e784/dev/review-viewpoints.ts#L6-L46" ><rect id="newbad" x="177" y="9" width="157" height="59" rx="9" fill="#fff6e3" stroke="#ab5c22" stroke-width="1.5"/>
+<text data-explainer-shape="newbad" x="255.5" y="36.5">指摘あり・欄の抜け</text>
+<text data-explainer-shape="newbad" x="255.5" y="55.5" class="small">5 件を集計から外す</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/961e784/dev/weekly-viewpoints.ts#L52-L59" ><path d="M84 69V92H136V118" stroke="#12685b" stroke-width="2.5" fill="none" marker-end="url(#newcool)"/><path d="M255 69V92H204V118" stroke="#984914" stroke-width="2.5" fill="none" marker-end="url(#newwarm)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/961e784/dev/weekly-viewpoints.ts#L99-L103" ><rect id="newdecide" x="42" y="120" width="256" height="63" rx="9" fill="#fff6e3" stroke="#ab5c22" stroke-width="1.5"/>
+<text data-explainer-shape="newdecide" x="170.0" y="149.5">レビュー 20 件以上を集計</text>
+<text data-explainer-shape="newdecide" x="170.0" y="168.5" class="small">5 件の抜けで、0 件と判断できない</text><path d="M95 184V224" stroke="#984914" stroke-width="2.5"/><path d="M78 223H112" stroke="#984914" stroke-width="5"/><path d="M34 247H151V288H34Z" fill="#f3f4f3" stroke="#8f9998" stroke-dasharray="5 4"/><path d="M39 251L146 284" stroke="#9b4e1b" stroke-width="2" opacity=".48"/><text x="93" y="272" class="small">候補を出さない</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/961e784/dev/weekly-viewpoints.ts#L78-L87" ><path d="M242 184V233" stroke="#12685b" stroke-width="2.5" fill="none" marker-end="url(#newcool)"/><rect id="newhelp" x="171" y="236" width="163" height="60" rx="9" fill="#e6f4f0" stroke="#237565" stroke-width="1.5"/>
+<text data-explainer-shape="newhelp" x="252.5" y="264.0">5 件の PR を案内</text>
+<text data-explainer-shape="newhelp" x="252.5" y="283.0" class="small">本文に欄を足す</text></a></svg></div></div>
+<figcaption>図の枠と線から、その判断をしているコードへ移れます。<code>src</code> の依存関係に差分はありません。</figcaption></figure>
+<p><a href="https://github.com/hyt-sasaki/whyline/pull/200#pullrequestreview-6513845634" >#200</a> には <a href="https://github.com/hyt-sasaki/whyline/blob/961e784/.apm/skills/design-viewpoints/viewpoints/VIEW-e6xz.actionable-fix.md#L1-L3" >「直し方だけで直せるか」</a> という観点名がありました。「要修正」の行が字下げされていても、末尾の判定から修正を求めたことが分かります。一方、<a href="https://github.com/hyt-sasaki/whyline/pull/209#pullrequestreview-6514482738" >#209</a> は「要修正」が行頭にあっても、直下に所定の観点 ID がありませんでした。</p><p><a href="https://github.com/hyt-sasaki/whyline/blob/961e784/dev/review-viewpoints.ts#L6-L46" >レビューの読み方</a> を使って、<a href="https://github.com/hyt-sasaki/whyline/blob/961e784/dev/weekly-viewpoints.ts#L52-L59" >集計から外した時点で指摘の有無を記録</a>し、<a href="https://github.com/hyt-sasaki/whyline/blob/961e784/dev/weekly-viewpoints.ts#L78-L87" >件数と PR 番号、抜けた欄を足す手順</a> を示します。</p>
+</section>
+<section><h2>どの欄が抜けると、候補を止めるか</h2>
+<p>「欄」は、レビューの「観点ごと」「観点の外」の両節と、指摘の直下に書く <code>観点:</code> などです。<code>観点: なし</code> なら <code>防ぎ方:</code> も要ります。main にない観点の ID や、修正を求めたのに「要修正」の行を読めない場合も、欄の抜けに数えます。</p>
+<p>週次点検では、行頭の <code>- 要修正:</code> と末尾の判定 <code>&lt;!-- review-verdict: fix --&gt;</code> のどちらかがあれば「指摘あり」とします。投稿時に付く署名は除きます。記入例のコードブロックや本文の途中に引用した判定は数えません。</p>
+<p>欄のそろったレビューが 20 件以上あっても、指摘のあるレビューに一つでも欄の抜けがあれば、どの観点も「消す・まとめる候補」に挙げません。欄が抜けているのが指摘のないレビューだけなら、欄がそろったレビューを 20 件集計できた時点で候補を出せます。</p>
+<p>「足す・直す候補」「検査に上げる候補」「まとめ直す候補」の条件も変わりません。</p>
+<nav aria-label="判断の根拠"><a href="https://github.com/hyt-sasaki/whyline/blob/961e784/.apm/skills/design-viewpoints/SKILL.md#L13-L42" >記入例と週次点検の条件</a><a href="https://github.com/hyt-sasaki/whyline/blob/961e784/dev/weekly-viewpoints.ts#L99-L104" >4 種類の候補を決める処理</a></nav>
+</section>
+<section><h2>1 件の欄を足すと、どの候補が戻るか</h2>
+<p><strong>ここからは実例とは別の練習問題です。</strong>観点が <code>VIEW-8q3d</code> と <code>VIEW-e6xz</code> の二つで、最初の 20 件のレビューには指摘も欄の抜けもありません。21 件目には指摘が一つあり、<code>観点:</code> だけが抜けています。</p>
+<p>21 件目のレビューで <code>- 要修正:</code> の直下に抜けていた <code>観点: VIEW-8q3d</code> を足すと、どの観点が「消す・まとめる候補」に戻るでしょうか。</p><p class="caption">A　両方　　B　<code>VIEW-8q3d</code> だけ　　C　<code>VIEW-e6xz</code> だけ</p>
+<details class="question"><summary>予想してから答えを開く</summary><div class="answer"><p><strong>C</strong>　<code>VIEW-8q3d</code> の指摘が 1 件と数えられるため、候補に戻るのは <code>VIEW-e6xz</code> だけです。</p>
+<p>欄を足す前は、どちらの観点にも指摘があった可能性があります。足したあとは 21 件すべて数えられます。<a href="https://github.com/hyt-sasaki/whyline/blob/961e784/dev/weekly-viewpoints.ts#L59-L74" >指摘を数える処理</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/961e784/dev/weekly-viewpoints.test.ts#L58-L74" >同じ条件を試すテスト</a> で答えをたどれます。</p></div></details>
+</section>
+<section id="checks"><h2>確かめたこと</h2>
+<p class="head">確かめた commit　<a href="https://github.com/hyt-sasaki/whyline/commit/961e784" >961e784c70fe26af8021b97e09e35c14bbc8d884</a></p>
+
+<article id="check1"><div class="article-heading"><span class="num">01</span><h3>実際のレビューで変更前後を比べた</h3></div><dl><dt>確かめたこと</dt><dd><a href="https://github.com/hyt-sasaki/whyline/pull/200#pullrequestreview-6513845634" >#200</a> に指摘がある <code>VIEW-e6xz</code> が候補から外れ、ほかの候補は同じか。</dd><dt>自動の検査で足りない理由</dt><dd>書式を決めたテストだけでは、実際に使われた字下げや、投稿時に付く署名を含む 20 件の PR でどう出るかは分かりません。</dd><dt>確かめ方と結果</dt><dd>GitHub から PR とレビューを読み取り、観点ファイルの一覧だけ同じ commit の Git から補いました。<a href="https://github.com/hyt-sasaki/whyline/commit/4341cb7" >4341cb7</a> で欄が抜けたのは <a href="https://github.com/hyt-sasaki/whyline/pull/200#pullrequestreview-6513845634" >#200</a>、<a href="https://github.com/hyt-sasaki/whyline/pull/201#pullrequestreview-6513845694" >#201</a>、<a href="https://github.com/hyt-sasaki/whyline/pull/203#pullrequestreview-6514080036" >#203</a>、<a href="https://github.com/hyt-sasaki/whyline/pull/209#pullrequestreview-6514482738" >#209</a>、<a href="https://github.com/hyt-sasaki/whyline/pull/211#pullrequestreview-6514305660" >#211</a> の 5 件。次の <a href="https://github.com/hyt-sasaki/whyline/commit/592dbc5" >592dbc5</a> では <a href="https://github.com/hyt-sasaki/whyline/pull/200#pullrequestreview-6513845634" >#200</a> が対象外になり、4 件でした。どちらでも、変更後に「消す・まとめる候補」が消え、件数・PR 番号・欄を足す案内が出ました。<span class="result">通った</span></dd><dt>これで足りると言える理由</dt><dd>どちらの時点も直近 20 件の PR を Git のマージ履歴と照合し、同じ入力を変更前後で使いました。「足す・直す候補」と「検査に上げる候補」は文字単位で一致しました。実際のレビューは編集していません。</dd></dl><details><summary>集計に使った PR 番号と、変更前後の出力</summary><div class="proof"><p>取得したレビューを、ID と「要修正」の行の位置で確認</p><pre class="cmd" tabindex="0"><code>mise exec -- node ../scratch/217/observed.mjs</code></pre><p>対象の件数と、欄の抜けたレビューの PR 番号・レビュー ID・書式・判定</p><pre class="out" tabindex="0"><code>4341cb7 対象レビュー 34 集計 29 欄の抜け 5
+#200 6513845634 字下げした「要修正」のみ 判定 fix
+#201 6513845694 字下げした「要修正」のみ 判定 fix
+#203 6514080036 字下げした「要修正」のみ 判定 fix
+#209 6514482738 行頭の「要修正」あり 判定 fix
+#211 6514305660 字下げした「要修正」のみ 判定 fix
+592dbc5 対象レビュー 33 集計 29 欄の抜け 4
+#201 6513845694 字下げした「要修正」のみ 判定 fix
+#203 6514080036 字下げした「要修正」のみ 判定 fix
+#209 6514482738 行頭の「要修正」あり 判定 fix
+#211 6514305660 字下げした「要修正」のみ 判定 fix</code></pre><p>手元の比較用スクリプトを実行。各時点で Git のモードとパスを読み、PR とレビューは取得済みの応答を使用</p><pre class="cmd" tabindex="0"><code>mise exec -- node ../scratch/217/replay.mjs real new-main</code></pre><p>比較に使った処理の抜粋。read は取得したデータを同じ順に返す関数です</p><pre class="cmd" tabindex="0"><code>const read=(method,path)=&gt;{assert.equal(method,"GET");return responses[path];};
+const expected=execFileSync('git',['log','--first-parent','--merges','-20','--format=%s',commit],{encoding:'utf8'}).trim().split('\n').map(line=&gt;Number(/^Merge pull request #(\d+) /.exec(line)[1]));
+const actual=Object.keys(responses).filter(k=&gt;k.includes('/reviews')).map(k=&gt;Number(k.split('/')[1]));
+assert.deepEqual(actual,expected);
+const old=before(commit,read), current=after(commit,read);
+assert.equal(old.split('\n').filter(x=&gt;!x.startsWith('- 消す・まとめる')).join('\n').trimEnd(),current.split('\n').filter(x=&gt;!x.startsWith('欄の抜けた')).join('\n').trimEnd());</code></pre><p>出力。各 commit の後ろに、マージ日時の新しい順で PR 番号を表示</p><pre class="out" tabindex="0"><code>4341cb7079e7c2b7f1c471977a1fc3882994d32d 235,239,238,234,236,232,231,225,229,221,209,201,189,223,220,216,215,211,203,200
+変更前
+## 観点の見直し
+
+main への直近 20 件のマージで、検査の担当のレビュー 29 件を集計しました。
+欄の抜け 5 件（#200、#201、#203、#209、#211）
+
+次の候補を 1 件の Issue にまとめるか検討してください。
+
+- 足す・直す候補　&lt;code&gt;知らせたあとの動き方が決まっていない&lt;/code&gt; が 2 件（#201、#189）
+- 検査に上げる候補　VIEW-8q3d の 1 件すべてに「検査にする」と記載
+- 消す・まとめる候補　VIEW-e6xz は指摘 0 件
+変更後
+## 観点の見直し
+
+main への直近 20 件のマージで、検査の担当のレビュー 29 件を集計しました。
+欄の抜け 5 件（#200、#201、#203、#209、#211）
+欄の抜けた指摘ありのレビューが 5 件（#200、#201、#203、#209、#211）あるため、指摘 0 件の観点は候補に挙げません。該当するレビューの本文に抜けた欄を足すと集計できます。
+
+次の候補を 1 件の Issue にまとめるか検討してください。
+
+- 足す・直す候補　&lt;code&gt;知らせたあとの動き方が決まっていない&lt;/code&gt; が 2 件（#201、#189）
+- 検査に上げる候補　VIEW-8q3d の 1 件すべてに「検査にする」と記載
+592dbc508d72f79b7732223a311a0638074f9d20 245,235,239,238,234,236,232,231,225,229,221,209,201,189,223,220,216,215,211,203
+変更前
+## 観点の見直し
+
+main への直近 20 件のマージで、検査の担当のレビュー 29 件を集計しました。
+欄の抜け 4 件（#201、#203、#209、#211）
+
+次の候補を 1 件の Issue にまとめるか検討してください。
+
+- 足す・直す候補　&lt;code&gt;知らせたあとの動き方が決まっていない&lt;/code&gt; が 2 件（#201、#189）
+- 検査に上げる候補　VIEW-8q3d の 1 件すべてに「検査にする」と記載
+- 消す・まとめる候補　VIEW-e6xz は指摘 0 件
+変更後
+## 観点の見直し
+
+main への直近 20 件のマージで、検査の担当のレビュー 29 件を集計しました。
+欄の抜け 4 件（#201、#203、#209、#211）
+欄の抜けた指摘ありのレビューが 4 件（#201、#203、#209、#211）あるため、指摘 0 件の観点は候補に挙げません。該当するレビューの本文に抜けた欄を足すと集計できます。
+
+次の候補を 1 件の Issue にまとめるか検討してください。
+
+- 足す・直す候補　&lt;code&gt;知らせたあとの動き方が決まっていない&lt;/code&gt; が 2 件（#201、#189）
+- 検査に上げる候補　VIEW-8q3d の 1 件すべてに「検査にする」と記載</code></pre></div></details></article>
+<article id="check2"><div class="article-heading"><span class="num">02</span><h3>20 件の境界と、対象に入らないレビューを区別した</h3></div><dl><dt>確かめたこと</dt><dd>21 件目で指摘の欄が抜けたとき、欄を埋めたとき、指摘がないときに、それぞれ正しい候補が残るか。</dd><dt>自動の検査で足りない理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/961e784/dev/weekly-viewpoints.test.ts#L36-L112" >テストで扱う例</a> に加え、同じレビューが別のページにも現れる場合や、直近 20 件の内外をまたぐ組み合わせを調べました。</dd><dt>確かめ方と結果</dt><dd>欄のそろった 19・20・21・50 件に対し、21 件の PR のうち 3 か所、2 通りのページ位置、14 通りの書式や状態を組み合わせました。336 通りすべてが想定と一致しました。<span class="result">通った</span></dd><dt>これで足りると言える理由</dt><dd>不明な観点、判定だけの修正要求、書式の例、取り下げられたレビューなどを含みます。対象外の PR や指摘のない抜けを加えても、本来の 20 件の境界を維持できました。</dd></dl><details><summary>手元で試した 336 通りと、21 件目を変えたときの出力</summary><div class="proof"><p>手元の比較用スクリプトを実行</p><pre class="cmd" tabindex="0"><code>mise exec -- node ../scratch/217/independent.mjs</code></pre><p>3 通りとも同じ 20 件から開始。#2 はテスト用の PR 番号です</p><pre class="out" tabindex="0"><code>境界・構文・対象外・ページ送りの組み合わせ 336 件成功
+要修正の観点なし ## 観点の見直し
+
+main への直近 20 件のマージで、検査の担当のレビュー 20 件を集計しました。
+欄の抜け 1 件（#2）
+欄の抜けた指摘ありのレビューが 1 件（#2）あるため、指摘 0 件の観点は候補に挙げません。該当するレビューの本文に抜けた欄を足すと集計できます。
+候補はありません。
+観点を追記 ## 観点の見直し
+
+main への直近 20 件のマージで、検査の担当のレビュー 21 件を集計しました。
+欄の抜け 0 件
+
+次の候補を 1 件の Issue にまとめるか検討してください。
+
+- 消す・まとめる候補　VIEW-e6xz は指摘 0 件
+指摘なしの欄の抜け ## 観点の見直し
+
+main への直近 20 件のマージで、検査の担当のレビュー 20 件を集計しました。
+欄の抜け 1 件（#2）
+
+次の候補を 1 件の Issue にまとめるか検討してください。
+
+- 消す・まとめる候補　VIEW-8q3d は指摘 0 件
+- 消す・まとめる候補　VIEW-e6xz は指摘 0 件</code></pre></div></details></article>
+<article id="check3"><div class="article-heading"><span class="num">03</span><h3>スキルの原本と配置先、ロックの値を突き合わせた</h3></div><dl><dt>確かめたこと</dt><dd>両方の配置先が原本と一致し、#243 のほかの変更を保てたか。</dd><dt>自動の検査で足りない理由</dt><dd>外部スキルの取得が HTTP 403 になり、外部依存を含むインストールと監査を完了できませんでした。</dd><dt>確かめ方と結果</dt><dd>一時ディレクトリに変更前後の原本を用意し、外部スキルを除いて同じ二つの配置先へ <code>apm install</code> しました。変更前が #243 の配置内容と一致することを確認し、変更後に生成された 2 ファイルとロックの 4 項目を反映しました。<span class="result">通った</span></dd><dt>これで足りると言える理由</dt><dd>原本から求めた SHA-256 が両方のファイルとロックの 4 項目に一致しました。ロックのそれ以外の値は外部依存を含めて #243 と同じです。外部スキルの取得と監査は未検証です。</dd></dl><details><summary>ローカルの配置結果と、原本からロックを照合した手順</summary><div class="proof"><p>手元の配置用スクリプトを実行。外部依存を外した設定は一時ディレクトリだけに作成</p><pre class="cmd" tabindex="0"><code>mise exec -- python3 ../scratch/217/apm-local.py</code></pre><p>出力の抜粋</p><pre class="out" tabindex="0"><code>[i] Targets: agent-skills, claude  (source: apm.yml)
+  |-- 3 skill(s) integrated -&gt; .agents/skills/, .claude/skills/
+before APM outputs match source
+[i] Targets: agent-skills, claude  (source: apm.yml)
+  |-- 3 skill(s) integrated -&gt; .agents/skills/, .claude/skills/
+after APM outputs match source
+before: local deployment matches #243
+after: both targets and 4 generated lock entries copied; dependency pins identical</code></pre><p>配置後にリポジトリのルートで照合</p><pre class="cmd" tabindex="0"><code>python3 - &lt;&lt;'PY'
+from pathlib import Path
+from subprocess import check_output
+from hashlib import sha256
+import yaml
+old=yaml.safe_load(check_output(['git','show','813ce4f:apm.lock.yaml']))
+new=yaml.safe_load(Path('apm.lock.yaml').read_text())
+assert old['dependencies']==new['dependencies']
+src=Path('.apm/skills/design-viewpoints/SKILL.md').read_bytes()
+digest='sha256:'+sha256(src).hexdigest()
+print(digest)
+for directory in ('.agents','.claude'):
+    path=directory+'/skills/design-viewpoints/SKILL.md'
+    assert Path(path).read_bytes()==src
+    assert new['local_deployed_file_hashes'][path]==digest
+    rows=[row for row in old['deployments'] if row['value']==path]
+    assert len(rows)==1 and rows[0]['content_hash']!=digest
+    rows[0]['content_hash']=digest
+    old['local_deployed_file_hashes'][path]=digest
+    print(path,'OK')
+assert old==new
+print('lock: 4 changes only')
+PY</code></pre><p>照合結果</p><pre class="out" tabindex="0"><code>sha256:36b25b6d19db89d059f24d85280f4405c0be9d21cf90554384fbddb91a57312a
+.agents/skills/design-viewpoints/SKILL.md OK
+.claude/skills/design-viewpoints/SKILL.md OK
+lock: 4 changes only</code></pre></div></details></article>
+<article id="check4"><div class="article-heading"><span class="num">04</span><h3>週次点検と外部サービスの接続を確かめた</h3></div><dl><dt>確かめたこと</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/961e784/dev/audit-weekly.ts#L158-L180" >週次点検のコマンド</a> で、GitHub から直接取得した情報を使って「観点の見直し」が出るか。</dd><dt>自動の検査で足りない理由</dt><dd>テストの固定入力では、GitHub の応答や外部スキルを取得する処理は試せません。</dd><dt>確かめ方と結果</dt><dd>観点ファイルの一覧の取得は HTTP 403 で、「未集計」と表示されました。ファイル一覧を Git で補った 23 件の読み取り結果を同じコマンドに渡すと、「観点の見直し」は「01」の変更後と全文が一致しました。週次点検そのものは全体検査に失敗し、記録を保存しませんでした。<span class="result warn">通らなかった</span></dd><dt>確認できた範囲と残る確認</dt><dd>一覧を取得できないときは、途中までのデータから候補を出さないことを確認しました。週次点検で時間切れになった main の性能テストは、同じ commit で単独実行すると通りました。初回に出たキャッシュの書き込み警告に伴うテスト失敗も、書き込める場所で解消しました。冒頭の 4 件は接続できる環境での確認が必要です。</dd></dl><details><summary>週次点検の実行結果と、通らなかった照合の出力</summary><div class="proof"><p>通常の週次点検</p><pre class="cmd" tabindex="0"><code>mise run audit:weekly</code></pre><p>終了コード 2。出力の末尾</p><pre class="out" tabindex="0"><code>## 観点の見直し
+
+観点かレビューの一覧を取得できなかったため未集計です。対象の commit と gh の認証・通信を確認してください。
+
+検査に失敗したため、今回の記録は保存しません。
+[audit:weekly] ERROR task failed</code></pre><p>取得済みの入力に限って応答する読み取り専用の代役を使い、週次点検を再実行</p><pre class="cmd" tabindex="0"><code>MISE_CACHE_DIR=../scratch/217/cache MISE_JOBS=2 NODE_USE_ENV_PROXY=1 NODE_USE_SYSTEM_CA=1 PATH="$PWD/../scratch/217/replay-bin:$PATH" mise run audit:weekly</code></pre><p>再実行は終了コード 1。出力の末尾</p><pre class="out" tabindex="0"><code>## 観点の見直し
+
+main への直近 20 件のマージで、検査の担当のレビュー 29 件を集計しました。
+欄の抜け 5 件（#200、#201、#203、#209、#211）
+欄の抜けた指摘ありのレビューが 5 件（#200、#201、#203、#209、#211）あるため、指摘 0 件の観点は候補に挙げません。該当するレビューの本文に抜けた欄を足すと集計できます。
+
+次の候補を 1 件の Issue にまとめるか検討してください。
+
+- 足す・直す候補　&lt;code&gt;知らせたあとの動き方が決まっていない&lt;/code&gt; が 2 件（#201、#189）
+- 検査に上げる候補　VIEW-8q3d の 1 件すべてに「検査にする」と記載
+
+検査に失敗したため、今回の記録は保存しません。
+[audit:weekly] ERROR task failed</code></pre><p>コマンドが読んだ内容と報告書を照合</p><pre class="cmd" tabindex="0"><code>python3 entry.py</code></pre><p>照合結果</p><pre class="out" tabindex="0"><code>照合した読み取り要求 23 件（一覧 1 件・PR 一覧 2 ページ・レビュー 20 件分）
+通常の週次点検: 未集計。保存した入力での週次点検: 変更後の集計と全文が一致。
+どちらも全体検査に失敗し、記録は未保存。</code></pre><p>週次点検のどちらの実行でも、main の性能テストが時間切れ。変更を加えず同じ main で単独実行</p><pre class="cmd" tabindex="0"><code>mise exec -- node --test ../scratch/217/isolated-main/acceptance/REQ-3xr7.scaling.test.ts</code></pre><p>単独での実行結果</p><pre class="out" tabindex="0"><code>✔ doubling the number of REQs between 2, 4 and 8 copies takes at most 2.5 times as long (34225.843364ms)
+ℹ {"times":[{"count":194,"medianMs":2919.4967030000007,"trialsMs":[3198.061192,2381.156765,2919.4967030000007]},{"count":388,"medianMs":3090.941242000001,"trialsMs":[3970.852594,2963.1324879999993,3090.941242000001]},{"count":776,"medianMs":5382.990035999999,"trialsMs":[5495.608812999999,5382.990035999999,4457.135585]}],"ratios":[1.0587240050053244,1.7415374847167664],"countAt60Seconds":13679}
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 34701.780554</code></pre><p>全体検査を失敗した項目の後も続けて、各項目の結果を確認</p><pre class="cmd" tabindex="0"><code>NODE_USE_ENV_PROXY=1 NODE_USE_SYSTEM_CA=1 mise run --jobs 2 --continue-on-error check</code></pre><p>終了コード 1。外部との照合に失敗した箇所の抜粋</p><pre class="out" tabindex="0"><code>[check:skills] [x] 2 of 8 check(s) failed
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+[check:skills] exited with status 1
+[check:workflows] exited with status 2</code></pre><p>本文の ID を定義と照合</p><pre class="cmd" tabindex="0"><code>mise run body:check 217</code></pre><p>警告</p><pre class="out" tabindex="0"><code>本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</code></pre><p>GitHub から別途取得した Issue 本文と PR 原稿を同じ抽出関数に渡して、照合対象を確認</p><pre class="cmd" tabindex="0"><code>mise exec -- node --input-type=module - &lt;&lt;'JS'
+import { bodyIds } from './dev/body-check.ts';
+import { readFileSync } from 'node:fs';
+for (const file of ["issue.md","pr.md"]) console.log(file, [...await bodyIds(readFileSync("../scratch/217/"+file,'utf-8'))]);
+JS</code></pre><p>抽出した ID は両方とも 0 件。公開された本文自体の照合は未検証</p><pre class="out" tabindex="0"><code>issue.md []
+pr.md []</code></pre></div></details></article>
+</section><footer><a href="#top">先頭に戻る</a><a href="https://github.com/hyt-sasaki/whyline/issues/217" >Issue #217 の終わりの条件</a></footer></main></body></html>
