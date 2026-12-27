@@ -7,7 +7,7 @@ import { git, nulList, streamDiff } from "../external/git.ts";
 import { ledgerFiles } from "./ledger-files.ts";
 import {
   PATH_TABLE, type PathTable, type Side, classifier, committedChanges,
-  prefixesOf, readPrefixes, readTable, sideClassifier,
+  longestMatch, prefixesOf, readPrefixes, readTable, sideClassifier,
 } from "./paths.ts";
 import { mixed, onlyRows, rowChanges, splitFix } from "./path-rows.ts";
 import { nodePermissions } from "./permissions.ts";
@@ -156,7 +156,19 @@ export function reviewChanges(base: string) {
   const { fork, paths, check, gitlinks } = diff;
   const from = classifier(check, prefixesOf(diff.before.table.paths));
   const to = classifier(check, prefixesOf(diff.after.table.paths));
-  return { fork, gitlinks, added: diff.rows?.added ?? [], paths: paths.map((path) => ({ path, classes: [from(path), to(path)] })) };
+  // Review classes use both tables, but a kind only counts where the path exists.
+  const kinds = new Set<string>();
+  for (const { table, files } of [diff.before, diff.after]) {
+    const prefixes = prefixesOf(table.kinds);
+    for (const path of paths) {
+      if (files.has(path)) kinds.add(longestMatch(path, prefixes)?.[1] ?? "development");
+    }
+  }
+  return {
+    fork, gitlinks, added: diff.rows?.added ?? [],
+    paths: paths.map((path) => ({ path, classes: [from(path), to(path)] })),
+    kinds: ["product", "spec", "development"].filter((kind) => kinds.has(kind)),
+  };
 }
 
 export async function implementationSize(fork: string, impl: Set<string>, gitlinks: Set<string>) {
