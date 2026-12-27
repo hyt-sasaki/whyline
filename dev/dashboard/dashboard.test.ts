@@ -431,7 +431,7 @@ test("公開は相互レビュー後、main の check 完了後、Issue、main�
   assert.match(source.steps[0].run!, /fork[^]*exit 1/);
   assert.equal(build.needs, "source");
   assert.deepEqual(build.permissions, { contents: "read", issues: "read", "pull-requests": "read", statuses: "read", checks: "read" });
-  assert.deepEqual(build.steps[0].with, { ref: "refs/heads/main", "persist-credentials": false });
+  assert.deepEqual(build.steps[0].with, { ref: "refs/heads/main", "fetch-depth": 0, "persist-credentials": false });
   assert.deepEqual(build.steps.filter(s => s.run).map(s => s.run), ["node dev/dashboard/dashboard.ts"]);
   assert.deepEqual(build.steps.at(-1)?.with, { path: "_site" });
   assert.equal(deploy.needs, "build");

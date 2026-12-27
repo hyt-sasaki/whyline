@@ -4,6 +4,7 @@ import { day, localDate, localTime } from "./weeks.ts";
 import { changes, type Previous } from "./state.ts";
 import { styles, legend } from "./style.ts";
 import { capabilities } from "./capabilities.ts";
+import { burnup } from "./burnup.ts";
 import { escape, inline } from "./markup.ts";
 
 type Item = Issue | Dashboard["pulls"][number];
@@ -116,6 +117,7 @@ function stageIssues(s: Stage) {
 
 function roadmap(d: Dashboard, { marker, due }: ReturnType<typeof milestoneDate>) {
   const ends = new Map<string, number>();
+  const passed = d.check.status === "成功";
   const rows = d.board.stages.map(s => {
     const [name, width] = goals[s.number - 1];
     const start = Math.max(0, ...s.after.map(id => ends.get(id) ?? NaN));
@@ -126,25 +128,28 @@ function roadmap(d: Dashboard, { marker, due }: ReturnType<typeof milestoneDate>
     const bar = `<span class="rm-track" aria-hidden="true">
       <span class="rm-bar${active ? " active" : ""}" style="left:${start}%;width:${width}%">
       <span class="rm-fill" style="width:${fraction * 100}%"></span>${s.number === 1 ? marker : ""}</span></span>`;
-    const button = s.total
-      ? `<span class="rm-iss-btn"><span>Issue <span class="rm-remaining">残り </span>${s.total - s.closed}</span> <span aria-hidden="true" class="rm-chev">▶</span></span>`
+    const trend = burnup(s, d.history, passed);
+    const action = s.total ? `Issue <span class="rm-remaining">残り </span>${s.total - s.closed}` : "推移を見る";
+    const button = s.total || trend
+      ? `<span class="rm-iss-btn"><span>${action}</span> <span aria-hidden="true" class="rm-chev">▶</span></span>`
       : '<span class="rm-zero">Issue なし</span>';
     const top = `<label class="rm-body" for="cap-M${s.number}"><span class="rm-name" title="${escape(s.goal.title)}"><span class="rm-code">M${s.number}</span>${name}</span>${bar}</label>
+      ${trend?.delta ?? ""}
       <span class="rm-right">${s.number === 1 ? due : ""}<label class="rm-req${active ? " active" : ""}" for="cap-M${s.number}">${s.counted} / ${s.reqTotal} REQ</label>${button}</span>`;
-    return `<article class="rm-item${s.goal.status === "planned" ? " planned" : ""}" data-stage="M${s.number}">${s.total
-      ? `<details><summary class="rm-top">${top}</summary>${stageIssues(s)}</details>`
+    return `<article class="rm-item${s.goal.status === "planned" ? " planned" : ""}" data-stage="M${s.number}">${s.total || trend
+      ? `<details><summary class="rm-top">${top}</summary>${trend?.chart ?? ""}${s.total ? stageIssues(s) : ""}</details>`
       : `<div class="rm-top">${top}</div>`}</article>`;
   });
-  const passed = d.check.status === "成功";
   const numerator = passed ? "確かめ済みの要件（REQ）" : "人が確かめた要件と、テストか規則がある要件";
   const ratio = `「${numerator} / 全部の要件」`;
   const note = passed ? "人が確かめた要件も含めます。" : "テストと規則の合否だけが未確認です。";
+  const dates = d.board.stages.slice(1).every(s => s.due === "未定") ? "M2〜M6 の期日は未定です。" : "";
   const order = marker ? "棒は先に終える目的ほど左にあり、M1 の赤い縦線は今日です。" : "棒は先に終える目的ほど左にあります。";
   return `<section id="roadmap" class="block"><div class="sec-top"><h2>ロードマップ</h2>
     <span>全ゴール（${d.board.reqTotal} REQ）</span></div>
-    <p class="guide"><span class="wide-only">数字は${ratio}、青はその割合です。</span><span class="compact-only">数字と棒は${ratio}です。</span>${note}<span class="wide-only">${order}</span>M2〜M6 の期日は未定です。</p>
+    <p class="guide"><span class="wide-only">数字は${ratio}、青はその割合です。</span><span class="compact-only">数字と棒は${ratio}です。</span>${note}<span class="wide-only">${order}</span>${dates}</p>
     <div class="roadmap">${rows.join("")}</div>
-    <p class="cap-guide">目的名か分数で下の<a href="#capabilities">できること地図</a>を絞り込みます。Issue を押すと一覧が開きます。</p></section>`;
+    <p class="cap-guide">目的名か分数で下の<a href="#capabilities">できること地図</a>を絞り込みます。Issue を押すと一覧が開きます。期日がある進行中の目的では、一覧の前に要件の推移を表示します。</p></section>`;
 }
 
 function streams(d: Dashboard) {
@@ -252,6 +257,9 @@ function premises(d: Dashboard, hasMarker: boolean) {
     <p>人が確かめる要件（<code>manual</code>）は、同じ GOAL の <code>confirmed</code> に要件 ID があるときだけ分子に入れます。<code>test</code> と <code>rule</code> で分子に入るのは、対応する受け入れテストか規則のファイルがある要件だけです。各要件を一度ずつ数え、分数と同じ割合で棒を塗ります。</p>
     <p>ページを作った <code>main</code> のコミットで <code>check</code> が成功したときは、分子を「確かめ済み」と表示します。成功していないときも、分数と棒は変わりません。テストと規則の合否だけが未確認で、人が確かめた記録はそのままです。</p>
     <p>作業を追加しても進みが下がらないよう、棒の塗り分けには REQ の割合を使います。Issue は残りの作業を見つけるために表示します。${hasMarker ? '<span class="wide-only">M1 の縦線は期日と予算の週数から置き、期間外では端に寄せます。</span>' : ""}</p>
+    <h2>要件の推移</h2>
+    <p>#85 をマージした 2026 年 12 月 18 日から、main の履歴を第 1 親だけに沿ってたどります。日本時間で各日の最後のコミットを選び、その日の要件を分数と同じ方法で数えます。当時の <code>check</code> の結果は調べていません。</p>
+    <p>最後の点はページを作ったコミットの分数です。その日からちょうど 7 日前に点があるときだけ、棒の下に増減を示します。残りは全体から分子を引いた件数です。コミットのない日や、定義を読めなかった日に点は置きません。</p>
     <h2>できること地図</h2>
     <p>入口と受け入れ条件の分類は推定です。対応表にない要件は「割り当てなし」にまとめます。印のある要件は実装待ちです。実装待ちを除く <code>manual</code> のうち、分子に入る要件は「人が確かめた」、残りは「手動確認」です。</p>
     <p>テストか規則がある要件の色と文言は、ページを作った <code>main</code> のコミットの <code>check</code> の結果で決めます。main の検査が失敗しても、どの要件で失敗したかは分かりません。検査ファイルがない test と rule は、目的が進行中でないかコマンドがなければ未実装、それ以外は未テストです。</p>

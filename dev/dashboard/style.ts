@@ -71,6 +71,27 @@ summary { cursor:pointer; }
 .rm-bar.active { background:var(--bar-rest); }
 .rm-fill { display:block; background:var(--bar-active); }
 .rm-now { position:absolute; inset-block:calc(-1 * var(--button-inset)); border-left:var(--stroke) solid var(--today); }
+.rm-delta {
+  grid-area:2 / 1 / 3 / -1; display:flex; flex-wrap:wrap; gap:var(--space-xxs) var(--space-xl);
+  padding-left:calc(var(--name-width) + var(--space-xl) + var(--space-sm));
+  color:var(--text-2); font-size:var(--type-note);
+}
+.rm-delta b { color:var(--text); }
+.burnup {
+  margin:0; padding:var(--space-xl) var(--gutter); border-top:var(--rule);
+  color:var(--text-2); font-size:var(--type-note);
+}
+.burnup > svg,.burnup figcaption { display:block; max-width:var(--week-width); margin:auto; }
+.burnup .total { color:var(--text); }
+.burnup .counted { color:var(--accent); }
+.burnup .key { font-weight:700; font-size:var(--type-body); }
+.burnup text,.burnup circle { fill:currentColor; }
+.burnup .grid { stroke:var(--line-strong); }
+.burnup .rest { fill:var(--bar-rest); }
+.burnup polyline { fill:none; stroke:currentColor; stroke-width:var(--stroke); vector-effect:non-scaling-stroke; }
+.burnup .deadline { color:var(--today); }
+.burnup .deadline line { stroke:currentColor; stroke-dasharray:5 3; stroke-width:var(--stroke); }
+.burnup strong { display:block; color:var(--warn); }
 .rm-right { display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:var(--space-xxs) var(--space-lg); padding-right:var(--space-xs); }
 .rm-due { color:var(--today); font-weight:600; }
 .rm-req.active { font-weight:700; color:var(--text); }
@@ -205,6 +226,7 @@ footer { gap:var(--space-md); margin-top:var(--block-end); }
   .rm-item:not(.planned) .rm-name { grid-column:span 2; }
   .rm-item:not(.planned) .rm-req { grid-area:1 / 3; }
   .rm-track { grid-column:1 / -1; }
+  .rm-delta { grid-row:auto; padding-left:0; gap:var(--space-xxs) var(--space-md); }
   .rm-bar { display:block; position:static; min-width:100%; }
   .rm-iss-btn,.rm-zero { justify-self:start; white-space:nowrap; }
   .planned .rm-top { grid-template-columns:minmax(0,1fr) auto auto; }

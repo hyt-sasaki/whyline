@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
 import type { Api } from "../github/api.ts";
 import { readAssignments, type Assignments } from "./assignments.ts";
+import { readHistory, type Counts, type History } from "./history.ts";
 import { sha } from "./turn.ts";
 
 export type Requirement = {
@@ -18,7 +19,31 @@ export type Project = {
   commands: string[];
   assignments: Assignments;
   requirements: Requirement[];
+  history: History;
 };
+
+export function count(reqs: Requirement[]): Counts {
+  return { reqTotal: reqs.length, counted: reqs.filter(r => r.state === "tested" || r.state === "confirmed").length };
+}
+
+function readLedger(files: string[]): Ledger {
+  return JSON.parse(execFileSync("cue", ["export", ...files, "-e", "{items: nodes, waiting: pending}"], {
+    encoding: "utf8", timeout: 15_000, stdio: ["ignore", "pipe", "pipe"],
+  }));
+}
+
+const evidence = (path: string) => /^acceptance\/.*\.test\.ts$|^rules\/[^/]+\.rq$/s.test(path);
+
+export function progressHistory(head: string, assignments: Assignments, cwd?: string) {
+  return readHistory(head, (ledger, paths) => {
+    // コマンドの有無は「未実装」と「未テスト」の区別に使う。どちらも分母だけに入る。
+    const data = readLedger(ledger);
+    const reqs = requirements(data, paths.filter(evidence), "", assignments);
+    const byGoal = Map.groupBy(reqs, r => r.goal);
+    return new Map(Object.keys(data.items).filter(id => data.items[id].kind === "Goal")
+      .map(id => [id, count(byGoal.get(id) ?? [])]));
+  }, cwd);
+}
 
 // Pages の生成には Node と CUE だけがある。テストも規則も実行せず、同じ REQ の複数ファイルをまとめる。
 export function project(): Project {
@@ -28,17 +53,16 @@ export function project(): Project {
   if (usage.error || usage.signal || usage.status !== 2) throw new Error("whyline の使い方を取得できません。");
   const commands = [...new Set([...usage.stderr.matchAll(/\bwhyline ([\w-]+)/g)].map(m => m[1]))];
   if (!commands.length) throw new Error("whyline の使い方からコマンドを読み取れません。");
-  const ledger = JSON.parse(execFileSync("cue", [
-    "export", ...ledgerFiles("ledger"), "-e", "{items: nodes, waiting: pending}",
-  ], options)) as Ledger;
+  const ledger = readLedger(ledgerFiles("ledger"));
   const files: string[] = [];
-  for (const [dir, suffix] of [["acceptance", ".test.ts"], ["rules", ".rq"]]) {
+  for (const dir of ["acceptance", "rules"]) {
     for (const file of readdirSync(dir, { recursive: dir === "acceptance", withFileTypes: true })) {
-      if (file.isFile() && file.name.endsWith(suffix)) files.push(join(file.parentPath, file.name));
+      if (file.isFile()) files.push(join(file.parentPath, file.name).replaceAll("\\", "/"));
     }
   }
   const assignments = readAssignments();
-  return { head, commands, assignments, requirements: requirements(ledger, files, usage.stderr, assignments) };
+  return { head, commands, assignments, requirements: requirements(ledger, files.filter(evidence), usage.stderr, assignments),
+    history: progressHistory(head, assignments) };
 }
 
 type Ledger = {
