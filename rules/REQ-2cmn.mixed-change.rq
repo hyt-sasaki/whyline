@@ -13,3 +13,4 @@ SELECT ?id ?message ?fix WHERE {
   BIND(CONCAT("検査側の ", ?check, " と実装側の ", ?impl, " を同じ差分で変えている") AS ?message)
   BIND("検査側（規則、受け入れテスト、定義ファイルの型、検査から呼ばれるファイルなど）の変更を先の PR に分け、マージしてから実装の PR を出す" AS ?fix)
 }
+# 試し
