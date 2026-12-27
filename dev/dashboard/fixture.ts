@@ -1,5 +1,6 @@
 import { repo, repositoryUrl as repository_url, type Api } from "../github/api.ts";
 import type { GitHubPull } from "../roadmap/roadmap.ts";
+import { readAssignments } from "./assignments.ts";
 import { requirements, type Project, type Requirement } from "./progress.ts";
 
 // 実データと混ざらないよう、2 回分の公開 API 応答を固定する。#108 のマージで #50 が空く。
@@ -92,6 +93,7 @@ export function mapFixture() {
   ];
   const project: Project = {
     head: hash(205), commands: ["init", "check", "query", "test"],
+    assignments: readAssignments(),
     requirements: counts.flatMap(([goal, tested, length], stage) => Array.from({ length }, (_, i): Requirement => ({
       id: `REQ-${stage}${String(i).padStart(3, "0")}`, goal, statement: `M${stage + 1} の要件 ${i + 1}`,
       state: i < tested ? "tested" : stage ? "planned" : "untested",
@@ -126,7 +128,7 @@ export function capabilityFixture() {
   f.project.requirements = requirements({ items, waiting: { "REQ-f8py": true, "REQ-qprx": true } }, [
     "acceptance/REQ-2cmn.mixed-change.test.ts", "rules/REQ-2cmn.mixed-change.rq",
     "rules/REQ-mmw4.decision-cycle.rq", "rules/REQ-f8py.unverified.rq",
-  ], "Usage: whyline init | whyline check");
+  ], "Usage: whyline init | whyline check", f.project.assignments);
   return f;
 }
 

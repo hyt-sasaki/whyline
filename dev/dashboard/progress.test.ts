@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readAssignments, tableFile } from "./assignments.ts";
+import { capabilities } from "./capabilities.ts";
 import { dashboard } from "./data.ts";
-import { capabilityFixture, mapFixture, now } from "./fixture.ts";
+import { capabilityFixture, fixture, mapFixture, now } from "./fixture.ts";
 import { html } from "./html.ts";
-import { assignments } from "./assignments.ts";
 import { mainCheck, project, requirements } from "./progress.ts";
 
 const text = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
@@ -94,7 +95,7 @@ test("REQ は検査ファイルが複数あっても 1 件、実装待ち・手�
   } as const;
   const result = requirements({ items, waiting: { c: true } }, [
     "rules/a.one.rq", "acceptance/sub/a.two.test.ts", "rules/b.rq", "rules/c.rq", "rules/d.rq", "rules/M1.rq",
-  ], "");
+  ], "", readAssignments());
   assert.deepEqual(result.map(r => r.state), ["tested", "tested", "pending", "manual", "untested"]);
   assert.deepEqual(result[0].files, ["acceptance/sub/a.two.test.ts", "rules/a.one.rq"]);
 });
@@ -109,7 +110,7 @@ test("同じ GOAL で人が確かめた manual だけを分数、棒、地図に
     ok: manual, unchecked: manual, other: manual, waiting: manual,
     noTest: { ...manual, verify: "test" }, noRule: { ...manual, verify: "rule" },
   } as const;
-  f.project.requirements = requirements({ items, waiting: { waiting: true } }, ["rules/unchecked.rq"], "");
+  f.project.requirements = requirements({ items, waiting: { waiting: true } }, ["rules/unchecked.rq"], "", f.project.assignments);
   assert.deepEqual(f.project.requirements.map(r => r.state),
     ["confirmed", "manual", "manual", "pending", "untested", "untested"]);
   const page = html(dashboard(f.api, now, f.project), null);
@@ -131,21 +132,44 @@ test("印、手動、検査ファイル、目的と入口、未テストの順�
   const ledger = { items, waiting: { waiting: true } };
   const files = ["waiting.test.ts", "manual.test.ts", "tested.test.ts"];
   const usage = "Usage: whyline init | whyline query impact <ID> | whyline route [--base <ref>]";
-  const result = requirements(ledger, files, usage);
+  const assignments = readAssignments();
+  const result = requirements(ledger, files, usage, assignments);
   assert.deepEqual(result.map(r => r.state), [
     "pending", "manual", "tested", "planned", "untested", "planned", "untested", "untested",
   ]);
-  assert.equal(requirements(ledger, files, usage + " | whyline query roadmap")[5].state, "untested");
+  assert.equal(requirements(ledger, files, usage + " | whyline query roadmap", assignments)[5].state, "untested");
 });
 
-test("割り当て表にある ID が定義ファイルにないときは失敗する。逆は割り当てなしとして許す", () => {
-  const defined = new Set(project().requirements.map(r => r.id));
-  const check = (ids: Iterable<string>) => {
-    for (const id of ids) assert.ok(defined.has(id), "定義ファイルにない ID " + id);
+test("入口の名前にかかわらず、使い方に載っていない cli だけを未実装にする", () => {
+  const req = { kind: "Req", goal: "M1", statement: "例", verify: "test" } as const;
+  const items = { M1: { kind: "Goal", status: "active" }, a: req, b: req, c: req } as const;
+  const assignments = readAssignments();
+  for (const [id, entry, type] of [["a", "試作", "cli"], ["b", "whyline 画面", "screen"], ["c", "whyline API", "api"]]) {
+    assignments.entries.set(entry, type);
+    assignments.places.set(id, { id, entry, condition: "正常系" });
+  }
+  const result = requirements({ items, waiting: {} }, [], "", assignments);
+  assert.deepEqual(result.map(r => r.state), ["planned", "untested", "untested"]);
+});
+
+test("定義ファイルと割り当て表の ID が一致し、全要件が地図に 1 回ずつ現れる", () => {
+  const check = (defined: Set<string>, placed: Set<string>) => {
+    const errors = [
+      ...Array.from(placed.difference(defined), id => `定義ファイルにない ID ${id} を ${tableFile} の places から削除してください。`),
+      ...Array.from(defined.difference(placed), id => `${id} の入口と条件を ${tableFile} の places に追加してください。`),
+    ];
+    if (errors.length) assert.fail(errors.join("\n"));
   };
-  check(assignments.keys());
-  defined.delete("REQ-mvyg");
-  assert.throws(() => check(assignments.keys()), /定義ファイルにない ID REQ-mvyg/);
+  const p = project();
+  check(new Set(p.requirements.map(r => r.id)), new Set(p.assignments.places.keys()));
+  const page = capabilities(dashboard(fixture().api, now, p)).body;
+  assert.doesNotMatch(page, /<th scope="row">割り当てなし<\/th>/);
+  const shown = [...page.matchAll(/<b>(REQ-\w+)<\/b>/g)].map(m => m[1]);
+  assert.deepEqual(shown.sort(), p.requirements.map(r => r.id).sort());
+
+  const ids = new Set(["REQ-mvyg"]);
+  assert.throws(() => check(new Set(), ids), /定義ファイルにない ID REQ-mvyg を ledger\/entries\.cue の places から削除/);
+  assert.throws(() => check(ids, new Set()), /REQ-mvyg の入口と条件を ledger\/entries\.cue の places に追加/);
 });
 
 test("main の check は生成対象のコミットに一致する結果だけを表示し、未確認や失敗を成功にしない", () => {

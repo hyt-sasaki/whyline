@@ -1,9 +1,9 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, normalize } from "node:path";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
 import type { Api } from "../github/api.ts";
-import { assignments } from "./assignments.ts";
+import { readAssignments, tableFile, type Assignments } from "./assignments.ts";
 import { sha } from "./turn.ts";
 
 export type Requirement = {
@@ -16,6 +16,7 @@ export type Requirement = {
 export type Project = {
   head: string;
   commands: string[];
+  assignments: Assignments;
   requirements: Requirement[];
 };
 
@@ -27,8 +28,10 @@ export function project(): Project {
   if (usage.error || usage.signal || usage.status !== 2) throw new Error("whyline の使い方を取得できません。");
   const commands = [...new Set([...usage.stderr.matchAll(/\bwhyline ([\w-]+)/g)].map(m => m[1]))];
   if (!commands.length) throw new Error("whyline の使い方からコマンドを読み取れません。");
+  // 割り当て表は readAssignments で一度だけ読む。
+  const definitions = ledgerFiles("ledger").filter(file => file !== normalize(tableFile));
   const ledger = JSON.parse(execFileSync("cue", [
-    "export", ...ledgerFiles("ledger"), "-e", "{items: nodes, waiting: pending}",
+    "export", ...definitions, "-e", "{items: nodes, waiting: pending}",
   ], options)) as Ledger;
   const files: string[] = [];
   for (const [dir, suffix] of [["acceptance", ".test.ts"], ["rules", ".rq"]]) {
@@ -36,7 +39,8 @@ export function project(): Project {
       if (file.isFile() && file.name.endsWith(suffix)) files.push(join(file.parentPath, file.name));
     }
   }
-  return { head, commands, requirements: requirements(ledger, files, usage.stderr) };
+  const assignments = readAssignments();
+  return { head, commands, assignments, requirements: requirements(ledger, files, usage.stderr, assignments) };
 }
 
 type Ledger = {
@@ -47,7 +51,7 @@ type Ledger = {
   waiting: Record<string, boolean>;
 };
 
-export function requirements({ items, waiting }: Ledger, paths: string[], usage: string): Requirement[] {
+export function requirements({ items, waiting }: Ledger, paths: string[], usage: string, { entries, places }: Assignments): Requirement[] {
   const filesById = Map.groupBy(paths, path => basename(path).split(".")[0]);
   // 「whyline query impact」があっても「whyline query roadmap」があるとは限らない。
   const commands = [...usage.matchAll(/\bwhyline [\w-]+(?: [\w-]+)*/g)].map(match => match[0]);
@@ -55,8 +59,8 @@ export function requirements({ items, waiting }: Ledger, paths: string[], usage:
     if (item.kind !== "Req") return [];
     const { goal, statement } = item;
     const parent = items[goal];
-    const entry = assignments.get(id)?.entry;
-    const absent = entry?.startsWith("whyline ") && !commands.includes(entry);
+    const entry = places.get(id)?.entry;
+    const absent = entry !== undefined && entries.get(entry) === "cli" && !commands.includes(entry);
     const files = (filesById.get(id) ?? []).sort();
     const manual = parent?.kind === "Goal" && parent.confirmed?.includes(id) ? "confirmed" : "manual";
     const state = waiting[id] ? "pending" : item.verify === "manual" ? manual : files.length ? "tested" :
