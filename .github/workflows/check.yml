@@ -25,3 +25,5 @@ jobs:
       - run: mise run check:ci
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          # Empty on a push to main: compare with the default base.
+          CHECK_BASE: ${{ github.base_ref && format('origin/{0}', github.base_ref) }}
