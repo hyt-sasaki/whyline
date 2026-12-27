@@ -1,12 +1,12 @@
 // REQ-hq6t: whyline guard denies a shell command that the project's own rules deny, before it runs.
 // The rules are Rego files in policy/ on the PR base. What the kit recommends is REQ-b8mt, the input is REQ-k602, and
 // rules that cannot be evaluated are REQ-p8th.
-// One test on purpose: while REQ-hq6t is pending, every pending test must fail.
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { check, pathWithoutCue } from "./run.ts";
+import { KIT, check, kitCopy, pathWithoutCue } from "./run.ts";
 import { guard, product, reason } from "./shell.ts";
 
 const deny = (program: string, message: string) => `package policy
@@ -43,5 +43,29 @@ test("whyline guard は、基点の policy/ が拒否するコマンドを、理
     const run = check(repo);
     assert.equal(run.status, 0, run.stderr);
     assert.equal(run.stderr.includes("コマンドの決まり：なし"), expected, run.stderr);
+  }
+});
+
+// The kit's own repository chose rules too. Run its real hook commands: a wrong matcher or a missing permission
+// would let every command through without a word.
+test("このリポジトリの 2 つのエージェントのフックが、選んだ決まりで Bash のコマンドを拒否する", (t) => {
+  const kit = kitCopy(t);
+  for (const settings of [".claude/settings.json", ".codex/hooks.json"]) {
+    const groups: { matcher: string; hooks: { command: string }[] }[] =
+      JSON.parse(readFileSync(join(KIT, settings), "utf8")).hooks.PreToolUse;
+    const commands = groups.filter(({ matcher }) => new RegExp(matcher).test("Bash")).flatMap(({ hooks }) => hooks);
+    assert.equal(commands.length, 1, settings);
+    const run = (command: string) => {
+      const { status, stdout, stderr } = spawnSync("sh", ["-c", commands[0].command], {
+        cwd: join(kit, "src"), encoding: "utf8", env: { ...process.env, MISE_TRUSTED_CONFIG_PATHS: kit },
+        input: JSON.stringify({ cwd: join(kit, "src"), hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command } }),
+      });
+      assert.equal(stderr, "", `${settings} ${command}`);
+      return reason({ status, stdout, stderr }, `${settings} ${command}`);
+    };
+    for (const command of ["git push --force", "git reset --hard HEAD~1", "git clean -fd", "rm -rf ../../other"]) {
+      assert.notEqual(run(command), undefined, `${settings} should deny ${command}`);
+    }
+    assert.equal(run("rm -rf ../dist && git status"), undefined, settings);
   }
 });

@@ -12,6 +12,7 @@ paths: {
 	"fixtures/":         "check"
 	"scenarios/":        "check"
 	"config/":           "check"
+	"policy/":           "check"
 	"ledger/schema.cue": "check"
 	"ledger/paths.cue":  "check"
 	"AGENTS.md":         "check"
