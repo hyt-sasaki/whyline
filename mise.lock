@@ -44,6 +44,53 @@ url = "https://github.com/aubepkg/aube/releases/download/v2.11.3/aube-v2.11.3-x8
 url_api = "https://api.github.com/repos/aubepkg/aube/releases/assets/829774776"
 provenance = "github-attestations"
 
+[[tools."aqua:open-policy-agent/opa"]]
+version = "1.23.3"
+backend = "aqua:open-policy-agent/opa"
+specifiers = ["1.23"]
+
+[tools."aqua:open-policy-agent/opa"."platforms.linux-arm64"]
+checksum = "sha256:74ebcc877967025eefbf609436ae620470ddb6a504547d577b717c5610fc85c5"
+checksum_source = "mise-versions"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_linux_arm64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/892011608"
+
+[tools."aqua:open-policy-agent/opa"."platforms.linux-arm64-musl"]
+checksum = "sha256:74ebcc877967025eefbf609436ae620470ddb6a504547d577b717c5610fc85c5"
+checksum_source = "mise-versions"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_linux_arm64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/892011608"
+
+[tools."aqua:open-policy-agent/opa"."platforms.linux-x64"]
+checksum = "sha256:eb9f15fa31dcef64b0becae753dbd3e27ec6fe7641748614d4ea7903af50bd1c"
+checksum_source = "mise-versions"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_linux_amd64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/892011436"
+
+[tools."aqua:open-policy-agent/opa"."platforms.linux-x64-musl"]
+checksum = "sha256:eb9f15fa31dcef64b0becae753dbd3e27ec6fe7641748614d4ea7903af50bd1c"
+checksum_source = "mise-versions"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_linux_amd64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/892011436"
+
+[tools."aqua:open-policy-agent/opa"."platforms.macos-arm64"]
+checksum = "sha256:25bb390076004088c21f5f8ecf99ff75f3d7510a208217301d8d009bc7d384f1"
+checksum_source = "mise-versions"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_darwin_arm64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/892011265"
+
+[tools."aqua:open-policy-agent/opa"."platforms.macos-x64"]
+checksum = "sha256:dd9596c39197c7aed6d828c96e44dab7014897f0dc50de1cb2f9c62a7fb8198d"
+checksum_source = "mise-versions"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_darwin_amd64"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/892011269"
+
+[tools."aqua:open-policy-agent/opa"."platforms.windows-x64"]
+checksum = "sha256:1e437b6baad831479e3a87a269095cfd2886c1e0c2fe50b017137e25beee650e"
+checksum_source = "mise-versions"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_windows_amd64.exe"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/892011647"
+
 [[tools.cue]]
 version = "0.18.0"
 backend = "aqua:cue-lang/cue"
