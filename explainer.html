@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>フックが呼ぶ検査も、実装と分ける | whyline · REQ-2vgv</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#162f3a;--tone:#486370;--pair:#006b60;--wash:#e8f6ef;--line:#cddbd8;--link:#006165;--paper:#fbfcf9;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.82 system-ui,"Noto Sans CJK JP","Yu Gothic",sans-serif;overflow-wrap:anywhere;line-break:strict}
+main{max-width:868px;padding:0 28px 48px;margin:0 auto}
+article,aside,section,figure,fieldset,details,pre,div,p,code{min-width:0}
+h1,h2,h3,p,figure,fieldset,dl,dt,dd{margin:0}
+h1,h2,h3{line-height:1.5;text-wrap:balance;letter-spacing:.012em}
+h1{font-size:clamp(25px,4.7vw,38px);margin:15px 0 9px;letter-spacing:-.028em;font-weight:810}
+h2{font-size:clamp(21px,3.6vw,27px);margin:2px 0 14px}
+h3{font-size:1.09rem;margin-bottom:8px}
+a{color:var(--link);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{color:#094792;text-decoration-thickness:2px}
+a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #cf773b;outline-offset:4px;border-radius:2px}
+code,pre,.mono,.seq{font-family:var(--mono)}
+code{color:#153d4c;font-weight:600;font-size:.94em}
+p+p{margin-top:8px}
+.rail,.meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;font-size:.83rem;color:var(--tone)}
+.rail{border-top:5px solid var(--ink);border-bottom:1px solid var(--line);padding:13px 0 12px}
+.rail b{letter-spacing:.06em;color:var(--ink)}
+.rail b:before{content:"";display:inline-block;width:8px;height:8px;border:3px solid var(--pair);border-radius:50%;margin-right:8px;vertical-align:-1px}
+.lead{font-size:1.02rem;max-width:47em;line-height:1.78}
+.alert{display:grid;grid-template-columns:auto 1fr;gap:0 16px;border-left:4px solid #a66a11;padding:11px 15px;margin:17px 0 0;background:#fff2d9;color:#573706;font-size:.91rem;line-height:1.68}
+.alert strong{white-space:nowrap;font-size:1.02rem}
+.alert code{color:inherit}
+section{margin-top:36px;border-top:1px solid #97aeac;padding-top:20px}
+.sectionname{color:var(--tone);font-size:.8rem;font-weight:630;letter-spacing:.02em}
+.seq{color:var(--pair);margin-right:10px;letter-spacing:.03em}
+.hero{margin:24px 0 0;padding:0;border-top:0}
+.hero h2{font-size:1.24rem;margin:0 0 8px}
+.case{font-size:.95rem}
+.compare{--gap:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin:14px 0 0;background:#fff;border:1px solid #b7ccca;border-radius:9px;overflow:hidden}
+.compare>div{text-align:center;position:relative;padding:12px var(--gap)}
+.compare .before{color:#405663}
+.compare .after{color:#005e55;background:var(--wash)}
+.compare .edition{border-bottom:1px solid var(--line);font-size:.88rem;line-height:1.48;padding:9px;letter-spacing:.01em;font-weight:700}
+.edition a{font:normal .87rem var(--mono);margin-left:4px}
+.compare .line{grid-column:1/-1;padding:0;font-size:.85rem;text-align:left;background:linear-gradient(to right,#fff 50%,var(--wash) 50%)}
+.line>div{position:relative;display:flex;align-items:center;gap:9px;margin-top:10px;padding:0 var(--gap);color:#526976}
+.line>div:before,.line>div:after{content:"";flex:1;height:1px;background:var(--line)}
+.compare code{color:inherit;display:block;font-size:clamp(13px,2.48vw,19px);letter-spacing:-.045em;line-height:1.4;font-weight:600}
+.compare .after code{font-weight:720}
+.compare small{display:block;font-size:.87rem;line-height:1.5;margin-top:4px}
+.arrow{position:absolute;left:0;top:calc(50% - 10px);transform:translate(-50%,-50%);width:38px;height:22px;z-index:1}
+blockquote{padding:0;margin:8px 0 0;color:var(--pair);font-weight:630;font-size:.92rem}
+details{border-top:1px solid var(--line);margin:16px 0 0;font-size:.91rem}
+summary{padding:10px 0;color:var(--link);cursor:pointer;font-weight:640}
+summary::marker{color:var(--pair)}
+details[open]{padding-bottom:4px}
+details p{margin:0 0 7px}
+pre{overflow-x:auto;max-width:100%;white-space:pre;padding:15px 16px;color:#eff8f6;background:#162f3a;font:13px/1.72 var(--mono);margin:7px 0 12px;border-radius:6px;tab-size:2}
+pre code{color:inherit;font:inherit}
+.small{font-size:.88rem;color:var(--tone)}
+.flow{position:relative;margin:20px 0 0 2px;display:grid;grid-template-columns:32px minmax(0,1fr);gap:0 16px}
+.dot{position:relative;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#e3f3ee;border:1px solid #69a398;font:700 .9rem var(--mono);color:var(--pair)}
+.flow>div{border-left:2px solid #bcd6d2;margin-left:15px;min-width:0}
+.flow>div:last-of-type{border-color:transparent}
+.dot{margin-left:-17px}
+.flow>article{padding:0 0 20px}
+.flow>article:last-child{padding-bottom:0}
+.flow h3{padding-top:2px}
+.flow p{font-size:.955rem}
+.command{margin:7px 0;padding:7px 10px;border-left:3px solid #6bada2;background:#eef5f3;font-size:.92rem;line-height:1.65}
+.command code{font-size:.94em}
+.keep{font-weight:750;color:var(--pair)}
+.dim{color:var(--tone)}
+.depgrid{display:grid;grid-template-columns:1.06fr 1fr;gap:8px 26px;align-items:center}
+.depgrid p{font-size:.95rem}
+.map{display:block;width:100%;max-width:408px;margin:0 auto}
+.map text{font:600 13.6px var(--mono);text-anchor:middle;fill:#1a3941}
+.map text.light{fill:white;font-size:14.5px}
+.map .new{fill:#006559}
+.map a{text-decoration:none}
+.map a:hover text{text-decoration:underline}
+.caption{text-align:center;color:var(--tone);font-size:.82rem;line-height:1.6;margin-top:10px}
+.key{display:inline-block;width:26px;margin:0 7px 0 0;border-top:3px solid var(--pair);vertical-align:.27em}
+.key.old{margin-left:15px;border-top:2px dashed #577680}
+fieldset{border:0;padding:0}
+legend{padding:0 0 12px;max-width:100%}
+.options{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:0 9px}
+.options input{accent-color:var(--pair);width:17px;height:17px;margin:0;cursor:pointer}
+.options label{cursor:pointer;font-weight:650;padding:8px 12px;border:1px solid #9bb4af;border-radius:6px;line-height:1.5;background:#fff}
+.options label:first-of-type{margin-right:12px}
+.options input:checked+label{border-color:#007063;color:#005f50;background:var(--wash);box-shadow:inset 0 0 0 1px var(--pair)}
+.response{display:none;grid-column:1/-1;font-size:.96rem;margin:14px 0 0;padding:12px 15px;background:var(--wash);border-left:3px solid var(--pair)}
+#one:checked~.wrong,#none:checked~.right{display:block}
+.response.wrong{background:#fff2d9;border-color:#a66a11}
+.fingerprint{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;font-size:.87rem;margin:4px 0 10px}
+.record{margin-top:22px;padding-top:17px;border-top:1px solid var(--line)}
+.record h3{letter-spacing:0;font-size:1.11rem}
+dl{display:grid;grid-template-columns:9.8em minmax(0,1fr);gap:10px 18px;margin-top:16px;font-size:.92rem;line-height:1.75}
+dt{color:var(--tone);font-size:.885rem;font-weight:650}
+dd strong{color:var(--pair)}
+.record details{margin:10px 0 0 10.9em}
+footer{border-top:2px solid var(--ink);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:26px 0 0;padding-top:12px;font-size:.88rem;gap:6px 16px}
+@media(max-width:700px){
+main{padding:0 19px 30px}
+.depgrid{grid-template-columns:minmax(0,1fr);gap:16px}
+dl{grid-template-columns:minmax(0,1fr);gap:2px}
+dd+dt{margin-top:6px}
+.record details{margin-left:0}
+.compare{--gap:7px}
+.compare>div{padding:8px var(--gap)}
+.arrow{width:24px}
+}
+@media(max-width:500px){
+body{font-size:15px}
+main{padding:0 15px 30px}
+.rail{padding:9px 0;font-size:.78rem}
+.lead{font-size:1rem}
+.alert{display:block;margin-top:14px;padding:9px 12px;font-size:.91rem}
+.alert strong{display:block;margin-bottom:2px}
+.hero{margin-top:18px}
+h1{line-height:1.38}
+h2{margin-bottom:11px}
+section{margin-top:27px;padding-top:15px}
+.edition a{margin-left:0;font-size:.78rem}
+.compare .edition{padding:8px 1px;font-size:.79rem}
+.compare code{font-size:clamp(11px,3.53vw,14px);letter-spacing:-.073em}
+.compare small{font-size:.8rem}
+.compare .line{font-size:.8rem}
+.line>div{margin-top:6px}
+.compare>div{padding:8px 2px}
+.arrow{width:17px}
+.flow{gap:0 9px;grid-template-columns:28px minmax(0,1fr)}
+.flow>div{margin-left:12px}
+.dot{width:26px;height:26px;margin-left:-14px}
+.flow h3{padding-top:0}
+.flow p,.record dl{font-size:.95rem}
+.record h3{font-size:1rem}
+.flow article{padding-bottom:17px}
+pre{padding:11px;font-size:12px}
+.options{gap:0 6px}
+.options label{padding:8px}
+.options label:first-of-type{margin-right:6px}
+}
+
+h1 span,.hero h2 span{display:inline-block}
+.lead{text-wrap:pretty}
+@media(max-width:500px){.lead{text-wrap:balance}}
+.compare small{display:flex;gap:7px;align-items:center;justify-content:center;line-height:1.55;margin-top:7px}
+.glyph{width:22px;height:22px}
+.rule{margin-top:12px;font-size:.96rem}
+.arrow{top:calc(50% - 14px)}
+@media(max-width:500px){
+.glyph{width:18px;height:18px}
+.compare small{gap:4px;margin-top:5px}
+.arrow{top:calc(50% - 11px)}
+}
+
+.lead code{display:inline-block}
+
+</style>
+</head>
+<body>
+<main>
+<header id="top">
+<div class="rail"><b>whyline</b><span><a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/ledger/specs.cue#L207-L213" >REQ-2vgv</a> 　PR の「何が変わるか」</span></div>
+<h1><span>フックが呼ぶ検査も、</span><span>実装と分ける</span></h1>
+<p class="lead">フックが自動で動かす検査 <code>docs/audit.ts</code> を弱め、実装 <code>src/a.ts</code> も変えたら、管理者はどこで気づけるでしょうか。</p><p class="lead">この PR を適用すると、<code>whyline check</code> が両方のファイルを挙げて違反を知らせ、<code>whyline route</code> は差分を全部読むよう勧めます。</p>
+<aside class="alert"><strong>未検証 2 件</strong> <div>GitHub が HTTP 403 を返し、<code>check:skills</code> で外部スキルを再取得できず、<code>check:workflows</code> で main の必須チェックを照合できませんでした。</div></aside>
+</header>
+<section class="hero">
+<h2>同じ差分を <span>PR の適用前後で</span><span>比べると</span></h2>
+<p class="case">この例では <code>docs/</code> と <code>.codex/</code> を <code>free</code>（通常はどちらの側にも数えない）、<code>src/</code> を <code>impl</code>（実装側）にしています。<code>docs/audit.ts</code> と <code>src/a.ts</code> を変え、変更後のコミット（HEAD）にだけ <code>.codex/config.toml</code> を追加しました。</p>
+<figure>
+<div class="compare">
+<div class="edition before">適用前　<a href="https://github.com/hyt-sasaki/whyline/commit/1eed43d" >1eed43d</a> </div>
+<div class="edition after">この PR　<a href="https://github.com/hyt-sasaki/whyline/commit/9515c32" >9515c32</a> </div>
+<div class="line"><div><a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/tools/check.ts#L30-L35" >whyline check</a> </div></div>
+<div class="before"><code>"violations":0</code><small><svg class="glyph" viewBox="0 0 28 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="14" r="11"/><path d="M8 14L12 18L20 10"/></svg>違反なし</small></div>
+<div class="after"><svg class="arrow" viewBox="0 0 38 22" aria-hidden="true"><path d="M2 11H34M25 3L34 11L25 19" fill="none" stroke="#006b60" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><code>"violations":1</code><small><svg class="glyph" viewBox="0 0 28 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3L26 24H2Z" fill="#a94a17" stroke="#a94a17"/><path d="M14 10V16" stroke="white" stroke-width="2.4"/><circle cx="14" cy="20" r="1.35" fill="white" stroke="none"/></svg>違反 1 件</small></div>
+<div class="line"><div><a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/tools/route.ts#L17-L35" >whyline route</a> </div></div>
+<div class="before"><code>"route":"auto-merge"</code><small><svg class="glyph" viewBox="0 0 28 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1 14Q14 -2 27 14Q14 30 1 14Z"/><circle cx="14" cy="14" r="4"/><path d="M4 3L24 25" stroke-width="5" stroke="#fff"/><path d="M4 3L24 25" stroke-width="2.1"/></svg>読まずにマージ</small></div>
+<div class="after"><svg class="arrow" viewBox="0 0 38 22" aria-hidden="true"><path d="M2 11H34M25 3L34 11L25 19" fill="none" stroke="#006b60" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><code>"route":"read-all"</code><small><svg class="glyph" viewBox="0 0 28 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1 14Q14 -2 27 14Q14 30 1 14Z"/><circle cx="14" cy="14" r="4"/></svg>全部読む</small></div>
+</div>
+<figcaption class="small">実際の出力から違反件数とレビュー区分を抜粋。</figcaption>
+</figure>
+<p class="rule"><a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/ledger/specs.cue#L207-L213" >REQ-2vgv</a>  に従って、フックが呼ぶ <code>docs/audit.ts</code> を <code>check</code>（検査側）に数えます。その結果、実装側の <code>src/a.ts</code> との同時変更が従来の規則 <a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/rules/REQ-2cmn.mixed-change.rq#L1-L14" >REQ-2cmn</a>  に違反します。</p>
+<details><summary>入力した設定とコマンド、違反の全文</summary><p>例のリポジトリで <code>.codex/config.toml</code> に加えた内容です。</p><pre tabindex="0"><code>[[hooks.PreToolUse]]
+matcher = "Bash"
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = "node docs/audit.ts"</code></pre><p><code>docs/audit.ts</code> の <code>check()</code> を <code>skip()</code> に、<code>src/a.ts</code> の <code>a</code> を <code>b</code> に変えました。PR の適用前後で同じ差分に対して次の 2 つを実行しました。</p><pre tabindex="0"><code>./node_modules/.bin/whyline check
+./node_modules/.bin/whyline route</code></pre><p>この PR を適用したあとに <code>whyline check</code> が出した違反の行です。</p><pre tabindex="0"><code>{"rule":"REQ-2cmn","verdict":"violation","id":"docs/audit.ts","message":"検査側の docs/audit.ts と実装側の src/a.ts を同じ差分で変えている","fix":"2 回に分けて、この順で main に入れてください。1 回目：.codex/config.toml、docs/audit.ts。2 回目：src/a.ts。"}</code></pre><p><code>whyline route</code> の理由は次のとおりです。</p><pre tabindex="0"><code>docs/audit.ts は「check」です。</code></pre></details></section>
+<section><div class="sectionname"><span class="seq">01</span>PR の「見てほしい所」</div><h2>フックを外す PR でも気づけるのはなぜ？</h2>
+<p>変更前のコミット（基点）と HEAD で別々に呼び出し先を調べ、両方の結果を合わせます。たとえば、フックを外す PR で <code>docs/audit.ts</code> も変えれば、基点にあるフックの設定から検査側だと分かります。</p>
+<div class="flow">
+<div><span class="dot">1</span></div>
+<article><h3><a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/kernel/changes.ts#L107-L114" >3 つの設定で hooks を読む</a> </h3>
+<p><code>.claude/settings.json</code>、<code>.codex/hooks.json</code>、<code>.codex/config.toml</code> が対象です。<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/ledger/decisions.cue#L449-L456" >この 3 つを選んだ理由</a> </p></article>
+<div><span class="dot">2</span></div>
+<article><h3><a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/kernel/changes.ts#L56-L90" >リポジトリのファイルと照合する</a> </h3>
+<p><code>command</code> だけならシェルの文を実行せずに語に分け、<code>args</code> が配列なら <code>command</code> と各引数を 1 語ずつ扱います。語が変数やコマンドの結果で始まり、すぐに <code>/</code> が続くときは、その後ろをリポジトリ内のパスと比べます。</p>
+<div class="command"><code class="dim">"$CLAUDE_PROJECT_DIR"/</code><code class="keep">docs/audit.ts</code><br>
+<code class="dim">$(git rev-parse --show-toplevel)/</code><code class="keep">docs/audit.ts</code></div>
+<p>この 2 つの例で照合するのは、どちらも <code class="keep">docs/audit.ts</code> です。</p></article>
+<div><span class="dot">3</span></div>
+<article><h3><a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/kernel/changes.ts#L156-L161" >基点と HEAD の呼び出し先を合わせる</a> </h3>
+<p>呼び出し先を検査側の候補に加え、<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/kernel/paths.ts#L69-L82" >既存の分類の決まり</a>  に従います。<code>src/kernel/guard.ts</code> は、フックが呼んでも <code>src/</code> の <code>impl</code> が優先され、実装側に残ります。</p>
+<p class="small"><a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/ledger/paths.cue#L3-L8" >実際の分類</a> 　<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/.claude/settings.json#L14-L22" >settings.json のフック</a> 　<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/.codex/hooks.json#L14-L22" >hooks.json のフック</a> </p></article>
+</div></section>
+<section><div class="sectionname"><span class="seq">02</span>変更した依存関係</div><h2>2 つのコマンドはどこを共有する？</h2>
+<div class="depgrid"><figure>
+<svg class="map" viewBox="0 0 388 261" data-deps-map="true" role="img" aria-label="check.ts と route.ts が changes.ts を呼び、changes.ts から unbash と node:module への依存が増えました。">
+<defs>
+<marker id="pointer" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M1 1L5 3L1 5Z" fill="#007267"/></marker>
+<marker id="oldpointer" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M1 1L6 4L1 7Z" fill="#56757e"/></marker>
+</defs>
+<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/tools/check.ts#L30-L32" ><path data-from="src/tools/check.ts" data-to="src/kernel/changes.ts" data-change="unchanged" d="M94 49V66Q94 76 104 76H141Q151 76 151 86V105" stroke-dasharray="5 4" stroke="#56757e" stroke-width="1.8" fill="none" marker-end="url(#oldpointer)"/></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/tools/route.ts#L39-L45" ><path data-from="src/tools/route.ts" data-to="src/kernel/changes.ts" data-change="unchanged" d="M294 49V66Q294 76 284 76H247Q237 76 237 86V105" stroke-dasharray="5 4" stroke="#56757e" stroke-width="1.8" fill="none" marker-end="url(#oldpointer)"/></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/kernel/changes.ts#L59-L63" ><path data-from="src/kernel/changes.ts" data-to="unbash" data-change="added" d="M151 153V168Q151 178 141 178H104Q94 178 94 188V209"  stroke="#007267" stroke-width="3.1" fill="none" marker-end="url(#pointer)"/></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/kernel/changes.ts#L59-L63" ><path data-from="src/kernel/changes.ts" data-to="node:module" data-change="added" d="M237 153V168Q237 178 247 178H284Q294 178 294 188V209"  stroke="#007267" stroke-width="3.1" fill="none" marker-end="url(#pointer)"/></a> 
+<g fill="#fff" stroke="#007267" stroke-width="2">
+<circle cx="121" cy="178" r="10"/><path d="M116 178H126M121 173V183"/>
+<circle cx="267" cy="178" r="10"/><path d="M262 178H272M267 173V183"/>
+</g>
+<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/tools/check.ts#L30-L35" ><rect id="check" x="3" y="5" width="182" height="44" rx="5" fill="#fff" stroke="#7b999c" stroke-width="1.5"/><text class="" data-explainer-shape="check" x="94.0" y="32.0">src/tools/check.ts</text></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/tools/route.ts#L39-L45" ><rect id="route" x="203" y="5" width="182" height="44" rx="5" fill="#fff" stroke="#7b999c" stroke-width="1.5"/><text class="" data-explainer-shape="route" x="294.0" y="32.0">src/tools/route.ts</text></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/kernel/changes.ts#L107-L114" ><rect id="changes" x="65" y="107" width="258" height="46" rx="5" fill="#163a47" stroke="#163a47" stroke-width="1.5"/><text class="light" data-explainer-shape="changes" x="194.0" y="135.0">src/kernel/changes.ts</text></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/package.json#L36" ><rect id="parser" x="3" y="212" width="182" height="44" rx="21" fill="#e2f6ec" stroke="#007464" stroke-width="1.5"/><text class="new" data-explainer-shape="parser" x="94.0" y="239.0">unbash</text></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/kernel/changes.ts#L1-L7" ><rect id="module" x="203" y="212" width="182" height="44" rx="21" fill="#e2f6ec" stroke="#007464" stroke-width="1.5"/><text class="new" data-explainer-shape="module" x="294.0" y="239.0">node:module</text></a> 
+</svg><figcaption class="caption"><span class="key"></span>今回追加した依存<span class="key old"></span>以前からの依存</figcaption></figure>
+<div><p>矢印の先が使われる側です。両方のコマンドが <a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/kernel/changes.ts#L149-L161" >同じ処理</a>  で呼び出し先を集めます。</p>
+<p><code>changes.ts</code> はフックの設定があるときだけ、Node.js 標準の <code>node:module</code> を使って既存のシェルパーサー <code>unbash</code> を読み込みます。</p>
+<p><code>whyline guard</code> の処理は実行ファイルのフォルダー名を落とすので、ここでは <code>unbash</code> が読み取った語を直接使います。</p>
+<p class="small"><a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/external/shell.ts#L111-L115" >実行ファイル名の扱い</a> 　<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/kernel/changes.ts#L59-L84" >フックの語の読み方</a> </p></div></div>
+<details><summary>地図に載せた依存と比較のコマンド</summary><p>追加 2 本、削除 0 本。変わらない 8 本のうち、呼び出し元を示す 2 本を載せました。</p><pre tabindex="0"><code>mise run deps:diff -- 1eed43dfd304923c92c95357bfbd1e3d0ad69dc1 9515c325c9274c3fc7d0f7030de2f0b2f3e87dd9 --json</code></pre></details></section>
+<section><div class="sectionname"><span class="seq">03</span>コードを読んで予想する</div><h2>ファイル名まで指定したら？</h2>
+<fieldset>
+<legend>最初の例で、基点にも HEAD にも <code>docs/audit.ts</code> そのものを <code>free</code> と書いておいたら、<code>whyline check</code> の違反は何件でしょうか。　<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/kernel/paths.ts#L69-L82" >判定をコードで見る</a> </legend>
+<div class="options">
+<input id="one" type="radio" name="quiz"><label for="one">違反 1 件</label>
+<input id="none" type="radio" name="quiz"><label for="none">違反 0 件</label>
+<div class="response wrong">違反は 0 件です。違反が 1 件出た最初の例で <code>docs/audit.ts</code> に当たる指定はフォルダーの <code>docs/</code> だけでした。今回はファイル名まで書いた <code>free</code> が優先されるので、実装側の <code>src/a.ts</code> だけが残ります。 <a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/kernel/paths.ts#L69-L82" >判定の順を確認する</a> </div>
+<div class="response right">0 件です。最初の例で <code>docs/audit.ts</code> に当たる指定はフォルダーの <code>docs/</code> だけでした。今回はファイル名まで書いた <code>free</code> が優先されるので、実装側の <code>src/a.ts</code> だけが残ります。 <a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/src/kernel/paths.ts#L69-L82" >ファイル名との一致を見る</a> </div>
+</div></fieldset>
+</section>
+<section><div class="sectionname"><span class="seq">04</span>PR の「判断してほしいこと」</div><h2>確かめたこと</h2>
+<div class="fingerprint">確かめた commit <a href="https://github.com/hyt-sasaki/whyline/commit/9515c32" ><code>9515c325c9274c3fc7d0f7030de2f0b2f3e87dd9</code></a> </div>
+<p><code>output:diff</code> で <code>1eed43d</code> と <code>9515c32</code> を比べると、<code>whyline check</code> や <code>whyline route</code> など既存の 34 場面で、終了コードと出力に違いはありませんでした。</p>
+<details><summary>34 場面の比較とコマンド</summary><pre tabindex="0"><code>mise run output:diff -- 1eed43dfd304923c92c95357bfbd1e3d0ad69dc1 9515c325c9274c3fc7d0f7030de2f0b2f3e87dd9
+比較できた 34 場面は違いなし</code></pre><p><a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/dev/issue-pr/output-diff.ts#L31-L72" >比較した場面の一覧</a> </p></details>
+<p>この比較には、フックが呼ぶファイルを実装と一緒に変える例がありません。そこで、配布用のパッケージを小さなリポジトリに入れ、次の 4 点を確かめました。</p>
+<article class="record"><h3>1　フックを追加・削除した場合</h3><dl><dt>確かめたこと</dt><dd><code>.claude/settings.json</code>、<code>.codex/hooks.json</code>、<code>.codex/config.toml</code> で、基点か HEAD の片方だけにフックがあるときも検査と実装の同時変更を検出できるかを確かめました。</dd><dt>自動の検査で足りない理由</dt><dd>受け入れテストには <code>.codex/hooks.json</code> の削除がありますが、3 つの設定それぞれの追加と削除はまだそろっていません。　<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/acceptance/REQ-2vgv.hook-files.test.ts#L51-L56" >受け入れテスト</a> </dd><dt>確かめ方と結果</dt><dd>設定を 1 つずつ足すか消すかして、<code>docs/audit.ts</code> と <code>src/a.ts</code> も変えると、6 通りとも違反 1 件で <code>read-all</code> でした。<strong>通った。</strong></dd><dt>これで足りると言える理由</dt><dd>この確認では <code>.claude/</code> と <code>.codex/</code> も <code>free</code> にしているので、違反に挙がる検査側のファイルは <code>docs/audit.ts</code> だけです。</dd></dl><details><summary>コマンドと実際の出力を見る</summary><pre tabindex="0"><code>./node_modules/.bin/whyline check
+./node_modules/.bin/whyline route</code></pre><p>設定ごとに、基点だけに置いたときと HEAD だけに置いたときの出力は同じです。最初の図に載せた TOML の例を除き、検査側のファイルと違反の理由を示す行を抜粋しました。</p><p><code>.claude/settings.json</code> の <code>whyline check</code>（終了 1）</p><pre tabindex="0"><code>{"rule":"REQ-2cmn","verdict":"violation","id":"docs/audit.ts","message":"検査側の docs/audit.ts と実装側の src/a.ts を同じ差分で変えている","fix":"2 回に分けて、この順で main に入れてください。1 回目：.claude/settings.json、docs/audit.ts。2 回目：src/a.ts。"}</code></pre><p><code>.codex/hooks.json</code> の <code>whyline check</code>（終了 1）</p><pre tabindex="0"><code>{"rule":"REQ-2cmn","verdict":"violation","id":"docs/audit.ts","message":"検査側の docs/audit.ts と実装側の src/a.ts を同じ差分で変えている","fix":"2 回に分けて、この順で main に入れてください。1 回目：.codex/hooks.json、docs/audit.ts。2 回目：src/a.ts。"}</code></pre><p>6 通りの <code>whyline route</code> の標準出力は同じでした（終了 0）。</p><pre tabindex="0"><code>{"route":"read-all","reasons":["docs/audit.ts は「check」です。"],"kinds":["development"]}</code></pre></details></article>
+<article class="record"><h3>2　実際の guard.ts と実装側の分類</h3><dl><dt>確かめたこと</dt><dd>リポジトリのフックが <code>cd</code> のあとに <code>exec node</code> で呼ぶ <code>src/kernel/guard.ts</code> は、実装側に残るかを確かめました。</dd><dt>自動の検査で足りない理由</dt><dd>受け入れテストは実装同士の例を扱いますが、実際の <code>guard.ts</code> と検査側のファイルを変える例はありません。　<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/acceptance/REQ-2vgv.hook-files.test.ts#L58-L60" >受け入れテスト</a> </dd><dt>確かめ方と結果</dt><dd><code>guard.ts</code> と一緒に <code>src/a.ts</code> を変えると違反 0 件、<code>check</code>（検査側）に指定した <code>docs/audit.ts</code> を変えると違反 1 件でした。<strong>通った。</strong></dd><dt>これで足りると言える理由</dt><dd>もし <code>guard.ts</code> がどちらの側にも数えられなければ、検査側と組み合わせても違反は出ません。</dd></dl><details><summary>コマンドと実際の出力を見る</summary><pre tabindex="0"><code>./node_modules/.bin/whyline check
+./node_modules/.bin/whyline route</code></pre><p><a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/.codex/hooks.json#L14-L22" >実際のフックの設定</a>  と同じコマンドを使いました。</p><p>実装と変更 · <code>whyline check</code> の標準出力（終了 0）</p><pre tabindex="0"><code>{"rules":9,"violations":0}</code></pre><p>検査と変更 · <code>whyline check</code> の標準出力（終了 1）</p><pre tabindex="0"><code>{"rule":"REQ-2cmn","verdict":"violation","id":"docs/audit.ts","message":"検査側の docs/audit.ts と実装側の src/kernel/guard.ts を同じ差分で変えている","fix":"2 回に分けて、この順で main に入れてください。1 回目：docs/audit.ts。2 回目：src/kernel/guard.ts。"}
+{"rules":9,"violations":1}</code></pre><p><code>whyline route</code> は順に <code>auto-merge</code>、<code>read-all</code> でした。</p></details></article>
+<article class="record"><h3>3　設定の欠落と構文エラー</h3><dl><dt>確かめたこと</dt><dd>設定がなければ判定を続け、壊れていれば <code>whyline check</code> と <code>whyline route</code> がどちらも評価を止めるかを確かめました。</dd><dt>自動の検査で足りない理由</dt><dd>フックの受け入れテストで不正な設定を試すのは、HEAD の <code>.claude/settings.json</code> に対する <code>whyline check</code> だけです。　<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/acceptance/REQ-2vgv.hook-files.test.ts#L62-L64" >受け入れテスト</a> </dd><dt>確かめ方と結果</dt><dd>設定が 1 つもないと両方の終了コードは 0、各設定を基点と HEAD で別々に壊すと、壊れた <code>mise.toml</code> と同じく 2 でした。<strong>通った。</strong></dd><dt>これで足りると言える理由</dt><dd>JSON も TOML もフックを探す前にファイル全体を読み取るので、構文エラーがあっても「フックなし」とは判定しません。</dd></dl><details><summary>コマンドと実際の出力を見る</summary><pre tabindex="0"><code>./node_modules/.bin/whyline check
+./node_modules/.bin/whyline route</code></pre><p>設定なし · <code>whyline check</code> の標準出力（終了 0）</p><pre tabindex="0"><code>{"rules":9,"violations":0}</code></pre><p>設定なし · <code>whyline route</code> の標準出力（終了 0）</p><pre tabindex="0"><code>{"route":"auto-merge","reasons":["削除分を 1/10 で数えると、実装の差分は 1.1 行、2.2 バイトです。上限は 400 行、32000 バイトです。"],"kinds":["development"]}</code></pre><p>不正な入力は JSON の <code>{</code> と TOML の <code>[hooks.</code> です。どちらのコマンドも、どちらの時点で壊しても、形式ごとに同じ標準エラーを出しました。</p><p>2 つの JSON（終了 2）</p><pre tabindex="0"><code>cannot evaluate: Expected property name or '}' in JSON at position 1 (line 1 column 2)</code></pre><p>TOML と比較用の <code>mise.toml</code>（終了 2）</p><pre tabindex="0"><code>cannot evaluate: Command failed: cue export toml: - --out json
+expected key but reached end of input:
+    -:1:7</code></pre></details></article>
+<article class="record"><h3>4　空白や記号を含む引数</h3><dl><dt>確かめたこと</dt><dd><code>args</code> に書いた空白や <code>$()</code> をシェルの構文として読み直さないかを確かめました。</dd><dt>自動の検査で足りない理由</dt><dd>受け入れテストの配列には空白を含むファイル名やコマンドに見える引数がありません。　<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/acceptance/REQ-2vgv.hook-files.test.ts#L10-L17" >受け入れテスト</a> </dd><dt>確かめ方と結果</dt><dd>実装も変えたとき、<code>docs/test case.ts</code> を引数で指定した例は違反 1 件、<code>$(node docs/audit.ts)</code> という文字列を渡した例は 0 件でした。<strong>通った。</strong></dd><dt>これで足りると言える理由</dt><dd>引数を空白で分割すると前者を見落とし、シェルの文として解析すると後者まで検査側に数えてしまいます。</dd></dl><details><summary>コマンドと実際の出力を見る</summary><pre tabindex="0"><code>./node_modules/.bin/whyline check
+./node_modules/.bin/whyline route</code></pre><p><code>.claude/settings.json</code> に書いた 2 通りの設定の抜粋です。</p><pre tabindex="0"><code>{"command":"node","args":["${CLAUDE_PROJECT_DIR}/docs/test case.ts"]}
+{"command":"printf","args":["$(node docs/audit.ts)"]}</code></pre><p>空白を含むファイル名 · <code>whyline check</code> の標準出力（終了 1）</p><pre tabindex="0"><code>{"rule":"REQ-2cmn","verdict":"violation","id":"docs/test case.ts","message":"検査側の docs/test case.ts と実装側の src/a.ts を同じ差分で変えている","fix":"2 回に分けて、この順で main に入れてください。1 回目：docs/test case.ts。2 回目：src/a.ts。"}
+{"rules":9,"violations":1}</code></pre><p>コマンドに見える文字列 · <code>whyline check</code> の標準出力（終了 0）</p><pre tabindex="0"><code>{"rules":9,"violations":0}</code></pre><p><code>whyline route</code> は順に <code>read-all</code>、<code>auto-merge</code> でした。</p></details></article>
+</section>
+<footer><span>whyline　<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/ledger/specs.cue#L207-L213" >REQ-2vgv</a> 　<a href="https://github.com/hyt-sasaki/whyline/blob/9515c32/ledger/specs.cue#L199-L205" >REQ-2cmn</a> </span><a href="#top">判定の比較に戻る</a></footer>
+</main>
+</body></html>
