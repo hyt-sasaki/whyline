@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>GitHub 専用の変数と gh を使う場所 | whyline #280</title>
+<style>:root{--ink:#172f3c;--muted:#465f6b;--line:#cbd9d8;--mint:#076756;--warm:#974127;--paper:#fff;--base:#f4f7f5;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.78 system-ui,"Noto Sans CJK JP","Yu Gothic",sans-serif;overflow-wrap:anywhere;line-break:strict}
+main{max-width:866px;margin:auto;padding:0 clamp(16px,5vw,46px) 70px}p,figure,h1,h2,h3,ul,dl{margin:0}p+p{margin-block-start:.72em}
+a{color:#005c76;text-underline-offset:.21em;text-decoration-thickness:1px}a:focus-visible,summary:focus-visible,pre:focus-visible,input:focus-visible+label{outline:3px solid #be6115;outline-offset:3px}a:hover{color:#883b19}
+code,pre,svg text,.mono{font-family:var(--mono);font-variant-ligatures:none}code{font-size:.92em;background:#ecf2f2;padding:.06em .22em;border-radius:3px;color:#153b4b}a code{color:inherit;background:transparent;padding:0}
+pre{white-space:pre;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;font-size:13px;line-height:1.75;background:#132b36;color:#f7fafb;padding:15px 16px;margin:.7rem 0 0;border-radius:5px;tab-size:3}
+h1,h2,h3{font-weight:720;text-wrap:pretty;line-height:1.47}h1{font-size:clamp(26px,4.3vw,38px);margin:20px 0 13px;letter-spacing:-.035em}h2{font-size:clamp(21px,3.15vw,27px);letter-spacing:-.025em;margin:0 0 .7em}h3{font-size:18px}em{font-style:normal}
+.mast{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:13px;font-weight:600;border-bottom:1px solid var(--line);padding:17px 0 14px}.brand{font:700 17px var(--mono);letter-spacing:-.06em}.brand:before{content:"";display:inline-block;width:20px;height:10px;background:linear-gradient(141deg,transparent 0 38%,var(--mint) 39% 53%,transparent 54%);border-block:2px solid var(--mint);transform:skewX(-17deg);margin-right:8px;vertical-align:-1px}
+.lead{font-size:1.04rem}.lead p+p{margin-top:.4rem}.lead strong{color:var(--mint)}
+.caution{background:#fff4e2;border-left:4px solid #bc672a;margin:18px 0 6px;padding:14px 18px;font-size:14px;color:#613819;line-height:1.66}.caution h3{color:#713713;font-size:16px;margin-bottom:5px}.caution p+p{margin-top:.32em}.caution code{color:inherit;background:transparent;padding:0}
+section{margin-top:44px;border-top:1px solid var(--line);padding-top:22px}.kicker{display:block;font:650 12.5px/1.5 system-ui,sans-serif;color:var(--mint);letter-spacing:.055em;margin-bottom:8px}
+figcaption,.small,.meta,footer{font-size:14px;line-height:1.7;color:var(--muted)}figcaption{margin:10px 0}.meta{margin-bottom:13px}
+.compare{display:grid;grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr);align-items:center;gap:24px;margin:18px 0 14px}
+.number{display:block;font-size:14px;font-weight:600}.number span{display:block;color:var(--muted);font-weight:500;margin-bottom:.35rem}.number strong{font-size:50px;font-variant-numeric:tabular-nums;line-height:1.12;letter-spacing:-.05em;margin-right:5px}
+.before{color:var(--warm)}.after{color:var(--mint)}.bars{display:flex;gap:4px;margin:10px 0 4px}.bars i{display:block;flex:1;height:13px;position:relative;background:currentColor;clip-path:polygon(0 0,75% 0,100% 40%,100% 100%,0 100%)}.after .bars i{background:transparent;border:1px dashed #589483;clip-path:none}
+svg{display:block;width:100%;height:auto}svg a:hover rect{stroke:#bd6326;stroke-width:2.4px}.arrow{align-self:center}
+details{margin-top:12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}details+details{margin-top:0;border-top:0}summary{cursor:pointer;font-weight:640;font-size:15px;color:#195167;padding:.7em 0;line-height:1.6}summary::marker{color:var(--mint)}.fold{min-width:0;font-size:14px;padding:0 0 14px}.fold p{margin-top:.45em}
+.traces{display:grid;grid-template-columns:1fr 1fr;gap:12px}.traces div,.dual figure{min-width:0}.traces pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12.6px;margin-top:4px;line-height:1.58;background:#f1f6f5;color:var(--ink);height:auto;border-left:3px solid var(--mint);border-radius:0;padding:10px 11px}.traces div:first-child pre{border-color:var(--warm);background:#fcf1e8}
+.dual{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:22px 0 0}.dual h3{padding-bottom:9px;font-size:15px}.flow{max-width:390px;margin-inline:auto}.small a{font-weight:550}.paired{margin:12px 0}.paired b{font-size:14px;color:var(--mint)}
+.limits{padding:14px 0 0;line-height:1.7;font-size:15px}.limits p+p{margin-top:.45em}.limits b{font-size:14px}
+.decision{display:grid;grid-template-columns:128px minmax(0,1fr);gap:18px;padding:14px 0;border-bottom:1px solid var(--line)}.decision h3{font-size:15.5px;color:var(--mint)}.decision div{min-width:0}.decision details{border-bottom:0;margin-bottom:-5px}.suggestion{padding:8px 12px;margin-top:9px;background:#f2f6f6;color:#224f57;font-size:14px}
+ul{padding-left:1.25em}li+li{margin-top:4px}li::marker{color:var(--mint)}.branch{margin:18px auto 12px;max-width:410px}
+fieldset{min-inline-size:0;border:0;margin:0;padding:0}legend{font-size:14px;color:var(--muted);font-weight:600;padding:0 0 3px}input[type=radio]{position:absolute;width:1px;height:1px;opacity:.001}label{display:flex;align-items:center;gap:12px;cursor:pointer;border:1px solid #a8bdbc;border-radius:4px;padding:10px 14px;margin-top:7px}label em{font:700 16px var(--mono);color:var(--mint)}label:hover{background:#f2f6f6}.explain{display:none;padding:11px 14px;font-size:15px}input:checked+label{box-shadow:inset 4px 0 var(--mint);border-color:var(--mint)}input:checked+label+.explain{display:block}.yes{background:#e3f4ec}.no{background:#fff3e9}
+.proof{padding:18px 0;font-size:15px;border-top:1px solid var(--line)}.proof header{display:flex;gap:11px;align-items:baseline;margin-bottom:11px}.proof header span{font:700 15px var(--mono);color:var(--mint)}.proof p+p{margin-top:.55em}.proof p b{color:#355864;font-size:14px}.proof details{border-bottom:0;margin-top:8px}.proof summary{font-size:14.5px}.proof .fold{padding:0 0 5px}.good{color:var(--mint)}.blocked{color:#93420e}.proof code{background:transparent;padding:0}
+.map{max-width:335px;margin:13px auto 6px}.footnote{padding:10px 0}footer{border-top:2px solid #1f5051;padding-top:17px;margin-top:24px}
+@media(max-width:650px){body{font-size:15px;line-height:1.72}.lead{font-size:15px}.mast{padding:13px 0 11px}.brand{font-size:16px}.mast>span:last-child{font-size:12px}
+h1{margin:16px 0 10px}section{margin-top:32px;padding-top:19px}.caution{padding:11px 12px}.caution h3{font-size:15px}
+.compare{gap:11px;grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr)}.number{font-size:12px}.number strong{font-size:41px}.bars{gap:2px}.bars i{height:10px}
+.dual,.traces,.decision{grid-template-columns:minmax(0,1fr);gap:11px}.dual{gap:17px}.decision{gap:7px}.decision h3{font-size:16px}.dual h3{padding-bottom:6px}.proof h3{font-size:17px}summary,.proof summary{font-size:14px}.proof{font-size:14.6px}.traces pre{font-size:12.5px}.flow{max-width:355px}}
+@media(prefers-reduced-motion:no-preference){label,svg rect{transition:background-color .15s ease,border-color .15s ease,stroke .15s ease}}
+.lock{display:inline-block}.answer{font-size:1.02em;font-weight:650;margin:-3px 0 11px}.caution a{display:inline-block;margin-top:5px}.caution .code{font-size:.94em}
+@media(max-width:420px){.lead{font-size:14.5px;line-height:1.65}.answer{font-size:14.5px}h1{line-height:1.34;letter-spacing:-.045em}.caution{font-size:13.6px;margin-top:13px;line-height:1.57}.caution li+li{margin-top:3px}h2{font-size:20px}}</style></head><body>
+<main>
+<div class="mast"><span class="brand">whyline</span><span><a href="https://github.com/hyt-sasaki/whyline/issues/280" >#280</a>　PR「何が変わるか」の補足</span></div>
+<h1>比較先のブランチ名は<span class="lock">どこで渡す？</span></h1>
+<p class="answer"><a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/.github/workflows/check.yml#L25-L29" >workflow から <code>CHECK_BASE</code> で渡します。</a></p>
+<div class="lead"><p><a href="https://github.com/hyt-sasaki/whyline/pull/275" >PR #275</a> の最初の版では、<a href="https://github.com/hyt-sasaki/whyline/blob/e13869f/mise.toml#L29" ><code>mise.toml</code></a> が比較先を <code>GITHUB_BASE_REF</code> から直接読んでいました。GitHub 専用の名前があちこちにあると、開発者は別のサービスに移るときに直す場所を一つずつ探すことになります。</p>
+<p>GitHub のコマンドラインツール <code>gh</code> を起動する場所も、開発用の <strong>5 ファイルから 1 ファイル</strong> にまとめました。</p></div>
+<aside id="not-checked" class="caution" aria-label="確認が残ること"><h3>未検証 5 件　マージの判断は保留</h3>
+<ul><li>HTTP 403 で <code>main</code> の必須チェックと外部スキルを照合できず、<code>mise run check</code> は前者で停止。</li>
+<li>Issue #280 本文の ID を照合するコマンドは警告で終了。</li>
+<li>開発用の道具から GitHub への実際の書き込みと、PR の資料欄での表示は未確認。</li></ul><a href="#pending">失敗した検査の出力を見る</a></aside>
+<section aria-labelledby="result"><span class="kicker">01　検査の結果</span>
+<h2 id="result">以前の書き方を、<span class="lock">今なら見つけられる？</span></h2>
+<p>今回加えた検査を、Issue #280 が指定した <a href="https://github.com/hyt-sasaki/whyline/commit/d9aca3b" ><code>d9aca3b</code></a> と変更後の <a href="https://github.com/hyt-sasaki/whyline/commit/d10b7ba" ><code>d10b7ba</code></a> で実行しました。</p>
+<figure><div class="compare" aria-label="違反があるファイルは旧版の11から変更後の0に減少">
+    <div class="number before"><span>旧版 <a href="https://github.com/hyt-sasaki/whyline/commit/d9aca3b" ><code>d9aca3b</code></a></span><strong>11</strong> ファイル<div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+    <svg class="arrow" viewBox="0 0 48 28" aria-hidden="true"><path d="M2 14H44 M32 3L44 14 32 25" fill="none" stroke="#809394" stroke-width="3"/></svg>
+    <div class="number after"><span>変更後 <a href="https://github.com/hyt-sasaki/whyline/commit/d10b7ba" ><code>d10b7ba</code></a></span><strong>0</strong> ファイル<div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+<details open><summary>同じ検査の実際の出力を見る（抜粋）</summary><div class="fold"><div class="traces"><div><b class="before">旧版で検出</b><pre tabindex="0">✖ GitHub 専用の名前は dev/github/ と .github/ に置く (252.894656ms)
+dev/artifacts-put.ts:30:37: "gh": dev/github/ の関数を使う。なければ足す</pre></div><div><b class="after">変更後は違反なし</b><pre tabindex="0">✔ GitHub 専用の名前は dev/github/ と .github/ に置く (125.758371ms)
+ℹ pass 4
+ℹ fail 0</pre></div></div></div></details>
+<figcaption>赤い印は違反のあったファイルを一つずつ表します。<a href="https://github.com/hyt-sasaki/whyline/blob/d9aca3b/dev/artifacts-put.ts#L30" >旧版で gh を呼んだ行</a>と<a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/github/boundary.test.ts#L23-L39" >今回の検査</a>を見比べられます。</figcaption></figure>
+<p>PR #275 で比較先を workflow から <code>CHECK_BASE</code> で渡すようにし、今回は元の書き方に戻ると <code>mise run check</code> が<a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/github/boundary.test.ts#L16-L29" >場所と直し方</a>を示すようにしました。 <a href="#coverage">実測の詳細へ</a></p>
+<p>では、11 ファイルのうち <code>gh</code> を直接起動していた道具はどう直したのでしょうか。</p>
+</section>
+<section aria-labelledby="gh"><span class="kicker">02　PR「見てほしい所」の補足</span>
+<h2 id="gh">Issue を作る道具はどこを呼ぶ？</h2>
+<p>開発用の <code>dev/idea-seeds.ts</code> は <code>dev/github/issues.ts</code> の <a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/github/issues.ts#L31-L43" ><code>createIssue</code></a> に投稿案を渡し、<code>dev/</code> では <code>dev/github/api.ts</code> だけが <code>gh</code> を起動します。</p>
+<div class="dual">
+<figure><h3 class="before">変更前　5 ファイルから起動</h3><svg class="flow" viewBox="0 0 340 206" role="img" aria-label="変更前。5つのファイルが別々に gh を起動する。"><defs><marker id="arro" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3 0 6Z" fill="#a13d27"/></marker></defs><a href="https://github.com/hyt-sasaki/whyline/blob/d67c698/dev/artifacts-put.ts#L30" ><rect id="o0" x="3" y="6" width="151" height="28" rx="5" fill="#fff" stroke="#b7c9cc"/><text data-explainer-shape="o0" x="78.5" y="23.7" text-anchor="middle" font-size="11.6" fill="#243f49">artifacts-put.ts</text></a><path d="M154 20H286" stroke="#a13d27" fill="none" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#arro)"/><a href="https://github.com/hyt-sasaki/whyline/blob/d67c698/dev/artifacts-put.ts#L30" ><rect id="og0" x="291" y="6" width="46" height="28" rx="5" fill="#fde9dd" stroke="#a13d27"/><text data-explainer-shape="og0" x="314.0" y="23.7" text-anchor="middle" font-size="11.6" fill="#a13d27">gh</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/d67c698/dev/autolinks-apply.ts#L90" ><rect id="o1" x="3" y="46" width="151" height="28" rx="5" fill="#fff" stroke="#b7c9cc"/><text data-explainer-shape="o1" x="78.5" y="63.7" text-anchor="middle" font-size="11.6" fill="#243f49">autolinks-apply.ts</text></a><path d="M154 60H286" stroke="#a13d27" fill="none" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#arro)"/><a href="https://github.com/hyt-sasaki/whyline/blob/d67c698/dev/autolinks-apply.ts#L90" ><rect id="og1" x="291" y="46" width="46" height="28" rx="5" fill="#fde9dd" stroke="#a13d27"/><text data-explainer-shape="og1" x="314.0" y="63.7" text-anchor="middle" font-size="11.6" fill="#a13d27">gh</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/d67c698/dev/body-check.ts#L27" ><rect id="o2" x="3" y="86" width="151" height="28" rx="5" fill="#fff" stroke="#b7c9cc"/><text data-explainer-shape="o2" x="78.5" y="103.7" text-anchor="middle" font-size="11.6" fill="#243f49">body-check.ts</text></a><path d="M154 100H286" stroke="#a13d27" fill="none" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#arro)"/><a href="https://github.com/hyt-sasaki/whyline/blob/d67c698/dev/body-check.ts#L27" ><rect id="og2" x="291" y="86" width="46" height="28" rx="5" fill="#fde9dd" stroke="#a13d27"/><text data-explainer-shape="og2" x="314.0" y="103.7" text-anchor="middle" font-size="11.6" fill="#a13d27">gh</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/d67c698/dev/idea-seeds.ts#L239" ><rect id="o3" x="3" y="126" width="151" height="28" rx="5" fill="#fff" stroke="#b7c9cc"/><text data-explainer-shape="o3" x="78.5" y="143.7" text-anchor="middle" font-size="11.6" fill="#243f49">idea-seeds.ts</text></a><path d="M154 140H286" stroke="#a13d27" fill="none" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#arro)"/><a href="https://github.com/hyt-sasaki/whyline/blob/d67c698/dev/idea-seeds.ts#L239" ><rect id="og3" x="291" y="126" width="46" height="28" rx="5" fill="#fde9dd" stroke="#a13d27"/><text data-explainer-shape="og3" x="314.0" y="143.7" text-anchor="middle" font-size="11.6" fill="#a13d27">gh</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/d67c698/dev/roadmap-github.ts#L11" ><rect id="o4" x="3" y="166" width="151" height="28" rx="5" fill="#fff" stroke="#b7c9cc"/><text data-explainer-shape="o4" x="78.5" y="183.7" text-anchor="middle" font-size="11.6" fill="#243f49">roadmap-github.ts</text></a><path d="M154 180H286" stroke="#a13d27" fill="none" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#arro)"/><a href="https://github.com/hyt-sasaki/whyline/blob/d67c698/dev/roadmap-github.ts#L11" ><rect id="og4" x="291" y="166" width="46" height="28" rx="5" fill="#fde9dd" stroke="#a13d27"/><text data-explainer-shape="og4" x="314.0" y="183.7" text-anchor="middle" font-size="11.6" fill="#a13d27">gh</text></a></svg><figcaption>親コミット <a href="https://github.com/hyt-sasaki/whyline/commit/d67c698" ><code>d67c698</code></a>。線の左は <code>dev/</code> 内のファイルです。</figcaption></figure>
+<figure><h3 class="after">変更後　1 ファイルから起動</h3><svg class="flow" viewBox="0 0 340 206" role="img" aria-label="変更後。4つの呼び出し元が1つの起動箇所に合流する。"><defs><marker id="arrn" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3 0 6Z" fill="#086b59"/></marker></defs><a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/artifacts-put.ts#L5" ><rect id="n0" x="3" y="6" width="151" height="28" rx="5" fill="#fff" stroke="#b7c9cc"/><text data-explainer-shape="n0" x="78.5" y="23.7" text-anchor="middle" font-size="11.6" fill="#243f49">artifacts-put.ts</text></a><path d="M154 20H269" stroke="#086b59" fill="none" stroke-width="1.65" stroke-linejoin="round"/><a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/autolinks-apply.ts#L4" ><rect id="n1" x="3" y="46" width="151" height="28" rx="5" fill="#fff" stroke="#b7c9cc"/><text data-explainer-shape="n1" x="78.5" y="63.7" text-anchor="middle" font-size="11.6" fill="#243f49">autolinks-apply.ts</text></a><path d="M154 60H269" stroke="#086b59" fill="none" stroke-width="1.65" stroke-linejoin="round"/><a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/body-check.ts#L1" ><rect id="n2" x="3" y="86" width="151" height="28" rx="5" fill="#fff" stroke="#b7c9cc"/><text data-explainer-shape="n2" x="78.5" y="103.7" text-anchor="middle" font-size="11.6" fill="#243f49">body-check.ts</text></a><path d="M154 100H269" stroke="#086b59" fill="none" stroke-width="1.65" stroke-linejoin="round"/><a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/idea-seeds.ts#L281" ><rect id="n3" x="3" y="126" width="151" height="28" rx="5" fill="#fff" stroke="#b7c9cc"/><text data-explainer-shape="n3" x="78.5" y="143.7" text-anchor="middle" font-size="11.6" fill="#243f49">idea-seeds.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/github/issues.ts#L31-L42" ><rect id="n5" x="175" y="126" width="79" height="28" rx="5" fill="#ddf2e9" stroke="#086b59"/><text data-explainer-shape="n5" x="214.5" y="143.7" text-anchor="middle" font-size="11" fill="#086b59">issues.ts</text></a><path d="M154 140H172" stroke="#086b59" fill="none" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#arrn)"/><path d="M254 140H269" stroke="#086b59" fill="none" stroke-width="1.65" stroke-linejoin="round"/><path d="M269 20V169" stroke="#086b59" fill="none" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#arrn)"/><circle cx="269" cy="20" r="3.4" fill="#086b59"/><circle cx="269" cy="60" r="3.4" fill="#086b59"/><circle cx="269" cy="100" r="3.4" fill="#086b59"/><circle cx="269" cy="140" r="3.4" fill="#086b59"/><a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/github/api.ts#L11-L13" ><rect id="n6" x="117" y="173" width="178" height="28" rx="5" fill="#ddf2e9" stroke="#086b59"/><text data-explainer-shape="n6" x="206.0" y="190.7" text-anchor="middle" font-size="11.6" fill="#086b59">dev/github/api.ts</text></a><path d="M295 187H304" stroke="#086b59" fill="none" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#arrn)"/><a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/github/api.ts#L12" ><rect id="n7" x="307" y="173" width="30" height="28" rx="5" fill="#ddf2e9" stroke="#086b59"/><text data-explainer-shape="n7" x="322.0" y="190.7" text-anchor="middle" font-size="11.6" fill="#086b59">gh</text></a></svg><figcaption>変更後 <a href="https://github.com/hyt-sasaki/whyline/commit/d10b7ba" ><code>d10b7ba</code></a>。旧 <code>roadmap-github.ts</code> を <a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/github/api.ts#L1-L20" ><code>api.ts</code></a> に移しました。</figcaption></figure>
+</div>
+<p class="small">図の各ファイルからコードを開けます。01 では Issue 指定の過去の版で、変数や API の宛先も検出しました。02 では今回の変更直前の版と比べ、<code>gh</code> の起動だけを図にしています。</p>
+<div class="limits">
+<p><b>Issue の候補を扱うとき</b>　<a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/github/ci.ts#L26-L28" ><code>ci.ts</code></a> は、Issue の候補を読み取ったり処理結果を書き戻したりする外部コマンドに環境変数を渡す前に、3種類のトークンを取り除きます。</p>
+<p><b>実行できる場所</b>　公開ページと固定 Issue の更新には <a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/github/ci.ts#L3-L24" ><code>main</code> の workflow</a> が必要です。GitHub 上で要求などの ID を検索結果に結び付ける<a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/autolinks-apply.ts#L103-L114" >自動リンクの設定</a>と、<a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/idea-seeds.ts#L239-L250" >Issue 候補の公開</a>は、<code>CI</code> だけを見て手元での実行に限ります。</p>
+</div>
+<details><summary>一覧の取得・作成と、API の宛先を確かめる</summary><div class="fold"><p><a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/github/issues.ts#L12-L44" >issues.ts</a> は一覧から PR を除き、開いているマイルストーンを読み、投稿案を Issue にします。<a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/idea-seeds.ts#L246-L251" >呼び出す側</a>は候補を仕分けます。</p><p>API の宛先は <a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/github/api.ts#L1-L7" >api.ts の定数</a>にまとめました。公開ページや集計では引き続き API のパスと応答の形式を扱います。許可した範囲は <a href="#boundary">03 の「api.ts を直接 import できる場所」</a>で確認できます。</p></div></details>
+</section>
+<section aria-labelledby="boundary"><span class="kicker">03　決めたこと</span>
+<h2 id="boundary">なぜ検査を二つに分ける？</h2>
+<div class="decision"><h3>ファイルの中身</h3><div><p><code>git ls-files</code> で追跡中のファイルを列挙するので、<code>mise.toml</code> や新しいフォルダのシェルスクリプトも調べられます。</p><p class="small">TypeScript の lint だけでは #275 の設定を見逃します。<a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/github/boundary.test.ts#L6-L14" >ファイルの選び方</a></p>
+<details><summary>見つける名前と検査から除くファイル</summary><div class="fold"><p>変数 <code>GITHUB_…</code> と <code>GH_…</code>、<code>api.github.com</code>、<code>"gh"</code> と <code>gh api</code> などのコマンド、<code>@octokit/</code> と <code>@actions/</code> のパッケージを探します。</p><p>ファイル内の <code>GITHUB_BASE_REF</code> や <code>gh</code> などを探す検査からは、<code>dev/github/</code>、<code>.github/</code>、<code>dev/</code> の <code>*.test.ts</code>、Markdown、<code>mise.lock</code>、<code>.agents/</code>、<code>.claude/</code> を除きます。</p><p>参照先の <code>https://github.com/…</code>、<code>github:microsoft/apm</code>、コメント「gh のエラー本文」は通ります。<a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/github/boundary.test.ts#L60-L72" >通る例</a></p></div></details></div></div>
+<div class="decision"><h3>直接の import</h3><div><p>API の宛先や応答の形式を扱うファイルが増えないよう、Oxlint は <a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/oxlint.config.ts#L28-L35" ><code>oxlint.config.ts</code> の許可一覧</a>にないファイルで <code>dev/github/api.ts</code> を直接 import すると直し方を示します。</p>
+<p class="suggestion">直し方　<code>dev/github/</code> に用途の名前の関数を足し、それを import する</p>
+<details><summary>api.ts を直接 import できる場所</summary><div class="fold"><p>次の範囲だけを <a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/oxlint.config.ts#L28-L35" >Oxlint の例外</a>にしています。</p><ul><li><code>dev/github/</code>・<code>dev/dashboard/</code>・<code>dev/roadmap/</code></li><li><code>dev/weekly-viewpoints.ts</code>・<code>dev/metrics.ts</code></li><li><code>dev/artifacts-put.ts</code>・<code>dev/autolinks-apply.ts</code>・<code>dev/body-check.ts</code></li><li><code>dev/</code> 以下の <code>*.test.ts</code></li></ul></div></details></div></div>
+<div class="limits"><p>どちらも手元の検査です。文字列をつないで <code>gh</code> を作るなど、わざと検査を避ける書き方はレビューで確かめます。</p></div>
+<details><summary>製品の変更の地図を見る</summary><div class="fold"><p><a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/deps-diff.ts#L19-L33" >依存の差分を取るコマンド</a>が調べるのは製品の <code>src/</code> です。上の図は開発用の <code>dev/</code> の呼び出しだけを示します。</p>
+<svg class="map" data-deps-map viewBox="0 0 325 60" role="img" aria-label="製品 src の変更で追加・削除された依存は0件">
+<rect id="empty-deps" x="4" y="4" width="317" height="52" rx="4" fill="#f2f7f5" stroke="#91b5aa"/>
+<path d="M25 25H53M25 35H53" stroke="#14644f" stroke-width="3" fill="none"/>
+<text x="188" y="35" fill="#14644f" font-size="14" text-anchor="middle" data-explainer-shape="empty-deps">src/　依存の変更 0 件</text>
+</svg><pre tabindex="0">$ mise run deps:diff -- d67c698 d10b7ba --json
+{
+  "nodes": [],
+  "edges": []
+}</pre></div></details>
+</section>
+<section aria-labelledby="quiz"><span class="kicker">04　コードで答えを確かめる</span>
+<h2 id="quiz"><code>CHECK_BASE</code> が空なら<span class="lock">何と比べる？</span></h2><p><code>HEAD</code> と <code>origin/main</code> の両方に分岐後のコミットがあるとき、<code>HEAD</code> 側で追加した要求（REQ）を探す検査はどこを基点にするでしょうか。</p>
+<figure><svg class="branch" viewBox="0 0 350 121" role="img" aria-label="B で分岐し、上の枝は A の origin/main に、下の枝は C の HEAD に進んだ例">
+<path d="M8 61H62C96 61 96 26 131 26H230 M62 61C96 61 96 96 131 96H230" stroke="#6c8b90" stroke-width="3" fill="none"/>
+<path d="M129 26H230" stroke="#8a4a33" stroke-width="3"/><path d="M129 96H230" stroke="#126c5a" stroke-width="3"/>
+<g fill="#fff" stroke="#617e82" stroke-width="2"><circle cx="62" cy="61" r="17"/><circle cx="230" cy="26" r="17"/><circle cx="230" cy="96" r="17"/><circle cx="138" cy="26" r="5"/><circle cx="138" cy="96" r="5"/></g>
+<g font-size="14" text-anchor="middle" font-weight="700" fill="#153747"><text x="62" y="66">B</text><text x="230" y="31">A</text><text x="230" y="101">C</text></g>
+<g font-size="12" fill="#264859"><text x="256" y="30">origin/main</text><text x="256" y="100">HEAD</text></g></svg>
+<figcaption>仮の履歴です。左右の位置はコミットの順、丸はコミットを表します。</figcaption></figure>
+<fieldset><legend>基点だと思うコミットを選んでください。</legend>
+<input type="radio" name="base" id="q-a"><label for="q-a"><em>A</em>比較先の先頭 <code>origin/main</code></label><p class="explain no"><strong>もう一度。</strong>A をそのまま基点にするのは <code>CHECK_BASE=origin/main</code> と渡したときです。 <a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/check-base.ts#L7-L19" >判定のコード</a></p>
+<input type="radio" name="base" id="q-b"><label for="q-b"><em>B</em>二つの枝の共通祖先</label><p class="explain yes"><strong>正解です。</strong><code>CHECK_BASE</code> が空なら <code>HEAD</code> と <code>origin/main</code> の共通祖先を使い、<code>CHECK_BASE=origin/main</code> と指定すればそのブランチの先頭を使います。 <a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/check-base.ts#L7-L19" >判定のコード</a></p>
+<input type="radio" name="base" id="q-c"><label for="q-c"><em>C</em>作業中の先頭 <code>HEAD</code></label><p class="explain no"><strong>もう一度。</strong>C は変更を調べる側です。C 自身を基点にすると、追加した要求を見つけられません。 <a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/check-base.ts#L7-L19" >判定のコード</a></p>
+</fieldset><p class="small footnote">この例の前提は <code>origin/main</code> が手元にあることです。ない場合の処理も <a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/check-base.ts#L17-L18" >check-base.ts</a> で確認できます。</p>
+</section>
+<section id="coverage"><span class="kicker">05　PR「外から見える振る舞いが変わるか」の補足</span><h2>確かめたこと</h2>
+<p class="meta">確かめたコミット　<a href="https://github.com/hyt-sasaki/whyline/commit/d10b7ba" ><code>d10b7ba318e74a390a6ddca84fce37e8df05080c</code></a></p>
+<article class="proof"><header><span>01</span><h3>Git の追跡と直し方の表示</h3></header>
+    <p>以前の書き方で止まり、正しい書き方を通すか。</p><p><b>自動検査の範囲</b>　固定の見本だけでは、以前の <code>main</code> にあった違反を拾えるか、新しいフォルダが Git の追跡後に検査に入るかは分かりません。</p>
+    <p><b>手元での結果</b>　旧版では11ファイルで失敗し、変更後は追跡中の411ファイルから除外対象を引いた196ファイルで違反がありませんでした。一時リポジトリで <code>gh api</code> を書いたファイルは、追跡前は通り、<code>git add</code> 後は場所と直し方を示して失敗し、<code>git status</code> に直すと通りました。違反 11 例はすべて場所と直し方を示し、通過例 7 件は通りました。 <strong class="good">通った</strong></p>
+    <p><b>判断の根拠</b>　このファイルだけを変えて結果が切り替わり、追跡が0件のときも除外後に0件のときも失敗したので、検査対象の決め方を確認できました。</p><details><summary>以前の main・#275・新しいフォルダでの出力</summary><div class="fold"><p>新しい検査ファイルの絶対パスを <code>$test</code> に入れ、検査したい作業ツリーで実行しました。最初の図に示した出力から違反のあるパスを重複なく数えた結果です。</p>
+<pre tabindex="0">$ node --test "$test"
+d9aca3b: 11 files
+  dev/artifacts-put.ts
+  dev/autolinks-apply.ts
+  dev/body-check.ts
+  dev/check-base.ts
+  dev/dashboard/dashboard.ts
+  dev/dashboard/data.ts
+  dev/dashboard/fixture.ts
+  dev/idea-seeds.ts
+  dev/roadmap-github.ts
+  dev/roadmap/issue.ts
+  dev/roadmap/roadmap.ts</pre>
+<p>別の一時リポジトリに <a href="https://github.com/hyt-sasaki/whyline/blob/e13869f/mise.toml#L27-L29" >e13869f の mise.toml</a> だけを取り出して Git で追跡したときの出力です。</p>
+<pre tabindex="0">$ node --test "$test"
+mise.toml:29:34: GITHUB_BASE_REF: workflow の env で一般の名前に移して渡す（例：CHECK_BASE）</pre>
+<p>さらに別のリポジトリで、追跡している正常なファイルを残して試しました。下の <code>exit</code> は検査の終了コードです。</p>
+<pre tabindex="0">$ node --test "$test"
+untracked exit=0
+$ git add 'next tools/新規/with space.sh'
+$ node --test "$test"
+tracked exit=1
+AssertionError [ERR_ASSERTION]: next tools/新規/with space.sh:2:3: gh api: 製品は GitHub を直接知らない。読み出し先は差し替えられる形にする（DEC-m3kv）
+$ printf 'git status' &gt; 'next tools/新規/with space.sh'
+$ node --test "$test"
+repaired exit=0</pre>
+<p>追跡ファイルが 0 件のときと、除外するファイルしかないときは、どちらも終了コード 1 で止まりました。</p><pre tabindex="0">AssertionError [ERR_ASSERTION]: GitHub 専用の名前を検査するファイルがありません。git ls-files と除外条件を確認してください。</pre></div></details><details><summary>11 種類の違反に出た場所、名前、直し方</summary><div class="fold"><p><a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/github/boundary.test.ts#L41-L58" >見本のコード</a> と同じ種類の違反を、一時リポジトリの各ファイルの 2 行目に置きました。一つずつ試しても全件を一緒に試しても終了コードは 1 でした。まとめて検査したときに照合した行を抜粋します。</p><pre tabindex="0">$ node --test "$test"
+  mise.toml:2:34: GITHUB_BASE_REF: workflow の env で一般の名前に移して渡す（例：CHECK_BASE）
+  src/read.ts:2:13: GITHUB_BASE_REF: 製品は GitHub を直接知らない。読み出し先は差し替えられる形にする（DEC-m3kv）
+  src/env.ts:2:9: GITHUB_HEAD_REF: 製品は GitHub を直接知らない。読み出し先は差し替えられる形にする（DEC-m3kv）
+  src/cmd.ts:2:14: "gh": 製品は GitHub を直接知らない。読み出し先は差し替えられる形にする（DEC-m3kv）
+  src/api.ts:2:16: api.github.com: 製品は GitHub を直接知らない。読み出し先は差し替えられる形にする（DEC-m3kv）
+  src/pkg.ts:2:26: @octokit/rest: 製品は GitHub を直接知らない。読み出し先は差し替えられる形にする（DEC-m3kv）
+  apm/.apm/hooks/session-start.cjs:2:11: gh pr: 製品は GitHub を直接知らない。読み出し先は差し替えられる形にする（DEC-m3kv）
+  src/template/mise.toml:2:8: gh issue: 製品は GitHub を直接知らない。読み出し先は差し替えられる形にする（DEC-m3kv）
+  acceptance/run.test.ts:2:17: "gh": 製品は GitHub を直接知らない。読み出し先は差し替えられる形にする（DEC-m3kv）
+  dev/unused.ts:2:13: GH_TOKEN: dev/github/ の関数を使う。なければ足す
+  dev/new.ts:2:19: @actions/core: dev/github/ の関数を使う。なければ足す</pre>
+<p>通る例では、除外対象のほかに <code>CHECK_BASE</code> を使う設定 2 ファイル、通常の GitHub リンク 2 ファイル、ツールの入手先、コメント、<code>git status</code> の計 7 ファイルを追跡しました。終了コードは 0 です。</p></div></details></article>
+<article class="proof"><header><span>02</span><h3>API を直接使える範囲</h3></header>
+    <p>型、再 export、動的 import でも同じ直し方が読めるか。</p><p><b>自動検査の範囲</b>　<a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/lint.test.ts#L80-L117" >追加したテスト</a>は JSON で規則名や助言を照合します。普段の表示形式での見え方は確認しません。</p>
+    <p><b>手元での結果</b>　実際の設定を一時プロジェクトにコピーしました。通常の import を含め、一覧の外の 4 ファイルにそれぞれ場所と直し方が出ました。用途別の関数に替えるとエラーは 0 件になりました。 <strong class="good">通った</strong></p>
+    <p><b>判断の根拠</b>　変更前後とも同じ設定で、例外のテストファイルや窓口に診断は出ませんでした。直接の import の有無で結果が変わります。</p><details><summary>通常の表示での違反 4 件と修正後の出力</summary><div class="fold"><pre tabindex="0">$ node node_modules/oxlint/bin/oxlint --format=default
+x eslint(no-restricted-imports): './github/api.ts' import is restricted from being used by a pattern.
+   ,-[dev/v.ts:1:1]
+ 1 | import "./github/api.ts"
+   : ^^^^^^^^^^^^^^^^^^^^^^^^
+   `----
+  help: dev/github/ に用途の名前の関数を足し、それを import する
+
+  x eslint(no-restricted-imports): '../dev/github/api.ts' import is restricted from being used by a pattern.
+   ,-[src/dynamic.ts:1:18]
+ 1 | export const g = import("../dev/github/api.ts")
+   :                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   `----
+  help: dev/github/ に用途の名前の関数を足し、それを import する
+
+  x eslint(no-restricted-imports): '../github/api.ts' import is restricted from being used by a pattern.
+   ,-[dev/other/bad.ts:1:1]
+ 1 | export { github } from "../github/api.ts"
+   : ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   `----
+  help: dev/github/ に用途の名前の関数を足し、それを import する
+
+  x eslint(no-restricted-imports): './github/api.ts' import is restricted from being used by a pattern.
+   ,-[dev/test.ts:1:1]
+ 1 | import type { Api } from "./github/api.ts";
+   : ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 2 | export type { Api };
+   `----
+  help: dev/github/ に用途の名前の関数を足し、それを import する
+
+Found 0 warnings and 4 errors.
+Finished in 2.5s on 8 files with 111 rules using 4 threads.</pre><p>呼び出す関数を <code>issues.ts</code> に追加して直したあとです。</p><pre tabindex="0">$ node node_modules/oxlint/bin/oxlint --format=default
+Found 0 warnings and 0 errors.
+Finished in 1.9s on 9 files with 111 rules using 4 threads.</pre></div></details></article>
+<article class="proof"><header><span>03</span><h3>コマンドの結果と GitHub に渡る本文</h3></header>
+    <p>呼び出しをまとめても、利用者が見る結果と送る値を保てるか。</p><p><b>自動検査の範囲</b>　既存のテストは個々の動作を調べますが、変更前後のコマンドで送信本文や時間の上限を直接比べてはいません。</p>
+    <p><b>手元での結果</b>　同じ入力と <code>gh</code> の代役で成功・失敗を含む27通りを試すと、出力と終了コード、39回の呼び出しの引数と時間上限、13件の本文が一致しました。読み取りと書き戻しの外部コマンドも、計9回すべてで3種類のテスト用トークンが環境変数に残っていないことを確認しました。 <strong class="good">通った</strong></p>
+    <p><b>判断の根拠</b>　代役が受け取った標準入力と資料ファイルの中身を読み、毎回変わる一時ファイルのパスだけをそろえたので、送信直前の本文まで比べられました。比較の範囲は代役が受け取るところまでです。</p><details><summary>27 通りの比較と送信直前の本文を見る</summary><div class="fold"><p>以下は代役を先に置いた環境での代表的なコマンドです。テスト用のパスはファイル名だけを表記しています。Git の参照と作業状態も固定し、実リポジトリには送信していません。</p><pre tabindex="0">$ mise run --quiet body:check 280
+$ mise run --quiet artifacts:put -- 1 walkthrough example.md
+$ mise run --quiet autolinks:apply -- --yes
+$ mise run --quiet ideas:triage -- config.json decisions.jsonl --publish
+$ mise run --quiet metrics
+$ mise exec -- node dev/dashboard/dashboard.ts
+$ mise exec -- node dev/roadmap/issue.ts</pre><p>呼び出しごとに引数、標準入力、タイムアウト、終了コード、標準出力・標準エラーを記録し、同じケース同士を比較しました。実行環境が出す mise のキャッシュ書き込み警告は比較対象から外しています。以下は比較用の集計とケース別の出力です。</p><pre tabindex="0">cases 27 differences 0
+gh 39 payloads 13
+timeout_ms {3000: 3, 20000: 17, 30000: 5, 60000: 14}
+adapters 9 tokens present 0
+body:check cases 2 gh 3 payloads 3
+artifacts:put cases 3 gh 5 payloads 1
+autolinks:apply cases 4 gh 12 payloads 6
+ideas:triage cases 8 gh 14 payloads 3
+metrics cases 2 gh 4 payloads 0
+dashboard cases 4 gh 0 payloads 0
+roadmap cases 4 gh 1 payloads 0</pre><pre tabindex="0">body exit=0 gh=2
+body-fail exit=0 gh=1
+artifact exit=0 gh=3
+artifact-outdated exit=1 gh=1
+artifact-fail exit=1 gh=1
+links-preview exit=0 gh=1
+links-update exit=0 gh=10
+links-ci exit=2 gh=0
+links-fail exit=2 gh=1
+ideas-list exit=0 gh=2
+ideas-preview exit=0 gh=2
+ideas-publish exit=0 gh=4
+ideas-ci exit=1 gh=0
+ideas-write-error exit=1 gh=3
+ideas-fail exit=1 gh=1
+ideas-invalid exit=1 gh=1
+ideas-multi-invalid exit=1 gh=1
+metrics exit=0 gh=3
+metrics-fail exit=1 gh=1
+dash-pr exit=1 gh=0
+dash-fork exit=1 gh=0
+dash-branch exit=1 gh=0
+dash-token exit=1 gh=0
+road-pr exit=1 gh=0
+road-dispatch exit=1 gh=0
+road-branch exit=1 gh=0
+road-fail exit=1 gh=1
+27 cases, 0 differences</pre><p>Issue 作成時の標準入力の 1 件と、資料として渡したファイルの例です。いずれも試験用の文です。</p><pre tabindex="0">試験用の要約（0）
+
+## 仕分けの記録
+
+- 理由: 試すため
+- 観点: 根拠
+
+## 公開資料
+- https://example.org/</pre><pre tabindex="0">資料の例 &amp; &lt;tag&gt;
+改行</pre><p>不正な Issue 行を複数含めた例では、先に各行がオブジェクトかを検査する順序も確かめました。出力の例を示します。</p><pre tabindex="0">種を仕分けできません: JSON のオブジェクトを指定してください。
+[ideas:triage] ERROR task failed</pre><pre tabindex="0">自動リンクを反映しました。</pre><p>既存の上限は本文の照合が 3 秒、共通 API と自動リンクが 20 秒、資料が 30 秒、Issue の読み書きが 60 秒です。<code>PUT</code> にだけ 3,210 ミリ秒を明示した追加の試験では、応答本文のない <code>PUT</code> と <code>DELETE</code>、エラーに非公開の応答を含めない処理も確認しました。</p><pre tabindex="0">PUT timeout=3210 stdin=true ok
+DELETE timeout=20000 stdin=false ok
+GET timeout=20000 stdin=false ok
+POST timeout=20000 stdin=true ok
+PATCH timeout=20000 stdin=true ok
+403: no private response</pre></div></details></article>
+<article class="proof"><header><span>04</span><h3>動かす場所と比較先</h3></header>
+    <p>手元の操作、公開用の処理、比較先の決め方が混ざっていないか。</p><p><b>自動検査の範囲</b>　個別のテストにない条件の組み合わせや、入口での呼び出し回数も調べました。</p>
+    <p><b>手元での結果</b>　手元に限る 2 操作は <code>CI=true</code> のとき、代役を起動する前に停止しました。<code>CI</code> が空なら従来と同じ値を渡しました。公開用の 2 処理は 1,152 通りの環境で期待どおりに判定し、無効な <code>CHECK_BASE</code> は終了コード 2 でした。 <strong class="good">通った</strong></p>
+    <p><b>判断の根拠</b>　同じ入力に対し、手元の操作では 1 変数だけを切り替え、公開用の処理ではそれぞれ許可するイベントや実行元と判定を比べました。</p><details><summary>条件別の呼び出し回数と基点の出力</summary><div class="fold"><p><code>GITHUB_ACTIONS=true</code> のまま <code>CI</code> だけを変えました。<code>gh</code> の列は代役の起動回数です。</p>
+<pre tabindex="0">$ mise run --quiet autolinks:apply -- --yes
+$ mise run --quiet ideas:triage -- config.json decisions.jsonl --publish
+links-update GITHUB_ACTIONS=true CI=empty exit=0 gh=10
+links-update GITHUB_ACTIONS=true CI=true exit=2 gh=0
+ideas-publish GITHUB_ACTIONS=true CI=empty exit=0 gh=4
+ideas-publish GITHUB_ACTIONS=true CI=true exit=1 gh=0</pre>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/github/ci.ts#L3-L24" >公開ページと固定 Issue の判定</a>には実行元、リポジトリ、ブランチ、イベント、PR の出所、トークンを組み合わせて渡しました。公開ページと固定 Issue で許可するイベントが違うため、通過数も異なります。</p>
+<pre tabindex="0">workflow environments 1152 dashboard accepted 10 roadmap accepted 24</pre>
+<p>比較先を空にした場合と、明示した場合を両方試しました。二つのブランチが分岐した例は <a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/check-req-decisions.test.ts#L72-L90" >基点のテスト</a>にあります。</p><pre tabindex="0">$ CHECK_BASE='' mise run check:req-decisions ::: check:instructions
+[check:instructions] 指示ファイルの照合: 24 件、違反 0 件
+[check:req-decisions] 追加した REQ の照合: 0 件、違反 0 件
+$ CHECK_BASE=origin/main mise run check:req-decisions ::: check:instructions
+[check:instructions] 指示ファイルの照合: 24 件、違反 0 件
+[check:req-decisions] 追加した REQ の照合: 0 件、違反 0 件
+$ CHECK_BASE=--help mise run check:req-decisions
+追加した REQ を照合できません: PR の基点の SHA がありません。</pre></div></details></article>
+<div id="pending"></div><article class="proof"><header><span>05</span><h3>マージの判断に残る確認</h3></header>
+    <p>GitHub の設定・本文・資料と、外部スキルを照合できるか。</p><p><b>自動検査の範囲</b>　代役では GitHub の現在の設定、実リポジトリへの書き込み、公開後の表示を確認できません。</p>
+    <p><b>手元での結果</b>　<code>main</code> の必須チェックの設定と外部スキルの照合が HTTP 403 で止まり、本文の照合も警告で終わりました。 <strong class="blocked">通らなかった</strong></p>
+    <p><b>判断の根拠</b>　マージの判断は、<code>mise run check</code> が通り、本文の ID と定義を照合でき、PR の最新のコミットに対応する資料を GitHub 上で読めるようになるまで保留します。</p><details><summary>照合できなかった箇所と手元で補った範囲</summary><div class="fold"><pre tabindex="0">$ mise run check
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+[check:workflows] ERROR task failed
+$ mise run check:workflows
+workflow を照合できません: main の ruleset が読めません（HTTP 403）</pre><p>上の二つは終了コード 2 です。外部スキル <code>ponytail</code> の取得可否を確認する匿名の要求も HTTP 403 で止まり、インストールの再現に依存する検査は未検証です。以下は出力の抜粋です。</p><pre tabindex="0">$ mise run check:skills
+| [x]      | skill-subset-consistency | not verified: the install replay       |
+| [x]      | drift                    | drift replay failed; see details       |
+[x] 2 of 8 check(s) failed</pre><p>終了コードは 1 です。本文の照合は警告を表示して終了コード 0 になりました。成功扱いにはしていません。</p><pre tabindex="0">$ mise run body:check 280
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</pre><p>補足として、取得できた Issue 本文を <a href="https://github.com/hyt-sasaki/whyline/blob/d10b7ba/dev/body-check.ts#L31-L41" >本文から ID を取り出す関数</a> に渡し、手元の <a href="https://github.com/hyt-sasaki/whyline/commit/d67c698" ><code>d67c698</code></a> の定義 166 件と照合しました。<code>DEC-w4rn</code> と <code>DEC-m3kv</code> は両方とも定義されています。以下は照合結果の抜粋です。</p><pre tabindex="0">{ registry: 166, ids: [ 'DEC-w4rn', 'DEC-m3kv' ], missing: [] }</pre><p>既存の PR で資料一覧の読み取りも試しました。資料の登録は試していません。</p><pre tabindex="0">$ gh api --method GET 'repos/hyt-sasaki/whyline/pulls/275/artifacts?commit_oid=all'
+GitHub repository access forbiddengh: HTTP 403</pre></div></details></article>
+</section><footer>PR「判断してほしいこと」へ戻る前に、冒頭の <a href="#not-checked">未検証項目</a> と <a href="#boundary">レビューで見る範囲</a> を確認できます。</footer></main></body></html>
