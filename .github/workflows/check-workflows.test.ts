@@ -1,20 +1,23 @@
 import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, cpSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { array, readYaml, record } from "./required-checks.ts";
 
-function checkWorkflows(t: TestContext, files: Record<string, string>) {
+const registry = readFileSync(join(import.meta.dirname, "../required-checks.yml"), "utf8");
+const before = ["check", "cross-review"];
+
+function checkWorkflows(t: TestContext, files: Record<string, string>, contexts = [...before, "review-route"], checks = registry) {
   const root = mkdtempSync(join(tmpdir(), "whyline-workflows-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const dir = join(root, "workflows");
   cpSync(import.meta.dirname, dir, { recursive: true });
-  copyFileSync(join(import.meta.dirname, "../required-checks.yml"), join(root, "required-checks.yml"));
+  writeFileSync(join(root, "required-checks.yml"), checks);
   const rules = join(root, "rules.json");
   writeFileSync(rules, JSON.stringify([{ type: "required_status_checks", parameters: {
-    required_status_checks: [{ context: "check" }, { context: "cross-review" }],
+    required_status_checks: contexts.map(context => ({ context })),
   } }]));
   for (const [file, yaml] of Object.entries(files)) writeFileSync(join(dir, file), yaml);
   const result = spawnSync(process.execPath, [join(dir, "check-workflows.ts"), "--rules", rules], { encoding: "utf8" });
@@ -30,7 +33,7 @@ test("the check job runs setup and check:ci once, in order", () => {
     ["mise run setup", "mise run check:ci"]);
 });
 
-test("the check job and status publisher pass alongside a push-only workflow", (t) => {
+test("the check job and both status publishers pass alongside dashboard and a push-only workflow", (t) => {
   // 実際の workflow 一式をコピーした上で、テスト用に push.yaml を 1 件足す。
   const count = readdirSync(import.meta.dirname).filter(name => name.endsWith(".yml") || name.endsWith(".yaml")).length;
   const result = checkWorkflows(t, {
@@ -38,6 +41,19 @@ test("the check job and status publisher pass alongside a push-only workflow", (
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout.trim(), `workflow の照合: ${count + 1} 件、違反 0 件`);
+});
+
+test("removing review-route from both the registry and the rules still reports its publisher", (t) => {
+  const result = checkWorkflows(t, {}, before, registry.replace(/^review-route:.*$/m, ""));
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(result.stderr.trim(), "review-route.yml/publish-status: .github/required-checks.yml に出どころとして載せるか、" +
+    "PR の CI に置かないでください（.github/workflows/AGENTS.md）。");
+});
+
+test("before the ruleset update only the missing review-route requirement fails", (t) => {
+  const result = checkWorkflows(t, {}, before);
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(result.stderr.trim(), "review-route: .github/required-checks.yml にありますが main の ruleset で必須ではありません。");
 });
 
 test("a direct check after check:ci reports the step and where to add the dependency", (t) => {
