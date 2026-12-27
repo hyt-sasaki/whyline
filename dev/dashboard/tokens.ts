@@ -16,7 +16,7 @@ const primitives = `
   --size-7: 7px; --size-8: 8px; --size-10: 10px; --size-11: 11px; --size-12: 12px;
   --size-13: 13px; --size-14: 14px; --size-16: 16px; --size-18: 18px; --size-20: 20px;
   --size-22: 22px; --size-24: 24px; --size-32: 32px; --size-40: 40px;
-  --size-72: 72px; --size-215: 215px; --size-250: 250px; --size-260: 260px;
+  --size-215: 215px; --size-250: 250px; --size-260: 260px;
   --size-320: 320px; --size-560: 560px; --size-1200: 1200px;
 `;
 
@@ -55,7 +55,7 @@ const scale = `
   --page-padding: var(--size-24); --page-end: var(--size-40); --page-end-small: var(--size-32);
   --block-start: var(--size-18); --block-end: var(--size-22);
   --page-max: var(--size-1200); --name-width: var(--size-215); --counts-width: var(--size-250);
-  --track-small: var(--size-72); --request-title: var(--size-260); --request-why: var(--size-320);
+  --request-title: var(--size-260); --request-why: var(--size-320);
   --week-width: var(--size-560);
 `;
 

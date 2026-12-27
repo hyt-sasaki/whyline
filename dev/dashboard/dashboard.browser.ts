@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { withCheckPage } from "../check-browser.ts";
 import { generate } from "./dashboard.ts";
 import { december26, decemberFixture, earlier, fixture, mapFixture, now } from "./fixture.ts";
-import { axis, keyboard, readability } from "./checks.browser.ts";
+import { axis, compactRows, keyboard, readability, tableLines } from "./checks.browser.ts";
 import { previous } from "./state.ts";
 
 await withCheckPage(async page => {
@@ -79,7 +79,13 @@ await withCheckPage(async page => {
   const f = mapFixture();
   generate(map, f.api, now, state, f.project);
   const htmlMap = readFileSync(join(map, "index.html"), "utf8");
-  for (const width of [390, 1100]) {
+  const unavailable = join(map, "unavailable");
+  generate(unavailable, (method, path, input) => {
+    if (path.includes("/check-runs?")) throw new Error("検査結果を取得できません");
+    return f.api(method, path, input);
+  }, now, state, f.project);
+  const withoutCheck = readFileSync(join(unavailable, "index.html"), "utf8");
+  for (const width of [390, 1100, 360]) {
     await page.setViewportSize({ width, height: 844 });
     const backgrounds = new Set<string>();
     for (const colorScheme of ["light", "dark"] as const) {
@@ -88,8 +94,14 @@ await withCheckPage(async page => {
       await page.evaluate(() => { window.scrollTo(0, 0); return document.fonts.ready; });
       backgrounds.add(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor));
       const initial = await measure();
-      const tracks = page.locator(".rm-track");
-      const [left, right] = await axis(tracks);
+      const layout = () => width === 1100 ? axis(page.locator(".rm-track")) : compactRows(page);
+      const [left, right] = await layout();
+      if (width === 1100) assert.deepEqual([left, right], [263, 808]);
+      const guide = width === 1100
+        ? "数字は「確かめ済みの要件（REQ） / 全部の要件」、青はその割合です。棒は先に終える目的ほど左にあり、M1 の赤い縦線は今日です。"
+        : "数字と棒は「確かめ済みの要件（REQ） / 全部の要件」です。";
+      assert.equal(await page.locator(".guide").innerText(), guide + "M2〜M6 の期日は未定です。");
+      assert.equal(await page.locator("#requests .why code").innerText(), "status");
       const closed = await page.evaluate(readability);
       assert.deepEqual(closed.sizes, ["11px", "12px", "13px", "16px", "20px"]);
       await page.screenshot({ path: join(map, `${colorScheme}-${width}.png`), fullPage: true });
@@ -103,20 +115,37 @@ await withCheckPage(async page => {
       assert.equal(await m2.locator("li:visible").count(), 1);
       await keyboard(page, m2.locator(".closed summary"), m2.locator(".closed li"));
       await measure();
-      await axis(tracks);
+      await layout();
       await keyboard(page, page.locator("#streams > summary"), page.locator(".lanes"));
       await keyboard(page, page.locator("#premises summary"), page.locator("#premises p").first());
       await page.evaluate(() => { for (const el of document.querySelectorAll("details")) el.open = true; });
       const expanded = await measure();
-      assert.deepEqual(await axis(tracks), [left, right]);
+      assert.deepEqual(await layout(), [left, right]);
+      if (width === 390) await tableLines(page);
+      assert.equal(await page.locator('.rm-drawer a[href$="/issues/67"]').innerText(), "#67 例の 項目 と <input> と <em>文字</em>");
+      assert.equal(await page.locator(".first code").first().innerText(), "check");
       assert.equal(await page.locator("#requests li:visible").count(), 4);
       assert.equal(await m2.locator("li:visible").count(), 2);
       const opened = await page.evaluate(readability);
       assert.deepEqual(opened.sizes, closed.sizes);
-      console.log(`${colorScheme} ${width}px　初期 ${initial}px　全展開 ${expanded}px　6 行の軸 ${left}〜${right}px　` +
-        `文字と背景の最小比 ${closed.minimum.toFixed(2)} / ${opened.minimum.toFixed(2)}（全展開 ${opened.pairs} 組）　文字 5 段階　Tab・Enter・Space とフォーカス保持を確認`);
+      assert.ok(opened.minimumCode !== null, "コードの文字色を検査できません");
+      const bars = width === 1100 ? "6 行の軸" : "M1 の棒（M2〜M6 は 1 段）";
+      console.log(`${colorScheme} ${width}px　初期 ${initial}px　全展開 ${expanded}px　${bars} ${left}〜${right}px　` +
+        `文字と背景の最小比 ${closed.minimum.toFixed(2)} / ${opened.minimum.toFixed(2)}（全展開 ${opened.pairs} 組、code ${opened.minimumCode.toFixed(2)}）　` +
+        "文字 5 段階　Tab・Enter・Space とフォーカス保持を確認");
     }
     assert.equal(backgrounds.size, 2, "明暗を切り替えても背景が変わりません");
+    const counts = page.locator(".rm-req");
+    const fractions = await counts.allInnerTexts();
+    const guide = await page.locator(".guide").innerText();
+    assert.match(await page.locator(".top-strip").innerText(), /main check 成功/);
+    await page.setContent(withoutCheck);
+    assert.match(await page.locator(".top-strip").innerText(), /main check 取得不可/);
+    assert.deepEqual(await counts.allInnerTexts(), fractions);
+    const unconfirmed = await page.locator(".guide").innerText();
+    assert.equal(unconfirmed, guide.replace("確かめ済みの要件（REQ）", "テストか規則がある要件（REQ、合否は未確認）"));
+    await measure();
+    console.log(`${width}px　main check 成功 → 取得不可　6 行の分数は同じ（M1 は ${fractions[0]}）　${unconfirmed}`);
   }
   console.log(`確認用ページと画面の保存先 ${dir}`);
 }).catch(error => {
