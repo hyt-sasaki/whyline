@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>開発だけの PR に、取り込みの判断を残す | whyline #122</title>
+<title>配布しない設定だけを変えたら、変更の種類は「開発」 | whyline #358</title>
 <style>
 :root{--ink:#142e38;--sub:#445e67;--blue:#065a77;--teal:#006654;--wash:#eef7f3;--orange:#954217;--rust:#b5511c;--peach:#fff3e7;--edge:#c9d8d9;--paper:#fffefa;--code:#edf1f0}
 *{box-sizing:border-box}
@@ -46,7 +46,12 @@ figcaption{margin-top:.65rem}
 .caption-line{font-size:.86rem;line-height:1.65;font-weight:bold;letter-spacing:.02em}
 .caption-line span{font-size:.81rem;letter-spacing:0;font-weight:normal}
 .old{border:1px solid #c6d3d5;background:#f4f6f4;border-radius:8px;padding:11px 17px;color:#3c525a}
-.old p{margin-top:.1rem;font-size:.96rem}
+ .old pre{font-size:.93rem;line-height:1.72;color:var(--ink);background:transparent;padding:4px 0 0}
+.old .caption-line{color:var(--sub)}
+.kinds td code{max-width:100%}
+.kinds td .config{display:block;margin:.25rem 0}
+.kinds td .config code{background:#dcf2e9}
+.old .note{font-weight:400}
 .new{position:relative;margin-top:16px;background:#112d37;border-radius:8px;padding:13px 17px 14px;color:#f3f9f9}
 .new:before{content:"";position:absolute;width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:8px solid #8ba8a6;top:-12px;left:28px}
 .new .caption-line{color:#a4ddd3;border-bottom:1px solid #3a5460;padding-bottom:8px;margin-bottom:8px}
@@ -81,7 +86,8 @@ tbody th small{display:block;color:var(--sub);font:normal .77rem/1.5 "DejaVu San
 .decision{margin-top:1rem;border-left:4px solid var(--teal);padding:.7rem 1rem;background:var(--wash)}
 .decision strong{color:var(--teal)}
 .matrix th:first-child{width:56%}
-.matrix td:last-child{font-weight:bold;font-size:.92rem}
+.matrix td:last-child{font-weight:bold;font-size:.92rem;word-break:keep-all}
+.matrix td code{word-break:normal;overflow-wrap:anywhere}
 .matrix code{background:transparent;padding:0}
 .answers th:first-child{width:28%}
 .answers small{display:block;font-size:.86rem;color:var(--sub)}
@@ -143,29 +149,33 @@ section{margin-top:1.65rem;padding-top:1.18rem}
 <body>
 <main id="top">
 <header>
-<div class="topline"><span><b class="wordmark">whyline</b> #122</span><a href="#classification">管理者に承認をお願いする分類表 ↓</a></div>
-<h1><em>開発だけの PR</em> に、<br>取り込みの判断を 1 行で残す</h1>
-<p class="lead">開発の工夫を whyline の利用者向けの機能（本機能）に取り込むか。これまで PR 本文には判断を残す欄がなかった。</p>
-<p class="lead">PR #111 の開発用の検査は <a href="https://github.com/hyt-sasaki/whyline/blob/d08e140/src/check-instructions.ts#L1-L16" ><code>src/check-instructions.ts</code></a> にあった。置き場所だけを見ると、検査の担当は製品の変更だと受け取りかねない。</p>
-<aside class="status"><strong>未検証 3 件</strong>GitHub が HTTP 403 を返し、外部スキルの APM 監査と <code>main</code> のルールセット照合が通らなかった。本文検査で実際の Issue・PR 本文も取得できなかった。</aside>
+<div class="topline"><span><b class="wordmark">whyline</b> PR #358</span><a href="#classification">管理者の承認を待つ分類表 ↓</a></div>
+<h1>配布しない設定だけなら、<br><em>「開発」</em> と表示する</h1>
+<p class="lead"><code>config/instruction-rules.cue</code> だけを変えても、修正前の分類表では「製品」と出た。PR の書き手が「本機能への取り込み」欄を忘れても、警告は出なかった。</p>
+<p class="lead">開発で見つけた工夫を whyline の利用者向けの機能（本機能）に取り込むか。開発だけの PR ではその判断を 1 行で残す。</p>
+<aside class="status"><strong>未検証 3 件</strong>GitHub が外部スキルの取得を拒み、APM 監査が通らなかった。<code>main</code> のルールセット照合と PR #358 の本文取得は HTTP 403 で止まった。</aside>
 </header>
 <section class="intro">
 <p class="kicker">01　本文の「何が変わるか」</p>
-<h2>判断を書き忘れると、何が見えるか</h2>
-<p>同じ検査を <a href="https://github.com/hyt-sasaki/whyline/blob/fda0f66/dev/check-instructions.ts#L1-L16" ><code>dev/</code> に移した後</a> の例。<code>dev/check-instructions.ts</code> だけを変え、空の本文を返す GitHub の応答を手元で用意した。</p>
+<h2>書き忘れると何が出るか</h2>
+<p>この設定だけを変えて本文を空にし、GitHub の応答を手元で用意して比べた。</p>
 <figure>
-<div class="old"><div class="caption-line">変更前　cd3f472<span>終了コード 0</span></div><p>標準出力・標準エラーともに空。</p></div>
-<div class="new"><div class="caption-line">変更後　3d415ba<span>終了コード 0</span></div><pre><span class="out">変更の種類: 開発</span>
+<div class="old"><div class="caption-line">修正前　3d415ba<span>警告なし · 終了コード 0</span></div><pre>変更の種類: 製品</pre></div>
+<div class="new"><div class="caption-line">修正後　4e8ad9e<span>終了コード 0</span></div><pre><span class="out">変更の種類: 開発</span>
 <span class="err">警告: 開発だけの PR です。本文の「## 本機能への取り込み」に次のどれかを 1 行で書いてください。
   取り込む：REQ の案を書いた Issue の番号（マイルストーン M1〜M6）
   取り込まない：理由
   保留：「取り込み候補」ラベルの付いた Issue の番号</span></pre></div>
-<figcaption>緑の 1 行は標準出力。橙色の警告は標準エラーに出る。書き手が手元で直せるようにし、CI には加えない。</figcaption>
+<figcaption>表示の 1 行目は標準出力。橙色の警告は標準エラーに出る。書き手が手元で直せるようにし、CI には加えない。</figcaption>
 </figure>
 <details><summary>この例の入力と実行方法</summary>
-<p>番号 7 は検査用の番号。GitHub からの応答だけを置き換え、本文と比較元・変更後のコミットを返した。差分には実際の Git コミットを使い、変更後は <code>origin/main</code> の <code>whyline route</code> を動かした。</p>
+<p>検査用の PR 番号 7 に、空の本文と比較元・変更後のコミットを返した。どちらも同じ設定ファイルに空行を 1 行加えた。違うのは、修正前と修正後のどちらの分類表を使うかだけ。<code>whyline route</code> はどちらも手元の <code>origin/main</code> のものを使う。</p>
 <pre>mise run body:check 7</pre>
-<p class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/dev/body-check.ts#L74-L99" >変更前の処理</a> <a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/dev/body-check.ts#L121-L150" >変更後の表示と警告</a> </p>
+<p class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/ledger/paths.cue#L43-L49" >全設定が製品だった表</a> <a href="https://github.com/hyt-sasaki/whyline/blob/4e8ad9e/ledger/paths.cue#L43-L51" >修正後の表</a> <a href="https://github.com/hyt-sasaki/whyline/blob/4e8ad9e/dev/body-check.ts#L121-L150" >表示と警告</a> </p>
+</details>
+<details><summary>なぜ PR に判断を残すのか</summary>
+<p>PR #111 の開発用の検査は <a href="https://github.com/hyt-sasaki/whyline/blob/d08e140/src/check-instructions.ts#L1-L16" >製品を置く src/</a> にあり、製品の変更に見えた。<a href="https://github.com/hyt-sasaki/whyline/blob/fda0f66/dev/check-instructions.ts#L1-L16" >開発用の dev/ に移った後</a> も検査の工夫を利用者に届けるかを判断して記す欄はなかった。</p>
+<p>この PR の前の <a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/dev/body-check.ts#L74-L99" >本文検査</a> で、移動後の検査だけを変えて空の本文を渡すと、終了コードは 0 で標準出力も標準エラーも空だった。</p>
 </details>
 </section>
 <section>
@@ -175,13 +185,13 @@ section{margin-top:1.65rem;padding-top:1.18rem}
 <div class="flow">
 <svg viewBox="0 0 342 242" role="img" aria-labelledby="flow-title">
 <title id="flow-title">変更の種類を表示した後、開発だけなら本文の欄を確かめる。ほかの場合は欄を省ける。</title>
-<a href="https://github.com/hyt-sasaki/whyline/blob/1eed43d/src/tools/route.ts#L39-L43" aria-label="route が種類の一覧を返す処理">
+<a href="https://github.com/hyt-sasaki/whyline/blob/b3a3a31/src/tools/route.ts#L39-L43" aria-label="route が種類の一覧を返す処理">
 <rect id="route" x="66" y="4" width="210" height="39" rx="7" fill="#e2eeed" stroke="#6d9b99"/>
 <text data-explainer-shape="route" x="171" y="29">変更の種類をすべて表示</text>
 <circle cx="268" cy="17" r="11" fill="#006654" stroke="#fffefa" stroke-width="2"/>
 <path d="M263 17 H273 M268 12 V22" stroke="#fffefa" stroke-width="2.2" stroke-linecap="round"/>
 </a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/dev/body-check.ts#L121-L124" aria-label="開発だけかどうかを判定する処理">
+<a href="https://github.com/hyt-sasaki/whyline/blob/4e8ad9e/dev/body-check.ts#L121-L124" aria-label="開発だけかどうかを判定する処理">
 <path d="M171 43 V58" fill="none" stroke="#31565d" stroke-width="2"/>
 <path d="M166 54 H176 L171 62Z" fill="#31565d"/>
 <path id="choice" d="M171 62 L263 102 L171 142 L79 102 Z" fill="#ddf4e9" stroke="#006654" stroke-width="2"/>
@@ -193,7 +203,7 @@ section{margin-top:1.65rem;padding-top:1.18rem}
 <path d="M17 203 l6 6 12 -14" fill="none" stroke="#2c6371" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="86" y="209" data-explainer-shape="done">欄は省ける</text>
 </a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/dev/body-check.ts#L111-L129" aria-label="本文の書き出しを調べ、必要なときだけ警告する処理">
+<a href="https://github.com/hyt-sasaki/whyline/blob/4e8ad9e/dev/body-check.ts#L111-L129" aria-label="本文の書き出しを調べ、必要なときだけ警告する処理">
 <path d="M263 102 H300 Q311 102 311 113 V168" fill="none" stroke="#a44819" stroke-width="3"/>
 <path d="M305 165 H317 L311 174Z" fill="#a44819"/>
 <text x="282" y="144" style="fill:#914116">はい</text>
@@ -206,57 +216,69 @@ section{margin-top:1.65rem;padding-top:1.18rem}
 </svg>
 <div>
 <p><strong>開発だけなら必要。</strong>製品か仕様が 1 つでもあれば、開発が混ざっていても欄は省ける。差分が空なら「なし」と表示する。</p>
-<p>種類を決めるのは、変更したパスを調べる <a href="https://github.com/hyt-sasaki/whyline/blob/1eed43d/src/kernel/changes.ts#L153-L171" >whyline route</a> だ。種類の一覧を <code>kinds</code> として返す。本文検査はその一覧を読み、書き忘れがあれば警告する。</p>
+<p>種類を決めるのは、変更したパスを調べる <a href="https://github.com/hyt-sasaki/whyline/blob/b3a3a31/src/kernel/changes.ts#L196-L214" >whyline route</a> だ。<code>route</code> の出力にある <code>kinds</code> は判定結果の一覧。本文検査はこの一覧を読み、書き忘れがあれば警告する。</p>
 </div>
 </div>
-<figcaption>丸い ＋ は今回、本文検査に加えた表示と確認。種類を確認できないときは取得失敗を知らせ、本文にある ID の検査を続ける。 <a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/dev/body-check.ts#L137-L158" >失敗時の処理</a> </figcaption>
+<figcaption>右の書類は開発だけのときに確かめる欄。丸い ＋ は PR #358 で加えた表示と確認を示す。種類を確認できないときは取得失敗を知らせ、本文にある ID の検査を続ける。 <a href="https://github.com/hyt-sasaki/whyline/blob/4e8ad9e/dev/body-check.ts#L137-L158" >失敗時の処理</a> </figcaption>
 </figure>
 <details><summary>どうして手元の origin/main を使うのか</summary>
-<p>先に入れる PR #352 の時点では、<code>whyline route</code> はまだ種類を返さない。#307 の変更が入った手元の <code>origin/main</code> から判定用のコードを一時的な複製に取り出す。調べるのは GitHub が返した PR の比較元と変更後の差分。PR が書き換えたプログラムを実行せずに、PR 側の分類表を読める。</p>
-<p>PR のコミットが手元になければ <code>origin</code> から取得する。種類を返す版が手元になければ、まず <code>origin/main</code> を更新する。</p>
-<p class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/src/tools/route.ts#L37-L45" >#352 時点の出力</a> <a href="https://github.com/hyt-sasaki/whyline/blob/1eed43d/src/tools/route.ts#L39-L45" >#307 が入った出力</a> <a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/dev/body-check.ts#L80-L109" >複製と後片付け</a> </p>
+<p>先にマージされた PR #352 のブランチでは、<code>whyline route</code> はまだ種類を返さない。#307 の変更が入った手元の <code>origin/main</code> から判定用のコードを一時的な複製に取り出す。調べるのは GitHub が返した PR の比較元と変更後の差分。PR が書き換えたプログラムを実行せずに、PR 側の分類表を読める。</p>
+<p>PR のコミットが手元になければ <code>origin</code> から取得する。手元の <code>route</code> が種類を返さないときは、まず <code>origin/main</code> を更新する。</p>
+<p class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/src/tools/route.ts#L37-L45" >#352 時点の出力</a> <a href="https://github.com/hyt-sasaki/whyline/blob/b3a3a31/src/tools/route.ts#L39-L45" >#307 が入った出力</a> <a href="https://github.com/hyt-sasaki/whyline/blob/4e8ad9e/dev/body-check.ts#L80-L109" >複製と後片付け</a> </p>
 </details>
 </section>
 <section id="classification">
 <p class="kicker">03　本文の「判断してほしいこと」</p>
 <h2>どこまでを製品とするか</h2>
-<p>管理者に承認してほしい分類案。<a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/ledger/paths.cue#L43-L55" >ledger/paths.cue の kinds</a> に製品と仕様の行を置く。一致する行がないパスは開発になる。</p>
+<p><strong>管理者の承認待ち。</strong> <a href="https://github.com/hyt-sasaki/whyline/blob/4e8ad9e/ledger/paths.cue#L43-L57" >ledger/paths.cue の kinds</a> は、パスと種類を対応させる分類表だ。<code>route</code> はこの表を使い、当たる行がないパスを開発と判定する。</p>
 <table class="kinds">
 <thead><tr><th scope="col">種類</th><th scope="col">変更したパス</th></tr></thead>
 <tbody>
 <tr><th scope="row"><span class="symbol"></span>製品<small>product</small></th>
-<td><code>src/</code> <code>apm/</code> <code>rules/</code> <code>config/</code> <mark><code>ledger/schema.cue</code></mark><br>配布する道具や規則、定義の書き方を決めるスキーマ。</td></tr>
+<td><code>src/</code> <code>apm/</code> <code>rules/</code> <mark><code>ledger/schema.cue</code></mark>
+<span class="config"><code>config/dependency-cruiser.cjs</code><br><code>config/layers/</code><br><code>config/tsconfig.json</code></span>配布する道具、スキル、規則、スキーマと設定。</td></tr>
 <tr><th scope="row"><span class="symbol spec"></span>仕様<small>spec</small></th>
-<td><code>ledger/</code>（上の 1 ファイルを除く）<br><code>acceptance/</code> <code>fixtures/</code> <code>docs/spec/</code><br>要求や決定と、それらを確かめるテストや入力例。</td></tr>
+<td><code>ledger/</code>（<code>ledger/schema.cue</code> を除く）<br><code>acceptance/</code> <code>fixtures/</code> <code>docs/spec/</code><br>要求や決定と、それらを確かめるテストや入力例。</td></tr>
 <tr><th scope="row"><span class="symbol dev"></span>開発<small>development</small></th>
-<td>上のどれにも当たらないパス。<br>例　<code>dev/</code> <code>.apm/</code> <code>.github/</code> <code>README.md</code></td></tr>
+<td>上のどれにも当たらないパス。<br>例　<code>config/instruction-rules.cue</code> <code>config/idea-seeds.example.json</code> <code>dev/</code> <code>.apm/</code> <code>.github/</code> <code>README.md</code></td></tr>
 </tbody>
 </table>
-<p class="decision"><strong>なぜスキーマだけ製品か。</strong> <code>ledger/schema.cue</code> は利用者が書ける定義を決める。このリポジトリの要求や決定は、同じフォルダーの別のファイルに記す。この分類なら、利用者の定義に影響する変更が製品として見える。</p>
+<p class="decision"><strong>設定を 3 項目に絞った理由。</strong> <a href="https://github.com/hyt-sasaki/whyline/blob/4e8ad9e/package.json#L20-L28" >配布一覧（package.json の files）</a> には <code>config/</code> のうち 2 ファイルと 1 ディレクトリだけが載っている。<code>config/layers/</code> の下はすべて製品になる。</p>
+<p>配布一覧の <code>dist</code> はビルド前の <code>src/</code> に対応し、<code>src/template</code> も <code>src/</code> の行に当たる。<a href="https://github.com/hyt-sasaki/whyline/blob/4e8ad9e/apm/apm.yml#L1-L7" >apm/ のスキル</a> はパッケージとは別に配布する。</p>
+<h3>なぜスキーマだけが製品か</h3>
+<p><code>ledger/schema.cue</code> は利用者が書ける定義を決める。このリポジトリの要求や決定は、同じフォルダーの別のファイルに記す。利用者の定義に影響する変更は製品として見えるようにした。</p>
 <p>末尾が <code>/</code> の行は、その下のファイルに当たる。ファイル名の行は完全一致で、複数の行に当たるときは最も長いものを使う。</p>
 <table class="matrix">
 <thead><tr><th scope="col">単独で変えた例</th><th scope="col">当たる行と種類</th></tr></thead>
 <tbody>
-<tr><td><code>ledger/schema.cue</code></td><td>ファイル名まで一致 → 製品</td></tr>
-<tr><td><code>ledger/schema.cue.bak</code></td><td><code>ledger/</code> → 仕様</td></tr>
-<tr><td><code>apm/apm.yml</code></td><td><code>apm/</code> → 製品</td></tr>
-<tr><td><code>.apm/skills/pr-writing/SKILL.md</code></td><td>一致なし → 開発</td></tr>
+<tr><td><code>config/<wbr>layers/<wbr>oxlint.mjs</code></td><td><code>config/<wbr>layers/<wbr></code> → 製品</td></tr>
+<tr><td><code>config/<wbr>layers-extra/<wbr>a.ts</code></td><td>一致なし → 開発</td></tr>
+<tr><td><code>config/<wbr>tsconfig.json.bak</code></td><td>一致なし → 開発</td></tr>
+<tr><td><code>ledger/<wbr>schema.cue</code></td><td>ファイル名まで一致 → 製品</td></tr>
+<tr><td><code>ledger/<wbr>schema.cue.bak</code></td><td><code>ledger/<wbr></code> → 仕様</td></tr>
+<tr><td><code>apm/<wbr>apm.yml</code></td><td><code>apm/<wbr></code> → 製品</td></tr>
+<tr><td><code>.apm/<wbr>skills/<wbr>pr-writing/<wbr>SKILL.md</code></td><td>一致なし → 開発</td></tr>
 </tbody>
 </table>
-<p class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/1eed43d/src/kernel/paths.ts#L10-L12" >完全一致と前方一致</a> <a href="https://github.com/hyt-sasaki/whyline/blob/1eed43d/src/kernel/paths.ts#L61-L67" >長い順に照合する処理</a> <a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/ledger/specs.cue#L175-L181" >要求 REQ-3aqd</a> </p>
+<p class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/b3a3a31/src/kernel/paths.ts#L10-L12" >完全一致と前方一致</a> <a href="https://github.com/hyt-sasaki/whyline/blob/b3a3a31/src/kernel/paths.ts#L61-L67" >長い順に照合する処理</a> <a href="https://github.com/hyt-sasaki/whyline/blob/4e8ad9e/ledger/specs.cue#L175-L181" >要求 REQ-3aqd</a> </p>
 <h3>2 種類以上を変えた例</h3>
 <table class="matrix">
 <thead><tr><th scope="col">同じ PR で変えたパス</th><th scope="col">本文検査の表示</th></tr></thead>
 <tbody>
-<tr><td><code>ledger/schema.cue</code><br><code>ledger/specs.cue</code></td><td>製品・仕様</td></tr>
-<tr><td><code>rules/a.rq</code><br><code>.apm/skills/a.md</code></td><td>製品・開発</td></tr>
-<tr><td><code>fixtures/x/input.cue</code><br><code>dev/body-check.ts</code></td><td>仕様・開発</td></tr>
-<tr><td><code>docs/spec/README.md</code><br><code>dev/check-instructions.ts</code><br><code>ledger/schema.cue</code><br><code>config/a.json</code></td><td>製品・仕様・開発</td></tr>
+<tr><td><code>config/<wbr>layers/<wbr>oxlint.mjs</code><br><code>config/<wbr>instruction-rules.cue</code></td><td>製品・開発</td></tr>
+<tr><td><code>ledger/<wbr>paths.cue</code><br><small>コメントだけを追加。分類のルールは変えない。</small><br><code>config/<wbr>instruction-rules.cue</code></td><td>仕様・開発</td></tr>
+<tr><td><code>ledger/<wbr>schema.cue</code><br><code>ledger/<wbr>specs.cue</code></td><td>製品・仕様</td></tr>
+<tr><td><code>docs/<wbr>spec/<wbr>README.md</code><br><code>dev/<wbr>check-instructions.ts</code><br><code>ledger/<wbr>schema.cue</code><br><code>config/<wbr>tsconfig.json</code></td><td>製品・仕様・開発</td></tr>
 </tbody>
 </table>
-<p><strong>この PR は「仕様・開発」。</strong> <code>ledger/paths.cue</code> は仕様、<code>dev/body-check.ts</code> や本文テンプレートは開発に当たる。この PR では「本機能への取り込み」欄を省いた。</p>
+<p><strong>今回の修正も PR 全体も「仕様・開発」。</strong> 分類表の <code>ledger/paths.cue</code> は仕様、テストの <code>dev/body-check.test.ts</code> は開発に当たる。この PR では「本機能への取り込み」欄を省いた。</p>
+<details><summary>表の 2 行目と同じ 2 ファイルで、分類のルールも変えたら？</summary>
+<p>表の 2 行目では分類表にコメントを加えただけだった。今度は <code>config/</code> の 1 行を配布する 3 項目に置き換え、同時に <code>config/instruction-rules.cue</code> を編集した。表の修正が「仕様」、設定は分岐時点の表で「製品」、変更後の表で「開発」となる。編集したファイルは <a href="https://github.com/hyt-sasaki/whyline/blob/b3a3a31/src/kernel/changes.ts#L202-L213" >両方の表で調べる</a> ため、3 種類すべてが表示され、警告は出ない。</p>
+<pre>kinds: ["product","spec","development"]
+変更の種類: 製品・仕様・開発</pre>
+</details>
 <details><summary>以前からある paths とは何が違うか</summary>
-<p><a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/ledger/paths.cue#L3-L41" >paths</a> は PR を検査側と実装側に分けたり、どこまでレビューするかを決めたりする。今回足す <code>kinds</code> は何を変えたかを伝える。たとえば <code>rules/</code> は検査側で、変更の種類は製品になる。元の <code>paths</code> は変えていない。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/4e8ad9e/ledger/paths.cue#L3-L41" >paths</a> は PR を検査側と実装側に分けたり、どこまでレビューするかを決めたりする。今回足す <code>kinds</code> は何を変えたかを伝える。たとえば <code>rules/</code> は検査側で、変更の種類は製品になる。元の <code>paths</code> は変えていない。</p>
 </details>
 </section>
 <section>
@@ -271,13 +293,13 @@ section{margin-top:1.65rem;padding-top:1.18rem}
 <tr><th scope="row">保留</th><td>候補を記録した Issue の番号。<small>その Issue に「取り込み候補」ラベルが付いているか確認する。開発で同じ工夫が 3 回現れたら、取り込むかどうかを見直す。</small></td></tr>
 </tbody>
 </table>
-<p class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/.github/pull_request_template.md#L19-L24" >本文の型</a> <a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/.apm/skills/pr-writing/SKILL.md#L41-L50" >書き方とレビューの分担</a> <a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/dev/body-check.ts#L111-L129" >書き出しの検査</a> </p>
+<p class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/4e8ad9e/.github/pull_request_template.md#L19-L24" >本文の型</a> <a href="https://github.com/hyt-sasaki/whyline/blob/4e8ad9e/.apm/skills/pr-writing/SKILL.md#L41-L50" >書き方とレビューの分担</a> <a href="https://github.com/hyt-sasaki/whyline/blob/4e8ad9e/dev/body-check.ts#L111-L129" >書き出しの検査</a> </p>
 </section>
 <section class="quiz">
 <p class="kicker">05　コードを読んで予想する</p>
 <h2>中身を変えずに、置き場所を変えたら？</h2>
 <p><code>src/old.ts</code> を <code>dev/old.ts</code> に移すだけの PR。どの種類が表示され、欄は必要になるだろうか。</p>
-<p class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/1eed43d/src/kernel/paths.ts#L39-L45" >差分の取り方</a> <a href="https://github.com/hyt-sasaki/whyline/blob/1eed43d/src/kernel/changes.ts#L159-L170" >種類を集める処理</a> </p>
+<p class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/b3a3a31/src/kernel/paths.ts#L39-L45" >差分の取り方</a> <a href="https://github.com/hyt-sasaki/whyline/blob/b3a3a31/src/kernel/changes.ts#L202-L213" >種類を集める処理</a> </p>
 <details><summary>予想を実際の出力と比べる</summary>
 <pre>変更の種類: 製品・開発</pre>
 <p>警告は出ず、欄は省ける。移動は元のパスの削除と新しいパスの追加に分かれる。消したパスは分岐時点の表、足したパスは変更後の表で調べるので、元の製品と移動先の開発の両方が残る。</p>
@@ -287,19 +309,48 @@ section{margin-top:1.65rem;padding-top:1.18rem}
 <section id="verified">
 <p class="kicker">06　本文の「外から見える振る舞いが変わるか」</p>
 <h2>確かめたこと</h2>
-<p class="docket">確かめた commit　<code>3d415ba8f73ca9e14c1fd6d5bf1255e57ff0ee33</code></p>
-<p>本文検査の表示と警告が変わる。以下では GitHub の応答を手元で用意した場合と、実際に通信した場合を分けた。</p>
+<p class="docket">確かめた commit　<code>4e8ad9e29f0d9f84a3b1a9e83e5bfd83a6568767</code></p>
+<p>本文検査の表示と警告が変わる。以下では配布物、手元で作った PR の例、実際に GitHub と通信した結果を分けた。</p>
 <article class="evidence">
-<h3>1　分類表どおりの種類が表示されるか</h3>
+<h3>1　配布する設定と、製品に分類する設定はそろうか</h3>
+<dl>
+<dt>確かめたこと</dt><dd>設定が配布一覧に載っているかどうかで、表示と警告が正しく分かれるか。</dd>
+<dt>自動の検査で足りない理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/4e8ad9e/dev/body-check.test.ts#L126-L146" >新しいテスト</a> は配布一覧の全項目が製品になり、製品の各行が配布一覧か <code>apm/</code> に対応することを確かめる。配布物に実際に入るファイルの確認は別に必要だ。</dd>
+<dt>確かめ方と結果</dt><dd>配布物を作る前に中身を調べると、設定の 2 ファイルと <code>config/layers/</code> の下の 3 ファイルが入った。5 ファイルはどれも単独で変えると「製品」。配布しない残り 2 ファイルはそれぞれ「開発」で、本文を空にすると警告が出た。<strong class="pass">通った。</strong>
+<details><summary>配布物の設定一覧と、分類表を崩して試した結果</summary>
+<p>別の作業コピーで実行し、配布予定のファイルから <code>config/</code> で始まるパスだけを抜き出した。</p>
+<pre>npm pack --dry-run --json
+config/dependency-cruiser.cjs
+config/layers/dependency-cruiser.cjs
+config/layers/example.test.ts
+config/layers/oxlint.mjs
+config/tsconfig.json</pre>
+<p>次に、作業コピーの製品の行を 1 か所ずつ変えた。配布する行を外した場合、配布しない行を足した場合、<code>config/</code> 全体を製品に戻した場合を、いずれも追加したテストが検出した。</p>
+<pre>node --test --test-name-pattern="product rows|config/instruction" dev/body-check.test.ts
+
+config/layers/ の行を削除
+AssertionError [ERR_ASSERTION]: config/layers/
+
+config/idea-seeds.example.json を製品に追加
+AssertionError [ERR_ASSERTION]: unexpected product row: config/idea-seeds.example.json
+
+config/ 全体を製品に追加
+AssertionError [ERR_ASSERTION]: unexpected product row: config/</pre>
+</details></dd>
+<dt>これで足りると言える理由</dt><dd><code>config/</code> にある 7 ファイルをすべて分類し、配布物の一覧と照合した。将来の変更で分類が広がる例と狭まる例も試した。</dd>
+</dl>
+</article>
+<article class="evidence">
+<h3>2　分類表どおりの種類が表示されるか</h3>
 <dl>
 <dt>確かめたこと</dt><dd>製品・仕様・開発が単独のとき、2 種類以上が混ざるとき、集計する差分がないときの表示。表を変更する PR 自体も調べた。</dd>
-<dt>自動の検査で足りない理由</dt><dd>自動化できるが、<a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/dev/body-check.test.ts#L110-L143" >本文検査のテスト</a> は分類表の一部と種類を受け取った後の動きを分けて調べる。実際の <code>route</code> から表示までを通して調べる必要がある。</dd>
-<dt>確かめ方と結果</dt><dd>手元で用意した Git の差分と本文の組み合わせ 39 件で、<code>route</code> の出力と本文検査の表示がすべて一致した。#352 からの差分と <code>main</code> に対する PR 全体はどちらも「仕様・開発」。<strong class="pass">通った。</strong>
+<dt>自動の検査で足りない理由</dt><dd>自動化できるが、<a href="https://github.com/hyt-sasaki/whyline/blob/4e8ad9e/dev/body-check.test.ts#L111-L158" >本文検査のテスト</a> は分類表と配布一覧の関係と種類を受け取った後の動きを分けて調べる。実際の <code>route</code> から表示までを通して調べる必要がある。</dd>
+<dt>確かめ方と結果</dt><dd>手元で用意した Git の差分と本文の組み合わせ 58 件で、<code>route</code> の出力と本文検査の表示がすべて一致した。レビュー修正だけの差分、#352 からの差分、<code>main</code> に対する PR 全体はすべて「仕様・開発」。<strong class="pass">通った。</strong>
 <details><summary>差分の作り方と実際の出力の抜粋</summary>
-<p>手元では <code>gh</code> の代わりに、PR 番号 7 に本文と 2 つのコミットを返すプログラムを使った。比較する 2 つの時点に分類表を置き、1 行の編集・追加・削除・移動、表自体の変更を試した。<code>whyline route</code> は <code>main</code> の <code>1eed43d</code> から取り出して実行した。</p>
+<p>手元では <code>gh</code> の代わりに、PR 番号 7 に本文と 2 つのコミットを返すプログラムを使った。1 行の編集・追加・削除・移動、表自体の変更を試した。<code>whyline route</code> は <code>main</code> の <code>b3a3a31</code> から取り出して実行した。</p>
 <pre>node "$kit/src/main.ts" route --base "$base"
 mise run body:check 7</pre>
-<p>次はパスごとの <code>kinds</code> と標準出力。開発だけの警告は最初の図に示した。最後は、要求の実装がまだ済んでいないことを示すファイルだけを削除した例。<a href="https://github.com/hyt-sasaki/whyline/blob/1eed43d/src/kernel/paths.ts#L33-L45" >実装待ちの印の削除は集計から外す</a> ので、種類は「なし」となる。</p>
+<p>次はパスごとの <code>kinds</code> と標準出力。開発だけの警告は最初の図に示した。最後は、要求の実装がまだ済んでいないことを示すファイルだけを削除した例。<a href="https://github.com/hyt-sasaki/whyline/blob/b3a3a31/src/kernel/paths.ts#L33-L45" >実装待ちの印の削除は集計から外す</a> ので、種類は「なし」となる。</p>
 <pre>src/main.ts
 kinds: ["product"]
 変更の種類: 製品
@@ -312,9 +363,37 @@ rules/a.rq
 kinds: ["product"]
 変更の種類: 製品
 
+config/dependency-cruiser.cjs
+kinds: ["product"]
+変更の種類: 製品
+
+config/layers/dependency-cruiser.cjs
+kinds: ["product"]
+変更の種類: 製品
+
+config/layers/example.test.ts
+kinds: ["product"]
+変更の種類: 製品
+
+config/layers/oxlint.mjs
+kinds: ["product"]
+変更の種類: 製品
+
 config/tsconfig.json
 kinds: ["product"]
 変更の種類: 製品
+
+config/idea-seeds.example.json
+kinds: ["development"]
+変更の種類: 開発
+
+config/tsconfig.json.bak
+kinds: ["development"]
+変更の種類: 開発
+
+config/layers-extra/a.ts
+kinds: ["development"]
+変更の種類: 開発
 
 ledger/schema.cue
 kinds: ["product"]
@@ -344,7 +423,7 @@ kinds: ["spec"]
 kinds: ["development"]
 変更の種類: 開発
 
-docs/spec/README.md + dev/check-instructions.ts + ledger/schema.cue + config/a.json
+docs/spec/README.md + dev/check-instructions.ts + ledger/schema.cue + config/tsconfig.json
 kinds: ["product","spec","development"]
 変更の種類: 製品・仕様・開発
 
@@ -352,11 +431,15 @@ ledger/pending/REQ-0001.cue
 kinds: []
 変更の種類: なし</pre>
 <p>比較元を変えてこの PR のコミットを調べた結果。</p>
-<pre>cd3f472 から 3d415ba まで
+<pre>3d415ba から 4e8ad9e まで（レビュー修正）
 kinds: ["spec","development"]
 変更の種類: 仕様・開発
 
-main と 3d415ba の分岐点から
+cd3f472 から 4e8ad9e まで
+kinds: ["spec","development"]
+変更の種類: 仕様・開発
+
+main と 4e8ad9e の分岐点から
 kinds: ["spec","development"]
 変更の種類: 仕様・開発</pre>
 </details></dd>
@@ -364,7 +447,7 @@ kinds: ["spec","development"]
 </dl>
 </article>
 <article class="evidence">
-<h3>2　警告が必要なときだけ出るか</h3>
+<h3>3　警告が必要なときだけ出るか</h3>
 <dl>
 <dt>確かめたこと</dt><dd>開発だけの PR で、案内のコメントだけを残したり、別の節に判断を書いたりしても、書き忘れに気づけるか。</dd>
 <dt>自動の検査で足りない理由</dt><dd>テストは本文の読み取りとコマンドの呼び出しを分けている。書き手が使うコマンドにテンプレートをそのまま渡し、表示と終了コードを確認した。</dd>
@@ -386,7 +469,7 @@ kinds: ["spec","development"]
 </dl>
 </article>
 <article class="evidence">
-<h3>3　手元に PR のコミットがない場合</h3>
+<h3>4　手元に PR のコミットがない場合</h3>
 <dl>
 <dt>確かめたこと</dt><dd>作業中の変更を保ったまま、別の PR の種類と本文の ID を調べられるか。</dd>
 <dt>自動の検査で足りない理由</dt><dd>既存のコマンドのテストは比較に使うコミットを先に手元に置く。取得が必要な場合と、書きかけのファイルがある場合の組み合わせは試していない。</dd>
@@ -412,15 +495,15 @@ Issue では種類の表示なし
 </dl>
 </article>
 <article class="evidence">
-<h3>4　配布する CLI の出力と依存は変わるか</h3>
+<h3>5　配布する CLI の出力と依存は変わるか</h3>
 <dl>
 <dt>確かめたこと</dt><dd>手元の本文検査のほかに、配布する CLI の出力に違いが出るか。</dd>
 <dt>自動の検査で足りない理由</dt><dd>変更後だけの検査では同じ入力に対する以前の出力と比較できない。</dd>
-<dt>確かめ方と結果</dt><dd><strong>出力の違いは 0 件。</strong> #352 の先端と <code>main</code> との分岐点をそれぞれ比較元にして、各 34 場面を比較できた。<strong class="pass">通った。</strong>
+<dt>確かめ方と結果</dt><dd><strong>出力の違いは 0 件。</strong> レビュー修正前、#352 の先端、#352 をマージする前の分岐点を比較元にして、各 34 場面を比較できた。<strong class="pass">通った。</strong>
 <figure class="map">
 <svg viewBox="0 0 340 104" data-deps-map="" role="img" aria-labelledby="map-title">
 <title id="map-title">src/ のファイルから読み込むモジュールに追加も削除もない。</title>
-<a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/dev/deps-diff.ts#L62-L79" aria-label="依存の追加と削除を抽出するコード">
+<a href="https://github.com/hyt-sasaki/whyline/blob/4e8ad9e/dev/deps-diff.ts#L62-L79" aria-label="依存の追加と削除を抽出するコード">
 <rect id="module-map" x="2" y="2" width="336" height="100" rx="8" fill="#edf5f3" stroke="#afc5c4"/>
 <text data-explainer-shape="module-map" x="170" y="28">src/ が読み込むモジュール</text>
 <path d="M18 42 H322 M170 51 V91" fill="none" stroke="#bdcece" stroke-width="1"/>
@@ -438,37 +521,46 @@ Issue では種類の表示なし
 </svg>
 <figcaption>依存の地図には追加・削除のあった読み込みを線で描く。今回は該当する線がない。</figcaption>
 </figure>
-<details><summary>2 つの比較元と出力の違いの一覧</summary>
-<p><code>cd3f472</code> は #352 の先端。<code>1fa4985</code> は PR が <code>main</code> から分かれた時点。</p>
-<pre>mise run output:diff -- cd3f472 3d415ba
+<details><summary>3 つの比較元と出力の違いの一覧</summary>
+<p><code>3d415ba</code> はレビュー修正前。<code>cd3f472</code> は先にマージされた #352 の先端で、PR #358 と <code>main</code> の分岐点でもある。<code>1fa4985</code> は #352 をマージする前の分岐点。</p>
+<pre>mise run output:diff -- 3d415ba 4e8ad9e
 比較できた 34 場面は違いなし
 
-mise run output:diff -- 1fa4985 3d415ba
+mise run output:diff -- cd3f472 4e8ad9e
+比較できた 34 場面は違いなし
+
+mise run output:diff -- 1fa4985 4e8ad9e
 比較できた 34 場面は違いなし</pre>
 <p>依存を比べたコマンドと結果。</p>
-<pre>mise run deps:diff -- cd3f472 3d415ba --json
+<pre>mise run deps:diff -- 3d415ba 4e8ad9e --json
 {
   "nodes": [],
   "edges": []
 }
 
-mise run deps:diff -- 1fa4985 3d415ba --json
+mise run deps:diff -- cd3f472 4e8ad9e --json
+{
+  "nodes": [],
+  "edges": []
+}
+
+mise run deps:diff -- 1fa4985 4e8ad9e --json
 {
   "nodes": [],
   "edges": []
 }</pre>
 </details></dd>
-<dt>これで足りると言える理由</dt><dd><code>src/</code> とパッケージの依存は変更していない。ここで比べたのは配布する CLI の出力で、開発用の本文検査の違いは最初の図で確かめられる。</dd>
+<dt>これで足りると言える理由</dt><dd><code>src/</code> とパッケージの依存は変更していない。開発用の設定だけを変えて PR の分類表を読み込む例は、34 場面に含まれていない。その違いは最初の図と分類表の例で別に確かめた。</dd>
 </dl>
 </article>
 <article class="evidence">
-<h3>5　スキルの配置と、確認が残った 3 件</h3>
+<h3>6　スキルの配置と、確認が残った 3 件</h3>
 <dl>
 <dt>確かめたこと</dt><dd>PR の書き方が 2 つの配置先に届いたか。外部スキルを含めた再現、ルールセットとの照合、実際の本文の取得まで確かめられたか。</dd>
 <dt>自動の検査で足りない理由</dt><dd>取得が止まると、再インストールで確かめられなかった配置内容を <code>apm.lock.yaml</code> と照合する必要がある。</dd>
-<dt>確かめ方と結果</dt><dd>作業用の別の場所で、外部の依存だけを外してローカルのスキルを APM で再配置した。元のファイルと配置先 2 か所が一致し、ローカル分の監査 15 項目もすべて通った。元のプロジェクトに反映した後、<code>apm.lock.yaml</code> の 148 件のハッシュが一致した。外部 4 件の記録は変えていない。<strong class="pass">ローカル分の照合は通った。</strong>
+<dt>確かめ方と結果</dt><dd><code>3d415ba</code> でローカルのスキルだけを別の作業コピーに再配置した。今回の修正でスキルと <code>apm.lock.yaml</code> に変更はない。改めて配置先 2 か所の内容を照合し、ローカル分の監査 15 項目がすべて通った。<code>apm.lock.yaml</code> のハッシュは 148 件すべてが配置済みのファイルと一致した。<strong class="pass">ローカル分は通った。</strong>
 <details><summary>再配置と照合、GitHub で止まった箇所</summary>
-<p>ローカル分は元と同じ配置先を使った。lock には生成した 4 か所のハッシュだけを反映した。次は作業用コピーで再配置と監査をしたときの出力の抜粋。</p>
+<p>再配置は外部の依存だけを外して行った。<code>3d415ba</code> で更新したのはローカル分の 4 か所のハッシュで、外部 4 件の記録はそのまま。以下は再配置と今回のローカル監査の出力の抜粋。</p>
 <pre>apm install
   |-- 3 skill(s) integrated -&gt; .agents/skills/, .claude/skills/
 [*] Updated local content in 0.5s.
@@ -485,27 +577,24 @@ console.log(files.length + " 件中 " + diffs.length + " 件の不一致")
 if (diffs.length) process.exitCode = 1'
 148 件中 0 件の不一致
 
-git diff --numstat cd3f472 3d415ba -- apm.lock.yaml
+git diff --numstat cd3f472 4e8ad9e -- apm.lock.yaml
 4	4	apm.lock.yaml</pre>
-<p>外部取得を含む監査、ルールセットの照合、実際の Issue と PR に対する本文検査の出力を抜粋した。本文検査と同じ問い合わせを直接送ると、どちらも HTTP 403 が返った。</p>
+<p>外部取得を含む監査、ルールセット照合、PR #358 に対する本文検査の出力を抜粋した。本文検査と同じ問い合わせを直接送ると HTTP 403 が返った。</p>
 <pre>mise run check:skills
 [x] 2 of 8 check(s) failed
 
 mise run check:workflows
 workflow を照合できません: main の ruleset が読めません（HTTP 403）
 
-mise run body:check 122
-本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。
-
-mise run body:check 352
+mise run body:check 358
 本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</pre>
 </details>
-<p class="fail"><strong>未検証</strong>　外部スキルを含む APM の再現と <code>main</code> のルールセット照合は、HTTP 403 で検査が通らなかった。実際の Issue・PR 本文の取得も同じ理由で確かめられなかった。</p></dd>
-<dt>これで足りると言える理由</dt><dd>再配置したファイルの内容から計算したハッシュを <code>apm.lock.yaml</code> と比較できる。外部の状態に依存する 3 件は GitHub へのアクセスが許可された環境で確認する必要がある。</dd>
+<p class="fail"><strong>未検証</strong>　外部スキルの取得は GitHub が拒否した。<code>main</code> のルールセットと PR #358 の本文は HTTP 403 で取得できなかった。</p></dd>
+<dt>これで足りると言える理由</dt><dd>配置したファイルと記録の一致は確認できた。<a href="https://github.com/hyt-sasaki/whyline/pull/358" >PR #358 の「検査の担当のレビュー（3d415ba）」</a> には、修正前に上の 3 件を確認し、実際の PR 11 件で種類を取得できたとある。GitHub へのアクセスが許可された環境で、<code>4e8ad9e</code> でも同じ 3 件を確認してほしい。</dd>
 </dl>
 </article>
 </section>
-<footer class="caption-line"><span>whyline　#122　／　本文検査の変更</span><a href="#top">先頭へ戻る ↑</a></footer>
+<footer class="caption-line"><span>whyline　PR #358　／　Issue #122</span><a href="#top">先頭へ戻る ↑</a></footer>
 </main>
 </body>
 </html>
