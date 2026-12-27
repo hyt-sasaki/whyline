@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>終了コードが同じでも、違反が 1 件減った｜whyline の出力を比べる</title>
+<style>:root{color-scheme:light;--ink:#172e31;--sub:#416064;--mint:#e4f3ed;--accent:#056656;--rule:#bed1ca;--mono:"SFMono-Regular",Consolas,"Liberation Mono","Noto Sans Mono CJK JP",monospace}
+*{box-sizing:border-box}
+html{font-family:"Noto Sans CJK JP","Yu Gothic",system-ui,sans-serif;background:#fafbf8;color:var(--ink);line-height:1.75;font-size:16px;text-underline-offset:.2em;overflow-wrap:anywhere}
+body,h1,h2,h3,p,dl,figure,pre{margin:0}
+main{width:min(100% - 64px,910px);margin:0 auto;padding-bottom:30px}
+header,footer,.now{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 14px}
+header,footer{font-size:.8rem;padding:17px 0 13px;color:var(--sub);border-bottom:1px solid var(--rule)}
+footer{border-top:1px solid var(--rule);border-bottom:0;margin-top:34px}
+.eyebrow,.cap{font-weight:700;letter-spacing:.085em;color:var(--accent)}
+.cap{font-size:.83rem;margin-bottom:4px}
+a{color:#075d5b;text-decoration-thickness:1px}
+a:hover{color:#903a16;text-decoration-thickness:2px}
+a:focus-visible,summary:focus-visible,label:focus-visible,input:focus-visible,pre:focus-visible{outline:3px solid #3252a6;outline-offset:3px}
+h1{font-size:clamp(1.68rem,3.55vw,2.34rem);line-height:1.38;letter-spacing:-.035em;margin:21px 0 9px;text-wrap:balance}
+h2{font-size:clamp(1.3rem,2.9vw,1.75rem);letter-spacing:-.02em;line-height:1.45;text-wrap:pretty}
+h3{font-size:1.15rem;line-height:1.5}
+p{margin:12px 0;max-width:48em}
+.intro{font-size:1.05rem;margin:0 0 17px;max-width:50em}
+code,samp,pre{font-family:var(--mono)}
+code{font-size:.94em;color:#23494b;background:#eaf0ed;padding:.05em .24em;border-radius:3px}
+pre{white-space:pre;overflow-x:auto;max-width:100%;background:#102e32;color:#f1f7f6;border-radius:6px;padding:15px;font-size:.86rem;line-height:1.65;text-align:left;margin:10px 0 15px;tab-size:2}
+pre code{color:inherit;font-size:inherit;white-space:inherit;background:none;padding:0}
+mark{font:inherit;font-weight:700;background:#ffdc93;color:#1a3034;border-radius:2px}
+.removed{color:#ffbeaa}
+.added{color:#a3edcf}
+#example{border:1px solid var(--rule);border-radius:10px;background:#fff;padding:13px 20px 12px}
+#example figcaption{font-size:.92rem}
+.counts{display:grid;grid-template-columns:1fr 52px 1fr;align-items:center;gap:8px;margin:8px auto 9px;width:min(100%,760px)}
+.counts a{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:12px;row-gap:2px;text-decoration:none;color:var(--ink);justify-self:center;width:min(100%,286px);padding:2px 8px;border-radius:6px}
+.counts a:hover,.flow a:hover,.deps svg a:hover{background:#f1f7f5;filter:brightness(.92)}
+.counts a:nth-child(2){display:block;padding:4px}
+.counts svg{width:100%;max-width:165px;display:block}
+.rev,.exit{grid-column:1/-1;font-size:.85rem;letter-spacing:.02em;color:var(--sub)}
+.rev b{text-decoration:underline;color:var(--accent);font-family:var(--mono);font-size:.96em}
+.count{font-size:1rem;line-height:1.15;white-space:nowrap}
+.count strong{font-size:2.5rem;font-family:var(--mono);font-weight:600}
+.actual{margin:8px 0;padding:9px 14px;font-size:.94rem}
+.note{font-size:.81rem;line-height:1.65;color:var(--sub);margin:4px 0 0}
+.now{background:var(--mint);padding:11px 18px;border-radius:7px;font-size:.95rem;margin-top:10px;justify-content:flex-start}
+.now a{margin-left:auto;font-size:.85rem}
+aside{margin:16px 0 0;padding:3px 0 3px 16px;border-left:3px solid #b86626;font-size:.86rem;line-height:1.65;color:#4c402b}
+aside h2{font-size:1.03rem;color:#883b11}
+ul{margin:.3rem 0 0;padding-left:1.25rem}
+aside li+li{margin-top:2px}
+aside code{color:inherit;background:transparent;padding:0}
+.chapter{margin-top:36px;padding-top:26px;border-top:1px solid var(--rule)}
+.layout,.deps{display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1.13fr);align-items:center;gap:34px;margin-top:16px}
+.layout figure{max-width:380px}
+.layout figure,.deps svg{justify-self:center;width:100%}
+.layout .note{text-align:center}
+.layout p:first-child{margin-top:0}
+.layout p:last-child{margin-bottom:0}
+.flow,.deps svg{display:block;width:100%}
+.flow .side{fill:#e8f2ef;stroke:#5e8e85;stroke-width:1.3}
+svg text{font:600 13.5px "Noto Sans CJK JP",sans-serif;text-anchor:middle}
+svg .faded{fill:#325d59;font-weight:400;font-size:12.5px}
+svg a{color:#143f3d;text-decoration:none}
+.deps{grid-template-columns:1.65fr 1fr;margin:24px 0 6px}
+.deps p{font-size:.95rem;margin:6px 0 0}
+.deps svg{max-width:310px}
+summary{cursor:pointer;color:#135e54;font-size:.92rem;font-weight:600;padding:7px 0}
+summary:hover{text-decoration:underline}
+details{margin:14px 0;font-size:.94rem;border-top:1px dotted #a3bcb4;border-bottom:1px dotted #a3bcb4}
+details[open]{padding-bottom:9px}
+details[open] summary{margin-bottom:4px}
+fieldset{min-width:0;border:0;background:#eaf2ef;margin:14px 0 0;padding:12px 14px 16px;border-radius:9px}
+legend{font-size:.9rem;font-weight:700;float:left;width:100%;padding:0 0 7px}
+legend+input{clear:both}
+input{accent-color:#00695b;width:18px;height:18px;vertical-align:middle;margin:0 6px 0 2px;cursor:pointer}
+label{display:inline-block;vertical-align:middle;padding:7px 10px 7px 2px;cursor:pointer;font-weight:500;color:var(--ink);font-size:.96rem}
+input:checked+label{text-decoration:underline;text-decoration-thickness:2px;color:#045c55}
+.answer{display:none;background:#fff;color:var(--ink);border-radius:5px;padding:13px;margin-top:8px}
+#answer-a:checked~#answer-wrong,#answer-b:checked~#answer-right{display:block}
+.proof{margin-top:24px;padding-top:18px;border-top:1px solid #cedbd5}
+.proof h3{margin-bottom:15px}
+dl{display:grid;grid-template-columns:13em minmax(0,1fr);gap:10px 16px;font-size:.94rem}
+dt{font-weight:600;color:#2a5450}
+dd{margin:0}
+.ok{color:var(--accent);white-space:nowrap}
+@media(max-width:710px){
+main{width:calc(100% - 36px)}
+header{padding:12px 0 10px;font-size:.76rem}
+h1{font-size:clamp(1.39rem,5.1vw,1.7rem);line-height:1.45;margin-top:15px}
+.intro{font-size:.95rem;margin-bottom:12px}
+#example{padding:10px}
+#example figcaption{font-size:.8rem}
+.counts{grid-template-columns:1fr 27px 1fr;gap:4px;margin:7px 0}
+.counts a{grid-template-columns:1fr;padding:0 2px}
+.counts a:nth-child(2){padding:0}
+.counts svg{max-width:125px}
+.counts a:nth-child(2) svg{max-width:28px}
+.count strong{font-size:1.85rem}
+.rev,.exit{font-size:.75rem}
+.exit{margin-top:3px}
+.actual{font-size:clamp(10px,2.92vw,14px);padding:7px 5px}
+.note{font-size:.75rem}
+.now{font-size:.86rem;gap:2px 9px;padding:8px 10px}
+.now a{font-size:.77rem;margin-left:0}
+aside{font-size:.81rem;margin-top:13px;padding-left:10px}
+.chapter{margin-top:25px;padding-top:19px}
+.layout,.deps{grid-template-columns:minmax(0,1fr);gap:17px}
+.deps{gap:4px}
+p{font-size:.94rem}
+fieldset{padding:11px}
+legend{font-size:.82rem}
+fieldset input{float:left;clear:left;margin:11px 10px 0 0}
+label{display:block;min-height:40px;font-size:.88rem;padding:8px 0 6px}
+.answer{font-size:.9rem}
+dl{grid-template-columns:minmax(0,1fr);gap:2px;font-size:.9rem}
+dd+dt{margin-top:8px}
+.proof h3{font-size:1.04rem}
+}
+h1 span{display:inline-block}
+.now small{font-size:.83rem;color:#234e48}
+.actual,.actual code{white-space:pre-wrap;overflow-wrap:normal}
+.timer{white-space:nowrap}
+@media(max-width:540px){
+.actual{font-size:.79rem;padding:8px;line-height:1.6}
+.timer{display:inline-block;padding-left:1em}
+.now small{font-size:.76rem}
+.now a{margin-left:auto}
+#example .note br{display:none}
+}
+@media(max-width:540px){
+header{padding:8px 0}
+h1{margin:10px 0 4px}
+.intro{font-size:.9rem;line-height:1.62;margin-bottom:9px}
+#example{padding:8px 9px}
+#example figcaption{font-size:.78rem}
+.counts{margin:5px 0}
+.actual{margin:6px 0;line-height:1.47;padding:6px 8px}
+.note{line-height:1.55}
+.now{margin-top:7px;padding:6px 9px}
+aside{margin-top:10px;line-height:1.52}
+}
+</style></head><body>
+<main>
+<header><span class="eyebrow">WHYLINE　 /　 #302</span><a href="#proof">確かめたこと ↓</a></header>
+<h1><span>終了コードが同じでも、</span><wbr><span>違反が 1 件減った</span></h1>
+<p class="intro">#85 のレビューで、目標（GOAL）に知らない欄を 1 つ書いたときの変化を見落とした。<a href="https://github.com/hyt-sasaki/whyline/blob/0628904/mise.toml#L105-L107" target="_blank" rel="noopener">今回加える output:diff</a>  で、何が分かるか。</p>
+<figure id="example">
+<figcaption><strong>PR #85 の再現</strong>　<a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.ts#L21" target="_blank" rel="noopener">extra: true</a> 　<code>whyline check</code></figcaption>
+<div class="counts">
+<a href="https://github.com/hyt-sasaki/whyline/blob/facb955/ledger/schema.cue#L26-L39" target="_blank" rel="noopener"><span class="rev">変更前 <b>facb955</b></span><span class="count"><strong>6</strong> 件</span><svg viewBox="0 0 165 26" aria-hidden="true"><circle cx="12" cy="13" r="10" fill="#11695f"/><circle cx="40" cy="13" r="10" fill="#11695f"/><circle cx="68" cy="13" r="10" fill="#11695f"/><circle cx="96" cy="13" r="10" fill="#11695f"/><circle cx="124" cy="13" r="10" fill="#11695f"/><circle cx="152" cy="13" r="10" fill="#b8411d"/></svg><span class="exit">終了コード 1</span></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/ef222fa/src/tools/check.ts#L41-L45" target="_blank" rel="noopener"><svg viewBox="0 0 42 22" aria-label="違反は 1 件減少"><path d="M2 11h37M30 2l9 9-9 9" stroke="#395858" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/ef222fa/ledger/schema.cue#L26-L38" target="_blank" rel="noopener"><span class="rev">変更後 <b>ef222fa</b></span><span class="count"><strong>5</strong> 件</span><svg viewBox="0 0 165 26" aria-hidden="true"><circle cx="12" cy="13" r="10" fill="#11695f"/><circle cx="40" cy="13" r="10" fill="#11695f"/><circle cx="68" cy="13" r="10" fill="#11695f"/><circle cx="96" cy="13" r="10" fill="#11695f"/><circle cx="124" cy="13" r="10" fill="#11695f"/><circle cx="152" cy="13" r="10" fill="none" stroke="#b8411d" stroke-width="1.5" stroke-dasharray="2.7 2.2"/><path d="M147 8l10 10m0 -10l-10 10" stroke="#b8411d" stroke-width="2"/></svg><span class="exit">終了コード 1</span></a> 
+</div>
+<pre class="actual" tabindex="0" aria-label="標準出力の集計行を抜粋"><code><span class="removed">-{&quot;rules&quot;:0,&quot;violations&quot;:<mark>6</mark>,<wbr><span class="timer">&quot;elapsedMs&quot;:&quot;&lt;時間&gt;&quot;}</span></span>
+<span class="added">+{&quot;rules&quot;:0,&quot;violations&quot;:<mark>5</mark>,<wbr><span class="timer">&quot;elapsedMs&quot;:&quot;&lt;時間&gt;&quot;}</span></span></code></pre>
+<p class="note">標準出力の <code>violations</code> は違反件数（丸 1 個で 1 件）。<code>elapsedMs</code> は経過時間。<br><a href="#why">消えたのは Task の診断。なぜ減ったのか ↓</a></p>
+</figure>
+<div class="now"><b>今回の PR</b> <samp>比較できた 29 場面は違いなし</samp> <small>1 場面は入力とコマンドの 1 組。</small><a href="#present">条件を見る ↓</a></div>
+<aside aria-labelledby="pending"><h2 id="pending">未検証 4 件</h2>
+<ul><li><code>mise run check</code> が <code>main</code> の必須チェックとの照合で停止（HTTP 403）。</li>
+<li>APM（スキルの配置ツール）も再取得で停止（HTTP 403）。</li>
+<li><code>body:check</code> は #302 本文の要件 ID などを照合できず警告。<a href="#ids">別途の確認 ↓</a></li>
+<li>試作の一覧がなく、<a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.ts#L18-L48" target="_blank" rel="noopener">今回の 29 場面</a>  との一致は未確認。</li></ul></aside>
+<section class="chapter" id="why">
+<p class="cap">PR 本文「何が変わるか」</p>
+<h2>なぜ Task の診断が消えたのか</h2>
+<p>#85 で、定義ファイルに書ける種類から <a href="https://github.com/hyt-sasaki/whyline/blob/facb955/ledger/schema.cue#L37-L39" target="_blank" rel="noopener">Task が</a>  <a href="https://github.com/hyt-sasaki/whyline/blob/ef222fa/ledger/schema.cue#L36-L42" target="_blank" rel="noopener">外れた</a> 。これで「種類が <code>Task</code> と <code>Goal</code> で食い違う」という診断が消えた。知らない欄 <code>extra</code> を指す診断は両方に残った。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/ef222fa/src/tools/check.ts#L10-L16" target="_blank" rel="noopener">診断を違反に数える処理</a>  は、<a href="https://github.com/hyt-sasaki/whyline/blob/ef222fa/src/tools/check.ts#L41-L45" target="_blank" rel="noopener">1 件以上なら終了コード 1 を返す</a> 。件数だけが変わっても、終了コードからは分からない。</p>
+<details><summary>変わった診断と残った診断を読む</summary><p>個別に実行した標準出力の <code>message</code> から、各診断の先頭行を抜粋した。</p><b>変更前だけ</b><pre tabindex="0"><code>nodes.&quot;GOAL-0001&quot;.kind: conflicting values &quot;Task&quot; and &quot;Goal&quot;:</code></pre><b>変更前と変更後の両方</b><pre tabindex="0"><code>nodes.&quot;GOAL-0001&quot;.extra: field not allowed:</code></pre></details>
+</section>
+<section class="chapter" id="design">
+<p class="cap">PR 本文「見てほしい所」</p>
+<h2>どの違いを残すか</h2>
+<div class="layout"><figure><svg class="flow" id="flow" viewBox="0 0 356 251" role="group" aria-label="同じ入力を別々の一時リポジトリに置く。結果は二つの実行が終わってから比べる。">
+<defs><marker id="tip" orient="auto" markerWidth="6" markerHeight="6" refX="5" refY="3"><path d="M0 0 6 3 0 6Z" fill="#126e61"/></marker></defs>
+<a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.ts#L18-L48" target="_blank" rel="noopener"><title>29 場面の一覧</title><rect id="source" x="77" y="5" width="202" height="40" rx="20" fill="#174443"/><text data-explainer-shape="source" x="178" y="30" fill="#fff">同じ入力とコマンド</text></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.ts#L155-L165" target="_blank" rel="noopener"><title>同じ場面で二つの実行を始める</title><path d="M178 45V59H88V78M178 59H268V78" fill="none" stroke="#126e61" stroke-width="2.4" marker-end="url(#tip)"/><path d="M88 60V78" fill="none" stroke="#126e61" stroke-width="2.4" marker-end="url(#tip)"/></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.ts#L60-L77" target="_blank" rel="noopener"><title>変更前の版を取り出す</title><rect id="left" x="6" y="82" width="164" height="69" rx="7" class="side"/><text data-explainer-shape="left" x="88" y="110">変更前の whyline</text><text data-explainer-shape="left" x="88" y="133" class="faded">一時リポジトリ A</text></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.ts#L85-L115" target="_blank" rel="noopener"><title>別の一時リポジトリで実行する</title><rect id="right" x="186" y="82" width="164" height="69" rx="7" class="side"/><text data-explainer-shape="right" x="268" y="110">変更後の whyline</text><text data-explainer-shape="right" x="268" y="133" class="faded">一時リポジトリ B</text></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.ts#L99-L114" target="_blank" rel="noopener"><title>標準出力、標準エラー、終了コードを受け取る</title><path d="M88 151V172H178M268 151V172H178V192" fill="none" stroke="#126e61" stroke-width="2.4" marker-end="url(#tip)"/><circle cx="178" cy="172" r="4" fill="#126e61"/></a> 
+<a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.ts#L129-L153" target="_blank" rel="noopener"><title>違いだけを残して表示する</title><rect id="result" x="34" y="196" width="288" height="48" rx="6" fill="#174443"/><text data-explainer-shape="result" x="178" y="225" fill="#fff">違いを場面ごとに Markdown にする</text></a> 
+</svg><figcaption class="note">図の箱や矢印から、処理を確かめられる。</figcaption></figure><div>
+<p>信頼できる 2 つの commit から別々に取り出した <code>src/main.ts</code> を、場面ごとに同じ入力を置いた一時リポジトリで動かす。</p>
+<p>置き換えるのは一時フォルダーのパスと <code>elapsedMs</code> の値だけで、件数、診断の行番号、出力の順序は残す。</p>
+<p>標準出力（<code>stdout</code>）と標準エラー（<code>stderr</code>）は <a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.ts#L118-L127" target="_blank" rel="noopener">変わった行だけを残す</a> 。<a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.ts#L130-L153" target="_blank" rel="noopener">終了コードも別に比べる</a> 。</p>
+</div></div>
+<details><summary>実行するコードと、起動時に抑える警告</summary><p>必要なライブラリ <code>oxigraph</code> は版が一致する手元のものを使い、比較先のインストール処理や Git フックを動かさない。</p><p>古い版で Node が起動のたびに異なるプロセス番号を出すため、両側で Node の警告 <code>PERM0002</code> だけを起動時に抑える。</p><p>対象は手元で内容を確認した commit に限る。第三者の任意のコードを安全に実行できる仕組みではない。</p><p><a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.ts#L50-L57" target="_blank" rel="noopener">渡す環境変数</a> <a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.ts#L59-L77" target="_blank" rel="noopener">必要なファイルと版の確認</a> <a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.ts#L81-L83" target="_blank" rel="noopener">置き換える値</a> <a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.test.ts#L8-L37" target="_blank" rel="noopener">比較のテスト</a> </p></details>
+<div class="deps"><div><h3>製品の依存の変更は 0 本</h3><p>今回加えたのは <code>dev/</code> の道具。<a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/deps-diff.ts#L18-L34" target="_blank" rel="noopener">製品の src/ を調べる検査</a>  で、依存の追加も削除もなかった。</p></div><svg id="deps" data-deps-map viewBox="0 0 300 81" role="group" aria-label="製品 src/ の依存差分は空。追加 0 本、削除 0 本。">
+<a href="https://github.com/hyt-sasaki/whyline/blob/166c2fc/src/main.ts#L1-L16" target="_blank" rel="noopener"><title>変更前の src/main.ts</title><g transform="translate(5,0)"><path d="M4 8h38l8 9h59a5 5 0 0 1 5 5v42a5 5 0 0 1-5 5H4a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4Z" fill="#ebf3f1" stroke="#468178" stroke-width="1.5"/><g transform="translate(20,32) rotate(-38)" stroke="#29746b" fill="none" stroke-width="2.3"><ellipse cx="-4.8" cy="0" rx="6.8" ry="4.4"/><ellipse cx="4.8" cy="0" rx="6.8" ry="4.4"/></g><text x="70" y="37" font-size="12">src/ の依存</text><text x="57" y="57" class="faded">166c2fc</text></g></a> <a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/deps-diff.ts#L62-L79" target="_blank" rel="noopener"><title>変更した依存の抽出</title><path d="M136 37h28m-28 10h28" stroke="#174443" stroke-width="4" stroke-linecap="round"/></a> <a href="https://github.com/hyt-sasaki/whyline/blob/0628904/src/main.ts#L1-L16" target="_blank" rel="noopener"><title>変更後の src/main.ts</title><g transform="translate(181,0)"><path d="M4 8h38l8 9h59a5 5 0 0 1 5 5v42a5 5 0 0 1-5 5H4a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4Z" fill="#ebf3f1" stroke="#468178" stroke-width="1.5"/><g transform="translate(20,32) rotate(-38)" stroke="#29746b" fill="none" stroke-width="2.3"><ellipse cx="-4.8" cy="0" rx="6.8" ry="4.4"/><ellipse cx="4.8" cy="0" rx="6.8" ry="4.4"/></g><text x="70" y="37" font-size="12">src/ の依存</text><text x="57" y="57" class="faded">0628904</text></g></a> </svg></div>
+<details><summary>依存の地図のもとになった出力</summary><pre tabindex="0"><code>mise run deps:diff -- origin/main HEAD --json
+
+{
+  &quot;nodes&quot;: [],
+  &quot;edges&quot;: []
+}</code></pre></details>
+<p>比較は CI や <code>mise run check</code> に加えず、レビューで違いごとに根拠となる要件（REQ）を示し、まだ決めていない変化にはその旨を記す。 たとえば、決定の循環を検出する変更なら、根拠は <a href="https://github.com/hyt-sasaki/whyline/blob/0628904/ledger/specs.cue#L41-L47" target="_blank" rel="noopener">REQ-mmw4</a> 。<a href="https://github.com/hyt-sasaki/whyline/blob/0628904/.apm/skills/issue-pr-artifacts/SKILL.md#L14-L18" target="_blank" rel="noopener">レビューの手順を見る</a> 。</p>
+</section>
+<section class="chapter" id="quiz">
+<p class="cap">コードで予想する</p><h2>変更前にコマンドがなければ？</h2>
+<p>PR #229 の前は <a href="https://github.com/hyt-sasaki/whyline/blob/0619783/src/main.ts#L12-L17" target="_blank" rel="noopener">route がなく</a> 、実行すると使い方が出て終了コードは 2。変更後は <a href="https://github.com/hyt-sasaki/whyline/blob/a9d6eb4/src/main.ts#L13-L18" target="_blank" rel="noopener">route があり</a> 、この場面では 0 になる。<a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.ts#L99-L113" target="_blank" rel="noopener">実行結果の判定</a>  を読んで、一覧に載るものを選ぼう。</p>
+<fieldset><legend>「差分のない PR の読み方を調べる」の結果</legend>
+<input type="radio" name="answer" id="answer-a" aria-controls="answer-wrong"><label for="answer-a">「終了コード 2 → 0」と出る</label>
+<input type="radio" name="answer" id="answer-b" aria-controls="answer-right"><label for="answer-b">「比べられない」と出る</label>
+<div id="answer-wrong" class="answer" aria-live="polite"><strong>この場合、終了コードを比べる前に分かれる。</strong> コマンドを指定しても使い方が返り、終了コードが 2 なら、<a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.ts#L106-L111" target="_blank" rel="noopener">実行できなかった側を記録する</a> 。<a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.ts#L136-L143" target="_blank" rel="noopener">一覧に載るのは「比べられない」</a> 。</div>
+<div id="answer-right" class="answer" aria-live="polite"><strong>そのとおり。</strong> <a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.ts#L106-L111" target="_blank" rel="noopener">実行できなかった変更前を区別し</a> 、<a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/issue-pr/output-diff.ts#L134-L142" target="_blank" rel="noopener">比較できた場面の数に含めない</a> 。一方、コマンドを最初から省く場面では、使い方そのものが比較の対象になる。</div>
+</fieldset></section>
+<section class="chapter" id="proof"><p class="cap">PR 本文「判断してほしいこと」</p><h2>確かめたこと</h2>
+<p>確かめた commit は <code>062890460f25256a25a88579ef617f5dabc4b6a8</code>。</p>
+<p>外部通信を止めて CPU を 4 個に限定し、<code>mise run output:diff</code> の起動から終了までを計測した。 7 組を 1 回ずつ実行し、すべての比較が終了コード 0 で終わった。最長は 15.384 秒だった。</p>
+<div id="present"></div>
+<section class="proof"><p class="cap">確認 01</p><h3>今回の PR の前後と、同じ commit どうしで違いが出ないか</h3>
+    <dl><dt>自動の検査で足りない理由</dt><dd>追加テストは用意した出力例を比べる。実際の 29 場面で、一時フォルダーや時間の違いだけが残らないかは実行して確かめる必要がある。</dd>
+    <dt>確かめ方と結果</dt><dd>基点 <code>166c2fc</code> と今回の <code>0628904</code> を比べて 15.384 秒。今回の commit どうしは 14.49 秒。どちらも冒頭の「今回の PR」と同じ 1 行だけだった。 <strong class="ok">通った。</strong></dd>
+    <dt>これで足りると言える理由</dt><dd>実際の変更で製品の出力が変わらず、同じ版でも比較できた 29 場面がすべて一致した。今回の PR で要件との対応を調べる違いはない。</dd></dl><details><summary>2 回のコマンドを見る</summary><pre tabindex="0"><code>mise run output:diff -- origin/main HEAD</code></pre><pre tabindex="0"><code>mise run output:diff -- HEAD HEAD</code></pre><p>結果は <a href="#example">冒頭の図の直下</a> に示した。</p></details></section><section class="proof"><p class="cap">確認 02</p><h3>未知の欄で、件数が減る場合も増える場合も拾えるか</h3>
+    <dl><dt>自動の検査で足りない理由</dt><dd>追加テストの 6 件と 5 件は用意した数値で、過去の定義ファイルから実際に何件出るかは検査していない。</dd>
+    <dt>確かめ方と結果</dt><dd>#85（<code>facb955</code> → <code>ef222fa</code>）では 6 件から 5 件に減り、10.99 秒。#199（<code>4ba718c</code> → <code>149c2e5</code>）では 5 件から 6 件に戻り、12.657 秒。どちらも差がある状態で比較を完了した。 <strong class="ok">通った。</strong></dd>
+    <dt>これで足りると言える理由</dt><dd>同じ入力で、以前のレビューが見落とした 2 回の変化を再現した。#85 の両側で <code>whyline check</code> を別々に実行した結果も、件数と終了コードが冒頭の図に一致した。</dd></dl><details><summary>入力とコマンド、#199 の集計行を見る</summary><p>両方で使った入力</p><pre tabindex="0"><code>package ledger
+
+nodes: &quot;GOAL-0001&quot;: {kind: &quot;Goal&quot;, title: &quot;g&quot;, status: &quot;active&quot;, metric: &quot;m&quot;, budget: &quot;b&quot;}
+nodes: &quot;GOAL-0001&quot;: extra: true</code></pre><p>#85 の集計は <a href="#example">最初の図</a> に示した。個別実行では各版の <code>src/main.ts</code> を使った。</p><pre tabindex="0"><code>mise run output:diff -- ef222fa^1 ef222fa</code></pre><pre tabindex="0"><code>node ../kit/src/main.ts check</code></pre><p>#199 の標準出力から集計行を抜粋。<a href="https://github.com/hyt-sasaki/whyline/blob/4ba718c/ledger/schema.cue#L54-L56" target="_blank" rel="noopener">変更前の種類</a> <a href="https://github.com/hyt-sasaki/whyline/blob/149c2e5/ledger/schema.cue#L71-L73" target="_blank" rel="noopener">変更後の種類</a> </p><pre tabindex="0"><code>mise run output:diff -- 149c2e5^1 149c2e5
+
+-{&quot;rules&quot;:0,&quot;violations&quot;:5}
++{&quot;rules&quot;:0,&quot;violations&quot;:6}</code></pre></details></section><section class="proof"><p class="cap">確認 03</p><h3>終了コードの差と、片方を実行できない場面を区別できるか</h3>
+    <dl><dt>自動の検査で足りない理由</dt><dd>実際に違反が加わる場合と、古い版にコマンドが存在しない場合を連続して動かす自動テストはない。</dd>
+    <dt>確かめ方と結果</dt><dd>#91 は決定が循環する場面で終了コード 0 → 1（11.152 秒）。#229 は <code>route</code> が変更前だけ実行できず「比べられない」。一方、コマンドを省く場面では使い方の変更を標準エラーの差として示した（13.97 秒）。 <strong class="ok">通った。</strong></dd>
+    <dt>これで足りると言える理由</dt><dd>違反による終了を比較に含め、古い版で対応していないコマンドを除いた。同じ「使い方」の表示でも、入力に応じて判定が分かれた。</dd></dl><details><summary>コマンドと該当する場面の出力を見る</summary><p>#91（<code>e98ec94</code> → <code>13b0bb6</code>）の <a href="https://github.com/hyt-sasaki/whyline/blob/13b0bb6/rules/REQ-mmw4.decision-cycle.rq#L1-L7" target="_blank" rel="noopener">循環の検出規則</a> </p><pre tabindex="0"><code>mise run output:diff -- 13b0bb6^1 13b0bb6
+
+### 2 つの決定が循環する（`whyline check`）
+
+終了コード 0 → 1
+
+stdout
+
+```diff
+@@ -1 +1,3 @@
+-{&quot;rules&quot;:1,&quot;violations&quot;:0,&quot;elapsedMs&quot;:&quot;&lt;時間&gt;&quot;}
++{&quot;rule&quot;:&quot;REQ-mmw4&quot;,&quot;verdict&quot;:&quot;violation&quot;,&quot;id&quot;:&quot;DEC-0001&quot;,&quot;message&quot;:&quot;決定の depends_on が循環しています&quot;,&quot;fix&quot;:&quot;循環する依存を見直してください&quot;}
++{&quot;rule&quot;:&quot;REQ-mmw4&quot;,&quot;verdict&quot;:&quot;violation&quot;,&quot;id&quot;:&quot;DEC-0002&quot;,&quot;message&quot;:&quot;決定の depends_on が循環しています&quot;,&quot;fix&quot;:&quot;循環する依存を見直してください&quot;}
++{&quot;rules&quot;:4,&quot;violations&quot;:2,&quot;elapsedMs&quot;:&quot;&lt;時間&gt;&quot;}
+```</code></pre><p>#229（<code>0619783</code> → <code>a9d6eb4</code>）の 2 場面を抜粋</p><pre tabindex="0"><code>mise run output:diff -- a9d6eb4^1 a9d6eb4
+
+### コマンドを指定しない（`whyline`）
+
+stderr
+
+```diff
+@@ -1 +1 @@
+-Usage: whyline init | whyline check [--base &lt;ref&gt;] | whyline query impact &lt;ID&gt; | whyline query roadmap | whyline test
++Usage: whyline init | whyline check [--base &lt;ref&gt;] | whyline route [--base &lt;ref&gt;] | whyline query impact &lt;ID&gt; | whyline query roadmap | whyline test
+```
+
+### 差分のない PR の読み方を調べる（`whyline route`）
+
+変更前を実行できず、比べられない
+
+    Usage: whyline init | whyline check [--base &lt;ref&gt;] | whyline query impact &lt;ID&gt; | whyline query roadmap | whyline test</code></pre><p>変更後に <code>route</code> だけを個別に実行した結果。終了コードは 0。</p><pre tabindex="0"><code>node ../kit/src/main.ts route
+
+{&quot;route&quot;:&quot;auto-merge&quot;,&quot;reasons&quot;:[&quot;集計対象の差分は 0 行です。&quot;]}</code></pre></details></section><section class="proof"><p class="cap">確認 04</p><h3>両側とも動かない場面を「違いなし」に含めないか</h3>
+    <dl><dt>自動の検査で足りない理由</dt><dd>追加テストでは、同じ古い版を 2 回実行したときの実数までは確かめていない。</dd>
+    <dt>確かめ方と結果</dt><dd>#85 直後の <code>ef222fa</code> どうしを比べた。24 場面が一致し、当時なかった <code>query</code> の 2 場面と <code>route</code>、<code>test</code>、<code>guard</code> は個別に「比べられない」と出た（11.136 秒）。 <strong class="ok">通った。</strong></dd>
+    <dt>これで足りると言える理由</dt><dd>一致した 24 場面と、比べられない 5 場面で全 29 場面になる。両側が同じ理由で動かなくても、比較できた数は増えていない。</dd></dl><details><summary>古い版どうしのコマンドと全出力を見る</summary><pre tabindex="0"><code>mise run output:diff -- ef222fa ef222fa
+
+比較できた 24 場面は違いなし
+
+### GOAL の影響を調べる（`whyline query impact GOAL-0001`）
+
+変更前を実行できず、比べられない
+
+    Usage: whyline init | whyline check [--base &lt;ref&gt;]
+
+変更後を実行できず、比べられない
+
+    Usage: whyline init | whyline check [--base &lt;ref&gt;]
+
+### 次に始める GOAL を調べる（`whyline query roadmap`）
+
+変更前を実行できず、比べられない
+
+    Usage: whyline init | whyline check [--base &lt;ref&gt;]
+
+変更後を実行できず、比べられない
+
+    Usage: whyline init | whyline check [--base &lt;ref&gt;]
+
+### 差分のない PR の読み方を調べる（`whyline route`）
+
+変更前を実行できず、比べられない
+
+    Usage: whyline init | whyline check [--base &lt;ref&gt;]
+
+変更後を実行できず、比べられない
+
+    Usage: whyline init | whyline check [--base &lt;ref&gt;]
+
+### 受け入れテストが 0 本（`whyline test`）
+
+変更前を実行できず、比べられない
+
+    Usage: whyline init | whyline check [--base &lt;ref&gt;]
+
+変更後を実行できず、比べられない
+
+    Usage: whyline init | whyline check [--base &lt;ref&gt;]
+
+### 編集前のフックに必須の欄がない（`whyline guard`）
+
+変更前を実行できず、比べられない
+
+    Usage: whyline init | whyline check [--base &lt;ref&gt;]
+
+変更後を実行できず、比べられない
+
+    Usage: whyline init | whyline check [--base &lt;ref&gt;]</code></pre></details></section><section class="proof"><p class="cap">確認 05</p><h3>4 コアで 1 回の比較が 30 秒以内に終わるか</h3>
+    <dl><dt>自動の検査で足りない理由</dt><dd>所要時間は実行環境に依存する。時間を条件に CI や通常の検査で合否を決める仕組みは設けていない。</dd>
+    <dt>確かめ方と結果</dt><dd>各回で使える CPU を 0、1、2、3 に限定し、コマンド全体の経過時間を測った。7 回の最長は 15.384 秒で上限の 30 秒を下回った。 <strong class="ok">通った。</strong></dd>
+    <dt>これで足りると言える理由</dt><dd>差がない場合、差が多い場合、動かない場面を含む場合のすべてで条件を満たした。今回測った環境での結果で、他の環境での所要時間は保証しない。</dd></dl><details><summary>7 回の計測値と比較コマンドの終了コードを見る</summary><pre tabindex="0"><code>mise run output:diff -- origin/main HEAD    15.384 秒    終了コード 0
+mise run output:diff -- HEAD HEAD    14.49 秒    終了コード 0
+mise run output:diff -- ef222fa^1 ef222fa    10.99 秒    終了コード 0
+mise run output:diff -- 149c2e5^1 149c2e5    12.657 秒    終了コード 0
+mise run output:diff -- 13b0bb6^1 13b0bb6    11.152 秒    終了コード 0
+mise run output:diff -- a9d6eb4^1 a9d6eb4    13.97 秒    終了コード 0
+mise run output:diff -- ef222fa ef222fa    11.136 秒    終了コード 0</code></pre></details></section><section id="ids" class="proof"><h3>未検証の範囲と別途の確認</h3>
+<p>#266 の試作で使った 29 場面の一覧は公開本文や履歴に見当たらず、今回の 29 場面は #302 の例と既存の検査をもとに選んだ。</p>
+<p>GitHub の <code>main</code> の必須チェックを取得できず、ワークフローと照合できなかった。APM は外部のスキルを取得し直せず、再配置した結果を照合できなかった。</p>
+<p><code>body:check</code> の GitHub への問い合わせも完了していない。別の方法で取得した #302 の本文と PR 本文案に、<a href="https://github.com/hyt-sasaki/whyline/blob/0628904/dev/body-check.ts#L31-L44" target="_blank" rel="noopener">同じ ID の抽出処理</a>  を使ったところ、<code>main</code> の定義と照合する ID はどちらにもなかった。</p></section></section><footer><a href="#example">最初の比較に戻る ↑</a><span>whyline　 /　 output:diff</span></footer></main></body></html>
+
+<!-- explainer-check: ok 062890460f25256a25a88579ef617f5dabc4b6a8 -->
