@@ -1,6 +1,7 @@
 name: 固定 Issue「ロードマップ」の更新
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   schedule:
