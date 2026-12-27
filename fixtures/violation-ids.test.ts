@@ -10,7 +10,7 @@ for (const [req, rule, ids] of [
   ["REQ-mmw4", "decision-cycle", ["DEC-0001", "DEC-0002", "DEC-0003"]],
   ["REQ-zs6k", "decision-dependency", ["DEC-0002", "DEC-0003", "DEC-0005"]],
   ["REQ-d6aq", "goal-handoff", ["GOAL-0003", "GOAL-0006"]],
-  ["REQ-7hcx", "goal-completion", ["GOAL-0001", "GOAL-0002", "GOAL-0003"]],
+  ["REQ-7hcx", "goal-completion", ["GOAL-0001", "GOAL-0002", "GOAL-0003", "GOAL-0004", "GOAL-0005"]],
   ["REQ-eqx7", "characteristic-rank", ["CHAR-0001", "CHAR-0002"]],
   ["REQ-v8wg", "characteristic-revisit", ["CHAR-0001", "CHAR-0002", "CHAR-0003", "CHAR-0004"]],
 ] as const) {
