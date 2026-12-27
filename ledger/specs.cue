@@ -137,7 +137,7 @@ nodes: "REQ-w6k2": {
 nodes: "SPEC-qv2f": {
 	kind:  "Spec"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-hq6t", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
+	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
 }
 
 nodes: "REQ-pjre": {
@@ -255,7 +255,31 @@ nodes: "REQ-avk3": {
 nodes: "REQ-hq6t": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "Claude Code と Codex が、強制 push、git reset --hard、git clean、作業フォルダーの外の rm -rf を実行しようとすると、実行の前に理由を付けて拒否される"
+	statement: "Claude Code と Codex の PreToolUse フックから呼ばれる whyline guard が、シェルのコマンドを、プロジェクトの選んだ決まりが拒否するとき、実行の前に理由を付けて拒否する。決まりは PR の基点の policy/ にある Rego で、package policy の deny が返した文字列を理由としてすべて返す。前置きのコマンドのあと、別のシェルに渡した文字列、コマンド置換の中で実行されるコマンドも判定に渡す（REQ-k602）。policy/ がなければ何も出力せず、whyline check は標準エラーに「コマンドの決まり：なし」と出す"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "REQ-k602": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "whyline guard は、シェルのコマンドを読み解き、次の項目を持つ JSON を決まりの input として渡す。項目は足すだけにし、名前か意味を変えるときは version を上げる。version：1。tool：shell。text：打たれた文字のまま。commands：実行されるコマンドの一覧。problems：読み解けなかった理由の一覧。commands の 1 件が持つ項目は、argv（前置きを除いた本体。先頭はパスを外した名前）、cwd（動く場所。前の cd を反映する）、via（前に付いたコマンド。外側から順に argv を持つ）、args_from_stdin（残りの引数が標準入力で決まるか）、dynamic（実行時に決まる語の、argv での位置）、outside（作業フォルダーの外を指す引数）、git（git のときだけ。subcommand と、その後ろの args）"
+	verify:    "test"
+	category:  "interface"
+}
+
+nodes: "REQ-b8mt": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "キットは、推奨の決まりを package whyline.shell に 1 つずつ配る。git_force_push は強制 push、git_reset_hard は git reset --hard、git_clean は git clean、rm_rf_outside は作業フォルダーの外の rm -rf を拒否する。--force-with-lease を付けた push と、消さずに一覧を出す git clean -n は拒否しない。プロジェクトは policy/ に 1 行ずつ書いて選び、選ばなかった決まりは効かない。中身はプロジェクトに写さず、キットから読む"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "REQ-p8th": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "コマンドの決まりを選んだのに、OPA がない、基点が手元にない、決まりを評価できない、のいずれかのとき、whyline guard はコマンドを止めず、終了コード 0 で、理由をエージェントに毎回知らせる（フックの出力の additionalContext）。基点が手元にないときは、作業フォルダーに policy/ があれば選んだものとして扱う。whyline check は、作業フォルダーの policy/ を評価できないか、キットにない推奨の決まり（REQ-b8mt）を選んでいれば、評価できない（REQ-fk92 の 2）を返す"
 	verify:    "test"
 	category:  "function"
 }

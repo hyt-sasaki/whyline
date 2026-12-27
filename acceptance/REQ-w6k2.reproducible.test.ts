@@ -49,7 +49,6 @@ for (const withViolations of [false, true]) {
 
     const baseline = checkRaw(source, { ...process.env, TZ: "UTC", LANG: "C" });
     assert.equal(baseline.status, withViolations ? 1 : 0);
-    assert.equal(baseline.stderr.length, 0);
     assert.deepEqual(checkRaw(source, { ...process.env, TZ: "UTC", LANG: "C" }), baseline);
     assert.deepEqual(checkRaw(copy, { ...process.env, TZ: "Asia/Tokyo", LANG: "ja_JP.UTF-8" }), baseline);
     clean(source);

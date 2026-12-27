@@ -32,6 +32,7 @@
   "dependencies": {
     "oxc-parser": "0.163.0",
     "oxc-resolver": "11.25.0",
-    "oxigraph": "0.5.13"
+    "oxigraph": "0.5.13",
+    "unbash": "6.0.6"
   }
 }

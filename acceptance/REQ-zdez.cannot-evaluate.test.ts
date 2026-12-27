@@ -74,7 +74,7 @@ for (const missing of ["id", "message", "fix"]) test(`規則が ${missing} を�
   cpSync(join(KIT, "src"), join(kit, "src"), { recursive: true });
   mkdirSync(join(kit, "ledger"));
   cpSync(join(KIT, "ledger/schema.cue"), join(kit, "ledger/schema.cue"));
-  cpSync(join(KIT, "node_modules/oxigraph"), join(kit, "node_modules/oxigraph"), { recursive: true });
+  for (const name of ["oxigraph", "unbash"]) cpSync(join(KIT, "node_modules", name), join(kit, "node_modules", name), { recursive: true });
   mkdirSync(join(kit, "rules"));
   const run = (vars: string[]) => {
     const names = vars.map((v) => "?" + v).join(" ");
