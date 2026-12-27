@@ -32,7 +32,7 @@ test("check の完了後、PR を読む job は書き込み権限も checkout �
   assert.match(String(judge?.run), /env -i .*\n\s*node "\$GITHUB_WORKSPACE\/main\/src\/main.ts" route --base "\$CHECK_BASE"/);
   const writer = record(jobs["publish-status"], "publish-status");
   assert.deepEqual(writer.permissions, {
-    contents: "read", "pull-requests": "read", issues: "write", statuses: "write",
+    contents: "read", "pull-requests": "write", statuses: "write",
   });
   const writeSteps = array(writer.steps, "steps").map((step) => record(step, "step"));
   assert.deepEqual(writeSteps.filter(({ uses }) => String(uses).startsWith("actions/checkout@")).map((step) => step.with),
