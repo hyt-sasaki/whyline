@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>編集のあとに、フックは何を返すか · whyline</title>
+<style>
+:root { color-scheme:light; --ink:#142d35; --sub:#455e65; --accent:#006751; --key:#086e58; --rule:#bed0cd; --paper:#fffefa; --cream:#f5f6f1; --blue:#24577a; }
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.8 system-ui,"Noto Sans CJK JP","Yu Gothic",sans-serif;overflow-wrap:anywhere}
+main{max-width:780px;margin:auto;padding:clamp(18px,4vw,34px)}
+header{padding-top:4px} .meta{display:flex;gap:.4em 1em;flex-wrap:wrap;color:var(--sub);font-weight:600;font-size:.82rem;padding:0 0 10px;border-bottom:2px solid var(--ink)}
+p,figure{margin:.75rem 0 1.05rem}h1,h2,h3{line-height:1.4;letter-spacing:-.015em;text-wrap:balance}h1{font-size:clamp(1.65rem,5vw,2.3rem);margin:.9rem 0}h2{font-size:clamp(1.27rem,3.65vw,1.5rem);margin:.25rem 0 .8rem}h3{font-size:1rem}
+section,footer{border-top:1px solid var(--rule);margin-top:1.65rem;padding-top:1.25rem}
+code,pre,.mono{font-family:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-size:.94em}
+code{background:#eff3ef;padding:.06rem .17rem;border-radius:3px}
+pre{padding:.8rem 1rem;white-space:pre;overflow-x:auto;max-width:100%;overflow-wrap:normal;background:var(--cream);border-left:4px solid var(--key);margin:.35rem 0 .6rem;line-height:1.63}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:.22em}a:hover{color:var(--blue)}a:focus-visible,summary:focus-visible{outline:3px solid #c45e34;outline-offset:3px}
+.small,figcaption,footer{font-size:.87rem;line-height:1.7;color:var(--sub)}
+.tag{font-weight:750;font-size:.84rem;letter-spacing:.04em;color:var(--accent)}.key{font-weight:700;color:var(--key)}
+.divided{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.5rem;align-items:center}
+.divided>*{min-width:0}figure>svg{display:block;width:100%;max-width:420px;margin-inline:auto;height:auto}svg text{font:600 13px system-ui,"Noto Sans CJK JP",sans-serif;fill:var(--ink);text-anchor:middle;letter-spacing:0}
+svg text.code{font:600 12.5px ui-monospace,"Liberation Mono",monospace}svg .minor{font-size:11.8px;font-weight:500;fill:var(--sub)}
+svg .old,svg .new,svg .stage,svg .stop{stroke-width:1.4;stroke:#768c94;fill:#f6f7f4}
+svg .new{stroke-width:2;fill:#e0f4e9;stroke:#006751}
+svg .stage{fill:#e5eef5;stroke:#577692}svg .stop{fill:#fff1e8;stroke:#ac5227}
+svg .past,svg .plus,svg .reject{fill:none;stroke:#536b78;stroke-width:1.9}svg .plus{stroke:#006751;stroke-width:2.6}svg .reject{stroke:#ac5227;stroke-dasharray:4 3}
+svg a:hover rect,svg a:hover path.new{stroke-width:3}figcaption{padding-top:6px}
+dl{margin:.25em 0} dt{font-weight:700} dd{margin:.2rem 0 1rem}
+details{border-top:1px dashed #809692;padding:.6rem 0 0}summary{font-weight:700;cursor:pointer;color:var(--accent);padding:.4rem 0}details pre{border-color:#ac5227}
+ul{padding-left:1.2rem}li{margin:.4em 0}.small b{color:var(--ink)}footer{padding-bottom:1rem}
+@media(max-width:680px){.divided{display:block}.divided figure{margin-top:.2rem}pre{font-size:.84rem;padding:.75rem}header p{margin:.65rem 0}.meta{font-size:.76rem}}
+.status{border-left:4px solid #ac5227;padding:.35em .95em;background:#fff2e9;margin:1em 0}.status p{margin:.32em 0;font-size:.91em;line-height:1.65}.status b{color:#823f20;margin-right:.3em}#verification h3{border-top:1px solid #a7c4bd;padding-top:1.15em;color:var(--accent);font-size:1.12em}#verification dt{font-size:.87em;color:var(--sub)}details{max-width:100%;margin:.65rem 0}details pre{border-color:var(--key)}.reference{padding:.5em 1em;border:1px solid var(--rule);background:var(--cream)}.reference p{margin:.55em 0}
+</style></head><body><main>
+<header>
+<div class="meta"><span>whyline　PR「見てほしい所」の補足</span><span>REQ-x7kd　·　353f44d</span></div>
+<h1>編集のあとに、フックは何を返すか</h1>
+<p>これまでは、Claude Code や Codex が REQ-zzz0 の参照先に存在しない GOAL-zzzz を書いても、編集の直後に違反の通知は届かなかった。</p>
+<p>変更後は、編集直後のフックが <code>whyline check</code> と同じ検査を実行し、参照先がない理由と直し方を返す。この例なら、ID の書き間違いを直すか、参照先の定義を足す。</p>
+<aside class="status">
+<p><b>未検証 2 件</b>　実際の編集セッションでの通知受信。Claude Code は未導入で、Codex はフックを信頼する設定を変えず、設定の読み込みまでを試した。</p>
+<p><b>2 秒を超えた場合</b>　単独で 20 回測り、2 回が 2 秒を超えた。開発用のテストと同時に動かすと両フックとも 2 秒を超えた。 <a href="#verification">実測値と条件を見る</a>。</p>
+<p><b>外部の照合 2 件が失敗</b>　外部スキルの取得先と main のルールの取得先が、どちらも HTTP 403 を返した。</p>
+</aside>
+<p>編集前に拒否する処理と、編集後に知らせる処理は、どこで分かれるのか。順番にたどってから、検査そのものができない場合を考える。</p>
+</header>
+
+<section>
+<h2>なぜ編集を止めずに知らせられるのか</h2>
+<p>編集前の <code>guard</code> は検査側と実装側が混ざる編集を拒否し、編集後のフック <code>PostToolUse</code> は済んだ編集を取り消さずに結果を知らせる。</p>
+<p class="small">たとえば、<code>rules/</code> を検査側、<code>src/</code> を実装側と決めたリポジトリで、新しいブランチの最初の編集が両方にまたがると、<code>guard</code> が止める。</p>
+<div class="divided">
+<figure>
+<svg viewBox="0 0 336 270" role="img" aria-labelledby="steps-title">
+<title id="steps-title">編集前に guard が拒否すれば終了する。編集できたときだけ、新しいフックが違反を通知する。</title>
+<defs>
+<marker id="past" refX="6" refY="4" viewBox="0 0 8 8" markerWidth="5" markerHeight="5" orient="auto"><path fill="#536b78" d="M0 0L8 4L0 8Z"/></marker>
+<marker id="plus" refX="6" refY="4" viewBox="0 0 8 8" markerWidth="5" markerHeight="5" orient="auto"><path fill="#006751" d="M0 0L8 4L0 8Z"/></marker>
+<marker id="reject" refX="6" refY="4" viewBox="0 0 8 8" markerWidth="5" markerHeight="5" orient="auto"><path fill="#ac5227" d="M0 0L8 4L0 8Z"/></marker>
+</defs>
+<a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/src/kernel/guard.ts#L88-L117"><rect class="old" id="guard" x="5" y="7" width="172" height="40" rx="6"/><text x="91" y="32" data-explainer-shape="guard">編集前　guard</text></a>
+<path class="reject" d="M178 27H218" marker-end="url(#reject)"/>
+<rect id="denied" class="stop" x="222" y="7" width="109" height="40" rx="20"/><text x="276" y="32" data-explainer-shape="denied">拒否して終了</text>
+<path class="past" d="M91 48V74" marker-end="url(#past)"/>
+<rect id="done" class="stage" x="5" y="78" width="172" height="38" rx="6"/><text x="91" y="102" data-explainer-shape="done">ファイルを編集</text>
+<path class="plus" d="M91 117V143" marker-end="url(#plus)"/>
+<a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/src/edit-feedback.ts#L1-L20"><rect id="post" class="new" x="5" y="147" width="172" height="41" rx="6"/><text x="91" y="172" data-explainer-shape="post">編集後　PostToolUse</text></a>
+<path class="plus" d="M178 167H218" marker-end="url(#plus)"/>
+<rect id="quiet" class="old" x="222" y="143" width="109" height="49" rx="22"/><text x="276" y="163" data-explainer-shape="quiet" class="minor">違反なし</text><text x="276" y="180" data-explainer-shape="quiet">無出力</text>
+<path class="plus" d="M91 189V213" marker-end="url(#plus)"/>
+<a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/src/edit-feedback.ts#L10-L20"><path id="send" class="new" d="M13 217H169Q177 217 177 225V247Q177 255 169 255H50L32 266V255H13Q5 255 5 247V225Q5 217 13 217Z"/><text x="91" y="241" data-explainer-shape="send">違反と直し方を通知</text></a>
+</svg>
+<figcaption>緑の太線が今回加わった経路。点線の先で編集を拒否すると、そこで処理が終わる。</figcaption>
+</figure>
+<div>
+<dl>
+<dt><a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/.claude/settings.json#L26-L37">Claude Code の設定</a></dt><dd><code>Edit</code>、<code>Write</code>、<code>NotebookEdit</code> のあとに 1 回ずつ動く。</dd>
+<dt><a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/.codex/hooks.json#L26-L37">Codex の設定</a></dt><dd><code>apply_patch</code> のあとに 1 回動く。</dd>
+<dt>編集後の返し方</dt><dd>違反があれば <code>additionalContext</code> に通知を入れ、終了コード 0 で返す。実装待ちの印が付いた規則の指摘は違反に数えない。違反が 0 件なら何も出力しない。</dd>
+</dl>
+</div></div>
+</section>
+
+<section>
+<h2>フックとコマンドの判定が一致するのはなぜか</h2>
+<p>フックと、手動で検査するコマンド <code>whyline check</code> は <a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/src/tools/check.ts#L13-L58">同じ検査処理</a> を呼ぶ。フックはコマンドの出力を読み直さず、検査結果から違反を選ぶ。</p>
+<div class="divided">
+<figure>
+<svg data-deps-map viewBox="0 0 336 319" role="img" aria-labelledby="deps-title">
+<title id="deps-title">フックとコマンドは検査を共有する。検査が定義ファイルの一覧を直接取得できるようになり、グラフを扱う処理の読み込みと並行して CUE を実行できる。</title>
+<a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/src/edit-feedback.ts#L1-L20"><rect id="hook" class="new" x="6" y="6" width="172" height="55" rx="7"/><text data-explainer-shape="hook" x="92" y="27">新しいフック</text><text data-explainer-shape="hook" x="92" y="46" class="code">edit-feedback.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/src/main.ts#L7-L34"><rect id="main" class="old" x="206" y="6" width="124" height="55" rx="7"/><text data-explainer-shape="main" x="268" y="27">コマンド</text><text data-explainer-shape="main" x="268" y="46" class="code">main.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/src/tools/check.ts#L13-L57"><rect id="shared" class="stage" x="82" y="92" width="214" height="53" rx="7"/><text data-explainer-shape="shared" x="189" y="113">違反と実装待ちを判定</text><text data-explainer-shape="shared" x="189" y="132" class="code">tools/check.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/src/kernel/evaluability.ts#L7-L36"><rect id="ev" class="stage" x="6" y="176" width="154" height="53" rx="7"/><text data-explainer-shape="ev" x="83" y="197">CUE の検査と診断</text><text data-explainer-shape="ev" x="83" y="216" class="code">evaluability.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/src/kernel/ledger-files.ts#L4-L23"><rect id="files" class="old" x="174" y="176" width="136" height="53" rx="7"/><text data-explainer-shape="files" x="242" y="197">ファイルの一覧</text><text data-explainer-shape="files" x="242" y="216" class="code">ledger-files.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/src/kernel/evaluability.ts#L20-L26"><rect id="util" class="old" x="6" y="260" width="154" height="53" rx="7"/><text data-explainer-shape="util" x="83" y="281">Promise に変換</text><text data-explainer-shape="util" x="83" y="300" class="code">node:util</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/src/kernel/graph.ts#L9-L31"><rect id="graph" class="old" x="174" y="260" width="136" height="53" rx="7"/><text data-explainer-shape="graph" x="242" y="281">グラフを組む</text><text data-explainer-shape="graph" x="242" y="300" class="code">graph.ts</text></a>
+<path class="plus" d="M125 62V88" marker-end="url(#plus)" data-from="src/edit-feedback.ts" data-to="src/tools/check.ts" data-change="added"/>
+<text x="59" y="120" class="minor">文言</text><path class="plus" d="M36 62V172" stroke-dasharray="5 3" marker-end="url(#plus)" data-from="src/edit-feedback.ts" data-to="src/kernel/evaluability.ts" data-change="added"/>
+<path class="past" d="M268 62V88" marker-end="url(#past)" data-from="src/main.ts" data-to="src/tools/check.ts" data-change="unchanged"/>
+<path class="past" d="M125 146V172" marker-end="url(#past)" data-from="src/tools/check.ts" data-to="src/kernel/evaluability.ts" data-change="unchanged"/>
+<path class="plus" d="M242 146V172" marker-end="url(#plus)" data-from="src/tools/check.ts" data-to="src/kernel/ledger-files.ts" data-change="added"/>
+<path class="plus" d="M83 230V256" marker-end="url(#plus)" data-from="src/kernel/evaluability.ts" data-to="node:util" data-change="added"/>
+<path class="past" d="M297 118H329V286H314" marker-end="url(#past)" data-from="src/tools/check.ts" data-to="src/kernel/graph.ts" data-change="unchanged"/>
+<path class="past" d="M242 259V233" marker-end="url(#past)" data-from="src/kernel/graph.ts" data-to="src/kernel/ledger-files.ts" data-change="unchanged"/>
+</svg>
+<figcaption>変更の地図。箱からコードを開ける。矢印は使う側から使われる側へ向かう。緑の太線 4 本が追加分。灰色は既存の依存関係の一部。緑の破線は、フックが <code>evaluability.ts</code> からエラーの冒頭に付ける文言だけを使うことを示す。</figcaption>
+</figure>
+<div>
+<h3>通知に載せる単位</h3>
+<p>実装待ちを除いた違反があれば、フックは総数を示し、10,000 文字に収まる分だけ違反と直し方を組にして返す。</p>
+<p class="small"><a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/acceptance/REQ-x7kd.edit-feedback.test.ts#L114-L124">200 件の参照を使うテスト</a> では違反の総数を確かめる。違反と直し方が途中で切れずに 1 組以上あるかも見る。</p>
+<h3>編集のあとに待つ時間を減らす</h3>
+<p>定義ファイルの一覧を先に取得し、グラフ用のライブラリを読み込む間に <a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/src/kernel/evaluability.ts#L20-L35">CUE による検査とデータの書き出し</a> を進める。検査で定義の誤りが見つかり、書き出しも失敗した場合は、定義の誤りを優先して返す。変更したファイルのパスと分類をグラフに足す必要がなければ、<a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/src/kernel/graph.ts#L22-L31">書き出したデータからそのままグラフを組む</a>。</p>
+<p>たとえば、<code>paths</code> に検査側・実装側などの指定が 1 件もないと、実装側のファイルは存在しない。両側の変更が混ざることもないので、混在の検査に使うファイルの一覧を変更前後の受け入れテストから集める手間が省ける。その場合も <a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/src/kernel/changes.ts#L133-L141">比較元との共通祖先があるかは確かめる</a>。</p>
+</div></div>
+</section>
+<section>
+<div class="tag">コードを読んで予想する</div>
+<h2>比較元がない場合はどうなるか</h2>
+<p>GOAL-zzzz への参照を書いたとき、比較元の <code>origin/main</code> も <code>main</code> も手元になければ、フックは何を出力し、どの終了コードを返すだろうか。</p>
+<p class="small"><a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/src/tools/check.ts#L13-L14">検査の冒頭</a> → <a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/src/kernel/paths.ts#L13-L21">比較元の取得</a> → <a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/src/edit-feedback.ts#L22-L25">エラー処理</a> の順にたどる。</p>
+<details>
+<summary>答えと実際の出力を見る</summary>
+<p>比較元を読めないので、フックは標準出力を空にしたまま、標準エラーに理由を出して終了コード 1 を返す。</p>
+<pre>cannot evaluate: git base not found: refs/remotes/origin/main, refs/heads/main</pre>
+<p>参照先の誤りがあっても、比較元の確認で検査が終わる。違反の件数や直し方は返らない。<a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/acceptance/REQ-x7kd.edit-feedback.test.ts#L126-L136">比較元を外したテスト</a> もこの違いを確かめる。</p>
+</details>
+</section>
+<section>
+<h2>取り込み前の測定と今回の差分</h2>
+<p>今回の基点は <a href="https://github.com/hyt-sasaki/whyline/commit/408e7fb">408e7fb</a>。ここから見た実装差分は、先行する 2 件を手元で合わせた時点から <a href="https://github.com/hyt-sasaki/whyline/commit/e003cde">e003cde</a> までの差分とバイト単位で一致する。</p>
+<aside class="reference"><div class="tag">検査の担当の記録　·　取り込み前</div>
+<p>検査の担当は、main を取り込む直前の実装で、編集後のフックの所要時間を 4 コアの環境で 200 回測った。 違反を 0、1、20、50、200 件に変え、<code>node</code> と <code>cue</code> が PATH にある場合とない場合を各 20 回試した。 条件ごとの中央値は 284〜364 ms、最長は 455 ms で、2 秒を超えた回はなかった。</p>
+<p class="small">以下は今回の head を別の実行環境で測った結果だ。処理時間の集計は分けている。</p></aside>
+</section>
+<section id="verification">
+<h2>確かめたこと</h2>
+<p class="small">確かめた commit　<a href="https://github.com/hyt-sasaki/whyline/commit/353f44d"><code>353f44dd69f57418f821c4b98c15268f02be5274</code></a></p>
+<h3>1　手動の検査でも、同じ違反を直せるか</h3>
+<dl>
+<dt>確かめたこと</dt><dd>フックを使えないとき、<a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/AGENTS.md#L7">AGENTS.md の手順</a> に従うと、誤った参照と直し方が分かるか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>受け入れテストはフックのコマンドを動かすが、<code>AGENTS.md</code> の手順の確認はレビューに任せている。 手順の記載と実際の出力との対応を確かめるテストはない。</dd>
+<dt>確かめ方と結果</dt><dd><code>node</code> と <code>cue</code> を PATH から外した。リポジトリのルートから手動で検査すると、違反は 0 件。次に、作業用のコピーに <a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/acceptance/REQ-x7kd.edit-feedback.test.ts#L91-L111">受け入れテスト</a> と同じ誤った参照を一つ足した。手動では終了コード 1 で違反を報告し、両フックは同じ違反と直し方を終了コード 0 で返した。通った。
+<details><summary>入力、手動の検査、フックの通知を見る</summary>
+<p class="small">コピーの <code>ledger/fixture.cue</code> に加えた行</p>
+<pre>nodes: &quot;REQ-zzz0&quot;: {kind: &quot;Req&quot;, goal: &quot;GOAL-zzzz&quot;, statement: &quot;s&quot;, verify: &quot;manual&quot;, category: &quot;function&quot;}</pre>
+<p class="small">ルートで実行したコマンドと標準出力。実装待ちの行を除き、違反の行と集計を示した。</p>
+<pre>$ mise exec -- node src/main.ts check
+{&quot;rule&quot;:&quot;REQ-nwaz&quot;,&quot;verdict&quot;:&quot;violation&quot;,&quot;id&quot;:&quot;REQ-zzz0&quot;,&quot;message&quot;:&quot;goal が指す GOAL-zzzz は定義ファイルにない&quot;,&quot;fix&quot;:&quot;ID の書き間違いを直すか、その ID を定義ファイルに足す&quot;}
+{&quot;rules&quot;:9,&quot;violations&quot;:1}</pre>
+<p class="small">コピーの <code>src/</code> から上の 2 つの設定のコマンドを実行した。<code>Edit</code> と <code>apply_patch</code> が <code>additionalContext</code> に返した文面は共通だ。</p>
+<pre>whyline check で違反が 1 件見つかりました。
+
+REQ-zzz0（REQ-nwaz）
+goal が指す GOAL-zzzz は定義ファイルにない
+ID の書き間違いを直すか、その ID を定義ファイルに足す</pre>
+<p class="small"><code>REQ-zzz0</code> は編集した要求、<code>REQ-nwaz</code> は <a href="https://github.com/hyt-sasaki/whyline/blob/353f44d/rules/REQ-nwaz.dangling.rq#L5-L13">存在しない参照を見つける規則</a> の番号だ。</p>
+</details></dd>
+<dt>これで足りると言える理由</dt><dd>同じ入力に対し、違反のあった要求、規則、理由、直し方の 4 項目が一致した。手動では実装待ちも表示されるので、手順にあるとおり <code>violation</code> の行を読む。</dd>
+</dl>
+<h3>2　通知は 1 回 2 秒以内に戻るか</h3>
+<dl>
+<dt>確かめたこと</dt><dd>違反の数や PATH、同時に動かす処理によって、フックの所要時間が 2 秒を超えるか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>受け入れテストが 2 秒以内かを判定するのは、違反がないときに <code>Edit</code> と <code>apply_patch</code> を各 3 回測った最短値だけだ。 違反がある場合や、遅かった回も含む所要時間は判定の対象外だ。</dd>
+<dt>確かめ方と結果</dt>
+<dd>今回の Linux 環境で使える論理 CPU は 5 個で、実行時間の上限は合計 4 コア相当だった。物理コアの専有や、取り込み前と同等の速度は保証されない。設定のコマンドを、作業用コピーの <code>src/</code> から順に実行した。違反は 0、1、20、50、200 件。各件数で <code>Edit</code> と <code>apply_patch</code> を、PATH に <code>node</code> と <code>cue</code> がある場合とない場合に各 1 回測った。20 回の中央値は 1,641.2 ms、最長は 2,592.38 ms。2 秒を超えたのは 2 回だった。 どちらも PATH に両ツールがない <code>apply_patch</code> で、違反 20 件のとき 2,302.58 ms、200 件のとき 2,592.38 ms だった。
+<p>別に、開発用のテストと並行して、PATH に両ツールがない状態で参照の誤りを 1 件作った。<code>Edit</code> は 4,191.20 ms、<code>apply_patch</code> は 4,913.64 ms かかった。全条件で 1 回 2 秒以内という基準は通らなかった。</p>
+<details><summary>単独で測った 20 回のコマンドと出力を見る</summary>
+<p class="small">CPU の上限は <code>cpu.max</code>、利用範囲は <code>cpuset.cpus.effective</code> を読んだ。</p>
+<pre>$ cat /sys/fs/cgroup/cpu.max
+400000 100000
+$ cat /sys/fs/cgroup/cpuset.cpus.effective
+0-4</pre>
+<p class="small">各行は違反の総数、編集操作、PATH の条件、所要時間（ms）、通知に入った違反と直し方の組数。<code>full</code> では両ツールが PATH にあり、<code>bare</code> では両方ともない。計測用のプロセスは受け入れテストと同じく最長 30 秒待ち、2 秒を過ぎた処理の所要時間も記録する。フックの設定は 2 秒のままだ。</p>
+<pre>$ mise exec -- node --input-type=module &lt;&lt;&#x27;JS&#x27;
+import assert from &quot;node:assert/strict&quot;;
+import { spawnSync } from &quot;node:child_process&quot;;
+import { readFileSync, writeFileSync, symlinkSync, rmSync } from &quot;node:fs&quot;;
+import { join } from &quot;node:path&quot;;
+import { kitCopy, ledger, pathWithoutCue, which } from &quot;./acceptance/run.ts&quot;;
+
+const after = [];
+const kit = kitCopy({ after: fn =&gt; after.push(fn) });
+const bare = pathWithoutCue();
+const path = join(kit, &quot;ledger&quot;, &quot;broken.cue&quot;);
+const cwd = join(kit, &quot;src&quot;);
+const alphabet = &quot;0123456789abcdefghjkmnpqrstvwxyz&quot;;
+const dangling = i =&gt; `nodes: &quot;REQ-zz${alphabet[i &gt;&gt; 5]}${alphabet[i &amp; 31]}&quot;: {kind: &quot;Req&quot;, goal: &quot;GOAL-zzzz&quot;, statement: &quot;s&quot;, verify: &quot;manual&quot;, category: &quot;function&quot;}`;
+const tools = [[&quot;Edit&quot;, &quot;.claude/settings.json&quot;], [&quot;apply_patch&quot;, &quot;.codex/hooks.json&quot;]];
+const samples = [];
+try {
+  for (const name of [&quot;mise&quot;, &quot;readlink&quot;, &quot;sh&quot;]) symlinkSync(which(name), join(bare, name));
+  for (const n of [0, 1, 20, 50, 200]) {
+    if (n) writeFileSync(path, ledger(...Array.from({ length: n }, (_, i) =&gt; dangling(i))));
+    let expected;
+    for (const [tool, file] of tools) {
+      const { command, timeout } = JSON.parse(readFileSync(join(kit, file))).hooks.PostToolUse[0].hooks[0];
+      assert.equal(timeout, 2);
+      for (const minimal of [false, true]) {
+        const env = { ...process.env, CLAUDE_PROJECT_DIR: kit, MISE_TRUSTED_CONFIG_PATHS: kit };
+        if (minimal) env.PATH = bare;
+        const tool_input = tool === &quot;Edit&quot; ? { file_path: path, old_string: &quot;a&quot;, new_string: &quot;b&quot; }
+          : { command: &quot;*** Begin Patch\n*** Add File: ledger/broken.cue\n+x\n*** End Patch&quot; };
+        const input = JSON.stringify({ session_id: &quot;s&quot;, transcript_path: null, cwd, permission_mode: &quot;default&quot;,
+          hook_event_name: &quot;PostToolUse&quot;, tool_name: tool, tool_use_id: &quot;u&quot;, tool_input, tool_response: {} });
+        const start = performance.now();
+        const run = spawnSync(&quot;sh&quot;, [&quot;-c&quot;, command], { cwd, env, input, encoding: &quot;utf8&quot;, timeout: 30_000 });
+        const ms = performance.now() - start;
+        assert.equal(run.status, 0, run.stderr);
+        assert.equal(run.stderr, &quot;&quot;);
+        expected ??= run.stdout;
+        assert.equal(run.stdout, expected);
+        const text = n ? JSON.parse(run.stdout).hookSpecificOutput.additionalContext : run.stdout;
+        if (n) {
+          assert(text.startsWith(`whyline check で違反が ${n} 件見つかりました。`));
+          assert(text.includes(&quot;ID の書き間違いを直すか、その ID を定義ファイルに足す&quot;));
+          assert(text.length &lt;= 10_000);
+        } else assert.equal(text, &quot;&quot;);
+        samples.push(ms);
+        console.log(n, tool, minimal ? &quot;bare&quot; : &quot;full&quot;, ms.toFixed(2), text.split(&quot;（REQ-nwaz）&quot;).length - 1);
+      }
+    }
+  }
+  console.log(&quot;calls&quot;, samples.length, &quot;over2s&quot;, samples.filter(ms =&gt; ms &gt; 2000).length, &quot;maxMs&quot;, Math.max(...samples).toFixed(2));
+} finally {
+  for (const cleanup of after.reverse()) cleanup();
+  rmSync(bare, { recursive: true, force: true });
+}
+JS
+0 Edit full 1824.90 0
+0 Edit bare 1858.15 0
+0 apply_patch full 1570.32 0
+0 apply_patch bare 1324.50 0
+1 Edit full 1340.31 1
+1 Edit bare 1442.60 1
+1 apply_patch full 1469.36 1
+1 apply_patch bare 1606.49 1
+20 Edit full 1603.42 20
+20 Edit bare 1770.37 20
+20 apply_patch full 1342.30 20
+20 apply_patch bare 2302.58 20
+50 Edit full 1628.52 50
+50 Edit bare 1567.80 50
+50 apply_patch full 1743.61 50
+50 apply_patch bare 1653.93 50
+200 Edit full 1964.64 123
+200 Edit bare 1775.99 123
+200 apply_patch full 1831.96 123
+200 apply_patch bare 2592.38 123
+calls 20 over2s 2 maxMs 2592.38</pre>
+</details></dd>
+<dt>これで足りると言える理由</dt><dd>設定のコマンドを起動してから終了するまでを測ったので、PATH の補完も時間に含まれる。2 秒を超えた回は、実際の編集セッションでは通知を受け取れないおそれがある。別の環境でも 2 秒以内に終わるとは言えない。</dd>
+</dl>
+<h3>3　違反を知らせたあとも、編集前の判定は保たれるか</h3>
+<dl>
+<dt>確かめたこと</dt><dd>編集後に違反を返しても、別の側への編集は拒否し、同じ側での修正は許すか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>編集前後のフックにはそれぞれテストがある。通知を受けてから別のファイルを編集し、元の違反を直すまでを続けて実行するテストはない。</dd>
+<dt>確かめ方と結果</dt><dd>作業用コピーで <code>ledger/</code> を検査側、<code>src/</code> を実装側にした。PATH から両ツールを外し、最初の例と同じ誤りを作ると通知が返った。続く <code>src/example.ts</code> の追加は編集前に拒否された。参照先を <code>GOAL-9bj3</code> に直す編集は許され、通知は止まった。両製品の設定で、判定と出力の確認は通った。
+<details><summary>両方の設定で返った拒否の理由を見る</summary>
+<pre>検査側に変更があるため、実装側の src/example.ts は別の PR で編集してください。</pre>
+</details></dd>
+<dt>これで足りると言える理由</dt><dd>同じコピーで各設定につき 5 回、計 10 回の呼び出しを行い、拒否の時点と、修正後の出力を確認した。シナリオのテストと並行しており、編集後の 4 回には 2,940.46〜3,536.48 ms かかった。ここでも時間の基準は通らなかった。</dd>
+</dl>
+<h3>4　実際のセッションに届くか</h3>
+<dl>
+<dt>確かめたこと</dt><dd>Claude Code と Codex が、それぞれファイルを編集した直後に通知を受け取るか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>受け入れテストが確認するのは設定内のコマンドの出力までだ。エージェントがフックを信頼して起動し、通知を読み込むかは別途確かめる必要がある。</dd>
+<dt>確かめ方と結果</dt><dd>未検証（Claude Code は未導入）。Codex は隔離した設定で <code>apply_patch</code> のフックと 2 秒の設定を読み込んだ。通知の受信は未検証（信頼状態が <code>untrusted</code> で、権限を変更していない）。</dd>
+<dt>これで足りると言える理由</dt><dd>返す内容までは直接確認できた。受信まで確かめるには、両製品でフックを有効にした編集セッションが必要だ。</dd>
+</dl>
+</section>
+</main></body></html>
