@@ -2,8 +2,8 @@ import { spawnSync, execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pullShas, putArtifact, repo } from "./github/api.ts";
 
-const repo = "hyt-sasaki/whyline";
 const sha = /^[0-9a-f]{40}$/;
 const maxUrlBytes = 150;
 
@@ -27,9 +27,7 @@ function git(...args: string[]): string {
 }
 
 function pullRef(endpoint: string): { base: string; head: string } {
-  const [base, head] = execFileSync("gh", ["api", endpoint, "--jq", "[.base.sha, .head.sha] | @tsv"], {
-    encoding: "utf8", timeout: 30_000,
-  }).trim().split("\t");
+  const [base, head] = pullShas(endpoint);
   if (!sha.test(base) || !sha.test(head)) throw new Error("PR の base と head を確認できません。");
   return { base, head };
 }
@@ -72,9 +70,7 @@ function put([pr, name, file, ...extra]: string[]): void {
     if (current.head !== head || current.base !== base) {
       throw new Error("検査中に PR の base または head が更新されたため、載せませんでした。");
     }
-    execFileSync("gh", ["api", "-X", "PUT", `${endpoint}/artifacts/${name}`,
-      "-f", `type=${explainer ? "embedded_html" : "generic"}`, "-F", `body=@${snapshot}`,
-      "-f", `commit_oid=${head}`, "--jq", "[.name,.commit_oid]|@tsv"], { stdio: "inherit", timeout: 30_000 });
+    putArtifact(`${endpoint}/artifacts/${name}`, explainer ? "embedded_html" : "generic", snapshot, head);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

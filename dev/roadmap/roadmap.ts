@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { list, repo, type Api } from "../roadmap-github.ts";
+import { list, repo, repositoryUrl, type Api } from "../github/api.ts";
 
 export const base = `https://github.com/${repo}`;
 export const pages = "https://hyt-sasaki.github.io/whyline/";
@@ -31,7 +31,7 @@ export function validId(n: unknown): n is number {
 // Issues API には PR が混ざる。別のリポジトリの子や依存を同じ番号の Issue と取り違えない。
 export function localIssues(api: Api, path: string): Issue[] {
   return [...list<Issue>(api, path)].filter(i =>
-    !i.pull_request && (!i.repository_url || i.repository_url === `https://api.github.com/repos/${repo}`));
+    !i.pull_request && (!i.repository_url || i.repository_url === repositoryUrl));
 }
 
 export function readIssues(api: Api): Issue[] {

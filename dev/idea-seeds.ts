@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { adapterEnv } from "./github/ci.ts";
+import { createIssue, listIssues, listOpenMilestones } from "./github/issues.ts";
 
 const dayMs = 86_400_000;
 type Track = "product" | "dev" | "drop";
@@ -226,20 +228,14 @@ export function issueDraft(seed: Seed, choice: Decision, privateHosts: string[],
 }
 
 function message(error: unknown): string { return error instanceof Error ? error.message : String(error); }
-function run([program, ...args]: Command, options: { input?: string; purpose: string; adapter?: boolean }): string {
+function runAdapter([program, ...args]: Command, purpose: string, input?: string): string {
   try { return execFileSync(program, args, {
-    encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], input: options.input, timeout: 60_000, maxBuffer: 32 << 20,
-    env: options.adapter ? { ...process.env, GH_TOKEN: undefined, GITHUB_TOKEN: undefined, GH_ENTERPRISE_TOKEN: undefined } : undefined,
+    encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], input, timeout: 60_000, maxBuffer: 32 << 20,
+    env: adapterEnv(process.env),
   }); } catch {
-    // The adapter, GitHub CLI, or buffer may echo private line data. Do not forward it.
-    throw new Error(`${options.purpose}に失敗しました。コマンドとその実行権限を確認してください。`);
+    // The adapter or buffer may echo private line data. Do not forward it.
+    throw new Error(`${purpose}に失敗しました。コマンドとその実行権限を確認してください。`);
   }
-}
-function pages(repo: string, path: string): unknown[] {
-  const text = run(["gh", "api", "--paginate", "--slurp", `repos/${repo}/${path}`], { purpose: "GitHub の読み取り" });
-  const value: unknown = JSON.parse(text);
-  if (!Array.isArray(value) || value.some(page => !Array.isArray(page))) throw new Error("GitHub の一覧が配列ではありません。");
-  return value.flat();
 }
 function main(args: string[]): void {
   const [config, result, publish, ...rest] = args;
@@ -247,11 +243,11 @@ function main(args: string[]): void {
     throw new Error("使い方: mise run ideas:triage -- <設定.json> [仕分け結果.jsonl [--publish]]");
   }
   const c = setting(JSON.parse(readFileSync(config, "utf8")));
-  if (publish && (process.env.CI || process.env.GITHUB_ACTIONS)) throw new Error("Issue の公開は手元で確認してから行ってください。");
-  const seeds = jsonLines(run(c.read, { purpose: "種の読み取り", adapter: true }), "アダプタの出力", parseSeed);
+  if (publish && process.env.CI) throw new Error("Issue の公開は手元で確認してから行ってください。");
+  const seeds = jsonLines(runAdapter(c.read, "種の読み取り"), "アダプタの出力", parseSeed);
   const refs = privateRefs(seeds);
-  const issues = pages(c.repository, "issues?state=all&per_page=100").filter(item => !record(item).pull_request).map(parseIssue);
-  const milestones = pages(c.repository, "milestones?state=open&per_page=100").map(raw => required(record(raw).title, "milestone.title"));
+  const issues = listIssues(c.repository).map(parseIssue);
+  const milestones = listOpenMilestones(c.repository).map(raw => required(record(raw).title, "milestone.title"));
   const today = new Date().toISOString().slice(0, 10);
   const rows = collect(seeds, issues, today, c.expiresDays);
   if (!result) {
@@ -282,17 +278,9 @@ function main(args: string[]): void {
     titles.add(draft.title);
   }
   for (const { id, draft } of drafts) {
-    const command: Command = ["gh", "issue", "create", "--repo", c.repository, "--title", draft.title, "--body-file", "-",
-      ...draft.labels.flatMap(label => ["--label", label]), ...(draft.milestone ? ["--milestone", draft.milestone] : [])];
-    const url = run(command, { input: draft.body, purpose: "Issue の作成" }).trim();
-    const created = URL.parse(url);
-    const path = created?.pathname.split("/") ?? [];
-    const number = path[4];
-    if (created?.origin !== "https://github.com" || path.slice(1, 4).join("/") !== `${c.repository}/issues` || !/^[1-9]\d*$/.test(number ?? "")) {
-      throw new Error("作成結果から Issue 番号を確認できません。再実行の前に GitHub を確認してください。");
-    }
+    const { url, number } = createIssue(c.repository, draft);
     console.log(`作成: ${url}`);
-    if (c.writeBack) run(c.writeBack, { input: JSON.stringify({ id, issue: Number(number) }) + "\n", purpose: "種への書き戻し", adapter: true });
+    if (c.writeBack) runAdapter(c.writeBack, "種への書き戻し", JSON.stringify({ id, issue: number }) + "\n");
   }
 }
 if (import.meta.main) {

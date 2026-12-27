@@ -31,7 +31,7 @@ type Fixture = {
   models?: string[] | null;
   rows?: Row[];
   baseRows?: Row[];
-  eventBaseRows?: Row[];
+  checkBaseRows?: Row[];
   jsonBase?: boolean;
   workflowGuide?: string;
   artifacts?: string;
@@ -74,17 +74,12 @@ function fixture(opts: Fixture = {}) {
       return git("rev-parse", "HEAD");
     }
     git("init", "-q", "-b", "main");
-    const eventBase = opts.eventBaseRows ? base(opts.eventBaseRows) : undefined;
+    const checkBase = opts.checkBaseRows ? base(opts.checkBaseRows) : undefined;
     base(opts.baseRows);
-    if (eventBase) write("event.json", JSON.stringify({ pull_request: { base: { sha: eventBase } } }));
     writeRules(opts.rows ?? defaultRules);
     const result = spawnSync(process.execPath, [join(root, "dev/check-instructions.ts")], {
       cwd: root, encoding: "utf8", timeout: 30_000,
-      env: {
-        ...process.env,
-        GITHUB_EVENT_NAME: eventBase ? "pull_request" : "test",
-        GITHUB_EVENT_PATH: join(root, "event.json"),
-      },
+      env: { ...process.env, CHECK_BASE: checkBase },
     });
     assert.ifError(result.error);
     return result;
@@ -206,8 +201,8 @@ for (const jsonBase of [true, false]) {
   });
 }
 
-test("PR では手元の main よりもイベントに記録された基点を優先する", () => {
-  const ci = fixture({ eventBaseRows: [rootRow], baseRows: [todoRow], rows: [rootRow, ledgerRow, todoRow] });
+test("手元の main よりも CHECK_BASE で指定した基点を優先する", () => {
+  const ci = fixture({ checkBaseRows: [rootRow], baseRows: [todoRow], rows: [rootRow, ledgerRow, todoRow] });
   assert.equal(ci.status, 1, ci.stderr);
   assert.match(ci.stderr, /RULE-c627:.*基点の 0 件から 1 件/);
 });

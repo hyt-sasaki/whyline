@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
-import type { Api } from "../roadmap-github.ts";
+import type { Api } from "../github/api.ts";
 import { assignments } from "./assignments.ts";
 import { sha } from "./turn.ts";
 

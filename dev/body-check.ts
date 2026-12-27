@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { graphql } from "./github/api.ts";
 import { idFormat } from "./id-format.ts";
 
 const bodyQuery = `query($number: Int!) {
@@ -24,9 +24,7 @@ const definitionsQuery = `query($ledger: String!, $views: String!) {
 }`;
 
 function query<T>(query: string, variables: Record<string, string | number>): T {
-  const result = JSON.parse(execFileSync("gh", ["api", "graphql", "--hostname", "github.com", "--input", "-"], {
-    encoding: "utf8", input: JSON.stringify({ query, variables }), timeout: 3000, stdio: ["pipe", "pipe", "pipe"],
-  }));
+  const result = graphql(query, variables, 3000);
   if (result.errors?.length || !result.data?.repository) throw new Error("GitHub から取得できません。");
   return result.data.repository;
 }

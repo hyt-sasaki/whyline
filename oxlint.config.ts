@@ -6,6 +6,12 @@ export default defineConfig({
   options: { typeAware: true, respectEslintDisableDirectives: false },
   categories: { correctness: "error" },
   rules: {
+    "no-restricted-imports": ["error", {
+      patterns: [{
+        regex: "(?:^|/)github/api(?:\\.[jt]s)?(?:[?#].*)?$",
+        message: "dev/github/ に用途の名前の関数を足し、それを import する",
+      }],
+    }],
     "typescript/no-floating-promises": ["error", {
       allowForKnownSafeCalls: [{ from: "package", package: "node:test", name: ["test", "it", "describe", "suite"] }],
     }],
@@ -19,4 +25,12 @@ export default defineConfig({
     // 何も出力しないテストの reporter 1 か所に当たる。
     "require-yield": "off",
   },
+  overrides: [{
+    files: [
+      "dev/github/**", "dev/dashboard/**", "dev/roadmap/**",
+      "dev/weekly-viewpoints.ts", "dev/metrics.ts", "dev/artifacts-put.ts",
+      "dev/autolinks-apply.ts", "dev/body-check.ts", "dev/**/*.test.ts",
+    ],
+    rules: { "no-restricted-imports": "off" },
+  }],
 });

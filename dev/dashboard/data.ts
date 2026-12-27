@@ -1,12 +1,10 @@
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
-import { list, repo, type Api } from "../roadmap-github.ts";
+import { list, repo, repositoryUrl, type Api } from "../github/api.ts";
 import { development, localIssues, pinnedIssue, readIssues, roadmap, validId, type GitHubPull, type Pull } from "../roadmap/roadmap.ts";
 import { dependencyTree, mergeOrder } from "./graph.ts";
 import { isDeferred, labeled, needsDecision, weeks } from "./weeks.ts";
 import { sha, turn } from "./turn.ts";
 import { mainCheck, project, type Project } from "./progress.ts";
-
-const repositoryUrl = `https://api.github.com/repos/${repo}`;
 
 // 本文をコマンドや URL として使わない。自リポジトリの番号だけを、該当する行の先頭から読む。
 export function references(body: string | null, kind: "targets" | "closes" | "blocked" | "before") {

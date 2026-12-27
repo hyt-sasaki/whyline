@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { readPrevious, recordWeekly, type WeeklyRun } from "./audit-weekly.ts";
 import { viewId } from "./review-viewpoints.ts";
-import { repo, type Api } from "./roadmap-github.ts";
+import { repo, type Api } from "./github/api.ts";
 import { weeklyViewpoints } from "./weekly-viewpoints.ts";
 
 const commit = "a".repeat(40);

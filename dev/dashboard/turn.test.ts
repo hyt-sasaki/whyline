@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
-import type { Api } from "../roadmap-github.ts";
+import type { Api } from "../github/api.ts";
 import { dashboard, references } from "./data.ts";
 import { december26, decemberFixture, fixture, inspectionFixture, now } from "./fixture.ts";
 import { html } from "./html.ts";
