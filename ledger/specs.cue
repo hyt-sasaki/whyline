@@ -223,7 +223,7 @@ nodes: "REQ-8nye": {
 nodes: "REQ-y9eb": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "REQ-2cmn は、paths と kinds の行だけを書いた ledger/paths.cue の変更が次の行に限られるとき、検査側に数えない。(1) 足す行：基点でその先頭に当たるファイルがなく、その場所に分類がないか free だったもの。(2) 消す行：HEAD でその先頭に当たるファイルがないもの。消したファイルの側は、基点の分類で決める。whyline guard は ledger/paths.cue の編集をどちらの側にも数えず、止めない。whyline route の区分は変えず、足した行の先頭と分類を理由の一覧の最初に出す"
+	statement: "REQ-2cmn は、paths と kinds の行だけを書いた ledger/paths.cue の変更が次の行に限られるとき、検査側に数えない。(1) 足す行：基点でその場所に分類がないか free で、足しても基点のどのファイルの分類も変わらないもの。(2) 消す行：HEAD でその先頭に当たるファイルがないもの。消したファイルの側は、基点の分類で決める。whyline guard は ledger/paths.cue の編集をどちらの側にも数えず、止めない。whyline route の区分は変えず、足した行の先頭と分類を理由の一覧の最初に出す"
 	verify:    "test"
 	category:  "function"
 }
