@@ -4,15 +4,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, w
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { changedDefinition } from "../../src/kernel/changes.ts";
+import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 
-const pending = "ledger/pending/REQ-0001.cue";
-const marker = 'package ledger\npending: "REQ-0001": true\n';
 const cli = join(import.meta.dirname, "../../src/main.ts");
-const freeAcceptance = `package ledger
-paths: {"acceptance/": "free", "data/": "free", "src/": "impl",
-        "ledger/": "contract", "mise.toml": "hard", "mise.lock": "hard"}
-`;
 
 function project(t: TestContext, files: Record<string, string>) {
   const cwd = mkdtempSync(join(tmpdir(), "whyline-changes-"));
@@ -54,185 +50,152 @@ test("whyline init classifies optional layer settings as hard before the files e
   assert.equal(result.status, 0, result.stderr + result.stdout);
 });
 
-test("only deletion of a pending marker can accompany implementation changes", async (t) => {
-  for (const [operation, status] of [["remove", 0], ["add", 1], ["edit", 1], ["other ledger deletion", 1],
-    ["nonmarker inside pending", 1], ["other REQ marker content", 1], ["marker plus definition", 1]] as const) {
-    await t.test(operation, (sub) => {
-      const files: Record<string, string> = { "src/work.ts": "\n", "ledger/other.cue": "package ledger\n" };
-      if (operation !== "add") files[pending] = marker;
-      if (operation === "nonmarker inside pending") files["ledger/pending/paths.cue"] = 'package ledger\npaths: "data/": "contract"\n';
-      if (operation === "other REQ marker content") {
-        files["ledger/pending/REQ-0002.cue"] = files[pending];
-        delete files[pending];
-      }
-      if (operation === "marker plus definition") files[pending] += 'paths: "data/": "contract"\n';
-      const repo = project(sub, files);
-      repo.write("src/work.ts", "// change\n");
-      if (operation === "remove") unlinkSync(join(repo.cwd, pending));
-      else if (operation === "nonmarker inside pending") unlinkSync(join(repo.cwd, "ledger/pending/paths.cue"));
-      else if (operation === "other REQ marker content") unlinkSync(join(repo.cwd, "ledger/pending/REQ-0002.cue"));
-      else if (operation === "marker plus definition") unlinkSync(join(repo.cwd, pending));
-      else if (operation === "other ledger deletion") unlinkSync(join(repo.cwd, "ledger/other.cue"));
-      else repo.write(pending, marker + "// change\n");
-      repo.commit();
-      const run = repo.check();
-      assert.equal(run.status, status, run.stderr + run.stdout);
-      if (status) assert.match(run.stdout, /"rule":"REQ-2cmn".*"verdict":"violation"/);
-    });
-  }
-});
+type Example = {
+  path: string;
+  check: boolean;
+  name?: string;
+  // Unspecified contents mean an edit. null means the file is absent in that snapshot.
+  before?: string | null;
+  after?: string | null;
+};
 
-test("mise detects a literal script in a TOML multiline string and array", async (t) => {
-  for (const [form, run] of [["string", '"""\nnode tools/lint.ts\n"""'], ["array", '[\n "echo ignore",\n "node tools/lint.ts",\n]']]) {
-    await t.test(form, (sub) => {
-      const repo = project(sub, {
-        "mise.toml": '[tasks.lint]\nrun = ' + run + "\n",
-        "ledger/fixtures.cue": 'package ledger\npaths: "tools/": "free"\n',
-        "tools/lint.ts": "\n",
-        "src/work.ts": "\n",
-      });
-      repo.write("tools/lint.ts", "// check\n");
-      repo.write("src/work.ts", "// implementation\n");
-      repo.commit();
-      const result = repo.check();
-      assert.equal(result.status, 1, result.stderr + result.stdout);
-      assert.match(result.stdout, /"rule":"REQ-2cmn".*"id":"tools\/lint\.ts"/);
-    });
-  }
-});
+const marker = (id: string) => 'package ledger\npending: "REQ-' + id + '": true\n';
+const extra = 'paths: "other/": "contract"\n';
+const groups: Record<string, Example[]> = {
+  "only deletion of a pending marker can accompany implementation changes": [
+    { name: "remove", path: "ledger/pending/REQ-0001.cue", check: false, before: marker("0001"), after: null },
+    { name: "add", path: "ledger/pending/REQ-0002.cue", check: true, before: null, after: marker("0002") },
+    { name: "edit", path: "ledger/pending/REQ-0003.cue", check: true, before: marker("0003"), after: marker("0003") + "// change\n" },
+    { name: "other ledger deletion", path: "ledger/other.cue", check: true, before: "package ledger\n", after: null },
+    { name: "nonmarker inside pending", path: "ledger/pending/paths.cue", check: true, before: "package ledger\n" + extra, after: null },
+    { name: "other REQ marker content", path: "ledger/pending/REQ-0004.cue", check: true, before: marker("0001"), after: null },
+    { name: "marker plus definition", path: "ledger/pending/REQ-0005.cue", check: true, before: marker("0005") + extra, after: null },
+  ],
+  "mise detects a literal script in a TOML multiline string and array": [
+    { name: "string", path: "tools/string.ts", check: true },
+    { name: "array", path: "tools/array.ts", check: true },
+  ],
+  "acceptance imports and whole literal fixture paths count, but not code samples or folders": [
+    { path: "data/project.json", check: true },
+    { path: "sample/expected.json", check: true },
+    { path: "acceptance/flows/helper.ts", check: true },
+    { path: "data/template.json", check: true },
+    { path: "samples/ignored.ts", check: false },
+    { path: "data/comment.txt", check: false },
+    { path: "examples/other.ts", check: false },
+  ],
+  "an acceptance path may be referenced in a different commit than the file": [
+    { name: "old reference, newly added file", path: "data/added.json", check: true, before: null, after: "{}\n" },
+    { name: "new reference, deleted file", path: "data/deleted.json", check: true, before: "{}\n", after: null },
+  ],
+  "the parser reads references after regexes and resolves module specifiers only from the test folder": [
+    { path: "data/expected.json", check: true, before: "{}\n" },
+    { path: "src/module.ts", check: false },
+    { path: "src/common.ts", check: false },
+    { path: "acceptance/src/module.ts", check: true },
+    { path: "acceptance/src/common.ts", check: true },
+  ],
+  "extensionless requires resolve files and directory indexes from each tracked snapshot": [
+    { path: "support/helper.js", check: true, before: "module.exports = 1;\n", after: "module.exports = 2;\n" },
+    { path: "support/group/index.js", check: true, before: "module.exports = 1;\n", after: null },
+  ],
+  "untracked and ignored working-tree files cannot hide a committed module": [
+    { name: "untracked", path: "support/untracked.js", check: true, before: null, after: "module.exports = 1;\n" },
+    { name: "ignored", path: "support/ignored.js", check: true, before: null, after: "module.exports = 1;\n" },
+  ],
+};
 
-test("acceptance imports and whole literal fixture paths count, but not code samples or folders", async (t) => {
-  const read = [
-    'import { readFileSync } from "node:fs";',
-    'import "./helper.ts";',
-    'readFileSync("data/project.json", "utf8");',
-    'readFileSync(new URL("../../sample/expected.json", import.meta.url), "utf8");',
-    'const example = "from \'../samples/ignored.ts\'";',
-    '// readFileSync("data/comment.txt");',
-    'const directory = "examples/";',
-    'readFileSync(`data/template.json`);',
-  ].join("\n");
-  for (const [path, status] of [
-    ["data/project.json", 1], ["sample/expected.json", 1], ["acceptance/flows/helper.ts", 1], ["data/template.json", 1],
-    ["samples/ignored.ts", 0], ["data/comment.txt", 0], ["examples/other.ts", 0],
-  ] as const) {
-    await t.test(path, (sub) => {
-      const repo = project(sub, {
-        "ledger/fixtures.cue": 'package ledger\npaths: {"data/": "free", "sample/": "free", "samples/": "free", "examples/": "free"}\n',
-        "acceptance/flows/read.test.ts": read,
-        [path]: "\n",
-        "src/work.ts": "\n",
-      });
-      repo.write(path, "// dependency change\n");
-      repo.write("src/work.ts", "// implementation change\n");
-      repo.commit();
-      const run = repo.check();
-      assert.equal(run.status, status, run.stderr + run.stdout);
-      if (status) assert.ok(run.stdout.includes('"id":' + JSON.stringify(path)), run.stdout);
-    });
+function snapshot(t: TestContext, check: boolean) {
+  const examples = Object.values(groups).flat().filter(row => row.check === check);
+  const files: Record<string, string> = {
+    // A reference must promote a free path to check. Only the control file is always implementation.
+    "ledger/paths.cue": `package ledger
+paths: {"src/work.ts": "impl", "ledger/": "contract", "mise.toml": "hard", "mise.lock": "hard",
+  "src/": "free", "acceptance/": "free", "data/": "free", "sample/": "free", "samples/": "free",
+  "examples/": "free", "tools/": "free", "support/": "free", ".gitignore": "free"}
+`,
+    "ledger/requests.cue": "package ledger\n" + ["0002", "0003", "0004", "0005"].map(id =>
+      `nodes: "REQ-${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}\n`).join(""),
+    "src/work.ts": "\n",
+    "mise.toml": '[tasks.string]\nrun = """\nnode tools/string.ts\n"""\n[tasks.array]\nrun = [\n "echo ignore",\n "node tools/array.ts",\n]\n',
+    "acceptance/flows/read.test.ts": [
+      'import { readFileSync } from "node:fs";',
+      'import "./helper.ts";',
+      'readFileSync("data/project.json", "utf8");',
+      'readFileSync(new URL("../../sample/expected.json", import.meta.url), "utf8");',
+      'const example = "from \'../samples/ignored.ts\'";',
+      '// readFileSync("data/comment.txt");',
+      'const directory = "examples/";',
+      'readFileSync(`data/template.json`);',
+    ].join("\n"),
+    "acceptance/flow.test.ts": [
+      'const quote = /"/;',
+      'readFileSync("data/expected.json", "utf8");',
+      'import "./src/module.ts";',
+      'import { createRequire } from "node:module";',
+      'const require = createRequire(import.meta.url);',
+      'require("./src/common.ts");',
+      'require("../support/helper");',
+      'require("../support/group");',
+      'require("../support/untracked");',
+      'require("../support/ignored");',
+    ].join("\n"),
+    "acceptance/cross.test.ts": 'readFileSync("data/added.json");\n',
+    "src/module.ts": "\n", "src/common.ts": "\n",
+    "acceptance/src/module.ts": "\n", "acceptance/src/common.ts": "\n",
+    ".gitignore": "support/ignored\n",
+  };
+  for (const { path, before } of examples) if (before !== null) files[path] = before ?? "\n";
+  const repo = project(t, files);
+  repo.write("src/work.ts", "// implementation\n");
+  if (check) repo.write("acceptance/cross.test.ts", 'readFileSync("data/deleted.json");\n');
+  for (const { path, after } of examples) {
+    if (after === null) unlinkSync(join(repo.cwd, path));
+    else repo.write(path, after ?? "// change\n");
   }
-});
+  repo.commit();
+  const paths = repo.git("diff", "--name-only", "--no-renames", "origin/main", "HEAD").toString().trim().split("\n");
+  const controls = check ? ["src/work.ts", "acceptance/cross.test.ts"] : ["src/work.ts"];
+  assert.deepEqual(paths.sort(), [...controls, ...examples.map(row => row.path)].sort());
+  if (check) {
+    repo.write("support/untracked", "working tree only\n");
+    repo.write("support/ignored", "working tree only\n");
+  }
 
-test("an acceptance path may be referenced in a different commit than the file", async (t) => {
-  const source = "acceptance/flow.test.ts";
-  const data = "data/example.json";
-  const withPath = 'readFileSync("data/example.json");\n';
-  const withoutPath = "// no fixture reference\n";
-  for (const added of [true, false]) {
-    await t.test(added ? "old reference, newly added file" : "new reference, deleted file", (sub) => {
-      const repo = project(sub, {
-        // Isolate the finding: an edit of the acceptance test itself must not trigger the rule.
-        "ledger/paths.cue": freeAcceptance,
-        [source]: added ? withPath : withoutPath,
-        ...(added ? {} : { [data]: "{}\n" }),
-        "src/work.ts": "\n",
-      });
-      repo.write(source, added ? withoutPath : withPath);
-      if (added) repo.write(data, "{}\n");
-      else unlinkSync(join(repo.cwd, data));
-      repo.write("src/work.ts", "// implementation change\n");
-      repo.commit();
-      const run = repo.check();
-      assert.equal(run.status, 1, run.stderr + run.stdout);
-      assert.match(run.stdout, /"id":"data\/example\.json"/);
-    });
-  }
-});
+  const result = repo.check();
+  assert.equal(result.status, check ? 1 : 0, result.stderr + result.stdout);
+  if (check) assert.match(result.stdout, /"rule":"REQ-2cmn".*"verdict":"violation"/);
 
-test("the parser reads references after regexes and resolves module specifiers only from the test folder", async (t) => {
-  const contents = 'import "./src/module.ts";\nrequire("./src/common.ts");\n';
-  for (const [file, status] of [
-    ["data/expected.json", 1], ["src/module.ts", 0], ["src/common.ts", 0],
-    ["acceptance/src/module.ts", 1], ["acceptance/src/common.ts", 1],
-  ] as const) {
-    await t.test(file, (sub) => {
-      const repo = project(sub, {
-        "ledger/paths.cue": freeAcceptance,
-        "acceptance/flow.test.ts": file === "data/expected.json"
-          ? 'const quote = /"/;\nreadFileSync("data/expected.json", "utf8");' : contents,
-        "acceptance/src/module.ts": "\n",
-        "acceptance/src/common.ts": "\n",
-        "src/module.ts": "\n",
-        "src/common.ts": "\n",
-        "data/expected.json": "{}\n",
-        "src/work.ts": "\n",
-      });
-      repo.write(file, "// changed\n");
-      repo.write("src/work.ts", "// implementation\n");
-      repo.commit();
-      const run = repo.check();
-      assert.equal(run.status, status, run.stderr + run.stdout);
-      if (status) assert.ok(run.stdout.includes('"id":' + JSON.stringify(file)), run.stdout);
-    });
+  // REQ-2cmn reports only the first path. Compare the full input to the rule so that no example masks another.
+  const original = process.cwd();
+  try {
+    process.chdir(repo.cwd);
+    const definition = changedDefinition(ledgerFiles("ledger", join(import.meta.dirname, "../../ledger/schema.cue")), "origin/main");
+    const changed: Record<string, string> = JSON.parse(execFileSync("cue", ["export", "-", "-e", "changed"],
+      { input: definition, encoding: "utf8" }));
+    assert.equal(changed["src/work.ts"], "impl");
+    assert.equal(changed["acceptance/cross.test.ts"], undefined);
+    const worktrees = repo.git("worktree", "list", "--porcelain").toString();
+    assert.equal(worktrees.split("\n").filter(line => line.startsWith("worktree ")).length, 1, worktrees);
+    return changed;
+  } finally {
+    process.chdir(original);
   }
-});
+}
 
-test("extensionless requires resolve files and directory indexes from each tracked snapshot", async (t) => {
-  for (const [path, remove] of [["support/helper.js", false], ["support/group/index.js", true]] as const) {
-    await t.test(path, (sub) => {
-      const repo = project(sub, {
-        "ledger/fixtures.cue": 'package ledger\npaths: "support/": "free"\n',
-        "acceptance/flow.test.ts": [
-          'import { createRequire } from "node:module";',
-          'const require = createRequire(import.meta.url);',
-          'require("../support/helper");',
-          'require("../support/group");',
-        ].join("\n"),
-        [path]: "module.exports = 1;\n",
-        "src/work.ts": "\n",
+let snapshots: { allowed: Record<string, string>; mixed: Record<string, string> } | undefined;
+for (const [name, examples] of Object.entries(groups)) {
+  test(name, async (t) => {
+    // Cache only the two results. The first group can remove both temporary repositories when it ends.
+    const { allowed, mixed } = snapshots ??= { allowed: snapshot(t, false), mixed: snapshot(t, true) };
+    for (const { path, check, name } of examples) {
+      await t.test(name ?? path, () => {
+        if (check) assert.equal(mixed[path], "check", path);
+        else assert.equal(allowed[path], undefined, path);
       });
-      if (remove) unlinkSync(join(repo.cwd, path));
-      else repo.write(path, "module.exports = 2;\n");
-      repo.write("src/work.ts", "// implementation\n");
-      repo.commit();
-      const run = repo.check();
-      assert.equal(run.status, 1, run.stderr + run.stdout);
-      assert.ok(run.stdout.includes('"id":' + JSON.stringify(path)), run.stdout);
-      const worktrees = execFileSync("git", ["worktree", "list", "--porcelain"], { cwd: repo.cwd, encoding: "utf8" });
-      assert.equal(worktrees.split("\n").filter((line) => line.startsWith("worktree ")).length, 1, worktrees);
-    });
-  }
-});
-
-test("untracked and ignored working-tree files cannot hide a committed module", async (t) => {
-  for (const ignored of [false, true]) {
-    await t.test(ignored ? "ignored" : "untracked", (sub) => {
-      const repo = project(sub, {
-        "ledger/fixtures.cue": 'package ledger\npaths: {"support/": "free", ".gitignore": "free"}\n',
-        "acceptance/flow.test.ts": 'require("../support/helper");',
-        "src/work.ts": "\n",
-        ...(ignored ? { ".gitignore": "support/helper\n" } : {}),
-      });
-      repo.write("support/helper.js", "module.exports = 1;\n");
-      repo.write("src/work.ts", "// implementation\n");
-      repo.commit();
-      repo.write("support/helper", "working tree only\n");
-      const run = repo.check();
-      assert.equal(run.status, 1, run.stderr + run.stdout);
-      assert.match(run.stdout, /"id":"support\/helper\.js"/);
-    });
-  }
-});
+    }
+  });
+}
 
 test("the scan subprocess can read its snapshot but cannot write to it", (t) => {
   const repo = project(t, { "support/input.txt": "fixture" });
