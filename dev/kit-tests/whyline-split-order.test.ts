@@ -65,7 +65,7 @@ function follow(a: Tree, b: Tree, fix: string, left: Set<string>) {
   return !left.size && !keys(current.rows, b.rows).length && !keys(current.files, b.files).length;
 }
 
-test("every mixed change of two rows, their files, a rule and an implementation has a working split", () => {
+test("every mixed change of two rows, their files, a rule and an implementation has a working split", (t) => {
   const classes = [undefined, "check", "impl", "free"] as const;
   const tables = classes.flatMap((parent) => classes.map((child) => ({
     ...fixed, ...(parent && { "p/": parent }), ...(child && { "p/a/": child }),
@@ -73,6 +73,7 @@ test("every mixed change of two rows, their files, a rule and an implementation 
   // Absent, added, unchanged, modified, removed. Each character is the content on one side.
   const changes = ["--", "-n", "oo", "om", "o-"];
   let mixed = 0;
+  let missing = 0;
   let stopped = 0;
   let first = "";
   for (const from of tables) for (const to of tables) {
@@ -84,19 +85,23 @@ test("every mixed change of two rows, their files, a rule and an implementation 
       });
       const a = tree(from, 0);
       const b = tree(to, 1);
+      // Select valid endpoints with only REQ-2cmn before asking for a fix.
       if (!valid(a) || !valid(b)) continue;
       const d = diff(a, b);
       if (!d.mixed) continue;
       mixed++;
       const fix = splitFix(d.sides, d.rows, d.before, d.after, d.old);
-      if (!follow(a, b, fix, new Set(d.sides.keys()))) {
+      if (!fix || !fix.includes("1 回目：")) {
+        missing++;
+        first ||= JSON.stringify({ a, b, fix });
+      } else if (!follow(a, b, fix, new Set(d.sides.keys()))) {
         stopped++;
         first ||= JSON.stringify({ a, b, fix });
       }
     }
   }
-  assert.equal(mixed, 8005);
-  assert.equal(stopped, 0, `${stopped} stopped out of ${mixed}. First: ${first}`);
+  t.diagnostic(`${mixed} mixed, ${missing} missing, ${stopped} stopped`);
+  assert.deepEqual({ mixed, missing, stopped }, { mixed: 8005, missing: 0, stopped: 0 }, first);
 });
 
 test("all nested folders can land as checks before their new implementation rows", () => {
