@@ -10,8 +10,8 @@ nodes: "DEC-cn3m": {
 
 nodes: "DEC-t7ys": {
 	kind:          "Decision"
-	title:         "仕様と設計はボード全体を先に書き、段階は作る順番だけを決める"
-	status:        "provisional"
+	title:         "仕様と設計はボード全体を先に書き、段階は作る順番だけを決める。最初の段階は 3 層の骨格と既製の検査まで"
+	status:        "superseded"
 	reversibility: "easy"
 	why:           "作るものは 82 件の REQ すべてで、段階ごとに仕様を書き足すと後の段階で作り直しになりやすい。段階で分けるのは作る順番だけにする"
 }
@@ -50,8 +50,8 @@ nodes: "DEC-2236": {
 
 nodes: "DEC-3cs0": {
 	kind:          "Decision"
-	title:         "lint・依存・型・mise・CI の設定は npm パッケージに置き、製品にはコピーせず読み込ませる"
-	status:        "provisional"
+	title:         "lint・依存・型・mise・CI の設定は npm パッケージに置き、雛形は読み込むだけにする"
+	status:        "superseded"
 	reversibility: "costly"
 	why:           "コピーすると製品ごとに規則が古びる。戻すと製品側の全ファイルに手が入る"
 }
@@ -339,4 +339,24 @@ nodes: "DEC-w4rn": {
 	why:           "特定の構造を全員に求める根拠がない。守りたい性質は製品ごとに違い、道具を呼ぶ受け入れテストで守れることを実測した（管理者が決めた）。verify に種類を足す案は、終了コードの意味が道具ごとに違い、読み取りを whyline が抱えるので選ばない。残る穴：先の PR で設定の対象を狭めると、見本の違反は落ちたまま、外れた所の違反は通る。しきい値の緩和は後の REQ-5vw6 が止めるが、対象の範囲は含まない。設定だけの PR も「全部読む」にして人が見る"
 	revisit_if:    "道具を呼ぶ受け入れテストで、同じ不便が 3 件繰り返されたとき"
 	depends_on:    ["REQ-w9qt", "REQ-2cmn", "REQ-pjre", "REQ-3k90", "REQ-26ed", "REQ-abcq", "REQ-5vw6", "GOAL-9bj3", "GOAL-m483", "GOAL-wcvg"]
+	supersedes:    ["DEC-t7ys", "DEC-3cs0"]
+}
+
+nodes: "DEC-h2vq": {
+	kind:          "Decision"
+	title:         "仕様と設計はボード全体を先に書き、段階は作る順番だけを決める"
+	status:        "provisional"
+	reversibility: "easy"
+	why:           "DEC-t7ys のうち、DEC-w4rn が変えない部分を引き継ぐ。段階ごとに仕様を書き足すと、後の段階で作り直しになりやすい。3 層の骨格を最初の段階に含めることだけをやめる"
+	supersedes:    ["DEC-t7ys"]
+}
+
+nodes: "DEC-p6zk": {
+	kind:          "Decision"
+	title:         "キットが配る設定は npm パッケージに置き、製品にはコピーせず読み込ませる"
+	status:        "provisional"
+	reversibility: "costly"
+	why:           "DEC-3cs0 のうち、DEC-w4rn が変えない部分を引き継ぐ。コピーすると製品ごとに規則が古びる。戻すと製品側の全ファイルに手が入る。lint・依存・型の設定は、雛形には入れず、使う製品だけが読み込む"
+	depends_on:    ["REQ-w9qt"]
+	supersedes:    ["DEC-3cs0"]
 }

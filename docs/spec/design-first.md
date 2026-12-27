@@ -235,4 +235,4 @@ CI は GitHub Actions のワークフロー 1 本です。
 | 所要時間（ノード 8 個、規則 3 本） | `cue export` が約 10 ms、起動から出力までが約 0.14 秒 |
 | Node.js の現行 LTS での同じ組み合わせ | 未確認。実装の段 1 で確かめる |
 
-この文書で決めたことは、定義ファイル（`ledger/decisions.cue`）の DEC-cn3m・DEC-t7ys・DEC-51z1・DEC-d2a0・DEC-ey9c・DEC-2236・DEC-3cs0・DEC-wqjw にあります。
+この文書で決めたことは、定義ファイル（`ledger/decisions.cue`）の DEC-cn3m・DEC-h2vq・DEC-51z1・DEC-d2a0・DEC-ey9c・DEC-2236・DEC-p6zk・DEC-wqjw にあります。
