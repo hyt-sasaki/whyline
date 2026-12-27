@@ -29,7 +29,7 @@ test("比較元だけに入った規則を実装の差分には数えない", (t
   assert.deepEqual(git("diff", "--name-only", "--no-renames", main, "HEAD").trim().split("\n"), ["rules/main-only.rq", "src/topic.ts"]);
   const changes = (base: string) => {
     const result = spawnSync(process.execPath, ["--input-type=module", "-e",
-      'import { changedDefinition } from ' + JSON.stringify(join(import.meta.dirname, "../src/kernel/changes.ts")) +
+      'import { changedDefinition } from ' + JSON.stringify(join(import.meta.dirname, "../../src/kernel/changes.ts")) +
       '; process.stdout.write(changedDefinition(["ledger/paths.cue"], process.argv[1]));', base],
       { cwd: repo, encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);

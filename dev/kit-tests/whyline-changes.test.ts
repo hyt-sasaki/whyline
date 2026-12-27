@@ -4,11 +4,11 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { nodePermissions } from "../src/kernel/permissions.ts";
+import { nodePermissions } from "../../src/kernel/permissions.ts";
 
 const pending = "ledger/pending/REQ-0001.cue";
 const marker = 'package ledger\npending: "REQ-0001": true\n';
-const cli = join(import.meta.dirname, "../src/main.ts");
+const cli = join(import.meta.dirname, "../../src/main.ts");
 const freeAcceptance = `package ledger
 paths: {"acceptance/": "free", "data/": "free", "src/": "impl",
         "ledger/": "contract", "mise.toml": "hard", "mise.lock": "hard"}
@@ -226,7 +226,7 @@ test("the scan subprocess can read its snapshot but cannot write to it", (t) => 
   const repo = project(t, { "support/input.txt": "fixture" });
   const input = join(repo.cwd, "support/input.txt");
   const output = join(repo.cwd, "support/output.txt");
-  const kit = join(import.meta.dirname, "..");
+  const kit = join(import.meta.dirname, "../..");
   const child = spawnSync(process.execPath, [
     ...nodePermissions("scan", [repo.cwd, kit]),
     "--input-type=module", "-e",
