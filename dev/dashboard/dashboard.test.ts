@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { readYaml, requiredSources } from "../../.github/workflows/required-checks.ts";
-import { repo, type Api } from "../roadmap-github.ts";
+import { repo, type Api } from "../github/api.ts";
 import { updateRoadmap } from "../roadmap/issue.ts";
 import { pages, pinnedIssue } from "../roadmap/roadmap.ts";
 import { dashboard, references } from "./data.ts";

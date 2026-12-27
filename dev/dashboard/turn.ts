@@ -1,6 +1,6 @@
 import type { requiredSources } from "../../.github/workflows/required-checks.ts";
 import { neededArtifacts } from "../artifacts-needed.ts";
-import { list, repo, type Api } from "../roadmap-github.ts";
+import { list, repo, type Api } from "../github/api.ts";
 import type { GitHubPull } from "../roadmap/roadmap.ts";
 import { localDate } from "./weeks.ts";
 

@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
+import { repo, request } from "./github/api.ts";
 import { idFormat } from "./id-format.ts";
 
-const root = "repos/hyt-sasaki/whyline";
+const root = `repos/${repo}`;
 const endpoint = `${root}/autolinks`;
 const registry = ".github/autolinks.json";
 type Link = { key_prefix: string; url_template: string; is_alphanumeric: boolean };
@@ -86,9 +87,8 @@ export function applyAutolinks(
   print("自動リンクを反映しました。");
 }
 
-const gh: Api = (method, path, body) => {
-  const result = execFileSync("gh", ["api", "--hostname", "github.com", "--method", method, path,
-    ...(body ? ["--input", "-"] : [])], { encoding: "utf8", input: JSON.stringify(body), timeout: 20_000 });
+const autolinksApi: Api = (method, path, body) => {
+  const result = request(method, path, body);
   return method === "GET" ? JSON.parse(result) : undefined;
 };
 
@@ -106,9 +106,9 @@ if (import.meta.main) {
     if (args.length && (args.length !== 1 || args[0] !== "--yes")) {
       throw new Error("使い方: mise run autolinks:apply -- [--yes]");
     }
-    if (process.env.CI || process.env.GITHUB_ACTIONS) throw new Error("管理者の手元でだけ実行してください。");
+    if (process.env.CI) throw new Error("管理者の手元でだけ実行してください。");
     const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8", timeout: 10_000 }).trim();
-    applyAutolinks(configuredLinks(), args[0] === "--yes", gh, console.log, () => confirmMain(gh, git));
+    applyAutolinks(configuredLinks(), args[0] === "--yes", autolinksApi, console.log, () => confirmMain(autolinksApi, git));
   } catch (error) {
     console.error(`自動リンクを反映できません: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 2;

@@ -77,6 +77,44 @@ test("型を使う 4 規則と correctness は見本ごとに指定の規則で�
   assert.equal(report.number_of_files, cases.length + 1);
 });
 
+test("一覧の外からの GitHub API の import は型、再 export、動的 import も直し方つきで拒む", (t) => {
+  const { put, run } = project(t);
+  put("dev/github/api.ts", "export type Api = string; export const github = 1;");
+  put("dev/github/issues.ts", 'export { github as listIssues } from "../github/api.ts";');
+  const allowed = [
+    "dev/dashboard/data.ts", "dev/roadmap/issue.ts", "dev/weekly-viewpoints.ts", "dev/metrics.ts",
+    "dev/artifacts-put.ts", "dev/autolinks-apply.ts", "dev/body-check.ts", "dev/run.test.ts", "dev/nested/run.test.ts",
+  ];
+  for (const file of allowed) {
+    const dir = dirname(file) === "dev" ? "." : "..";
+    put(file, `export { github } from "${dir}/github/api.ts";`);
+  }
+  const cases = [
+    ["dev/other.ts", 'import { github } from "./github/api.ts"; export { github };'],
+    ["dev/nested/type.ts", 'import type { Api } from "../github/api.ts"; export type { Api };'],
+    ["src/reexport.ts", 'export * from "../dev/github/api.ts";'],
+    ["acceptance/run.test.ts", 'export const load = () => import("../dev/github/api.ts");'],
+  ];
+  for (const [file, source] of cases) put(file, source);
+  const bad = run(oxlint, "--format=json");
+  assert.equal(bad.status, 1, bad.stdout + bad.stderr);
+  const { diagnostics }: { diagnostics: { filename: string; code: string; severity: string; help: string }[] } = JSON.parse(bad.stdout);
+  assert.deepEqual(diagnostics.map(d => d.filename).sort(), cases.map(([file]) => file).sort());
+  for (const d of diagnostics) {
+    assert.equal(d.code, "eslint(no-restricted-imports)");
+    assert.equal(d.severity, "error");
+    assert.equal(d.help, "dev/github/ に用途の名前の関数を足し、それを import する");
+  }
+
+  for (const [file] of cases) {
+    const dir = file === "dev/other.ts" ? "." : file.startsWith("dev/") ? ".." : "../dev";
+    put(file, `export { listIssues } from "${dir}/github/issues.ts";`);
+  }
+  const fixed = run(oxlint, "--format=json");
+  assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
+  assert.equal(JSON.parse(fixed.stdout).number_of_files, allowed.length + cases.length + 2);
+});
+
 test("tsconfig の対象外にしかファイルがなければ合格にしない", (t) => {
   const { put, run } = project(t);
   put("other/outside.ts", "export const ok = 1;");

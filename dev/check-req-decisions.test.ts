@@ -21,11 +21,9 @@ function fixture(t: TestContext) {
     return git("rev-parse", "HEAD");
   };
   const check = (base?: string) => {
-    const path = join(cwd, "event.json");
-    if (base) writeFileSync(path, JSON.stringify({ pull_request: { base: { sha: base } } }));
     const result = spawnSync(process.execPath, [checker], {
       cwd, encoding: "utf8", timeout: 30_000,
-      env: { ...process.env, GITHUB_EVENT_NAME: base ? "pull_request" : "test", GITHUB_EVENT_PATH: path },
+      env: { ...process.env, CHECK_BASE: base },
     });
     assert.ifError(result.error);
     return result;
@@ -72,7 +70,7 @@ test("既存の Decision も数え、本文や Spec にしかない参照は数�
   assert.match(result.stdout, /4 件、違反 2 件/);
 });
 
-test("手元では origin/main との共通祖先を使い、PR ではイベントの基点を優先する", t => {
+test("手元では origin/main との共通祖先を使い、CHECK_BASE があればその基点を優先する", t => {
   const { write, check, commit, git } = fixture(t);
   git("switch", "-qc", "upstream");
   write("main.cue", { "REQ-2222": req });

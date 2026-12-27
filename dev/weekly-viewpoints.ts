@@ -1,5 +1,5 @@
 import { isCheckProposal, reviewFields, viewId } from "./review-viewpoints.ts";
-import { github, list, repo, type Api } from "./roadmap-github.ts";
+import { github, list, repo, type Api } from "./github/api.ts";
 
 type Pull = { number: number; merged_at: string | null };
 type Review = { id: number; state: string; user: { login: string } | null; body: string | null };

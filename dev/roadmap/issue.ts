@@ -1,4 +1,5 @@
-import { github, repo, type Api } from "../roadmap-github.ts";
+import { github, type Api } from "../github/api.ts";
+import { checkRoadmapSource } from "../github/ci.ts";
 import { base, development, pages, pinnedIssue, readIssues, roadmap, type Issue } from "./roadmap.ts";
 
 const title = "ロードマップ";
@@ -54,10 +55,7 @@ export function updateRoadmap(api: Api, expected?: number): void {
 
 if (import.meta.main) {
   try {
-    if (process.env.GITHUB_ACTIONS !== "true" || process.env.GITHUB_REPOSITORY !== repo
-        || process.env.GITHUB_REF !== "refs/heads/main" || !["push", "schedule"].includes(process.env.GITHUB_EVENT_NAME ?? "")) {
-      throw new Error("固定 Issue の更新は main の push と定時の workflow だけで実行します。");
-    }
+    checkRoadmapSource(process.env);
     updateRoadmap(github, pinnedIssue);
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);

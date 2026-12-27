@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { recordWeekly, type WeeklyRun } from "./audit-weekly.ts";
-import { repo } from "./roadmap-github.ts";
+import { repo } from "./github/api.ts";
 
 const sunday = "2026-12-20T14:59:59Z";
 const monday = "2026-12-20T15:00:00Z";

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readPrevious, type WeeklyRun } from "./audit-weekly.ts";
-import { github, list, repo } from "./roadmap-github.ts";
+import { github, list, repo } from "./github/api.ts";
 
 type Issue = { number: number; created_at: string; pull_request?: { merged_at: string | null } };
 type Timing = Pick<WeeklyRun, "commit" | "startedAt" | "checkMs" | "whylineCheckMs">;
