@@ -7,6 +7,10 @@ import { test } from "node:test";
 import { KIT } from "./run.ts";
 import { product, runTest, type Changes } from "./product.ts";
 
+/** The sample's settings with one of its rules taken out. */
+const without = (rule: string) => `module.exports = require("@whyline/kit/config/layers/dependency-cruiser.cjs")(["src/order"])
+  .then(({ options, forbidden }) => ({ options, forbidden: forbidden.filter(({ name }) => !name.endsWith("/${rule}")) }));\n`;
+
 test("the sample's own acceptance test passes on a clean product and fails when the check is broken", (t) => {
   const file = "acceptance/REQ-0001.layers.test.ts";
   const example = readFileSync(join(KIT, "config/layers/example.test.ts"), "utf8");
@@ -23,6 +27,9 @@ test("the sample's own acceptance test passes on a clean product and fails when 
       { "src/order/app/x.ts": `export const x = (n: number) => (n > 2 ? "many" : n > 1 ? "two" : "one");\n` }, /src\/order\/app\/x\.ts/],
     ["the dependency settings find nothing",
       { ".dependency-cruiser.cjs": `module.exports = { options: { tsPreCompilationDeps: true, tsConfig: { fileName: "tsconfig.json" } } };\n` }, /./],
+    // One rule lost is as bad as all of them: each has its own example.
+    ...["public-entry", "domain-only", "app-dependencies", "no-cycles"].map((rule): [string, Changes, RegExp] => [
+      `the dependency settings lost ${rule}`, { ".dependency-cruiser.cjs": without(rule) }, new RegExp(rule)]),
     ["the lint settings find nothing", { "oxlint.config.ts": "export default {};\n" }, /./],
     // The folders are there, but the code is not in them.
     ["the code moved away", {

@@ -42,6 +42,15 @@ export function x(s: State): string { switch (s.kind) { case "a": return "a"; de
   assert.deepEqual(lintErrors(product(t, { ...files, ...loaders("src/order", "src/stock") })),
     [...order, `src/stock/app/x.ts ${COMPLEXITY}`, `src/stock/domain/half.ts ${SWITCH}`]);
 
+  // A product keeps its own rules next to the sample's, and a comment in the code does not turn the sample off.
+  const own = `import layers from "@whyline/kit/config/layers/oxlint.mjs";\n
+export default { extends: [layers(["src/order"])], rules: { "no-debugger": "error" } };\n`;
+  const paused = "export function own() { debugger; }\n";
+  assert.deepEqual(lintErrors(product(t, { "oxlint.config.ts": own, "src/notes/own.ts": paused, "src/order/domain/own.ts": paused,
+    "src/order/app/hidden.ts": `/* eslint-disable complexity */\nexport function x${twice}` })), [
+    "src/notes/own.ts eslint(no-debugger)", `src/order/app/hidden.ts ${COMPLEXITY}`, "src/order/domain/own.ts eslint(no-debugger)",
+  ]);
+
   // A folder that was renamed or mistyped must not turn the check off.
   const gone = lint(product(t, loaders("src/order", "src/gone")));
   assert.notEqual(gone.status, 0, "a folder that does not exist was accepted");
