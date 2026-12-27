@@ -180,7 +180,7 @@ test("main の検査が成功していないときも分数と棒は変えず、
   const example = dashboard(mixed.api, now, mixed.project);
   const success = html(example, null);
   assert.match(success, /人が確かめた要件も含めます。/);
-  assert.match(success, />3 \/ 7 REQ</);
+  assert.match(success, />3 \/ 9 REQ</);
   for (const status of ["失敗", "実行中", "結果待ち", "取得不可"] as const) {
     const rendered = html({ ...example, check: { status, at: null } }, null);
     const guide = rendered.match(/<p class="guide">([^]*?)<\/p>/)![1];
@@ -188,7 +188,7 @@ test("main の検査が成功していないときも分数と棒は変えず、
     assert.match(guide, /数字は「人が確かめた要件と、テストか規則がある要件 \/ 全部の要件」/);
     assert.match(guide, /数字と棒は「人が確かめた要件と、テストか規則がある要件 \/ 全部の要件」/);
     assert.match(guide, /テストと規則の合否だけが未確認です。/);
-    assert.match(rendered, />3 \/ 7 REQ</);
+    assert.match(rendered, />3 \/ 9 REQ</);
     assert.deepEqual(rendered.match(/class="rm-fill"[^>]+/g), success.match(/class="rm-fill"[^>]+/g));
     assert.match(rendered, /badge passed">人が確かめた/);
     assert.doesNotMatch(rendered, /badge passed">確かめ済み/);

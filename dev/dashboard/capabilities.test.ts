@@ -20,10 +20,7 @@ const head = f.project.head;
 function map(patch: object) {
   return capabilities(dashboard((method, path, body) => {
     if (!path.startsWith("commits/")) return f.api(method, path, body);
-    const run = {
-      head_sha: head, app: { slug: "github-actions" }, name: "check", status: "completed", conclusion: "success",
-      completed_at: "2026-12-22T02:18:00Z", ...patch,
-    };
+    const run = { ...f.checkRun, head_sha: head, ...patch };
     return { total_count: 1, check_runs: [run] };
   }, now, f.project)).body;
 }
@@ -61,5 +58,5 @@ test("推定の印を出し、表にない REQ も 1 件ずつ、エスケープ
   assert.deepEqual(ids.sort(), f.project.requirements.map(r => r.id).sort());
   const stateOf = (state: Requirement["state"]) => f.project.requirements.filter(r => r.state === state).length;
   assert.deepEqual([stateOf("tested"), stateOf("confirmed"), stateOf("pending"), stateOf("manual"), stateOf("untested"), stateOf("planned")],
-    [2, 1, 1, 2, 2, 1]);
+    [2, 1, 2, 3, 2, 1]);
 });

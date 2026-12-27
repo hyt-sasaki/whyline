@@ -154,15 +154,19 @@ await withCheckPage(async page => {
   }
   const capabilities = join(dir, "capabilities");
   const exampleMap = capabilityFixture();
-  generate(capabilities, exampleMap.api, now, state, exampleMap.project);
-  for (const width of [390, 1100]) {
-    await page.setViewportSize({ width, height: 844 });
-    await page.setContent(readFileSync(join(capabilities, "index.html"), "utf8"));
-    await page.evaluate(() => document.fonts.ready);
-    await measure();
-    await capabilityChecks(page);
-    await measure();
-    await page.evaluate(readability);
+  for (const status of ["成功", "失敗"] as const) {
+    exampleMap.checkRun.conclusion = status === "成功" ? "success" : "failure";
+    const output = status === "成功" ? capabilities : join(capabilities, "failure");
+    generate(output, exampleMap.api, now, state, exampleMap.project);
+    for (const width of [390, 1100]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.setContent(readFileSync(join(output, "index.html"), "utf8"));
+      await page.evaluate(() => document.fonts.ready);
+      await measure();
+      await capabilityChecks(page, status);
+      await measure();
+      await page.evaluate(readability);
+    }
   }
   console.log(`確認用ページと画面の保存先 ${dir}`);
 }).catch(error => {
