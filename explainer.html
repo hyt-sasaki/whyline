@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>導入先でも動く手順を配る ｜ whyline #35</title>
+<style>
+:root{--ink:#152c38;--soft:#48616b;--teal:#006553;--ochre:#853c0d;--paper:#f9faf6;--rule:#c5d3d1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.77 system-ui,"Noto Sans CJK JP",sans-serif;overflow-wrap:anywhere}
+main{max-width:850px;padding:clamp(20px,4vw,48px) clamp(16px,4vw,40px) 60px;margin:auto}
+p{margin:.55em 0}
+a{color:#005c71;text-decoration-thickness:1px;text-underline-offset:.25em}
+a:focus-visible,summary:focus-visible{outline:3px solid #db7815;outline-offset:3px}
+.kicker,nav,figcaption,.caption{font-size:.87rem;color:var(--soft)}
+.kicker{font-weight:700;letter-spacing:.08em;color:var(--teal);margin:0}
+h1,h2,h3{line-height:1.42;letter-spacing:.012em;text-wrap:balance;margin:0}
+h1{font-size:clamp(1.6rem,4.1vw,2.45rem);margin:.25em 0}
+h2{font-size:clamp(1.23rem,3.1vw,1.65rem);margin-bottom:.55em}
+h3{font-size:1.12rem}
+section{border-top:1px solid var(--rule);margin-top:2rem;padding-top:1.6rem}
+nav{display:flex;gap:1.05em;flex-wrap:wrap}
+aside{background:#fff2dc;border-left:4px solid #a94c13;padding:.7rem 1rem;margin:1rem 0;color:#612f10;font-size:.92rem}
+aside p{margin:.16em 0}
+aside strong{color:#7a290d}
+code,pre{font: .92em/1.56 ui-monospace,"DejaVu Sans Mono",monospace}
+code{background:#e6efed;color:#17493f;padding:.08em .23em;border-radius:.2rem}
+aside code{background:#ffebcb;color:inherit}
+figure{margin:0}
+svg{display:block;width:100%;max-width:480px;height:auto;margin:0 auto}
+svg text{fill:var(--ink);text-anchor:middle;font-size:15px;font-weight:650}
+svg .sub{font-size:14px;font-weight:500}
+svg .pipe{fill:none;stroke:#066859;stroke-width:3.5;stroke-linejoin:round;marker-end:url(#tip)}
+svg .sheet{fill:white;stroke:#006553;stroke-width:1.8}
+svg .stage{fill:#ebf5f1;stroke:#308477;stroke-width:1.7}
+svg a:hover,svg a:focus{filter:brightness(.9)}
+svg .rev{fill:white}
+figcaption{padding-top:.5rem}
+.flow{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);gap:1.4rem;align-items:center}
+dl{margin:.6em 0}
+dt{font-weight:700;color:var(--teal);margin-top:1.1em}
+dd{margin:.25em 0 0}
+details{border:1px solid var(--rule);border-radius:6px;background:white;padding:.58rem .8rem;margin:.65rem 0;min-width:0}
+summary{cursor:pointer;font-size:.94rem;font-weight:600;color:var(--teal)}
+pre{overflow-x:auto;background:#112d38;color:#ecf9f7;white-space:pre;padding:1rem;font-size:.82rem;max-width:100%;border-radius:4px;margin:.68rem 0 0}
+article{padding:1.1rem 0 .75rem;border-top:1px dashed var(--rule);margin-top:1rem}
+.result{color:var(--teal);font-weight:bold}.hold{color:var(--ochre);font-weight:bold}
+.num{color:var(--teal);font:700 .9rem ui-monospace,monospace;margin-right:.6rem}
+@media(max-width:700px){.flow{display:block}aside{font-size:.87rem}body{font-size:15px}nav{gap:.65em}svg .sub{font-size:15px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<p class="kicker">WHYLINE　/　ISSUE 35　・　REQ-tv22</p>
+<h1>配った手順は、導入先でも動くか</h1>
+<p>これまで利用者が受け取るスキルは <code>whyline-check</code> の 1 つだけでした。新しいプロジェクトの立ち上げからマージ後の不整合の記録まで、4 つの手順を追加しました。</p>
+<p>たとえば開発用の <code>check:ci</code> を案内すると、利用者はそこで止まります。配布テストがこの間違いを見つけるには、どこで検査すればよいでしょうか。</p>
+<p><a href="#install">Claude Code と Codex の両方に 5 スキルが届きました。</a></p>
+<aside><strong>マージは保留　｜　未検証 5 件</strong>
+<p>開発側の検査は 2 タスクが失敗しました。HTTP 403 で ① main のルールセットとワークフローの照合、② 開発用の外部依存を再配置したときの差分、③ 開発用に選んだスキルの一致を確認できません。</p>
+<p>④ 手引きの GitHub 画面、⑤ GitHub 経由の Issue 本文の ID 照合も HTTP 403 です。手引きの内容と ID は別の方法で照合しました。</p>
+</aside>
+<nav aria-label="本文を補う箇所"><a href="#flow">何が変わるか</a><a href="#choice">見てほしい所</a><a href="#evidence">判断してほしいこと</a></nav>
+</header>
+<section id="flow">
+<h2>導入先の 2 か所を検査する</h2>
+<div class="flow">
+<figure>
+<svg data-deps-map viewBox="0 0 408 470" role="img" aria-labelledby="map-title map-desc">
+<title id="map-title">1 スキルから 5 スキルへ。両方の配置先を利用者のリポジトリで検査する</title>
+<desc id="map-desc">以前は whyline-check の名前と内容を照合して終了。今回は 5 つを Claude Code と Codex に配り、配置した手順のタスクと利用者の mise.toml を突き合わせる。</desc>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#066859"/></marker></defs>
+<a href="https://github.com/hyt-sasaki/whyline/blob/a7b1f85/dev/kit-tests/apm.test.ts#L27-L31" target="_blank" rel="noopener">
+<rect x="3" y="4" width="402" height="64" rx="8" fill="#e7ebed"/>
+<text x="35" y="42">以前</text><path d="M70 18h23l9 9v27H70zM93 18v9h9M77 34h18M77 41h18" fill="white" stroke="#536872" stroke-width="1.8"/>
+<text x="171" y="42">1 スキル</text>
+<path d="M225 36h39m-8-6 8 6-8 6" fill="none" stroke="#536872" stroke-width="2.5"/>
+<text x="317" y="42">名前と内容</text>
+<circle cx="380" cy="36" r="13" fill="white" stroke="#536872" stroke-width="2"/>
+<path d="M373 36l5 5 9-10" fill="none" stroke="#536872" stroke-width="2.6"/>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/dev/kit-tests/apm.test.ts#L30-L48" target="_blank" rel="noopener">
+<rect x="3" y="84" width="402" height="72" rx="8" class="stage"/>
+<text x="35" y="126">今回</text>
+<g class="sheet"><path d="M70 102h21l7 7v29H70z"/><path d="M106 102h21l7 7v29h-28z"/><path d="M142 102h21l7 7v29h-28z"/><path d="M178 102h21l7 7v29h-28z"/><path d="M214 102h21l7 7v29h-28z"/></g>
+<path d="M76 115h16m-16 8h16m20-8h16m-16 8h16m20-8h16m-16 8h16m20-8h16m-16 8h16m20-8h16m-16 8h16" stroke="#006553" stroke-width="2" fill="none"/>
+<text x="305" y="116">5 スキル</text><text x="305" y="138" class="sub">名前と内容</text>
+<circle cx="380" cy="120" r="13" fill="white" stroke="#006553" stroke-width="2"/>
+<path d="M373 120l5 5 9-10" fill="none" stroke="#006553" stroke-width="2.6"/>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/dev/kit-tests/apm.test.ts#L20-L28" target="_blank" rel="noopener" aria-label="APM で両方に配る">
+<path class="pipe" d="M380 133v44H99v20"/><path class="pipe" d="M309 177v20"/>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/dev/kit-tests/apm.test.ts#L8-L10" target="_blank" rel="noopener">
+<rect id="claude" x="4" y="201" width="190" height="68" rx="8" class="stage"/>
+<text x="99" y="229" data-explainer-shape="claude">Claude Code</text><text x="99" y="252" class="sub" data-explainer-shape="claude">.claude/skills</text>
+<rect id="codex" x="214" y="201" width="190" height="68" rx="8" class="stage"/>
+<text x="309" y="229" data-explainer-shape="codex">Codex</text><text x="309" y="252" class="sub" data-explainer-shape="codex">.agents/skills</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/dev/kit-tests/apm.test.ts#L50-L64" target="_blank" rel="noopener" aria-label="配置されたファイルをそれぞれ検査する">
+<path class="pipe" d="M99 269v17q0 9 10 9h45v20"/><path class="pipe" d="M309 269v17q0 9-10 9h-45v20"/>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/dev/skill-commands.ts#L118-L148" target="_blank" rel="noopener">
+<path d="M73 319H335L357 345L335 371H73L51 345Z" fill="#005b50"/>
+<text x="204" y="351" class="rev">手順のコマンドを照合</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/dev/skill-commands.ts#L66-L111" target="_blank" rel="noopener" aria-label="その場の mise からタスクを調べる"><path class="pipe" d="M204 411v-36"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/src/template/mise.toml#L9-L25" target="_blank" rel="noopener">
+<rect id="tasks" x="28" y="411" width="352" height="54" rx="7" fill="#ffefd5" stroke="#99501f" stroke-width="1.6"/>
+<path d="M48 430h4m5 0h17m-26 8h4m5 0h17m-26 8h4m5 0h17" stroke="#99501f" stroke-width="3" fill="none"/>
+<text data-explainer-shape="tasks" x="224" y="444">利用者の mise.toml にあるタスク</text>
+</a>
+</svg>
+<figcaption>丸いチェック印は以前からある照合です。箱と矢印から該当箇所を開けます。線は配布と照合の流れです。<code>src/</code> のファイル間の依存に増減はありません。</figcaption>
+<p><a href="#negative">開発側で通った check:ci を導入先の 22 行目で検出した記録へ</a></p>
+</figure>
+<div>
+<h3>どの場面で、何が残るか</h3>
+<dl>
+<dt><a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/apm/.apm/skills/whyline-start/SKILL.md#L8-L20" target="_blank" rel="noopener">whyline-start</a></dt>
+<dd>新規導入時に目的・制約・譲れない点を聞き、最初の仕様と要求を定義して検査する。</dd>
+<dt><a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/apm/.apm/skills/whyline-upstream/SKILL.md#L8-L14" target="_blank" rel="noopener">whyline-upstream</a></dt>
+<dd>要望が出たら、外から確かめられる要求と決定を見直す条件を残し、検査の PR を出す。</dd>
+<dt><a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/apm/.apm/skills/whyline-change/SKILL.md#L8-L17" target="_blank" rel="noopener">whyline-change</a></dt>
+<dd>Issue を進めるときは検査の PR を先に出し、次の PR で実装して要求に付けた実装待ちの印を外す。</dd>
+<dt><a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/apm/.apm/skills/whyline-inconsistency/SKILL.md#L8-L12" target="_blank" rel="noopener">whyline-inconsistency</a></dt>
+<dd>マージ後に不整合を見つけたら、見逃した検査と関係する定義の ID を Issue に記録し、規則にできれば検査の PR を出す。</dd>
+<dt><a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/apm/.apm/skills/whyline-check/SKILL.md#L8-L15" target="_blank" rel="noopener">whyline-check</a>（既存）</dt>
+<dd>検査だけ行うときは、配置と定義を調べて残った違反を報告する。</dd>
+</dl>
+</div>
+</div>
+</section>
+<section id="choice">
+<h2>何を、どこで調べるか</h2>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/mise.toml#L54-L60" target="_blank" rel="noopener">開発側の設定</a>には <code>check:ci</code> があります。<a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/src/template/mise.toml#L9-L25" target="_blank" rel="noopener">初期化で作る設定</a>で利用者が使うのは <code>check</code> です。どちらのタスクも開発側だけで検査すると有効です。</p>
+<p>そこで<a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/dev/kit-tests/apm.test.ts#L50-L64" target="_blank" rel="noopener">新しいテスト</a>は一時リポジトリを初期化し、スキルの配布ツール APM で実際に配置します。検査用のプログラムは絶対パスで呼び、作業場所は利用者のリポジトリにします。<a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/dev/skill-commands.ts#L151-L168" target="_blank" rel="noopener">whyline のコマンド一覧</a>はキットのソースから、mise のタスクは作業場所の設定から読み取ります。</p>
+<p>手順に規則や修正例を写すと、規則が変わっても古い説明が残ります。違反ごとに <code>message</code> で理由を、<code>fix</code> で直し方を読むようにしました。公開時の安全策は<a href="https://github.com/hyt-sasaki/whyline/blob/9516b32/docs/public-repositories.md#L1-L6" target="_blank" rel="noopener">手引き 1 枚</a>に集めました。利用者の手元にキットの文書はないので、配布するスキルには手引きを追加したコミットのリンクを書きます。</p>
+</section>
+<section>
+<h2>検査するのはどの行か</h2>
+<p>あるスキルの 8 行目は普通の文章、12 行目はバッククォートで囲んだコードです。どちらにも同じ未定義の <code>whyline publish</code> が登場します。検査が報告する行は 8 行目、12 行目、両方のどれでしょうか。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/dev/skill-commands.ts#L118-L148" target="_blank" rel="noopener">行番号を付ける処理と検査対象の選び方</a>、<a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/src/main.ts#L14-L19" target="_blank" rel="noopener">コマンド一覧</a>を見て予想できます。</p>
+<details><summary>答えを開く</summary><p><strong>12 行目だけです。</strong> プログラム名には本文を分解する前に行番号を付けます。次に <code>code</code> と <code>codespan</code> だけを拾い、一覧にない <code>publish</code> を報告します。8 行目に同じ文字列があっても位置はずれません。コマンド例をコードとして書くことが大切です。</p></details>
+</section>
+<section id="evidence">
+<h2>確かめたこと</h2>
+<p>確かめた commit は <a href="https://github.com/hyt-sasaki/whyline/commit/d7ca802" target="_blank" rel="noopener"><code>d7ca802959fc0b7cf8708158ea1b260db95bb782</code></a> です。</p>
+<p class="caption">下の出力は該当する行を抜粋しています。空のリポジトリで実際のエージェントに最初から最後まで進めさせる確認は、別の Issue #36 で扱います。</p>
+<article id="install">
+<h3><span class="num">01</span>GitHub からも両方に 5 スキルが届くか</h3>
+<dl>
+<dt>自動の検査で足りない理由</dt><dd>配布テストが使うのは手元の <code>apm/</code> です。GitHub のコミットを指定した導入と、npm で固めた CLI の組み合わせはテストにありません。</dd>
+<dt>確かめ方と結果</dt><dd>一時リポジトリを 2 つ作り、どちらにも同じ CLI をファイルから入れました。スキルの配布元は片方が GitHub、もう片方が手元のフォルダです。初期化後の設定を読み、最初のコミットを作り、各配置先の本文を配布元と照合してから検査しました。
+<details><summary>導入の手順と GitHub 経由の出力</summary><pre>npm pack --silent --pack-destination &lt;配布物の保存先&gt;
+whyline-kit-0.0.0.tgz
+
+git init -b main
+npm install --save-dev &lt;配布物の保存先&gt;/whyline-kit-0.0.0.tgz
+added 7 packages in 613ms
+apm install "hyt-sasaki/whyline/apm#d7ca802959fc0b7cf8708158ea1b260db95bb782" --target claude,codex
+  |-- 2 hook(s) integrated -&gt; .claude/settings.json, .codex/hooks.json
+  |-- 5 skill(s) integrated -&gt; .agents/skills/, .claude/skills/
+./node_modules/.bin/whyline init
+git add -- mise.toml mise.lock ledger/
+git commit -qm 'whyline init'
+node "&lt;配布元&gt;/dev/skill-commands.ts" .claude/skills
+node "&lt;配布元&gt;/dev/skill-commands.ts" .agents/skills
+.claude/skills
+  matched .claude/skills/whyline-change/SKILL.md
+  matched .claude/skills/whyline-check/SKILL.md
+  matched .claude/skills/whyline-inconsistency/SKILL.md
+  matched .claude/skills/whyline-start/SKILL.md
+  matched .claude/skills/whyline-upstream/SKILL.md
+  skill-commands: exit 0
+.agents/skills
+  matched .agents/skills/whyline-change/SKILL.md
+  matched .agents/skills/whyline-check/SKILL.md
+  matched .agents/skills/whyline-inconsistency/SKILL.md
+  matched .agents/skills/whyline-start/SKILL.md
+  matched .agents/skills/whyline-upstream/SKILL.md
+  skill-commands: exit 0
+
+mise run check
+[*] All 15 check(s) passed
+[check] $ ./node_modules/.bin/whyline check
+{"rules":9,"violations":0}
+[check] $ ./node_modules/.bin/whyline test
+{"rules":0,"violations":0}</pre></details>
+<details><summary>手元の apm/ を指定した場合の出力</summary><pre>apm install "&lt;配布元の絶対パス&gt;/apm" --target claude,codex
+  |-- 2 hook(s) integrated -&gt; .claude/settings.json, .codex/hooks.json
+  |-- 5 skill(s) integrated -&gt; .agents/skills/, .claude/skills/
+mise run check
+[*] All 15 check(s) passed
+[check] $ ./node_modules/.bin/whyline check
+{"rules":9,"violations":0}
+[check] $ ./node_modules/.bin/whyline test
+{"rules":0,"violations":0}</pre></details>
+<strong class="result">通った。</strong></dd>
+<dt>これで足りると言える理由</dt><dd>両経路で Claude Code と Codex の各 5 ファイルが配布元と一致し、導入先の監査も 15 項目を通りました。公開 npm レジストリからの取得は想定していません。一時リポジトリに組織のリモートはなく、組織独自のポリシーは適用されていません。</dd>
+</dl>
+</article>
+<article id="negative">
+<h3><span class="num">02</span>開発用のタスクが紛れたら止まるか</h3>
+<dl>
+<dt>自動の検査で足りない理由</dt><dd>正しい手順だけを試しても、検査の作業場所を開発側に取り違えた場合と区別できません。受け入れテストは仮のスキルを使います。</dd>
+<dt>確かめ方と結果</dt><dd><code>whyline-start</code> に開発側だけで使えるタスクを 1 行加えました。開発側では通った <code>check:ci</code> を、配布テストは導入先の <code>whyline-start</code> の 22 行目で検出しました。追記を取り消し、元のファイルと完全に一致する状態でもう一度実行しています。
+<details><summary>変更前後の終了コードとエラー</summary><pre>追記した行
+`mise run check:ci`
+
+node dev/skill-commands.ts apm/.apm/skills
+development status 0
+node --test dev/kit-tests/apm.test.ts
+invalid status 1
+  AssertionError [ERR_ASSERTION]: .claude/skills/whyline-start/SKILL.md:22: mise run check:ci は存在しません
+
+復元後
+node --test dev/kit-tests/apm.test.ts
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0</pre></details>
+<strong class="result">導入先だけで誤りを検出し、復元後は 2 件とも通った。</strong></dd>
+<dt>これで足りると言える理由</dt><dd>入力は同じでも、タスクを探す場所が変わると判定が変わりました。名前と内容の照合は通り、配置した手順のコマンド検査だけが失敗しました。</dd>
+</dl>
+</article>
+<article>
+<h3><span class="num">03</span>配布後も同じ安全策を読めるか</h3>
+<dl>
+<dt>自動の検査で足りない理由</dt><dd>本文の一致だけでは、リンク先や手引きの内容までは検査できません。リンクをたどるテストはまだありません。</dd>
+<dt>確かめ方と結果</dt><dd>再取得した <a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/README.md#L8-L11" target="_blank" rel="noopener">README</a> の相対リンクと、両方に配った <a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/apm/.apm/skills/whyline-start/SKILL.md#L9" target="_blank" rel="noopener">手順 2 のリンク</a>をたどりました。配布したスキルが参照する <code>9516b32</code> は、手引きを追加したコミットで、今回検査した <code>d7ca802</code> の一つ前です。GitHub のファイル取得 API が返すページの URL とスキルのリンクが一致し、本文も同じでした。
+<details><summary>手引きの取得と照合結果</summary><pre>gh api 'repos/hyt-sasaki/whyline/contents/docs/public-repositories.md?ref=9516b328ef05309c8aae3730ba9d509d5493cfd6' -i
+HTTP/2.0 200 OK
+README.md -&gt; docs/public-repositories.md (639 bytes)
+safeguards 4/4
+GitHub Contents API -&gt; docs/public-repositories.md, blob 0bf9b70abd54e27e343319269f8e84a4e5f3a84e
+demo .claude/skills/whyline-start/SKILL.md -&gt; docs/public-repositories.md OK, 5 skills match
+demo .agents/skills/whyline-start/SKILL.md -&gt; docs/public-repositories.md OK, 5 skills match
+remote-demo .claude/skills/whyline-start/SKILL.md -&gt; docs/public-repositories.md OK, 5 skills match
+remote-demo .agents/skills/whyline-start/SKILL.md -&gt; docs/public-repositories.md OK, 5 skills match</pre></details>
+<strong class="result">リンク先と 4 点の照合は通った。</strong></dd>
+<dt>これで足りると言える理由</dt><dd>同じファイルに、フォークからの PR は自動マージしない、<code>pull_request</code> と必要最小限の権限を使う、外部の Issue やコメントを指示扱いしない、秘密や社内情報を定義に書かない、の 4 点があります。GitHub の画面表示は下記のとおり未確認です。</dd>
+</dl>
+</article>
+<article>
+<h3><span class="num">04</span>手順に沿って違反の理由と直し方を読めるか</h3>
+<dl>
+<dt>自動の検査で足りない理由</dt><dd>コマンド名が実在しても、配布した CLI と初期化した設定の組み合わせで、手順が案内する情報を読めるとは限りません。</dd>
+<dt>確かめ方と結果</dt><dd>導入先に「保存すると件数を表示する」という架空の要求と決定を置き、残りの計画を読みました。仕様から参照する要求を存在しない ID に変え、出力を読んでから元に戻しました。
+<details><summary>残りの計画、参照エラー、復元後の出力</summary><pre>mise run check
+[*] All 15 check(s) passed
+{"rules":9,"violations":0}
+{"rules":0,"violations":0}
+exit 0
+mise exec -- ./node_modules/.bin/whyline query roadmap
+{"kind":"revisit","id":"DEC-0001"}
+exit 0
+mise run check
+[*] All 15 check(s) passed
+{"rule":"REQ-nwaz","verdict":"violation","id":"SPEC-0001","message":"reqs が指す REQ-0002 は定義ファイルにない","fix":"ID の書き間違いを直すか、その ID を定義ファイルに足す"}
+{"rules":9,"violations":1}
+exit 1
+mise run check
+[*] All 15 check(s) passed
+{"rules":9,"violations":0}
+{"rules":0,"violations":0}
+exit 0</pre></details>
+<strong class="result">通った。</strong></dd>
+<dt>これで足りると言える理由</dt><dd>残りの計画には見直す決定の ID が、違反には対象と理由と直し方が表示されました。ここで確かめたのはコマンドの入出力です。利用者への聞き取りを含む一連の作業は #36 に残ります。</dd>
+</dl>
+</article>
+<article>
+<h3><span class="num">05</span>マージ前に残る 5 件</h3>
+<dl>
+<dt>自動の検査で足りない理由</dt><dd>①〜③ は開発用の自動検査が外部データを取得できずに止まりました。④ の画面表示は自動検査の対象外です。⑤ の Issue 本文の照合は警告を出して終了しました。</dd>
+<dt>確かめ方と結果</dt><dd>開発側で通常の検査を行い、失敗しても残りを実行する設定でも確かめました。外部依存 <code>ponytail</code> の取得拒否で、APM の <code>drift</code> と <code>skill-subset-consistency</code> が未確認です。
+<details><summary>①〜③ 開発用の検査が止まった箇所</summary><pre>mise run check
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+
+mise run --continue-on-error check
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+[check:skills] | [x]      | skill-subset-consistency | not verified: the install replay       |
+[check:skills] |          |                          | failed (reported under drift)          |
+[check:skills] | [x]      | drift                    | drift replay failed; see details       |
+[check:skills]     - GitHub refused the anonymous request to github.com while verifying that commit 4b36f09c2754e7663f93afe1ee8b79b684e59356 of https://github.com/DietrichGebert/ponytail.git is reachable (HTTP 403) without an auth challenge, so APM sent no credential.
+[check:skills] [x] 2 of 8 check(s) failed
+ERROR 2 task(s) failed:
+[check:workflows] exited with status 2
+[check:skills] exited with status 1</pre></details>
+<details><summary>④ 手引きのページと ⑤ 本文の照合</summary><pre>GET 手順 2 の GitHub ページ（リンク先の URL そのまま）
+HTTP 403
+GitHub repository access forbidden
+
+mise run body:check 35
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。
+gh api graphql --hostname github.com --input -
+GitHub repository access forbidden
+gh: HTTP 403
+
+取得済みの Issue 本文および PR 案と、手元の定義を使った照合
+Issue #35 origin/main IDs: GOAL-9bj3, REQ-tv22 missing: 0
+PR HEAD IDs: REQ-tv22 missing: 0</pre></details>
+<strong class="hold">開発側の検査は通らなかった。①〜⑤ は未検証（HTTP 403）。</strong></dd>
+<dt>これで足りると言える理由</dt><dd>マージの根拠にはまだ足りません。①〜③ は外部データを取得できる環境で確かめる必要があります。④ は先に示した本文の一致、⑤ は Issue 本文と PR 案を手元で読み、同じ <a href="https://github.com/hyt-sasaki/whyline/blob/d7ca802/dev/body-check.ts#L34-L76" target="_blank" rel="noopener">ID の抽出と定義の読み取り</a>を使った照合までを確認しています。</dd>
+</dl>
+</article>
+</section>
+</main>
+</body>
+</html>
+
+<!-- explainer-check: ok d7ca802959fc0b7cf8708158ea1b260db95bb782 -->
