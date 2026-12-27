@@ -89,7 +89,7 @@ dl{display:block}dd+dt{margin-top:13px}
 <aside class="notice" aria-label="マージの条件">
 <p><strong>未検証 4 件</strong>　① main の必須検査の照合、② 外部スキルの再取得、③ PR 本文のオンライン照合、④ GitHub での資料の掲載先と表示。</p>
 <p>①② は HTTP 403 で全体検査が失敗した。③④ は PR 作成後に確かめる。</p>
-<p><strong>マージはまだ。</strong> 今の main では #365 の実装側の変更も含み、規則違反が 1 件ある。#364 と #365 が先だ。</p>
+<p><strong>マージはまだ。</strong> #364 を先に入れる。main からの変更は検査側だけで、実装側の変更は 0 件。キットのテストも変更せず、検査対象から外した。</p>
 </aside>
 </header>
 
@@ -102,12 +102,12 @@ dl{display:block}dd+dt{margin-top:13px}
 <div class="result"><strong>変更前</strong><p><code>ℹ pass 1</code>　GitHub 専用の検査を通過</p><span class="exit">終了 0</span></div>
 <div class="result fail"><strong>変更後</strong><p><code>new/scan.mjs:1:6: cue: CUE をここで直接扱うのをやめ、src/external/cue.ts または dev/external/cue.ts の窓口を使う</code></p><span class="exit">終了 1</span></div>
 <div class="result pass"><strong>直した後</strong><p><code>ℹ pass 1</code>　開発用の <code>exportCue(args)</code> を呼ぶ</p><span class="exit">終了 0</span></div>
-<figcaption>実際の出力を抜粋した。<code>1:6</code> は 1 行目の 6 列目、つまり <code>cue</code> の先頭。<a href="https://github.com/hyt-sasaki/whyline/blob/a76b106/dev/github/boundary.test.ts#L18-L35" >旧検査</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/external/boundary.test.ts#L93-L113" >新検査</a> を読む。</figcaption>
+<figcaption>実際の出力を抜粋した。<code>1:6</code> は 1 行目の 6 列目、つまり <code>cue</code> の先頭。<a href="https://github.com/hyt-sasaki/whyline/blob/c81e1ba/dev/github/boundary.test.ts#L18-L35" >旧検査</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/boundary.test.ts#L93-L113" >新検査</a> を読む。</figcaption>
 </figure>
 
 <details>
 <summary>同じファイルを両方の検査に渡す手順</summary>
-<p>2 つの版を用意し、空の作業用リポジトリで次のファイルだけを追跡した。<code>OLD</code> は先行 2 件を取り込んだ <code>a76b106</code>、<code>HEAD_DIR</code> は今回の版のディレクトリを指す。</p>
+<p>2 つの版を用意し、空の作業用リポジトリで次のファイルだけを追跡した。<code>OLD</code> は #364 を取り込んだ <code>c81e1ba</code>、<code>HEAD_DIR</code> は今回の版のディレクトリを指す。</p>
 <pre><code>git init -q
 mkdir new
 printf '%s\n' 'run("cue", args)' &gt; new/scan.mjs
@@ -125,56 +125,64 @@ exportCue(args);</code></pre>
 <h2>18 ファイルのどこが重なっていたか</h2>
 <p>窓口の外で CUE に触れていたのは 9 ファイル、git は 14 ファイル。両方に触れていた 5 ファイルを一度だけ数えると、合計は <strong>18 ファイル</strong> になる。</p>
 <figure>
-<svg class="paths" viewBox="0 0 344 200" role="img" aria-label="CUE だけの4ファイルと共通の5ファイルは cue.ts へ、git だけの9ファイルと共通の5ファイルは git.ts へ。枠と線からコードを開ける。">
+<svg class="paths" viewBox="0 0 344 216" role="img" aria-label="CUE だけの4ファイルと共通の5ファイルは cue.ts へ、git だけの9ファイルと共通の5ファイルは git.ts へ。枠と線からコードを開ける。">
 <a href="https://github.com/hyt-sasaki/whyline/blob/a915f92/dev/dashboard/assignments.ts#L12-L18" >
-<rect id="only-cue" x="2" y="5" width="106" height="64" rx="5" fill="#f4f7f5" stroke="#8ba29d"/>
+<rect id="only-cue" x="2" y="5" width="106" height="80" rx="5" fill="#f4f7f5" stroke="#8ba29d"/>
 <text x="55" y="28" font-size="12" data-explainer-shape="only-cue">CUE だけ</text>
 <text x="55" y="53" font-size="14" font-weight="700" data-explainer-shape="only-cue">4 ファイル</text>
+<path d="M37 65h6v11h-6Z M47 65h6v11h-6Z M57 65h6v11h-6Z M67 65h6v11h-6Z" fill="#00796d"/>
 </a>
 <a href="https://github.com/hyt-sasaki/whyline/blob/a915f92/dev/check-req-decisions.ts#L12-L23" >
-<rect id="both" x="119" y="5" width="106" height="64" rx="5" fill="#f4f7f5" stroke="#8ba29d"/>
+<rect id="both" x="119" y="5" width="106" height="80" rx="5" fill="#f4f7f5" stroke="#8ba29d"/>
 <text x="172" y="28" font-size="12" data-explainer-shape="both">CUE と git</text>
 <text x="172" y="53" font-size="14" font-weight="700" data-explainer-shape="both">5 ファイル</text>
+<path d="M149 65h6v5h-6Z M159 65h6v5h-6Z M169 65h6v5h-6Z M179 65h6v5h-6Z M189 65h6v5h-6Z" fill="#00796d"/>
+<path d="M149 71h6v5h-6Z M159 71h6v5h-6Z M169 71h6v5h-6Z M179 71h6v5h-6Z M189 71h6v5h-6Z" fill="#355b74"/>
 </a>
 <a href="https://github.com/hyt-sasaki/whyline/blob/a915f92/dev/artifacts-needed.ts#L68-L74" >
-<rect id="only-git" x="236" y="5" width="106" height="64" rx="5" fill="#f4f7f5" stroke="#8ba29d"/>
+<rect id="only-git" x="236" y="5" width="106" height="80" rx="5" fill="#f4f7f5" stroke="#8ba29d"/>
 <text x="289" y="28" font-size="12" data-explainer-shape="only-git">git だけ</text>
 <text x="289" y="53" font-size="14" font-weight="700" data-explainer-shape="only-git">9 ファイル</text>
+<path d="M246 65h6v11h-6Z M256 65h6v11h-6Z M266 65h6v11h-6Z M276 65h6v11h-6Z M286 65h6v11h-6Z M296 65h6v11h-6Z M306 65h6v11h-6Z M316 65h6v11h-6Z M326 65h6v11h-6Z" fill="#355b74"/>
 </a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/dashboard/assignments.ts#L12-L18" aria-label="変更後の割り当て表から CUE の窓口へ" >
+<g transform="translate(0 16)">
+<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/dashboard/assignments.ts#L12-L18" aria-label="変更後の割り当て表から CUE の窓口へ" >
 <path d="M55 69 V80 Q55 92 70 98 L88 106 V128" fill="none" stroke="#00796d" stroke-width="4" stroke-linecap="round"/>
 </a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/check-req-decisions.ts#L13-L20" aria-label="変更後の要求の検査から CUE の窓口へ" >
+<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/check-req-decisions.ts#L13-L20" aria-label="変更後の要求の検査から CUE の窓口へ" >
 <path d="M156 69 V80 Q156 92 141 95 L88 106" fill="none" stroke="#00796d" stroke-width="4" stroke-linecap="round"/>
 </a>
 <path d="M81 122 L88 133 L95 122 Z" fill="#00796d"/>
-<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/check-req-decisions.ts#L17-L23" aria-label="変更後の要求の検査から git の窓口へ" >
+<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/check-req-decisions.ts#L17-L23" aria-label="変更後の要求の検査から git の窓口へ" >
 <path d="M188 69 V80 Q188 92 203 95 L256 106" fill="none" stroke="#355b74" stroke-width="4" stroke-linecap="round"/>
 </a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/artifacts-needed.ts#L68-L74" aria-label="変更後の資料の判定から git の窓口へ" >
+<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/artifacts-needed.ts#L68-L74" aria-label="変更後の資料の判定から git の窓口へ" >
 <path d="M289 69 V80 Q289 92 274 98 L256 106 V128" fill="none" stroke="#355b74" stroke-width="4" stroke-linecap="round"/>
 </a>
 <path d="M249 122 L256 133 L263 122 Z" fill="#355b74"/>
-<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/external/cue.ts#L1-L14" >
+<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/cue.ts#L1-L14" >
 <rect id="cue-gate" x="12" y="134" width="152" height="60" rx="26" fill="#def2ea" stroke="#00665e" stroke-width="1.6"/>
+<path d="M46 145h7v13h-7Z" fill="#00796d"/>
 <text x="88" y="158" font-size="15" font-weight="700" data-explainer-shape="cue-gate">cue.ts</text>
 <text x="88" y="179" font-size="11" data-explainer-shape="cue-gate">CUE の実行と設定</text>
 </a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/external/git.ts#L1-L33" >
+<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/git.ts#L1-L33" >
 <rect id="git-gate" x="180" y="134" width="152" height="60" rx="26" fill="#def2ea" stroke="#00665e" stroke-width="1.6"/>
+<path d="M214 145h7v13h-7Z" fill="#355b74"/>
 <text x="256" y="158" font-size="15" font-weight="700" data-explainer-shape="git-gate">git.ts</text>
 <text x="256" y="179" font-size="11" data-explainer-shape="git-gate">git の実行と tar 展開</text>
 </a>
+</g>
 </svg>
-<figcaption>上の四角は変更前の代表例。各線から変更後の呼び出し元へ、下の丸い枠から <code>dev/external/</code> の窓口へ進める。件数は起動と環境変数を含む。<code>tar</code> の 3 ファイルはすべて git 側にも含む。</figcaption>
+<figcaption>上の四角から変更前の代表例を開ける。小さな印は 1 つが 1 ファイルで、2 色の印は両方の相手を使う。各線から変更後の呼び出し元へ、下の丸い枠から <code>dev/external/</code> の窓口へ進める。件数は起動と環境変数を含む。<code>tar</code> の 3 ファイルはすべて git 側にも含む。</figcaption>
 </figure>
 
 <details>
 <summary>窓口に集めても、変えなかった失敗の扱い</summary>
 <ul>
-<li>CUE は 7 ファイルで起動していた。<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/check-instructions.ts#L38-L51" >指示ファイルの検査</a> は終了 1 と起動できない場合を区別する。<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/markdown-seeds.ts#L16-L23" >Markdown の読み込み</a> は 10 秒の上限を保つ。<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/body-check.ts#L95-L104" >本文の検査</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/issue-pr/output-diff.ts#L74-L81" >出力の比較</a> は、CUE が外部から取得するのを止める設定だけを使う。</li>
-<li>git の出力は用途で分けた。<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/external/git.ts#L9-L18" >ファイルの内容や NUL 区切りのパス</a> の空白は残し、コミットの識別子などは前後の空白を取り除く。</li>
-<li>コミットから必要な部分を取り出す <code>git archive</code> と <code>tar</code> は <a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/external/git.ts#L20-L24" >一つの関数</a> にした。使うのは <a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/check-req-decisions.ts#L17-L23" >要求の検査</a>、<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/deps-diff.ts#L20-L28" >依存の比較</a>、<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/issue-pr/output-diff.ts#L86-L97" >出力の比較</a> の 3 か所。</li>
+<li>CUE は 7 ファイルで起動していた。<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/check-instructions.ts#L38-L51" >指示ファイルの検査</a> は終了 1 と起動できない場合を区別する。<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/markdown-seeds.ts#L16-L23" >Markdown の読み込み</a> は 10 秒の上限を保つ。<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/body-check.ts#L95-L104" >本文の検査</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/issue-pr/output-diff.ts#L74-L81" >出力の比較</a> は、CUE が外部から取得するのを止める設定だけを使う。</li>
+<li>git の出力は用途で分けた。<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/git.ts#L9-L18" >ファイルの内容や NUL 区切りのパス</a> の空白は残し、コミットの識別子などは前後の空白を取り除く。</li>
+<li>コミットから必要な部分を取り出す <code>git archive</code> と <code>tar</code> は <a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/git.ts#L20-L24" >一つの関数</a> にした。使うのは <a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/check-req-decisions.ts#L17-L23" >要求の検査</a>、<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/deps-diff.ts#L20-L28" >依存の比較</a>、<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/issue-pr/output-diff.ts#L86-L97" >出力の比較</a> の 3 か所。</li>
 </ul>
 </details>
 
@@ -190,7 +198,7 @@ exportCue(args);</code></pre>
 <text x="71" y="38" font-size="13">変更前の src/</text>
 <text x="265" y="38" font-size="13">変更後の src/</text>
 </svg>
-<figcaption><a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/deps-diff.ts#L20-L32" >依存の比較</a> が集計する <code>src/</code> の import は追加・削除ともに 0 本。開発用の <code>dev/</code> はこの集計に含まれない。</figcaption>
+<figcaption><a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/deps-diff.ts#L20-L32" >依存の比較</a> が集計する <code>src/</code> の import は追加・削除ともに 0 本。開発用の <code>dev/</code> はこの集計に含まれない。</figcaption>
 </figure>
 </details>
 <p>では、どの場所でどの相手を使ってよいか、検査はどう見分けるのか。</p>
@@ -199,28 +207,29 @@ exportCue(args);</code></pre>
 <section>
 <div class="tag">03 &nbsp; / &nbsp; 決めたこと</div>
 <h2>使ってよい場所をどう決めるか</h2>
-<p><a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/external/partners.ts#L27-L64" >一覧の 21 行</a> は、コマンド、パッケージ、サービス、フックの形式を外部の「相手」として、それぞれに利用場所を割り当てる。検査はコマンド名 <code>cue</code>、環境変数 <code>GOGC</code>、読み込むパッケージ名などを手がかりにする。利用が残っていれば、許可の行を消しても検査は通らない。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/partners.ts#L26-L60" >一覧の 20 行</a> は、コマンド、パッケージ、サービス、フックの形式を外部の「相手」として、それぞれに利用場所を割り当てる。検査はコマンド名 <code>cue</code>、環境変数 <code>GOGC</code>、読み込むパッケージ名などを手がかりにする。利用が残っていれば、許可の行を消しても検査は通らない。</p>
 <dl>
-<dt>場所が違う</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/external/boundary.test.ts#L23-L35" >直す先を示す</a>。たとえば <code>dev/</code> で CUE を呼んだら、開発用の <code>dev/external/cue.ts</code> に案内する。</dd>
-<dt>行がない</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/external/boundary.test.ts#L18-L24" >先に既存の窓口で足りるか確認する</a>。足りなければ窓口を 1 ファイル作り、一覧に 1 行足す。</dd>
-<dt>許可が余る</dt><dd>相手を使わなくなったファイルは、<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/external/boundary.test.ts#L116-L133" >許可した場所から外す</a>。1 ファイルで複数の相手を使う場合も、相手ごとに調べる。</dd>
+<dt>場所が違う</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/boundary.test.ts#L23-L35" >直す先を示す</a>。たとえば <code>dev/</code> で CUE を呼んだら、開発用の <code>dev/external/cue.ts</code> に案内する。</dd>
+<dt>行がない</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/boundary.test.ts#L18-L24" >先に既存の窓口で足りるか確認する</a>。足りなければ窓口を 1 ファイル作り、一覧に 1 行足す。</dd>
+<dt>許可が余る</dt><dd>相手を使わなくなったファイルは、<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/boundary.test.ts#L116-L133" >許可した場所から外す</a>。1 ファイルで複数の相手を使う場合も、相手ごとに調べる。</dd>
 </dl>
 
 <details>
-<summary>Issue の表と今のコードが違うところ</summary>
-<p>GitHub の専用名を調べた従来の検査をまとめた。<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/external/boundary.test.ts#L142-L180" >#280 の見本</a> と、API の形を知るファイルを絞る <a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/oxlint.config.ts" >Oxlint の規則</a> は残している。共通の窓口を新しく作ったのは、起動が重なっていた CUE と git だけだ。</p>
+<summary>テストの除外と、現在の配置に合わせた許可</summary>
+<p>GitHub の専用名を調べた従来の検査をまとめた。<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/boundary.test.ts#L142-L180" >#280 の見本</a> と、API の形を知るファイルを絞る <a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/oxlint.config.ts" >Oxlint の規則</a> は残している。共通の窓口を新しく作ったのは、起動が重なっていた CUE と git だけだ。</p>
 <ul>
-<li><a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/ledger/paths.cue#L5-L11" >実装側の dev/kit-tests/</a> は、検査側のテストを除く決まりの例外として調べる。<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/external/partners.ts#L22-L45" >既存のテストだけに付けた許可</a> は git が 5 ファイル、CUE が 2 ファイル。mise の設定と APM は <code>apm.test.ts</code>、フックの形式は <code>whyline-changes.test.ts</code> に限った。テスト本体は #309 で変更していない。</li>
-<li>シェルの解析には <a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/src/external/shell.ts#L1-L9" >shell.ts</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/src/kernel/changes.ts#L55-L66" >changes.ts</a> が <code>unbash</code> を使う。<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/src/external/opa.ts#L8-L18" >opa.ts</a> は OPA の場所をシェルと mise で探す。<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/fixtures/policy.test.ts#L1-L26" >ポリシーの検証</a> にも git と OPA が要る。</li>
-<li>ブラウザは <a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/check-browser.ts#L1-L17" >check-browser.ts</a> を経由する。直接読み込まない <code>explainer-check.ts</code> には許可を残さなかった。<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/dashboard/state.ts#L16-L22" >前の公開結果を読む処理</a> は GitHub Pages の 1 ファイルだけを許した。</li>
-<li><a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/.github/workflows/review-route.yml#L50-L65" >レビューの振り分け</a> の環境変数、<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/apm/.apm/hooks/session-start.cjs#L1-L13" >配布するフック</a>、<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/external/partners.ts#L46-L64" >設定・シナリオの見本と起動の許可</a> も現に使う場所に絞った。<code>dev/</code> の検査から製品の窓口を呼ぶと、両側を別の PR で直すたびに相手の版に依存するため、窓口は別にした。</li>
+<li><a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/ledger/paths.cue#L5-L11" >キットのテストは実装側</a>、一覧は検査側に分かれる。テストごとに起動の許可を足すと、テストを変えるたびに 2 本の PR が要る。#280 と同じく、<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/boundary.test.ts#L9-L16" >dev/ 配下の *.test.ts をすべて除く</a>。<code>dev/kit-tests/</code> のファイルを指定した許可と、そこだけで起動する APM の行は外した。</li>
+<li>シェルの解析には <a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/src/external/shell.ts#L1-L9" >shell.ts</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/src/kernel/changes.ts#L55-L66" >changes.ts</a> が <code>unbash</code> を使う。<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/src/external/opa.ts#L8-L18" >opa.ts</a> は OPA の場所をシェルと mise で探す。<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/fixtures/policy.test.ts#L1-L26" >ポリシーの検証</a> にも git と OPA が要る。</li>
+<li>ブラウザは <a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/check-browser.ts#L1-L17" >check-browser.ts</a> を経由する。直接読み込まない <code>explainer-check.ts</code> には許可を残さなかった。<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/dashboard/state.ts#L16-L22" >前の公開結果を読む処理</a> は GitHub Pages の 1 ファイルだけを許した。</li>
+<li><a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/.github/workflows/review-route.yml#L50-L65" >レビューの振り分け</a> の環境変数、<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/apm/.apm/hooks/session-start.cjs#L1-L13" >配布するフック</a>、<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/partners.ts#L43-L60" >設定・シナリオの見本と起動の許可</a> も現に使う場所に絞った。<code>dev/</code> の検査から製品の窓口を呼ぶと、両側を別の PR で直すたびに相手の版に依存するため、窓口は別にした。</li>
 </ul>
 </details>
 
 <details>
 <summary>どこまで自動で見つけられるか</summary>
-<p><a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/external/boundary.test.ts#L9-L16" >追跡ファイルの選び方</a> はフォルダ名の追加を要しない。今回の版では追跡 469 ファイルから 257 ファイルを調べた。うち受け入れテストの 51 ファイルは、製品から独立して確認できるよう GitHub 専用の名前だけを見る。</p>
-<p><a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/external/boundary.test.ts#L57-L113" >名前を見つける処理</a> は、直接書いた名前と一部の別名を拾う。<code>src/</code> では、コマンド名を変数に隠しても <code>child_process</code> の読み込みを許可先の外で止める。自分の Node.js を起動する <code>dev/</code> ではこの読み込みを広く許すので、変数や連結で組み立てた名前、シェルの中の処理はレビューで見る。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/boundary.test.ts#L9-L16" >追跡ファイルの選び方</a> はフォルダ名の追加を要しない。追跡する 469 ファイルから 251 ファイルを選んだ。検査した 251 ファイルのうち、受け入れテストの 51 ファイルでは GitHub 専用の名前だけを見る。製品から独立して確認できるようにするためだ。</p>
+<p>一方、検査から除いた <code>dev/</code> のテストは 32 ファイル。ここにキットのテスト 6 ファイルを含む。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/boundary.test.ts#L57-L113" >名前を見つける処理</a> は、直接書いた名前と一部の別名を拾う。<code>src/</code> では、コマンド名を変数に隠しても <code>child_process</code> の読み込みを許可先の外で止める。自分の Node.js を起動する <code>dev/</code> ではこの読み込みを広く許すので、変数や連結で組み立てた名前、シェルの中の処理はレビューで見る。</p>
 </details>
 </section>
 
@@ -229,10 +238,16 @@ exportCue(args);</code></pre>
 <h2>窓口の場所だけ登録したら？</h2>
 <div class="prompt">
 <p>ほかに検査対象のファイルがあり、違反はない。CUE の許可に <code>dev/external/next.ts</code> を追加した。① まだファイルがないとき、② 空のファイルを Git で追跡したとき、どちらで落ちるだろう。</p>
-<p><a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/external/boundary.test.ts#L123-L132" >先に判定の 10 行を読む</a></p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/boundary.test.ts#L123-L132" >先に判定の 10 行を読む</a></p>
 <details><summary>答えと理由を開く</summary>
 <p><strong>② だけ。</strong> 一致する追跡ファイルが 1 件以上あって、そこに CUE の手がかりがないときに限って、許可を外すように伝える。① で 0 件なのは、追加した許可に一致するファイルだけ。リポジトリ全体では検査対象があるため、検査は通る。</p>
-<p><a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/external/boundary.test.ts#L269-L279" >許可を外す場合と、まだ作っていない場合の見本</a></p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/boundary.test.ts#L267-L277" >許可を外す場合と、まだ作っていない場合の見本</a></p>
+<p>次のコマンドで、この見本だけを試せる。実際の出力から件数を抜粋した。</p>
+<pre><code>node --test --test-name-pattern='^既存ファイルの未使用の許可' dev/external/boundary.test.ts
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0</code></pre>
 </details>
 </div>
 </section>
@@ -240,26 +255,23 @@ exportCue(args);</code></pre>
 <section>
 <div class="tag">05 &nbsp; / &nbsp; PR「判断してほしいこと」</div>
 <h2>確かめたこと</h2>
-<p class="commit">確かめたコミット　<a href="https://github.com/hyt-sasaki/whyline/commit/0d0a81edfcf789a8a84254c313b7941d646df95d" ><code>0d0a81edfcf789a8a84254c313b7941d646df95d</code></a></p>
+<p class="commit">確かめたコミット　<a href="https://github.com/hyt-sasaki/whyline/commit/61ef3831813f94a5d173af378e5d073daedb887a" ><code>61ef3831813f94a5d173af378e5d073daedb887a</code></a></p>
 <article class="record">
-<h3>1　先行 PR を除くと、検査側だけか</h3>
-<p>受け入れテストは、どの PR でファイルが加わったかを判定しない。そこで、先行 PR の前後をそれぞれ基点にした。</p>
-<p>今の main では #365 の 2 ファイルを含み、<a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/ledger/specs.cue#L207-L214" >REQ-2cmn</a> に違反した。#364 と #365 を取り込んだ直後からは、検査側の <code>dev/</code> 25 ファイルだけが変わった。同じ版を両方の基点から比べたので、違反がどの差分に由来するか分かる。</p>
+<h3>1　main と比べても検査側だけか</h3>
+<p>受け入れテストは、どの PR でファイルが加わったかを判定しない。開発用の検査とテストの準備を変える #364 だけを先に取り込み、main と取り込み直後の両方を基点にした。</p>
+<p>main からは 30 ファイル、#364 を除いた独自変更は 25 ファイル。どちらも検査側の <code>dev/</code> に収まり、<a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/ledger/specs.cue#L207-L214" >検査側と実装側を分ける REQ-2cmn</a> の違反は 0 件だった。</p>
 <details><summary>2 つの基点と実際の判定</summary>
-<pre><code>git diff --shortstat a76b106 HEAD
-25 files changed, 474 insertions(+), 174 deletions(-)
+<pre><code>git diff --shortstat c81e1ba HEAD
+25 files changed, 468 insertions(+), 174 deletions(-)
 git diff --name-only a915f92 HEAD -- dev/kit-tests/
-dev/kit-tests/whyline-changes.test.ts
-dev/kit-tests/whyline-test.test.ts
-git diff --name-only a76b106 HEAD -- dev/kit-tests/
+git diff --name-only c81e1ba HEAD -- dev/kit-tests/
 node src/main.ts check --base a915f92
-REQ-2cmn 検査側の dev/artifacts-needed.ts と実装側の dev/kit-tests/whyline-changes.test.ts を同じ差分で変えている
-{"rules":9,"violations":1}
-node src/main.ts check --base a76b106
+{"rules":9,"violations":0}
+node src/main.ts check --base c81e1ba
 {"rules":9,"violations":0}</code></pre>
-<p><code>a915f92</code> は作業開始時の main、<code>a76b106</code> は先行 2 件を取り込んだ直後。規則の出力は要点を抜粋した。</p>
+<p><code>a915f92</code> は作業開始時の main、<code>c81e1ba</code> は #364 を取り込んだ直後。ファイル名を出す 2 行がどちらも空なので、キットのテストに差分がないことを確認できる。</p>
 </details>
-<p>先行 2 件を除いた範囲は通った。今の main からの判定は通らなかった。</p>
+<p>先行 PR を含めても除いても、検査側と実装側を分ける規則に <strong>通った</strong>。</p>
 </article>
 
 <article class="record">
@@ -277,8 +289,8 @@ a915f92 dev/ 18 files 43 hits
   dev/dashboard/assignments.ts
   dev/dashboard/history.ts
   dev/issue-pr/output-diff.ts
-a76b106 dev/ 18 files 43 hits
-0d0a81e dev/ 0 files 0 hits
+c81e1ba dev/ 18 files 43 hits
+61ef383 dev/ 0 files 0 hits
 
       1 dev/artifacts-needed.ts
       1 dev/artifacts-put.ts
@@ -298,41 +310,40 @@ a76b106 dev/ 18 files 43 hits
       1 dev/roadmap/roadmap.ts
       2 dev/sandbox.ts
       2 dev/scenarios.ts</code></pre>
-<p>最初の <code>c0cafbb</code> だけは、当時の <code>src/</code> にも許可先の外での利用が 7 ファイルあった。未使用の許可 2 件（<code>dev/kit-tests/whyline-changes.test.ts</code> と <code>src/kernel/changes.ts</code>）も、上の件数に含めていない。</p>
+<p>最初の <code>c0cafbb</code> だけは、当時の <code>src/</code> にも許可先の外での利用が 7 ファイルあった。未使用の許可 1 件（<code>src/kernel/changes.ts</code> の unbash）も、上の件数に含めていない。</p>
 </details>
-<p>現在の一覧で同じ範囲を見たため、時点による差を切り分けられた。変更後は未使用の許可を含む全対象で違反 0 件。通った。</p>
+<p>同じ条件で比べると、変更後は許可先の外での利用も、未使用の許可も 0 件。全対象で <strong>通った</strong>。</p>
 </article>
 
 <article class="record">
 <h3>3　許可を削ると、どの行でも異常が分かるか</h3>
-<p>見本は一部の相手を使うので、現在の 21 行すべてについて、1 回に 1 行だけ外して実際の追跡ファイルを調べた。21 回とも利用元に「一覧にない相手」が出て終了 1 になった。</p>
+<p>見本は一部の相手を使うので、現在の 20 行すべてについて、1 回に 1 行だけ外して実際の追跡ファイルを調べた。20 回とも利用元に「一覧にない相手」が出て終了 1 になった。</p>
 <details>
 <summary>行を外した手順と、各回の最初の指摘</summary>
-<p>テストの読み込み前に、一覧を読み込んで <code>partners.splice(i, 1)</code> を呼ぶ短いモジュールを渡した。<code>i</code> は 0 から 20 まで。試行ごとに新しいプロセスを使い、元のファイルは変更しなかった。</p>
+<p>テストの読み込み前に、一覧を読み込んで <code>partners.splice(i, 1)</code> を呼ぶ短いモジュールを渡した。<code>i</code> は 0 から 19 まで。試行ごとに新しいプロセスを使い、元のファイルは変更しなかった。</p>
 <pre><code>node --import "$module" --test --test-name-pattern='外部の相手を一覧にある場所だけで扱い' dev/external/boundary.test.ts
 
 行  相手  終了コード  指摘数  最初の利用元と手がかり
  1 GitHub 1  34  .github/workflows/check-workflows.ts:15:28: GITHUB_REPOSITORY
  2 GitHub Pages 1   1  dev/dashboard/state.ts:16:45: request = fetch
- 3 CUE 1  17  .github/workflows/required-checks.ts:22:30: cue
- 4 git 1  26  .github/workflows/review-route.yml:58:56: GIT_CONFIG_NOSYSTEM
- 5 フック 1  43  apm/.apm/hooks/session-start.cjs:11:5: hookSpecificOutput
+ 3 CUE 1  14  .github/workflows/required-checks.ts:22:30: cue
+ 4 git 1  20  .github/workflows/review-route.yml:58:56: GIT_CONFIG_NOSYSTEM
+ 5 フック 1  38  apm/.apm/hooks/session-start.cjs:11:5: hookSpecificOutput
  6 OPA 1   3  fixtures/policy.test.ts:11:49: opa
  7 unbash 1   4  src/external/shell.ts:3:77: unbash
- 8 mise 1  24  .codex/hooks.json:8:67: MISE_AUTO_INSTALL
+ 8 mise 1  22  .codex/hooks.json:8:67: MISE_AUTO_INSTALL
  9 npm 1   2  dev/sandbox.ts:19:32: npm
 10 tar 1   1  dev/external/git.ts:23:17: tar
 11 readlink 1   1  src/kernel/guard.ts:20:27: readlink
 12 シェル 1   2  src/external/git.ts:34:21: /bin/sh
-13 APM 1   1  dev/kit-tests/apm.test.ts:22:30: apm
-14 whyline 1   2  apm/.apm/hooks/session-start.cjs:3:39: ./node_modules/.bin/whyline
-15 Oxigraph 1   2  src/kernel/graph.ts:3:41: oxigraph
-16 Oxc 1   3  dev/check-lint-comments.ts:3:28: oxc-parser
-17 Chromium 1   2  dev/check-browser.ts:1:38: playwright-core
-18 marked 1   3  dev/body-check.ts:39:36: marked
-19 Oxlint 1   4  config/layers/oxlint.mjs:3:31: oxlint
-20 dependency-cruiser 1   5  .dependency-cruiser.mjs:1:33: dependency-cruiser
-21 Node.js 1  38  .github/workflows/check-workflows.test.ts:2:28: node:child_process</code></pre>
+13 whyline 1   2  apm/.apm/hooks/session-start.cjs:3:39: ./node_modules/.bin/whyline
+14 Oxigraph 1   2  src/kernel/graph.ts:3:41: oxigraph
+15 Oxc 1   3  dev/check-lint-comments.ts:3:28: oxc-parser
+16 Chromium 1   2  dev/check-browser.ts:1:38: playwright-core
+17 marked 1   3  dev/body-check.ts:39:36: marked
+18 Oxlint 1   4  config/layers/oxlint.mjs:3:31: oxlint
+19 dependency-cruiser 1   5  .dependency-cruiser.mjs:1:33: dependency-cruiser
+20 Node.js 1  33  .github/workflows/check-workflows.test.ts:2:28: node:child_process</code></pre>
 <p>一時リポジトリでは、追跡ファイルなし（empty）と除外するファイルだけ（excluded）を試した。どちらもリポジトリ全体の検査対象が 0 件なので、検査は失敗した。続く 4 行はコメント、新規ファイルでの未知の相手、未使用の許可、その修正後の終了コードを示す。</p>
 <pre><code>empty 1
 excluded 1
@@ -341,16 +352,41 @@ new 1
 stale 1
 restored 0</code></pre>
 </details>
-<p>行ごとに利用元を確認でき、リポジトリ全体で検査対象がないときの誤った合格もなかった。最初の図の新規ファイルも含めて通った。</p>
+<p>行を消した場合も、検査対象がない場合も、誤って合格しなかった。最初の図の新規ファイルも含め、判定の確認は <strong>通った</strong>。</p>
+</article>
+<article class="record">
+<h3>4　キットのテストだけに許可を足さずに済むか</h3>
+<p>検査対象を選ぶ見本だけでは、開発中の #363 と合わせた場合を確かめられない。一時リポジトリに <a href="https://github.com/hyt-sasaki/whyline/blob/3b62569/dev/kit-tests/apm.test.ts#L78-L88" >#363 のテスト</a> を含む変更 4 ファイルを重ねて、同じ追跡ファイルに修正前と修正後の検査を当てた。</p>
+<p>修正前は <code>apm.test.ts</code> の <code>tool_name</code> などを誤って指摘した。修正後は 0 件。さらに、同じ 3 つの起動をテストと通常のファイルの両方に書いたところ、通常のファイルだけを指摘した。</p>
+<details><summary>#363 の再現、除外したテスト、通常のファイルの判定</summary>
+<p>実装の枝には #363 を含めていない。検査だけを切り替え、追跡したファイルの見本を実行せずに読ませた。<code>before363</code> と <code>after363</code> は修正前後の終了コード。</p>
+<pre><code>node --test --test-name-pattern='外部の相手を一覧にある場所だけで扱い' "$test"
+PR #363 3b625695133c5719343fe94eddd3c8ab308b6868 files 4 tracked 470 kit tests 6
+before363 exit 1
+dev/kit-tests/apm.test.ts:83:15: tool_name:
+dev/kit-tests/apm.test.ts:83:34: tool_input:
+dev/kit-tests/apm.test.ts:84:81: tool_name:
+dev/kit-tests/apm.test.ts:86:55: tool_name:
+after363 exit 0</code></pre>
+<p>次の 1 行を <code>dev/kit-tests/</code>、<code>dev/sub/</code>、<code>dev/</code> の <code>verify.test.ts</code> に入れた場合が <code>ignored</code>。同じ内容を <code>dev/verify.ts</code> にも入れた場合が <code>real</code>。</p>
+<pre><code>spawnSync('git', args); spawnSync('mise', args); spawnSync('apm', args);
+ignored exit 0
+real exit 1
+dev/verify.ts:1:12: git:
+dev/verify.ts:1:36: mise:
+dev/verify.ts:1:61: apm:
+exclusion and positive controls passed</code></pre>
+</details>
+<p>ファイル名だけで判定が変わり、テストの除外と通常のファイルの検出はどちらも <strong>通った</strong>。</p>
 </article>
 
 <article class="record">
-<h3>4　窓口を通しても出力と終了コードは同じか</h3>
-<p><a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/issue-pr/output-diff.ts#L32-L51" >配る CLI の 34 場面</a> はすべて差なし。ただし、ここには開発用の道具の出力は含まれない。先行 2 件の取り込み直後と今回の版で、開発用の道具と関数も 28 ケース比べた。</p>
+<h3>5　窓口を通しても出力と終了コードは同じか</h3>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/issue-pr/output-diff.ts#L32-L51" >配る CLI の 34 場面</a> はすべて差なし。ただし、ここには開発用の道具の出力は含まれない。#364 の取り込み直後と今回の版で、開発用の道具と関数も 28 ケース比べた。</p>
 <details>
 <summary>製品側の比較と、依存の地図の元データ</summary>
 <pre><code>base=a915f92772e12183d310514d1d7867e463aacd8b
-head=0d0a81edfcf789a8a84254c313b7941d646df95d
+head=61ef3831813f94a5d173af378e5d073daedb887a
 mise run output:diff -- "$base" "$head"
 比較できた 34 場面は違いなし
 
@@ -406,32 +442,33 @@ scenarios                        0 0     1720     0  identical
 output-diff                      0 0       41     0  identical
 identical and expected = 28/28</code></pre>
 </details>
-<p>入力の読み込み、コミットからの取り出し、正常終了 19 件と異常終了 9 件を含めた。外部の更新や公開は行っていない。比較した範囲ではすべて通った。</p>
+<p>入力の読み込みとコミットからの取り出しを含め、正常終了 19 件と異常終了 9 件の比較に <strong>通った</strong>。</p>
 </article>
 
 <article class="record">
-<h3>5　残る 4 件は外部での確認が必要</h3>
-<p>手元のテストでは、GitHub 上の必須検査や外部スキルの取得元が正しいか判断できない。先行 2 件の取り込み直後を基点に全体検査を続行したが、どちらも HTTP 403 で照合できなかった。</p>
+<h3>6　残る 4 件は外部での確認が必要</h3>
+<p>手元のテストでは、GitHub 上の必須検査や外部スキルの取得元が正しいか判断できない。main を基点に全体検査を最後まで実行したが、どちらも HTTP 403 で照合できなかった。</p>
 <details>
 <summary>止まった 2 つの検査と、Issue #309 を使った通信確認</summary>
-<pre><code>CHECK_BASE=a76b1066b985f8c907cc40078dec5e7ad2319275
+<pre><code>CHECK_BASE=a915f92772e12183d310514d1d7867e463aacd8b
 export CHECK_BASE
 mise run --continue-on-error check
 [check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+[check:skills]     - GitHub refused the anonymous request to github.com while verifying that commit 4b36f09c2754e7663f93afe1ee8b79b684e59356 of https://github.com/DietrichGebert/ponytail.git is reachable (HTTP 403) without an auth challenge, so APM sent no credential.
 [check:skills] [x] 2 of 8 check(s) failed
 [check:workflows] exited with status 2
 [check:skills] exited with status 1
 
 mise run body:check 309
 本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</code></pre>
-<p>失敗した箇所を抜粋した。<code>--continue-on-error</code> はほかの検査も最後まで実行する指定で、全体の終了コードは 2 だった。<code>body:check 309</code> は Issue を使った通信の確認で、警告が出ても終了 0 だった。PR 本文は作成後に PR 番号を指定して照合する。</p>
+<p>失敗した箇所を抜粋した。<code>check:skills</code> の取得先は外部スキル ponytail のリポジトリで、続く対処方法は省いた。<code>--continue-on-error</code> はほかの検査も最後まで実行する指定で、全体の終了コードは 2 だった。<code>body:check 309</code> は Issue を使った通信の確認で、警告が出ても終了 0 だった。PR 本文は作成後に PR 番号を指定して照合する。</p>
 </details>
 <p>① 必須検査と ② 外部スキルの照合は通らなかった。③ PR 本文と ④ この版への資料のひも付け・表示は未検証（PR の作成と正式な掲載が必要）。</p>
 </article>
 </section>
-<footer>先行する #364、#365 の統合を確かめ、main から再判定する。確認する場所は <a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/external/partners.ts#L27-L64" >許可の一覧</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/0d0a81e/dev/external/boundary.test.ts#L70-L140" >検査と直し方</a>。</footer>
+<footer>先行する #364 の統合を確かめ、main から再判定する。確認する場所は <a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/partners.ts#L26-L60" >許可の一覧</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/61ef383/dev/external/boundary.test.ts#L70-L140" >検査と直し方</a>。</footer>
 </main>
 </body>
 </html>
 
-<!-- explainer-check: ok 0d0a81edfcf789a8a84254c313b7941d646df95d -->
+<!-- explainer-check: ok 61ef3831813f94a5d173af378e5d073daedb887a -->
