@@ -4,11 +4,10 @@
 // whyline returns "cannot evaluate" (REQ-fk92's exit code 2) and never passes.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
-import { GOAL, KIT, REQ, SPEC, check, ledger, makeRepo, pathWithBrokenExport, pathWithCrashingVet, pathWithoutCue, which } from "./run.ts";
+import { GOAL, KIT, REQ, SPEC, check, ledger, makeRepo, pathWithBrokenExport, pathWithCrashingVet, pathWithoutCue, tempDir, which } from "./run.ts";
 
 const clean = { "ledger/ledger.cue": ledger(GOAL, REQ, SPEC) };
 
@@ -67,10 +66,9 @@ test("ledger/ がない", () => {
   assert.ok(!run.lines.some((line) => /"verdict"\s*:\s*"violation"/.test(line)), "no violation lines");
 });
 
-for (const missing of ["id", "message", "fix"]) test(`規則が ${missing} を返さない`, (t) => {
+for (const missing of ["id", "message", "fix"]) test(`規則が ${missing} を返さない`, () => {
   // The CLI reads rules from its own kit, not from the product repository.
-  const kit = realpathSync(mkdtempSync(join(tmpdir(), "whyline-kit-")));
-  t.after(() => rmSync(kit, { recursive: true, force: true }));
+  const kit = realpathSync(tempDir("kit"));
   cpSync(join(KIT, "src"), join(kit, "src"), { recursive: true });
   mkdirSync(join(kit, "ledger"));
   cpSync(join(KIT, "ledger/schema.cue"), join(kit, "ledger/schema.cue"));
@@ -89,9 +87,8 @@ for (const missing of ["id", "message", "fix"]) test(`規則が ${missing} を�
   assert.ok(!broken.lines.some((line) => /"verdict"\s*:\s*"violation"/.test(line)), "no violation lines");
 });
 
-test("検査の処理がシグナルで止まった", (t) => {
-  const bin = mkdtempSync(join(tmpdir(), "whyline-bin-"));
-  t.after(() => rmSync(bin, { recursive: true, force: true }));
+test("検査の処理がシグナルで止まった", () => {
+  const bin = tempDir("bin");
   // The fake cue is only on this run's PATH; its parent is the disposable check subprocess.
   const PATH = [bin, process.env.PATH ?? ""].join(delimiter);
   writeFileSync(join(bin, "cue"), `#!/bin/sh\nexec "${which("cue")}" "$@"\n`, { mode: 0o755 });
