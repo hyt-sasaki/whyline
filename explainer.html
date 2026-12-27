@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>注文だけに 3 層の規則を使うには？｜whyline・REQ-w9qt</title>
+<style>
+:root{--fg:#162e33;--sub:#47636a;--green:#046552;--mint:#e7f6ed;--line:#cddbd6;--orange:#9a351c;--paper:#fffefa;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--fg);background:var(--paper);font:16px/1.78 system-ui,"Noto Sans CJK JP","Hiragino Kaku Gothic ProN",sans-serif;overflow-wrap:anywhere;text-underline-offset:.2em}
+a{color:var(--green);text-decoration-thickness:1px}
+a:hover,a:focus-visible{color:#9a351c;text-decoration-thickness:2px}
+a:focus-visible,summary:focus-visible{outline:3px solid #cf953b;outline-offset:3px}
+main{max-width:900px;margin:auto;padding:0 clamp(16px,4vw,42px) 3rem}
+header{border-top:6px solid var(--green);padding-top:14px}
+.kicker,.caption,figcaption,footer{color:var(--sub);font-size:.86rem;line-height:1.7}
+.kicker{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;font-size:.8rem;font-weight:650;letter-spacing:.03em}
+.kicker b{font:700 .86rem var(--mono);letter-spacing:.03em}
+h1,h2,h3,p,figure,dl,dd,ol{margin:0}
+h1,h2,h3{line-height:1.48;text-wrap:balance;letter-spacing:-.015em}
+h1{font-size:clamp(1.62rem,4.7vw,2.4rem);margin:.65em 0 .38em;line-height:1.36}
+h2{font-size:clamp(1.25rem,3.7vw,1.7rem);margin:0 0 .5em}
+h3{font-size:1.1rem;margin-bottom:.5rem}
+p+p{margin-top:.6rem}
+.lead{font-weight:620;font-size:1.09rem;line-height:1.68}
+code,pre,.sha{font:normal .94em/1.55 var(--mono)}
+code{border-radius:4px;padding:.06em .24em;background:#eaf0ee;color:#17383c}
+pre{max-width:100%;overflow-x:auto;background:#132d34;color:#eff9f4;padding:.9rem 1rem;font-size:.81rem;line-height:1.72;tab-size:2;white-space:pre;border-radius:6px;overflow-wrap:normal;margin:.45rem 0}
+aside{margin-top:1.1rem;padding:.7rem .88rem .78rem;border-left:4px solid #b9542a;background:#fff1dd;color:#64331b;line-height:1.64;font-size:.92rem}
+aside strong{display:block;color:#843118;font-size:.96rem}
+nav{display:flex;gap:.45rem 1.25rem;flex-wrap:wrap;font-size:.88rem;font-weight:650;margin:1rem 0 0}
+section{margin-top:2rem;padding-top:1.65rem;border-top:1px solid var(--line);scroll-margin-top:1rem}
+.step{font:700 .79rem var(--mono);color:var(--green);display:block;letter-spacing:.1em;margin-bottom:8px}
+.pair{display:grid;gap:1rem 1.6rem;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;margin-top:1.2rem}
+.pair>*{min-width:0}
+svg{display:block;width:100%;max-width:405px;height:auto;margin:auto;overflow:visible}
+svg text{fill:var(--fg);font-weight:650;font-size:14px;text-anchor:middle}
+svg text.code{font:600 14px var(--mono)}
+svg text.little{font-size:12px;font-weight:500}
+svg text.bad{fill:var(--orange);font-weight:700}
+svg .box{fill:white;stroke:#557d73;stroke-width:1.4}
+svg .chosen{fill:var(--mint);stroke:#29826c;stroke-width:1.7}
+svg .free{fill:#f1f2ef;stroke:#7a8e8a;stroke-dasharray:4 3;stroke-width:1.4}
+svg .alert{fill:#fff1e8;stroke:#b34326;stroke-width:1.6}
+svg .edge,svg .block,svg .hit{fill:none;stroke:#09745f;stroke-linejoin:round;stroke-linecap:round;stroke-width:2.35}
+svg .block{stroke:#b3341d;stroke-dasharray:4 5}
+svg .hit{stroke:transparent;stroke-width:12;pointer-events:stroke}
+svg a:hover .box,svg a:focus-visible .box,svg a:hover .chosen,svg a:focus-visible .chosen{fill:#fff3c3}
+svg a:hover .edge,svg a:focus-visible .edge{stroke:#b35414;stroke-width:3.5}
+figcaption{text-align:left;margin:.5rem auto 0;max-width:405px}
+.rules{list-style:none;padding:0;counter-reset:n}
+.rules li{padding:.54rem 0 .64rem 2.1rem;border-top:1px solid var(--line);position:relative;font-size:.94rem}
+.rules li:first-child{border:0;padding-top:0}
+.rules li:before{counter-increment:n;content:counter(n,decimal-leading-zero);position:absolute;left:0;font:700 .9rem/1.9 var(--mono);color:var(--green)}
+.rules a{font-weight:680}
+.note{margin-top:1rem;border-left:3px solid var(--green);padding:.7rem .9rem;background:var(--mint)}
+details{max-width:100%;border:1px solid var(--line);border-radius:7px;margin-top:.78rem;padding:.65rem .87rem;background:#fff}
+summary{color:var(--green);font-weight:650;cursor:pointer;line-height:1.6}
+details[open] summary{margin-bottom:.6rem}
+.quiz{background:#f1f6f2;border:1px solid var(--line);padding:clamp(16px,3.5vw,28px);border-radius:10px}
+.quiz h2{font-size:1.28rem}
+article{padding-top:1.2rem;margin-top:1.35rem;border-top:1px solid var(--line)}
+dt{font-size:.88rem;font-weight:700;color:var(--green);margin:.65rem 0 .12rem}
+dd{font-size:.96rem}
+.map{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.7rem 1.5rem;align-items:center;margin-top:1rem}
+.verdict{margin-top:.55rem;font-size:.92rem;color:#205748;font-weight:550}
+.quiz pre{font-size:clamp(.72rem,3vw,.85rem)}
+.unit{display:inline-block}
+footer{border-top:1px solid var(--line);margin-top:2.2rem;padding-top:1.1rem}
+@media(max-width:710px){.pair,.map{grid-template-columns:minmax(0,1fr)}.pair{gap:1rem}section{margin-top:1.55rem;padding-top:1.3rem}body{font-size:15px}.lead{font-size:1rem}.kicker{font-size:.77rem}.quiz h2{font-size:1.15rem}details{padding:.55rem .65rem}.step{font-size:.74rem}}
+@media print{body{background:white}a{color:inherit}section,article{break-inside:avoid}nav{display:none}}
+</style>
+</head>
+<body>
+<main id="top">
+<header>
+<div class="kicker"><b>whyline / REQ-w9qt</b><span>PR「何が変わるか」「見てほしい所」の補足</span></div>
+<h1>注文だけに 3 層の規則を使うには？</h1>
+<p class="lead">依存と lint の設定に <code>["src/order"]</code> を渡すと、メモ画面を変えずに注文だけを検査できます。</p>
+<p>注文の <code>app</code> に設けた複雑さの上限 2 をメモ画面にも課すと、<code>if</code> が 2 か所ある <code>src/notes/app/page.ts</code> の関数 <code>page</code> は複雑さ 3 で違反になります。</p>
+<p>メモを対象から外すと、メモの複雑さは調べません。メモから注文への読み込みは、注文の公開の入口を守るために調べます。</p>
+<aside><strong>未検証 3 件</strong>マージ前に残る確認です。HTTP 403 で main の必須チェックの設定と、外部スキルの取得元との一致を確認できませんでした。Issue #31 の要件と決定の ID もオンラインでは照合できず、<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/ledger/specs.cue#L321-L327" >要件</a>と<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/ledger/decisions.cue#L343-L352" >決定</a>の定義を手元で確認しました。</aside>
+<nav aria-label="目次"><a href="#scope">対象の選び方</a><a href="#layers">5 種類の規則</a><a href="#review">人が見る所</a><a href="#quiz">判定の問い</a><a href="#proof">確かめたこと</a></nav>
+</header>
+<section id="scope">
+<span class="step">01 / 対象</span>
+<h2><span class="unit">同じ <code>app</code> でも、</span><span class="unit">注文とメモを分けられる？</span></h2>
+<p>これまでは各製品で規則を書く必要がありました。今回、<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/package.json#L20-L28" >npm パッケージに設定とテストの見本を加えます</a>。入れただけでは規則は働きません。</p>
+<div class="pair">
+<figure>
+<svg id="selection" viewBox="0 0 350 214" role="group" aria-label="注文だけを指定した上の図では注文を検査。下の図でメモを追加すると対象が広がり、メモの複雑さが上限を超える。">
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/acceptance/product.ts#L10-L18" aria-label="注文だけを読み込む設定" ><rect class="chosen" x="4" y="6" width="155" height="76" rx="13"/><text x="81" y="29">対象</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/fixtures/project/src/order/app/show-order.ts#L1-L9" aria-label="注文を表示する処理" ><rect class="box" x="14" y="38" width="135" height="34" rx="6"/><text class="code" x="81.5" y="60">src/order</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/fixtures/project/src/notes/app/page.ts#L1-L11" aria-label="設定の外にあるメモ画面" ><rect class="free" x="200" y="38" width="135" height="34" rx="6"/><text class="code" x="267.5" y="60">src/notes</text><text class="little" x="267" y="26">対象外</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/oxlint.mjs#L13-L26" aria-label="一覧にフォルダーを追加すると対象を広げるコード" ><path class="edge" d="M81 85v32m-7-7 7 7 7-7"/><path class="hit" d="M81 85v32"/><text x="209" y="106">一覧にメモを追加</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/oxlint.mjs#L13-L26" aria-label="注文とメモの両方を検査" ><rect class="chosen" x="4" y="122" width="342" height="86" rx="13"/><text x="81" y="148">対象</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/fixtures/project/src/order/app/show-order.ts#L1-L9" aria-label="上限 2 以内の注文" ><rect class="box" x="14" y="159" width="135" height="36" rx="6"/><text class="code" x="81.5" y="182">src/order</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/fixtures/project/src/notes/app/page.ts#L1-L11" aria-label="複雑さ 3 のメモ画面" ><rect class="alert" x="200" y="159" width="135" height="36" rx="6"/><text class="code" x="256" y="182">src/notes</text><text class="bad" x="267" y="148">複雑さ 3 ＞ 2</text><path d="M309 171l12 12m0-12-12 12" stroke="#b3341d" stroke-width="3" stroke-linecap="round"/></a>
+</svg>
+<figcaption>実線の緑枠が Oxlint の対象です。枠や矢印を選ぶと、対応するコードを開けます。</figcaption>
+</figure>
+<div>
+<h3>設定を読み込むのは製品です</h3>
+<p><code>app</code> や <code>domain</code> という名前だけでは、製品がどの機能に 3 層を採用したかは分かりません。 <a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/ledger/decisions.cue#L343-L352" >製品ごとに選ぶ方針</a>に沿って、依存を調べる dependency-cruiser と、複雑さや分岐を調べる Oxlint に<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/acceptance/product.ts#L10-L18" >対象の一覧</a>を渡します。</p>
+<p>存在しないフォルダーを指定すると、<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/dependency-cruiser.cjs#L4-L10" >依存の設定</a>と<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/oxlint.mjs#L5-L12" >Oxlint の設定</a>はその名前を示して止まります。</p>
+</div>
+</div>
+<p class="note">型の設定は <a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/tsconfig.json#L1" ><code>tsconfig.json</code></a> から <code>extends</code> で読み込みます。製品の <code>acceptance/</code> には<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/example.test.ts#L1-L13" >テストの見本</a>をコピーし、<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/example.test.ts#L21" ><code>target</code></a> を製品で検査したいフォルダーに合わせます。</p>
+</section>
+<section id="layers">
+<span class="step">02 / 依存と分岐</span>
+<h2><span class="unit">メモ画面から注文を使うとき、</span>どこを通る？</h2>
+<p>メモ画面が注文の処理を使うときは、公開の入口 <code>src/order/index.ts</code> から <code>showOrder</code> を読み込みます。 注文の <code>app</code> は業務の判断を担う <code>domain</code> を直接使えますが、入出力を担う <code>adapters</code> からは型だけでも読み込めません。</p>
+<div class="pair">
+<figure>
+<svg id="imports" viewBox="0 0 350 358" role="group" aria-label="メモから注文の公開の入口へ。入口から adapters と app へ。それぞれが domain を使い、adapters から app に型を参照できる。app から adapters への逆向きは禁止。">
+<defs>
+<marker id="ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#09745f"/></marker>
+<marker id="no" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#b3341d"/></marker>
+</defs>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/dependency-cruiser.cjs#L8-L17" aria-label="注文の境界を決める設定" ><rect class="chosen" x="4" y="76" width="342" height="277" rx="15"/><text class="code" x="71" y="100">src/order</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/fixtures/project/src/notes/app/page.ts#L1-L11" aria-label="メモ画面 page.ts" ><rect class="free" x="43" y="5" width="264" height="42" rx="8"/><text class="code" x="175" y="31">src/notes/app/page.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/dependency-cruiser.cjs#L12-L18" aria-label="メモが注文の公開の入口を読み込む" ><path class="edge" marker-end="url(#ok)" d="M175 48v60"/><path class="hit" d="M175 48v60"/><text class="little" x="249" y="67">外からの import</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/fixtures/project/src/order/index.ts#L1-L2" aria-label="index.ts で公開する二つの関数" ><rect class="box" x="76" y="111" width="198" height="41" rx="7"/><text x="175" y="137">公開の入口　index.ts</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/fixtures/project/src/order/index.ts#L1-L2" aria-label="index.ts が adapters を読み込む" ><path class="edge" marker-end="url(#ok)" d="M130 154v18H78v23"/><path class="hit" d="M130 154v18H78v23"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/fixtures/project/src/order/index.ts#L1-L2" aria-label="index.ts が app を読み込む" ><path class="edge" marker-end="url(#ok)" d="M220 154v18h52v23"/><path class="hit" d="M220 154v18h52v23"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/fixtures/project/src/order/adapters/file-store.ts#L1-L12" aria-label="入出力を扱う file-store.ts" ><rect class="box" x="16" y="198" width="121" height="57" rx="7"/><text class="code" x="77" y="220">adapters</text><text class="little" x="77" y="241">入出力</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/fixtures/project/src/order/app/show-order.ts#L1-L9" aria-label="注文を表示する show-order.ts" ><rect class="box" x="213" y="198" width="121" height="57" rx="7"/><text class="code" x="274" y="220">app</text><text class="little" x="274" y="241">注文を表示</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/fixtures/project/src/order/adapters/file-store.ts#L1-L12" aria-label="adapters から app の型を使える" ><path class="edge" marker-end="url(#ok)" d="M139 211h70"/><path class="hit" d="M139 211h70"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/dependency-cruiser.cjs#L19-L32" aria-label="app から adapters の型を使うと違反" ><path class="block" marker-end="url(#no)" d="M211 240h-70"/><path class="hit" d="M211 240h-70"/><circle cx="175" cy="240" r="12" fill="#ffe5d7"/><path d="M169 234l12 12m0-12-12 12" stroke="#b3341d" stroke-width="3.2" stroke-linecap="round"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/fixtures/project/src/order/adapters/file-store.ts#L1-L12" aria-label="adapters が domain の型を使う" ><path class="edge" marker-end="url(#ok)" d="M77 257v17h53v20"/><path class="hit" d="M77 257v17h53v20"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/fixtures/project/src/order/app/show-order.ts#L1-L9" aria-label="app が domain の関数と型を使う" ><path class="edge" marker-end="url(#ok)" d="M274 257v17h-54v20"/><path class="hit" d="M274 257v17h-54v20"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/fixtures/project/src/order/domain/order.ts#L1-L15" aria-label="業務の判断を行う order.ts" ><rect class="box" x="74" y="297" width="202" height="40" rx="7"/><text x="175" y="322">domain　業務の判断</text></a>
+</svg>
+<figcaption>矢印は読み込む側から読み込まれる側へ向きます。実線は注文の例で使っている依存です。× 印の破線は規則が止める向きです。</figcaption>
+</figure>
+<ol class="rules">
+<li><a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/dependency-cruiser.cjs#L12-L18" >公開の入口</a>　外から注文の内部ファイルを直接読み込むと違反です。</li>
+<li><a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/dependency-cruiser.cjs#L19-L32" >依存の向き</a>　<code>app</code> から自分の <code>index.ts</code> にも戻れません。<code>domain</code> が読み込めるのは同じ <code>domain</code> の中だけです。</li>
+<li><a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/dependency-cruiser.cjs#L33-L39" >循環</a>　注文から読み込みをたどって元のファイルに戻る経路を検出します。</li>
+<li><a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/oxlint.mjs#L21-L24" >複雑さ</a>　関数ごとに最初の 1 に分岐を足します。<code>app</code> と <code>adapters</code> の上限は 2 です。</li>
+<li><a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/oxlint.mjs#L17-L20" >分岐漏れ</a>　<code>switch</code> で型が許す値を網羅します。<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/fixtures/project/src/order/domain/order.ts#L1-L15" >注文の状態</a>から <code>paid</code> の場合を省くと違反です。</li>
+</ol>
+</div>
+</section>
+<section id="review">
+<span class="step">03 / 設定を変えるとき</span>
+<h2>テストが通っても、人が見る所はどこ？</h2>
+<p>製品のテストは、<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/example.test.ts#L49-L72" >一時フォルダーの違反例</a>で<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/example.test.ts#L74-L92" >規則名とファイル名の組</a>を確認します。次に<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/example.test.ts#L94-L102" >製品の <code>src/</code></a> で違反がなく、両方の道具が対象内のファイルを 1 件以上調べたことを確認します。違反例はこの件数に入りません。</p>
+<p>対象の一覧から在庫の <code>src/stock</code> を外すと、注文の <code>src/order</code> で違反例を見つけても、在庫の違反は見逃すことがあります。</p>
+<p class="note">管理者は設定を変える PR で、依存と lint のそれぞれについて変更前後の一覧を見比べ、どこが検査から外れるかを確認してください。 <a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/example.test.ts#L12-L13" >見本にもこの注意を残しました。</a></p>
+<div class="map">
+<div>
+<h3>見本を配ると、whyline 本体の依存も変わる？</h3>
+<p class="caption">製品と本体は別々に確認します。<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/dev/deps-diff.ts#L19-L34" >本体の <code>src/</code> を比べる地図</a>に追加・削除はありません。変更箇所は主に配布する <a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/package.json#L20-L28" ><code>config/</code></a> です。</p>
+</div>
+<svg id="difference" data-deps-map="" viewBox="0 0 350 86" role="group" aria-label="whyline の src の依存は d9aca3b から dca16c7 までに追加ゼロ、削除ゼロ。">
+<a href="https://github.com/hyt-sasaki/whyline/tree/d9aca3b/src" aria-label="比較元の src" ><rect class="free" x="3" y="4" width="145" height="43" rx="8"/><text x="75" y="30" class="code">d9aca3b</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/dev/deps-diff.ts#L19-L34" aria-label="依存を集計するコード" ><path d="M164 21h22m-22 10h22" stroke="#09745f" stroke-width="3"/><text class="little" x="175" y="72">依存の追加 0 件  ・  削除 0 件</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/tree/dca16c7/src" aria-label="変更後の src" ><rect class="box" x="202" y="4" width="145" height="43" rx="8"/><text x="274" y="30" class="code">dca16c7</text></a>
+</svg>
+</div>
+</section>
+<section id="quiz" class="quiz">
+<span class="step">04 / コードから予想する</span>
+<h2>型だけの import 違反が 256 件あり、<code>depcruise src</code> の終了コードが 0 のとき、見本を使う製品の <code>whyline test</code> は通りますか。</h2>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/example.test.ts#L32-L39" >依存を調べる関数</a>と<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/example.test.ts#L94-L102" >製品の検査で使う行</a>を順に読むと、判定に使う値が分かります。製品のコードを調べる箇所を、改行を入れて示します。</p>
+<pre>const real = dependencies(".");
+assert.deepEqual(
+  real.summary.violations.map(
+    ({ from, to, rule }) =&gt;
+      &#96;${rule.name} ${from} -&gt; ${to}&#96;
+  ),
+  []
+);</pre>
+<details id="answer">
+<summary>答えを開く</summary>
+<p>dependency-cruiser が出力する JSON の <code>summary.violations</code> に 256 件が残るため、見本を実行した <code>whyline test</code> は終了コード 1 で失敗します。 <a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/example.test.ts#L94-L102" >見本の判定</a>では、違反の一覧が空かどうかを見ます。<a href="#count" >実際に 256 件を入れた結果</a>も確認できます。</p>
+</details>
+</section>
+<section id="proof">
+<span class="step">05 / 配布物での確認</span>
+<h2>確かめたこと</h2>
+<p class="caption">確かめた commit　<a href="https://github.com/hyt-sasaki/whyline/commit/dca16c7" class="sha" >dca16c7c4717fc8a3e09a61c1a3a9c5b3fa3d896</a></p>
+<article>
+<h3>1. インストールするだけで規則が働くか</h3>
+<dl>
+<dt>自動の検査で足りない理由</dt><dd>受け入れテストは <code>npm pack --dry-run</code> の一覧から設定をコピーするので、実際にインストールした後の読み込みまでは確かめていません。 <a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/acceptance/product.ts#L20-L30" >一覧の取得</a>と<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/acceptance/product.ts#L35-L45" >設定のコピー</a>の先を、実際の配布物で試しました。</dd>
+<dt>確かめ方と結果</dt><dd><code>npm pack</code> の配布物を 2 製品にインストールし、5 種類の違反を含む同じ <code>src/</code> を置きました。 見本を使わない側は違反 0 件で通り、使う側は dependency-cruiser が 3 件、Oxlint が 2 件を見つけました。 製品の <code>whyline test</code> は見本を使う側でだけ失敗しました。違反を取り除くと通りました。
+<p>今の雛形では <code>whyline check</code> が設定 3 ファイルの分類漏れを報告したため、検証用の製品だけで 3 ファイルを検査側に分類し、再実行して通ることを確かめました。 <a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/src/template/paths.cue#L4-L14" >雛形の分類</a>は次の PR で追加します。</p>
+<details><summary>梱包・インストール・両製品の出力を開く</summary>
+<p>製品はどちらも Git で管理し、<code>.gitignore</code> と <code>package-lock.json</code> を検証用の台帳で分類しました。出力は必要な部分だけを抜粋しています。</p>
+<pre>$ npm pack --silent --pack-destination "$work"
+whyline-kit-0.0.0.tgz
+$ tar -tzf "$work/whyline-kit-0.0.0.tgz" | grep '^package/config/' | sort
+package/config/dependency-cruiser.cjs
+package/config/layers/dependency-cruiser.cjs
+package/config/layers/example.test.ts
+package/config/layers/oxlint.mjs
+package/config/tsconfig.json
+
+# 両製品で実行
+$ npm install -D --save-exact --no-audit --no-fund ../whyline-kit-0.0.0.tgz
+added 7 packages in 2s
+$ node_modules/.bin/whyline init
+
+# 見本を使わない製品
+$ node_modules/.bin/whyline check   exit=0
+{"rules":9,"violations":0}
+$ node_modules/.bin/whyline test   exit=0
+{"rules":0,"violations":0}</pre>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/example.test.ts#L1-L13" >製品向けの手順</a>で設定を読み込み、製品の要件に見本のテストを結び付けました。依存と Oxlint の出力は、JSON からエラーの名前と場所を取り出した結果です。</p>
+<pre>$ npm install -D --save-exact --no-audit --no-fund dependency-cruiser@18.9.1 oxlint@1.99.0 oxlint-tsgolint@7.1.2000 typescript@7.1.2 @types/node@24
+added 51 packages in 13s
+
+depcruise --output-type json src   errors=3   src/order/app-dependencies, src/order/no-cycles, src/order/public-entry
+oxlint --format=json src   exit=1   errors=2   src/order/app/complex.ts eslint(complexity), src/order/state.ts typescript(switch-exhaustiveness-check)
+$ node_modules/.bin/whyline test   exit=1
+{"rules":0,"violations":1}
+
+# 違反を取り除き、設定を 3 ファイルとも Git に登録
+$ node_modules/.bin/whyline check   exit=1
+HEAD のルートのファイル「.dependency-cruiser.cjs」に分類がありません。
+HEAD のルートのファイル「oxlint.config.ts」に分類がありません。
+HEAD のルートのファイル「tsconfig.json」に分類がありません。
+{"rules":9,"violations":3}
+
+# 製品の ledger/product-settings.cue で設定 3 ファイルを check に分類
+$ node_modules/.bin/whyline check   exit=0
+{"rules":9,"violations":0}
+$ node_modules/.bin/whyline test   exit=0
+{"rules":0,"violations":0}</pre>
+</details>
+<p class="verdict">確認結果　通った（見本を使う製品だけが 5 種類の違反を検出）</p></dd>
+<dt>これで分かること</dt><dd>同じ配布物とソースで比べた結果、インストールだけでは 3 層の規則は働きませんでした。 <a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/ledger/specs.cue#L321-L327" >選んだ設定を製品が読み込む</a>ため、採用しない製品には道具やテストの追加も要りません。</dd>
+</dl>
+</article>
+<article>
+<h3>2. 一覧の変更だけでメモの検査が始まるか</h3>
+<dl>
+<dt>自動の検査で足りない理由</dt><dd>受け入れテストは設定をコピーします。インストールした同じ製品で、メモ画面のコードをそのままにして Oxlint の対象だけを広げたときの検査数は比べません。</dd>
+<dt>確かめ方と結果</dt><dd>Oxlint の対象に <code>src/notes</code> を足すと、調べたファイルが 5 件から 8 件になり、<code>page</code> の複雑さが 3 で上限の 2 を超えました。
+<details><summary>一覧ごとのファイル数と診断を開く</summary>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/fixtures/project/src/notes/app/page.ts#L1-L11" >メモのコード</a>に対し、製品の <code>oxlint.config.ts</code> に渡す一覧を替えて同じコマンドを 2 回実行しました。JSON からファイル数と診断を抜き出しました。</p>
+<pre>$ node_modules/.bin/oxlint --format=json src
+["src/order"] exit=0 files=5
+diagnostics=[]
+
+$ node_modules/.bin/oxlint --format=json src
+["src/order","src/notes"] exit=1 files=8
+src/notes/app/page.ts eslint(complexity) async function &#96;page&#96; has a complexity of 3. Maximum allowed is 2.</pre>
+</details>
+<p class="verdict">確認結果　通った（メモの追加で検査対象が 3 ファイル増加）</p></dd>
+<dt>これで分かること</dt><dd>同じ <code>app</code> という名前を持つメモにも、<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/oxlint.mjs#L13-L26" >一覧から作った範囲</a>に含めたときだけ上限が適用されました。</dd>
+</dl>
+</article>
+<article>
+<h3>3. 想定外の違反で見本のテストが通らないか</h3>
+<dl>
+<dt>自動の検査で足りない理由</dt><dd>REQ-w9qt の受け入れテスト <code>REQ-w9qt.example-test.test.ts</code> は規則が何も見つけない場合を試しますが、違う規則や別のファイルで違反が出る場合は試しません。 <a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/acceptance/REQ-w9qt.example-test.test.ts#L19-L37" >受け入れテストが壊してみる設定</a>を確認できます。</dd>
+<dt>確かめ方と結果</dt><dd>規則名だけを変えた場合も、同じ規則名で別のファイルに違反を出した場合も、見本をコピーした製品の <code>whyline test</code> は <code>app-dependencies</code> と <code>src/order/app/import.ts</code> を示して失敗しました。
+<details><summary>規則名とファイル名を別々に変えた結果を開く</summary>
+<p>検証用の <code>.dependency-cruiser.cjs</code> で、1 回目は規則を <code>src/order/wrong-rule</code> に改名しました。2 回目は名前を戻し、<code>domain/io.ts</code> から <code>node:fs</code> を読み込むときに違反が出るよう変えました。失敗の文言を抜粋します。</p>
+<pre># 同じファイルで別の規則が違反
+$ node_modules/.bin/whyline test   exit=1
+app-dependencies の違反が見つかりません。 src/order/app/import.ts
+
+# 同じ規則で別のファイルが違反
+$ node_modules/.bin/whyline test   exit=1
+app-dependencies の違反が見つかりません。 src/order/app/import.ts
+
+# 元に戻した後
+$ node_modules/.bin/whyline test   exit=0
+{"rules":0,"violations":0}</pre>
+</details>
+<p class="verdict">確認結果　通った（規則名とファイル名の片方だけが一致しても製品のテストは失敗）</p></dd>
+<dt>これで分かること</dt><dd>一方だけが一致する 2 通りを試し、<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/example.test.ts#L74-L92" >規則名とファイル名を同時に照合する条件</a>が効くと確認しました。</dd>
+</dl>
+</article>
+<article id="count">
+<h3>4. 違反が 256 件でも製品の検査が失敗するか</h3>
+<dl>
+<dt>自動の検査で足りない理由</dt><dd>REQ-w9qt の受け入れテストには、終了コードが 0 に戻る 256 件の違反を一度に入れる例がありません。</dd>
+<dt>確かめ方と結果</dt><dd>製品の <code>app</code> に違反を 256 件置くと、<code>depcruise src</code> は終了コード 0 を返し、<code>whyline test</code> と製品の <code>mise run check</code> はともに 1 を返しました。
+<details><summary>違反の件数と終了コードを開く</summary>
+<p><code>src/order/app/many/</code> に 0 から 255 までの番号で <code>.ts</code> を作り、すべてに次の 2 行を入れました。</p>
+<pre>import type { fileStore } from "../../adapters/file-store.ts";
+export type X = typeof fileStore;</pre>
+<p>通常の集計、JSON の集計から抜き出した値、製品の検査に出た最初の違反を示します。</p>
+<pre>$ node_modules/.bin/depcruise src   exit=0
+x 256 dependency violations (256 errors, 0 warnings). 266 modules, 268 dependencies cruised.
+
+$ node_modules/.bin/depcruise --output-type json src   exit=0
+{ error: 256, violations: 256, first: 'src/order/app/many/0.ts' }
+
+$ node_modules/.bin/whyline test   exit=1
+src/order/app-dependencies src/order/app/many/0.ts -&gt; src/order/adapters/file-store.ts
+$ mise run check   exit=1
+[check] $ ./node_modules/.bin/whyline test
+src/order/app-dependencies src/order/app/many/0.ts -&gt; src/order/adapters/file-store.ts
+[check] ERROR task failed</pre>
+</details>
+<p class="verdict">確認結果　通った（違反が 256 件でも製品の検査は失敗）</p></dd>
+<dt>これで分かること</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/dependency-cruiser.cjs#L3-L14" >型だけの読み込みも調べる設定</a>と<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/example.test.ts#L94-L102" >違反一覧の判定</a>が製品で働きました。件数にかかわらず、一覧に 1 件でも残れば同じ条件で失敗します。</dd>
+</dl>
+</article>
+</section>
+<footer><a href="#top">先頭に戻る</a>　・　<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/ledger/specs.cue#L321-L327" >要件 REQ-w9qt</a>　・　<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/ledger/decisions.cue#L343-L352" >決定 DEC-w4rn</a>　・　<a href="https://github.com/hyt-sasaki/whyline/blob/dca16c7/config/layers/example.test.ts#L1-L13" >製品で使う手順</a></footer>
+</main>
+</body>
+</html>
+
+<!-- explainer-check: ok dca16c7c4717fc8a3e09a61c1a3a9c5b3fa3d896 -->
