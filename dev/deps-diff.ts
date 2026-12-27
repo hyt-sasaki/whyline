@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
-import { createRequire, isBuiltin, registerHooks } from "node:module";
+import { isBuiltin } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 
 const kit = join(import.meta.dirname, "..");
+const cli = join(kit, "node_modules/dependency-cruiser/bin/dependency-cruiser.mjs");
 const config = join(kit, "config/dependency-cruiser.cjs");
 type Edge = readonly [from: string, to: string];
 export type DependencyDiff = {
@@ -24,7 +24,7 @@ function inspect(ref: string): Edge[] {
     execFileSync("tar", ["-xf", "-"], { cwd: dir, input: archive });
     symlinkSync(join(kit, "node_modules"), join(dir, "node_modules"), "dir");
     const result = JSON.parse(execFileSync(process.execPath,
-      [import.meta.filename, "--cruise", "--config", config, "--output-type", "json", "src"], {
+      [cli, "--config", config, "--output-type", "json", "src"], {
         cwd: dir, encoding: "utf8", maxBuffer: 32 * 1024 * 1024,
       })) as { modules: Module[] };
     const modules = result.modules.filter(({ source }) => source.startsWith("src/"));
@@ -105,22 +105,7 @@ function diagram(edges: Edge[], changed: Set<string>, touched: Set<string>, colo
   return ["\x60\x60\x60mermaid", "flowchart LR", ...labels, ...links, ...styles, "\x60\x60\x60"].join("\n");
 }
 
-if (process.argv[2] === "--cruise") {
-  // Cruiser 18.9.1 expects TypeScript 7's AST API from 7.1 or later. Keep the
-  // compiler used by the kit unchanged; only this subprocess uses the fallback parser.
-  // Remove the alias and this hook once the pinned TS >=7.1 cruises src/ with type imports enabled.
-  const resolve = createRequire(import.meta.url).resolve;
-  const fallback = resolve("typescript-for-deps");
-  const manifest = resolve("typescript-for-deps/package.json");
-  registerHooks({
-    resolve(specifier, context, next) {
-      return next(specifier === "typescript" ? fallback : specifier === "typescript/package.json" ? manifest : specifier, context);
-    },
-  });
-  const cli = join(kit, "node_modules/dependency-cruiser/bin/dependency-cruiser.mjs");
-  process.argv.splice(1, 2, cli);
-  await import(pathToFileURL(cli).href);
-} else try {
+try {
   const [baseRef, headRef, format, ...extra] = process.argv.slice(2);
   if (!baseRef || !headRef || (format !== undefined && format !== "--json") || extra.length) {
     throw new Error("使い方: mise run deps:diff -- <base> <head> [--json]");
