@@ -29,6 +29,35 @@ function example(name: string) {
   return html.replace("</html>", `${count}${heading}</html>`);
 }
 
+test("SVG の pointer-events は拒否し、style に移すと通る", () => {
+  const html = count + heading + '<svg viewBox="0 0 16 16"><path pointer-events="none" d="M0 0H16"/></svg>';
+  const result = run(html);
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /<path>.*pointer-events 属性.*CSS.*style.*移す.*消.*載.*確かめ.*一覧.*足/);
+  const fixed = run(html.replace('pointer-events="none"', 'style="pointer-events:none"'));
+  assert.equal(fixed.status, 0, fixed.stderr);
+});
+
+test("一覧にない属性を大文字でも検出し、空白や 0 も値として扱う", () => {
+  const result = run(count + heading +
+    '<p FOO="1" datafoo="0" aria=" ">例</p><svg><pattern patternUnits="userSpaceOnUse"/></svg>');
+  assert.equal(result.status, 1, result.stderr);
+  for (const name of ["foo", "datafoo", "aria"]) assert.ok(result.stderr.includes(`<p> の ${name} 属性`), result.stderr);
+  assert.match(result.stderr, /<pattern>.*patternUnits 属性/i);
+});
+
+test("SVG の属性名、data- と aria-、値のない属性、本文のコード例を通す", () => {
+  const result = run(`${count}${heading}
+    <svg viewBox="0 0 16 16" preserveAspectRatio="xMidYMid" xmlns:xlink="http://www.w3.org/1999/xlink">
+      <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" gradientTransform="rotate(90)"/></defs>
+      <use xlink:href="#g"/>
+    </svg>
+    <button CLASS="a" DATA-Test="0" ARIA-label="例" disabled>答え</button>
+    <button disabled="" foo="">例</button><select><option selected>例</option></select>
+    <!-- <p foo="1"> --><code>&lt;svg pointer-events="none"&gt;</code>`);
+  assert.equal(result.status, 0, result.stderr);
+});
+
 test("ラジオボタンの value を見つけ、選択肢を見分ける方法を示す", () => {
   const result = run(count + heading + '<input type="radio" name="answer" value="0">');
   assert.equal(result.status, 1, result.stderr);
@@ -57,9 +86,10 @@ test("template の中や input 以外の要素でも属性を調べる", () => {
 
 test("入力欄の name が form のプロパティと重なっても属性を調べる", () => {
   const result = run(count + heading +
-    '<form onexample><input name="localName"><input name="getAttributeNames"></form>');
+    '<form onexample foo="1"><input name="localName"><input name="getAttributeNames"><input name="getAttribute"></form>');
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stderr, /<form>.*onexample 属性.*消/);
+  assert.match(result.stderr, /<form>.*foo 属性.*style/);
 });
 
 test("id と :checked を使う答え合わせ、コメントや本文に書いた例は通る", () => {
