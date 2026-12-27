@@ -1,6 +1,7 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { globSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
+import { baseCommit, git } from "./check-base.ts";
 
 const root = realpathSync(join(import.meta.dirname, ".."));
 const config = "config/instruction-rules.cue";
@@ -17,10 +18,6 @@ function lines(file: string): string[] {
   return readFileSync(join(root, file), "utf8").split(/\r?\n/);
 }
 
-function object(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function failAt(id: string, { file, line }: Location, fix: string): void {
   console.error(`${file}:${line}: ${id}: ${fix}`);
   process.exitCode = 1;
@@ -32,15 +29,15 @@ function ruleLocation(id: string): Location {
 }
 
 function rules(base?: string): Rules | undefined {
-  if (base && !git("ls-tree", base, "--", config)) {
+  if (base && !git(root, "ls-tree", base, "--", config)) {
     // 移行する PR の基点には、まだ JSON の一覧がある。
-    if (!git("ls-tree", base, "--", legacyConfig)) return;
-    const rows: (Rule & { id: string })[] = JSON.parse(git("show", base + ":" + legacyConfig));
+    if (!git(root, "ls-tree", base, "--", legacyConfig)) return;
+    const rows: (Rule & { id: string })[] = JSON.parse(git(root, "show", base + ":" + legacyConfig));
     return Object.fromEntries(rows.map((row) => [row.id, row]));
   }
 
   const result = spawnSync("cue", ["export", ...(base ? ["cue:", "-"] : [config]), "-e", "rules"], {
-    input: base ? git("show", base + ":" + config) : undefined,
+    input: base ? git(root, "show", base + ":" + config) : undefined,
     cwd: root, encoding: "utf8", timeout: 15_000,
   });
   if (result.error) throw result.error;
@@ -53,30 +50,12 @@ function rules(base?: string): Rules | undefined {
   process.exitCode = 1;
 }
 
-function git(...args: string[]): string {
-  return execFileSync("git", args, { cwd: root, encoding: "utf8", timeout: 15_000 }).trim();
-}
-
-function baseCommit(): string {
-  if (process.env.GITHUB_EVENT_NAME === "pull_request") {
-    const path = process.env.GITHUB_EVENT_PATH;
-    if (!path) throw new Error("PR イベントを読めません。");
-    const event: unknown = JSON.parse(readFileSync(path, "utf8"));
-    const base = object(event) && object(event.pull_request) && event.pull_request.base;
-    const sha = object(base) ? base.sha : undefined;
-    if (typeof sha !== "string" || !/^[a-f0-9]{40}$/.test(sha)) throw new Error("PR の基点の SHA がありません。");
-    return git("rev-parse", "--verify", sha + "^{commit}");
-  }
-  const remote = git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/main");
-  return git("merge-base", "HEAD", remote || "refs/heads/main");
-}
-
 function unwrittenIds(entries: Rules): string[] {
   return Object.keys(entries).filter((id) => entries[id].why_prose === unwritten);
 }
 
 function verifyUnwritten(entries: Rules): void {
-  const before = rules(baseCommit());
+  const before = rules(baseCommit(root));
   if (!before) return;
   const previous = new Set(unwrittenIds(before));
   const next = unwrittenIds(entries);
