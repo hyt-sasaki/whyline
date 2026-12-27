@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>whyline test で 2 本が逆順に失敗したら | #286</title>
+<style>
+:root{color-scheme:light;--ink:#152f40;--teal:#006b62;--pale:#d7f2ec;--rust:#a3381f;--mild:#ffecdf;--line:#ccdcd9;--dim:#465c68;--paper:#fbfcf9;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{font-family:system-ui,-apple-system,"Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif;background:var(--paper);color:var(--ink);font-size:16px;line-height:1.8;overflow-wrap:anywhere;font-kerning:normal}
+body{margin:0;border-top:5px solid var(--teal)}
+main{width:min(100%,820px);margin:auto;padding:24px clamp(18px,5vw,40px) 56px}
+a{color:var(--teal);text-decoration-line:underline;text-decoration-thickness:1px;text-underline-offset:.2em}
+a:hover{color:var(--rust)}
+a:focus-visible,summary:focus-visible,input:focus-visible+label{outline:3px solid #c0672f;outline-offset:3px}
+h1,h2,h3,h4,p,figure,dl,dd,pre,fieldset{margin:0}
+h1,h2,h3,h4{font-feature-settings:"palt";letter-spacing:.015em;line-height:1.4;text-wrap:balance}
+h1{font-size:clamp(1.57rem,4.5vw,2.38rem);margin:.42em 0 .45em}
+h2{font-size:clamp(1.35rem,3.7vw,1.78rem);margin:0 0 .65em}
+h3{font-size:1.18rem;margin:.35em 0 .7em}
+h4{font-size:1.04rem;margin:1.2em 0 .4em}
+p+p{margin-top:.6em}
+p{max-width:48em}
+code,pre,.digits{font-family:var(--mono);font-variant-numeric:tabular-nums}
+code{font-size:.91em;border:1px solid #dde7e3;border-radius:4px;padding:.06em .2em;background:#f2f6f4;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.eyebrow,.number,.caption,.proof,.path,figcaption,.stamp{font-size:.86rem;line-height:1.65;color:var(--dim)}
+.eyebrow,.number{font-weight:720;color:var(--teal);letter-spacing:.045em}
+.eyebrow{display:flex;gap:.45em .85em;align-items:baseline;flex-wrap:wrap}
+.eyebrow span{font:700 .94rem var(--mono);letter-spacing:-.01em}
+.lead{font-size:1.03rem}
+.warn{margin-top:18px;background:#fff2df;padding:13px 16px;border-inline-start:4px solid #b85a1e;border-radius:0 7px 7px 0;color:#633312;font-size:.93rem;line-height:1.68}
+.warn strong{font-size:1.02rem}
+.warn p+p{margin-top:.32em}
+.warn code{color:inherit;background:#fffaf2;border-color:#ecd6b7}
+section{margin-top:36px;border-top:1px solid var(--line);padding-top:25px}
+section .number{display:block;margin-bottom:.42em}
+figure{margin:20px auto 12px}
+.page-figure{background:white;border:1px solid var(--line);border-radius:10px;padding:clamp(8px,1.6vw,18px)}
+svg{display:block;margin:0 auto;width:100%;height:auto;max-width:545px;overflow:visible}
+svg text{fill:var(--ink);font-size:12px;font-weight:560}
+svg text.mono{font-family:var(--mono);font-size:12px;font-weight:700}
+svg .hint{fill:var(--dim);font-size:11px;font-weight:470}
+svg a text{text-decoration:underline;text-underline-offset:2px}
+svg a:hover rect{stroke:var(--ink);stroke-width:2.3}
+figcaption{text-align:center;margin:7px auto 0}
+.path{margin:.75em 0;display:flex;gap:.3em .9em;flex-wrap:wrap}
+.path code,a code{color:inherit;background:none;border:0;padding:0}
+.note{margin:16px 0;padding:0 0 0 16px;border-inline-start:3px solid var(--teal)}
+.note strong{color:var(--teal)}
+.note p{margin-top:.32em}
+.map{margin-bottom:17px}
+.decisions{margin:18px 0}
+.decisions dt{font-weight:750}
+.decisions dd{margin:3px 0 14px}
+.challenge{border:0;min-width:0;padding:0;margin-top:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.challenge input{position:absolute;width:1px;height:1px;opacity:0}
+.challenge label{display:block;border:1px solid #a6c9c3;border-radius:6px;text-align:center;padding:10px 6px;cursor:pointer;background:white;font:700 1.12rem var(--mono);color:var(--teal)}
+.challenge input:checked+label{background:var(--teal);border-color:var(--teal);color:white}
+.challenge label:hover{box-shadow:0 0 0 1px var(--teal)}
+.answer{grid-column:1/-1;background:var(--pale);border-radius:8px;padding:15px;display:none}
+#q0:checked~.for0,#q1:checked~.for1,#q2:checked~.for2{display:block}
+.answer b{color:var(--teal)}
+.for0,.for2{background:#fff2df}
+article{padding:23px 0 0;margin-top:23px;border-top:1px dashed var(--line)}
+article:last-child{padding-bottom:9px}
+.stamp{margin:10px 0}
+.stamp a{font:600 .87rem/1.6 var(--mono);overflow-wrap:anywhere}
+.evidence{margin:13px 0}
+.evidence dt{font-size:.8rem;color:var(--dim);font-weight:730;margin-top:11px}
+.evidence dd{margin-top:2px}
+.observed{color:var(--teal);font-weight:770}
+details{margin-top:10px;border:1px solid var(--line);border-radius:7px;min-width:0;background:white}
+summary{cursor:pointer;padding:10px 13px;line-height:1.55;font-size:.92rem;font-weight:625;color:var(--teal)}
+details[open] summary{border-bottom:1px solid var(--line)}
+details>p,.inside{padding:12px 14px;font-size:.9rem}
+pre{padding:14px 15px;max-width:100%;overflow-x:auto;white-space:pre;overflow-wrap:normal;font-size:.8rem;line-height:1.58;background:#142e3c;color:#e3f1ef;border-radius:0 0 6px 6px;tab-size:2}
+pre+pre{border-top:1px solid #4e6771}
+table{width:100%;border-spacing:0;table-layout:fixed;font-variant-numeric:tabular-nums;font-size:.93rem;line-height:1.5;margin:16px 0 9px}
+th,td{padding:9px 5px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--dim);background:#edf3f1;font-weight:640}
+caption{text-align:left;font-size:.88rem;color:var(--dim);padding-bottom:.45em}
+.waves{display:flex;gap:3px;margin:13px 0}
+.waves span{flex:1;display:flex;align-items:center;justify-content:center;background:var(--pale);border-bottom:3px solid var(--teal);color:var(--teal);font-size:.84rem;font-weight:680;min-height:33px}
+.chart{margin:18px 0 0}
+.bar{display:grid;grid-template-columns:5.5em 1fr 6.1em;gap:10px;align-items:center;margin:8px 0;font-size:.88rem;line-height:1.5}
+.bar .track{height:15px;background:#eef3f2;border-radius:2px;overflow:hidden}
+.track i{display:block;background:var(--teal);height:100%}
+.old .track i{background:repeating-linear-gradient(135deg,#586f84 0,#586f84 5px,#7992a5 5px,#7992a5 7px)}
+.bar b{font-variant-numeric:tabular-nums;text-align:right}
+.bar:nth-child(3){margin-top:18px}
+.bench{margin:17px 0 9px;padding:12px 13px;background:var(--pale);color:#084d49;border-radius:7px;font-weight:650;font-size:.96rem}
+footer{border-top:1px solid var(--line);margin-top:32px;padding-top:14px;font-size:.85rem;color:var(--dim)}
+@media(max-width:480px){main{padding-top:17px}html{font-size:15px}.eyebrow{font-size:.8rem}.warn{padding:10px 12px}.path{font-size:.87rem}.bar{grid-template-columns:5.2em 1fr 5.9em;gap:7px}th,td{font-size:.89rem}.lead{font-size:1rem}section{margin-top:25px;padding-top:20px}.page-figure{padding:5px}figcaption{padding:0 5px 4px}.stamp a{font-size:.83rem}}
+@media print{body{border:none}main{width:100%;padding:0}details,figure,article{break-inside:avoid}a{color:inherit}}
+h1 span{display:inline-block}
+.bar{grid-template-columns:6.5em 1fr 7.2em}
+.bar span,.bar b{white-space:nowrap}
+#predict{margin-top:.7em}
+.answer p{margin-top:.28em}
+@media(max-width:480px){.bar{grid-template-columns:6.5em 1fr 6.9em;gap:6px}}
+.bench.failure{color:#762816;background:#fcece4}
+.new .track i{background:#a3381f}
+</style>
+</head>
+<body><main>
+<header>
+<p class="eyebrow"><span>whyline test</span> <a href="https://github.com/hyt-sasaki/whyline/issues/286" target="_blank" rel="noopener">#286</a>  PR「何が変わるか」「判断してほしいこと」の補足</p>
+<h1><span>同時に走らせても、</span><span>失敗はファイル名順に</span></h1>
+<p class="lead"><strong>以前の調査</strong>　<a href="https://github.com/hyt-sasaki/whyline/issues/114" target="_blank" rel="noopener">#114</a> で検査の待ち時間を調べたところ、4 コアの機械で開発者が待つ 122 秒のうち約 121 秒が受け入れテスト 26 本の実行時間だった。</p>
+<p><strong>今回の対象（4 コア）</strong>　<code>whyline test</code> は 41 本の受け入れテストをこの環境で最大 4 本ずつ動かせる。最後の 1 本が終わってから結果をまとめて出す。</p>
+<p class="bench failure">GitHub が HTTP 403 を返し、変更前後の全検査は 2 回ずつ途中で止まった。検査全体の待ち時間がどれだけ変わったかは分からない。</p>
+<div class="warn"><p><strong>未検証 5 件</strong>　GitHub での照合 3 件（main の必須チェック、配布したスキル、<a href="https://github.com/hyt-sasaki/whyline/issues/286" target="_blank" rel="noopener">#286</a> 本文の ID）と、受け入れテストの 10 回連続合格、検査が完了するまでの時間の比較が残る。</p><p><a href="https://github.com/hyt-sasaki/whyline/pull/319" target="_blank" rel="noopener">#319</a> と <a href="https://github.com/hyt-sasaki/whyline/pull/320" target="_blank" rel="noopener">#320</a> を取り込む前は、編集後のフックが 2 秒を超えた。41 本を続けて実行する際に再現するかを確かめたい。</p></div>
+</header>
+<section id="sequence">
+<span class="number">01　実行と出力</span>
+<h2>先に失敗した z が、なぜ後に出るのか</h2>
+<p>2 本を同時に実行できるとき、回帰テストの <code>a.test.ts</code> は開始を記録し、<code>z.test.ts</code> が先に失敗して終わるのを待つ。</p>
+
+<figure class="page-figure">
+<svg viewBox="0 0 340 281" role="img" aria-labelledby="flow-title flow-desc">
+<title id="flow-title">z が先に終わり、a が先に表示される</title>
+<desc id="flow-desc">a が開始した後に z が失敗する。a も失敗して全件の結果がそろうと、a、z の順に表示される。横幅は時間の比率を表さない。</desc>
+<defs><marker id="arrow" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path fill="#677d8a" d="M0 0L5 2.5 0 5z"/></marker></defs>
+<a href="https://github.com/hyt-sasaki/whyline/blob/166c2fc/src/tools/test.ts#L97-L103" target="_blank" rel="noopener">
+<text x="11" y="22">変更前</text>
+<path d="M92 18H196" stroke="#006b62" stroke-width="15" stroke-linecap="round" opacity=".75"/>
+<path d="M215 10H278L286 18L278 26H215Z" fill="#a3381f" opacity=".8"/>
+<text x="145" y="43" text-anchor="middle" class="mono">a.test.ts</text>
+<text x="250" y="43" text-anchor="middle" class="mono">z.test.ts</text>
+</a>
+<path d="M10 57H330" stroke="#d3dfdf" fill="none"/>
+<g transform="translate(0 60)">
+<text x="11" y="20">変更後</text><path d="M62 16H320" stroke="#677d8a" stroke-width="1.3" marker-end="url(#arrow)"/>
+<text x="208" y="34" class="hint">時間の流れ</text>
+<a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/dev/kit-tests/whyline-test.test.ts#L66-L84" target="_blank" rel="noopener">
+<text x="11" y="62" class="mono">a.test.ts</text>
+<path d="M92 56H278" stroke="#006b62" stroke-width="17" stroke-linecap="round"/>
+<circle cx="92" cy="56" r="4.4" fill="#fff"/>
+<path d="M274 52l8 8m-8 0l8-8" stroke="white" stroke-width="2"/>
+<text class="hint" x="90" y="82">開始</text>
+<text x="252" y="82" text-anchor="middle" class="hint">2 番目に失敗</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/dev/kit-tests/whyline-test.test.ts#L85-L100" target="_blank" rel="noopener">
+<text x="11" y="108" class="mono">z.test.ts</text>
+<path d="M127 94H200L209 102L200 110H127Z" fill="#a3381f"/>
+<path d="M193 98l8 8m-8 0l8-8" stroke="#fff" stroke-width="2"/>
+<text x="193" y="126" class="hint" text-anchor="middle">1 番目に失敗</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/test.ts#L142-L150" target="_blank" rel="noopener">
+<path d="M209 102H302M286 56H302" stroke-width="1.6" stroke="#758a93" stroke-dasharray="3 3" fill="none"/>
+<path d="M302 41V139H94V166" stroke-width="1.7" stroke="#677d8a" marker-end="url(#arrow)" fill="none"/>
+<circle cx="302" cy="56" r="3.5" fill="#152f40"/><circle cx="302" cy="102" r="3.5" fill="#152f40"/>
+<text x="186" y="157" class="hint">全件がそろうまで待つ</text></a>
+<text x="11" y="191">出力</text>
+<a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/test.ts#L142-L150" target="_blank" rel="noopener">
+<rect id="out1" x="60" y="172" rx="14" width="111" height="30" fill="#d7f2ec" stroke="#006b62"/>
+<text data-explainer-shape="out1" x="115" y="191" class="mono" text-anchor="middle">1  a.test.ts</text>
+<path d="M176 187H197" stroke="#677d8a" stroke-width="1.6" marker-end="url(#arrow)"/>
+<path id="out2" d="M203 172H307L322 187L307 202H203Z" fill="#ffecdf" stroke="#a3381f"/>
+<text data-explainer-shape="out2" x="260" y="191" class="mono" text-anchor="middle">2  z.test.ts</text>
+</a>
+</g>
+</svg>
+<figcaption>2 本を動かす回帰テストの例。横の長さは実測時間を表さない。</figcaption>
+</figure>
+<p><code>whyline test</code> がファイル名順に番号を振り、先に終わった <code>z</code> の結果を 2 番目に、後から終わった <code>a</code> の結果を 1 番目に置く。</p>
+<p>すべての結果を一覧の順に <code>reportChecks</code> に渡すので、規則や ID で JSON の行を並べる処理は従来のまま使える。</p>
+<p class="path"><a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/kernel/graph.ts#L43-L50" target="_blank" rel="noopener">① ファイル一覧</a>  <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/test.ts#L142-L150" target="_blank" rel="noopener">② 結果を集める処理</a>  <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/kernel/check-output.ts#L20-L30" target="_blank" rel="noopener">③ JSON の並び順</a> </p>
+</section>
+<section id="decisions">
+<span class="number">02　決めたこと</span>
+<h2>どこで並べ、何を共有するか</h2>
+<div class="note"><strong>同じ場所に書くテストがある場合</strong>
+<p>たとえば 2 本が同じ <code>result.json</code> に書くと、片方が読み返す前にもう片方が上書きすることがある。書き込み先の一時フォルダーをファイルごとに分ければ、この上書きを防げる。</p></div>
+
+<figure class="page-figure map">
+<svg data-deps-map viewBox="0 0 340 202" role="img" aria-labelledby="map-title map-desc">
+<title id="map-title">実行の順序と検査の呼び出し方</title>
+<desc id="map-desc">2 ファイル間の依存は変わらない。左は 1 本ずつの実行が重なるようになった。右は CLI に加えて関数からも終了コードを受け取れる。</desc>
+<g id="file-runners">
+<rect x="5" y="5" width="159" height="192" rx="7" fill="#f1f9f6" stroke="#89b7af"/>
+<a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/test.ts#L142-L150" target="_blank" rel="noopener">
+<text x="84.5" y="29" text-anchor="middle" class="mono">tools/test.ts</text>
+<text x="84.5" y="54" text-anchor="middle" class="hint">1 本ずつ待つ</text>
+<path d="M30 74H83" stroke="#006b62" stroke-width="9" stroke-linecap="round"/>
+<path d="M95 69H134L140 74L134 79H95Z" fill="#a3381f"/>
+<path d="M84 89v15m-4-5 4 5 4-5" fill="none" stroke="#006b62" stroke-width="1.7"/>
+<path d="M30 118H132" stroke="#006b62" stroke-width="9" stroke-linecap="round"/>
+<path d="M50 128H89L95 133L89 138H50Z" fill="#a3381f"/>
+<text x="84.5" y="160" text-anchor="middle">並行して実行</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/test.ts#L39-L50" target="_blank" rel="noopener">
+<text x="84.5" y="181" text-anchor="middle" class="mono">execFile</text></a>
+</g>
+<g id="check-callers">
+<rect x="176" y="5" width="159" height="192" rx="7" fill="#f3f7fa" stroke="#9aafbe"/>
+<a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/check.ts#L60-L72" target="_blank" rel="noopener">
+<text x="255.5" y="29" text-anchor="middle" class="mono">tools/check.ts</text>
+<text x="255.5" y="54" text-anchor="middle" class="hint">終了コードは CLI だけ</text>
+<g fill="none" stroke="#365468" stroke-width="1.6">
+<path d="M209 66H233V82H209Z M214 71l3 3-3 3 M220 77h6"/>
+<path d="M238 74H272m-4-4 4 4-4 4"/>
+<circle cx="285" cy="74" r="8" fill="#365468"/>
+<path d="M255 89v15m-4-5 4 5 4-5"/>
+<path d="M209 109H233V125H209Z M214 114l3 3-3 3 M220 120h6"/>
+<path d="M238 117H249L262 126H272m-4-4 4 4-4 4"/>
+<path d="M238 137H249L262 126"/>
+<circle cx="285" cy="126" r="8" fill="#365468"/>
+<path d="M216 130l-7 7 7 7 M226 130l7 7-7 7 M223 130l-4 14" stroke="#006b62" stroke-width="2"/>
+</g>
+<text x="255.5" y="160" text-anchor="middle">関数でも返す</text>
+<text x="255.5" y="181" text-anchor="middle" class="mono">runCheck(args)</text></a>
+</g>
+</svg>
+<figcaption>変更した src 内の 2 ファイル。下向きの矢印は各ファイルの変更、右の図の黒丸は終了コードを表す。依存の追加・削除は 0 件。</figcaption>
+</figure>
+<dl class="decisions">
+<dt><a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/test.ts#L142-L150" target="_blank" rel="noopener">テストをいくつ同時に走らせるか</a> </dt>
+<dd>同時に走らせる数は Node.js の <code>os.availableParallelism()</code> が返す値を上限とし、1 本終わるたびに次の 1 本を始める。製品の機能が実装待ちのときは、該当する要求に <code>pending</code> の印を付ける。その要求のテストも 1 本と数え、型検査を終えてから実行する。</dd>
+<dt><a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/check.ts#L60-L72" target="_blank" rel="noopener">検査をどう呼び出すか</a> </dt>
+<dd><a href="https://github.com/hyt-sasaki/whyline/issues/287" target="_blank" rel="noopener">#287</a> で検査の起動回数を減らせるように、<code>whyline check</code> と同じ引数を受け取る <code>runCheck(args)</code> を公開する。この関数は呼び出し元のプロセスで同じ結果を出力し、終了コードを返す。編集後のフックは検査結果を返す <code>check(args)</code> を引き続き使う。CLI を起動する <code>src/main.ts</code> は検査用ライブラリの Oxigraph を読み込まない。</dd>
+</dl>
+<p class="path"><a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/ledger/specs.cue#L215-L221" target="_blank" rel="noopener">REQ-8nye</a>  <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/test.ts#L104-L111" target="_blank" rel="noopener">型検査とテストの順序</a>  <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/edit-feedback.ts#L1-L12" target="_blank" rel="noopener">編集後のフック</a>  <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/check.ts#L13-L21" target="_blank" rel="noopener">Oxigraph を使う処理</a> </p>
+<details><summary>変更の地図の根拠</summary><p>比較したのは <a href="https://github.com/hyt-sasaki/whyline/commit/166c2fc" target="_blank" rel="noopener">変更前 166c2fc</a> と <a href="https://github.com/hyt-sasaki/whyline/commit/a95b948" target="_blank" rel="noopener">変更後 a95b948</a> の製品コード。図の下向き矢印は同じファイル内での変更を示す。</p><pre tabindex="0">mise run deps:diff -- 166c2fc a95b948 --json
+{
+  "nodes": [],
+  "edges": []
+}</pre></details>
+</section>
+<section id="question">
+<span class="number">03　コードを読んで予想する</span>
+<h2>片方だけが途中で終わったら？</h2>
+<p>1 本は合格し、もう 1 本は実装待ちで型検査を通った後、テストの途中で <code>process.exit(0)</code> を呼んだ。</p>
+<p id="predict"><strong><code>whyline test</code> は 0・1・2 のどれを返すだろうか。</strong></p>
+<p class="path"><a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/test.ts#L15-L20" target="_blank" rel="noopener">完了の記録</a>  <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/test.ts#L87-L94" target="_blank" rel="noopener">ファイルごとの照合</a>  <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/test.ts#L116-L124" target="_blank" rel="noopener">途中終了の扱い</a> </p>
+<fieldset class="challenge" aria-labelledby="predict">
+<input type="radio" id="q0" name="exit" value="0"><label for="q0">0</label>
+<input type="radio" id="q1" name="exit" value="1"><label for="q1">1</label>
+<input type="radio" id="q2" name="exit" value="2"><label for="q2">2</label>
+<div class="answer for0"><b>もう 1 本が合格しても違反になる</b><p>もう 1 本の合格は、途中で終わったファイルが最後まで動いた証拠にはならない。終了コードは 1。<code>test:summary</code> にそのファイルのパスと 1 件以上のテストが記録されなければ、実装待ちでも REQ-29tc の違反になる。 <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/test.ts#L15-L20" target="_blank" rel="noopener">完了の記録</a> <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/test.ts#L87-L94" target="_blank" rel="noopener">ファイルごとの照合</a> </p></div>
+<div class="answer for1"><b>正解</b><p>終了コードは 1。<code>test:summary</code> にそのファイルのパスと 1 件以上のテストが記録されなければ、実装待ちでも REQ-29tc の違反になる。 <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/test.ts#L116-L124" target="_blank" rel="noopener">途中終了の扱い</a> <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/ledger/specs.cue#L113-L119" target="_blank" rel="noopener">REQ-29tc</a> </p></div>
+<div class="answer for2"><b>この例の終了コードは 1</b><p>テストを実行する <code>node --test</code> 自体がシグナルで止まった場合は、評価できないため 2 を返す。この例はテスト自身が 0 で終了しており、完了を確認できないため違反になる。 <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/test.ts#L39-L50" target="_blank" rel="noopener">シグナルの扱い</a> <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/test.ts#L116-L124" target="_blank" rel="noopener">途中終了の扱い</a> </p></div>
+</fieldset>
+</section>
+<section id="evidence">
+<span class="number">04　PR「見てほしい所」の根拠</span>
+<h2>確かめたこと</h2>
+<p class="stamp">確かめたコミット　<a href="https://github.com/hyt-sasaki/whyline/commit/a95b948" target="_blank" rel="noopener">a95b948961cbae76067cde80f4a0c0f98220fcf0</a> </p>
+<article id="output">
+<h3>全成功と 2 本失敗の出力</h3>
+<dl class="evidence">
+<dt>確かめたこと</dt><dd>同じ製品に新旧のキットを入れても、標準出力と終了コードが一致するか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>受け入れテストは一度に 1 つの版だけを使う。新旧のキットの出力を同じ入力で比べるテストはまだない。</dd>
+<dt>確かめ方と結果</dt><dd>同じ製品のコミットでパッケージだけを入れ替え、各条件で同じ環境変数を渡して <code>node_modules/.bin/whyline test</code> の標準出力と終了コードを照合する。全成功と 2 本失敗の例はそのまま比べ、別に用意した例だけ、失敗理由に含めた経過ミリ秒と一時パスをそろえる。 3 本すべてが成功すると両方とも終了 0、2 本が失敗すると両方とも終了 1。標準出力は改行も含めて一致した。<span class="observed">通った。</span></dd>
+<dt>これで足りると言える理由</dt><dd>製品のファイル、作業フォルダー、引数を固定した。遅い <code>REQ-0003.a.test.ts</code> と速い <code>REQ-0003.z.test.ts</code> が失敗し、子フォルダーの 1 本は成功する。失敗の件数だけでなく、ファイル名・理由・直し方・集計まで比較できる。</dd>
+</dl>
+<details><summary>同じ製品で実行したコマンドと出力</summary><p><a href="https://github.com/hyt-sasaki/whyline/commit/166c2fc" target="_blank" rel="noopener">変更前のキット</a> と <a href="https://github.com/hyt-sasaki/whyline/commit/a95b948" target="_blank" rel="noopener">変更後のキット</a> を別々にパッケージ化した。比較用の製品は手元の 1 コミットに固定した。山かっこは作業場所によって変わるパスを示す。出力は両方に共通する。</p><pre tabindex="0">git rev-parse HEAD
+13de939f548e1e522b6d75ef7be2063574ea087f
+node -v
+v24.23.0
+cue version
+cue version v0.18.0
+node -p 'require("node:os").availableParallelism()'
+4
+
+npm pack --silent --pack-destination &lt;各版の出力先&gt;
+whyline-kit-0.0.0.tgz
+npm install --no-save --no-package-lock --no-fund --no-audit &lt;各版のパッケージ&gt;
+
+WHYLINE_CASE=pass node_modules/.bin/whyline test
+{"rules":0,"violations":0}
+
+WHYLINE_CASE=fail node_modules/.bin/whyline test
+{"rule":"REQ-8nye","verdict":"violation","id":"REQ-0003","message":"REQ-0003.a.test.ts: テスト「slow」が失敗しました: first failure","fix":"テストの失敗を確認し、原因を直してください"}
+{"rule":"REQ-8nye","verdict":"violation","id":"REQ-0003","message":"REQ-0003.z.test.ts: テスト「fast」が失敗しました: last failure","fix":"テストの失敗を確認し、原因を直してください"}
+{"rules":0,"violations":2}</pre></details>
+<details><summary>比較用の製品に置いた定義とテスト 3 本</summary><p>ここに出てくる ID は比較用の製品で作ったもの。環境変数 <code>WHYLINE_CASE</code> を切り替えると、同じファイルのまま成功、失敗、途中終了を試せる。</p><pre tabindex="0">// ledger/product.cue
+package ledger
+nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}
+nodes: "REQ-0003": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}
+
+// acceptance/REQ-0003.a.test.ts
+import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+test("slow", async (t) =&gt; {
+  const start = performance.now();
+  await delay(500);
+  if (process.env.WHYLINE_CASE === "dynamic") {
+    const dir = mkdtempSync(join(tmpdir(), "whyline-compare-"));
+    t.after(() =&gt; rmSync(dir, {recursive:true, force:true}));
+    throw new Error("first failure in " + dir + " elapsed=" + Math.round(performance.now() - start) + "ms");
+  }
+  if (process.env.WHYLINE_CASE === "fail") throw new Error("first failure");
+});
+
+// acceptance/REQ-0003.z.test.ts
+import { test } from "node:test";
+test("fast", () =&gt; {
+  if (["fail", "dynamic"].includes(process.env.WHYLINE_CASE)) throw new Error("last failure");
+});
+
+// acceptance/flows/REQ-0003.nested.test.ts
+import { test } from "node:test";
+if (process.env.WHYLINE_CASE === "stop") process.exit(0);
+if (process.env.WHYLINE_CASE === "signal") process.kill(process.ppid,"SIGKILL");
+if (process.env.WHYLINE_CASE === "test-signal") process.kill(process.pid,"SIGKILL");
+test("nested", () =&gt; {});</pre></details>
+<details><summary>時間と一時パスを含む例と、比較した 6 条件の結果</summary><p>別の例の 1 行目に含まれる一時パスと経過ミリ秒だけを置換した。行の並べ替えや空白の削除はしていない。stop は途中終了、signal は Node.js のテスト実行プロセスの停止、test-signal はその子の停止を指す。</p><pre tabindex="0">WHYLINE_CASE=dynamic node_modules/.bin/whyline test
+変更前の先頭行
+{"rule":"REQ-8nye","verdict":"violation","id":"REQ-0003","message":"REQ-0003.a.test.ts: テスト「slow」が失敗しました: first failure in /tmp/whyline-compare-COCGik elapsed=502ms","fix":"テストの失敗を確認し、原因を直してください"}
+変更後の先頭行
+{"rule":"REQ-8nye","verdict":"violation","id":"REQ-0003","message":"REQ-0003.a.test.ts: テスト「slow」が失敗しました: first failure in /tmp/whyline-compare-835Hwm elapsed=505ms","fix":"テストの失敗を確認し、原因を直してください"}
+比較に使った先頭行
+{"rule":"REQ-8nye","verdict":"violation","id":"REQ-0003","message":"REQ-0003.a.test.ts: テスト「slow」が失敗しました: first failure in &lt;tmp&gt; elapsed=&lt;time&gt;ms","fix":"テストの失敗を確認し、原因を直してください"}</pre><pre tabindex="0">pass: status=0 stdout(raw)=True stdout(normalized)=True stderr=True
+fail: status=1 stdout(raw)=True stdout(normalized)=True stderr=True
+dynamic: status=1 stdout(raw)=False stdout(normalized)=True stderr=True
+stop: status=1 stdout(raw)=True stdout(normalized)=True stderr=True
+signal: status=2 stdout(raw)=True stdout(normalized)=True stderr=True
+test-signal: status=1 stdout(raw)=True stdout(normalized)=True stderr=True
+same product 13de939f548e1e522b6d75ef7be2063574ea087f same env, cwd, command and files</pre></details>
+</article>
+<article id="bound">
+<h3>同時に走る本数と、出力を始める時点</h3>
+<table>
+<caption>開始から終了までが重なった本数と、最後の待機を解く前の出力</caption>
+<thead><tr><th>上限</th><th>用意した数</th><th>同時に実行</th><th>途中の出力</th></tr></thead>
+<tbody><tr><td>1 本</td><td>4 本</td><td>1 本</td><td>0 行</td></tr><tr><td>2 本</td><td>5 本</td><td>2 本</td><td>0 行</td></tr><tr><td>4 本</td><td>7 本</td><td>4 本</td><td>0 行</td></tr></tbody></table>
+<dl class="evidence">
+<dt>確かめたこと</dt><dd>上限を守りつつ実際に並行して走るか。先に失敗したファイルの分だけ先に出力されないか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>回帰テストの 2 本だけでは、ファイル数が上限を超えたときの同時実行数や、全件が終わる前の出力は分からない。</dd>
+<dt>確かめ方と結果</dt><dd>上限が 1・2・4 本の各条件で、上限より 3 本多いテストを用意し、1 本ずつ待機を解いて開始と終了を記録する。最大同時実行数はそれぞれ上限と一致した。最後のファイルを待たせている間は標準出力が空で、全件が終わるとファイル名順に失敗が並んだ。<span class="observed">通った。</span></dd>
+<dt>これで足りると言える理由</dt><dd>テストを 1 本ずつ解放するので、速い機械でも実行の重なりが分かる。2 本以上のときは先頭のファイルを最後に解放し、実行の順番と表示の順番を別々に照合した。</dd>
+</dl>
+<details><summary>開始・終了の記録と表示順</summary><p>＋が開始、− が終了。数字はファイル名の先頭の番号を表す。最大本数に達したら、待たせている中で最大の番号から 1 本だけ解放した。</p><pre tabindex="0">taskset -c 0 node &lt;インストールした whyline&gt; test
+taskset -c 0,1 node &lt;インストールした whyline&gt; test
+node &lt;インストールした whyline&gt; test
+{"availableParallelism": 1, "files": 4, "maximumActive": 1, "events": ["+0", "-0", "+1", "-1", "+2", "-2", "+3", "-3"], "stdoutBeforeRelease": 0, "order": ["00.test.ts", "01.test.ts", "02.test.ts", "03.test.ts"], "status": 1}
+{"availableParallelism": 2, "files": 5, "maximumActive": 2, "events": ["+0", "+1", "-1", "+2", "-2", "+3", "-3", "+4", "-4", "-0"], "stdoutBeforeRelease": 0, "order": ["00.test.ts", "01.test.ts", "02.test.ts", "03.test.ts", "04.test.ts"], "status": 1}
+{"availableParallelism": 4, "files": 7, "maximumActive": 4, "events": ["+2", "+0", "+1", "+3", "-3", "+4", "-4", "+5", "-5", "+6", "-6", "-2", "-1", "-0"], "stdoutBeforeRelease": 0, "order": ["00.test.ts", "01.test.ts", "02.test.ts", "03.test.ts", "04.test.ts", "05.test.ts", "06.test.ts"], "status": 1}</pre></details>
+<details><summary>直列の実行処理でも回帰テストが通ってしまわないか</summary><p>「先頭のファイルが開始 → 次のファイルが失敗して終了 → 先頭のファイルが失敗」の順を <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/dev/kit-tests/whyline-test.test.ts#L66-L100" target="_blank" rel="noopener">回帰テスト</a> で確認する。旧基点の直列処理を使った対照実験では、実行が重ならず想定どおり失敗した。</p><pre tabindex="0">変更前の実行処理と新しいテスト
+mise exec -- node --test --test-name-pattern=overlap &lt;作業用の写し&gt;/dev/kit-tests/whyline-test.test.ts
+  + 'start slow fast '
+  - 'start fast slow '
+変更後の実行処理と新しいテスト
+mise exec -- node --test acceptance/REQ-tbfe.size-limits.test.ts dev/kit-tests/whyline-test.test.ts
+✔ acceptance files overlap but failures are printed in filename order (1901.800917ms)
+mise exec -- taskset -c 0 node --test --test-name-pattern=overlap dev/kit-tests/whyline-test.test.ts
+✔ acceptance files overlap but failures are printed in filename order (1897.034129ms)</pre></details>
+</article>
+<article id="interruptions">
+<h3>ほかのファイルが合格したときの途中終了</h3>
+<dl class="evidence">
+<dt>確かめたこと</dt><dd>途中で止まった 1 本や、実装待ちのテストの判定を見落とさないか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>自動の検査は <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/ledger/specs.cue#L113-L119" target="_blank" rel="noopener">REQ-29tc</a> の違反を確認する。新旧の配布パッケージで、実行プロセスが止まったときの標準エラーまで照合する検査はない。</dd>
+<dt>確かめ方と結果</dt><dd>実装待ちのファイルを、途中終了・想定した失敗・成功の順で入れ替えた。終了は順に 1・0・1。別の試行で <code>node --test</code> を SIGKILL で止めると、標準出力は空で、標準エラーに <code>cannot evaluate:</code> が出て終了 2 になった。<span class="observed">通った。</span></dd>
+<dt>これで足りると言える理由</dt><dd>途中終了とシグナルによる停止を分けて試し、終了 0 の途中終了を成功と扱わないことと、評価できない場合に通常の失敗を出力しないことを確かめた。</dd>
+</dl>
+<details><summary>両方のキットで一致した判定</summary><p>同じ製品で、子フォルダー内の 1 本だけを途中で止めた。</p><pre tabindex="0">WHYLINE_CASE=stop node_modules/.bin/whyline test
+{"rule":"REQ-29tc","verdict":"violation","id":"REQ-0003","message":"acceptance/flows/REQ-0003.nested.test.ts: 受け入れテストが最後まで動いたことを確認できませんでした","fix":"acceptance/flows/REQ-0003.nested.test.ts にテストを 1 件以上書き、途中で終了しないように直してください"}
+{"rules":0,"violations":1}
+終了 1
+
+WHYLINE_CASE=signal node_modules/.bin/whyline test
+cannot evaluate: 受け入れテストが終了しませんでした: SIGKILL
+終了 2</pre></details>
+<details><summary>実装待ちの 1 本だけを入れ替えた結果</summary><p>もう 1 本は常に合格させた。型検査に必要な TypeScript がない場合と、コンパイラーが SIGTERM で止まる場合も試した。</p><pre tabindex="0">node_modules/.bin/whyline test</pre><pre tabindex="0">missing-compiler status 2
+cannot evaluate: 実装待ちのテストの型検査には TypeScript が必要です。npm i -D typescript @types/node を実行してください
+pending-early status 1
+{"rule":"REQ-29tc","verdict":"violation","id":"REQ-0003","message":"acceptance/REQ-0003.pending.test.ts: 受け入れテストが最後まで動いたことを確認できませんでした","fix":"acceptance/REQ-0003.pending.test.ts にテストを 1 件以上書き、途中で終了しないように直してください"}
+{"rules":0,"violations":1}
+pending-fail status 0
+{"rule":"REQ-8nye","verdict":"pending","id":"REQ-0003","message":"REQ-0003.pending.test.ts: 実装待ちのテスト「pending」が失敗しました: expected failure","fix":"実装でテストを通し、実装待ちの印を外してください"}
+{"rules":0,"violations":0}
+pending-pass status 1
+{"rule":"REQ-8nye","verdict":"violation","id":"REQ-0003","message":"REQ-0003.pending.test.ts: 実装待ちのテスト「pending」が通りました","fix":"実装済みなら ledger/pending/REQ-0003.cue を削除し、未実装ならテストを直してください"}
+{"rules":0,"violations":1}
+tsc-signal status 2
+cannot evaluate: 型検査が終了しませんでした: SIGTERM</pre></details>
+</article>
+<article id="check">
+<h3>関数から呼べる検査と Oxigraph の読み込み</h3>
+<dl class="evidence">
+<dt>確かめたこと</dt><dd>検査を関数として公開しても、起動時の読み込みが増えないか。</dd>
+<dt>自動の検査で足りない理由</dt><dd><code>whyline check</code> と <code>runCheck(args)</code> の出力が同じでも、どのプロセスが Oxigraph を読み込んだかは分からない。</dd>
+<dt>確かめ方と結果</dt><dd>起動したプロセスでだけ、Oxigraph を読み込もうとしたら止める仕組みを付けた。<code>check --base HEAD</code> は読み込み 0 回で終了 0。<code>runCheck</code> と CLI の出力・終了コードも成功 0、違反 1、引数不足 2 で一致した。<span class="observed">通った。</span></dd>
+<dt>これで足りると言える理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/main.ts#L5-L17" target="_blank" rel="noopener">起動する側</a> が読み込むのはコマンドの情報だけ。<a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/tools/check.ts#L13-L21" target="_blank" rel="noopener">検査する側</a> で初めてグラフを読み込むため、検査の実行には影響を与えずに判別できる。</dd>
+</dl>
+<details><summary>実行結果と、読み込みを検出する短いプログラム</summary><p>製品のフォルダー内にキットを置いて比較した。関数は呼び出し元の権限で動き、CLI は <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/src/main.ts#L28-L35" target="_blank" rel="noopener">読み取りを制限した子プロセス</a> で検査する。出力と戻り値の比較は <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/dev/kit-tests/whyline-test.test.ts#L42-L64" target="_blank" rel="noopener">同じ引数を使うテスト</a> を参照。関数とコマンドに同じ引数を渡した。起動時の出力は末尾 2 行を抜粋した。</p><pre tabindex="0">mise exec -- node --test acceptance/REQ-tbfe.size-limits.test.ts dev/kit-tests/whyline-test.test.ts
+✔ the in-process check matches the CLI for success, violations and bad arguments (4026.364507ms)</pre><pre tabindex="0">node_modules/.bin/whyline check &lt;各行の args&gt;
+{"args":["--base"],"code":2,"output":[],"error":"cannot evaluate: Usage: whyline check [--base &lt;ref&gt;]","exitCodeChanged":false,"match":true}
+{"args":[],"code":1,"output":["{\"rules\":9,\"violations\":1}"],"error":"","exitCodeChanged":false,"match":true}
+{"args":["--base","HEAD"],"code":0,"output":["{\"rules\":9,\"violations\":0}"],"error":"","exitCodeChanged":false,"match":true}
+{"args":["--unknown"],"code":2,"output":[],"error":"cannot evaluate: Usage: whyline check [--base &lt;ref&gt;]","exitCodeChanged":false,"match":true}
+{"args":[],"code":0,"output":["{\"rules\":9,\"violations\":0}"],"error":"","exitCodeChanged":false,"match":true}</pre><pre tabindex="0">mise exec -- node check-import.mjs
+{"rules":9,"violations":0}
+{"launcherOxigraph":0,"status":0}</pre><pre tabindex="0">import {registerHooks} from 'node:module';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+let loaded = 0;
+registerHooks({resolve(specifier,context,next){
+  if(specifier==="oxigraph") { loaded++; throw new Error("launcher loaded Oxigraph"); }
+  return next(specifier,context);
+}});
+process.argv=[process.execPath,resolve("src/main.ts"),"check","--base","HEAD"];
+await import(pathToFileURL(process.argv[1]).href);
+console.log(JSON.stringify({ launcherOxigraph: loaded, status: process.exitCode }));</pre></details>
+</article>
+<article id="timing">
+<h3>全検査が止まるまでの時間</h3>
+<p><a href="https://github.com/hyt-sasaki/whyline/commit/166c2fc" target="_blank" rel="noopener">変更前 166c2fc</a> と <a href="https://github.com/hyt-sasaki/whyline/commit/a95b948" target="_blank" rel="noopener">変更後 a95b948</a> は同じ 41 本のテストを含む。変更前には <a href="https://github.com/hyt-sasaki/whyline/pull/319" target="_blank" rel="noopener">#319</a> の準備時間の短縮、<a href="https://github.com/hyt-sasaki/whyline/pull/320" target="_blank" rel="noopener">#320</a> のフィクスチャ検査の見直し、<a href="https://github.com/hyt-sasaki/whyline/pull/313" target="_blank" rel="noopener">#313</a> の行数の検査が含まれる。</p>
+<table><caption>4 回とも途中で停止。完了までの時間は未計測</caption>
+<thead><tr><th>全検査</th><th>1 回目</th><th>2 回目</th><th>終了コード</th></tr></thead>
+<tbody><tr><th>変更前</th><td>15.208 秒</td><td>14.906 秒</td><td>2</td></tr><tr><th>変更後</th><td>19.506 秒</td><td>13.673 秒</td><td>2</td></tr></tbody></table>
+<dl class="evidence">
+<dt>確かめたこと</dt><dd>並行実行で検査を待つ時間が変わるか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>個別のテストだけでは全検査を待つ時間は分からない。検査時間は実行する機械と負荷によって変わる。同じ機械で、同じ基点から作った変更前と変更後のキットを 2 回ずつ測る。</dd>
+<dt>確かめ方と結果</dt><dd>同じ機械で Node.js 24.23.0、CUE 0.18.0、OPA 1.23.3 を使った。4 回とも <code>check:workflows</code> が main の必須チェックを取得できず、HTTP 403 で通らなかった。</dd>
+<dt>何を確かめれば判断できるか</dt><dd>完了時間の比較は未検証。外部照合を除く 10 項目も今回は未計測。GitHub と照合できる環境で、41 本すべてを含む検査の完了時間を変更前後でそれぞれ 2 回測る必要がある。</dd>
+</dl>
+<details><summary>4 回のコマンドと経過時間、停止時の表示</summary><p>OPA は公式コンテナに含まれる実行ファイルの SHA-256 と <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/mise.lock#L64-L68" target="_blank" rel="noopener">固定した値</a> が一致した。</p><pre tabindex="0">mise run check
+変更前
+15.208 s  exit 2
+14.906 s  exit 2
+変更後
+19.506 s  exit 2
+13.673 s  exit 2
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）</pre></details>
+<h4>41 本で確認が残るもの</h4>
+<dl class="evidence">
+<dt>確かめたこと</dt><dd>時間を測るテストを含む 41 本が、並行した状態で 10 回連続で通るか。</dd>
+<dt>自動の検査で足りない理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/ledger/specs.cue#L121-L127" target="_blank" rel="noopener">REQ-3xr7</a>  のテストは要求の件数を倍にしたときに検査時間が 2.5 倍以内に収まるかを測る。通常の検査でこのテストをほかのファイルと同時に実行するのは 1 回だけだ。</dd>
+<dt>確かめ方と結果</dt><dd>検査の準備と繰り返しが変わったため、40 本での計測を打ち切った。41 本での 10 回連続の合格は未検証。</dd>
+<dt>何を確かめれば判断できるか</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/acceptance/REQ-3xr7.scaling.test.ts#L19-L65" target="_blank" rel="noopener">時間を測るテスト</a> とほかのファイルが同時に走る状態で、毎回の終了コードを確かめる必要がある。40 本のときに <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/ledger/specs.cue#L287-L293" target="_blank" rel="noopener">REQ-x7kd</a> の編集後のフックが <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/acceptance/REQ-x7kd.edit-feedback.test.ts#L82-L90" target="_blank" rel="noopener">2 秒の判定</a> に通らなかったため、41 本を実行するときにも確かめたい。</dd>
+</dl>
+<details><summary>参考　#319・#320 取り込み前の 40 本での失敗と所要時間</summary><p>変更前 c0e6865 と変更後 40b3834 では、外部照合を除く 10 項目を測った。今回の 41 本とは比較できない。4 本並行では編集後のフックの最短時間が 3,824 ミリ秒と 3,048 ミリ秒、上限 2 本での初回も 2,110 ミリ秒だった。単独では通った。書き込み可能な一時キャッシュに替えた試行は基点の更新時に中断し、結果に含めていない。</p><pre tabindex="0">mise run check:ledger ::: check:types ::: check:deps ::: scenarios ::: check:instructions ::: check:req-decisions ::: check:dev-tools ::: check:skill-commands ::: check:lint ::: check:lint-comments
+旧基点の変更前
+871.476 s  exit 0
+916.325 s  exit 0
+旧基点の変更後
+859.282 s  exit 1
+777.668 s  exit 1
+{"rule":"REQ-8nye","verdict":"violation","id":"REQ-x7kd","message":"REQ-x7kd.edit-feedback.test.ts: テスト「the PostToolUse hooks return the violations and their fixes after an edit, and never block it」が失敗しました: Edit took 3824 ms","fix":"テストの失敗を確認し、原因を直してください"}
+{"rules":0,"violations":1}
+{"rule":"REQ-8nye","verdict":"violation","id":"REQ-x7kd","message":"REQ-x7kd.edit-feedback.test.ts: テスト「the PostToolUse hooks return the violations and their fixes after an edit, and never block it」が失敗しました: Edit took 3048 ms","fix":"テストの失敗を確認し、原因を直してください"}
+{"rules":0,"violations":1}
+taskset -c 0,1 mise exec -- node src/main.ts test
+707.044 s  exit 1
+{"rule":"REQ-8nye","verdict":"violation","id":"REQ-x7kd","message":"REQ-x7kd.edit-feedback.test.ts: テスト「the PostToolUse hooks return the violations and their fixes after an edit, and never block it」が失敗しました: Edit took 2110 ms","fix":"テストの失敗を確認し、原因を直してください"}
+{"rules":0,"violations":1}
+mise exec -- node --test acceptance/REQ-x7kd.edit-feedback.test.ts
+✔ the PostToolUse hooks return the violations and their fixes after an edit, and never block it (32745.68653ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 33385.262001</pre></details>
+<p class="note">残る GitHub の照合は 3 件。main の必須チェックとワークフロー、配布したスキルと <code>apm.lock.yaml</code>、<a href="https://github.com/hyt-sasaki/whyline/issues/286" target="_blank" rel="noopener">#286</a> 本文の ID と定義ファイルの対応。検査の担当にはこの 3 件と、10 回連続の実行、同じ機械で変更前と変更後に 2 回ずつ測る完了時間の比較をお願いしたい。</p>
+<details><summary>スキルと本文の照合で分かったこと</summary><p>スキルの照合は GitHub が HTTP 403 を返したため 8 項目のうち 2 項目が失敗した。本文の照合は警告を出し終了 0。どちらも GitHub 上での照合は未検証。</p><pre tabindex="0">mise run check:skills
+[x] 2 of 8 check(s) failed
+[check:skills] ERROR task failed
+mise run body:check 286
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。
+gh issue view 286 --repo hyt-sasaki/whyline --json title,body,comments,updatedAt
+non-200 OK status code: 403 Forbidden body: "GitHub repository access forbidden"</pre></details>
+</article>
+</section>
+<footer>判断の基準は <a href="https://github.com/hyt-sasaki/whyline/issues/286" target="_blank" rel="noopener">#286</a> の終わりの条件と <a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/ledger/specs.cue#L215-L221" target="_blank" rel="noopener">REQ-8nye</a> 、<a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/ledger/specs.cue#L113-L119" target="_blank" rel="noopener">REQ-29tc</a> 、<a href="https://github.com/hyt-sasaki/whyline/blob/a95b948/ledger/specs.cue#L121-L127" target="_blank" rel="noopener">REQ-3xr7</a> にある。</footer>
+</main></body></html>
+
+<!-- explainer-check: ok a95b948961cbae76067cde80f4a0c0f98220fcf0 -->
