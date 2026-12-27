@@ -190,6 +190,7 @@ rules: "RULE-j5n7": {
 	broken:    []
 }
 
+// 意味を保つ書き換えかどうかは人が判断する。新しい REQ を Decision が指すかは check:req-decisions で検査する。
 rules: "RULE-m2p9": {
 	category:  "進め方"
 	assumes:   "project"
