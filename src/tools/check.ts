@@ -5,11 +5,11 @@ import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX, baseFromArgs } from "../kernel
 import type { Violation } from "../kernel/graph.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 import { changedDefinition, pathMismatches, trackedFiles } from "../kernel/changes.ts";
-import { reportChecks, ledgerViolations } from "../kernel/check-output.ts";
+import { reportChecks, ledgerViolations, type CheckEntry } from "../kernel/check-output.ts";
 
 export const meta = { name: "check", category: "check" } as const satisfies ToolMeta;
 
-async function check(args: string[]): Promise<number> {
+export async function check(args: string[]) {
   const base = baseFromArgs(meta.name, args);
   const kit = join(import.meta.dirname, "../..");
   const dir = join(process.cwd(), "ledger");
@@ -17,7 +17,7 @@ async function check(args: string[]): Promise<number> {
   const { addVerificationEdges, ledgerFiles, loadGraph, pendingRules, runRule } = await import("../kernel/graph.ts");
   const files = ledgerFiles(dir, join(kit, "ledger", "schema.cue"));
   const head = trackedFiles("HEAD");
-  const graph = loadGraph(files, () => changedDefinition(files, base, head));
+  const graph = loadGraph(files, (paths) => changedDefinition(files, base, head, Object.keys(paths).length > 0));
   let violations: Violation[];
   let rules = 0;
   let pending = new Set<string>();
@@ -29,7 +29,7 @@ async function check(args: string[]): Promise<number> {
     const rulesDir = join(kit, "rules");
     const names = readdirSync(rulesDir).filter((name) => name.endsWith(".rq")).sort();
     violations = names.flatMap((name) => runRule(graph.store, join(rulesDir, name)));
-    const { unmatchedPrefixes, unclassified } = pathMismatches(files, head.paths);
+    const { unmatchedPrefixes, unclassified } = pathMismatches(graph.paths, graph.kinds, head.paths);
     for (const prefix of unmatchedPrefixes) {
       violations.push({
         rule: "REQ-8x8h", id: prefix,
@@ -47,14 +47,16 @@ async function check(args: string[]): Promise<number> {
     }
     rules = names.length;
   }
-  return reportChecks(violations.map((entry) => ({
+  const entries: CheckEntry[] = violations.map((entry) => ({
     ...entry, verdict: pending.has(entry.rule) ? "pending" : "violation",
-  })), rules);
+  }));
+  return { entries, rules };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    process.exitCode = await check(process.argv.slice(2));
+    const { entries, rules } = await check(process.argv.slice(2));
+    process.exitCode = reportChecks(entries, rules);
   } catch (error) {
     console.error(CANNOT_EVALUATE_PREFIX, error instanceof Error ? error.message : error);
     process.exitCode = CANNOT_EVALUATE;

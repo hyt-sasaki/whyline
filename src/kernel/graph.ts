@@ -13,18 +13,23 @@ function vetLedger(files: string[]): string | undefined {
   return vetDiagnostic(result);
 }
 
-export function loadGraph(files: string[], additionalDefinition?: () => string): { store: Store } | { diagnostic: string } {
+type Graph = { store: Store; paths: Record<string, string>; kinds: Record<string, string> };
+
+export function loadGraph(files: string[], additionalDefinition?: (paths: Graph["paths"]) => string): Graph | { diagnostic: string } {
   const diagnostic = vetLedger(files);
   if (diagnostic !== undefined) return { diagnostic };
-  const extra = additionalDefinition?.();
-  const jsonld = execFileSync("cue", ["export", ...files, ...(extra ? ["-"] : []), "-e", "jsonld", "--out", "json"], {
+  const read = (extra?: string) => JSON.parse(execFileSync("cue", [
+    "export", ...files, ...(extra ? ["-"] : []), "-e", "[jsonld, paths, kinds]", "--out", "json",
+  ], {
     input: extra,
     encoding: "utf8",
     stdio: [extra ? "pipe" : "ignore", "pipe", "pipe"],
-  });
+  })) as [unknown, Graph["paths"], Graph["kinds"]];
+  const [jsonld, paths, kinds] = read();
+  const extra = additionalDefinition?.(paths);
   const store = new Store();
-  store.load(jsonld, { format: "application/ld+json" });
-  return { store };
+  store.load(JSON.stringify(extra ? read(extra)[0] : jsonld), { format: "application/ld+json" });
+  return { store, paths, kinds };
 }
 
 export function pendingRules(store: Store): Set<string> {
