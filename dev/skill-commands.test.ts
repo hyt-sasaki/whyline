@@ -33,6 +33,34 @@ run = "touch task-ran"
   return result;
 }
 
+test("report the location and full name of each unknown whyline query target", (t) => {
+  const result = check(t, [
+    "whyline query plan",
+    "Run `whyline query plan`.",
+    "```sh",
+    "whyline query roadmap && ./node_modules/.bin/whyline query 'check'",
+    "```",
+  ]);
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(result.stderr.trim(), [
+    "SKILL.md:2: whyline query plan は存在しません",
+    "SKILL.md:4: whyline query check は存在しません",
+  ].join("\n"));
+});
+
+test("accept whyline query targets without checking arguments or placeholders", (t) => {
+  const result = check(t, [
+    "`whyline query impact REQ-0001`",
+    "`whyline query roadmap`",
+    "`whyline check --base origin/main`",
+    "`whyline query <対象>`",
+    "`whyline query [対象]`",
+    "`whyline query`",
+  ]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, "");
+});
+
 const missingTasks = [
   ["mise run 'check:missing'", "check:missing"],
   ["mise run --continue-on-error nope", "nope"],
