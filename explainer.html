@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>機能の独立を確かめる二つの表 · whyline #65</title>
+<style>:root{--ink:#122e38;--quiet:#45616a;--pine:#00685a;--mint:#d8f1e9;--blue:#164c73;--line:#cddbd8;--copper:#934403;--cream:#fff4de;--paper:#fff;--light:#f1f6f4}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5f3;color:var(--ink);font:16px/1.78 system-ui,"Noto Sans CJK JP","Yu Gothic",sans-serif;line-break:strict;overflow-wrap:anywhere}
+main{margin:auto;max-width:920px;background:var(--paper);border-top:6px solid var(--pine);padding:0 clamp(18px,4.8vw,54px) 38px}
+h1,h2,h3,p,figure,ol,dl,blockquote{margin:0}
+h1,h2,h3,summary{line-height:1.45;letter-spacing:.005em;text-wrap:pretty}
+h1{font-size:clamp(26px,4.4vw,41px);line-height:1.34;letter-spacing:-.02em;margin:.3em 0 .42em}
+h2{font-size:clamp(21px,3vw,28px);margin-bottom:16px}h3{font-size:18px;margin-bottom:5px}
+p+p{margin-top:.65em}small,.sm,figcaption{font-size:14px;color:var(--quiet)}
+header{padding:24px 0 0}.kicker,.num{font-size:13px;font-weight:750;color:var(--pine);letter-spacing:.05em}
+a{color:#005d76;text-decoration-thickness:1px;text-underline-offset:.22em}
+a:hover,summary:hover{color:#034bb0}a:focus-visible,summary:focus-visible{outline:3px solid #c27500;outline-offset:3px}
+code,pre,.mono{font: .93em/1.55 ui-monospace,"Cascadia Mono","Noto Sans Mono CJK JP",monospace;font-variant-numeric:tabular-nums}
+code{font-weight:600}strong{font-weight:750}
+.lead{font-size:clamp(16px,2.4vw,20px);font-weight:650;color:var(--pine);line-height:1.65}
+.warning{border-left:4px solid #ba600a;background:var(--cream);color:#603405;padding:11px 15px;margin:18px 0 12px;font-size:14px;line-height:1.65}
+.warning b{color:#783800;font-size:15px}.warning a{color:#77350a}
+section{border-top:1px solid var(--line);margin-top:28px;padding-top:24px}
+section>p,article>p{margin-top:10px}
+.again{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+.again figure{display:grid;grid-template-columns:85px 1fr;align-items:center;background:var(--light);padding:14px 12px;gap:10px;border-bottom:3px solid #9aaba7}
+.again figure+figure{background:var(--mint);border-color:var(--pine)}
+.again svg{display:block;width:100%;height:auto}.again b{display:block;font-size:16px;color:var(--ink)}
+.again figcaption{line-height:1.5}.docket{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px 16px;padding-top:8px;font-size:14px}
+.lesson{display:grid;grid-template-columns:minmax(284px,1fr) 1fr;gap:18px 28px;align-items:center;margin-top:16px}
+.lesson p{line-height:1.75}
+.table-wrap{padding-top:6px}table{width:100%;border-spacing:4px;table-layout:fixed;font-size:15px;text-align:center;border-collapse:separate}
+caption{text-align:left;padding:0 5px 7px;font-weight:750;font-size:16px}th{padding:5px 0;line-height:1.5;background:var(--light);border-radius:3px}
+th:first-child{width:41%}tr>th:first-child{text-align:left;padding-left:8px}th small{display:block;font-size:12px;font-weight:500}
+td{height:54px;padding:0;background:#f2f6f4;border:1px solid #dae5e1;border-radius:3px}
+td a{display:flex;align-items:center;justify-content:center;font:700 21px/1.25 ui-monospace,monospace;color:var(--ink);text-decoration:none;min-height:52px}
+td a:hover{box-shadow:inset 0 0 0 3px #12678e}
+.firm{background:var(--pine);border-color:var(--pine)}.firm a,.firm a:hover{color:white}
+.shared{background:var(--mint);border-color:#6cafa1}.shared a{color:#004f40}
+.maybe{background:var(--cream);border:2px dashed #a35813}.maybe a{color:#8a4202}
+.muted a{color:#506b73;font-size:26px}.left{border-bottom:3px solid var(--pine)}
+.hint{padding:6px 4px 0;line-height:1.6;font-size:13px;color:var(--quiet)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin:16px 0 20px;font-size:13px}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend b{font:bold 16px/24px monospace;text-align:center;min-width:25px;background:var(--light);border-radius:4px}.legend .known{background:var(--pine);color:white}.legend .ask{background:var(--cream);color:#8b4307}
+blockquote{border-left:3px solid var(--pine);padding:12px 16px 15px;background:#f0f8f5;font-size:15px}blockquote strong{display:block;font-size:17px;margin-bottom:4px}
+details{border-top:1px solid var(--line);margin-top:13px;padding:0 1px;min-width:0}
+summary{font-size:15px;cursor:pointer;font-weight:700;color:var(--blue);padding:14px 0}
+details p{font-size:15px}details[open]{padding-bottom:8px}
+dl{margin-top:12px}dt{font-weight:700;color:var(--pine);margin-top:10px;font-size:14px}dd{margin:2px 0 0;font-size:15px}
+.question{background:#103b46;color:white;padding:24px clamp(16px,3vw,30px);margin-top:26px;border-top:5px solid #36ac91}
+.question h2{font-size:clamp(19px,2.6vw,23px);line-height:1.6;margin:6px 0 12px}
+.question .num,.question a,.question summary{color:#99f0d4}.question details{border-color:#537178}
+.records article{margin:20px 0 0;border-top:1px solid var(--line);padding-top:17px}
+.records article>details{border:0;background:var(--light);padding:0 14px}
+.records article>details[open]{padding-bottom:14px}
+pre{background:#102d37;color:#e5fff4;overflow-x:auto;padding:12px;max-width:100%;border-radius:4px;font-size:13px;white-space:pre;margin:9px 0 0;tab-size:2}
+.map{width:100%;max-width:416px;display:block;margin:15px 0 6px}
+.note{font-size:14px;color:var(--quiet);padding-top:7px}.ok{color:var(--pine)}.no{color:var(--copper)}
+footer{font-size:14px;border-top:1px solid var(--line);padding:16px 0 0;margin-top:24px;color:var(--quiet)}
+@media(max-width:710px){
+.lesson{grid-template-columns:1fr;gap:14px}.again figure{display:block;padding:10px}.again svg{max-width:78px;margin:0 auto 5px}.again figcaption{text-align:center;font-size:13px}.again b{font-size:14px}
+}
+@media(max-width:460px){
+header{padding-top:18px}body{font-size:15px;line-height:1.75}.kicker,.num{font-size:12px}.warning{font-size:13px;padding:10px 12px;margin:13px 0 10px}
+h1{font-size:25px}h2{font-size:20px}h3{font-size:17px}
+table{font-size:14px}th small{font-size:11px}.legend{display:grid;grid-template-columns:1fr 1fr}.docket{font-size:13px}
+section{margin-top:24px;padding-top:19px}details p,dd{font-size:14px}.records article>details{padding:0 10px}
+}
+.symbol{display:inline-block;margin-right:6px;vertical-align:middle}
+.circle{height:11px;width:11px;background:#027060;border-radius:50%}
+.triangle{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:12px solid #225f90}
+.answer{display:flex;align-items:center;justify-content:center;gap:12px;padding-bottom:14px}
+.answer small{color:#ecfff8;font-family:monospace;word-spacing:.35em}
+.answer b{display:inline-block;min-width:37px;text-align:center;margin:4px 2px;font-family:monospace;font-size:19px;border:2px solid #99f0d4;background:#99f0d4;color:#103b46;border-radius:3px}
+.answer>div:first-child b:first-child{background:#fff4de;color:#783800;border:2px dashed #ba600a}
+.answer svg{width:32px}
+.legend{margin-bottom:2px}.again+.hint{margin-top:5px}.again+ .hint+details{margin-top:8px}
+h1{font-size:clamp(24px,3.68vw,34px);text-wrap:balance}
+h1 span,.warning a,.idcode{display:inline-block}</style></head>
+<body><main>
+<header>
+<div class="kicker">WHYLINE　／　<a href="https://github.com/hyt-sasaki/whyline/issues/65" >#65</a>　　PR「何が変わるか」</div>
+<h1><span>一つの決定を変えると、</span><span>どの要求まで変わるか。</span></h1>
+<p class="lead">計画時は決定から影響する REQ を探し、マイルストーンの終わりには同じ決定から実装を担う領域も調べる。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/issues/43#issuecomment-7871410458" >#43 の初回の点検</a>で、終了コード 2 に関わる三つの要求（REQ）は、設計上の決定ごとに列を分けると影響が一方向に並んだ。ファイルを列にすると、これらの REQ が互いに影響するように見え、計画を立てる人が変更の範囲を広く見積もるおそれがある。</p>
+<div class="warning"><b>マージは保留　未検証 3 件</b><br>APM での外部スキル 4 件の取得と main のマージ条件の照合は HTTP 403 で失敗し、GitHub 上の本文の ID も照合できなかった。<br>台帳の整形検査は基点と同じ箇所で不合格。<a href="#records">内訳を見る</a></div>
+<div class="again">
+<figure><svg viewBox="0 0 90 90" role="img" aria-label="ファイルごと　XXX、XXM、·XM"><rect x="4" y="4" width="23" height="23" rx="3" fill="#566e77" stroke="#566e77" stroke-width="1.5"/><rect x="33" y="4" width="23" height="23" rx="3" fill="#566e77" stroke="#566e77" stroke-width="1.5"/><rect x="62" y="4" width="23" height="23" rx="3" fill="#566e77" stroke="#566e77" stroke-width="1.5"/><rect x="4" y="33" width="23" height="23" rx="3" fill="#566e77" stroke="#566e77" stroke-width="1.5"/><rect x="33" y="33" width="23" height="23" rx="3" fill="#566e77" stroke="#566e77" stroke-width="1.5"/><rect x="62" y="33" width="23" height="23" rx="3" fill="#566e77" stroke="#566e77" stroke-width="1.5"/><rect x="4" y="62" width="23" height="23" rx="3" fill="#ffffff" stroke="#b0c8bd" stroke-width="1.5"/><rect x="33" y="62" width="23" height="23" rx="3" fill="#566e77" stroke="#566e77" stroke-width="1.5"/><rect x="62" y="62" width="23" height="23" rx="3" fill="#566e77" stroke="#566e77" stroke-width="1.5"/></svg><figcaption><b>ファイルごと</b>輪があるように見える</figcaption></figure>
+<figure><svg viewBox="0 0 90 90" role="img" aria-label="決定ごと　X··、MM·、XMM"><rect x="4" y="4" width="23" height="23" rx="3" fill="#00685a" stroke="#00685a" stroke-width="1.5"/><rect x="33" y="4" width="23" height="23" rx="3" fill="#ffffff" stroke="#b0c8bd" stroke-width="1.5"/><rect x="62" y="4" width="23" height="23" rx="3" fill="#ffffff" stroke="#b0c8bd" stroke-width="1.5"/><rect x="4" y="33" width="23" height="23" rx="3" fill="#00685a" stroke="#00685a" stroke-width="1.5"/><rect x="33" y="33" width="23" height="23" rx="3" fill="#00685a" stroke="#00685a" stroke-width="1.5"/><rect x="62" y="33" width="23" height="23" rx="3" fill="#ffffff" stroke="#b0c8bd" stroke-width="1.5"/><rect x="4" y="62" width="23" height="23" rx="3" fill="#00685a" stroke="#00685a" stroke-width="1.5"/><rect x="33" y="62" width="23" height="23" rx="3" fill="#00685a" stroke="#00685a" stroke-width="1.5"/><rect x="62" y="62" width="23" height="23" rx="3" fill="#00685a" stroke="#00685a" stroke-width="1.5"/></svg><figcaption><b>決定ごと</b>影響が左下に集まる</figcaption></figure></div>
+<p class="hint"><a href="https://github.com/hyt-sasaki/whyline/issues/43#issuecomment-7871410458" >初回の記録</a>から両表の先頭 3 行・先頭 3 列だけを抜粋。塗ったマスは当時の X と M。全 30 行中 16 行は未確認。</p>
+<details><summary>当時の行と列の読み方</summary><p>当時の 3 行は上から <span class="idcode">REQ-fk92</span>、<span class="idcode">REQ-zdez</span>、<span class="idcode">REQ-gcs4</span>。左図の列は順に src/main.ts、src/tools/check.ts、src/kernel/evaluability.ts。右図は、出力と終了コードの符号、評価不能か違反かの判断、台帳の一般の形と形違反の割当。</p><p>この 3 行についての当時の結果は、現在の main では未検証。以下の記入例は別の架空の例を使う。</p></details>
+</header>
+<section>
+<div class="num">01　／　計画　　<a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/.apm/skills/pr-writing/SKILL.md#L21-L26" >GOAL の開始・REQ の変更</a></div>
+<h2>空欄の扱いを変えたら、終了コードも変わるか</h2>
+<p>ここからは点検手順の<a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/.apm/skills/design-viewpoints/milestone-review.md#L20-L43" >架空の見本</a>で、空欄をエラーにする決定（C01）を変える場合を追う。</p>
+<div class="legend" aria-label="印の読み方"><span><b class="known">X</b>読んで確認</span><span><b class="known">M</b>変異テストで確認</span><span><b class="ask">?</b>未確認</span><span><b>·</b>影響なし</span></div>
+<p class="hint">変異テストでは、決定を一つだけ変え、どのテストが失敗するかを調べる。</p>
+<div class="lesson">
+<div class="table-wrap">
+<table><caption>表 1　REQ × 決定</caption><thead><tr><th scope="col">要求</th><th scope="col" class="left"><span class="symbol circle"></span>C01<small>エラーにする</small></th><th scope="col"><span class="symbol triangle"></span>C02<small>1 を返す</small></th></tr></thead>
+<tbody><tr><th scope="row"><span class="idcode">REQ-0001</span><small>空欄の扱い</small></th><td class="firm"><a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/.apm/skills/design-viewpoints/milestone-review.md#L31" aria-label="X の根拠、見本 31 行目">X</a></td><td class="muted"><a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/.apm/skills/design-viewpoints/milestone-review.md#L32" aria-label="· の根拠、見本 32 行目">·</a></td></tr>
+<tr><th scope="row"><span class="idcode">REQ-0002</span><small>終了コード</small></th><td class="shared"><a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/.apm/skills/design-viewpoints/milestone-review.md#L33" aria-label="X の根拠、見本 33 行目">X</a></td><td class="firm"><a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/.apm/skills/design-viewpoints/milestone-review.md#L34" aria-label="M の根拠、見本 34 行目">M</a></td></tr></tbody></table>
+<p class="hint">濃い緑が主な組。薄い緑は同じ決定が影響する別の REQ。各印から根拠の行を開ける。</p>
+</div>
+<div><p>空欄の判定を表す <span class="idcode">REQ-0001</span> の行から C01 の列を下へたどると、終了コードを決める <span class="idcode">REQ-0002</span> にも X がある。</p><p>エラーなら 1 を返す決定（C02）で番号だけ変えても、空欄の判定には戻らない。</p><p>主な組を左上と右下に置くと、一方向の影響だけが左下に残るので、この 2 行は<a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/.apm/skills/design-viewpoints/viewpoints/VIEW-p4k7.functional-independence.md#L23-L31" >下三角</a>になる。</p></div>
+</div>
+<details><summary>4 マスの根拠を読む</summary><dl><dt><span class="idcode">REQ-0001</span> × C01　X</dt><dd>core/input.ts:8 で空欄の判定を決める</dd><dt><span class="idcode">REQ-0001</span> × C02　·</dt><dd>cli/run.ts:5 判定後にだけ番号を選び、判定には戻さない</dd><dt><span class="idcode">REQ-0002</span> × C01　X</dt><dd>cli/run.ts:4 空欄の判定結果で終了コードが変わる</dd><dt><span class="idcode">REQ-0002</span> × C02　M</dt><dd>cli/run.ts:5 でエラー時の番号を直接選ぶ。1 を 0 に変えると exit.test.ts:7 の終了コード検査が失敗</dd></dl></details>
+<blockquote><small>計画の Issue への記入例</small><strong><a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/.github/ISSUE_TEMPLATE/planning.yml#L11-L17" >影響する REQ と決定</a></strong>C01「空欄をエラーにする」を変えると、空欄の判定（<span class="idcode">REQ-0001</span>）と、その結果を使う終了コード（<span class="idcode">REQ-0002</span>）が変わる。<br><small>参照先　点検 Issue の表 1（ここでは架空の見本）</small></blockquote>
+<p class="sm">表や該当する行がない場合や「?」が残る場合も、分かる範囲と未確認の理由を書く。</p>
+</section>
+<section>
+<div class="num">02　／　マイルストーンの終わり　　<a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/.apm/skills/design-viewpoints/milestone-review.md#L45-L53" >前回との比較</a></div>
+<h2>どの領域が、その決定を実装しているか</h2>
+<div class="lesson">
+<div class="table-wrap">
+<table><caption>表 2　決定 × 領域</caption><thead><tr><th scope="col">決定</th><th scope="col">core</th><th scope="col">cli</th></tr></thead>
+<tbody><tr><th scope="row"><span class="symbol circle"></span>C01<small>エラーにする</small></th><td class="firm"><a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/.apm/skills/design-viewpoints/milestone-review.md#L37" aria-label="X の根拠、見本 37 行目">X</a></td><td class="muted"><a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/.apm/skills/design-viewpoints/milestone-review.md#L38" aria-label="· の根拠、見本 38 行目">·</a></td></tr>
+<tr><th scope="row"><span class="symbol triangle"></span>C02<small>1 を返す</small></th><td class="maybe"><a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/.apm/skills/design-viewpoints/milestone-review.md#L39" aria-label="? の根拠、見本 39 行目">?</a></td><td class="firm"><a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/.apm/skills/design-viewpoints/milestone-review.md#L40" aria-label="X の根拠、見本 40 行目">X</a></td></tr></tbody></table>
+<p class="hint">丸と三角が示す表 1 の列を、表 2 の行に置く。領域は設計上の最上位の区切りで、この例では core と cli。</p></div>
+<div><p>C02 を担う領域は cli と分かるが、core で例外が起きたときの処理は未確認なので、二つの領域に散らばっているかは保留する。</p><p>検査の担当は前回と比べ、散らばった決定と、影響が巡って元に戻る輪を作る決定ごとに「直す Issue」か「残す理由」を記す。</p></div>
+</div>
+<details><summary>4 マスの根拠を読む</summary><dl><dt>C01 × core　X</dt><dd>core/input.ts:8 空欄を判定</dd><dt>C01 × cli　·</dt><dd>cli/run.ts:4 判定結果を受け取るだけ</dd><dt>C02 × core　?</dt><dd>core の例外時の経路は未確認</dd><dt>C02 × cli　X</dt><dd>cli/run.ts:5 終了コードを選ぶ</dd></dl></details>
+<p>点検 Issue の Artifacts に、各マスの印と根拠を記した JSON を正本として置き、そこから表示用の HTML を作る。</p>
+<div class="docket"><strong><a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/.apm/skills/design-viewpoints/milestone-review.md#L55-L60" >edges（JSON） → matrices（HTML）</a></strong><span>点検結果はコミットしない</span></div>
+<details><summary>どの決定を台帳に残し、いつ点検をやめるか</summary>
+<p>散らばった決定と輪を作る決定だけを、管理者の承認を受けて台帳に上げる。定義ファイルとコードから作るグラフへの移行は別の Issue で扱う。</p>
+<p>2 回の点検で管理者が採用した「直す Issue」が合計 0 件なら、点検手順と観点のファイルを外す。　<a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/ledger/decisions.cue#L203-L211" >DEC-x4n6 の見直し条件</a></p></details>
+</section>
+<section class="question">
+<div class="num">03　／　予想してから開く</div>
+<h2>表 2 の「C02 × core」だけが ? から X に変わったら、表 1 の判定と点検 Issue に書くことはどう変わるか。</h2><details><summary>答えと判断の根拠を開く</summary><div class="answer" aria-label="決定 C02 の実装を担う領域が一つから二つへ"><div><small>core　 cli</small><div><b>?</b><b>X</b></div></div>
+<svg viewBox="0 0 50 32" aria-hidden="true"><path d="M2 16 H42 M30 4 L44 16 L30 28" stroke="#96f4d6" stroke-width="4" fill="none"/></svg>
+<div><small>core　 cli</small><div><b>X</b><b>X</b></div></div></div><p>表 1 は下三角のまま。決定が影響する REQ は変わっていない。表 2 では core と cli の両方が C02 を担うと確かめられたので、C02 に「直す Issue」か「残す理由」を添える。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/.apm/skills/design-viewpoints/viewpoints/VIEW-p4k7.functional-independence.md#L7-L12" >二つの表の定義</a>　<a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/.apm/skills/design-viewpoints/milestone-review.md#L47-L53" >決定ごとに記すこと</a></p></details></section>
+<section class="records" id="records">
+<div class="num">04　／　PR「判断してほしいこと」</div>
+<h2>確かめたこと</h2>
+<p class="sm">確認した commit　<a href="https://github.com/hyt-sasaki/whyline/commit/cd3f472" ><code>cd3f4726757c91404a76cce867f2a00d61759e83</code></a></p>
+<p>確認したのは手順のつながりと架空の見本で、現行 main の点検と #43 への掲載は、マージ後に検査の担当が行う。</p>
+<article><h3>計画の入口と必須欄</h3><p>AGENTS.md から計画の型をたどり、手元で再現したフォームのほかの 3 欄を埋めて「影響する REQ と決定」の空欄と記入後を比べた。</p><details><summary>確かめ方と出力　<span class="ok">通った</span></summary>
+<dl><dt>自動の検査で足りない理由</dt><dd>既存のリンク検査は配布用のスキルが対象で、計画の欄に見本の影響先を書けるかを調べるテストはない。</dd><dt>確かめ方と結果</dt><dd><pre>mise exec -- node --input-type=module &lt;&lt;'JS'
+import { readYaml } from './.github/workflows/required-checks.ts'
+const f=readYaml('.github/ISSUE_TEMPLATE/planning.yml','計画')
+for(const x of f.body)console.log(x.attributes.label,x.validations.required)
+JS
+対象の REQ true
+影響する REQ と決定 true
+やってよい範囲 true
+終わりの条件 true</pre><p>入力欄と必須の指定を同じ YAML から作り、Chromium でほかの 3 欄を埋めた。影響の欄について、空のままと記入後でフォームの妥当性を比べた。以下は手元の記入試験の出力。</p><pre>AGENTS.md → 計画 → .github/ISSUE_TEMPLATE/planning.yml → affected-req-decisions
+見本から記入 → C01「空欄をエラーにする」 を変更。REQ-0001 と REQ-0002 の判定と終了コードが変わる。参照先は架空の点検 Issue。
+ローカルで YAML から再現したフォームの妥当性：該当欄が空なら false、記入すると true。未送信</pre><p>入口と 3 か所の手順書を Markdown として読み、各相対リンクの行き先・見出しを照合した。</p><pre>AGENTS.md 60 行（+1）、リンク 9 件、3 か所の手順・観点からの相対リンク 30 件、共有リンク 6 件 OK
+計画フォーム 4 欄、影響する REQ と決定は必須。観点の 3 表と点検の 4 段階 OK</pre><p class="ok"><b>通った</b></p></dd>
+<dt>この確認で分かる範囲</dt><dd>計画から型までたどれ、同じ決定の列から拾った 2 行を記せる。GitHub での実際の表示と送信は対象外。</dd></dl></details></article><article><h3>二つの表と判定の境目</h3><p>見本の JSON から 2 表の全 8 マスと根拠を復元し、根拠を消すなどして作った 7 種類の誤りも、見本用の検査ですべて検出した。</p><details><summary>確かめ方と出力　<span class="ok">通った</span></summary>
+<dl><dt>自動の検査で足りない理由</dt><dd>点検用の JSON は手順書の見本で、完全性を調べる常設のテストはない。</dd><dt>確かめ方と結果</dt><dd><pre>python3 - &lt;&lt;'PY'
+import json, pathlib, copy
+f=pathlib.Path('.apm/skills/design-viewpoints/milestone-review.md').read_text()
+d=json.loads(f.split('```json\n')[1].split('```')[0])
+def verify(data):
+    ids=[c['id'] for c in data['decisions']]
+    out=[]
+    for key,r,c in [('req_decision','req','decision'),('decision_area','decision','area')]:
+        cells=data[key]
+        rows=list(dict.fromkeys(e[r] for e in cells))
+        cols=list(dict.fromkeys(e[c] for e in cells))
+        assert (cols if c=='decision' else rows)==ids
+        grid={(e[r],e[c]):e['mark'] for e in cells}
+        assert len(cells)==len(grid)==len(rows)*len(cols)
+        for e in cells:
+            assert e.get('evidence','').strip()
+            assert e['mark'] in ['X','M','?','·']
+            assert not e.get('primary') or e['mark'] in ['X','M']
+        out.append(key+' '+' / '.join(''.join(grid[i,j] for j in cols) for i in rows))
+    return out
+print(*verify(d),sep='\n')
+cases=[
+    lambda a,b:a[0].pop('evidence'),
+    lambda a,b:b[0].update(evidence=' '),
+    lambda a,b:a.pop(),
+    lambda a,b:a.append(a[0]),
+    lambda a,b:b[0].update(decision='C99'),
+    lambda a,b:b[2].update(mark='.'),
+    lambda a,b:a[1].update(primary=True),
+]
+for i,alter in enumerate(cases,1):
+    bad=copy.deepcopy(d)
+    alter(bad['req_decision'],bad['decision_area'])
+    try: verify(bad)
+    except AssertionError: continue
+    raise RuntimeError(i)
+print('detected',len(cases),'/',len(cases))
+PY
+req_decision X· / XM
+decision_area X· / ?X
+detected 7 / 7</pre><p>見本を読み取る手元の検査では、対角の外の確定した印を 0 個、片側だけ、両側にした例と、未確認を含む例を比べた。7 番目の誤りは、影響なし（·）のマスを主な組（primary）にすること。</p><pre>架空の JSON から 2 表 8 マスを復元。表 1 は X· / XM（下三角）、表 2 は X· / ?X。根拠 8 件、未確認 1 件
+REQ-0001 → C01 → REQ-0001・REQ-0002。対角、並べ替え可能な下三角、連成、保留も別の 2 行例で確認
+根拠なし・空白、欠落、重複、未定義の決定、不正な印、主な対応の誤りを見本用の検査で 7/7 検出</pre><p class="ok"><b>通った</b></p></dd>
+<dt>この確認で分かる範囲</dt><dd>見本の全組み合わせに印が一つずつあり、根拠は空でない。判定の差は 2 行の例で確かめた。実際のコードでの影響や過去の未確認の根拠は推定していない。</dd></dl></details></article><article><h3>観点と Decision の参照</h3><p>作業コピーで観点のファイルだけを外すと DEC-x4n6 の参照切れを検出し、戻すと違反は 0 件に戻った。</p><details><summary>確かめ方と出力　<span class="ok">通った</span></summary>
+<dl><dt>自動の検査で足りない理由</dt><dd>通常の検査は現存するファイルでの参照を確かめる。新しい観点だけを外す場合は試さない。</dd><dt>確かめ方と結果</dt><dd><p>一時的な作業コピーで、観点を外す前・外したとき・復元後の順に同じコマンドを実行。</p><pre>mise exec -- node src/main.ts check --base 1fa49852f5f55e1a34d14730100d4a856a5d6e6f
+exit 0 {"rules":9,"violations":0} 
+exit 1 {"rule":"REQ-nwaz","verdict":"violation","id":"DEC-x4n6","message":"depends_on が指す VIEW-p4k7 は定義ファイルにない","fix":"ID の書き間違いを直すか、その ID を定義ファイルに足す"}
+{"rules":9,"violations":1} 
+exit 0 {"rules":9,"violations":0}</pre><pre>git diff --shortstat 1fa4985..cd3f472
+ 16 files changed, 397 insertions(+), 14 deletions(-)</pre><p>定義ファイルの差分と依存先を照合した。</p><pre>基点からの差分 16 ファイル。DEC-x4n6 が VIEW-p4k7 を参照。台帳の追加 1 件、既存の Decision の変更 0 件</pre><p class="ok"><b>通った</b></p></dd>
+<dt>この確認で分かる範囲</dt><dd>同じ作業コピーで変えたのは観点の有無だけなので、指摘がその参照に由来すると分かる。既存の Decision に変更はない。</dd></dl></details></article><article><h3>スキルの配置と lock の一致</h3><p>APM でリポジトリ内のスキルを再配置し、外部依存 4 件の配置を保ったまま、全 148 ファイルの SHA-256 が lock と一致することを確かめた。</p><details><summary>確かめ方と出力　<span class="ok">通った</span></summary>
+<dl><dt>自動の検査で足りない理由</dt><dd>外部依存を含む APM の再実行は途中で止まった。手元にあるファイルの内容は別途照合できる。</dd><dt>確かめ方と結果</dt><dd><p>基点と変更後の一時コピーで、外部依存の指定だけを除いて APM 0.39.4 を実行。基点のローカル配置が元の lock と一致することを確認し、変更後のローカル分に限って生成結果を取り込んだ。以下は変更後のローカル分の監査の抜粋。</p><pre>apm install
+apm audit --ci
+[+] No drift detected
+[*] All 15 check(s) passed</pre><p>全体の lock と手元の配置を照合した。次の短い確認には PyYAML を使う。</p><pre>python3 - &lt;&lt;'PY'
+import hashlib, pathlib, subprocess, yaml
+before=yaml.safe_load(subprocess.check_output(['git','show','1fa4985:apm.lock.yaml']))
+now=yaml.safe_load(pathlib.Path('apm.lock.yaml').read_text())
+external=lambda d:[f for f in d['deployments'] if f['owners']!=['.']]
+assert before['dependencies']==now['dependencies'] and external(before)==external(now)
+saved={r['value']:r['content_hash'] for r in now['deployments'] if r['content_hash']}
+for file,h in saved.items():
+    assert 'sha256:'+hashlib.sha256(pathlib.Path(file).read_bytes()).hexdigest()==h
+print('external',len(external(now)), 'hash OK',len(saved))
+PY
+external 142 hash OK 148</pre><pre>外部依存 4 件とその配置 142 件に変更なし。ローカル配置 16 件 → 20 件は APM の生成結果と一致
+全 162 件のうち、ファイル 148 件の SHA-256 一致、ディレクトリ 14 件の存在を確認</pre><p class="ok"><b>通った</b></p></dd>
+<dt>この確認で分かる範囲</dt><dd>変更した手順は APM の出力と同じで、既存の外部依存を入れ替えていない。外部 4 件を新たに取得して再配置する検証は残る。</dd></dl></details></article><article><h3>製品の出力と依存の差分</h3><p>基点と比べた 34 場面で CLI の出力は一致し、製品コードの依存にも差はなかった。<svg class="map" data-deps-map="" viewBox="0 0 362 62" role="img" aria-label="製品の依存の差分。追加 0、削除 0">
+<rect id="added" x="1" y="1" width="172" height="60" rx="6" fill="#e2f3ed"></rect>
+<rect id="removed" x="189" y="1" width="172" height="60" rx="6" fill="#ecf1f3"></rect>
+<g fill="none" stroke="#236453" stroke-width="3"><path d="M12 31 H34 M23 20 V42 M200 31 H222"/><path d="M10 50 H160 M198 50 H348" stroke-width="1" stroke-dasharray="2 3"/></g>
+<g text-anchor="middle" fill="#123842" font-size="17" font-weight="700">
+<text x="99" y="38" data-explainer-shape="added">追加　0 件</text>
+<text x="287" y="38" data-explainer-shape="removed">削除　0 件</text></g></svg>
+<p class="hint"><a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/dev/deps-diff.ts#L71-L91" >src/ の依存の差分</a>に該当する線はない。</p></p><details><summary>確かめ方と出力　<span class="ok">通った</span></summary>
+<dl><dt>自動の検査で足りない理由</dt><dd>現行のテストだけでは、この二つのコミットの出力と依存の差を一覧できない。</dd><dt>確かめ方と結果</dt><dd><pre>mise run output:diff -- 1fa49852f5f55e1a34d14730100d4a856a5d6e6f HEAD
+比較できた 34 場面は違いなし</pre><pre>mise run deps:diff -- 1fa49852f5f55e1a34d14730100d4a856a5d6e6f HEAD --json
+{
+  "nodes": [],
+  "edges": []
+}</pre><p class="ok"><b>通った</b></p></dd>
+<dt>この確認で分かる範囲</dt><dd>比較できた全場面に出力差がなく、依存の追加・削除もない。外から見える変化は計画用の Issue の型にある。</dd></dl></details></article><article><h3>外部への照会が必要な 3 件</h3><p>全体の検査ではスキルの再配置と main のマージ条件の照合が失敗した。GitHub の本文も取得できず、PR 本文案の ID は手元の定義と照合した。</p><details><summary>確かめ方と出力　<span class="no">未検証（GitHub への照会が失敗）</span></summary>
+<dl><dt>自動の検査で足りない理由</dt><dd>外部スキルの再取得、main のマージ条件、GitHub の本文はローカルのファイルだけでは確かめられない。</dd><dt>確かめ方と結果</dt><dd><p>全スキルを含む配置、検査、Issue 本文の照合の出力から該当箇所を抜粋。</p><pre>apm install
+[x] Installation failed with 4 error(s) in 1.9s. No install transaction changes were committed.</pre><pre>mise run --continue-on-error check
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+[check:skills] | [x]      | skill-subset-consistency | not verified: the install replay       |
+[check:skills] | [x]      | drift                    | drift replay failed; see details       |
+[check:skills]     - GitHub refused the anonymous request to github.com while verifying that commit 4b36f09c2754e7663f93afe1ee8b79b684e59356 of https://github.com/DietrichGebert/ponytail.git is reachable (HTTP 403)
+[check:skills] [x] 2 of 8 check(s) failed
+ERROR 2 task(s) failed:</pre><pre>mise run body:check 65
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</pre><p>本文案は <a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/dev/body-check.ts#L30-L68" >本文検査の ID 抽出と照合処理</a>を使い、変更後の台帳と観点のファイル名を照合した。</p><pre>PR 本文案の見出し 5 件が型と一致。ID VIEW-p4k7、DEC-x4n6 とも定義あり</pre><p class="no"><b>未検証（GitHub への照会が失敗）</b></p></dd>
+<dt>この確認で分かる範囲</dt><dd>手元で確かめたのは配置済みファイルと本文案まで。取得できる環境で 3 件の確認が必要。</dd></dl></details></article><article><h3>台帳の整形差</h3><p>追加の整形検査は台帳全体で通らなかった。今回の Decision を除いて比べると、整形後の内容は基点と一致した。</p><details><summary>確かめ方と出力　<span class="no">通らなかった（基点と同じ差）</span></summary>
+<dl><dt>自動の検査で足りない理由</dt><dd>定義の妥当性を調べる検査では、既存の整形差が増えたかは分からない。</dd><dt>確かめ方と結果</dt><dd><pre>mise exec -- cue fmt --check ledger/decisions.cue
+ledger/decisions.cue</pre><p>終了コード 1。基点と変更後の整形結果を比較した。</p><pre>python3 - &lt;&lt;'PY'
+import re,subprocess
+from pathlib import Path
+fmt=lambda ref:subprocess.check_output(['cue','fmt','-'],input=subprocess.check_output(['git','show',ref+':ledger/decisions.cue']))
+added=rb'nodes: "DEC-x4n6": \{[\s\S]+?\n\}\n\n'
+base,head=fmt('1fa4985'),fmt('cd3f472')
+assert re.sub(added,b'',head)==base
+assert re.search(added,head)[0]==re.search(added,Path('ledger/decisions.cue').read_bytes())[0]
+print('existing formatting differences only')
+PY
+existing formatting differences only</pre><p class="no"><b>通らなかった（基点と同じ差）</b></p></dd>
+<dt>この確認で分かる範囲</dt><dd>追加した Decision の整形は一致。既存箇所の整形には手を加えていない。</dd></dl></details></article>
+</section>
+<footer><a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/AGENTS.md#L38" >二つの手順の入口</a>　·　<a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/.apm/skills/design-viewpoints/viewpoints/VIEW-p4k7.functional-independence.md#L14-L21" >印の定義</a>　·　<a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/ledger/decisions.cue#L203-L211" >決定と見直し条件</a></footer>
+</main></body></html>
