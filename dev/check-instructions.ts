@@ -1,7 +1,8 @@
-import { spawnSync } from "node:child_process";
 import { globSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import { baseCommit, git } from "./check-base.ts";
+import { baseCommit } from "./check-base.ts";
+import { tryExportCue } from "./external/cue.ts";
+import { git } from "./external/git.ts";
 
 const root = realpathSync(join(import.meta.dirname, ".."));
 const config = "config/instruction-rules.cue";
@@ -36,10 +37,8 @@ function rules(base?: string): Rules | undefined {
     return Object.fromEntries(rows.map((row) => [row.id, row]));
   }
 
-  const result = spawnSync("cue", ["export", ...(base ? ["cue:", "-"] : [config]), "-e", "rules"], {
-    input: base ? git(root, "show", base + ":" + config) : undefined,
-    cwd: root, encoding: "utf8", timeout: 15_000,
-  });
+  const result = tryExportCue([...(base ? ["cue:", "-"] : [config]), "-e", "rules"], root,
+    base ? git(root, "show", base + ":" + config) : undefined);
   if (result.error) throw result.error;
   if (result.status === 0) return JSON.parse(result.stdout);
   if (base || result.status !== 1 || !result.stderr.trim()) {
