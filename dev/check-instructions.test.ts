@@ -7,8 +7,8 @@ import { test } from "node:test";
 
 const tester = join(import.meta.dirname, "check-instructions.ts");
 const config = "config/instruction-rules.cue";
-// 本物の定義を使い、ID ごとのデータだけをテスト用に差し替える。
-const schema = readFileSync(join(import.meta.dirname, "..", config), "utf8").split(/\nrules:\s*"/, 1)[0];
+// 本物の定義を使い、モデル名と ID ごとのデータだけをテスト用に差し替える。
+const schema = readFileSync(join(import.meta.dirname, "..", config), "utf8").split("\nmodels:", 1)[0];
 const instruction = "- 変更の理由を説明する。";
 const id = "RULE-a7k2";
 const proseRow = { id: "RULE-c627", category: "書き方", assumes: "project", why_prose: "機械では決められない", broken: [] };
@@ -28,6 +28,7 @@ type Row = { id: string; [key: string]: unknown };
 type Fixture = {
   rule?: string;
   ledger?: string;
+  models?: string[] | null;
   rows?: Row[];
   baseRows?: Row[];
   eventBaseRows?: Row[];
@@ -59,7 +60,8 @@ function fixture(opts: Fixture = {}) {
     const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: "pipe" }).trim();
     function writeRules(rows: Row[]): void {
       const data = rows.map(({ id, ...fields }) => `rules: ${JSON.stringify(id)}: ${JSON.stringify(fields)}`);
-      write(config, [schema, ...data, ""].join("\n"));
+      const models = opts.models === null ? "" : "models: " + JSON.stringify(opts.models ?? []);
+      write(config, [schema, models, ...data, ""].join("\n"));
     }
     function base(rows?: Row[]): string {
       if (rows) {
@@ -117,9 +119,26 @@ test("理由ごとの項目と、実際の不備への参照を受け入れる",
 const whyProseDiagnostic = /why_prose.*機械では決められない・検査をまだ書いていない・リポジトリの外で守っている.*いずれか.*「リポジトリの外で守っている」.*GitHub の ruleset.*リポジトリの外で違反を実際に止める仕組みがある規則だけ/;
 const nextDiagnostic = /next.*空欄でない1行/;
 const assumesDiagnostic = /assumes.*リポジトリの決まりなら project.*モデルの弱さを補う規則なら model にしてください/;
+const testedOnDiagnostic = /model.*tested_on.*モデル名.*リスト.*\[\]/;
+const versionDiagnostic = /版の付いたモデル名（例：claude-opus-5-6）を書いてください/;
+
+test("models の抜けや版のない名前をファイル名と直し方を示して拒否する", () => {
+  for (const models of [null, ["alpha-1", "Opus"], ["alpha-1\nbeta-2"]]) {
+    const result = fixture({ models });
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /config\/instruction-rules\.cue/);
+    assert.match(result.stderr, /models/);
+    assert.match(result.stderr, versionDiagnostic);
+  }
+});
+
 const metadataFailures = [
   { name: "assumes なし", row: { ...proseRow, assumes: undefined }, diagnostic: assumesDiagnostic },
   { name: "未知の assumes", row: { ...proseRow, assumes: "other" }, diagnostic: assumesDiagnostic },
+  { name: "model で tested_on なし", row: { ...proseRow, assumes: "model" }, diagnostic: testedOnDiagnostic },
+  { name: "project に tested_on", row: { ...proseRow, tested_on: [] }, diagnostic: /project.*tested_on.*削除/ },
+  { name: "tested_on に数値", row: { ...proseRow, assumes: "model", tested_on: [42] }, diagnostic: testedOnDiagnostic },
+  { name: "tested_on に版のない名前", row: { ...proseRow, assumes: "model", tested_on: ["alpha-1", "Sonnet"] }, diagnostic: versionDiagnostic },
   { name: "分類なし", row: { ...proseRow, category: undefined }, diagnostic: /category.*安全・正本・道具・進め方・書き方/ },
   { name: "未知の分類", row: { ...proseRow, category: "品質" }, diagnostic: /category.*いずれか/ },
   { name: "理由なし", row: { ...proseRow, why_prose: undefined }, diagnostic: whyProseDiagnostic },
@@ -210,8 +229,8 @@ test("進め方の本文とスキルの番号付きの行は印があるもの�
   const skill = "1. 図を確認する。\n" + mark("2. 別の読み手に渡す。", "RULE-n6d2") + "\n- 詳しい手順。";
   const rows = [
     ...defaultRules,
-    { ...proseRow, id: "RULE-t3r8", assumes: "model" },
-    { ...proseRow, id: "RULE-n6d2", assumes: "model" },
+    { ...proseRow, id: "RULE-t3r8", assumes: "model", tested_on: [] },
+    { ...proseRow, id: "RULE-n6d2", assumes: "model", tested_on: ["previous-1"] },
   ];
   const matching = fixture({ rows, guidance, skill });
   assert.equal(matching.status, 0, matching.stderr);

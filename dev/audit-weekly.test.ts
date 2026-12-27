@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { readPrevious, recordWeekly, type WeeklyRun } from "./audit-weekly.ts";
+import { readPrevious, recordWeekly, weeklyModelRules, type WeeklyRun } from "./audit-weekly.ts";
 import { weeklyEnv, type TestTime } from "./weekly-reporter.ts";
 
 function temporary(t: TestContext): string {
@@ -23,6 +23,68 @@ function run(...tests: TestTime[]): WeeklyRun {
 function timing(file: string, durationMs: number): TestTime {
   return { id: [file, ["same"], 1], durationMs };
 }
+
+test("点検した版で未検証のモデルを規則ごとに毎週示し、すべて確かめたら手順も見出しも出さない", (t) => {
+  const cwd = temporary(t);
+  const config = "config/instruction-rules.cue";
+  const schema = readFileSync(join(import.meta.dirname, "..", config), "utf8").split("\nmodels:", 1)[0];
+  const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
+  git("init", "-q", "-b", "main");
+  mkdirSync(join(cwd, "config"));
+  function save(models: string[], first: string[], second: string[]): string {
+    const common = { category: "進め方", why_prose: "機械では決められない", broken: [] };
+    writeFileSync(join(cwd, config), [
+      schema, "models: " + JSON.stringify(models),
+      'rules: "RULE-a123": ' + JSON.stringify({ ...common, assumes: "model", tested_on: first }),
+      'rules: "RULE-b456": ' + JSON.stringify({ ...common, assumes: "model", tested_on: second }),
+      'rules: "RULE-c789": ' + JSON.stringify({ ...common, assumes: "project" }),
+    ].join("\n"));
+    git("add", config);
+    git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "rules");
+    return git("rev-parse", "HEAD");
+  }
+  const old = ["alpha-0", "alpha-1"];
+  const active = ["alpha-1", "alpha-2"];
+  const before = save(["alpha-1"], old, old);
+  const added = save(active, old, old);
+  const partial = save(active, [...old, "alpha-2"], old);
+  const done = save(active, [...old, "alpha-2"], active);
+  const views = "## 観点の見直し\n\n欄の抜け 1 件（#12）";
+  const history = join(cwd, "history");
+  for (const commit of [before, done]) assert.equal(weeklyModelRules(commit, cwd), "");
+  for (const startedAt of ["2026-12-20T00:00:00Z", "2026-12-27T00:00:00Z"]) {
+    const current = { ...run(timing("a", 1)), commit: added, startedAt };
+    const report = recordWeekly(history, current, true, undefined, views, weeklyModelRules(added, cwd));
+    assert.ok(report.includes(views));
+    assert.match(report, /未検証のモデルがある規則（2 件）/);
+    assert.match(report, /RULE-a123.*alpha-2/);
+    assert.match(report, /RULE-b456.*alpha-2/);
+    assert.doesNotMatch(report, /RULE-c789|alpha-0|alpha-1/);
+    assert.match(report, /1 つずつ.*規則あり・なし.*リポジトリ.*3 つずつ/);
+    assert.match(report, /失敗を誘う課題.*whyline-trials.*同じ課題を同じ回数/);
+    assert.match(report, /規則なしで.*失敗.*tested_on.*モデル名.*追加.*起きなければ.*規則を消す PR/);
+    assert.equal(report.match(/whyline-trials/g)?.length, 1);
+  }
+  const remaining = weeklyModelRules(partial, cwd);
+  assert.match(remaining, /未検証のモデルがある規則（1 件）/);
+  assert.match(remaining, /RULE-b456.*alpha-2/);
+  assert.doesNotMatch(remaining, /RULE-a123|alpha-1/);
+  const final = { ...run(timing("a", 1)), commit: done };
+  assert.equal(recordWeekly(join(cwd, "done"), final, true, undefined, views, weeklyModelRules(done, cwd)),
+    recordWeekly(join(cwd, "reference"), final, true, undefined, views));
+  const multiple = save(["alpha-1", "<new-3>&|"], [], ["alpha-1"]);
+  assert.match(weeklyModelRules(multiple, cwd), /RULE-a123.*alpha-1.*&lt;new-3&gt;&amp;&#124;/);
+});
+
+test("規則の一覧が読めないときは未集計と示し、点検の記録は残す", (t) => {
+  const cwd = temporary(t);
+  const current = run(timing("a", 1));
+  const history = join(cwd, "history");
+  const report = recordWeekly(history, current, true, undefined, "", weeklyModelRules(current.commit, cwd));
+  assert.match(report, /未集計.*instruction-rules\.cue/);
+  assert.doesNotMatch(report, /whyline-trials/);
+  assert.deepEqual(JSON.parse(readFileSync(history, "utf8")), current);
+});
 
 test("初回も全件を残し、所要時間が同じなら ID 順で上位 10 件を表示する", (t) => {
   const dir = temporary(t);

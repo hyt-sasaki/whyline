@@ -80,10 +80,37 @@ export function readPrevious(file: string) {
   }
 }
 
-function label([file, names, occurrence]: TestTime["id"]): string {
-  const text = [file, ...names].join(" › ") + (occurrence > 1 ? ` (${occurrence})` : "");
+function code(text: string): string {
   return "<code>" + text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
     .replaceAll("|", "&#124;").replace(/[\r\n\u2028\u2029]+/g, " ") + "</code>";
+}
+
+function label([file, names, occurrence]: TestTime["id"]): string {
+  return code([file, ...names].join(" › ") + (occurrence > 1 ? ` (${occurrence})` : ""));
+}
+
+export function weeklyModelRules(commit: string, cwd = process.cwd()): string {
+  const heading = "## 未検証のモデルがある規則";
+  const config = "config/instruction-rules.cue";
+  try {
+    // 点検中に origin/main が動いても、所要時間と同じ commit の一覧を読む。
+    const options = { cwd, encoding: "utf8", stdio: "pipe", timeout: 15_000 } as const;
+    const input = execFileSync("git", ["show", `${commit}:${config}`], options);
+    const json = execFileSync("cue", ["export", "cue:", "-", "-e", "_untested"], { ...options, input });
+    const missing: Record<string, string[]> = JSON.parse(json);
+    const rows = Object.entries(missing).map(([id, models]) => `- ${code(id)}　${models.map(code).join("、")}`);
+    if (!rows.length) return "";
+    return [
+      `${heading}（${rows.length} 件）`, "", ...rows, "",
+      "1. 規則を 1 つずつ取り上げ、規則あり・なしのリポジトリを 3 つずつ用意してください。",
+      "2. 規則を足すきっかけになった失敗を誘う課題を選んでください。なければ `whyline-trials` に作ってください。" +
+        "その規則の横にあるモデルごとに、規則あり・なしで同じ課題を同じ回数だけ解かせてください。",
+      `3. 規則なしでその失敗が起きたら、\`${config}\` でその規則の \`tested_on\` にモデル名を追加してください。` +
+        "起きなければ、規則を消す PR を出してください。",
+    ].join("\n");
+  } catch {
+    return `${heading}\n\n未集計です。点検した commit の \`${config}\` と cue の実行結果を確認してください。`;
+  }
 }
 
 function weeklyReport(current: WeeklyRun, previous?: ReturnType<typeof baseline>): string {
@@ -126,7 +153,7 @@ function weeklyReport(current: WeeklyRun, previous?: ReturnType<typeof baseline>
 }
 
 export function recordWeekly(history: string, run: WeeklyRun, success: boolean, previous?: ReturnType<typeof baseline>,
-  viewpoints = ""): string {
+  ...sections: string[]): string {
   const tests = run.tests.toSorted((a, b) => b.durationMs - a.durationMs ||
     (JSON.stringify(a.id) < JSON.stringify(b.id) ? -1 : 1));
   const current = { ...run, tests };
@@ -135,8 +162,10 @@ export function recordWeekly(history: string, run: WeeklyRun, success: boolean, 
   const records = existsSync(history) ? readFileSync(history, "utf8") : "";
   const last = records.trim().split("\n").at(-1);
   const before = previous ?? (last ? baseline(compact(JSON.parse(last))) : undefined);
-  const report = weeklyReport(current, before) + "\n\n" + (viewpoints ? viewpoints + "\n\n" : "") +
-    (success ? hiddenRecord(record) : "検査に失敗したため、今回の記録は保存しません。");
+  const report = [
+    weeklyReport(current, before), ...sections,
+    success ? hiddenRecord(record) : "検査に失敗したため、今回の記録は保存しません。",
+  ].filter(Boolean).join("\n\n");
   // Include the final newline printed by console.log. Never publish or save a partial run.
   if (report.length + 1 > commentLimit) {
     throw new Error("週次点検の報告書が GitHub の上限 65,536 字を超えるため、表示も保存もしません");
@@ -177,7 +206,7 @@ function audit(args: string[]): void {
     const tests = readFileSync(join(dir, "tests.jsonl"), "utf8").trim().split("\n").flatMap((line) => JSON.parse(line));
     console.log(recordWeekly(history, {
       version: 1, ref: "origin/main", commit, startedAt, checkMs, whylineCheckMs, tests,
-    }, result.status === 0, previous, weeklyViewpoints(commit)));
+    }, result.status === 0, previous, weeklyViewpoints(commit), weeklyModelRules(commit)));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
