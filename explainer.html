@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>要求を束ねる見出しは GROUP で書く｜whyline #344</title>
+<style>
+:root{color-scheme:light;--ink:#172f35;--sub:#475d62;--line:#cedbd9;--sea:#006857;--mint:#d8f2e7;--paper:#f6f8f5;--amber:#79450b}
+*{box-sizing:border-box}
+html{background:var(--paper);color:var(--ink);font-family:"Hiragino Sans","Yu Gothic","Noto Sans CJK JP",sans-serif;line-height:1.8}
+body{max-width:880px;margin:auto;padding:0 30px 62px;overflow-wrap:anywhere}
+h1,h2,h3,p,figure,pre,dl,dd{margin:0}
+a{color:var(--sea);text-underline-offset:.22em;text-decoration-thickness:1px}
+a:hover{color:#013a31;text-decoration-thickness:2px}
+:focus-visible{outline:3px solid #a87509;outline-offset:3px}
+code,pre,.num,.mono{font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+code{font-size:.94em;padding:.06em .19em;background:#e7eeeb;border-radius:3px}
+h1,h2,h3{font-weight:700;line-height:1.46;letter-spacing:-.018em}
+h1{font-size:clamp(25px,4.4vw,37px);margin:15px 0 12px}
+h1 span{white-space:nowrap;color:var(--sea)}
+.lead code,.decision code,.notes code{white-space:nowrap}
+h1 .keep{color:var(--ink)}
+h2{font-size:clamp(21px,3.2vw,26px);margin:0 0 14px}
+h3{font-size:18px}p+p{margin-top:.7em}
+header{border-top:6px solid var(--sea);padding:24px 0 0}
+.kicker{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;color:var(--sub);font-size:13px}
+.kicker b{font:700 15px/1.3 monospace;letter-spacing:.08em;color:var(--sea)}
+.lead{font-size:15px;line-height:1.88;max-width:55em}
+.status{display:flex;align-items:center;gap:18px;margin-top:20px;border-left:4px solid #ac6812;background:#fff0d4;padding:13px 16px;color:#613809;font-size:14px;line-height:1.7}
+.status strong{flex:none;font-size:17px;white-space:nowrap}
+.status code{background:transparent;padding:0}
+section{margin-top:32px}
+.eyebrow{font-size:13px;letter-spacing:.05em;color:var(--sea);font-weight:700;margin-bottom:5px}
+.duo{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);align-items:center;gap:26px}
+.duo>*{min-width:0}
+figure{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
+svg{display:block;width:100%;height:auto}
+svg text{fill:var(--ink);font-size:15px;font-weight:600}
+svg .hint{font-size:12px;font-weight:500;fill:var(--sub)}
+svg .ok{fill:var(--sea)}svg .no{fill:#973a2e}
+svg a:hover text{text-decoration:underline}
+figcaption,.fine{color:var(--sub);font-size:13px;line-height:1.75}
+figcaption{margin-top:6px;text-align:center}
+.notes{font-size:15px}.notes p+p{margin-top:15px}
+.linkrow{display:flex;gap:6px 15px;flex-wrap:wrap;line-height:1.55;margin-top:14px;font-size:14px}
+.decision{border-top:1px solid var(--line);padding-top:24px;font-size:15px}
+.quiz{background:#f0f5f2;border:1px solid #bad5cb;padding:20px 22px;border-radius:9px}
+.quiz p{font-size:15px}
+.quiz details{border-color:#bed3ca;margin-top:13px}
+.quiz details[open] summary{margin-bottom:.6em}
+.quiz .answer{font-size:15px}
+.checks{border-top:4px solid var(--ink);padding-top:22px;margin-top:34px}
+.checks h2{margin-bottom:5px}
+.hash{font-size:13px;color:var(--sub)}
+article{padding:24px 0;border-bottom:1px solid var(--line)}
+article h3{display:flex;align-items:baseline;gap:10px}
+.num{font-size:14px;font-weight:600;color:var(--sea)}
+article dl{font-size:14px;line-height:1.83;display:grid;grid-template-columns:12.4em minmax(0,1fr);gap:11px 18px;margin:18px 0}
+dt{color:var(--sub);font-weight:700}
+dd{min-width:0}
+.oktext{color:var(--sea);font-weight:700;white-space:nowrap}
+details{min-width:0;border-top:1px dotted #bccbc8;margin-top:12px}
+summary{cursor:pointer;padding:11px 0 2px;font-size:14px;color:var(--sea);font-weight:700}
+summary:hover{text-decoration:underline}
+details p{margin:10px 0 8px;font-size:14px}
+pre{display:block;max-width:100%;overflow-x:auto;white-space:pre;word-break:normal;overflow-wrap:normal;background:#132c33;color:#edf8f4;border-radius:6px;font-size:13px;line-height:1.7;padding:13px 15px;margin:10px 0}
+pre .prompt{color:#a0e9cc}
+.checks svg{max-width:410px}
+.trace{margin:16px 0 6px;display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:center}
+.trace p{font-size:14px}
+footer{padding-top:19px}
+@media(max-width:675px){
+body{padding:0 17px 34px}header{padding-top:15px}h1{margin:12px 0 9px;line-height:1.42}
+.lead{font-size:15px;line-height:1.76}
+.status{display:block;font-size:13px;padding:10px 13px;margin-top:14px}
+.status strong{display:block;font-size:16px;margin-bottom:2px}
+section{margin-top:26px}.duo,.trace{grid-template-columns:minmax(0,1fr);gap:15px}
+figure{padding:8px}figure svg{max-width:390px;margin:auto}
+.quiz{padding:16px}.quiz h2{font-size:20px}
+article{padding:20px 0}article h3{font-size:17px;gap:8px}
+article dl{display:block;margin:13px 0}dt{font-size:13px;margin-top:10px}
+dd{margin-top:2px}pre{font-size:12px;padding:11px}.hash a{display:block}
+}
+</style>
+</head>
+<body>
+<header>
+<div class="kicker"><b>whyline / #344</b><span>PR「何が変わるか」の補足</span></div>
+<h1>要求を束ねる見出しは <span class="keep"><span class="mono">GROUP</span> で書く</span></h1>
+<p class="lead">新しいプロジェクトで旧手順どおりに <code>SPEC-0001</code> を見出しに使うと、最初の <code>whyline check</code> で定義が違反になる。<br>配るスキル <code>whyline-start</code> と <code>whyline-upstream</code> は要求（REQ）を束ねる見出しを <code>GROUP</code> と案内する。</p>
+<div class="status"><strong>未検証 2 件</strong><span>外部スキルを取り直して行う照合と、<code>main</code> の必須チェックの照合は、どちらも HTTP 403 で止まった。マージ前に検査の担当へ確認をお願いしたい。</span></div>
+</header>
+<main>
+<section>
+<div class="eyebrow">導入時の例</div>
+<h2>同じ 2 件の要求を、どう束ねるか</h2>
+<div class="duo">
+<figure>
+<svg viewBox="0 0 350 267" role="img" aria-label="二つの要求と「記録の表示」という題名は共通。現在のキットでは SPEC-0001 は違反になり、GROUP-0001 なら両方の要求を引ける。">
+<a href="https://github.com/hyt-sasaki/whyline/blob/1eed43d/apm/.apm/skills/whyline-start/SKILL.md#L21-L23" >
+<rect x="5" y="7" width="142" height="64" rx="6" fill="#fff0eb" stroke="#d79991" stroke-dasharray="5 3"/>
+<text class="mono no" x="76" y="34" text-anchor="middle">SPEC-0001</text>
+<path d="M76 71V87" stroke="#a43828" stroke-dasharray="3 2" stroke-width="2"/>
+<path d="M30 29H122" stroke="#a43828" stroke-width="1.7"/>
+<text class="hint no" x="76" y="56" text-anchor="middle">旧手順・違反</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/b7e3249/ledger/schema.cue#L5-L8" >
+<path d="M155 39H188M181 32L188 39L181 46" stroke="#305c54" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" fill="none"/>
+<rect x="197" y="7" width="148" height="64" rx="7" fill="#daf5e9" stroke="#006857" stroke-width="2"/>
+<text class="mono ok" x="271" y="34" text-anchor="middle">GROUP-0001</text>
+<text class="hint ok" x="271" y="56" text-anchor="middle">新手順・合格</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/b7e3249/ledger/schema.cue#L32" >
+<path d="M271 72V87" stroke="#006857" stroke-width="2.5"/>
+<rect x="42" y="87" width="266" height="72" rx="6" fill="#f0f8f5" stroke="#8ac2b0"/>
+<text class="mono hint" x="59" y="114">title</text>
+<text x="119" y="114">記録の表示</text>
+<text class="mono hint" x="59" y="142">reqs</text>
+<text class="hint" x="119" y="142">二つの要求の ID</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/b7e3249/src/tools/query.ts#L8-L14" >
+<path d="M175 159V177M83 191V177H267V191" stroke="#006857" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
+<circle cx="175" cy="177" r="4.2" fill="#006857"/>
+<rect x="4" y="191" width="158" height="68" rx="5" fill="#fff" stroke="#5f9286"/>
+<text class="mono ok" x="83" y="217" text-anchor="middle">REQ-0001</text>
+<text class="hint" x="83" y="241" text-anchor="middle">一覧で題名を読む</text>
+<rect x="188" y="191" width="158" height="68" rx="5" fill="#fff" stroke="#5f9286"/>
+<text class="mono ok" x="267" y="217" text-anchor="middle">REQ-0002</text>
+<text class="hint" x="267" y="241" text-anchor="middle">選んで本文を読む</text>
+</a>
+</svg>
+<figcaption>上は同じキットで試した新旧の手順。<br>下の題名と 2 件の要求は共通。<br>図の ID や線から根拠を開ける。</figcaption>
+</figure>
+<div class="notes">
+<p><code>GROUP</code> の <code>title</code> に見出しを書き、<code>reqs</code> にその見出しで束ねる REQ の ID を並べる。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/pull/349" >#349</a> で見出しの種類と 15 件の ID が変わった。今回の PR では、キットを導入するときと、要求を追加するときの案内をその定義に合わせる。</p>
+<div class="linkrow"><a href="https://github.com/hyt-sasaki/whyline/blob/b7e3249/apm/.apm/skills/whyline-start/SKILL.md#L21-L24" >導入の手順 9・10</a><a href="https://github.com/hyt-sasaki/whyline/blob/b7e3249/apm/.apm/skills/whyline-upstream/SKILL.md#L9-L11" >追加の手順 2・3</a></div>
+</div>
+</div>
+</section>
+<section class="decision">
+<div class="eyebrow">決めたこと</div>
+<h2>なぜ SPEC を見出しに使わないのか</h2>
+<p><code>SPEC</code> は今後、場面ごとの振る舞いを定める仕様に使う。 見出しは末尾の 4 文字を残し、たとえば <code>SPEC-ynxh</code> を <code>GROUP-ynxh</code> に変えた。旧 ID の <code>SPEC-ynxh</code> は今後の仕様にも割り当てない。<a href="https://github.com/hyt-sasaki/whyline/issues/325" >#325</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/b7e3249/ledger/decisions.cue#L421-L428" >DEC-g4rp</a> に理由がある。</p>
+<p>キットの <code>whyline-cue.test.ts</code> も <code>acceptance/run.ts</code> から <code>GROUP</code> を直接取り込む。 <a href="https://github.com/hyt-sasaki/whyline/blob/b7e3249/acceptance/run.ts#L18-L20" >互換用の別名</a> は検査側に残る。<a href="https://github.com/hyt-sasaki/whyline/blob/b7e3249/dev/kit-tests/whyline-cue.test.ts#L6-L12" >取り込みとテスト用の定義</a> を見れば、別名への依存が外れたことが分かる。</p>
+</section>
+<section class="quiz">
+<div class="eyebrow">コードを読んで考える</div>
+<h2>GROUP からたどる影響の一覧に何が出るか</h2>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/b7e3249/ledger/specs.cue#L3-L7" >GROUP-ynxh</a> には、<a href="https://github.com/hyt-sasaki/whyline/blob/b7e3249/ledger/specs.cue#L17-L23" >規則で確かめる REQ-eqx7</a> がある。受け入れテストのないこの要求も、<code>whyline query impact GROUP-ynxh</code> の結果に含まれるだろうか。</p>
+<details><summary>出力とコードで答えを確かめる</summary>
+<p class="answer">要求の行が出て、<code>tests</code> は空の配列になる。<a href="https://github.com/hyt-sasaki/whyline/blob/b7e3249/src/tools/query.ts#L72-L77" >影響の一覧を書き出す処理</a> は、該当するテストがないときも REQ ごとに 1 行を出す。</p>
+<pre>{"req":"REQ-eqx7","tests":[]}</pre>
+</details>
+</section>
+<section class="checks">
+<h2>確かめたこと</h2>
+<p class="hash">確かめた commit　<a href="https://github.com/hyt-sasaki/whyline/commit/b7e3249" >b7e32496aa598765520c856aae8199b0ac4463f1</a></p>
+<article>
+<h3><span class="num">01</span>導入した手順で最初の検査を通せるか</h3>
+<dl>
+<dt>自動の検査で足りない理由</dt>
+<dd>キットのテストは定義を用意して動かす。配ったスキルを読み、その案内から定義を作るところは人が確かめる必要がある。</dd>
+<dt>確かめ方と結果</dt>
+<dd>空のプロジェクトにキットとスキルを入れ、上の図のとおりに書いた。違反は 0 件で、見出しから 2 件の要求を引けた。見出しの ID と種類を旧形式に戻すと、同じキットが定義の違反を報告した。<strong class="oktext">通った。</strong></dd>
+<dt>これで足りると言える理由</dt>
+<dd>配布先の 2 か所で両スキルが原本と一致した。見出し以外を固定して、旧手順で起きる違反と新手順での解消を切り分けた。</dd>
+</dl>
+<details>
+<summary>導入したファイルと検査結果を見る</summary>
+<p>変更後の <code>npm pack</code> で作ったキットと、同じ commit の <code>apm/</code> を使った。ここでは作業用の親ディレクトリを <code>$I</code> と表す。</p>
+<pre>npm install --save-dev "$I/pkg-after/whyline-kit-0.0.0.tgz" typescript@7.1.2 @types/node@24.19.4
+apm install "$I/after/apm" --target claude,codex
+./node_modules/.bin/whyline init</pre>
+<p>両方の配布先で <code>cmp</code> を使い、スキルの中身を原本と比べた。</p>
+<pre>.agents/skills/whyline-start 一致
+.agents/skills/whyline-upstream 一致
+.claude/skills/whyline-start 一致
+.claude/skills/whyline-upstream 一致</pre>
+<p>作った <code>ledger/project.cue</code></p>
+<pre>package ledger
+
+nodes: "GOAL-0001": {kind: "Goal", title: "手元で記録を読む", status: "active", metric: "保存した記録を読める", budget: "1 日"}
+nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "一覧を開くと、保存した記録の題名が出る", verify: "manual"}
+nodes: "REQ-0002": {kind: "Req", goal: "GOAL-0001", statement: "題名を選ぶと、その記録の本文が出る", verify: "manual"}
+nodes: "GROUP-0001": {kind: "Group", title: "記録の表示", reqs: ["REQ-0001", "REQ-0002"]}</pre>
+<pre><span class="prompt">$ ./node_modules/.bin/whyline check</span>
+コマンドの決まり：なし
+{"rules":9,"violations":0}
+<span class="prompt">$ ./node_modules/.bin/whyline query impact GROUP-0001</span>
+{"req":"REQ-0001","tests":[]}
+{"req":"REQ-0002","tests":[]}
+<span class="prompt">$ ./node_modules/.bin/whyline query impact SPEC-0001</span>
+cannot evaluate: SPEC-0001 は定義ファイルにありません
+exit 2</pre>
+<p>最後の定義を <code>SPEC-0001</code> と <code>kind: "Spec"</code> に変えたときの診断から、<code>Group</code> との衝突と集計を抜粋した。</p>
+<pre><span class="prompt">$ ./node_modules/.bin/whyline check</span>
+{"rule":"REQ-gcs4","verdict":"violation","id":"SPEC-0001","message":"nodes.\"SPEC-0001\".kind: conflicting values \"Group\" and \"Spec\":\n    ./ledger/project.cue:6:28\n    ./node_modules/@whyline/kit/ledger/schema.cue:32:16\n    ./node_modules/@whyline/kit/ledger/schema.cue:71:16\n    ./node_modules/@whyline/kit/ledger/schema.cue:73:25","fix":"定義ファイルをスキーマに合うように直してください。"}
+{"rules":0,"violations":6}
+exit 1</pre>
+</details>
+</article>
+<article>
+<h3><span class="num">02</span>15 件の見出しから、同じ要求とテストにたどれるか</h3>
+<dl>
+<dt>自動の検査で足りない理由</dt>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/b7e3249/acceptance/REQ-e3mf.impact.test.ts#L6-L19" >受け入れテスト</a> には例の見出しが 1 件ある。移行した 15 件の新旧の出力を比べるテストはない。</dd>
+<dt>確かめ方と結果</dt>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/f362870/ledger/specs.cue#L3-L7" >#349 が入る前の定義</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/b7e3249/ledger/specs.cue#L3-L7" >変更後の定義</a> で ID の末尾 4 文字、<code>title</code> と <code>reqs</code> を照合した。全 15 組で <code>query impact</code> の出力が 1 バイトも変わらず、30 回とも終了コードは 0。<strong class="oktext">通った。</strong></dd>
+<dt>これで足りると言える理由</dt>
+<dd>全件を調べ、出力の要求 97 件を各見出しの <code>reqs</code> と、テストのパス 42 本を実際のファイルと照合した。両方とも空の出力で一致した組はない。</dd>
+</dl>
+<details>
+<summary>15 組の ID、要求の件数と比較手順を見る</summary>
+<p>PR の基点ではすでに旧 ID がないため、この比較だけは <code>f362870</code> を使った。各版のキットを <code>npm pack</code> で作り、同じ版の <code>ledger/</code> と <code>acceptance/</code> を置いた別々のプロジェクトに入れた。</p>
+<pre>set -eu
+for old in $(sed -n 's/^nodes: "\(SPEC-[a-z0-9]\{4\}\)".*/\1/p' cli-before/ledger/specs.cue); do
+  new=GROUP-${old#SPEC-}
+  (cd cli-before &amp;&amp; ./node_modules/.bin/whyline query impact "$old") &gt; old.jsonl
+  (cd cli-after &amp;&amp; ./node_modules/.bin/whyline query impact "$new") &gt; new.jsonl
+  cmp old.jsonl new.jsonl
+  printf '%s  %s  %2d REQ  一致\n' "$old" "$new" "$(wc -l &lt; new.jsonl)"
+done</pre>
+<pre>SPEC-ynxh  GROUP-ynxh  16 REQ  一致
+SPEC-qv2f  GROUP-qv2f  19 REQ  一致
+SPEC-71xh  GROUP-71xh   3 REQ  一致
+SPEC-q5at  GROUP-q5at   1 REQ  一致
+SPEC-m6nf  GROUP-m6nf   6 REQ  一致
+SPEC-ew8p  GROUP-ew8p   5 REQ  一致
+SPEC-0439  GROUP-0439   9 REQ  一致
+SPEC-0d86  GROUP-0d86   3 REQ  一致
+SPEC-0rab  GROUP-0rab   3 REQ  一致
+SPEC-7gft  GROUP-7gft   6 REQ  一致
+SPEC-7nfm  GROUP-7nfm   5 REQ  一致
+SPEC-ct50  GROUP-ct50   5 REQ  一致
+SPEC-czge  GROUP-czge   6 REQ  一致
+SPEC-k27r  GROUP-k27r   2 REQ  一致
+SPEC-mcwb  GROUP-mcwb   8 REQ  一致</pre>
+</details>
+</article>
+<article>
+<h3><span class="num">03</span>古い ID や取り込みが残っていないか</h3>
+<dl>
+<dt>自動の検査で足りない理由</dt>
+<dd>参照先を調べる規則だけでは文章に残る旧 ID を拾えない。テストの取り込みも、互換用の別名があれば旧名のまま動く。</dd>
+<dt>確かめ方と結果</dt>
+<dd>追跡ファイル全体で <code>SPEC-</code> は 0 件。<a href="https://github.com/hyt-sasaki/whyline/blob/b7e3249/ledger/decisions.cue#L423-L426" >理由を残した決定</a> もハイフンなしの <code>SPEC</code> と書いている。配るスキルとキットテストでは旧名も 0 件。<strong class="oktext">通った。</strong></dd>
+<dt>これで足りると言える理由</dt>
+<dd>全文検索で例や説明も含めた。範囲外の <a href="https://github.com/hyt-sasaki/whyline/blob/b7e3249/acceptance/run.ts#L19-L20" >互換用の別名</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/b7e3249/src/tools/query.ts#L18" >検索処理のコメント</a> には旧名が残る。今回はそのままにした。</dd>
+</dl>
+<details>
+<summary>検索の対象と終了コードを見る</summary>
+<pre><span class="prompt">$ git grep 'SPEC-'</span>
+exit 1
+<span class="prompt">$ git grep 'SPEC' -- apm/ dev/kit-tests</span>
+exit 1</pre>
+<p>どちらも出力なし。<code>git grep</code> の終了コード 1 は該当なしを示す。</p>
+</details>
+</article>
+<article>
+<h3><span class="num">04</span>今回の変更でキットの出力や依存は変わったか</h3>
+<div class="trace">
+<svg data-deps-map="src" viewBox="0 0 348 56" role="img" aria-label="src 配下の依存に追加も削除もない">
+<a href="https://github.com/hyt-sasaki/whyline/blob/b7e3249/dev/deps-diff.ts#L19-L33" >
+<rect x="2" y="2" width="344" height="52" fill="#e1f4eb" stroke="#9ac9b7" rx="6"/>
+<text class="ok" x="58" y="34" text-anchor="middle">src/ の依存</text>
+<g fill="none" stroke="#006857" stroke-width="2">
+<circle cx="128" cy="28" r="14"/><path d="M122 28H134M128 22V34M118 38L138 18"/>
+<circle cx="241" cy="28" r="14"/><path d="M235 28H247M231 38L251 18"/>
+</g>
+<text class="ok" x="184" y="34" text-anchor="middle">追加 0 本</text>
+<text class="ok" x="299" y="34" text-anchor="middle">削除 0 本</text>
+</a>
+</svg>
+<p>比較の基点は、すでに <code>GROUP</code> に移行した <a href="https://github.com/hyt-sasaki/whyline/commit/1eed43d" >1eed43d</a> 。</p>
+</div>
+<dl>
+<dt>自動の検査で足りない理由</dt>
+<dd>キットのテストだけでは、基点と変更後の配布ファイルが同じか、出力に予期しない差があるかは分からない。</dd>
+<dt>確かめ方と結果</dt>
+<dd>34 場面の出力に差はなく、<code>src/</code> の依存も変わらなかった。両方で作った npm の配布ファイルはバイト単位で一致した。<strong class="oktext">通った。</strong></dd>
+<dt>これで足りると言える理由</dt>
+<dd>利用者が実行するキット自体は同じ。別に配るスキルの変更は、最初の確認で導入先までたどった。</dd>
+</dl>
+<details>
+<summary>出力の比較、依存の差分と配布ファイルの照合を見る</summary>
+<pre><span class="prompt">$ mise run output:diff -- 1eed43d b7e3249</span>
+比較できた 34 場面は違いなし
+<span class="prompt">$ mise run deps:diff -- 1eed43d b7e3249</span>
+依存の変化なし
+<span class="prompt">$ mise run deps:diff -- 1eed43d b7e3249 --json</span>
+{
+  "nodes": [],
+  "edges": []
+}
+<span class="prompt">$ cmp "$I/pkg-base/whyline-kit-0.0.0.tgz" "$I/pkg-after/whyline-kit-0.0.0.tgz"</span>
+exit 0</pre>
+</details>
+</article>
+</section>
+<footer class="fine">
+<p><a href="https://github.com/hyt-sasaki/whyline/issues/344" >#344</a> の本文は自動取得できなかったため、公開ページで対象の <code>REQ-gcs4</code> と <code>REQ-e3mf</code> を読んだ。この 2 件と PR タイトルの <code>DEC-g4rp</code> は、<a href="https://github.com/hyt-sasaki/whyline/blob/b7e3249/dev/body-check.ts#L54-L68" >本文の検査に使う処理</a> で手元の定義と照合できた。冒頭の未検証 2 件には含めていない。</p>
+</footer>
+</main>
+</body>
+</html>
