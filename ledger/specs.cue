@@ -3,7 +3,7 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-n2qg", "REQ-wfs3", "REQ-29tc", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-n2qg", "REQ-wfs3", "REQ-29tc", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
 }
 
 nodes: "REQ-t6kc": {
@@ -54,6 +54,14 @@ nodes: "REQ-zs6k": {
 	category:  "function"
 }
 
+nodes: "REQ-s4mk": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "SPEC（要件の文だけでは決まらない場面で、どうなるかを書く仕様）を、REQ と同じに確かめる。acceptance/ と rules/ のファイル名と、実装待ちの印にある SPEC の ID を読み、REQ-f8py、REQ-8nye、実装の PR に許す印の削除を、SPEC にも同じに当てる。ただし、未決か自由の印（mark）がある SPEC と、SPEC がつながった REQ には、受け入れテストも規則ファイルも求めない。whyline query impact は SPEC も影響を受けるものとして並べ、req の欄に SPEC の ID を入れる"
+	verify:    "test"
+	category:  "function"
+}
+
 nodes: "REQ-nwaz": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
@@ -65,7 +73,7 @@ nodes: "REQ-nwaz": {
 nodes: "REQ-f8py": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "確かめ方が「テスト」の REQ に受け入れテストがない、「規則」の REQ に規則ファイルがないと違反になる"
+	statement: "確かめ方が「テスト」の REQ に受け入れテストがない、「規則」の REQ に規則ファイルがないと違反になる。SPEC の扱いと、求めない場合は REQ-s4mk に従う"
 	verify:    "rule"
 	category:  "function"
 }
@@ -865,3 +873,10 @@ nodes: "REQ-rym2": {
 	verify:    "test"
 	category:  "function"
 }
+
+// 番号を変えずに種類だけを SPEC に変える 27 件（DEC-n5tq）。増やさない。新しい仕様は SPEC- の番号で書く。
+legacy_spec_ids: [
+	"REQ-t6kc", "REQ-eqx7", "REQ-v8wg", "REQ-zs6k", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-n2qg", "REQ-3xr7",
+	"REQ-pjre", "REQ-6edn", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-2cmn", "REQ-y9eb", "REQ-c8zs", "REQ-avk3",
+	"REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th", "REQ-tbfe", "REQ-gw3j", "REQ-d6aq", "REQ-7hcx", "REQ-8xgw",
+]

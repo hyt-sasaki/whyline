@@ -1,7 +1,7 @@
 // REQ-gcs4: an undefined field, a wrong type, or an ID out of format in the ledger is a violation.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
+import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, spec, violations } from "./run.ts";
 
 const cases: Record<string, string[]> = {
   "an undefined field": [
@@ -67,6 +67,23 @@ test("each of the four allowed categories passes", () => {
     const categorized = REQ.replace(/}$/, `, category: "${category}"}`);
     const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, categorized, GROUP) }));
     assertClean(run, category);
+  }
+});
+
+test("a Spec needs its own ID, a known mark, and the Issue that will decide it while undecided", () => {
+  const legacy = 'legacy_spec_ids: ["REQ-0009"]';
+  const run = (...lines: string[]) => check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, ...lines) }));
+  for (const lines of [
+    [spec("SPEC-0001", 'mark: "undecided", issue: 3')], [spec("SPEC-0001", 'mark: "may", serves: ["REQ-0001"]')],
+    [spec("REQ-0009", 'mark: "may"'), legacy],
+  ]) assertClean(run(...lines), lines.join("\n"));
+  for (const lines of [
+    [spec("SPEC-0001", 'mark: "undecided"')], [spec("SPEC-0001", 'mark: "free"')], [spec("SPEC-0001", 'mark: "may", serves: []')],
+    [spec("SPEC-0001", 'mark: "may", serves: ["GOAL-0001"]')], [spec("REQ-0008", 'mark: "may"'), legacy],
+  ]) {
+    const result = run(...lines);
+    assert.equal(result.status, 1, `${lines.join("\n")}\n${result.stderr}`);
+    assert.ok(violations(result).some(({ rule }) => rule === "REQ-gcs4"), result.lines.join("\n"));
   }
 });
 

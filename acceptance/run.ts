@@ -16,7 +16,7 @@ export const GOAL = `nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "act
 // verify is "manual": with "rule" or "test" and no rule file or acceptance test, REQ-0001 would be a REQ-f8py violation.
 export const REQ = `nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}`;
 export const GROUP = `nodes: "GROUP-0001": {kind: "Group", title: "s", reqs: ["REQ-0001"]}`;
-// dev/kit-tests/ is on the implementation side and still imports the old name; #345 removes it.
+// dev/kit-tests/ is on the implementation side and still imports the old name; the PR that renames it there comes next (#344).
 export { GROUP as SPEC };
 
 /** A ledger file in the product repository. The schema comes from the kit. */
@@ -157,6 +157,10 @@ export function runTests(cwd: string, kit = KIT): Run {
 export const pendingMarker = (req: string) => ledger(`pending: "${req}": true`);
 
 export type Violation = { rule: string; verdict: string; id: string; message: string; fix: string };
+
+/** A specification of GOAL-0001. */
+export const spec = (id: string, fields = "", statement = "s") =>
+  `nodes: "${id}": {kind: "Spec", goal: "GOAL-0001", statement: "${statement}", verify: "test"${fields && ", " + fields}}`;
 
 /** Every line but the last is a violation; the last line is the summary. */
 export function violations(run: Run): Violation[] {
