@@ -26,31 +26,35 @@ function dynamic(arg: CommandArgument): boolean {
 }
 
 // Only separate option values consume another word. Attached values stay in the option.
-function afterOptions(argv: string[], withValue: string[]) {
-  let i = 1;
-  while (argv[i]?.startsWith("-")) {
-    const flag = argv[i++];
+function readOptions(argv: string[], withValue: string[], chdir?: string) {
+  let end = 1;
+  let dir: string | undefined;
+  while (argv[end]?.startsWith("-")) {
+    const flag = argv[end++];
     if (flag === "--") break;
-    if (withValue.includes(flag)) i++;
+    if (chdir && flag.startsWith(chdir)) dir = flag.slice(chdir.length) || argv[end++];
+    else if (chdir && flag === "--chdir") dir = argv[end++];
+    else if (chdir && flag.startsWith("--chdir=")) dir = flag.slice("--chdir=".length);
+    else if (withValue.includes(flag)) end++;
   }
-  return i;
+  return { end, dir };
 }
 
-function prefixLength(name: string, argv: string[]) {
+function prefix(name: string, argv: string[]): { end: number; dir?: string } {
   switch (name) {
     case "env":
     case "sudo": {
-      let i = afterOptions(argv, name === "env"
-        ? ["-P", "-u", "--unset", "-C", "--chdir", "-a", "--argv0"]
-        : ["-u", "--user", "-g", "--group", "-h", "--host", "-p", "--prompt", "-D", "--chdir", "-C", "--close-from"]);
-      while (/^[a-zA-Z_]\w*=/.test(argv[i])) i++;
-      return i;
+      const options = name === "env"
+        ? readOptions(argv, ["-P", "-u", "--unset", "-a", "--argv0"], "-C")
+        : readOptions(argv, ["-u", "--user", "-g", "--group", "-h", "--host", "-p", "--prompt", "-C", "--close-from"], "-D");
+      while (/^[a-zA-Z_]\w*=/.test(argv[options.end])) options.end++;
+      return options;
     }
-    case "timeout": return afterOptions(argv, ["-s", "--signal", "-k", "--kill-after"]) + 1;
-    case "xargs": return afterOptions(argv, ["-a", "--arg-file", "-d", "--delimiter", "-I", "-L", "-n", "--max-args", "-P", "--max-procs", "-s", "--max-chars"]);
-    case "mise": return argv[1] === "exec" ? argv.indexOf("--", 2) + 1 : 0;
-    case "rtk": return 1;
-    default: return 0;
+    case "timeout": return { end: readOptions(argv, ["-s", "--signal", "-k", "--kill-after"]).end + 1 };
+    case "xargs": return readOptions(argv, ["-a", "--arg-file", "-d", "--delimiter", "-I", "-L", "-n", "--max-args", "-P", "--max-procs", "-s", "--max-chars"]);
+    case "mise": return { end: argv[1] === "exec" ? argv.indexOf("--", 2) + 1 : 0 };
+    case "rtk": return { end: 1 };
+    default: return { end: 0 };
   }
 }
 
@@ -93,11 +97,12 @@ export function shellInput(text: string, cwd: string) {
     const words = [node.name, ...node.args];
     let argv = words.map(argument);
     const via = [...scope.via];
-    let { args_from_stdin } = scope;
+    let { cwd, args_from_stdin } = scope;
     for (;;) {
       const name = basename(argv[0]);
-      const count = prefixLength(name, argv);
+      const { end: count, dir } = prefix(name, argv);
       if (!count || count >= argv.length) break;
+      if (dir) cwd = resolve(cwd, dir);
       if (name === "xargs") args_from_stdin = true;
       via.push({ argv: argv.slice(0, count) });
       argv = argv.slice(count);
@@ -111,22 +116,22 @@ export function shellInput(text: string, cwd: string) {
       const i = scriptIndex(argv);
       if (i && argv[i] !== undefined) {
         via.push({ argv: argv.slice(0, i) });
-        visit(parse(argv[i]), { cwd: scope.cwd, via, args_from_stdin }, substitutions(body[i]));
+        visit(parse(argv[i]), { cwd, via, args_from_stdin }, substitutions(body[i]));
         return;
       }
     }
     const end = argv.indexOf("--");
     const command: Command = {
-      argv, cwd: scope.cwd, via, args_from_stdin, dynamic: positions,
-      outside: argv.filter((arg, i) => i > 0 && (!arg.startsWith("-") || (end > 0 && i > end)) && outside(scope.cwd, arg)),
+      argv, cwd, via, args_from_stdin, dynamic: positions,
+      outside: argv.filter((arg, i) => i > 0 && (!arg.startsWith("-") || (end > 0 && i > end)) && outside(cwd, arg)),
     };
     if (name === "git") {
-      const i = afterOptions(argv, ["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"]);
+      const { end: i } = readOptions(argv, ["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"]);
       command.git = { subcommand: argv[i] ?? "", args: argv.slice(i + 1) };
     }
     commands.push(command);
     if (name === "cd" && via.length === scope.via.length) {
-      const i = afterOptions(argv, []);
+      const { end: i } = readOptions(argv, []);
       if (argv.length === 1) scope.cwd = homedir();
       else if (argv[i] && !positions.includes(i)) scope.cwd = resolve(scope.cwd, argv[i]);
     }
