@@ -223,7 +223,8 @@ test("本文とタイトルをエスケープし、API から受け取った URL
   assert.doesNotMatch(result, /<script|<img|javascript:|evil\.example/);
   assert.match(result, /&quot;&gt;&lt;img src=&#39;x&#39; onerror=alert\(1\)&gt;&amp;&lt;script&gt;/);
   for (const [, url] of result.matchAll(/href="([^"]+)"/g)) {
-    assert.match(url, /^(?:#[a-z]+|https:\/\/github\.com\/hyt-sasaki\/whyline(?:\/(?:issues|pull|milestone)\/[1-9]\d*|\/blob\/main\/ledger\/goals\.cue)?)$/);
+    assert.match(url, /^(?:#[a-z]+|#cap-\d+-[0-4]|https:\/\/github\.com\/hyt-sasaki\/whyline(?:\/(?:issues|pull|milestone)\/[1-9]\d*|\/blob\/main\/ledger\/goals\.cue)?)$/);
+    if (url.startsWith("#")) assert.ok(result.includes(`id="${url.slice(1)}"`), url);
   }
 });
 
@@ -311,7 +312,7 @@ test("fork、PR の直接実行、トークンなしならネットワークに�
   }
 });
 
-test("公開は既存の相互レビュー後と Issue、main、2 時間ごと。権限とコードは job ごとに分離する", () => {
+test("公開は相互レビュー後、main の check 完了後、Issue、main、2 時間ごと。権限とコードは job ごとに分離する", () => {
   const file = "dashboard.yml";
   const path = join(import.meta.dirname, "../../.github/workflows", file);
   const workflow = readYaml(path, file);
@@ -321,19 +322,31 @@ test("公開は既存の相互レビュー後と Issue、main、2 時間ごと�
   assert.deepEqual(triggers.push, { branches: ["main"] });
   assert.deepEqual(triggers.schedule, [{ cron: "17 */2 * * *" }]);
   const cross = readYaml(join(import.meta.dirname, "../../.github/workflows/cross-review.yml"), "cross-review.yml");
-  assert.deepEqual(triggers.workflow_run, { workflows: [cross.name], types: ["completed"] });
+  const check = readYaml(join(import.meta.dirname, "../../.github/workflows/check.yml"), "check.yml");
+  assert.deepEqual(triggers.workflow_run, { workflows: [cross.name, check.name], types: ["completed"] });
   for (const { source } of requiredSources().values()) assert.ok(!source.startsWith(file + "/"));
   const { source, build, deploy } = workflow.jobs as Record<string, {
     permissions?: unknown; needs?: string; if?: string; steps: { if?: string; with?: unknown; run?: string; uses?: string }[];
   }>;
   assert.equal(source.permissions, undefined);
-  const events = [...source.if!.matchAll(/github\.event\.workflow_run\.event == '([a-z_]+)'/g)].map(m => m[1]);
+  assert.equal(cross.name, "相互レビューの判定");
+  assert.equal(check.name, "check");
+  assert.deepEqual(workflow.concurrency, {
+    group: "${{ github.event.workflow_run.name == 'check' && github.event.workflow_run.event != 'push' && 'roadmap-ignored-check' || 'roadmap-pages' }}",
+    "cancel-in-progress": false,
+  });
+  const condition = source.if!.replace(/\s+/g, " ");
+  const [other, review] = condition.split(` || (github.event.workflow_run.name == '${cross.name}' && `);
+  assert.equal(other, `github.event_name != 'workflow_run' || (github.event.workflow_run.name == '${check.name}' && ` +
+    "github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')");
+  const events = [...review.matchAll(/github\.event\.workflow_run\.event == '([a-z_]+)'/g)].map(m => m[1]);
   assert.deepEqual(events.sort(), Object.keys(cross.on as object).sort());
   const guard = source.steps[0].if!.replace(/\s+/g, " ");
   assert.match(guard, /head_repository.full_name != github.repository/);
   assert.ok(guard.includes("head_repository.id != github.event.repository.id"));
   assert.ok(guard.includes("event == 'issue_comment' && github.event.workflow_run.head_branch != 'main'"));
-  assert.ok(guard.includes("(github.event.workflow_run.event != 'issue_comment' || github.event.workflow_run.pull_requests[0]) && " +
+  assert.ok(guard.includes("(github.event.workflow_run.event != 'push' && " +
+    "(github.event.workflow_run.event != 'issue_comment' || github.event.workflow_run.pull_requests[0]) && " +
     "github.event.workflow_run.pull_requests[0].head.repo.id != github.event.repository.id"));
   assert.match(source.steps[0].run!, /fork[^]*exit 1/);
   assert.equal(build.needs, "source");

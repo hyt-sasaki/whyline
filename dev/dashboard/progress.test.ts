@@ -3,17 +3,18 @@ import { test } from "node:test";
 import { dashboard } from "./data.ts";
 import { mapFixture, now } from "./fixture.ts";
 import { html } from "./html.ts";
-import { mainCheck, requirements } from "./progress.ts";
+import { assignments } from "./assignments.ts";
+import { mainCheck, project, requirements } from "./progress.ts";
 
 const text = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 
-test("状態、管理者の番、6 つの目的、くわしく、前提の順に並べ、4 件目から畳む", () => {
+test("状態、管理者の番、6 つの目的、できること地図、くわしく、前提の順に並べ、4 件目から畳む", () => {
   const f = mapFixture();
   const page = html(dashboard(f.api, now, f.project), null);
   assert.match(page, /content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"/);
-  assert.doesNotMatch(page, /<script|<details[^>]*\sopen\b|できること地図/);
+  assert.doesNotMatch(page, /<script|<details[^>]*\sopen\b/);
   const body = page.slice(page.indexOf("<body>"));
-  assert.match(body, /class="top-strip"[^]*id="requests"[^]*id="roadmap"[^]*id="deep"[^]*id="premises"/);
+  assert.match(body, /class="top-strip"[^]*id="requests"[^]*id="roadmap"[^]*id="capabilities"[^]*できること地図[^]*id="deep"[^]*id="premises"/);
   assert.match(text(body), /M1 進行中 動く：init \/ check \/ query \/ test main check 成功 11:18/);
   const section = body.match(/<section id="requests">([^]*?)<\/section>/)![1];
   assert.match(text(section), /^管理者の番 4 件 判断 2・マージ 2 ほかの開いている PR 1 本/);
@@ -85,12 +86,44 @@ test("スマホで棒を省くのは目的の番号によらず planned の行�
 });
 
 test("REQ は検査ファイルが複数あっても 1 件、実装待ち・手動確認・ファイルなしは分母だけ", () => {
-  const req = { kind: "Req", goal: "M1", verify: "test" } as const;
+  const req = { kind: "Req", goal: "M1", statement: "例", verify: "test" } as const;
   const items = {
-    a: req, b: { ...req, verify: "rule" }, c: req, d: { ...req, verify: "manual" }, e: req, other: { kind: "Goal" },
+    a: req, b: { ...req, verify: "rule" }, c: req, d: { ...req, verify: "manual" }, e: req,
+    M1: { kind: "Goal", status: "active" },
   } as const;
-  const result = requirements({ items, waiting: { c: true } }, new Set(["a", "a", "b", "c", "d", "other"]));
-  assert.deepEqual(result.map(r => r.tested), [true, true, false, false, false]);
+  const result = requirements({ items, waiting: { c: true } }, [
+    "rules/a.one.rq", "acceptance/sub/a.two.test.ts", "rules/b.rq", "rules/c.rq", "rules/d.rq", "rules/M1.rq",
+  ], "");
+  assert.deepEqual(result.map(r => r.state), ["tested", "tested", "pending", "manual", "untested"]);
+  assert.deepEqual(result[0].files, ["acceptance/sub/a.two.test.ts", "rules/a.one.rq"]);
+});
+
+test("印、手動、検査ファイル、目的と入口、未テストの順に決める。サブコマンドも区別する", () => {
+  const req = { kind: "Req", goal: "M2", statement: "例", verify: "test" } as const;
+  const active = { ...req, goal: "M1" };
+  const items = {
+    M1: { kind: "Goal", status: "active" }, M2: { kind: "Goal", status: "planned" },
+    waiting: { ...req, verify: "manual" }, manual: { ...req, verify: "manual" }, tested: req, planned: req,
+    "REQ-4h3p": active, "REQ-e3mf": active, "REQ-gw3j": active, "REQ-pjre": active, other: active,
+  } as const;
+  const ledger = { items, waiting: { waiting: true } };
+  const files = ["waiting.test.ts", "manual.test.ts", "tested.test.ts"];
+  const usage = "Usage: whyline init | whyline query impact <ID> | whyline route [--base <ref>]";
+  const result = requirements(ledger, files, usage);
+  assert.deepEqual(result.map(r => r.state), [
+    "pending", "manual", "tested", "planned", "planned", "untested", "planned", "untested", "untested",
+  ]);
+  assert.equal(requirements(ledger, files, usage + " | whyline init area <名前>")[4].state, "untested");
+});
+
+test("割り当て表にある ID が定義ファイルにないときは失敗する。逆は割り当てなしとして許す", () => {
+  const defined = new Set(project().requirements.map(r => r.id));
+  const check = (ids: Iterable<string>) => {
+    for (const id of ids) assert.ok(defined.has(id), "定義ファイルにない ID " + id);
+  };
+  check(assignments.keys());
+  defined.delete("REQ-mvyg");
+  assert.throws(() => check(assignments.keys()), /定義ファイルにない ID REQ-mvyg/);
 });
 
 test("main の check は生成対象のコミットに一致する結果だけを表示し、未確認や失敗を成功にしない", () => {
