@@ -10,8 +10,8 @@ const titles = new Map([
 const labels = [...titles.keys()].map((route) => `review:${route}`);
 
 // 同じ head に対しても、異なる PR や行き先で付いたステータスは使えない。
-function comparison({ base, head, number }: Target) {
-  return `https://github.com/${repo}/compare/${base}...${head}#main-pr-${number}`;
+function comparison({ head, number }: Target) {
+  return `https://github.com/${repo}/compare/main...${head}#main-pr-${number}`;
 }
 
 export function autoRoute(api: Api, target: Target) {

@@ -6,7 +6,7 @@ type Repository = { id: number; full_name: string };
 type Pull = {
   number: number;
   head: { repo: { id: number } | null; ref: string; sha: string };
-  base: { repo: { id: number }; ref: string; sha: string };
+  base: { repo: { id: number }; ref: string };
 };
 export type Completion = {
   action: string;
@@ -16,19 +16,19 @@ export type Completion = {
     head_sha: string; head_branch: string; head_repository: Repository; pull_requests: Pull[];
   };
 };
-export type Target = { number: number; head: string; base: string };
+export type Target = { number: number; head: string };
+export type Candidate = Target & { main: string };
 
 export function validTarget(t: Target): boolean {
-  return validId(t.number) && typeof t.head === "string" && sha.test(t.head) &&
-    typeof t.base === "string" && sha.test(t.base) && t.head !== t.base;
+  return validId(t.number) && typeof t.head === "string" && sha.test(t.head);
 }
 
-// pull_requests に記録された比較元を使う。今の PR から古い判定の比較元は復元できない。
+// base.sha は PR が更新された時点の値。行き先だけを確かめ、比較元は再判定時の main から取る。
 export function runTarget({ repository, workflow_run: run }: Completion): Target | undefined {
   const [pr, ...others] = run.pull_requests;
   if (!pr || others.length || !validId(repository.id) || pr.head.repo?.id !== repository.id || pr.base.repo?.id !== repository.id ||
       pr.head.ref !== run.head_branch || pr.head.sha !== run.head_sha || pr.base.ref !== "main") return;
-  const target = { number: pr.number, head: pr.head.sha, base: pr.base.sha };
+  const target = { number: pr.number, head: pr.head.sha };
   if (validTarget(target)) return target;
 }
 
@@ -42,29 +42,27 @@ export function latest(api: Api, head: string, context: string) {
   }
 }
 
-export function mergeTarget(api: Api, event: Completion, main: string): Target | undefined {
+export function mergeTarget(api: Api, event: Completion): Target | undefined {
   const { repository, workflow_run: run } = event;
   if (event.action !== "completed" || repository.full_name !== repo || !validId(repository.id) ||
       run.head_repository.full_name !== repo || run.head_repository.id !== repository.id ||
-      !validId(run.id) || run.conclusion !== "success" || !sha.test(main) || !run.head_branch) return;
+      !validId(run.id) || run.conclusion !== "success" || !sha.test(run.head_sha) || !run.head_branch) return;
   const check = run.path === ".github/workflows/check.yml";
   const review = run.path === ".github/workflows/cross-review.yml";
   if (((check || review) && run.event === "pull_request") || (review && run.event === "pull_request_review")) {
-    const target = runTarget(event);
-    if (target?.base === main) return target;
-    return;
+    return runTarget(event);
   }
 
   // issue_comment では head_sha が main で、pull_requests が空のこともある。
   // cross-review.yml がこの実行の URL を書いた head からだけ PR を特定する。
-  if (!review || run.event !== "issue_comment" || run.head_branch !== "main" || run.head_sha !== main) return;
+  if (!review || run.event !== "issue_comment" || run.head_branch !== "main") return;
   if (run.pull_requests.length > 1) return;
   const [linked] = run.pull_requests;
   const matches: Target[] = [];
   for (const pr of list<Pull>(api, "pulls?state=open&base=main")) {
-    const target = { number: pr.number, head: pr.head.sha, base: pr.base.sha };
+    const target = { number: pr.number, head: pr.head.sha };
     if (pr.head.repo?.id !== repository.id || pr.base.repo.id !== repository.id ||
-        pr.base.ref !== "main" || target.base !== main || !validTarget(target)) continue;
+        pr.base.ref !== "main" || !validTarget(target)) continue;
     const status = latest(api, target.head, "cross-review");
     if (status?.state === "success" && status.creator.login === "github-actions[bot]" &&
         status.target_url === `https://github.com/${repo}/actions/runs/${run.id}`) matches.push(target);
@@ -72,6 +70,6 @@ export function mergeTarget(api: Api, event: Completion, main: string): Target |
   if (matches.length !== 1) return;
   const [match] = matches;
   if (linked && (linked.number !== match.number || linked.head.repo?.id !== repository.id ||
-      linked.head.sha !== match.head || linked.base.ref !== "main" || linked.base.sha !== main)) return;
+      linked.head.sha !== match.head || linked.base.ref !== "main" || linked.base.repo?.id !== repository.id)) return;
   return match;
 }

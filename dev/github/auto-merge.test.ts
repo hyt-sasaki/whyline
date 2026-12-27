@@ -17,7 +17,8 @@ function ready() {
   const board = fixture();
   const pr = board.pulls[1];
   const { number, head: { sha: head }, base: { sha: base } } = pr;
-  const target = { number, head, base };
+  const target = { number, head };
+  const candidate = { ...target, main: base };
   const repository = { id: 42, full_name: repo };
   const source = { number, head: { sha: head, ref: "topic", repo: { ...repository } },
     base: { sha: base, ref: "main", repo: { ...repository } } };
@@ -36,10 +37,10 @@ function ready() {
   };
   const route = { context: "review-route", state: "success", creator: { login: "github-actions[bot]" },
     description: "読まずにマージ：集計対象の差分は 0 行です。",
-    target_url: `https://github.com/${repo}/compare/${base}...${head}#main-pr-${number}` };
+    target_url: `https://github.com/${repo}/compare/main...${head}#main-pr-${number}` };
   const cross = { ...route, context: "cross-review", target_url: `https://github.com/${repo}/actions/runs/85` };
   const state = {
-    event, run: event.workflow_run, source, target, pull, facts, route, cross, statuses: [route, cross],
+    event, run: event.workflow_run, source, target, candidate, pull, facts, route, cross, statuses: [route, cross],
     open: [source], ref: { object: { sha: base } }, pending: 0, late: {}, result: { merged: true, sha: other },
     writes: [] as unknown[][], fail: "",
   };
@@ -59,7 +60,7 @@ function ready() {
     if (path.startsWith("actions/workflows/")) return;
     return board.api(method, path, data);
   };
-  return { api, state, attempt: () => merge(api, target, required) };
+  return { api, state, attempt: () => merge(api, candidate, required) };
 }
 
 type State = ReturnType<typeof ready>["state"];
@@ -67,7 +68,7 @@ const apply: [string, (s: State) => void][] = [
   ["fork", s => { s.pull.head.repo.full_name = "other/fork"; }],
   ["異なる base リポジトリ", s => { s.pull.base.repo.full_name = "other/fork"; }],
   ["main 以外", s => { s.pull.base.ref = "other"; }],
-  ["比較元が更新された", s => { s.pull.base.sha = other; }],
+  ["fork の ID", s => { s.pull.head.repo.id++; }],
   ["head が更新された", s => { s.pull.head.sha = other; }],
   ["PR 番号違い", s => { s.pull.number++; }],
   ["closed", s => { s.pull.state = "closed"; }],
@@ -84,7 +85,7 @@ const apply: [string, (s: State) => void][] = [
   ["判定の書き手違い", s => { s.route.creator.login = "other"; }],
   ["別の PR の判定", s => { s.route.target_url = s.route.target_url.replace("pr-102", "pr-101"); }],
   ["別の行き先での判定", s => { s.route.target_url = s.route.target_url.replace("main", "other"); }],
-  ["古い main の判定", s => { s.route.target_url = s.route.target_url.replace(s.target.base, other); }],
+  ["別の head の判定", s => { s.route.target_url = s.route.target_url.replace(s.target.head, other); }],
   ["リンクのない判定", s => { s.route.target_url = ""; }],
   ["理由なし", s => { s.route.description = "読まずにマージ："; }],
   ["全部読む", s => { s.route.description = "全部読む：.github/"; }],
@@ -99,7 +100,7 @@ const apply: [string, (s: State) => void][] = [
   ["未解決", s => { s.facts.node.reviewThreads.nodes[0].isResolved = false; }],
   ["現 head の資料なし", s => { s.facts.artifacts[1].commit_oid = other; }],
   ["ファイル数が合わない", s => { s.pull.changed_files++; }],
-  ["main が進んだ", s => { s.ref.object.sha = other; }],
+  ["再判定の後に main が進んだ", s => { s.ref.object.sha = other; }],
   ["直前に push", s => { s.late = { head: { ...s.pull.head, sha: other } }; }],
   ["直前に行き先を変更", s => { s.late = { base: { ...s.pull.base, ref: "other" } }; }],
   ["直前に本文を変更", s => { s.late = { body: s.pull.body + "\n変更" }; }],
@@ -119,16 +120,25 @@ for (const [name, change] of apply) {
 
 test("ラベルにかかわらず、判定した head だけをマージしてから main を 3 回更新する", async () => {
   const { api, state, attempt } = ready();
-  assert.deepEqual(await select(api, state.event, state.target.base), state.target);
+  assert.deepEqual(await select(api, state.event), state.target);
   assert.match(attempt(), /マージし/);
   assert.deepEqual(state.writes, [["PUT", "pulls/102/merge", { sha: state.target.head }], ...after]);
+});
+
+test("PR の base.sha が古くても、再判定した main が変わっていなければマージする", async () => {
+  const { api, state: s, attempt } = ready();
+  s.source.base.sha = s.pull.base.sha = other;
+  assert.notEqual(s.candidate.main, s.pull.base.sha);
+  assert.deepEqual(await select(api, s.event), s.target);
+  assert.match(attempt(), /マージし/);
+  assert.deepEqual(s.writes, [["PUT", "pulls/102/merge", { sha: s.target.head }], ...after]);
 });
 
 test("check と並行する区分の発行を待つ。時間内に届かなければ見送る", async () => {
   const { api, state } = ready();
   state.statuses.shift();
   let waits = 0;
-  const run = () => select(api, state.event, state.target.base, () => {
+  const run = () => select(api, state.event, () => {
     if (++waits === 2) state.statuses.unshift(state.route);
     return Promise.resolve();
   });
@@ -142,12 +152,12 @@ test("check と並行する区分の発行を待つ。時間内に届かなけ�
 
 test("相互レビューは PR、レビュー、main で動くコメントの判定を区別する", () => {
   const { api, state: s } = ready();
-  const pick = () => mergeTarget(api, s.event, s.target.base);
+  const pick = () => mergeTarget(api, s.event);
   s.run.path = ".github/workflows/cross-review.yml";
   assert.deepEqual(pick(), s.target);
   s.run.event = "pull_request_review";
   assert.deepEqual(pick(), s.target);
-  Object.assign(s.run, { event: "issue_comment", head_branch: "main", head_sha: s.target.base, pull_requests: [] });
+  Object.assign(s.run, { event: "issue_comment", head_branch: "main", head_sha: other, pull_requests: [] });
   assert.deepEqual(pick(), s.target);
   s.run.id++;
   assert.equal(pick(), undefined);
@@ -160,22 +170,24 @@ test("相互レビューは PR、レビュー、main で動くコメントの判
   assert.deepEqual(s.writes, []);
 });
 
-test("異なる workflow、失敗、fork、変更後の main、対象の欠落や重複を起動の根拠にしない", () => {
+test("異なる workflow、失敗、fork、対象の欠落や重複を起動の根拠にしない", () => {
   for (const change of [
     { path: ".github/workflows/untrusted.yml" }, { event: "push" }, { event: "workflow_dispatch" }, { conclusion: "failure" },
     { head_repository: { id: 5, full_name: repo } }, { head_sha: other }, { head_branch: "other" }, { pull_requests: [] },
   ]) {
     const { api, state: s } = ready();
     Object.assign(s.run, change);
-    assert.equal(mergeTarget(api, s.event, s.target.base), undefined);
+    assert.equal(mergeTarget(api, s.event), undefined);
   }
   const { api, state: s } = ready();
-  assert.equal(mergeTarget(api, s.event, other), undefined);
+  s.source.base.repo.id++;
+  assert.equal(mergeTarget(api, s.event), undefined);
+  s.source.base.repo.id--;
   s.run.pull_requests.push(s.source);
-  assert.equal(mergeTarget(api, s.event, s.target.base), undefined);
+  assert.equal(mergeTarget(api, s.event), undefined);
   s.run.pull_requests.pop();
   s.source.base.ref = "release";
-  assert.equal(mergeTarget(api, s.event, s.target.base), undefined);
+  assert.equal(mergeTarget(api, s.event), undefined);
 });
 
 test("ステータスの次のページを読み、名前が同じ最新の失敗で止まる", () => {

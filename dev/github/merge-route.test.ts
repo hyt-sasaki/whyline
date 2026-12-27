@@ -22,16 +22,24 @@ test("main の CLI で 3 区分を出し直す。小さな変更でも src/、ap
     commit(root, edits);
     const head = git("rev-parse", "HEAD");
     git("switch", "main");
-    return { number: 7, head, base };
+    return { number: 7, head };
   };
   const candidate = change({ "README.md": "after" });
-  assert.equal(route(candidate, root), undefined);
-  assert.match(route({ ...candidate, base: "b".repeat(40) }, root)!, /main が変わり/);
+  assert.deepEqual(route(candidate, root), { ...candidate, main: base });
+  commit(root, { "docs/latest.md": "PR を更新せずに main が進む" });
+  const main = git("rev-parse", "HEAD");
+  assert.notEqual(main, base);
+  assert.deepEqual(route(candidate, root), { ...candidate, main });
+  const reason = (edits: Edits) => {
+    const result = route(change(edits), root);
+    assert.ok(typeof result === "string");
+    return result;
+  };
   assert.throws(() => route({ ...candidate, head: "--help" }, root), /不明/);
   assert.throws(() => route({ ...candidate, head: "c".repeat(40) }, root));
   for (const name of ["src", "apm"]) {
-    assert.match(route(change({ [name + "/notes"]: "編集" }), root)!, /src\/ または apm\//);
-    assert.match(route(change({ [name + "/notes"]: null, "docs/notes": "移動元" }), root)!, /src\/ または apm\//);
+    assert.match(reason({ [name + "/notes"]: "編集" }), /src\/ または apm\//);
+    assert.match(reason({ [name + "/notes"]: null, "docs/notes": "移動元" }), /src\/ または apm\//);
   }
   const dir = tempDir("route-output");
   const ran = join(dir, "ran");
@@ -42,7 +50,7 @@ test("main の CLI で 3 区分を出し直す。小さな変更でも src/、ap
     { "package.json": JSON.stringify({ scripts: { postinstall: `node -e '${script}'` } }) },
     { "dev/github/auto-merge.ts": script },
   ] as Edits[]) {
-    assert.match(route(change(edits), root)!, /main の判定/);
+    assert.match(reason(edits), /main の判定/);
   }
   const output = join(dir, "out");
   const run = (target: typeof candidate) => spawnSync(process.execPath,
@@ -55,14 +63,14 @@ test("main の CLI で 3 区分を出し直す。小さな変更でも src/、ap
   assert.equal(existsSync(ran), false);
   const good = run(candidate);
   assert.equal(good.status, 0, good.stderr);
-  assert.equal(readFileSync(output, "utf8"), `candidate=${JSON.stringify(candidate)}\n`);
-  assert.equal(git("rev-parse", "HEAD"), base);
+  assert.equal(readFileSync(output, "utf8"), `candidate=${JSON.stringify({ ...candidate, main })}\n`);
+  assert.equal(git("rev-parse", "HEAD"), main);
   assert.equal(git("status", "--porcelain"), "");
 });
 
-test("review-route のリンクは判定した main と head、PR 番号の組だけを示す", () => {
+test("review-route のリンクは行き先の main と判定した head、PR 番号の組だけを示す", () => {
   const file = join(tempDir("route"), "out.json");
-  const head = "a".repeat(40), base = "b".repeat(40);
+  const head = "a".repeat(40);
   writeFileSync(file, JSON.stringify({ route: "auto-merge", reasons: ["差分は 0 行"] }));
   for (const number of [7, 8]) {
     let link: string | undefined;
@@ -70,7 +78,7 @@ test("review-route のリンクは判定した main と head、PR 番号の組�
       if (method === "GET") return { state: "closed" };
       assert.equal(path, "statuses/" + head);
       link = (body as { target_url?: string }).target_url;
-    }, "7", head, file, { number, head, base });
-    assert.equal(link, number === 7 ? `https://github.com/${repo}/compare/${base}...${head}#main-pr-7` : undefined);
+    }, "7", head, file, { number, head });
+    assert.equal(link, number === 7 ? `https://github.com/${repo}/compare/main...${head}#main-pr-7` : undefined);
   }
 });

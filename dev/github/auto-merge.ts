@@ -5,7 +5,7 @@ import { references } from "../dashboard/data.ts";
 import { sha, turn } from "../dashboard/turn.ts";
 import { validId, type GitHubPull } from "../roadmap/roadmap.ts";
 import { github, repo, type Api } from "./api.ts";
-import { mergeTarget, validTarget, type Completion, type Target } from "./merge-target.ts";
+import { mergeTarget, validTarget, type Candidate, type Completion, type Target } from "./merge-target.ts";
 import { autoRoute } from "./review-route.ts";
 
 type Repository = { id: number; full_name: string };
@@ -17,8 +17,8 @@ type Pull = GitHubPull & {
 };
 
 // check と同時に review-route.yml も起動する。結果がまだなければ、読み取り側でだけ待つ。
-export async function select(api: Api, event: Completion, main: string, wait = () => setTimeout(5000)) {
-  const target = mergeTarget(api, event, main);
+export async function select(api: Api, event: Completion, wait = () => setTimeout(5000)) {
+  const target = mergeTarget(api, event);
   if (!target) return "判定した PR と main を特定できません。";
   const attempts = event.workflow_run.path === ".github/workflows/check.yml" ? 12 : 0;
   for (let i = 0; ; i++) {
@@ -32,7 +32,7 @@ export async function select(api: Api, event: Completion, main: string, wait = (
 function samePull(pr: Pull, target: Target) {
   return pr.number === target.number && pr.state === "open" && pr.head.repo?.full_name === repo &&
     validId(pr.base.repo.id) && pr.head.repo.id === pr.base.repo.id &&
-    pr.base.repo.full_name === repo && pr.base.ref === "main" && pr.base.sha === target.base && pr.head.sha === target.head &&
+    pr.base.repo.full_name === repo && pr.base.ref === "main" && pr.head.sha === target.head &&
     Array.isArray(pr.labels) && pr.labels.every(label => typeof label.name === "string" && label.name.toLowerCase() !== "gate-override");
 }
 
@@ -53,8 +53,10 @@ function decisions(body: string | null) {
 
 class MergeError extends Error {}
 
-export function merge(api: Api, target: Target, required: ReturnType<typeof requiredSources>): string {
-  if (!validTarget(target) || !required.size) return "対象のコミットまたは必須の検査が不明です。";
+export function merge(api: Api, target: Candidate, required: ReturnType<typeof requiredSources>): string {
+  if (!validTarget(target) || typeof target.main !== "string" || !sha.test(target.main) || target.head === target.main || !required.size) {
+    return "対象のコミットまたは必須の検査が不明です。";
+  }
   const path = `pulls/${target.number}`;
   const pr = api("GET", path) as Pull;
   if (!samePull(pr, target)) return "対象の PR が変わったか、手動での判断が必要です。";
@@ -68,9 +70,9 @@ export function merge(api: Api, target: Target, required: ReturnType<typeof requ
     if (dependency.number !== number || dependency.state !== "closed") return `先に入れる PR #${number} が閉じていません。`;
   }
   if (autoRoute(api, target) !== "auto-merge") return "review-route が変わりました。";
-  const main = api("GET", "git/ref/heads/main") as { object: { sha: string } };
   const current = api("GET", path) as Pull;
-  if (main.object.sha !== target.base || !samePull(current, target) || current.body !== pr.body ||
+  const main = api("GET", "git/ref/heads/main") as { object: { sha: string } };
+  if (main.object.sha !== target.main || !samePull(current, target) || current.body !== pr.body ||
       current.draft !== false || current.mergeable !== true || current.mergeable_state !== "clean") {
     return "確認中に main または PR の状態が変わりました。";
   }
@@ -101,13 +103,15 @@ if (import.meta.main) {
     }
     const event: Completion = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH!, "utf8"));
     if (process.argv[2] === "select") {
-      const result = await select(github, event, env.GITHUB_SHA);
+      const result = await select(github, event);
       if (typeof result === "string") console.log(result);
       else appendFileSync(env.GITHUB_OUTPUT!, `target=${JSON.stringify(result)}\n`);
     } else if (process.argv[2] === "merge") {
-      const target = mergeTarget(github, event, env.GITHUB_SHA);
-      if (!target || JSON.stringify(target) !== env.CANDIDATE) console.log("再確認した対象が区分の判定時と違います。");
-      else console.log(merge(github, target, requiredSources()));
+      const target = mergeTarget(github, event);
+      const candidate: Candidate = JSON.parse(env.CANDIDATE!);
+      if (!target || target.number !== candidate.number || target.head !== candidate.head) {
+        console.log("再確認した対象が区分の判定時と違います。");
+      } else console.log(merge(github, candidate, requiredSources()));
     } else throw new Error();
   } catch (error) {
     console.error(error instanceof MergeError ? error.message :
