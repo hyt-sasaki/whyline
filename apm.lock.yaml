@@ -316,6 +316,32 @@ dependencies:
     .claude/skills/yomiyasu/scripts/yomiyasu_hook.py: sha256:9ae600e4f04db0435c39830f65752f727e2db31918a2eaa005129015f0d9b854
     .claude/skills/yomiyasu/scripts/yomiyasu_lint.py: sha256:d536a6d2256c559e60ab4ca237eb9f6ac34f277e5b5c284bd5640b9c39171b53
   content_hash: sha256:6b46a2555eb4bf80cac7fde0d29717ecd5bf10485b204c58ea635c3464f35e96
+- repo_url: nobunosuke/naruhodo
+  name: naruhodo
+  host: github.com
+  resolved_commit: 2c0cf37d721759c452acd0f34e7081be3242173d
+  resolved_ref: v1.0.0
+  version: unknown
+  virtual_path: skills/naruhodo
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/naruhodo
+  - .agents/skills/naruhodo/LICENSE
+  - .agents/skills/naruhodo/SKILL.md
+  - .claude/skills/naruhodo
+  - .claude/skills/naruhodo/LICENSE
+  - .claude/skills/naruhodo/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/naruhodo/LICENSE: sha256:703806792629b122083aae64eabb50781c73cac676d27290f42ddd64337d0f7d
+    .agents/skills/naruhodo/SKILL.md: sha256:be444f048cf99b2ce3a2ea90502715650ebbd1d42daf2911bb79f0de34407324
+    .claude/skills/naruhodo/LICENSE: sha256:703806792629b122083aae64eabb50781c73cac676d27290f42ddd64337d0f7d
+    .claude/skills/naruhodo/SKILL.md: sha256:be444f048cf99b2ce3a2ea90502715650ebbd1d42daf2911bb79f0de34407324
+  content_hash: sha256:6b6538098635f26fde1117580967cfc0bd5b2d9cb7f191b2eb9e4cd901e75e20
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:703806792629b122083aae64eabb50781c73cac676d27290f42ddd64337d0f7d
 deployments:
 - kind: project-relative
   target: agent-skills
@@ -370,7 +396,34 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:08589a98112887dee530a8bb28c9bd388215be16f297b7909406eb0e639d943a
+  content_hash: sha256:8a31b146dc6577d908900c11bdf081a0830c3ab6b5954bace92327e9afb295bd
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/naruhodo
+  runtime: null
+  scope: project
+  owners:
+  - nobunosuke/naruhodo/skills/naruhodo
+  active_owner: nobunosuke/naruhodo/skills/naruhodo
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/naruhodo/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - nobunosuke/naruhodo/skills/naruhodo
+  active_owner: nobunosuke/naruhodo/skills/naruhodo
+  content_hash: sha256:703806792629b122083aae64eabb50781c73cac676d27290f42ddd64337d0f7d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/naruhodo/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - nobunosuke/naruhodo/skills/naruhodo
+  active_owner: nobunosuke/naruhodo/skills/naruhodo
+  content_hash: sha256:be444f048cf99b2ce3a2ea90502715650ebbd1d42daf2911bb79f0de34407324
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/ponytail
@@ -1054,7 +1107,34 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:08589a98112887dee530a8bb28c9bd388215be16f297b7909406eb0e639d943a
+  content_hash: sha256:8a31b146dc6577d908900c11bdf081a0830c3ab6b5954bace92327e9afb295bd
+- kind: project-relative
+  target: claude
+  value: .claude/skills/naruhodo
+  runtime: null
+  scope: project
+  owners:
+  - nobunosuke/naruhodo/skills/naruhodo
+  active_owner: nobunosuke/naruhodo/skills/naruhodo
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/naruhodo/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - nobunosuke/naruhodo/skills/naruhodo
+  active_owner: nobunosuke/naruhodo/skills/naruhodo
+  content_hash: sha256:703806792629b122083aae64eabb50781c73cac676d27290f42ddd64337d0f7d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/naruhodo/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - nobunosuke/naruhodo/skills/naruhodo
+  active_owner: nobunosuke/naruhodo/skills/naruhodo
+  content_hash: sha256:be444f048cf99b2ce3a2ea90502715650ebbd1d42daf2911bb79f0de34407324
 - kind: project-relative
   target: claude
   value: .claude/skills/ponytail
@@ -1706,10 +1786,10 @@ local_deployed_file_hashes:
   .agents/skills/design-viewpoints/SKILL.md: sha256:36b25b6d19db89d059f24d85280f4405c0be9d21cf90554384fbddb91a57312a
   .agents/skills/design-viewpoints/viewpoints/VIEW-8q3d.coupling-balance.md: sha256:84956a3bd38f9bd8d3be75c946fd2ccb601890c40750a3798ccdb1150ea48fae
   .agents/skills/design-viewpoints/viewpoints/VIEW-e6xz.actionable-fix.md: sha256:912a2b2ff763b0c6d60f4faffb7230132d76ee94f4eda88a6dda90b4fa830bbb
-  .agents/skills/issue-pr-artifacts/SKILL.md: sha256:08589a98112887dee530a8bb28c9bd388215be16f297b7909406eb0e639d943a
+  .agents/skills/issue-pr-artifacts/SKILL.md: sha256:8a31b146dc6577d908900c11bdf081a0830c3ab6b5954bace92327e9afb295bd
   .agents/skills/pr-writing/SKILL.md: sha256:e3e8d711c4562d9e0c0bd618f32c1114e23bac591dcaad60458a3e36f136e266
   .claude/skills/design-viewpoints/SKILL.md: sha256:36b25b6d19db89d059f24d85280f4405c0be9d21cf90554384fbddb91a57312a
   .claude/skills/design-viewpoints/viewpoints/VIEW-8q3d.coupling-balance.md: sha256:84956a3bd38f9bd8d3be75c946fd2ccb601890c40750a3798ccdb1150ea48fae
   .claude/skills/design-viewpoints/viewpoints/VIEW-e6xz.actionable-fix.md: sha256:912a2b2ff763b0c6d60f4faffb7230132d76ee94f4eda88a6dda90b4fa830bbb
-  .claude/skills/issue-pr-artifacts/SKILL.md: sha256:08589a98112887dee530a8bb28c9bd388215be16f297b7909406eb0e639d943a
+  .claude/skills/issue-pr-artifacts/SKILL.md: sha256:8a31b146dc6577d908900c11bdf081a0830c3ab6b5954bace92327e9afb295bd
   .claude/skills/pr-writing/SKILL.md: sha256:e3e8d711c4562d9e0c0bd618f32c1114e23bac591dcaad60458a3e36f136e266
