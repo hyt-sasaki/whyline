@@ -22,6 +22,18 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(Edit|Write|NotebookEdit)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(root=$(git rev-parse --show-toplevel) && cd \"$root\" && . ./src/kernel/guard-env.sh && exec node --single-threaded --permission --allow-fs-read=\"$root\" \"$@\" --allow-child-process --disable-warning=PERM0002 src/edit-feedback.ts) || exit 1",
+            "timeout": 2
+          }
+        ]
+      }
     ]
   }
 }

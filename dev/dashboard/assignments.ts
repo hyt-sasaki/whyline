@@ -7,12 +7,11 @@ const table: [string, string, string, string, string, string][] = [
   ["whyline query roadmap", "gw3j", "v7k2", "d6aq 7hcx", "", ""],
   ["whyline test", "wfs3", "", "8nye", "ndrt", "tbfe"],
   ["whyline route", "pjre", "", "", "3aqd", ""],
-  ["whyline init area", "4h3p", "", "", "", ""],
-  ["domain / 状態遷移", "", "2htc 2sa6 3k90 3rch 43k0 47v0 4p1a 4tqd 5vp6 qw61", "", "0tke 1rkk 3qw6 awsp bjh4", ""],
+  ["domain / 状態遷移", "", "2htc 2sa6 3k90 3rch 43k0 47v0 4tqd 5vp6 qw61", "", "0tke 1rkk 3qw6 awsp bjh4", ""],
   ["init workflow / adopt", "5y0y", "kdzf", "", "", ""],
   ["query structure / show", "qyk0", "", "", "629a e3r2", ""],
   ["review / guard", "8z88", "5vw6", "", "", "7ydd"],
-  ["Hooks / CI / 規約", "tv22 8xgw bnem jczd p048 rym2", "avk3 a7jj dj2y 92ng abcq drdf dzt8 ezm9 gkbh gzfh j8mc kjyt ne7m nq55", "2vgv jv5k kg17", "amv5 vvf7 qprx fad6 gvn8", "x7kd cq0q 1e1p 92z5 9rsr bpjm qk5y qqvf"],
+  ["Hooks / CI / 規約", "tv22 8xgw bnem jczd p048 rym2", "avk3 92ng abcq drdf dzt8 ezm9 gkbh gzfh j8mc kjyt ne7m nq55", "2vgv jv5k", "amv5 vvf7 qprx fad6 gvn8", "x7kd 92z5 9rsr bpjm qk5y qqvf"],
 ];
 
 export const unassigned = "割り当てなし";

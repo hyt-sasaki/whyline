@@ -13,18 +13,21 @@ function vetLedger(files: string[]): string | undefined {
   return vetDiagnostic(result);
 }
 
-export function loadGraph(files: string[], additionalDefinition?: () => string): { store: Store } | { diagnostic: string } {
+export function loadGraph(files: string[]): { store: Store } | { diagnostic: string } {
   const diagnostic = vetLedger(files);
   if (diagnostic !== undefined) return { diagnostic };
-  const extra = additionalDefinition?.();
-  const jsonld = execFileSync("cue", ["export", ...files, ...(extra ? ["-"] : []), "-e", "jsonld", "--out", "json"], {
-    input: extra,
-    encoding: "utf8",
-    stdio: [extra ? "pipe" : "ignore", "pipe", "pipe"],
-  });
+  return { store: ledgerStore(files) };
+}
+
+export function ledgerStore(files: string[], extra?: string, exported?: unknown): Store {
+  // Reuse the initial export unless the committed diff adds facts to the graph.
+  const jsonld = !extra && exported !== undefined ? JSON.stringify(exported)
+    : execFileSync("cue", ["export", ...files, ...(extra ? ["-"] : []), "-e", "jsonld", "--out", "json"], {
+      input: extra, encoding: "utf8", stdio: [extra ? "pipe" : "ignore", "pipe", "pipe"],
+    });
   const store = new Store();
   store.load(jsonld, { format: "application/ld+json" });
-  return { store };
+  return store;
 }
 
 export function pendingRules(store: Store): Set<string> {

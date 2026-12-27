@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { TestEvent } from "node:test/reporters";
 import { ledgerViolations, reportChecks, type CheckEntry } from "../kernel/check-output.ts";
@@ -14,6 +14,10 @@ type Outcome = { name: string; result: "pass" | "fail" | "error" | "skip" | "tod
 // As a Node test reporter, keep test output separate from whyline's JSON lines.
 export default async function* testReport(events: AsyncIterable<TestEvent>): AsyncGenerator<string> {
   for await (const { type, data } of events) {
+    // The cumulative summary can count an empty or interrupted file as a passing test.
+    if (type === "test:summary" && data.file !== undefined && data.counts.tests > 0) {
+      yield JSON.stringify({ file: data.file }) + "\n";
+    }
     if ((type === "test:pass" || type === "test:fail") && (data.skip || data.todo)) {
       yield JSON.stringify({ name: data.name, result: data.skip ? "skip" : "todo" }) + "\n";
       continue;
@@ -63,7 +67,7 @@ function typeCheck(file: string, kit: string): string | undefined {
   }
 }
 
-function execute(file: string): Outcome[] {
+function execute(file: string): { finished: boolean; outcomes: Outcome[] } {
   // An acceptance test can invoke whyline test in a fixture; start a new Node test runner.
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
@@ -72,11 +76,14 @@ function execute(file: string): Outcome[] {
   ], { encoding: "utf8", env, maxBuffer: 8 * 1024 * 1024 });
   if (result.error) throw result.error;
   if (result.status === null) throw new Error(`受け入れテストが終了しませんでした: ${result.signal}`);
-  const outcomes = result.stdout.trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as Outcome);
+  const reports = result.stdout.trim().split("\n").filter(Boolean)
+    .map((line) => JSON.parse(line) as Outcome | { file: string });
+  const finished = reports.some((report) => "file" in report && report.file === file);
+  const outcomes = reports.filter((report) => "result" in report);
   if (result.status !== 0 && !outcomes.some(({ result }) => result === "fail" || result === "error")) {
-    return [...outcomes, { name: file, result: "error", detail: result.stderr.trim() || `終了コード ${result.status}` }];
+    outcomes.push({ name: file, result: "error", detail: result.stderr.trim() || `終了コード ${result.status}` });
   }
-  return outcomes;
+  return { finished, outcomes };
 }
 
 async function test(args: string[]): Promise<number> {
@@ -89,15 +96,23 @@ async function test(args: string[]): Promise<number> {
   const pending = pendingRules(graph.store);
   const entries: CheckEntry[] = [];
   for (const { path: file, req } of acceptanceTests(root)) {
-    const name = basename(file);
-    const id = req ?? name;
+    const id = req ?? basename(file);
     const waiting = req !== undefined && pending.has(req);
     const typeError = waiting ? typeCheck(file, kit) : undefined;
-    const outcomes = execute(file);
+    const { finished, outcomes } = execute(file);
+    const name = finished ? basename(file) : relative(root, file);
     const row = (message: string, fix: string, verdict: CheckEntry["verdict"] = "violation") => {
       entries.push({ id, rule: "REQ-8nye", verdict, message: `${name}: ${message}`, fix });
     };
     if (typeError !== undefined) row(`型検査に失敗しました: ${typeError}`, "受け入れテストの型の誤りを直してください");
+    if (!finished && !outcomes.some(({ result }) => result === "error")) {
+      entries.push({
+        id, rule: "REQ-29tc", verdict: "violation",
+        message: `${name}: 受け入れテストが最後まで動いたことを確認できませんでした`,
+        fix: `${name} にテストを 1 件以上書き、途中で終了しないように直してください`,
+      });
+      continue;
+    }
     if (waiting && outcomes.length === 0) {
       row("実際に失敗するテストがありません", "実装待ちの振る舞いを確かめるテストを実行してください");
     }
