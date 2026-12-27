@@ -292,6 +292,15 @@ nodes: "DEC-qyj1": {
 	depends_on:    ["REQ-3aqd"]
 }
 
+nodes: "DEC-dm5c": {
+	kind:          "Decision"
+	title:         "最後まで動いた印がない受け入れテストのファイルを、合格ではなく違反にする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "Node.js は、ファイルが途中で終わっても終了コードが 0 なら合格と報告する。実装が process.exit(0) を呼ぶだけで受け入れテストが通り、小さい差分なら whyline route も「読まずにマージ」を返す。自動でマージを始める前にふさぐ（管理者が決めた）。失敗の報告がないことを合格とみなすのが原因なので、合格の側に証拠を求める。process.exit を呼ぶ書き方を探す案は、書き方を変えると抜けるので採らない。テスト中だけ正しく動く実装は、この印では見分けられない"
+	depends_on:    ["REQ-29tc", "REQ-8nye", "REQ-kkd8"]
+}
+
 nodes: "DEC-ja5k": {
 	kind:          "Decision"
 	title:         "アーキテクチャ特性は性能効率性、相互作用能力、保守性を優先し、柔軟性は諦める"

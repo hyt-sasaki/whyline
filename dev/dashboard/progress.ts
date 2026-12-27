@@ -1,13 +1,22 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
+import { basename, join } from "node:path";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
 import type { Api } from "../roadmap-github.ts";
+import { assignments } from "./assignments.ts";
 import { sha } from "./turn.ts";
 
+export type Requirement = {
+  id: string;
+  goal: string;
+  statement: string;
+  files: string[];
+  state: "pending" | "manual" | "tested" | "planned" | "untested";
+};
 export type Project = {
   head: string;
   commands: string[];
-  requirements: { goal: string; tested: boolean }[];
+  requirements: Requirement[];
 };
 
 // Pages の生成には Node と CUE だけがある。テストも規則も実行せず、同じ REQ の複数ファイルをまとめる。
@@ -21,26 +30,38 @@ export function project(): Project {
   const ledger = JSON.parse(execFileSync("cue", [
     "export", ...ledgerFiles("ledger"), "-e", "{items: nodes, waiting: pending}",
   ], options)) as Ledger;
-  const tested = new Set<string>();
+  const files: string[] = [];
   for (const [dir, suffix] of [["acceptance", ".test.ts"], ["rules", ".rq"]]) {
     for (const file of readdirSync(dir, { recursive: dir === "acceptance", withFileTypes: true })) {
-      if (file.isFile() && file.name.endsWith(suffix)) tested.add(file.name.split(".")[0]);
+      if (file.isFile() && file.name.endsWith(suffix)) files.push(join(file.parentPath, file.name));
     }
   }
-  return { head, commands, requirements: requirements(ledger, tested) };
+  return { head, commands, requirements: requirements(ledger, files, usage.stderr) };
 }
 
 type Ledger = {
   items: Record<string,
-    { kind: "Req"; goal: string; verify: "test" | "rule" | "manual" } |
-    { kind: "Goal" | "Spec" | "Decision" | "Characteristic" }>;
+    { kind: "Req"; goal: string; statement: string; verify: "test" | "rule" | "manual" } |
+    { kind: "Goal"; status: string } |
+    { kind: "Spec" | "Decision" | "Characteristic" }>;
   waiting: Record<string, boolean>;
 };
 
-export function requirements({ items, waiting }: Ledger, tested: Set<string>): Project["requirements"] {
-  return Object.entries(items).flatMap(([id, item]) => item.kind === "Req" ? [{
-    goal: item.goal, tested: !waiting[id] && item.verify !== "manual" && tested.has(id),
-  }] : []);
+export function requirements({ items, waiting }: Ledger, paths: string[], usage: string): Requirement[] {
+  const filesById = Map.groupBy(paths, path => basename(path).split(".")[0]);
+  // 「whyline init」があっても「whyline init area」があるとは限らない。
+  const commands = [...usage.matchAll(/\bwhyline [\w-]+(?: [\w-]+)*/g)].map(match => match[0]);
+  return Object.entries(items).flatMap(([id, item]) => {
+    if (item.kind !== "Req") return [];
+    const { goal, statement } = item;
+    const parent = items[goal];
+    const entry = assignments.get(id)?.entry;
+    const absent = entry?.startsWith("whyline ") && !commands.includes(entry);
+    const files = (filesById.get(id) ?? []).sort();
+    const state = waiting[id] ? "pending" : item.verify === "manual" ? "manual" : files.length ? "tested" :
+      parent?.kind !== "Goal" || parent.status !== "active" || absent ? "planned" : "untested";
+    return [{ id, goal, statement, files, state }];
+  });
 }
 
 type CheckRun = {

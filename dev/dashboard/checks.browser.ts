@@ -128,3 +128,72 @@ export function readability() {
   const minimumCode = codePairs.size ? Math.min(...[...codePairs].map(pair => ratios.get(pair)!)) : null;
   return { minimum: Math.min(...ratios.values()), minimumCode, pairs: ratios.size, sizes: [...sizes].sort() };
 }
+
+// 固定例では whyline check の正常系に M1 が 2 件、M2 が 1 件ある。
+export async function capabilityChecks(page: Page) {
+  const map = page.locator("#capabilities");
+  const scroller = map.locator(".cap-scroll");
+  const totals = () => map.locator(".cap-count:visible").allInnerTexts();
+  const check = map.locator("tr").filter({ hasText: "whyline check" }).locator("td").first().locator("a:visible");
+  const detail = map.locator(".cap-detail:visible");
+  const ids = () => detail.locator("li:visible b").allInnerTexts();
+  const width = page.viewportSize()!.width;
+  assert.deepEqual(await totals(), ["8", "2", "1", "2", "2", "1"]);
+  assert.match(await check.innerText(), /3 件中 2 件\s*確かめ済み/);
+  assert.equal(await map.locator(".cap-empty:visible").count(), 0);
+  const [outer, inner, moved, fixed] = await scroller.evaluate(el => {
+    const left = () => el.querySelector("th")!.getBoundingClientRect().left;
+    const before = left();
+    el.scrollLeft = el.scrollWidth;
+    return [el.clientWidth, el.scrollWidth, el.scrollLeft, left() - before];
+  });
+  assert.equal(inner > outer, width === 390, "地図の横スクロール");
+  assert.equal(moved, inner - outer);
+  assert.ok(Math.abs(fixed) < 1, "入口の列が見えません");
+  await map.locator("tr").filter({ hasText: "whyline init" }).locator("td").last().locator("a:visible").click();
+  assert.deepEqual(await ids(), ["REQ-w9qt"]);
+  assert.match(await detail.locator("h3").innerText(), /whyline init ・ 性能・制約/);
+  assert.ok(await detail.evaluate(el => el === document.activeElement));
+  const first = (await detail.locator("li:visible").first().boundingBox())!;
+  assert.ok(first.y >= 0 && first.y < page.viewportSize()!.height, "詳細まで移動しません");
+  assert.equal(await page.evaluate(() => window.scrollX), 0);
+  await detail.locator("a").click();
+  assert.equal(await detail.count(), 0);
+  await scroller.evaluate(el => { el.scrollLeft = 0; });
+  await map.locator("tr").filter({ hasText: "割り当てなし" }).locator("a:visible").click();
+  assert.deepEqual(await ids(), ["REQ-zzzz"]);
+  assert.match(await detail.innerText(), /割り当てのない例 <script> & "引用"/);
+  await detail.locator("a").click();
+
+  await page.locator('[data-stage="M2"] .rm-name').click();
+  assert.ok(await map.locator("#cap-M2").isChecked());
+  assert.deepEqual(await totals(), ["1", "0", "0", "0", "0", "1"]);
+  assert.equal(await map.locator("tbody tr:visible").count(), 1);
+  assert.equal(await check.innerText(), "1 件 未実装");
+  await check.focus();
+  await page.keyboard.press("Enter");
+  assert.deepEqual(await ids(), ["REQ-26ed"]);
+  await map.locator("#cap-tested + span").click();
+  assert.ok(await map.locator(".cap-none").isVisible());
+  assert.equal(await detail.count(), 0);
+  assert.equal(await map.locator(".cap-cell:visible").count(), 0);
+  await page.locator('[data-stage="M1"] .rm-req').click();
+  assert.deepEqual(await totals(), ["6", "2", "1", "1", "2", "0"]);
+  assert.equal(await check.innerText(), "2 件 確かめ済み");
+  await check.click();
+  assert.deepEqual(await ids(), ["REQ-2cmn", "REQ-mmw4"]);
+  assert.equal(await detail.locator("code:visible").count(), 3);
+  const files = detail.locator("li:visible").first().locator("code");
+  assert.deepEqual(await files.allInnerTexts(), ["acceptance/REQ-2cmn.mixed-change.test.ts", "rules/REQ-2cmn.mixed-change.rq"]);
+  if (width === 390) {
+    const [test, rule] = await files.evaluateAll(items => items.map(el => el.getBoundingClientRect().top));
+    assert.ok(rule > test, "2 個目のファイル名が途中で折り返されています");
+  }
+  await detail.locator("a").click();
+  await map.locator("#cap-any + span").click();
+  await page.locator('[data-stage="M4"] .rm-name').click();
+  assert.equal(await map.locator(".cap-cell:visible").innerText(), "1 件 手動確認");
+  await map.locator("#cap-all + span").click();
+  assert.deepEqual(await totals(), ["8", "2", "1", "2", "2", "1"]);
+  console.log(`${width}px　地図 ${inner}px / 枠 ${outer}px　目的・状態と両方の絞り込み、該当なし、割り当てなし、詳細への移動を確認`);
+}

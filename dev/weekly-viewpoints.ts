@@ -39,6 +39,7 @@ function candidates(commit: string, api: Api): string {
   const kinds = new Map<string, number[]>();
   const seen = new Set<number>();
   const incomplete: number[] = [];
+  const incompleteWithFindings: number[] = [];
   const [owner] = repo.split("/");
   let counted = 0, unclassified = 0;
   for (const number of pulls) {
@@ -48,10 +49,11 @@ function candidates(commit: string, api: Api): string {
       if (!Number.isSafeInteger(review.id) || review.id < 1) throw new Error();
       if (seen.has(review.id)) continue;
       seen.add(review.id);
-      const { missing, items } = reviewFields(review.body);
+      const { missing, items, hasFindings } = reviewFields(review.body);
       if (missing.size || items.some(({ view, prevention }) =>
         view === "なし" ? !prevention : !views.has(view ?? ""))) {
         incomplete.push(number);
+        if (hasFindings) incompleteWithFindings.push(number);
         continue;
       }
       counted++;
@@ -78,6 +80,11 @@ function candidates(commit: string, api: Api): string {
     `main への直近 ${pulls.length} 件のマージで、検査の担当のレビュー ${counted} 件を集計しました。`,
     `欄の抜け ${incomplete.length} 件${refs ? "（" + refs + "）" : ""}`,
   ];
+  if (incompleteWithFindings.length) {
+    const affected = prNumbers(incompleteWithFindings.sort((a, b) => a - b));
+    lines.push(`欄の抜けた指摘ありのレビューが ${incompleteWithFindings.length} 件（${affected}）あるため、` +
+      "指摘 0 件の観点は候補に挙げません。該当するレビューの本文に抜けた欄を足すと集計できます。");
+  }
   if (unclassified) lines.push(`「観点: なし」で種類の記載がない ${unclassified} 件は種類別に数えていません。`);
   if (!counted) lines.push("集計できるレビューがないため、指摘の件数から候補を出せません。");
   if (counted < minReviewsForRemoval) {
@@ -89,8 +96,9 @@ function candidates(commit: string, api: Api): string {
     const label = kind.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
     suggestions.push(`足す・直す候補　<code>${label}</code> が ${hits.length} 件（${prNumbers(hits)}）`);
   }
+  const canSuggestRemoval = counted >= minReviewsForRemoval && !incompleteWithFindings.length;
   for (const [id, { total, checks }] of views) {
-    if (!total && counted >= minReviewsForRemoval) suggestions.push(`消す・まとめる候補　${id} は指摘 0 件`);
+    if (!total && canSuggestRemoval) suggestions.push(`消す・まとめる候補　${id} は指摘 0 件`);
     if (total && checks === total) suggestions.push(`検査に上げる候補　${id} の ${total} 件すべてに「検査にする」と記載`);
   }
   if (views.size > 8) suggestions.push(`まとめ直す候補　観点が ${views.size} 個あるため、group と目次を検討`);

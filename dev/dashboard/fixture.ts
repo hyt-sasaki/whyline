@@ -1,6 +1,6 @@
 import { repo, type Api } from "../roadmap-github.ts";
 import type { GitHubPull } from "../roadmap/roadmap.ts";
-import type { Project } from "./progress.ts";
+import { requirements, type Project, type Requirement } from "./progress.ts";
 
 // 実データと混ざらないよう、2 回分の公開 API 応答を固定する。#108 のマージで #50 が空く。
 export const now = Date.parse("2026-12-22T03:00:00Z");
@@ -93,9 +93,39 @@ export function mapFixture() {
   ];
   const project: Project = {
     head: hash(205), commands: ["init", "check", "query", "test"],
-    requirements: counts.flatMap(([goal, tested, length]) => Array.from({ length }, (_, i) => ({ goal, tested: i < tested }))),
+    requirements: counts.flatMap(([goal, tested, length], stage) => Array.from({ length }, (_, i): Requirement => ({
+      id: `REQ-${stage}${String(i).padStart(3, "0")}`, goal, statement: `M${stage + 1} の要件 ${i + 1}`,
+      state: i < tested ? "tested" : stage ? "planned" : "untested",
+      files: i < tested ? [`acceptance/REQ-${stage}${String(i).padStart(3, "0")}.test.ts`] : [],
+    }))),
   };
   return { ...f, project };
+}
+
+// 同じマスに別の目的と状態を混ぜる。M4 は Issue のない目的、REQ-zzzz は表にない要件。
+export function capabilityFixture() {
+  const f = mapFixture();
+  const active = "GOAL-9bj3", planned = "GOAL-m483", empty = "GOAL-ajzv";
+  const req = (statement: string, goal = active, verify: "manual" | "rule" | "test" = "test") =>
+    ({ kind: "Req", goal, statement, verify } as const);
+  const items = {
+    [active]: { kind: "Goal", status: "active" },
+    [planned]: { kind: "Goal", status: "planned" },
+    [empty]: { kind: "Goal", status: "planned" },
+    "REQ-2cmn": req("同じ差分で両方のパスを変えたことを検出する"),
+    "REQ-mmw4": req("循環を検出する", active, "rule"),
+    "REQ-26ed": req("状態遷移を読み取る", planned),
+    "REQ-f8py": req("テストのない要件を検出する", active, "rule"),
+    "REQ-bt3z": req("初期化した状態を読む", active, "manual"),
+    "REQ-w9qt": req("雛形に設定をコピーしない"),
+    "REQ-jv5k": req("手作業で確かめる", empty, "manual"),
+    "REQ-zzzz": req("割り当てのない例 <script> & \"引用\""),
+  } as const;
+  f.project.requirements = requirements({ items, waiting: { "REQ-f8py": true } }, [
+    "acceptance/REQ-2cmn.mixed-change.test.ts", "rules/REQ-2cmn.mixed-change.rq",
+    "rules/REQ-mmw4.decision-cycle.rq", "rules/REQ-f8py.unverified.rq",
+  ], "Usage: whyline init | whyline check");
+  return f;
 }
 
 // #204 の 12/26 17:35 JST。該当する Issue、PR と判定に使う応答の項目だけを再現する。

@@ -3,7 +3,7 @@ package ledger
 nodes: "SPEC-ynxh": {
 	kind:  "Spec"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-n2qg", "REQ-wfs3", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-n2qg", "REQ-wfs3", "REQ-29tc", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
 }
 
 nodes: "REQ-t6kc": {
@@ -106,6 +106,14 @@ nodes: "REQ-wfs3": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
 	statement: "規則ごとに合格と違反のフィクスチャが 1 つずつなければ落ちる。違反のフィクスチャで赤くならない規則も落ちる"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "REQ-29tc": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "whyline test は、受け入れテストのファイルが最後まで動いたことを確かめられなければ、そのファイルの終了コードが 0 でも違反にし、ファイルのパスを示す。読み込みやテストの途中で終わったときと、テストが 1 件もないときを含む。実装待ちの印があっても違反にする"
 	verify:    "test"
 	category:  "function"
 }
