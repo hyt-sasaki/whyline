@@ -5,16 +5,26 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 
 # 新しいプロジェクトで最初の定義を検査する
 
-1. 誰のために何を実現したいか、制約と譲れない点は何かを利用者に聞き、最初に確かめる振る舞いを決める。
+1. 誰のために何を実現したいか、達成の目安、予算（かけてよい時間や費用）、制約と譲れない点を利用者に聞く。最初に確かめる振る舞いを決める。
 2. 公開する場合は[公開リポジトリで使うときの手引き](https://github.com/hyt-sasaki/whyline/blob/9516b328ef05309c8aae3730ba9d509d5493cfd6/docs/public-repositories.md)を利用者と確認する。
 3. 新しいプロジェクトのルートで作業し、まだ Git リポジトリでなければ `git init -b main` を実行する。
-4. 配布元で `npm pack` した `@whyline/kit` のファイルとコミット SHA を確認し、`npm install --save-dev "<配布物のパス>.tgz"` で CLI を入れる。
+4. 配布元のルートで `git rev-parse HEAD` が出すコミット SHA を記録し、そのコミットで `npm ci` と `npm pack` をこの順に実行する。
+   `@types/node` は配布元の `src/template/mise.toml` にある Node.js と同じメジャーバージョンを選ぶ。
+   新しいプロジェクトのルートに戻り、例えば Node.js 24 なら `npm install --save-dev "<配布物のパス>.tgz" typescript @types/node@24` で `@whyline/kit` の CLI と型検査に必要なパッケージを入れる。
+   手順 5 か 6 でも記録した SHA が指すコミットを使う。
 5. 同じコミットのスキルとフックが未導入なら、`apm install "hyt-sasaki/whyline/apm#<コミット SHA>" --target claude,codex` で入れる。
 6. 手元で試す場合は手順 5 に代えて `apm install "<同じコミットの配布元の絶対パス>/apm" --target claude,codex` を実行する。
 7. `./node_modules/.bin/whyline init` を実行し、生成された `mise.toml` の内容を確認してから `mise trust` を実行する。
-8. 比較元の `origin/main` または `main` を確認し、まだコミットがなければ `main` で `mise.toml`、`mise.lock`、`ledger/` を最初にコミットする。
-9. `node_modules/@whyline/kit/ledger/schema.cue` を参照し、`ledger/project.cue` の `nodes` に最初の目的（GOAL）、仕様（SPEC）、要求（REQ）を書く。
+8. `.gitignore` に `node_modules/` を追加し、比較元の `origin/main` または `main` を確認する。
+   まだコミットがなければ、`.gitignore` と手順 4〜7 で作ったファイル一式（`package.json`、`package-lock.json`、`apm.yml`、`apm.lock.yaml`、`.agents/`、`.claude/`、`.codex/`、`mise.toml`、`mise.lock`、`ledger/`）を `git status --short` で確認する。
+   手順 9 の `schema.cue` の `#PathClass` を参照し、`ledger/paths.cue` の `paths` でこれらを分類してから、`main` に一式を最初にコミットする。
+9. `node_modules/@whyline/kit/ledger/schema.cue` の `#ID` に従い、種類名に `-` と 4 文字を続けて各 ID を自分で決める。
+   同じスキーマに従って `ledger/project.cue` の `nodes` に最初の目的（GOAL）、仕様（SPEC）、要求（REQ）を書く。
 10. REQ に確認する操作と期待する結果、確かめ方を書き、`goal` で GOAL を、SPEC の `reqs` で REQ を指す。
-11. 自動で確かめる REQ は [whyline-change](../whyline-change/SKILL.md) の手順でテストか規則を用意し、未実装なら実装待ちの印を付ける。
+11. 自動で確かめる REQ には受け入れテストか規則を用意する。受け入れテストは `acceptance/<REQ の ID>.<確かめること>.test.ts` に `node:test` で書く。
+    未実装なら [whyline-change の手順 4](../whyline-change/SKILL.md) に従って実装待ちの印を付ける。
 12. `mise run check` を実行し、`whyline check` が違反を報告したら `message` と `fix` を読んで対応し、再実行する。
-13. `mise run check` が通ったら、書いたファイルと三つの ID、検査結果を利用者に伝える。
+    実装待ちのテストで `pending` と失敗の内容が表示されても、ほかの検査が通れば `mise run check` の終了コードは 0 になる。
+    失敗の内容を読み、確かめたい振る舞いがまだ実装されていないためかを確認する。
+13. `mise run check` が通ったら、`ledger/project.cue` の定義に加え、作成した受け入れテストや規則、実装待ちの印もコミットする。
+    書いたファイルと三つの ID、検査結果を利用者に伝える。
