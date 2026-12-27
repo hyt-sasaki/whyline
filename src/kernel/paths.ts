@@ -31,7 +31,7 @@ export function pathMismatches(paths: Record<string, string>, kinds: Record<stri
 }
 
 export function isPendingMarker(path: string, ref?: string) {
-  const req = /^ledger\/pending\/(REQ-[0-9a-hjkmnp-tv-z]{4})\.cue$/.exec(path)?.[1];
+  const req = /^ledger\/pending\/((?:REQ|SPEC)-[0-9a-hjkmnp-tv-z]{4})\.cue$/.exec(path)?.[1];
   if (!req) return false;
   return matchesPendingMarker(ref ? git("show", ref + ":" + path) : readFileSync(path, "utf8"), req);
 }

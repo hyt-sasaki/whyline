@@ -29,7 +29,7 @@ export function pendingRules(store: Store): Set<string> {
 }
 
 export function ruleReq(filename: string): string | undefined {
-  return /^(REQ-[0-9a-hjkmnp-tv-z]{4})\./.exec(filename)?.[1];
+  return /^((?:REQ|SPEC)-[0-9a-hjkmnp-tv-z]{4})\./.exec(filename)?.[1];
 }
 
 export function acceptanceTests(root: string): { path: string; req: string | undefined }[] {
