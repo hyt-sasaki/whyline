@@ -96,18 +96,20 @@ code.hash{display:block;max-width:100%;width:fit-content;word-break:break-all;wh
 .excerpt code{background:transparent;color:inherit;overflow-wrap:anywhere}
 h1{letter-spacing:0}
 @media(max-width:400px){h1{font-size:1.42rem}h2{text-wrap:pretty}}
+
+.excerpt code{display:block;white-space:pre-wrap;font-size:.83rem;line-height:1.66}
 </style></head>
 <body><main>
 <header>
-<div class="bar"><b>WHYLINE</b> <a href="https://github.com/hyt-sasaki/whyline/issues/30" >#30</a> <a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/ledger/specs.cue#L175-L181" >REQ-kkd8</a> <a href="#evidence">確かめたこと ↓</a></div>
+<div class="bar"><b>WHYLINE</b> <a href="https://github.com/hyt-sasaki/whyline/issues/30" >#30</a> <a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/ledger/specs.cue#L175-L181" >REQ-kkd8</a> <a href="#evidence">確かめたこと ↓</a></div>
 <h1>どの PR を自動マージする？</h1>
-<p class="lead">「読まずにマージ」は管理者が差分を読む手間を省ける区分です。今もマージ操作は管理者が担います。PR の行き先だけを変えると、<a href="https://github.com/hyt-sasaki/whyline/pull/329" >前の判定が残ります</a>。そのまま自動化すると、読むべき差分を見逃します。</p>
-<p class="lead"><strong>今の main で区分を出し直し、検査とレビューがそろった「読まずにマージ」の PR だけを通します。</strong> 偽の GitHub で PR #102 の差分を替えて試しました。</p>
+<p class="lead">「読まずにマージ」は管理者が差分を読む手間を省ける区分です。今もマージ操作は管理者が担います。PR の行き先（マージ先のブランチ）だけを変えると、<a href="https://github.com/hyt-sasaki/whyline/pull/329" >前の判定が残ります</a>。そのまま自動化すると、読むべき差分を見逃します。</p>
+<p class="lead"><strong>今の main で区分を出し直し、検査とレビューがそろった「読まずにマージ」の PR に絞ります。本文の「マージしてよいか」が「よい」で始まる場合だけ通します。</strong> 偽の GitHub で PR #102 の差分を替えて試しました。</p>
 <aside class="notice">
 <strong>未検証 7 件</strong>
-<p><b>外部照合 2 件が HTTP 403 で停止。</b> main の保護設定の取得と、スキル管理ツール APM による配布元の照合です。</p>
+<p><b>修正後の 14357b6 で外部照合 2 件が HTTP 403 で停止。</b> main の保護設定の取得と、スキル管理ツール APM による配布元の照合です。</p>
 <p><b>マージ後の本番試行は 5 件。</b> ① 3 区分の PR、② src/ と apm/ の除外、③ 判定後の push、④ 検査・ページ・ロードマップの完了、⑤ Closes で Issue が閉じるかです。</p>
-<p>本文の ID は取得コマンドが失敗したあとに公開本文と手元の定義で照合済みです。</p>
+<p>旧版 c963f7a は検査の担当が全検査を通しました。Issue 本文の要求 ID は手元の定義と照合済みです。</p>
 </aside>
 </header>
 
@@ -123,7 +125,7 @@ h1{letter-spacing:0}
  <path d="M123 15 l12 12 m0 -12 l-12 12" stroke="#9d481e" stroke-width="2.5" stroke-linecap="round"/>
  <rect x="167" y="5" width="86" height="32" rx="7" fill="none" stroke="#8197a0" stroke-dasharray="5 4"/>
  <text x="210" y="26" text-anchor="middle" font-size="13">リンクなし</text></svg><b>読まずにマージ</b><span class="mono">context　review-route<br>state　success<br>target_url　なし</span></div>
-<div class="new"><strong>変更後　<a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/dev/github/review-route.ts#L42-L51" >c963f7a</a></strong><svg viewBox="0 0 260 42" role="img" aria-label="判定記録から PR 番号へリンク" style="max-width:310px;margin:7px 0">
+<div class="new"><strong>変更後　<a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/github/review-route.ts#L42-L51" >14357b6</a></strong><svg viewBox="0 0 260 42" role="img" aria-label="判定記録から PR 番号へリンク" style="max-width:310px;margin:7px 0">
  <rect x="7" y="5" width="86" height="32" rx="16" stroke="#4b6875" fill="white"/>
  <text x="50" y="26" text-anchor="middle" font-size="13">判定記録</text><g fill="none" stroke="#076b59" stroke-width="3" stroke-linecap="round">
  <path d="M93 21 H104 M156 21 H167"/>
@@ -132,7 +134,7 @@ h1{letter-spacing:0}
  </g><rect x="167" y="5" width="86" height="32" rx="7" fill="#076b59"/>
  <text x="210" y="26" text-anchor="middle" font-size="13" style="fill:white">PR #102</text></svg><b>読まずにマージ</b><span class="mono">context　review-route<br>state　success<br>target_url　…/compare/main...aaaaaaa…#main-pr-102</span></div>
 </div>
-<figcaption>同じ PR #102 の例で、判定を記録する関数の出力を比較しました。変更後は <a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/dev/github/review-route.ts#L12-L24" >このリンクと最新の成功記録</a> を照合します。リンク先のコードは実行しません。</figcaption>
+<figcaption>同じ PR #102 の例で、判定を記録する関数の出力を比較しました。変更後は <a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/github/review-route.ts#L12-L24" >このリンクと最新の成功記録</a> を照合します。リンク先のコードは実行しません。</figcaption>
 <details><summary>変更前後の出力を省略せずに見る</summary><pre>node status-compare.mjs
 変更前 {"context":"review-route","state":"success","description":"読まずにマージ：集計対象の差分は 0 行です。"}
 変更後 {"context":"review-route","state":"success","description":"読まずにマージ：集計対象の差分は 0 行です。","target_url":"https://github.com/hyt-sasaki/whyline/compare/main...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#main-pr-102"}</pre></details>
@@ -175,10 +177,10 @@ h1{letter-spacing:0}
 </figure>
 <div>
 
-<p>README.md は集計対象の差分が 0 行でした。<a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/src/tools/route.ts#L12-L35" >区分の決め方</a> では「読まずにマージ」です。</p>
+<p>README.md は集計対象の差分が 0 行でした。<a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/src/tools/route.ts#L12-L35" >区分の決め方</a> では「読まずにマージ」です。</p>
 
 <p>要求の定義は「要求とテストの差分だけ読む」、検査の設定は「全部読む」です。どちらも管理者が読みます。</p>
-<p>src/ と apm/ は判定プログラム、フック、スキルを含みます。小さくても <a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/.github/workflows/merge-route.ts#L21-L26" >移動前のパスを含めて除外</a> します。</p>
+<p>src/ と apm/ は判定プログラム、フック、スキルを含みます。小さくても <a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/.github/workflows/merge-route.ts#L23-L26" >移動前のパスを含めて除外</a> します。</p>
 </div>
 </div>
 <details><summary>main の道具で各差分を判定した出力</summary><pre>node src/main.ts route --base &lt;比較元の main の SHA&gt;
@@ -203,7 +205,7 @@ dev/github/auto-merge.ts | read-all | dev/github/auto-merge.ts は「check」で
 <rect x="1" y="1" width="352" height="155" rx="12" fill="#eef5fa" stroke="#bad0dc"/>
 <rect x="1" y="175" width="352" height="206" rx="12" fill="#e6f5f0" stroke="#9fcfc4"/>
 <g text-anchor="middle" font-size="13">
-<text x="177" y="23" font-weight="700">① 読み取りだけで再判定</text>
+<text x="177" y="23" font-weight="700">判定する job　読み取りのみ</text>
 <rect id="main-code" x="14" y="35" width="148" height="47" rx="5" fill="white" stroke="#71a4bf"/>
 <text x="88" y="54" data-explainer-shape="main-code">最新の main</text>
 <text x="88" y="72" data-explainer-shape="main-code">道具と比較元</text>
@@ -213,7 +215,7 @@ dev/github/auto-merge.ts | read-all | dev/github/auto-merge.ts は「check」で
 <rect id="route-data" x="49" y="102" width="256" height="37" rx="5" fill="white" stroke="#71a4bf"/>
 <text x="177" y="125" data-explainer-shape="route-data">PR 番号・head・今の main の SHA</text>
 <path d="M177 139 V173 M171 166 L177 173 L183 166" fill="none" stroke="#076b59" stroke-width="2.4"/>
-<text x="177" y="199" font-weight="700">② 書き込みはこの job だけ</text>
+<text x="177" y="199" font-weight="700">マージする job　書き込み可</text>
 <rect id="again" x="35" y="212" width="284" height="38" rx="5" fill="white" stroke="#7db1a1"/>
 <text x="177" y="236" data-explainer-shape="again">判定と PR を確認し、main を再照合</text>
 <g stroke="#076b59" stroke-width="2.2" fill="none"><path d="M177 250 V269 M171 262 L177 269 L183 262 M177 307 V322 H58 V337 M177 322 V337 M177 322 H294 V337"/></g>
@@ -223,20 +225,27 @@ dev/github/auto-merge.ts | read-all | dev/github/auto-merge.ts は「check」で
 <text x="58" y="357" data-explainer-shape="check">check</text><text x="177" y="357" data-explainer-shape="pages">ページ</text><text x="294" y="357" style="font-size:12px" data-explainer-shape="roadmap">ロードマップ</text>
 </g>
 </svg>
-<figcaption>番号は <a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/.github/workflows/auto-merge.yml#L12-L59" >① 判定する job</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/.github/workflows/auto-merge.yml#L61-L89" >② マージする job</a> に対応します。SHA はコミットを識別する値です。</figcaption>
+<figcaption>上段の <a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/.github/workflows/auto-merge.yml#L12-L59" >判定する job</a> は手順 1、2、下段の <a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/.github/workflows/auto-merge.yml#L61-L89" >マージする job</a> は手順 3、4 を受け持ちます。SHA はコミットを識別する値です。</figcaption>
 </figure>
 <ol>
-<li><a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/dev/github/merge-target.ts#L45-L75" >PR を一つに絞る</a>。検査または相互レビューの完了を合図に、同じリポジトリ、PR 番号、head、行き先を確認します。コメントからの判定では、実行記録の URL から対象を絞ります。</li>
-<li><a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/.github/workflows/merge-route.ts#L9-L30" >main の道具で差分を読む</a>。区分の記録を待ったあとに main を取り直します。PR のファイルを作業場所に展開せず、比較用の履歴だけを読みます。</li>
-<li><a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/dev/dashboard/turn.ts#L101-L205" >公開ページと同じ判定を使う</a>。必須の検査、現 head のレビュー、未解決の指摘、必要な資料を確かめ、<code>turn</code> が「管理者の番」と返したときだけ進みます。</li>
-<li><a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/dev/github/auto-merge.ts#L61-L94" >直前に PR と main を照合する</a>。再判定からこの照合までに main が進んだら止めます。マージの成功を確認してから、後続の 3 件を起動します。</li>
+<li><a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/github/merge-target.ts#L45-L75" >PR を一つに絞る</a>。検査または相互レビューの完了を合図に、同じリポジトリ、PR 番号、head、行き先を確認します。コメントからの判定では、実行記録の URL から対象を絞ります。</li>
+<li><a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/.github/workflows/merge-route.ts#L9-L30" >main の道具で差分を読む</a>。区分の記録を待ったあとに main を取り直します。PR のファイルを作業場所に展開せず、比較用の履歴だけを読みます。 <a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/external/git.ts#L6-L13" >git の窓口</a>でローカルの履歴だけに絞り、<a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/external/cue.ts#L1-L5" >CUE の設定</a>で外部からの取得を止めます。</li>
+<li><a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/dashboard/turn.ts#L101-L205" >公開ページと同じ判定を使う</a>。必須の検査、現 head のレビュー、未解決の指摘、必要な資料を確かめ、<code>turn</code> が「管理者の番」と返したときだけ、人のマージ操作を待たずに次の照合へ進みます。</li>
+<li><a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/github/auto-merge.ts#L61-L94" >直前に PR と main を照合する</a>。再判定から最後の main の取得までに main が進んだら止めます。マージの成功を確認してから、後続の 3 件を起動します。</li>
 </ol>
 </div>
-<details><summary>検査が緑でも、管理者の判断を待つ場合</summary>
-<p><a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/dev/github/auto-merge.ts#L32-L51" >PR 本文の判断欄</a> が欠けるとき、先に入れる PR が開いているとき、「決めてほしいこと」が「なし」以外のときは見送ります。手動の例外を表す <code>gate-override</code> が付いた PR も同様です。自動マージ用の workflow は対象外の PR に書き込まず、理由を実行記録に残します。</p>
+<h3>「マージしてよいか」を 1 行だけ替えると？</h3>
+<p>同じ PR #102 で、ほかの条件を満たしたまま <a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/github/auto-merge.ts#L39-L51" >本文の回答</a> だけを替えました。回答の先頭にある空白は読み飛ばします。</p>
+<div class="compare">
+<div class="new"><strong>マージ要求は各 1 件</strong><b>よい</b><br><b>よい。確認しました。</b></div>
+<div><strong>マージ要求は各 0 件</strong><b>まだ。確認中です。</b><br><b>空欄</b></div>
+</div>
+<p class="caption"><a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/github/auto-merge.test.ts#L76-L82" >追加した 2 例</a> は、後続の更新も 0 件です。</p>
+<details><summary>このほかに管理者の判断を待つ場合</summary>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/github/auto-merge.ts#L32-L51" >PR 本文の判断欄</a> が欠けるとき、先に入れる PR が開いているとき、「決めてほしいこと」が「なし」以外のときは見送ります。手動の例外を表す <code>gate-override</code> が付いた PR も同様です。自動マージ用の workflow は対象外の PR に書き込まず、理由を実行記録に残します。</p>
 </details>
 <details><summary>マージ後に 3 件を直接起動する理由</summary>
-<p><a href="https://github.com/hyt-sasaki/whyline/issues/323" >決定 A</a> のとおり、main の一時トークン <code>GITHUB_TOKEN</code> を使います。通常の push による連鎖起動を <a href="https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow" >GitHub が抑える</a> ため、<code>workflow_dispatch</code> で <a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/.github/workflows/check.yml#L3-L17" >検査</a>、<a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/.github/workflows/dashboard.yml#L3-L34" >ページの公開</a>、<a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/.github/workflows/roadmap.yml#L3-L18" >固定 Issue の更新</a> を main に対して要求します。検査の終了後にも、ページへその結果を反映します。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/issues/323" >決定 A</a> のとおり、main の一時トークン <code>GITHUB_TOKEN</code> を使います。通常の push による連鎖起動を <a href="https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow" >GitHub が抑える</a> ため、<code>workflow_dispatch</code> で <a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/.github/workflows/check.yml#L3-L17" >検査</a>、<a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/.github/workflows/dashboard.yml#L3-L34" >ページの公開</a>、<a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/.github/workflows/roadmap.yml#L3-L18" >固定 Issue の更新</a> を main に対して要求します。検査の終了後にも、ページへその結果を反映します。</p>
 </details>
 </section>
 
@@ -244,26 +253,63 @@ dev/github/auto-merge.ts | read-all | dev/github/auto-merge.ts は「check」で
 <span class="sub">03　コードから予想する</span>
 <h2>最後の照合の直後に push されたら？</h2>
 <p>PR #102 の head を照合した直後、マージの要求が GitHub に届く前に別のコミットが追加されました。マージ要求は何件届き、後続の更新は何件始まるでしょうか。</p>
-<div class="excerpt"><code>const result = api("PUT", path + "/merge", { sha: target.head }) as { merged: boolean; sha: string };</code></div>
-<p class="refs">出典　<a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/dev/github/auto-merge.ts#L72-L91" >最後の照合から後続起動までの 20 行</a></p>
+<div class="excerpt"><code>const result = api("PUT", path + "/merge", { sha: target.head }) as { merged: boolean; sha: string };
+if (result?.merged !== true || typeof result.sha !== "string" || !sha.test(result.sha)) {
+  throw new MergeError("マージの結果を確認できません。再実行の前に PR を確認してください。");
+}
+const failed: string[] = [];
+for (const file of ["check.yml", "dashboard.yml", "roadmap.yml"]) {
+  try {
+    api("POST", `actions/workflows/${file}/dispatches`, { ref: "main" });
+  } catch {
+    failed.push(file);
+  }
+}</code></div>
+<p class="refs">出典　<a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/github/auto-merge.ts#L81-L92" >マージ要求から後続起動までの 12 行</a></p>
 <details><summary>答えを偽 GitHub の記録で確かめる</summary>
 <p><b>要求は 1 件、マージは 0 件、起動も 0 件。</b> 照合済みの head を <code>sha</code> に指定するため、後から届いたコミットとは一致しません。<a href="https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request" >GitHub のマージ API</a> はこの場合に HTTP 409 を返します。要求は再送しません。</p>
-<p>一方、最後の照合で push に気づけば、要求そのものが 0 件です。API で固定できるのは head です。main の移動を検知できるのは最後の照合までです。</p>
+<p>一方、最後の照合で push に気づけば、要求そのものが 0 件です。API で固定できるのは head です。main の移動を検知できるのは最後の照合までです。<a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/.github/workflows/auto-merge.yml#L61-L67" >同じグループの自動処理</a> は順番に動きますが、管理者が同時に main を更新する操作までは制御できません。</p>
 </details>
 </section>
 
 <section id="evidence">
 <span class="sub">04　PR 本文「判断してほしいこと」の根拠</span>
 <h2>確かめたこと</h2>
-<p>確かめた commit <code class="hash">c963f7ad378d604a7ddf803240123b40d986ab27</code></p>
+<p>確かめた commit <code class="hash">14357b6a76293aaef261e34f87413065fe9920aa</code></p>
 <p>以下のマージ要求と更新はすべて、隔離したリポジトリで偽の GitHub に送ったものです。実際の PR をマージしたり Actions を手動起動したりしていません。</p>
-<article><h3>1　3 区分のうち自動で通るのはどれか</h3><dl><dt>追加で試す理由</dt><dd>関数のテストだけでは、別々のコマンド間で PR 番号や head が入れ替わっても分かりません。</dd><dt>手順と結果</dt><dd>workflow のコマンドを順に実行し、偽の GitHub が受けた要求と引数を照合しました。対象を替えた例を含め、全 21 例でマージと後続起動の回数が一致しました。<b class="pass">通った。</b></dd><dt>分かる範囲</dt><dd>実行したのは main のコードです。PR のファイルに実行したら失敗するコードを置き、<a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/dev/github/merge-route.test.ts#L40-L68" >移動と危険な変更の検査</a> でそのファイルが実行されないことも調べました。</dd></dl><details><summary>入口 21 例の判定記録を読む</summary><pre>mise exec -- node entry.mjs
+<article><h3>1　3 区分のうち自動で通るのはどれか</h3><dl><dt>追加で試す理由</dt><dd>関数のテストだけでは、別々のコマンド間で PR 番号や head が入れ替わっても分かりません。</dd><dt>手順と結果</dt><dd>依存パッケージ（<code>node_modules</code>）のない場所で、workflow の 3 つの Node.js コマンドを順に実行し、偽の GitHub が受けた要求と引数を照合しました。マージ可否を替えた例を含め、全 24 例でマージと後続起動の回数が一致しました。<b class="pass">通った。</b></dd><dt>分かる範囲</dt><dd>実行したのは main のコードです。PR のファイルに実行したら失敗するコードを置き、<a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/github/merge-route.test.ts#L40-L68" >移動と危険な変更の検査</a> でそのファイルが実行されないことも調べました。</dd></dl><h3>本文に「まだ」と書いた PR が通る問題を再現</h3>
+<dl><dt>追加で試す理由</dt><dd>旧版では「マージしてよいか」という欄の有無だけを見ていました。既存の検査に「まだ」や空欄の例がありませんでした。</dd>
+<dt>手順と結果</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/github/auto-merge.test.ts#L78-L79" >2 例だけを追加</a> すると、修正前は両方ともマージ要求が届きました。<a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/github/auto-merge.ts#L44-L49" >回答の先頭を照合</a> するように直すと、両方とも書き込み 0 件になりました。<b class="pass">通った。</b></dd>
+<dt>分かる範囲</dt><dd>次の 24 例のうち最初の 4 例では、同じ PR の回答だけを変更しました。「よい」単独と補足のある「よい」の両方が通り、「まだ」と空欄は止まりました。</dd></dl>
+<details><summary>修正前後に同じ 2 例を実行した結果</summary><pre>mise exec -- node --test --test-name-pattern=マージしてよいか dev/github/auto-merge.test.ts
+修正前（旧版の判定に新しい 2 例を追加、抜粋）
+ℹ tests 2
+ℹ pass 0
+ℹ fail 2
+    actual: [ [ 'PUT', 'pulls/102/merge', [Object] ], [ 'POST', 'actions/workflows/check.yml/dispatches', [Object] ], [ 'POST', 'actions/workflows/dashboard.yml/dispatches', [Object] ], [ 'POST', 'actions/workflows/roadmap.yml/dispatches', [Object] ] ],
+    actual: [ [ 'PUT', 'pulls/102/merge', [Object] ], [ 'POST', 'actions/workflows/check.yml/dispatches', [Object] ], [ 'POST', 'actions/workflows/dashboard.yml/dispatches', [Object] ], [ 'POST', 'actions/workflows/roadmap.yml/dispatches', [Object] ] ],
+
+修正後（14357b6）
+✔ マージを要求せず、PR に書き込まない（マージしてよいかが「まだ」） (27.186389ms)
+✔ マージを要求せず、PR に書き込まない（マージしてよいかが空欄） (0.703422ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 593.451743</pre></details><details><summary>入口 24 例の判定記録を読む</summary><pre>mise exec -- node entry.mjs
 （手元の試験用プログラムで次の 3 コマンドを順に実行）
 node dev/github/auto-merge.ts select
 node .github/workflows/merge-route.ts
 node dev/github/auto-merge.ts merge
 PUT はマージ要求の回数、merged は成否、dispatch は受理した起動の件数。
+入口の作業場所からルートまで node_modules なし。PATH は隔離先の node / git / cue / GitHub の代役のみ。
 文書 | PUT 1 | merged true | dispatch 3 | PR #102 をマージし、main の検査と更新を起動しました。
+マージ判断・よいと補足 | PUT 1 | merged true | dispatch 3 | PR #102 をマージし、main の検査と更新を起動しました。
+マージ判断・まだ | PUT 0 | merged false | dispatch 0 | PR 本文の判断欄が未確定です。
+マージ判断・空欄 | PUT 0 | merged false | dispatch 0 | PR 本文の判断欄が未確定です。
 古いbase.sha | PUT 1 | merged true | dispatch 3 | PR #102 をマージし、main の検査と更新を起動しました。
 要求とテスト | PUT 0 | merged false | dispatch 0 | main の判定が「読まずにマージ」ではありません。
 全部読む | PUT 0 | merged false | dispatch 0 | main の判定が「読まずにマージ」ではありません。
@@ -284,9 +330,9 @@ fork | PUT 0 | merged false | dispatch 0 | 対象の PR が変わったか、手
 非main起動 | PUT 0 | merged false | dispatch 0 | 自動マージの確認に失敗しました。再実行の前に PR と main の実行履歴を確認してください。
 相互レビュー | PUT 1 | merged true | dispatch 3 | PR #102 をマージし、main の検査と更新を起動しました。
 コメント | PUT 1 | merged true | dispatch 3 | PR #102 をマージし、main の検査と更新を起動しました。
-隔離した入口 21 件が一致</pre></details></article>
-<article><h3>2　古い base.sha と、確認中の変更を区別できるか</h3><dl><dt>追加で試す理由</dt><dd>PR を作ったあとの main の進行と、最後の照合中の変更は別のタイミングで起きます。</dd><dt>手順と結果</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/dev/github/merge-route.test.ts#L27-L32" >隔離した Git の履歴</a> で PR を出したあとに main だけを進めるとマージできました。一方、再判定後に main が進むとマージ要求は 0 件でした。照合直後の push は前の問いのとおりです。<b class="pass">通った。</b></dd><dt>分かる範囲</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/dev/github/auto-merge.test.ts#L128-L135" >古い base.sha の例</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/dev/github/auto-merge.test.ts#L103-L118" >照合直前の変化</a> で、比較元を決める時点と直前の照合を分けて検証しました。</dd></dl></article>
-<article><h3>3　禁止条件を外すと検査で気づけるか</h3><dl><dt>追加で試す理由</dt><dd>条件を一つ削っても通る検査では、その条件が機能していると分かりません。</dd><dt>手順と結果</dt><dd>隔離したコピーで、マージを止める条件を一つずつ無効にしました。誤ったマージ要求を全 45 例で検出しました。<b class="pass">検出の確認は通った。</b></dd><dt>分かる範囲</dt><dd>単なる例外や構文エラーは検出に数えていません。PR 番号の差し替えと終了の 2 例は手元で追加し、ほかの例は <a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/dev/github/auto-merge.test.ts#L65-L118" >条件別の検査</a> と入口の検査を使いました。</dd></dl><details><summary>条件を外した場所と検出した例を読む</summary><pre>mise exec -- python3 mutate.py
+隔離した入口 24 件が一致</pre></details></article>
+<article><h3>2　古い base.sha と、確認中の変更を区別できるか</h3><dl><dt>追加で試す理由</dt><dd>PR を作ったあとの main の進行と、最後の照合中の変更は別のタイミングで起きます。</dd><dt>手順と結果</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/github/merge-route.test.ts#L27-L32" >隔離した Git の履歴</a> で PR を出したあとに main だけを進めるとマージできました。一方、再判定後に main が進むとマージ要求は 0 件でした。照合直後の push は前の問いのとおりです。<b class="pass">通った。</b></dd><dt>分かる範囲</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/github/auto-merge.test.ts#L130-L137" >古い base.sha の例</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/github/auto-merge.test.ts#L105-L120" >照合直前の変化</a> で、比較元を決める時点と直前の照合を分けて検証しました。</dd></dl></article>
+<article><h3>3　禁止条件を外すと検査で気づけるか</h3><dl><dt>追加で試す理由</dt><dd>条件を一つ削っても通る検査では、その条件が機能していると分かりません。</dd><dt>手順と結果</dt><dd>隔離したコピーで、マージを止める条件を一つずつ無効にしました。誤ったマージ要求を全 47 例で検出しました。<b class="pass">検出の確認は通った。</b></dd><dt>分かる範囲</dt><dd>単なる例外や構文エラーは検出に数えていません。PR 番号の差し替えと終了の 2 例は手元で追加し、ほかの例は <a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/github/auto-merge.test.ts#L65-L120" >条件別の検査</a> と入口の検査を使いました。</dd></dl><details><summary>条件を外した場所と検出した例を読む</summary><pre>mise exec -- python3 mutate.py
 01 検出 auto-merge.ts 直前に番号違い
 02 検出 auto-merge.ts 直前に終了
 03 検出 auto-merge.ts fork
@@ -296,70 +342,107 @@ fork | PUT 0 | merged false | dispatch 0 | 対象の PR が変わったか、手
 07 検出 auto-merge.ts 直前に push
 08 検出 auto-merge.ts 直前に gate-override
 09 検出 auto-merge.ts 判断欄なし
-10 検出 auto-merge.ts 判断が 2 つ
-11 検出 auto-merge.ts 先に入れる PR の記入漏れ
-12 検出 auto-merge.ts 未決の質問
-13 検出 auto-merge.ts 先に入れる 1 本目が open
-14 検出 auto-merge.ts 先に入れる 2 本目が open
-15 検出 auto-merge.ts ラベルだけ
-16 検出 review-route.ts 古い成功
-17 検出 review-route.ts リンクのない判定
-18 検出 review-route.ts 判定の書き手違い
-19 検出 review-route.ts 別の PR の判定
-20 検出 review-route.ts 別の行き先での判定
-21 検出 review-route.ts 別の head の判定
-22 検出 review-route.ts 理由なし
-23 検出 review-route.ts 全部読む
-24 検出 review-route.ts 要求とテスト
-25 検出 auto-merge.ts 指摘あり
-26 検出 turn.ts 必須の check がない
-27 検出 turn.ts 相互レビューがない
-28 検出 turn.ts check が失敗
-29 検出 turn.ts 相互レビュー判定が失敗
-30 検出 turn.ts 検査対象違い
-31 検出 turn.ts 古いレビュー
-32 検出 turn.ts 指摘あり
-33 検出 turn.ts 未解決
-34 検出 turn.ts 現 head の資料なし
-35 検出 turn.ts ファイル数が合わない
-36 検出 auto-merge.ts 再判定の後に main が進んだ
-37 検出 auto-merge.ts 直前に本文を変更
-38 検出 auto-merge.ts 直前に下書き
-39 検出 auto-merge.ts 直前に競合
-40 検出 auto-merge.ts 直前に検査待ち
-41 検出 merge-route.ts src
-42 検出 merge-route.ts apm
-43 検出 merge-route.ts 全部読む
-44 検出 merge-route.ts 要求とテスト
-45 検出 merge-route.ts 保護された設定
-マージ要求を検出 45/45</pre></details></article>
-<article><h3>4　マージと後続起動のどちらで止まったか</h3><dl><dt>追加で試す理由</dt><dd>GitHub のエラーや空の応答は、関数単位の成功例だけでは再現できません。</dd><dt>手順と結果</dt><dd>偽の GitHub の読取失敗ではマージ要求 0 件。マージ失敗では起動 0 件。成功時は main へ 3 件を要求し、ページだけが失敗すると残り 2 件を起動して失敗した名前を報告しました。<b class="pass">通った。</b></dd><dt>分かる範囲</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/dev/github/auto-merge.test.ts#L201-L227" >失敗時の検査</a> と入口の記録から、マージを再送しないこと、起動できないものを見分けることが分かります。実際の権限や公開の完了は本番試行で確認します。</dd></dl></article>
-<article><h3>5　先行 PR と今回の差分を区別できるか</h3><dl><dt>追加で試す理由</dt><dd>今回の変更には先に入れる PR #364 が含まれます。比較元を変えて、製品側への影響を切り分けました。</dd><dt>手順と結果</dt><dd>main から 21 ファイル、#364 から 14 ファイル。両方とも CLI の出力 34 場面は一致し、src/ に追加・削除した依存は 0 件でした。<b class="pass">通った。</b></dd><dt>分かる範囲</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/dev/issue-pr/output-diff.ts#L32-L63" >同じ入力</a> で比べたのは CLI の振る舞いです。今回変わるのは GitHub 上の判定とマージの手順です。</dd></dl><figure>
+10 検出 auto-merge.ts マージしてよいかが「まだ」
+11 検出 auto-merge.ts マージしてよいかが空欄
+12 検出 auto-merge.ts 判断が 2 つ
+13 検出 auto-merge.ts 先に入れる PR の記入漏れ
+14 検出 auto-merge.ts 未決の質問
+15 検出 auto-merge.ts 先に入れる 1 本目が open
+16 検出 auto-merge.ts 先に入れる 2 本目が open
+17 検出 auto-merge.ts ラベルだけ
+18 検出 review-route.ts 古い成功
+19 検出 review-route.ts リンクのない判定
+20 検出 review-route.ts 判定の書き手違い
+21 検出 review-route.ts 別の PR の判定
+22 検出 review-route.ts 別の行き先での判定
+23 検出 review-route.ts 別の head の判定
+24 検出 review-route.ts 理由なし
+25 検出 review-route.ts 全部読む
+26 検出 review-route.ts 要求とテスト
+27 検出 auto-merge.ts 指摘あり
+28 検出 turn.ts 必須の check がない
+29 検出 turn.ts 相互レビューがない
+30 検出 turn.ts check が失敗
+31 検出 turn.ts 相互レビュー判定が失敗
+32 検出 turn.ts 検査対象違い
+33 検出 turn.ts 古いレビュー
+34 検出 turn.ts 指摘あり
+35 検出 turn.ts 未解決
+36 検出 turn.ts 現 head の資料なし
+37 検出 turn.ts ファイル数が合わない
+38 検出 auto-merge.ts 再判定の後に main が進んだ
+39 検出 auto-merge.ts 直前に本文を変更
+40 検出 auto-merge.ts 直前に下書き
+41 検出 auto-merge.ts 直前に競合
+42 検出 auto-merge.ts 直前に検査待ち
+43 検出 merge-route.ts src
+44 検出 merge-route.ts apm
+45 検出 merge-route.ts 全部読む
+46 検出 merge-route.ts 要求とテスト
+47 検出 merge-route.ts 保護された設定
+マージ要求を検出 47/47</pre></details></article>
+<article><h3>4　マージと後続起動のどちらで止まったか</h3><dl><dt>追加で試す理由</dt><dd>GitHub のエラーや空の応答は、関数単位の成功例だけでは再現できません。</dd><dt>手順と結果</dt><dd>偽の GitHub の読取失敗ではマージ要求 0 件。マージ失敗では起動 0 件。成功時は main へ 3 件を要求し、ページだけが失敗すると残り 2 件を起動して失敗した名前を報告しました。<b class="pass">通った。</b></dd><dt>分かる範囲</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/github/auto-merge.test.ts#L203-L229" >失敗時の検査</a> と入口の記録から、マージを再送しないこと、起動できないものを見分けることが分かります。実際の権限や公開の完了は本番試行で確認します。</dd></dl></article>
+<article><h3>5　先行 PR と今回の差分を区別できるか</h3><dl><dt>追加で試す理由</dt><dd>先行 PR #373 は #364 を含みます。main との比較だけでは、今回の自動マージで変えた範囲が分かりません。</dd><dt>手順と結果</dt><dd>main からは 43 ファイル、#364 からは 39 ファイル、<strong>#373 からは今回の 15 ファイル</strong>です。#373 を取り込む前の 14357b6 からは 26 ファイル、取り込んだ直後の 5efae08 からは 2 ファイルです。どの比較でも CLI の出力 34 場面は一致し、src/ の依存の追加と削除は 0 件でした。<b class="pass">通った。</b></dd><dt>分かる範囲</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/issue-pr/output-diff.ts#L32-L63" >同じ入力</a> で比べたのは CLI の振る舞いです。今回変わるのは GitHub 上の判定とマージの手順です。</dd></dl><figure>
 <svg data-deps-map viewBox="0 0 380 96" role="img" aria-label="src の依存の変更は追加ゼロ、削除ゼロ" style="max-width:460px">
 <rect id="deps" x="1" y="1" width="378" height="94" rx="8" fill="#f2f6f8" stroke="#c0d4da"/>
 <g stroke="#076b59" fill="none" stroke-width="3.5" stroke-linejoin="round">
 <path d="M95 14 h-12 v34 h12 M112 14 h12 v34 h-12 M256 14 h-12 v34 h12 M273 14 h12 v34 h-12"/>
 <path d="M168 25 H201 M168 37 H201"/>
 </g>
-<g font-size="14" text-anchor="middle" font-weight="600"><text x="103" y="76" data-explainer-shape="deps">main からの差分</text><text x="264" y="76" data-explainer-shape="deps">#364 からの差分</text></g></svg>
-<figcaption>src/ の依存は追加 0 件・削除 0 件。両方とも差分が空なので、図の中に依存の線はありません。</figcaption>
-</figure><details><summary>2 つの比較元と各コマンドの出力</summary><pre>mise run output:diff -- a915f92772e12183d310514d1d7867e463aacd8b c963f7ad378d604a7ddf803240123b40d986ab27
+<g font-size="14" text-anchor="middle" font-weight="600"><text x="103" y="76" data-explainer-shape="deps">main からの差分</text><text x="264" y="76" data-explainer-shape="deps">#373 からの差分</text></g></svg>
+<figcaption>src/ の依存は追加 0 件・削除 0 件。残り 3 つの比較元との差分も空なので、図の中に依存の線はありません。</figcaption>
+</figure><details><summary>5 つの比較元と各コマンドの出力</summary><pre>git diff --stat a915f92772e12183d310514d1d7867e463aacd8b 14357b6a76293aaef261e34f87413065fe9920aa（末尾）
+ 43 files changed, 1524 insertions(+), 392 deletions(-)
+mise run output:diff -- a915f92772e12183d310514d1d7867e463aacd8b 14357b6a76293aaef261e34f87413065fe9920aa
 比較できた 34 場面は違いなし
-mise run deps:diff -- a915f92772e12183d310514d1d7867e463aacd8b c963f7ad378d604a7ddf803240123b40d986ab27 --json
+mise run deps:diff -- a915f92772e12183d310514d1d7867e463aacd8b 14357b6a76293aaef261e34f87413065fe9920aa --json
 {
   "nodes": [],
   "edges": []
 }
 
-mise run output:diff -- 91862e33f8a9791366233097ff3a87da343ab49c c963f7ad378d604a7ddf803240123b40d986ab27
+git diff --stat 91862e33f8a9791366233097ff3a87da343ab49c 14357b6a76293aaef261e34f87413065fe9920aa（末尾）
+ 39 files changed, 1249 insertions(+), 201 deletions(-)
+mise run output:diff -- 91862e33f8a9791366233097ff3a87da343ab49c 14357b6a76293aaef261e34f87413065fe9920aa
 比較できた 34 場面は違いなし
-mise run deps:diff -- 91862e33f8a9791366233097ff3a87da343ab49c c963f7ad378d604a7ddf803240123b40d986ab27 --json
+mise run deps:diff -- 91862e33f8a9791366233097ff3a87da343ab49c 14357b6a76293aaef261e34f87413065fe9920aa --json
+{
+  "nodes": [],
+  "edges": []
+}
+
+git diff --stat 61ef3831813f94a5d173af378e5d073daedb887a 14357b6a76293aaef261e34f87413065fe9920aa（末尾）
+ 15 files changed, 781 insertions(+), 27 deletions(-)
+mise run output:diff -- 61ef3831813f94a5d173af378e5d073daedb887a 14357b6a76293aaef261e34f87413065fe9920aa
+比較できた 34 場面は違いなし
+mise run deps:diff -- 61ef3831813f94a5d173af378e5d073daedb887a 14357b6a76293aaef261e34f87413065fe9920aa --json
+{
+  "nodes": [],
+  "edges": []
+}
+
+git diff --stat 14357b6a76293aaef261e34f87413065fe9920aa 14357b6a76293aaef261e34f87413065fe9920aa（末尾）
+ 26 files changed, 482 insertions(+), 184 deletions(-)
+mise run output:diff -- 14357b6a76293aaef261e34f87413065fe9920aa 14357b6a76293aaef261e34f87413065fe9920aa
+比較できた 34 場面は違いなし
+mise run deps:diff -- 14357b6a76293aaef261e34f87413065fe9920aa 14357b6a76293aaef261e34f87413065fe9920aa --json
+{
+  "nodes": [],
+  "edges": []
+}
+
+git diff --stat 5efae0831b414108f7779b32f5dbc3695878e0c9 14357b6a76293aaef261e34f87413065fe9920aa（末尾）
+ 2 files changed, 14 insertions(+), 10 deletions(-)
+mise run output:diff -- 5efae0831b414108f7779b32f5dbc3695878e0c9 14357b6a76293aaef261e34f87413065fe9920aa
+比較できた 34 場面は違いなし
+mise run deps:diff -- 5efae0831b414108f7779b32f5dbc3695878e0c9 14357b6a76293aaef261e34f87413065fe9920aa --json
 {
   "nodes": [],
   "edges": []
 }</pre></details></article>
-<article><h3>6　外部の設定と照合できるか</h3><dl><dt>追加で試す理由</dt><dd>手元の設定例だけでは、main の実際の保護やスキルの配布元を確定できません。</dd><dt>手順と結果</dt><dd>検査を最後まで実行しました。main のルールセットの取得と、APM によるスキル <code>ponytail</code> の固定コミットの照合が HTTP 403 で止まりました。<b class="stop">通らなかった。</b></dd><dt>分かる範囲</dt><dd>必須の 2 件を指定した模擬応答と workflow 6 件の整合は確認できました。実際のルールセットとスキルは検査の担当の環境で再照合が必要です。</dd></dl><details><summary>失敗した処理と模擬応答での照合</summary><pre>mise run --continue-on-error --report-file check-report.json check
+<article><h3>6　外部の設定と照合できるか</h3><dl><dt>追加で試す理由</dt><dd>手元の設定例だけでは、main の実際の保護やスキルの配布元を確定できません。</dd><dt>手順と結果</dt><dd>旧版 c963f7a は検査の担当が全検査を通し、古い main から出した実際の PR でも区分を出し直せました。修正後の 14357b6 では、main のルールセットの取得と、APM によるスキル <code>ponytail</code> の固定コミットの照合が HTTP 403 で止まりました。<b class="stop">通らなかった。</b></dd><dt>分かる範囲</dt><dd>必須の 2 件を指定した模擬応答と workflow 6 件の整合は確認できました。実際のルールセットとスキルは検査の担当の環境で再照合が必要です。</dd></dl><details><summary>失敗した処理と模擬応答での照合</summary><pre>mise run --continue-on-error --report-file check-report.json check
 [check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+[check:skills]     - GitHub refused the anonymous request to github.com while verifying that commit 4b36f09c2754e7663f93afe1ee8b79b684e59356 of https://github.com/DietrichGebert/ponytail.git is reachable (HTTP 403) without an auth challenge, so APM sent no credential.
 [check:skills] [x] 2 of 8 check(s) failed
 [check:workflows] exited with status 2
 [check:skills] exited with status 1
@@ -368,18 +451,52 @@ mise run check:workflows -- --rules rules.json
 workflow の照合: 6 件、違反 0 件
 rules.json
 [{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"check"},{"context":"cross-review"}]}}]</pre></details></article>
-<article><h3>7　本文案の対象と資料は合っているか</h3><dl><dt>追加で試す理由</dt><dd>提出前の PR 案には GitHub の番号がありません。</dd><dt>手順と結果</dt><dd>Issue #30 の本文を取得するコマンドも失敗しました。代わりに公開本文の抜粋と PR 案を手元の定義に照らし、未知の ID は 0 件。必要な資料は explainer でした。<b class="pass">手元の照合は通った。</b></dd><dt>分かる範囲</dt><dd>先に入れる PR は #364、参照は #30。実際の PR への資料の掲載は、提出後にその時点の head で確かめます。</dd></dl><details><summary>本文と資料の照合結果</summary><pre>mise run body:check 30
+<article><h3>7　本文案の対象と資料は合っているか</h3><dl><dt>追加で試す理由</dt><dd>提出前の PR 案には GitHub の番号がありません。</dd><dt>手順と結果</dt><dd>body:check では本文を取得できませんでした。代わりに REST API で取得した Issue #30 の本文と PR 案を手元の定義に照らし、未知の ID は 0 件。必要な資料は explainer でした。<b class="pass">手元の照合は通った。</b></dd><dt>分かる範囲</dt><dd>先に入れる PR は #364 と #373、参照は #30。実際の PR への資料の掲載は、提出後にその時点の head で確かめます。</dd></dl><details><summary>本文と資料の照合結果</summary><pre>mise run body:check 30
 本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。
 mise exec -- node local-body.mjs
-#30 の公開本文 REQ-kkd8, REQ-pjre, REQ-w3ny 未知 ID 0 件
+#30 の公開本文 REQ-kkd8, REQ-pjre 未知 ID 0 件
 PR 本文案 定義 ID なし 未知 ID 0 件
 PR タイトル案 REQ-kkd8 未知 ID 0 件
 read-all 変更の種類: 開発
-先に入れる PR #364、Refs #30、閉じる Issue なし
+先に入れる PR #364 と #373、Refs #30、閉じる Issue なし
 mise run artifacts:needed -- pr.md
 explainer</pre></details></article>
+<article><h3>8　再判定に使う道具の制限は同じか</h3>
+<dl><dt>追加で試す理由</dt><dd>#373 の境界検査は、外部のコマンドや設定を扱える場所を調べます。起動時の設定が変わったかまでは分かりません。</dd>
+<dt>手順と結果</dt><dd>取り込み直後は git と CUE の直接利用を検出しました。<a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/.github/workflows/merge-route.ts#L14-L30" >両方を共通の窓口に移し</a>、<a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/dev/external/partners.ts#L54-L60" >Node.js の許可</a>にだけ <code>merge-route.ts</code> を足しました。境界検査は全 9 件を通過。窓口へ移す前後で、git を 4 回、main の CLI を 1 回起動した際の環境変数と実行条件も一致しました。<b class="pass">通った。</b></dd>
+<dt>分かる範囲</dt><dd>文書の変更 1 例で、子プロセスに渡す環境を 6 項目に限り、トークンを渡さないことを確かめました。90 秒の時間制限と 16 MiB の出力上限も同じです。</dd></dl>
+<details><summary>違反が消えた順と、起動時の設定の照合結果</summary><pre>mise exec -- node --test dev/external/boundary.test.ts
+#373 取り込み直後（抜粋）
+  AssertionError [ERR_ASSERTION]: .github/workflows/merge-route.ts:15:35: CUE_REGISTRY: CUE をここで直接扱うのをやめ、src/external/cue.ts または dev/external/cue.ts の窓口を使う
+  .github/workflows/merge-route.ts:14:47: GIT_CONFIG_NOSYSTEM: git をここで直接扱うのをやめ、src/external/git.ts または dev/external/git.ts の窓口を使う
+  .github/workflows/merge-route.ts:14:73: GIT_NO_LAZY_FETCH: git をここで直接扱うのをやめ、src/external/git.ts または dev/external/git.ts の窓口を使う
+  .github/workflows/merge-route.ts:15:7: GIT_ALLOW_PROTOCOL: git をここで直接扱うのをやめ、src/external/git.ts または dev/external/git.ts の窓口を使う
+  .github/workflows/merge-route.ts:1:31: node:child_process: child_process の import を外し、起動する相手に応じて src/external/ か dev/external/ の窓口を使う。自分の Node.js の起動は dev/external/partners.ts の Node.js の行を確認する
+  .github/workflows/merge-route.ts:18:23: git: git をここで直接扱うのをやめ、src/external/git.ts または dev/external/git.ts の窓口を使う
+  .github/workflows/merge-route.ts:19:10: git: git をここで直接扱うのをやめ、src/external/git.ts または dev/external/git.ts の窓口を使う
+  .github/workflows/merge-route.ts:20:10: git: git をここで直接扱うのをやめ、src/external/git.ts または dev/external/git.ts の窓口を使う
+  .github/workflows/merge-route.ts:22:24: git: git をここで直接扱うのをやめ、src/external/git.ts または dev/external/git.ts の窓口を使う
+
+git と CUE を窓口に移したあと（抜粋）
+  AssertionError [ERR_ASSERTION]: .github/workflows/merge-route.ts:1:31: node:child_process: child_process の import を外し、起動する相手に応じて src/external/ か dev/external/ の窓口を使う。自分の Node.js の起動は dev/external/partners.ts の Node.js の行を確認する
+
+Node.js の行に 1 ファイル追加したあと
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 322.458413
+
+mise exec -- node probe-entry.mjs 文書
+（5efae08 と 14357b6 で同じ出力）
+入口の作業場所からルートまで node_modules なし。PATH は隔離先の node / git / cue / GitHub の代役のみ。
+文書 | PUT 1 | merged true | dispatch 3 | git 4 回と main の CLI 1 回。環境 6 項目・90 秒・16 MiB・pipe・UTF-8 がすべて一致。 PR #102 をマージし、main の検査と更新を起動しました。
+隔離した入口 1 件が一致</pre></details></article>
 </section>
 <footer><h2>管理者と検査の担当が確かめること</h2>
-<p>先に <a href="https://github.com/hyt-sasaki/whyline/pull/364" >#364</a> を main に入れます。管理者は強制 push の禁止、必須の検査、<a href="https://github.com/hyt-sasaki/whyline/blob/c963f7a/docs/spec/design-first.md#L207" >例外を記録するラベル</a> を確認します。<a href="https://github.com/hyt-sasaki/whyline/issues/29" >#29</a> の必須一覧は変更していません。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/pull/364" >#364</a>、<a href="https://github.com/hyt-sasaki/whyline/pull/373" >#373</a> の順で main に入れます。管理者は強制 push の禁止、必須の検査、<a href="https://github.com/hyt-sasaki/whyline/blob/14357b6/docs/spec/design-first.md#L207" >例外を記録するラベル</a> を確認します。<a href="https://github.com/hyt-sasaki/whyline/issues/29" >#29</a> の必須一覧は変更していません。</p>
 <p>この変更が main に入ったら、冒頭の 5 件を実際の GitHub で試します。試行を終えるまで <a href="https://github.com/hyt-sasaki/whyline/issues/30" >#30</a> は開いたままにします。</p></footer>
 </main></body></html>
