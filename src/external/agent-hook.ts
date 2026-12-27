@@ -29,15 +29,24 @@ function edits({ hook_event_name, tool_name, tool_input }: Hook): Edit[] {
   return targets;
 }
 
-export function readEdits() {
+export function readHook() {
   const call: Hook = JSON.parse(readFileSync(0, "utf8"));
-  return { edits: edits(call), cwd: call.cwd };
+  const { cwd, hook_event_name, tool_name, tool_input } = call;
+  if (hook_event_name === "PreToolUse" && tool_name === "Bash") {
+    if (typeof tool_input?.command !== "string") throw new Error("missing shell command");
+    return { cwd, command: tool_input.command };
+  }
+  return { cwd, edits: edits(call) };
 }
 
-export function denyEdit(permissionDecisionReason: string) {
+export function deny(permissionDecisionReason: string) {
   return JSON.stringify({
     hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason },
   });
+}
+
+export function notifyBeforeTool(additionalContext: string) {
+  return JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext } });
 }
 
 export function notifyAfterEdit(additionalContext: string) {
