@@ -1,9 +1,10 @@
 import { strict as assert } from "node:assert";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { matchesPrefix, prefixesOf, readTable } from "../src/kernel/paths.ts";
 import { bodyIds, definedIds, pullMessages } from "./body-check.ts";
 import { createRepo } from "./issue-pr/output-diff.ts";
 
@@ -107,13 +108,41 @@ test("the command reads the exact PR head or main for issues, and only warns eve
   assert.match(invalid.warning, /確認できません/);
 });
 
+function repositoryKinds() {
+  const { kinds } = readTable(["ledger/schema.cue", "ledger/paths.cue"]);
+  const rows = prefixesOf(kinds);
+  const kindOf = (path: string) => rows.find(([prefix]) => matchesPrefix(path, prefix))?.[1] ?? "development";
+  return { kinds, kindOf };
+}
+
 test("the schema has its own product entry and local skills keep the development default", () => {
-  const kinds = JSON.parse(execFileSync("cue", ["export", "ledger/schema.cue", "ledger/paths.cue", "-e", "kinds"],
-    { encoding: "utf8" }));
+  const { kinds } = repositoryKinds();
   assert.equal(kinds["ledger/"], "spec");
   assert.equal(kinds["ledger/schema.cue"], "product");
   assert.equal(kinds["apm/"], "product");
   assert.equal(kinds[".apm/"], undefined);
+});
+
+test("product rows match package.json files and the separately distributed apm/ skills", () => {
+  const { kinds, kindOf } = repositoryKinds();
+  const files: string[] = JSON.parse(readFileSync("package.json", "utf8")).files;
+  const shipped = new Set(["apm/"]);
+  for (const file of files) {
+    const path = file === "dist" ? "src" : file;
+    shipped.add(statSync(path).isDirectory() ? path + "/" : path);
+  }
+  // A shipped directory can already be covered by a parent, as src/template is by src/.
+  for (const path of shipped) assert.equal(kindOf(path), "product", path);
+  for (const [path, kind] of Object.entries(kinds)) {
+    if (kind === "product") assert.ok(shipped.has(path), `unexpected product row: ${path}`);
+  }
+});
+
+test("a change to config/instruction-rules.cue alone still needs a decision", async () => {
+  const { kindOf } = repositoryKinds();
+  const kind = kindOf("config/instruction-rules.cue");
+  assert.equal(kind, "development");
+  assert.match((await pullMessages("", [kind])).warning ?? "", /本機能への取り込み/);
 });
 
 test("show all kinds from route and allow product, spec, mixed or empty changes without a decision", async () => {

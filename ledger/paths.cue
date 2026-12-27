@@ -42,11 +42,13 @@ paths: {
 
 // 変更の種類（REQ-3aqd）。ledger/schema.cue は ledger/ より長く一致する。残りは開発。
 kinds: {
-	"src/":              "product"
-	"apm/":              "product"
-	"rules/":            "product"
-	"config/":           "product"
-	"ledger/schema.cue": "product"
+	"src/":                          "product"
+	"apm/":                          "product"
+	"rules/":                        "product"
+	"config/dependency-cruiser.cjs": "product"
+	"config/layers/":                "product"
+	"config/tsconfig.json":          "product"
+	"ledger/schema.cue":             "product"
 
 	"ledger/":     "spec"
 	"acceptance/": "spec"
