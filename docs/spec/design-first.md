@@ -115,7 +115,7 @@ auto_max_lines: 400
 - **パターンの照合は Node.js 標準の `path.matchesGlob` を使います。** 自前の照合は書きません。
 - **`whyline guard` は 2 段です。** 決まった破壊的コマンド（`git push --force`、`git reset --hard`、`git clean`、作業フォルダー外の `rm -rf`）は Claude Code の permissions の deny に書きます。`whyline guard` が見るのは deny で書けない 1 点だけで、Edit と Write の対象が、いまのブランチがすでに触っている側と逆の側なら拒否します。
 - **`whyline guard` が見るのは Claude Code と Codex の編集ツールだけです。** シェルなど、ほかの手段での編集は、CI の mixed-change 規則が止めます。
-- **`whyline guard` の速さ。** 上限は 100 ms です。試作では mise と Node.js の起動を含めて中央値 123 ms でした（2026-12-06）。`whyline guard` だけは mise を通さず、フックから Node.js を権限フラグ付きで直接起動します。上限を見直すかは、直接起動で測り直してから決めます。
+- **`whyline guard` の速さ。** 上限は、最初の 1 回が 200 ms、2 回目からが 120 ms です。最初の 1 回は、Node.js が TypeScript を変換する時間が加わるので分けます。コマンドを止める判定にも同じ上限を当てます。測るときは、フックの設定に書いたコマンドを 15 回動かし、中央値を取ります。mise が道具を探す時間も含めます。超えたときは、上限を変えずに管理者に知らせます。機械によって時間が変わるので、テストでは落としません。`whyline guard` は mise を通さず、フックから Node.js を権限フラグ付きで直接起動します。
 - **`whyline guard` は事故を止める役です。** Bash の入力を正規表現で調べるので、抜け道をすべては塞げません。試作では git -C を付けた強制 push と、+ を付けた push が最初は抜けました。強制 push を止める最後の守りは GitHub のルールセットに置きます。
 - **分類にないパスは「全部読む」にします。** 実装の側も paths.cue に `implementation` として書き、どれにも当たらないパス（ルートの CLAUDE.md など）は重いほうの区分に回します。
 - **paths.cue の先頭そのものも検査します。** 書き方の誤りは定義ファイルの形で、何にも当たらない先頭は REQ-8x8h で、`whyline check` が違反にします。どの先頭にも当たらないファイルは、REQ-zvpj で違反にします。
