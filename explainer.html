@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>仕様のテストを影響の一覧に加える | whyline #345</title>
+<style>:root{
+  color-scheme:light;--ink:#112d37;--quiet:#45626a;--sea:#006656;--line:#ceddda;--wash:#eef5f2;
+  --paper:#fcfdfb;--ice:#e4f6ed;--warning:#7d4514;--amber:#fff4df;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  --sans:"Hiragino Sans","Yu Gothic","Noto Sans CJK JP",sans-serif
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.8 var(--sans);overflow-wrap:anywhere;text-spacing-trim:space-all}
+main{width:min(100%,892px);margin:auto;padding:28px 34px 46px}
+a{color:var(--sea);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover,summary:hover{color:#8a441c}
+a:focus-visible,summary:focus-visible{outline:3px solid #d47739;outline-offset:3px}
+p,h1,h2,h3,h4,figure,ol,ul,dl,dd,pre{margin:0}
+h1,h2,h3,h4{font-weight:730;line-height:1.45;text-wrap:balance;letter-spacing:.01em}
+h1{margin:19px 0 10px;font-size:clamp(1.65rem,4.8vw,2.28rem)}
+h1 span{display:inline-block}
+h2{font-size:1.44rem;margin:0 0 13px}
+h3{font-size:1.11rem}
+p+p{margin-top:.5em}
+code,pre,.mono{font-family:var(--mono);font-variant-ligatures:none}
+code{font-size:.92em;color:#054f4a}
+p code, dd code, .answer code, summary code{background:var(--wash);border-radius:4px;padding:1px 4px}
+pre{font:13px/1.72 var(--mono);background:#112d37;color:#f5faf7;border-radius:6px;padding:14px 15px;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;white-space:pre;word-break:normal;margin:10px 0;tab-size:2}
+.heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:5px 14px;border-bottom:2px solid var(--ink);padding-bottom:11px;font-weight:600;font-size:.85rem;letter-spacing:.045em}
+.heading .mono{font-size:.92rem;font-weight:700}
+.heading a{margin-right:7px}
+.lead{max-width:47em;color:#294650}
+.notice{margin:17px 0 23px;display:grid;grid-template-columns:auto 1fr;align-items:start;gap:14px;background:var(--amber);color:#653912;border-left:4px solid #c57a1e;padding:12px 15px;font-size:.88rem;line-height:1.7;border-radius:0 5px 5px 0}
+.notice strong{font-weight:750;white-space:nowrap}
+.notice code{color:inherit}
+.notice ul{padding-left:1.25em}
+.notice li::marker{color:#b16117}
+.evidence{border:1px solid #acc5c0;border-radius:9px;overflow:hidden;background:#fff}
+.cmd{background:var(--ink);padding:12px 17px;font:600 14px/1.6 var(--mono);color:#fafffe;letter-spacing:.01em}
+.cmd span{color:#8be3bd;margin-right:10px}
+.case{display:grid;grid-template-columns:114px minmax(0,1fr);gap:12px;padding:16px 18px;align-items:start}
+.case+.case{border-top:1px solid var(--line)}
+.case .state{font-weight:700;line-height:1.45;font-size:.93rem}
+.state a{font:13px/1.5 var(--mono);display:block;margin-top:4px}
+.rows{min-width:0;border-left:2px solid #b9d0ca}
+.row{display:grid;grid-template-columns:23px 1fr;align-items:start;padding:5px 9px;font:13.5px/1.63 var(--mono);letter-spacing:-.01em;color:#244650;overflow-wrap:anywhere;word-break:break-word}
+.row i{margin-top:.45em;margin-left:1px}
+.add{background:#dbf5e7;box-shadow:inset 3px 0 #00705e;color:#004a3e;border-radius:0 4px 4px 0}
+
+.add b{font-weight:770}
+figure figcaption{padding:10px 0 0;color:var(--quiet);font-size:.87rem;line-height:1.65}
+section{margin-top:30px;border-top:1px solid var(--line);padding-top:22px}
+.eyebrow{color:var(--sea);font:650 12px/1.5 var(--mono);letter-spacing:.09em;display:inline-block;vertical-align:middle;margin-right:11px}
+.grid{display:grid;grid-template-columns: minmax(0,1.13fr) minmax(0,1fr);gap:21px;align-items:center;margin-top:12px}
+svg{display:block;width:100%;height:auto;font:14px var(--sans)}
+svg text{fill:var(--ink)}
+svg .filename{font:600 14px var(--mono);text-decoration:underline;fill:var(--sea)}
+svg .label{font:bold 12px var(--sans);fill:#445e64}
+svg a:hover text{fill:#8a441c}
+.key{font-size:.86rem;line-height:1.6;color:var(--quiet);display:flex;gap:13px;flex-wrap:wrap;margin:6px 0}
+.key span{display:inline-flex;align-items:center;gap:7px}
+.key i,.row i{width:11px;height:11px;display:inline-block}
+.circle{border:2px solid #456773;border-radius:50%}
+.square{background:#00816a;transform:rotate(45deg)}
+.row i{width:9px;height:9px}
+.maptext{font-size:.92rem}
+.maptext p+p{margin-top:12px}
+.note,.stamp{font-size:.86rem;color:var(--quiet)}
+.stamp{margin-bottom:16px}
+.stamp code{word-break:break-all}
+details{padding:0;margin-top:12px;border-top:1px solid var(--line)}
+summary{cursor:pointer;color:var(--sea);padding:11px 0 3px;line-height:1.6;font-size:.92rem;font-weight:640}
+details[open] summary{padding-bottom:9px}
+details p,details li{font-size:.9rem}
+details p+p{margin-top:.6em}
+details .evidenceTitle{margin:14px 0 3px;font-weight:650;font-size:.85rem}
+.question{padding:19px 21px;background:var(--wash);border-left:4px solid var(--sea);border-top:0;border-radius:0 7px 7px 0}
+.question h2{font-size:1.15rem}
+.question .prompt{font-size:1.04rem}
+.question code{background:#fff}
+article{margin:18px 0 0;padding:0 0 19px}
+article+article{border-top:1px solid var(--line);padding-top:20px;margin:0}
+article h3{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:10px}
+.result{font-size:.77rem;white-space:nowrap;display:inline-block;padding:3px 9px;background:var(--ice);color:#005844;border-radius:4px}
+article p{font-size:.96rem}
+article .why{color:var(--quiet);font-size:.88rem}
+article .why a{font-weight:650}
+footer{padding-top:13px;border-top:2px solid var(--ink);display:flex;gap:15px;flex-wrap:wrap;justify-content:space-between;color:var(--quiet);font-size:.85rem;line-height:1.6}
+@media (max-width:720px){
+  main{padding:19px 17px 32px}
+  body{font-size:15px;line-height:1.74}
+  .heading{font-size:.79rem;letter-spacing:0}
+  .notice{grid-template-columns:1fr;gap:3px;margin:13px 0 16px;padding:10px 12px}
+  .case{grid-template-columns:minmax(0,1fr);padding:11px 12px;gap:6px}
+  .state a{display:inline;margin-left:9px}
+  .cmd{padding:11px;font-size:13px}
+  .cmd span{display:none}
+  .row i{width:8px;height:8px}
+  .row{font-size:12.4px;grid-template-columns:16px minmax(0,1fr);padding:5px 5px 5px 8px}
+  .grid{grid-template-columns:minmax(0,1fr);gap:14px}
+  .map{max-width:410px;margin:auto}
+  h1{margin-top:16px;font-size:1.62rem}
+  h2{font-size:1.29rem}
+  section{padding-top:18px;margin-top:23px}
+  .question{padding:14px 15px}
+  .stamp code{font-size:12px}
+  pre{font-size:12px;padding:11px 10px}
+}</style>
+</head>
+<body>
+<main>
+<header>
+<div class="heading"><div><span class="mono">whyline</span>　<a href="https://github.com/hyt-sasaki/whyline/issues/345" >#345</a> <a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/ledger/specs.cue#L57-L63" >REQ-s4mk</a> </div><span>PR「何が変わるか」の補足</span></div>
+<h1><span>仕様のテストを</span><span>影響の一覧に加える</span></h1>
+<p class="lead">開発者が見出し <code>GROUP-0001</code> から変更の影響を調べても、仕様 <code>SPEC-0001</code> のテストが一覧から抜けていた。この見出しに要件（REQ）と仕様（SPEC）を並べて <code>whyline query impact</code> を実行すると、要件に続く行の <code>req</code> に仕様の番号、<code>tests</code> にテストのパスが出る。</p>
+<div class="notice"><strong>未検証 2 件</strong><div>GitHub が HTTP 403 を返した。<ul><li>外部スキル <code>ponytail</code> を再取得して、手元のファイルと照合できなかった。</li><li><code>main</code> の必須チェックを取得して、ワークフローと照合できなかった。</li></ul></div></div>
+</header>
+<figure>
+<div class="evidence">
+<div class="cmd"><span>$</span>whyline query impact GROUP-0001</div>
+<div class="case"><div class="state">変更前<a href="https://github.com/hyt-sasaki/whyline/commit/70da3db" >70da3db</a> </div><div class="rows"><div class="row"><i class="circle"></i><span>{"req":"REQ-0001","tests":["acceptance/REQ-0001.a.test.ts"]}</span></div>
+</div></div><div class="case"><div class="state">変更後<a href="https://github.com/hyt-sasaki/whyline/commit/c858cc3" >c858cc3</a> </div><div class="rows"><div class="row"><i class="circle"></i><span>{"req":"REQ-0001","tests":["acceptance/REQ-0001.a.test.ts"]}</span></div>
+<div class="row add"><i class="square"></i><span>{"req":"<b>SPEC-0001</b>","tests":["acceptance/<b>SPEC-0001</b>.a.test.ts"]}</span></div>
+</div></div>
+</div>
+<figcaption>○ は残った要件、◆ は加わった仕様。変更前後とも終了コードは 0。<a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/src/tools/query.ts#L8-L22" >番号を選ぶ条件</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/src/tools/query.ts#L73-L78" >テストを並べる箇所</a> を比較できる。</figcaption>
+</figure>
+<section>
+<h2><span class="eyebrow">01</span>どこで仕様の番号を読むか</h2>
+<div class="grid">
+<div class="map">
+<svg data-deps-map="true" viewBox="0 0 344 173" role="img" aria-label="変更した3ファイル。左から右に、要件だけを読む状態から仕様も読む状態へ変わった。ファイル間の依存の増減はない。">
+<text x="12" y="17" class="label">変更箇所</text>
+<text x="209" y="17" class="label" text-anchor="middle">変更前</text>
+<text x="296" y="17" class="label" text-anchor="middle">変更後</text>
+<a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/src/kernel/graph.ts#L31-L41" aria-label="graph.ts の判定へ" >
+ <rect x="1" y="28" width="342" height="43" rx="5" fill="#eef5f2"/>
+ <text x="12" y="53" class="filename">graph.ts</text><text x="98" y="53" class="label">テスト・規則</text>
+ <circle cx="209" cy="48" r="6" fill="none" stroke="#456773" stroke-width="2.4"/>
+ <path d="M231 48h27m-5 -5l5 5-5 5" fill="none" stroke="#75948f" stroke-width="1.6" stroke-linecap="round"/>
+ <circle cx="282" cy="48" r="6" fill="none" stroke="#456773" stroke-width="2.4"/>
+ <path d="M309 39l9 9-9 9-9-9z" fill="#00816a"/>
+ </a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/src/kernel/paths.ts#L33-L45" aria-label="paths.ts の判定へ" >
+ <rect x="1" y="77" width="342" height="43" rx="5" fill="#eef5f2"/>
+ <text x="12" y="102" class="filename">paths.ts</text><text x="98" y="102" class="label">印の削除</text>
+ <circle cx="209" cy="97" r="6" fill="none" stroke="#456773" stroke-width="2.4"/>
+ <path d="M231 97h27m-5 -5l5 5-5 5" fill="none" stroke="#75948f" stroke-width="1.6" stroke-linecap="round"/>
+ <circle cx="282" cy="97" r="6" fill="none" stroke="#456773" stroke-width="2.4"/>
+ <path d="M309 88l9 9-9 9-9-9z" fill="#00816a"/>
+ </a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/src/tools/query.ts#L8-L22" aria-label="query.ts の判定へ" >
+ <rect x="1" y="126" width="342" height="43" rx="5" fill="#eef5f2"/>
+ <text x="12" y="151" class="filename">query.ts</text><text x="98" y="151" class="label">影響の一覧</text>
+ <circle cx="209" cy="146" r="6" fill="none" stroke="#456773" stroke-width="2.4"/>
+ <path d="M231 146h27m-5 -5l5 5-5 5" fill="none" stroke="#75948f" stroke-width="1.6" stroke-linecap="round"/>
+ <circle cx="282" cy="146" r="6" fill="none" stroke="#456773" stroke-width="2.4"/>
+ <path d="M309 137l9 9-9 9-9-9z" fill="#00816a"/>
+ </a>
+</svg>
+<div class="key"><span><i class="circle"></i>要件（REQ）</span><span><i class="square"></i>仕様（SPEC）</span></div>
+<p class="note">矢印は変更の前後を示す。ファイル間の依存に追加・削除はない。</p>
+</div>
+<div class="maptext">
+<p>テストと規則のファイル名は <code>REQ-</code> か <code>SPEC-</code> で始まり、番号の4文字とピリオドが続く。<a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/ledger/schema.cue#L8-L12" >番号に使える文字</a> は数字と、<code>i</code>、<code>l</code>、<code>o</code>、<code>u</code> を除く英小文字だ。</p>
+<p><code>SPEC-0001</code> は実行例の仕様だ。今回の <a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/ledger/specs.cue#L57-L63" >要件 REQ-s4mk</a> は、仕様を要件と同じように確かめられること。これを実装したので、<a href="https://github.com/hyt-sasaki/whyline/blob/70da3db/ledger/pending/REQ-s4mk.cue#L1-L3" >REQ-s4mk の実装待ちの印</a> を外した。</p>
+<p>見出し（GROUP）からは <code>reqs</code> に並ぶ要件と仕様をたどり、要件から <code>serves</code> でつながる仕様を探す処理は <a href="https://github.com/hyt-sasaki/whyline/issues/346" >#346</a>  に残す。</p>
+</div>
+</div>
+</section>
+<section class="question">
+<h2><span class="eyebrow">02</span>印を外せるのはどんなときか</h2>
+<p>実装と検査の変更はふだん別の PR に分ける。例外として、実装に伴い <code>ledger/pending/</code> の印を外せる。</p>
+<p class="prompt"><code>ledger/pending/SPEC-0001.cue</code> に <code>SPEC-0002</code> の実装待ちの印もあったら、実装と同じ変更でこのファイルを消せるか。</p>
+<details><summary>答えと判定箇所を見る</summary>
+<p class="answer">消せない。実装と一緒に削除できるのは、ファイル名と同じ番号の印が1件だけ入ったファイルに限る。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/src/kernel/paths.ts#L33-L36" >パスから番号を読む</a> → <a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/src/external/cue.ts#L70-L72" >印の内容を照合する</a> → <a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/src/kernel/paths.ts#L39-L45" >削除だけを差分から除く</a> </p>
+</details>
+</section>
+<section>
+<h2>確かめたこと</h2>
+<p class="stamp">確かめた commit　<a href="https://github.com/hyt-sasaki/whyline/commit/c858cc3" ><code>c858cc363c3e3cf287767bd820adcb4b79b3079d</code></a> </p>
+<p class="note"><code>output:diff</code> の34場面には SPEC がない。変更前後の whyline 本体（キット）を別々にインストールし、同じ入力で SPEC を含む出力も比べた。</p>
+<details><summary>比較した場面と依存の差分を見る</summary>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/dev/issue-pr/output-diff.ts#L31-L78" >標準の比較に使う入力</a> で、終了コードと標準出力・標準エラーを比べた。</p>
+<pre>$ mise run output:diff -- 70da3db c858cc3
+比較できた 34 場面は違いなし</pre>
+<pre>$ mise run deps:diff -- 70da3db c858cc3 --json
+{
+  "nodes": [],
+  "edges": []
+}</pre>
+<p>どちらも終了コード 0。比較対象にない SPEC の例は次の3件に分けて示す。</p>
+</details>
+<details><summary>インストール先の定義とファイルを見る</summary>
+<p>検査側の <a href="https://github.com/hyt-sasaki/whyline/pull/353" >#353</a>（<a href="https://github.com/hyt-sasaki/whyline/commit/70da3db" >70da3db</a> ）と変更後のキットを、それぞれ <code>npm pack</code> で配布用にまとめ、別々の Git リポジトリに入れた。番号はこの例の定義ファイル内のもの。</p>
+<pre>$ ./node_modules/.bin/whyline init
+（標準出力なし）
+終了コード 0</pre>
+<p class="evidenceTitle">ledger/project.cue</p><pre>package ledger
+
+nodes: "GOAL-0001": {kind: "Goal", title: "example", status: "active", metric: "m", budget: "b", done_when: ["REQ-0001"]}
+nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "original", verify: "test"}
+nodes: "SPEC-0001": {kind: "Spec", goal: "GOAL-0001", statement: "test", verify: "test", serves: ["REQ-0001"]}
+nodes: "SPEC-0002": {kind: "Spec", goal: "GOAL-0001", statement: "rule", verify: "rule"}
+nodes: "GROUP-0001": {kind: "Group", title: "first", reqs: ["REQ-0001", "SPEC-0001"]}
+nodes: "GROUP-0002": {kind: "Group", title: "second", reqs: ["SPEC-0002"]}
+nodes: "DEC-0001": {kind: "Decision", title: "origin", status: "agreed", why: "example", reversibility: "easy"}
+nodes: "DEC-0002": {kind: "Decision", title: "linked", status: "agreed", why: "example", reversibility: "easy", depends_on: ["DEC-0001", "GROUP-0001", "SPEC-0001"]}</pre>
+<p class="evidenceTitle">acceptance/REQ-0001.a.test.ts と acceptance/SPEC-0001.a.test.ts</p><pre>import { test } from "node:test";
+test("sample", () =&gt; {});</pre>
+<p class="evidenceTitle">rules/SPEC-0002.a.rq</p><pre>PREFIX : &lt;urn:harness:&gt;
+SELECT ?id ?message ?fix WHERE { ?r a :Spec ; :id ?id . FILTER(?id = "SPEC-0002") BIND("demo" AS ?message) BIND("review example" AS ?fix) }</pre>
+<p>各ケースの初期状態をコミットし、実装との差分を調べるときは、初期状態を比較元に指定した。</p>
+</details>
+<article>
+<h3><span>見出しと要件で結果を比べる</span><span class="result">通った</span></h3>
+<p>受け入れテストでは GOAL と SPEC を起点にするため、同じ見出しに REQ と SPEC を並べる場合は別に試した。変更前後のキットで同じ定義ファイルを使うと、見出しを指定した一覧にだけ仕様が加わり、要件を指定した結果は一致した。</p>
+<p class="why"><a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/src/tools/query.ts#L11-L21" >起点をたどる処理</a> は見出しの <code>reqs</code> と起点自身を別々に扱う。冒頭の2行と、要件だけを指定した次の1行で違いが分かる。</p>
+<details><summary>要件を指定した結果と、規則だけの仕様を見る</summary>
+<p>要件だけを指定した結果</p><p class="evidenceTitle">変更前</p><pre>$ ./node_modules/.bin/whyline query impact REQ-0001
+{"req":"REQ-0001","tests":["acceptance/REQ-0001.a.test.ts"]}
+終了コード 0</pre><p class="evidenceTitle">変更後</p><pre>$ ./node_modules/.bin/whyline query impact REQ-0001
+{"req":"REQ-0001","tests":["acceptance/REQ-0001.a.test.ts"]}
+終了コード 0</pre>
+<p>規則で確かめる <code>SPEC-0002</code> に受け入れテストがなければ、<code>tests</code> は空の配列になる。</p><pre>$ ./node_modules/.bin/whyline query impact SPEC-0002
+{"req":"SPEC-0002","tests":[]}
+終了コード 0</pre>
+<p>定義ファイルにない番号を指定すると終了コードは 2 になる。</p><pre>$ ./node_modules/.bin/whyline query impact SPEC-zzzz
+（標準出力なし）
+標準エラー
+cannot evaluate: SPEC-zzzz は定義ファイルにありません
+終了コード 2</pre>
+</details>
+<details><summary>ファイル名の区切りと桁数を変えた結果を見る</summary>
+<p>テストをサブフォルダーにも置き、見出しの番号や、桁数・文字・ピリオドの位置が異なる名前を混ぜた。</p>
+<pre>acceptance/sub/SPEC-0001.b.test.ts
+acceptance/GROUP-0001.a.test.ts
+acceptance/SPEC-00011.a.test.ts
+acceptance/SPEC-000i.a.test.ts
+acceptance/SPEC-0001_b.test.ts
+acceptance/SPEC-000.test.ts
+acceptance/spec-0001.a.test.ts</pre>
+<pre>$ ./node_modules/.bin/whyline query impact GROUP-0001
+{"req":"REQ-0001","tests":["acceptance/REQ-0001.a.test.ts"]}
+{"req":"SPEC-0001","tests":["acceptance/SPEC-0001.a.test.ts","acceptance/sub/SPEC-0001.b.test.ts"]}
+終了コード 0</pre>
+<p>仕様の番号に一致したテストは、元のファイルとサブフォルダーの1件だけだった。<a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/ledger/schema.cue#L8-L12" >番号に使える文字</a> </p>
+</details>
+</article>
+<article>
+<h3><span>仕様の規則を実行して印を付ける</span><span class="result">通った</span></h3>
+<p>受け入れテストでは空の規則ファイルを使うため、検証用にインストールしたキットに違反を1件返す規則を加えた。<code>rule</code> が <code>SPEC-0002</code> のまま、実装待ちの印を付けると判定は <code>violation</code> から <code>pending</code> に変わった。</p>
+<p class="why">プロジェクトの <a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/src/kernel/graph.ts#L58-L75" >規則ファイルを見つける処理</a> と、キットの <a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/src/tools/check.ts#L32-L37" >規則を実行する処理</a> は別に動く。規則の番号を保ったまま判定が変わり、<a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/src/tools/check.ts#L59-L63" >印との照合</a> まで確認できた。</p>
+<details><summary>プロジェクトで規則の有無を調べた結果を見る</summary>
+<p>仕様のテストと規則を両方置いた状態で、変更前に出ていた2件の違反がなくなった。</p><p class="evidenceTitle">変更前</p><pre>$ ./node_modules/.bin/whyline check
+{"rule":"REQ-f8py","verdict":"violation","id":"SPEC-0001","message":"SPEC-0001 は確かめ方が test だが、acceptance/ に受け入れテストがない","fix":"acceptance/SPEC-0001.&lt;確かめること&gt;.test.ts を置く"}
+{"rule":"REQ-f8py","verdict":"violation","id":"SPEC-0002","message":"SPEC-0002 は確かめ方が rule だが、rules/ に規則ファイルがない","fix":"rules/SPEC-0002.&lt;確かめること&gt;.rq とフィクスチャを置く"}
+{"rules":9,"violations":2}
+標準エラー
+コマンドの決まり：なし
+終了コード 1</pre><p class="evidenceTitle">変更後</p><pre>$ ./node_modules/.bin/whyline check
+{"rules":9,"violations":0}
+標準エラー
+コマンドの決まり：なし
+終了コード 0</pre>
+<p>変更後、<code>rules/SPEC-0002.a.rq</code> だけを外した。</p><pre>$ ./node_modules/.bin/whyline check
+{"rule":"REQ-f8py","verdict":"violation","id":"SPEC-0002","message":"SPEC-0002 は確かめ方が rule だが、rules/ に規則ファイルがない","fix":"rules/SPEC-0002.&lt;確かめること&gt;.rq とフィクスチャを置く"}
+{"rules":9,"violations":1}
+標準エラー
+コマンドの決まり：なし
+終了コード 1</pre>
+<p>元に戻し、定義ファイルにない番号で <code>rules/SPEC-zzzz.x.rq</code> を置いた。</p><pre>$ ./node_modules/.bin/whyline check
+{"rule":"REQ-nwaz","verdict":"violation","id":"rules/SPEC-zzzz.x.rq","message":"verifies が指す SPEC-zzzz は定義ファイルにない","fix":"ID の書き間違いを直すか、その ID を定義ファイルに足す"}
+{"rules":9,"violations":1}
+標準エラー
+コマンドの決まり：なし
+終了コード 1</pre>
+</details>
+<details><summary>キットで規則を評価した結果を見る</summary>
+<p>検証用のキットの <code>rules/</code> にも <code>SPEC-0002.a.rq</code> を置いた。規則は <code>demo</code> という違反を1件返す。</p><p class="evidenceTitle">変更前</p><pre>$ ./node_modules/.bin/whyline check
+（標準出力なし）
+標準エラー
+cannot evaluate: SPEC-0002.a.rq: rule filename must start with a REQ ID
+終了コード 2</pre><p class="evidenceTitle">変更後</p><pre>$ ./node_modules/.bin/whyline check
+{"rule":"SPEC-0002","verdict":"violation","id":"SPEC-0002","message":"demo","fix":"review example"}
+{"rules":10,"violations":1}
+標準エラー
+コマンドの決まり：なし
+終了コード 1</pre>
+<p>プロジェクトに <code>ledger/pending/SPEC-0002.cue</code> を追加した。</p>
+<pre>package ledger
+pending: "SPEC-0002": true</pre><pre>$ ./node_modules/.bin/whyline check
+{"rule":"SPEC-0002","verdict":"pending","id":"SPEC-0002","message":"demo","fix":"review example"}
+{"rules":10,"violations":0}
+標準エラー
+コマンドの決まり：なし
+終了コード 0</pre>
+</details>
+</article>
+<article>
+<h3><span>実装と一緒に印を外す</span><span class="result">通った</span></h3>
+<p>受け入れテストはコミット後の削除を調べるため、編集前に動く <code>whyline guard</code> でも実装と印を一緒に変える例を試した。ファイル名と同じ番号の印が1件だけなら削除でき、印の編集、番号が異なる印の削除、印が2件あるファイルの削除は拒否された。</p>
+<p class="why"><a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/src/kernel/guard.ts#L86-L99" >編集前</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/src/kernel/paths.ts#L39-L45" >コミット後</a> で同じ条件を使う。削除を許す例と拒む例の両方を比べた。</p>
+<details><summary>編集前のフックに渡した入力と出力を見る</summary>
+<p>ファイルの中身を次のようにして、<code>src/a.ts</code> の編集と印の削除を一度に指定した。入力の <code>cwd</code> は実行場所に置き換える。</p>
+<pre>package ledger
+pending: "SPEC-0001": true</pre>
+<pre>{
+  "cwd": "&lt;対象リポジトリの絶対パス&gt;",
+  "tool_name": "apply_patch",
+  "hook_event_name": "PreToolUse",
+  "tool_input": {
+    "command": "*** Begin Patch\n*** Update File: src/a.ts\n@@\n-export const value = 1;\n+export const value = 2;\n*** Delete File: ledger/pending/SPEC-0001.cue\n*** End Patch"
+  }
+}</pre>
+<p>拒否するときだけ <code>deny</code> を出すため、終了コードと出力の両方を確認した。</p><p class="evidenceTitle">変更前</p><pre>$ ./node_modules/.bin/whyline guard
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"検査側（ledger/pending/SPEC-0001.cue）と実装側（src/a.ts）は、別々に main に入れてください。"}}
+終了コード 0</pre><p class="evidenceTitle">変更後</p><pre>$ ./node_modules/.bin/whyline guard
+（標準出力なし）
+終了コード 0</pre>
+<p>変更後、同じファイルに2件目の印を加えてから同じ入力を渡した。</p>
+<pre>package ledger
+pending: "SPEC-0001": true
+pending: "SPEC-0002": true</pre><pre>$ ./node_modules/.bin/whyline guard
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"検査側（ledger/pending/SPEC-0001.cue）と実装側（src/a.ts）は、別々に main に入れてください。"}}
+終了コード 0</pre>
+<p>ファイル名と異なる <code>SPEC-0002</code> の印だけを残した。</p><pre>$ ./node_modules/.bin/whyline guard
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"検査側（ledger/pending/SPEC-0001.cue）と実装側（src/a.ts）は、別々に main に入れてください。"}}
+終了コード 0</pre>
+<p>元の印に戻し、削除を編集に変えた。</p><pre>{
+  "cwd": "&lt;対象リポジトリの絶対パス&gt;",
+  "tool_name": "apply_patch",
+  "hook_event_name": "PreToolUse",
+  "tool_input": {
+    "command": "*** Begin Patch\n*** Update File: src/a.ts\n@@\n-export const value = 1;\n+export const value = 2;\n*** Update File: ledger/pending/SPEC-0001.cue\n@@\n-pending: \"SPEC-0001\": true\n+pending: \"SPEC-0002\": true\n*** End Patch"
+  }
+}</pre><pre>$ ./node_modules/.bin/whyline guard
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"検査側（ledger/pending/SPEC-0001.cue）と実装側（src/a.ts）は、別々に main に入れてください。"}}
+終了コード 0</pre>
+</details>
+<details><summary>コミット後に削除と追加を比べた結果を見る</summary>
+<p>実装の編集と、番号が一致する印の削除をコミットした。</p><pre>$ ./node_modules/.bin/whyline check
+{"rules":9,"violations":0}
+標準エラー
+コマンドの決まり：なし
+終了コード 0</pre>
+<p>別のリポジトリで実装の編集と印の追加をコミットした。</p><pre>$ ./node_modules/.bin/whyline check
+{"rule":"REQ-2cmn","verdict":"violation","id":"ledger/pending/SPEC-0001.cue","message":"検査側の ledger/pending/SPEC-0001.cue と実装側の src/a.ts を同じ差分で変えている","fix":"2 回に分けて、この順で main に入れてください。1 回目：ledger/pending/SPEC-0001.cue。2 回目：src/a.ts。"}
+{"rules":9,"violations":1}
+標準エラー
+コマンドの決まり：なし
+終了コード 1</pre>
+</details>
+</article>
+</section>
+<footer><span>whyline　/　<a href="https://github.com/hyt-sasaki/whyline/issues/345" >Issue #345</a> </span><span><a href="https://github.com/hyt-sasaki/whyline/blob/c858cc3/acceptance/REQ-s4mk.specs.test.ts#L16-L51" >受け入れテスト</a> 　<a href="https://github.com/hyt-sasaki/whyline/pull/353" >先に入れる PR #353</a> </span></footer>
+</main>
+</body>
+</html>
