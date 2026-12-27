@@ -2,7 +2,11 @@ import "list"
 
 #IDPattern:    "^RULE-[a-z0-9]{4}$"
 #Unwritten:    "検査をまだ書いていない"
+#External:     "リポジトリの外で守っている"
+#LocalCheck:   "CI に置かないと決めた"
 #NonBlankLine: !~"[\r\n\u2028\u2029]" & =~"[^\\s\\p{Z}\u000b\ufeff]"
+
+#LocalCheckHint: "「\(#LocalCheck)」は、手元で走らせる検査があり、CI に置かない理由が .github/workflows/AGENTS.md にある規則だけに使ってください。"
 
 #ModelNameHint: "版の付いたモデル名（例：claude-opus-5-6）を書いてください。"
 #ModelName:     #NonBlankLine & (=~"[0-9]" | error(#ModelNameHint))
@@ -39,10 +43,22 @@ models!: [...#ModelName]
 			tested_on?: error("assumes が project の規則から tested_on を削除してください。")
 		}
 
-		why_prose!: {"機械では決められない" | #Unwritten | "リポジトリの外で守っている" | error("「\(self)」は選べません。")}
+		why_prose!: {"機械では決められない" | #Unwritten | #External | #LocalCheck | error("「\(self)」は選べません。")}
 		if why_prose == _|_ {
-			error("why_prose を 機械では決められない・\(#Unwritten)・リポジトリの外で守っている のいずれかにしてください。" +
-				"「リポジトリの外で守っている」は GitHub の ruleset など、リポジトリの外で違反を実際に止める仕組みがある規則だけに使ってください。")
+			error("why_prose を 機械では決められない・\(#Unwritten)・\(#External)・\(#LocalCheck) のいずれかにしてください。" +
+				"「\(#External)」は GitHub の ruleset など、リポジトリの外で違反を実際に止める仕組みがある規則だけに使ってください。" +
+				#LocalCheckHint)
+		}
+
+		if why_prose == #External {
+			enforced_by!: #NonBlankLine
+			if enforced_by == _|_ {
+				error("「\(#External)」の規則は enforced_by に違反を止める仕組みの名前を空欄でない1行で書いてください（例：GitHub の ruleset の必須チェック）。" +
+					"仕組みがなければ why_prose を選び直してください。" + #LocalCheckHint)
+			}
+		}
+		if why_prose != #External {
+			enforced_by?: error("why_prose が「\(#External)」以外の規則から enforced_by を削除してください。")
 		}
 
 		if why_prose == #Unwritten {
@@ -149,7 +165,7 @@ rules: "RULE-c5z3": {
 rules: "RULE-k4b8": {
 	category:  "進め方"
 	assumes:   "project"
-	why_prose: "機械では決められない"
+	why_prose: "CI に置かないと決めた"
 	broken:    []
 }
 
@@ -224,7 +240,7 @@ rules: "RULE-z7h5": {
 rules: "RULE-g6t8": {
 	category:  "進め方"
 	assumes:   "project"
-	why_prose: "リポジトリの外で守っている"
+	why_prose: "CI に置かないと決めた"
 	broken:    [104]
 }
 
