@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>開発だけの PR に、取り込みの判断を残す | whyline #122</title>
+<style>
+:root{--ink:#142e38;--sub:#445e67;--blue:#065a77;--teal:#006654;--wash:#eef7f3;--orange:#954217;--rust:#b5511c;--peach:#fff3e7;--edge:#c9d8d9;--paper:#fffefa;--code:#edf1f0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.85 "Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif;line-break:strict;overflow-wrap:anywhere}
+main{max-width:860px;margin:auto;padding:0 clamp(17px,4.4vw,38px) 54px}
+h1,h2,h3,h4,p,figure,dl,ul,ol,pre,table{margin:0}
+p+p,p+details,details+p,details+details,figure+p,p+ul,p+ol,table+details,table+p,dl+p,details+table{margin-top:.85rem}
+a{color:var(--blue);text-decoration-thickness:1px;text-decoration-color:#6d9dab;text-underline-offset:.2em}
+a:hover,a:focus-visible,summary:hover,summary:focus-visible{color:#a24012;text-decoration:underline}
+a:focus-visible,summary:focus-visible{outline:3px solid #ed9d46;outline-offset:3px}
+a:has(svg){text-decoration:none}
+b,strong{font-weight:700}
+code,pre{font-family:"SFMono-Regular",Consolas,"DejaVu Sans Mono","Noto Sans CJK JP",monospace;font-variant-ligatures:none}
+code{font-size:.92em;background:var(--code);padding:.07em .22em;border-radius:3px;overflow-wrap:anywhere;word-break:break-word}
+pre{font-size:.87rem;line-height:1.75;max-width:100%;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2;border-radius:5px;background:#142e38;color:#f3faf9;padding:14px 16px}
+pre.command{white-space:pre;overflow-wrap:normal}
+pre code{padding:0;background:transparent;font:inherit;color:inherit}
+header{border-top:5px solid var(--teal)}
+.topline,.caption-line{display:flex;align-items:center;justify-content:space-between;gap:7px 16px;flex-wrap:wrap}
+.topline{padding:13px 0 16px;border-bottom:1px solid var(--edge);font-size:.82rem;font-weight:bold}
+.topline span{display:flex;align-items:baseline;gap:9px}
+.wordmark{letter-spacing:-.04em;font:700 1.22rem/1.2 "DejaVu Sans",sans-serif;color:var(--teal)}
+.topline a{font-weight:500}
+h1{font-size:clamp(1.7rem,4.7vw,2.38rem);letter-spacing:-.035em;line-height:1.45;margin:1.2rem 0 .7rem;text-wrap:balance}
+h1 em{font-style:normal;color:var(--teal);background:linear-gradient(transparent 78%,#c5ecde 78%)}
+.lead{font-size:1.01rem;line-height:1.76}
+.lead+.lead{margin-top:.55rem}
+.status{margin-top:.9rem;border-left:3px solid var(--rust);background:#fff6ed;padding:10px 15px;font-size:.88rem;line-height:1.65}
+.status strong{font-size:1.02rem;letter-spacing:.01em;color:#823307;margin-right:.65em}
+.status code{background:#f8e6d4}
+section{border-top:1px solid var(--edge);margin-top:2.05rem;padding-top:1.55rem}
+.intro{border-top:0;margin-top:1.7rem;padding-top:0}
+.kicker{font-weight:bold;letter-spacing:.04em;font-size:.8rem;line-height:1.6;color:var(--teal);margin:0 0 .35rem}
+h2{font-size:clamp(1.28rem,3vw,1.6rem);line-height:1.55;letter-spacing:-.018em;margin-bottom:.65rem}
+h3{font-size:1.13rem;line-height:1.55;margin:1.6rem 0 .62rem}
+h4{font-size:1rem;margin-top:1rem}
+figure{margin:1rem 0}
+figcaption,.note,.links{font-size:.89rem;line-height:1.75;color:var(--sub)}
+figcaption{margin-top:.65rem}
+.caption-line{font-size:.86rem;line-height:1.65;font-weight:bold;letter-spacing:.02em}
+.caption-line span{font-size:.81rem;letter-spacing:0;font-weight:normal}
+.old{border:1px solid #c6d3d5;background:#f4f6f4;border-radius:8px;padding:11px 17px;color:#3c525a}
+.old p{margin-top:.1rem;font-size:.96rem}
+.new{position:relative;margin-top:16px;background:#112d37;border-radius:8px;padding:13px 17px 14px;color:#f3f9f9}
+.new:before{content:"";position:absolute;width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:8px solid #8ba8a6;top:-12px;left:28px}
+.new .caption-line{color:#a4ddd3;border-bottom:1px solid #3a5460;padding-bottom:8px;margin-bottom:8px}
+.new pre{font-size:.93rem;line-height:1.82;padding:0;border-radius:0;background:transparent}
+.out{color:#a3f3d5;font-weight:bold}
+.err{color:#ffd7a8}
+details{border-top:1px dashed #c6d5d4;padding:.72rem 0 .2rem;min-width:0}
+summary{display:list-item;cursor:pointer;color:var(--blue);font-size:.95rem;font-weight:700;line-height:1.65}
+summary::marker{color:var(--teal)}
+details[open]>summary{margin-bottom:.68rem}
+details p{font-size:.94rem}
+details pre{margin-top:.62rem}
+.flow{display:grid;grid-template-columns:minmax(0,345px) minmax(0,1fr);gap:1.65rem;align-items:center}
+.flow>div{min-width:0}
+.flow p{font-size:.95rem}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:"Noto Sans CJK JP","Yu Gothic",sans-serif;font-size:14px;font-weight:bold;text-anchor:middle;fill:var(--ink)}
+svg a:hover text,svg a:focus text{fill:#b13905;text-decoration:underline}
+table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:1rem;font-size:.94rem;line-height:1.75}
+th,td{text-align:left;vertical-align:top;padding:11px 12px;border-bottom:1px solid var(--edge);overflow-wrap:anywhere}
+thead th{font-size:.84rem;color:var(--sub);background:#edf3f1;border-top:1px solid var(--edge)}
+tbody th{font-size:.98em;line-height:1.9}
+tbody th small{display:block;color:var(--sub);font:normal .77rem/1.5 "DejaVu Sans Mono",monospace;margin-top:3px}
+.kinds th:first-child{width:24%}
+.kinds th:first-child,.answers th:first-child{padding-left:10px}
+.kinds td code{display:inline-block;margin:0 4px 3px 0}
+.kinds td mark,mark{color:var(--ink);background:#ffedc7}
+.kinds td mark code{background:transparent}
+.symbol{display:inline-block;width:.7em;height:.7em;margin-right:.42em;background:var(--teal)}
+.spec{border-radius:50%;background:#235e97}
+.dev{background:#a74e17;transform:rotate(45deg)}
+.decision{margin-top:1rem;border-left:4px solid var(--teal);padding:.7rem 1rem;background:var(--wash)}
+.decision strong{color:var(--teal)}
+.matrix th:first-child{width:56%}
+.matrix td:last-child{font-weight:bold;font-size:.92rem}
+.matrix code{background:transparent;padding:0}
+.answers th:first-child{width:28%}
+.answers small{display:block;font-size:.86rem;color:var(--sub)}
+.links{margin-top:1rem}
+.links a{margin-right:.64em}
+.quiz{border-top:4px solid var(--teal);padding:1.3rem 1.25rem;background:var(--wash)}
+.quiz details{margin-top:1rem;border-color:#83b6a9}
+.quiz summary{font-size:1rem}
+.quiz code{background:#dceee7}
+.docket{font-size:.9rem;color:var(--sub);margin-bottom:1.05rem}
+.docket code{font-size:.83rem;word-break:break-all}
+.map{width:min(100%,352px);margin:1rem auto}
+.evidence{padding-top:1.15rem;margin-top:1.3rem;border-top:1px solid var(--edge)}
+.evidence h3{margin:0 0 .75rem}
+.evidence dl{display:grid;grid-template-columns:minmax(105px,150px) minmax(0,1fr);gap:.72rem 1.1rem;line-height:1.8;font-size:.92rem}
+dt{font-weight:700;color:var(--sub)}
+dd{margin:0;min-width:0}
+dd details{margin-top:.5rem;border-top:0;padding:0}
+dd details summary{font-size:.88rem}
+.pass{color:#006a54}
+.fail{color:var(--orange)}
+footer{border-top:1px solid var(--edge);margin-top:2rem;padding-top:1rem;font-size:.86rem;color:var(--sub)}
+@media(max-width:680px){
+.flow{display:block}
+.flow svg{max-width:360px;margin:0 auto .95rem}
+.evidence dl{display:block}
+dt{margin:.9rem 0 .1rem;font-size:.84rem}
+dd{padding-bottom:.1rem}
+th,td{padding:9px 7px}
+.kinds th:first-child{width:31%}
+.answers th:first-child{width:32%}
+.matrix th:first-child{width:53%}
+.matrix td:last-child{font-size:.86rem}
+table{font-size:.88rem}
+}
+@media(max-width:440px){
+.topline{padding:10px 0;font-size:.77rem}
+.wordmark{font-size:1.1rem}
+h1{margin-top:.78rem;font-size:clamp(1.32rem,6.6vw,1.69rem);margin-bottom:.5rem}
+.topline{gap:4px 8px}
+.topline a{font-size:.73rem}
+.lead+.lead{margin-top:.45rem}
+.matrix code{font-size:.83em}
+.intro{margin-top:1.3rem}
+.lead{font-size:.97rem}
+.status{padding:10px 12px;margin-top:.9rem;font-size:.84rem}
+.status strong{font-size:.97rem}
+section{margin-top:1.65rem;padding-top:1.18rem}
+.new,.old{padding:11px 12px}
+.new pre,pre{font-size:.835rem}
+.new .caption-line{padding-bottom:6px}
+.quiz{padding:1rem .87rem}
+.decision{padding:.65rem .75rem}
+.kinds th:first-child,.answers th:first-child{padding-left:5px}
+.kinds th small{font-size:.7rem}
+}
+</style>
+</head>
+<body>
+<main id="top">
+<header>
+<div class="topline"><span><b class="wordmark">whyline</b> #122</span><a href="#classification">管理者に承認をお願いする分類表 ↓</a></div>
+<h1><em>開発だけの PR</em> に、<br>取り込みの判断を 1 行で残す</h1>
+<p class="lead">開発の工夫を whyline の利用者向けの機能（本機能）に取り込むか。これまで PR 本文には判断を残す欄がなかった。</p>
+<p class="lead">PR #111 の開発用の検査は <a href="https://github.com/hyt-sasaki/whyline/blob/d08e140/src/check-instructions.ts#L1-L16" ><code>src/check-instructions.ts</code></a> にあった。置き場所だけを見ると、検査の担当は製品の変更だと受け取りかねない。</p>
+<aside class="status"><strong>未検証 3 件</strong>GitHub が HTTP 403 を返し、外部スキルの APM 監査と <code>main</code> のルールセット照合が通らなかった。本文検査で実際の Issue・PR 本文も取得できなかった。</aside>
+</header>
+<section class="intro">
+<p class="kicker">01　本文の「何が変わるか」</p>
+<h2>判断を書き忘れると、何が見えるか</h2>
+<p>同じ検査を <a href="https://github.com/hyt-sasaki/whyline/blob/fda0f66/dev/check-instructions.ts#L1-L16" ><code>dev/</code> に移した後</a> の例。<code>dev/check-instructions.ts</code> だけを変え、空の本文を返す GitHub の応答を手元で用意した。</p>
+<figure>
+<div class="old"><div class="caption-line">変更前　cd3f472<span>終了コード 0</span></div><p>標準出力・標準エラーともに空。</p></div>
+<div class="new"><div class="caption-line">変更後　3d415ba<span>終了コード 0</span></div><pre><span class="out">変更の種類: 開発</span>
+<span class="err">警告: 開発だけの PR です。本文の「## 本機能への取り込み」に次のどれかを 1 行で書いてください。
+  取り込む：REQ の案を書いた Issue の番号（マイルストーン M1〜M6）
+  取り込まない：理由
+  保留：「取り込み候補」ラベルの付いた Issue の番号</span></pre></div>
+<figcaption>緑の 1 行は標準出力。橙色の警告は標準エラーに出る。書き手が手元で直せるようにし、CI には加えない。</figcaption>
+</figure>
+<details><summary>この例の入力と実行方法</summary>
+<p>番号 7 は検査用の番号。GitHub からの応答だけを置き換え、本文と比較元・変更後のコミットを返した。差分には実際の Git コミットを使い、変更後は <code>origin/main</code> の <code>whyline route</code> を動かした。</p>
+<pre>mise run body:check 7</pre>
+<p class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/dev/body-check.ts#L74-L99" >変更前の処理</a> <a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/dev/body-check.ts#L121-L150" >変更後の表示と警告</a> </p>
+</details>
+</section>
+<section>
+<p class="kicker">02　本文の「見てほしい所」</p>
+<h2>製品や仕様が混ざっても、欄は必要か</h2>
+<figure>
+<div class="flow">
+<svg viewBox="0 0 342 242" role="img" aria-labelledby="flow-title">
+<title id="flow-title">変更の種類を表示した後、開発だけなら本文の欄を確かめる。ほかの場合は欄を省ける。</title>
+<a href="https://github.com/hyt-sasaki/whyline/blob/1eed43d/src/tools/route.ts#L39-L43" aria-label="route が種類の一覧を返す処理">
+<rect id="route" x="66" y="4" width="210" height="39" rx="7" fill="#e2eeed" stroke="#6d9b99"/>
+<text data-explainer-shape="route" x="171" y="29">変更の種類をすべて表示</text>
+<circle cx="268" cy="17" r="11" fill="#006654" stroke="#fffefa" stroke-width="2"/>
+<path d="M263 17 H273 M268 12 V22" stroke="#fffefa" stroke-width="2.2" stroke-linecap="round"/>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/dev/body-check.ts#L121-L124" aria-label="開発だけかどうかを判定する処理">
+<path d="M171 43 V58" fill="none" stroke="#31565d" stroke-width="2"/>
+<path d="M166 54 H176 L171 62Z" fill="#31565d"/>
+<path id="choice" d="M171 62 L263 102 L171 142 L79 102 Z" fill="#ddf4e9" stroke="#006654" stroke-width="2"/>
+<text x="171" y="107" data-explainer-shape="choice">開発だけ？</text>
+<path d="M79 102 H42 Q31 102 31 113 V168" fill="none" stroke="#446c75" stroke-width="2.5"/>
+<path d="M25 165 H37 L31 174Z" fill="#446c75"/>
+<text x="60" y="144">いいえ</text>
+<rect id="done" x="4" y="176" width="144" height="55" rx="26" fill="#edf2f4" stroke="#6c8b91"/>
+<path d="M17 203 l6 6 12 -14" fill="none" stroke="#2c6371" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="86" y="209" data-explainer-shape="done">欄は省ける</text>
+</a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/dev/body-check.ts#L111-L129" aria-label="本文の書き出しを調べ、必要なときだけ警告する処理">
+<path d="M263 102 H300 Q311 102 311 113 V168" fill="none" stroke="#a44819" stroke-width="3"/>
+<path d="M305 165 H317 L311 174Z" fill="#a44819"/>
+<text x="282" y="144" style="fill:#914116">はい</text>
+<rect id="inspect" x="177" y="176" width="161" height="55" rx="6" fill="#fff0df" stroke="#a44819" stroke-width="1.5"/>
+<path d="M190 192 H208 V214 H190 Z M194 198 H204 M194 203 H204 M194 208 H201" fill="none" stroke="#a44819" stroke-width="2"/>
+<text x="267" y="209" data-explainer-shape="inspect">欄を確かめる</text>
+<circle cx="330" cy="182" r="10" fill="#a44819" stroke="#fffefa" stroke-width="2"/>
+<path d="M326 182 H334 M330 178 V186" stroke="#fffefa" stroke-width="2" stroke-linecap="round"/>
+</a>
+</svg>
+<div>
+<p><strong>開発だけなら必要。</strong>製品か仕様が 1 つでもあれば、開発が混ざっていても欄は省ける。差分が空なら「なし」と表示する。</p>
+<p>種類を決めるのは、変更したパスを調べる <a href="https://github.com/hyt-sasaki/whyline/blob/1eed43d/src/kernel/changes.ts#L153-L171" >whyline route</a> だ。種類の一覧を <code>kinds</code> として返す。本文検査はその一覧を読み、書き忘れがあれば警告する。</p>
+</div>
+</div>
+<figcaption>丸い ＋ は今回、本文検査に加えた表示と確認。種類を確認できないときは取得失敗を知らせ、本文にある ID の検査を続ける。 <a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/dev/body-check.ts#L137-L158" >失敗時の処理</a> </figcaption>
+</figure>
+<details><summary>どうして手元の origin/main を使うのか</summary>
+<p>先に入れる PR #352 の時点では、<code>whyline route</code> はまだ種類を返さない。#307 の変更が入った手元の <code>origin/main</code> から判定用のコードを一時的な複製に取り出す。調べるのは GitHub が返した PR の比較元と変更後の差分。PR が書き換えたプログラムを実行せずに、PR 側の分類表を読める。</p>
+<p>PR のコミットが手元になければ <code>origin</code> から取得する。種類を返す版が手元になければ、まず <code>origin/main</code> を更新する。</p>
+<p class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/cd3f472/src/tools/route.ts#L37-L45" >#352 時点の出力</a> <a href="https://github.com/hyt-sasaki/whyline/blob/1eed43d/src/tools/route.ts#L39-L45" >#307 が入った出力</a> <a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/dev/body-check.ts#L80-L109" >複製と後片付け</a> </p>
+</details>
+</section>
+<section id="classification">
+<p class="kicker">03　本文の「判断してほしいこと」</p>
+<h2>どこまでを製品とするか</h2>
+<p>管理者に承認してほしい分類案。<a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/ledger/paths.cue#L43-L55" >ledger/paths.cue の kinds</a> に製品と仕様の行を置く。一致する行がないパスは開発になる。</p>
+<table class="kinds">
+<thead><tr><th scope="col">種類</th><th scope="col">変更したパス</th></tr></thead>
+<tbody>
+<tr><th scope="row"><span class="symbol"></span>製品<small>product</small></th>
+<td><code>src/</code> <code>apm/</code> <code>rules/</code> <code>config/</code> <mark><code>ledger/schema.cue</code></mark><br>配布する道具や規則、定義の書き方を決めるスキーマ。</td></tr>
+<tr><th scope="row"><span class="symbol spec"></span>仕様<small>spec</small></th>
+<td><code>ledger/</code>（上の 1 ファイルを除く）<br><code>acceptance/</code> <code>fixtures/</code> <code>docs/spec/</code><br>要求や決定と、それらを確かめるテストや入力例。</td></tr>
+<tr><th scope="row"><span class="symbol dev"></span>開発<small>development</small></th>
+<td>上のどれにも当たらないパス。<br>例　<code>dev/</code> <code>.apm/</code> <code>.github/</code> <code>README.md</code></td></tr>
+</tbody>
+</table>
+<p class="decision"><strong>なぜスキーマだけ製品か。</strong> <code>ledger/schema.cue</code> は利用者が書ける定義を決める。このリポジトリの要求や決定は、同じフォルダーの別のファイルに記す。この分類なら、利用者の定義に影響する変更が製品として見える。</p>
+<p>末尾が <code>/</code> の行は、その下のファイルに当たる。ファイル名の行は完全一致で、複数の行に当たるときは最も長いものを使う。</p>
+<table class="matrix">
+<thead><tr><th scope="col">単独で変えた例</th><th scope="col">当たる行と種類</th></tr></thead>
+<tbody>
+<tr><td><code>ledger/schema.cue</code></td><td>ファイル名まで一致 → 製品</td></tr>
+<tr><td><code>ledger/schema.cue.bak</code></td><td><code>ledger/</code> → 仕様</td></tr>
+<tr><td><code>apm/apm.yml</code></td><td><code>apm/</code> → 製品</td></tr>
+<tr><td><code>.apm/skills/pr-writing/SKILL.md</code></td><td>一致なし → 開発</td></tr>
+</tbody>
+</table>
+<p class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/1eed43d/src/kernel/paths.ts#L10-L12" >完全一致と前方一致</a> <a href="https://github.com/hyt-sasaki/whyline/blob/1eed43d/src/kernel/paths.ts#L61-L67" >長い順に照合する処理</a> <a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/ledger/specs.cue#L175-L181" >要求 REQ-3aqd</a> </p>
+<h3>2 種類以上を変えた例</h3>
+<table class="matrix">
+<thead><tr><th scope="col">同じ PR で変えたパス</th><th scope="col">本文検査の表示</th></tr></thead>
+<tbody>
+<tr><td><code>ledger/schema.cue</code><br><code>ledger/specs.cue</code></td><td>製品・仕様</td></tr>
+<tr><td><code>rules/a.rq</code><br><code>.apm/skills/a.md</code></td><td>製品・開発</td></tr>
+<tr><td><code>fixtures/x/input.cue</code><br><code>dev/body-check.ts</code></td><td>仕様・開発</td></tr>
+<tr><td><code>docs/spec/README.md</code><br><code>dev/check-instructions.ts</code><br><code>ledger/schema.cue</code><br><code>config/a.json</code></td><td>製品・仕様・開発</td></tr>
+</tbody>
+</table>
+<p><strong>この PR は「仕様・開発」。</strong> <code>ledger/paths.cue</code> は仕様、<code>dev/body-check.ts</code> や本文テンプレートは開発に当たる。この PR では「本機能への取り込み」欄を省いた。</p>
+<details><summary>以前からある paths とは何が違うか</summary>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/ledger/paths.cue#L3-L41" >paths</a> は PR を検査側と実装側に分けたり、どこまでレビューするかを決めたりする。今回足す <code>kinds</code> は何を変えたかを伝える。たとえば <code>rules/</code> は検査側で、変更の種類は製品になる。元の <code>paths</code> は変えていない。</p>
+</details>
+</section>
+<section>
+<p class="kicker">04　本文の「本機能への取り込み」</p>
+<h2>判断をどう 1 行に残すか</h2>
+<p>開発だけの PR では次のどれかで書き始める。手元の本文検査は見出しと書き出しを調べる。続きの内容は検査の担当がレビューで確かめる。</p>
+<table class="answers">
+<thead><tr><th scope="col">書き出し</th><th scope="col">続けて書く内容と確認先</th></tr></thead>
+<tbody>
+<tr><th scope="row">取り込む</th><td>本機能への要求（REQ）の案を書いた Issue の番号。<small>その Issue のマイルストーンが M1〜M6 のどれかを確かめる。</small></td></tr>
+<tr><th scope="row">取り込まない</th><td>理由。<small>例　このリポジトリの手順に限るため。</small></td></tr>
+<tr><th scope="row">保留</th><td>候補を記録した Issue の番号。<small>その Issue に「取り込み候補」ラベルが付いているか確認する。開発で同じ工夫が 3 回現れたら、取り込むかどうかを見直す。</small></td></tr>
+</tbody>
+</table>
+<p class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/.github/pull_request_template.md#L19-L24" >本文の型</a> <a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/.apm/skills/pr-writing/SKILL.md#L41-L50" >書き方とレビューの分担</a> <a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/dev/body-check.ts#L111-L129" >書き出しの検査</a> </p>
+</section>
+<section class="quiz">
+<p class="kicker">05　コードを読んで予想する</p>
+<h2>中身を変えずに、置き場所を変えたら？</h2>
+<p><code>src/old.ts</code> を <code>dev/old.ts</code> に移すだけの PR。どの種類が表示され、欄は必要になるだろうか。</p>
+<p class="links"><a href="https://github.com/hyt-sasaki/whyline/blob/1eed43d/src/kernel/paths.ts#L39-L45" >差分の取り方</a> <a href="https://github.com/hyt-sasaki/whyline/blob/1eed43d/src/kernel/changes.ts#L159-L170" >種類を集める処理</a> </p>
+<details><summary>予想を実際の出力と比べる</summary>
+<pre>変更の種類: 製品・開発</pre>
+<p>警告は出ず、欄は省ける。移動は元のパスの削除と新しいパスの追加に分かれる。消したパスは分岐時点の表、足したパスは変更後の表で調べるので、元の製品と移動先の開発の両方が残る。</p>
+<p>移動せず、もとの場所で直したファイルなら、分岐時点と変更後の両方の表を使う。</p>
+</details>
+</section>
+<section id="verified">
+<p class="kicker">06　本文の「外から見える振る舞いが変わるか」</p>
+<h2>確かめたこと</h2>
+<p class="docket">確かめた commit　<code>3d415ba8f73ca9e14c1fd6d5bf1255e57ff0ee33</code></p>
+<p>本文検査の表示と警告が変わる。以下では GitHub の応答を手元で用意した場合と、実際に通信した場合を分けた。</p>
+<article class="evidence">
+<h3>1　分類表どおりの種類が表示されるか</h3>
+<dl>
+<dt>確かめたこと</dt><dd>製品・仕様・開発が単独のとき、2 種類以上が混ざるとき、集計する差分がないときの表示。表を変更する PR 自体も調べた。</dd>
+<dt>自動の検査で足りない理由</dt><dd>自動化できるが、<a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/dev/body-check.test.ts#L110-L143" >本文検査のテスト</a> は分類表の一部と種類を受け取った後の動きを分けて調べる。実際の <code>route</code> から表示までを通して調べる必要がある。</dd>
+<dt>確かめ方と結果</dt><dd>手元で用意した Git の差分と本文の組み合わせ 39 件で、<code>route</code> の出力と本文検査の表示がすべて一致した。#352 からの差分と <code>main</code> に対する PR 全体はどちらも「仕様・開発」。<strong class="pass">通った。</strong>
+<details><summary>差分の作り方と実際の出力の抜粋</summary>
+<p>手元では <code>gh</code> の代わりに、PR 番号 7 に本文と 2 つのコミットを返すプログラムを使った。比較する 2 つの時点に分類表を置き、1 行の編集・追加・削除・移動、表自体の変更を試した。<code>whyline route</code> は <code>main</code> の <code>1eed43d</code> から取り出して実行した。</p>
+<pre>node "$kit/src/main.ts" route --base "$base"
+mise run body:check 7</pre>
+<p>次はパスごとの <code>kinds</code> と標準出力。開発だけの警告は最初の図に示した。最後は、要求の実装がまだ済んでいないことを示すファイルだけを削除した例。<a href="https://github.com/hyt-sasaki/whyline/blob/1eed43d/src/kernel/paths.ts#L33-L45" >実装待ちの印の削除は集計から外す</a> ので、種類は「なし」となる。</p>
+<pre>src/main.ts
+kinds: ["product"]
+変更の種類: 製品
+
+apm/apm.yml
+kinds: ["product"]
+変更の種類: 製品
+
+rules/a.rq
+kinds: ["product"]
+変更の種類: 製品
+
+config/tsconfig.json
+kinds: ["product"]
+変更の種類: 製品
+
+ledger/schema.cue
+kinds: ["product"]
+変更の種類: 製品
+
+ledger/schema.cue.bak
+kinds: ["spec"]
+変更の種類: 仕様
+
+ledger/specs.cue
+kinds: ["spec"]
+変更の種類: 仕様
+
+acceptance/guide.md
+kinds: ["spec"]
+変更の種類: 仕様
+
+fixtures/x/a.cue
+kinds: ["spec"]
+変更の種類: 仕様
+
+docs/spec/README.md
+kinds: ["spec"]
+変更の種類: 仕様
+
+.apm/skills/pr-writing/SKILL.md
+kinds: ["development"]
+変更の種類: 開発
+
+docs/spec/README.md + dev/check-instructions.ts + ledger/schema.cue + config/a.json
+kinds: ["product","spec","development"]
+変更の種類: 製品・仕様・開発
+
+ledger/pending/REQ-0001.cue
+kinds: []
+変更の種類: なし</pre>
+<p>比較元を変えてこの PR のコミットを調べた結果。</p>
+<pre>cd3f472 から 3d415ba まで
+kinds: ["spec","development"]
+変更の種類: 仕様・開発
+
+main と 3d415ba の分岐点から
+kinds: ["spec","development"]
+変更の種類: 仕様・開発</pre>
+</details></dd>
+<dt>これで足りると言える理由</dt><dd>製品・仕様・開発から作れる 7 通りの組み合わせと空の差分を含む。ファイル名の例外、似た名前、移動、実装待ちの印の削除も別々に試した。</dd>
+</dl>
+</article>
+<article class="evidence">
+<h3>2　警告が必要なときだけ出るか</h3>
+<dl>
+<dt>確かめたこと</dt><dd>開発だけの PR で、案内のコメントだけを残したり、別の節に判断を書いたりしても、書き忘れに気づけるか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>テストは本文の読み取りとコマンドの呼び出しを分けている。書き手が使うコマンドにテンプレートをそのまま渡し、表示と終了コードを確認した。</dd>
+<dt>確かめ方と結果</dt><dd>3 通りの書き出しでは警告なし。欄がない、案内しかない、先頭が違う、別の節・コード・引用に書いた場合は最初の図と同じ警告が出た。いずれも終了コードは 0。<strong class="pass">通った。</strong>
+<details><summary>本文に入れた例と警告の有無</summary>
+<p>検査用の番号を使った。例の Issue が実在するか、マイルストーンやラベルが合うかはこの検査の対象に含まない。</p>
+<pre>mise run body:check 7
+
+取り込む：#123　→ 警告なし
+取り込まない：このリポジトリの手順に限るため　→ 警告なし
+保留：#456　→ 警告なし
+本文テンプレートのまま　→ 警告あり
+未定です。（次の行に「保留：#456」）　→ 警告あり
+次の節に「取り込む：#123」　→ 警告あり
+コード例の中に見出しと「保留：#456」　→ 警告あり
+引用の中に見出しと「取り込まない：引用」　→ 警告あり</pre>
+</details></dd>
+<dt>これで足りると言える理由</dt><dd>3 つの始まりと、正しい言葉が本文にあっても判断の行にならない場合を比べた。製品や仕様が混ざる差分では、欄を省いても警告が出なかった。</dd>
+</dl>
+</article>
+<article class="evidence">
+<h3>3　手元に PR のコミットがない場合</h3>
+<dl>
+<dt>確かめたこと</dt><dd>作業中の変更を保ったまま、別の PR の種類と本文の ID を調べられるか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>既存のコマンドのテストは比較に使うコミットを先に手元に置く。取得が必要な場合と、書きかけのファイルがある場合の組み合わせは試していない。</dd>
+<dt>確かめ方と結果</dt><dd>一時的なリポジトリを 2 つ用意し、片方にしかないコミットをもう片方で検査した。種類と本文の ID の警告を両方確認した。作業中のファイル、ブランチ、作業ツリーの一覧は変わらなかった。<strong class="pass">通った。</strong>
+<details><summary>取得、ID、種類を判定できない場合の記録</summary>
+<p>Git の取得先は手元のもう一つのリポジトリ。編集した README と追跡していないファイルを残し、検査の前後に一覧と内容を比較した。ID は定義のある <code>REQ-3aqd</code> と、例として作った <code>REQ-zzzz</code> を使った。</p>
+<pre>mise run body:check 7
+
+PR のコミットを取得した後の標準出力
+変更の種類: 開発
+
+PR の ID に関する警告だけを抜粋
+警告: REQ-zzzz の定義がありません。打ち間違いは直し、例ならバッククォートで囲んでください（`REQ-zzzz`）。
+
+Issue では種類の表示なし
+警告: REQ-zzzz の定義がありません。打ち間違いは直し、例ならバッククォートで囲んでください（`REQ-zzzz`）。
+
+種類を返さない版での標準エラー
+変更の種類を確認できませんでした。git fetch origin main で手元を更新し、PR の両コミットと whyline route の出力を確認してください。
+警告: REQ-zzzz の定義がありません。打ち間違いは直し、例ならバッククォートで囲んでください（`REQ-zzzz`）。</pre>
+</details></dd>
+<dt>これで足りると言える理由</dt><dd>取得の前後でコミットの有無を確かめ、種類の取得に失敗した場合も ID の検査が続くことを確認した。GitHub の権限や実際の通信はこの方法では確認できない。</dd>
+</dl>
+</article>
+<article class="evidence">
+<h3>4　配布する CLI の出力と依存は変わるか</h3>
+<dl>
+<dt>確かめたこと</dt><dd>手元の本文検査のほかに、配布する CLI の出力に違いが出るか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>変更後だけの検査では同じ入力に対する以前の出力と比較できない。</dd>
+<dt>確かめ方と結果</dt><dd><strong>出力の違いは 0 件。</strong> #352 の先端と <code>main</code> との分岐点をそれぞれ比較元にして、各 34 場面を比較できた。<strong class="pass">通った。</strong>
+<figure class="map">
+<svg viewBox="0 0 340 104" data-deps-map="" role="img" aria-labelledby="map-title">
+<title id="map-title">src/ のファイルから読み込むモジュールに追加も削除もない。</title>
+<a href="https://github.com/hyt-sasaki/whyline/blob/3d415ba/dev/deps-diff.ts#L62-L79" aria-label="依存の追加と削除を抽出するコード">
+<rect id="module-map" x="2" y="2" width="336" height="100" rx="8" fill="#edf5f3" stroke="#afc5c4"/>
+<text data-explainer-shape="module-map" x="170" y="28">src/ が読み込むモジュール</text>
+<path d="M18 42 H322 M170 51 V91" fill="none" stroke="#bdcece" stroke-width="1"/>
+<g stroke="#006654" stroke-width="2.8" stroke-linecap="round" fill="none">
+<path d="M22 71 H36 M29 64 V78"/>
+<circle cx="60" cy="71" r="12"/><path d="M50 82 L70 60"/>
+</g>
+<text x="118" y="76" data-explainer-shape="module-map">追加なし</text>
+<g stroke="#345766" stroke-width="2.8" stroke-linecap="round" fill="none">
+<path d="M185 71 H199"/>
+<circle cx="223" cy="71" r="12"/><path d="M213 82 L233 60"/>
+</g>
+<text x="281" y="76" data-explainer-shape="module-map">削除なし</text>
+</a>
+</svg>
+<figcaption>依存の地図には追加・削除のあった読み込みを線で描く。今回は該当する線がない。</figcaption>
+</figure>
+<details><summary>2 つの比較元と出力の違いの一覧</summary>
+<p><code>cd3f472</code> は #352 の先端。<code>1fa4985</code> は PR が <code>main</code> から分かれた時点。</p>
+<pre>mise run output:diff -- cd3f472 3d415ba
+比較できた 34 場面は違いなし
+
+mise run output:diff -- 1fa4985 3d415ba
+比較できた 34 場面は違いなし</pre>
+<p>依存を比べたコマンドと結果。</p>
+<pre>mise run deps:diff -- cd3f472 3d415ba --json
+{
+  "nodes": [],
+  "edges": []
+}
+
+mise run deps:diff -- 1fa4985 3d415ba --json
+{
+  "nodes": [],
+  "edges": []
+}</pre>
+</details></dd>
+<dt>これで足りると言える理由</dt><dd><code>src/</code> とパッケージの依存は変更していない。ここで比べたのは配布する CLI の出力で、開発用の本文検査の違いは最初の図で確かめられる。</dd>
+</dl>
+</article>
+<article class="evidence">
+<h3>5　スキルの配置と、確認が残った 3 件</h3>
+<dl>
+<dt>確かめたこと</dt><dd>PR の書き方が 2 つの配置先に届いたか。外部スキルを含めた再現、ルールセットとの照合、実際の本文の取得まで確かめられたか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>取得が止まると、再インストールで確かめられなかった配置内容を <code>apm.lock.yaml</code> と照合する必要がある。</dd>
+<dt>確かめ方と結果</dt><dd>作業用の別の場所で、外部の依存だけを外してローカルのスキルを APM で再配置した。元のファイルと配置先 2 か所が一致し、ローカル分の監査 15 項目もすべて通った。元のプロジェクトに反映した後、<code>apm.lock.yaml</code> の 148 件のハッシュが一致した。外部 4 件の記録は変えていない。<strong class="pass">ローカル分の照合は通った。</strong>
+<details><summary>再配置と照合、GitHub で止まった箇所</summary>
+<p>ローカル分は元と同じ配置先を使った。lock には生成した 4 か所のハッシュだけを反映した。次は作業用コピーで再配置と監査をしたときの出力の抜粋。</p>
+<pre>apm install
+  |-- 3 skill(s) integrated -&gt; .agents/skills/, .claude/skills/
+[*] Updated local content in 0.5s.
+
+apm audit --ci
+[*] All 15 check(s) passed</pre>
+<p>元のプロジェクトでは各ファイルの内容と <code>apm.lock.yaml</code> のハッシュを照合した。</p>
+<pre class="command">cue export apm.lock.yaml -e deployments | node -e '
+const fs = require("node:fs"), { createHash } = require("node:crypto")
+const files = JSON.parse(fs.readFileSync(0,"utf8")).filter(d =&gt; d.content_hash)
+const diffs = files.filter(d =&gt;
+  "sha256:" + createHash("sha256").update(fs.readFileSync(d.value)).digest("hex") !== d.content_hash)
+console.log(files.length + " 件中 " + diffs.length + " 件の不一致")
+if (diffs.length) process.exitCode = 1'
+148 件中 0 件の不一致
+
+git diff --numstat cd3f472 3d415ba -- apm.lock.yaml
+4	4	apm.lock.yaml</pre>
+<p>外部取得を含む監査、ルールセットの照合、実際の Issue と PR に対する本文検査の出力を抜粋した。本文検査と同じ問い合わせを直接送ると、どちらも HTTP 403 が返った。</p>
+<pre>mise run check:skills
+[x] 2 of 8 check(s) failed
+
+mise run check:workflows
+workflow を照合できません: main の ruleset が読めません（HTTP 403）
+
+mise run body:check 122
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。
+
+mise run body:check 352
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</pre>
+</details>
+<p class="fail"><strong>未検証</strong>　外部スキルを含む APM の再現と <code>main</code> のルールセット照合は、HTTP 403 で検査が通らなかった。実際の Issue・PR 本文の取得も同じ理由で確かめられなかった。</p></dd>
+<dt>これで足りると言える理由</dt><dd>再配置したファイルの内容から計算したハッシュを <code>apm.lock.yaml</code> と比較できる。外部の状態に依存する 3 件は GitHub へのアクセスが許可された環境で確認する必要がある。</dd>
+</dl>
+</article>
+</section>
+<footer class="caption-line"><span>whyline　#122　／　本文検査の変更</span><a href="#top">先頭へ戻る ↑</a></footer>
+</main>
+</body>
+</html>
