@@ -99,7 +99,7 @@ test("whyline guard denies the opposite side of a one-sided branch and stays sil
   // The remote is unreachable, so a guard that fetches the base fails or stalls.
   impl.git("remote", "add", "origin", "https://unreachable.invalid/x.git");
   const inImpl = (path: string) => join(impl.dir, path);
-  for (const path of ["rules/a.rq", "rules/new/deep.rq", "ledger/paths.cue", "acceptance/new.test.ts", "src/auth/b.ts"]) {
+  for (const path of ["rules/a.rq", "rules/new/deep.rq", "ledger/ledger.cue", "acceptance/new.test.ts", "src/auth/b.ts"]) {
     denied(impl.dir, edit(inImpl(path)), path);
     denied(impl.dir, write(inImpl(path)), path);
   }
@@ -167,7 +167,7 @@ test("whyline guard denies the opposite side of a one-sided branch and stays sil
   // Cannot evaluate: say why, but do not block, or the broken file could never be repaired.
   const broken = repo(t);
   broken.commit("src/a.ts");
-  const target = edit(join(broken.dir, "ledger/paths.cue"));
+  const target = edit(join(broken.dir, "rules/a.rq"));
   const noCue = guard(broken.dir, target, { PATH: pathWithoutCue() });
   broken.put("ledger/paths.cue", "package ledger\npaths: {");
   const syntax = guard(broken.dir, target);

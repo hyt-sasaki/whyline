@@ -43,7 +43,7 @@ function git(cwd: string, ...args: string[]): void {
   assert.equal(r.status, 0, r.stderr);
 }
 
-function commit(dir: string, edits: Edits): void {
+export function commit(dir: string, edits: Edits): void {
   for (const [path, body] of Object.entries(edits)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     if (body === null) rmSync(join(dir, path));
@@ -54,6 +54,17 @@ function commit(dir: string, edits: Edits): void {
   }
   git(dir, "add", "-A");
   git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "change");
+}
+
+/** Run a whyline command without blocking, so a test can run many repositories at once. */
+export function whyline(cwd: string, ...args: string[]): Promise<Run> {
+  return new Promise((resolve) => {
+    execFile(process.execPath, [join(KIT, "src/main.ts"), ...args], { cwd, encoding: "utf8", timeout: 60_000 },
+      (error, stdout, stderr) => resolve({
+        status: error ? (typeof error.code === "number" ? error.code : null) : 0,
+        lines: stdout.split("\n").filter((l) => l.trim() !== ""), stderr,
+      }));
+  });
 }
 
 /** Commit each set of edits in order on top of the base, then run `whyline route`. */
@@ -76,14 +87,7 @@ async function run(commits: Edits[], args: string[], main?: Edits): Promise<Run>
       git(dir, "checkout", "-q", "-");
     }
     for (const edits of commits) commit(dir, edits);
-    return await new Promise((resolve) => {
-      execFile(process.execPath, [join(KIT, "src/main.ts"), "route", ...args], {
-        cwd: dir, encoding: "utf8", timeout: 60_000,
-      }, (error, stdout, stderr) => resolve({
-        status: error ? (typeof error.code === "number" ? error.code : null) : 0,
-        lines: stdout.split("\n").filter((l) => l.trim() !== ""), stderr,
-      }));
-    });
+    return await whyline(dir, "route", ...args);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

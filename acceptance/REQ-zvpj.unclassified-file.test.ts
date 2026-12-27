@@ -4,10 +4,11 @@
 // One test on purpose: while REQ-zvpj is pending, every pending test must fail, and the "no violation"
 // cases alone already pass today.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { GOAL, REQ, SPEC, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
+import { GOAL, KIT, REQ, SPEC, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
 
 const LEDGER = `paths: "ledger/": "contract"`;
 const SRC = `paths: "src/": "impl"`;
@@ -39,11 +40,12 @@ test("a file that no prefix matches is a violation", () => {
     assert.deepEqual(hits.map(({ id }) => id).sort(), expected, `${name}: ${result.lines.join("\n")}`);
     for (const { id, message, fix } of hits) {
       assert.ok(message.includes(id), message);
-      assert.ok(fix.includes(id) && fix.includes("ledger/paths.cue") && fix.includes("先の PR") && fix.includes("free"), fix);
+      assert.ok(fix.includes(id) && fix.includes("ledger/paths.cue") && !fix.includes("PR"), fix);
+      for (const value of ["impl", "check", "hard", "contract", "free"]) assert.ok(fix.includes(value), `${value}: ${fix}`);
     }
   }
 
-  // The order the fix asks for passes at every step: the top directory first, then its files.
+  // Which rows may go in together with their files is REQ-y9eb. In two steps, the top directory comes first, then its files.
   const PACKAGES = `paths: "packages/": "impl"`;
   assertClean(run([LEDGER, PACKAGES], []), "the classification alone");
   assertClean(run([LEDGER, PACKAGES], ["packages/app/a.ts"]), "then the files");
@@ -54,4 +56,20 @@ test("a file that no prefix matches is a violation", () => {
   // A file that is not committed is not checked, and neither is a repository that classifies nothing.
   assertClean(run([LEDGER], [], "note.md"), "an uncommitted file");
   assertClean(run([`kinds: "src/": "product"`], ["src/a.ts"]), "no classification");
+
+  // The template already has the files most repositories come with.
+  const dir = makeRepo(Object.fromEntries([
+    "README.md", "LICENSE", ".gitignore", "AGENTS.md", "CLAUDE.md", ".github/workflows/ci.yml", ".claude/settings.json", ".codex/hooks.json",
+    ".agents/skills/a/SKILL.md", "package.json", "package-lock.json", "tsconfig.json", "apm.yml", "apm.lock.yaml",
+  ].map((path) => [path, "{}\n"])));
+  try {
+    for (const [command, ...args] of [[process.execPath, join(KIT, "src/main.ts"), "init"], ["git", "add", "-A"],
+      ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "init"]]) {
+      const r = spawnSync(command, args, { cwd: dir, encoding: "utf8" });
+      assert.equal(r.status, 0, r.stderr);
+    }
+    assert.deepEqual(violations(check(dir)).filter(({ rule }) => rule === "REQ-zvpj"), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -137,7 +137,7 @@ nodes: "REQ-w6k2": {
 nodes: "SPEC-qv2f": {
 	kind:  "Spec"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-hq6t", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj"]
+	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-hq6t", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
 }
 
 nodes: "REQ-pjre": {
@@ -191,7 +191,7 @@ nodes: "REQ-8x8h": {
 nodes: "REQ-zvpj": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "paths.cue の paths に 1 行でも書いてあるとき、HEAD のファイルのうち paths のどの先頭にも当たらないものは違反になる。違反は最初のフォルダーごとに 1 件、ルートのファイルはファイルごとに 1 件とし、その分類を先の PR で paths に足すように案内する"
+	statement: "paths.cue の paths に 1 行でも書いてあるとき、HEAD のファイルのうち paths のどの先頭にも当たらないものは違反になる。違反は最初のフォルダーごとに 1 件、ルートのファイルはファイルごとに 1 件とし、paths に足す行と、5 つの分類の選び方を案内する。whyline init の雛形の paths は、README.md、.github/、package-lock.json など、多くのリポジトリにあるファイルを分類しておく"
 	verify:    "test"
 	category:  "function"
 }
@@ -199,7 +199,7 @@ nodes: "REQ-zvpj": {
 nodes: "REQ-2cmn": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "検査側のパスと実装側のパスを同じ差分で触ると違反になる。検査側は paths.cue の check・hard・contract に当たるパスで、「全部読む」と「要求とテストの差分だけ読む」の両方のレビューの区分を含む。mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルも検査側に数える。ただし、paths.cue で impl に当たるファイルは、そこから使われても実装側のまま数える。フックの設定から呼ばれるファイルは REQ-2vgv で数える。ワークフローの run: 行から呼ばれるファイルは保留"
+	statement: "検査側のパスと実装側のパスを同じ差分で触ると違反になる。検査側は paths.cue の check・hard・contract に当たるパスで、「全部読む」と「要求とテストの差分だけ読む」の両方のレビューの区分を含む。mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルも検査側に数える。ただし、paths.cue で impl に当たるファイルは、そこから使われても実装側のまま数える。どちらの側にも数えないものは REQ-y9eb と REQ-c8zs に書く。フックの設定から呼ばれるファイルは REQ-2vgv で数える。ワークフローの run: 行から呼ばれるファイルは保留"
 	verify:    "rule"
 	category:  "function"
 }
@@ -220,10 +220,34 @@ nodes: "REQ-8nye": {
 	category:  "function"
 }
 
+nodes: "REQ-y9eb": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "REQ-2cmn は、paths と kinds の行だけを書いた ledger/paths.cue の変更が次の行に限られるとき、検査側に数えない。(1) 足す行：基点でその場所に分類がないか free で、足しても基点のどのファイルの分類も変わらないもの。(2) 消す行：HEAD でその先頭に当たるファイルがないもの。消したファイルの側は、基点の分類で決める。whyline guard は ledger/paths.cue の編集をどちらの側にも数えず、止めない。whyline route の区分は変えず、足した行の先頭と分類を理由の一覧の最初に出す"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "REQ-695g": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "REQ-2cmn の違反の fix は、その差分を何回に分け、どのファイルと paths.cue のどの行を、どの順で main に入れるかを示す。示した順に入れると、どの回も違反にならず、すべて入れると元の差分と同じになる"
+	verify:    "test"
+	category:  "interface"
+}
+
+nodes: "REQ-c8zs": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "REQ-2cmn は、ファイル名そのものを paths.cue に free と書いたファイルを、mise のタスク、package.json の scripts、受け入れテストから使われていても、検査側に数えない。docs/ のようなフォルダーの free に当たるファイルは、使われていれば検査側に数える"
+	verify:    "test"
+	category:  "function"
+}
+
 nodes: "REQ-avk3": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "Claude Code と Codex の PreToolUse フックから呼ばれる whyline guard が、ブランチが検査側か実装側（REQ-2cmn）の片方だけに触っているとき、逆の側のファイルの編集を実行の前に拒否し、パスと理由を返す。1 回の編集で両方の側に触るときも拒否する。触った側は、手元にある PR の基点からの差分と、コミットしていない変更から数え、基点を取りに行かない。パスはリンクをたどった実体で、paths.cue の分類だけから判定する。free のパス、分類のないパス、リポジトリの外、REQ-8nye で実装の PR に許す印の削除は止めない。止めないときは何も出力しない。判定できないときは、編集を止めず、理由を標準エラーに出して終了コード 1 を返す"
+	statement: "Claude Code と Codex の PreToolUse フックから呼ばれる whyline guard が、ブランチが検査側か実装側（REQ-2cmn）の片方だけに触っているとき、逆の側のファイルの編集を実行の前に拒否し、パスと理由を返す。1 回の編集で両方の側に触るときも拒否する。触った側は、手元にある PR の基点からの差分と、コミットしていない変更から数え、基点を取りに行かない。パスはリンクをたどった実体で、paths.cue の分類だけから判定する。free のパス、分類のないパス、リポジトリの外、REQ-8nye で実装の PR に許す印の削除は止めない。ledger/paths.cue の編集は REQ-y9eb に従う。止めないときは何も出力しない。判定できないときは、編集を止めず、理由を標準エラーに出して終了コード 1 を返す"
 	verify:    "test"
 	category:  "function"
 }

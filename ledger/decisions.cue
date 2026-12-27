@@ -259,7 +259,7 @@ nodes: "DEC-km0x": {
 	title:         "impl の差分の上限は 400 行か 32,000 バイトとし、削除した行とバイトは 10 分の 1 で数える"
 	status:        "provisional"
 	reversibility: "easy"
-	why:           "読まずにマージしてよい大きさの目安。行数だけだと長い 1 行に詰めた差分が軽くなるので、1 行 80 バイトとして 400 行分のバイト数でも測る。削除は読む量が少ないが、大量に消すと影響が広いので 0 にはしない。分類は基点と HEAD の両方の paths.cue で調べて重い方を採り、基点で分類のないパスは「全部読む」にする。HEAD だけで決めると、分類を書き換えたり足したりして軽くできる。足す順番は DEC-wzvr に書く"
+	why:           "読まずにマージしてよい大きさの目安。行数だけだと長い 1 行に詰めた差分が軽くなるので、1 行 80 バイトとして 400 行分のバイト数でも測る。削除は読む量が少ないが、大量に消すと影響が広いので 0 にはしない。分類は基点と HEAD の両方の paths.cue で調べて重い方を採り、基点で分類のないパスは「全部読む」にする。HEAD だけで決めると、分類を書き換えたり足したりして軽くできる。行を実装と一緒に足せる場合は DEC-f007 に書く"
 	revisit_if:    "whyline route を 2 週間使い、区分ごとの PR の数が分かったとき"
 	depends_on:    ["REQ-pjre"]
 }
@@ -267,10 +267,39 @@ nodes: "DEC-km0x": {
 nodes: "DEC-wzvr": {
 	kind:          "Decision"
 	title:         "分類のないファイルを違反にし、最初のフォルダーの分類を先の PR で足してもらう"
-	status:        "agreed"
+	status:        "superseded"
 	reversibility: "easy"
 	why:           "分類のないファイルは REQ-2cmn のどちらの側にも数えられず、書き間違いにも書き忘れにも気づけない（管理者が決めた）。最初のフォルダーに分類がなければ、その分類を先の PR で足す。分類のあるフォルダーの下だけを別の分類にするときは、フォルダーを先に入れ、次の PR で足す。逆の順では REQ-8x8h の違反になる。綴りの近い語を探す案は、似ていない間違いを見逃すので採らない"
 	depends_on:    ["REQ-zvpj", "REQ-8x8h", "REQ-2cmn"]
+}
+
+nodes: "DEC-f007": {
+	kind:          "Decision"
+	title:         "新しい場所の分類の行と、なくなった場所の行の削除は、実装と同じ差分に入れてよい"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "行を必ず先に分けると、README.md を足すだけで 2 回、src/ の移動は 3 回になった。新しい場所の行は、前からある検査を軽くできない（管理者が決めた）。分類の嘘は whyline route が「全部読む」にして人が見る。足す行だけを許す案は移動が 2 回のまま残り、案内だけを直す案は README.md でも分けるので選ばない。分類のないファイルを違反にすることは DEC-wzvr から引き継ぐ"
+	revisit_if:    "足した行の分類の間違いが、main に入ってから見つかったとき"
+	depends_on:    ["REQ-y9eb", "REQ-695g", "REQ-zvpj", "REQ-8x8h", "REQ-2cmn"]
+	supersedes:    ["DEC-wzvr"]
+}
+
+nodes: "DEC-7rgt": {
+	kind:          "Decision"
+	title:         "whyline guard は paths.cue の編集を止めず、足した分類は whyline route が最初に見せる"
+	status:        "provisional"
+	reversibility: "easy"
+	why:           "whyline guard が paths.cue を検査側に数えると、行と実装を 1 回にまとめる前にエージェントが止まる。行の中身を編集の前に読み取るのは難しいので、whyline check に任せる。止めない代わりに、足した分類が大きな差分に埋もれないよう、whyline route の理由の最初に出す"
+	depends_on:    ["REQ-y9eb", "REQ-avk3", "REQ-6edn"]
+}
+
+nodes: "DEC-v61g": {
+	kind:          "Decision"
+	title:         "ファイル名そのものを free と書いた行は、使われ方から推測した検査側より優先する"
+	status:        "provisional"
+	reversibility: "easy"
+	why:           "受け入れテストが一時フォルダーに作る README.md を、リポジトリの README.md と取り違え、README とスキルを一緒に変えた差分が違反になった。DEC-1pgg の impl と同じく、人が書いた分類を推測より優先する。フォルダーの free まで優先すると、docs/ の下に置いた検査の入力を見逃すので、名前を書いたファイルだけにする"
+	depends_on:    ["REQ-c8zs", "REQ-2cmn"]
 }
 
 nodes: "DEC-9wq4": {
