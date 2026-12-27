@@ -1,12 +1,16 @@
 package ledger
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
 
-#ID:     =~"^(GOAL|GROUP|REQ|DEC|VIEW|CHAR)-[0-9a-hjkmnp-tv-z]{4}$"
-#GoalID: #ID & =~"^GOAL-"
+#ID:      =~"^(GOAL|GROUP|REQ|SPEC|DEC|VIEW|CHAR)-[0-9a-hjkmnp-tv-z]{4}$"
+#GoalID:  #ID & =~"^GOAL-"
 #GroupID: #ID & =~"^GROUP-"
-#ReqID:  #ID & =~"^REQ-"
-#DecID:  #ID & =~"^DEC-"
+#ReqID:   #ID & =~"^REQ-"
+#SpecID:  #ID & =~"^SPEC-"
+#DecID:   #ID & =~"^DEC-"
 
 // 観点（レビューで何をどう見るかの文章）。定義ファイルには書かず、観点のファイル名から抽出する
 #ViewID: #ID & =~"^VIEW-"
@@ -29,7 +33,7 @@ import "strings"
 	confirmed?: [...#ReqID]
 	if status == "planned" {after: [_, ...], entry: string}
 }
-#Group: {kind: "Group", id: #GroupID, title: string, reqs: [...#ReqID]}
+#Group: {kind: "Group", id: #GroupID, title: string, reqs: [...(#ReqID | #SpecID)]}
 #Req: {
 	kind:      "Req"
 	id:        #ReqID
@@ -42,6 +46,25 @@ import "strings"
 	// constraint：whyline 自身の作り方や使う道具にかかる縛り。
 	category?: "function" | "interface" | "quality" | "constraint"
 }
+
+// 仕様（REQ-s4mk）：要件（REQ）の文だけでは決まらない場面で、どうなるか。goal・statement・verify・category は REQ と同じ。
+#Spec: {
+	kind:      "Spec"
+	id:        #SpecID | or(legacy_spec_ids)
+	goal:      #GoalID
+	statement: string
+	verify:    "test" | "rule" | "manual"
+	category?: "function" | "interface" | "quality" | "constraint"
+	// どの要件のためのものか。要件がまだ書かれていなければ省き、GROUP の reqs に並べる。
+	serves?: [#ReqID, ...#ReqID]
+	// undecided：まだ決めていない。決める Issue の番号を issue に書く。may：どちらでもよい。ないときは、書いたとおりに守る。
+	mark?:  "undecided" | "may"
+	issue?: int & >0
+	if mark != _|_ if mark == "undecided" {issue!: int}
+}
+
+// 番号を REQ- のまま SPEC に変えたもの。新しい仕様の番号は SPEC- にする。
+legacy_spec_ids: [...#ReqID] | *[]
 #Decision: {
 	kind:          "Decision"
 	id:            #DecID
@@ -65,15 +88,15 @@ import "strings"
 	difficulty: "high" | "medium" | "low"
 	status:     "top" | "guarded" | "given_up"
 	concerns:   [#GoalID, ...#GoalID]
-	checked_by: [...(#ReqID | #ViewID)] | *[]
+	checked_by: [...(#ReqID | #SpecID | #ViewID)] | *[]
 	if status == "top" {rank: 1 | 2 | 3, checked_by: [_, ...]}
 }
-#Node: #Goal | #Group | #Req | #Decision | #Characteristic
+#Node: #Goal | #Group | #Req | #Spec | #Decision | #Characteristic
 
 nodes: [string]~(ID,_): #Node & {id: ID}
 
-// 実装待ちの印。REQ ごとに ledger/pending/ に 1 ファイル置き、実装の PR が消す（REQ-8nye）。
-#Pending: [#ReqID]: true
+// 実装待ちの印。REQ か SPEC ごとに ledger/pending/ に 1 ファイル置き、実装の PR が消す（REQ-8nye）。
+#Pending: [#ReqID | #SpecID]: true
 pending: #Pending
 
 // パスの分類（REQ-pjre、REQ-2cmn）。ledger/paths.cue に「パスの先頭: 分類」で書く。先頭が "/" で終われば
@@ -99,6 +122,8 @@ kinds: [=~#BadPrefix]: error(#PrefixHint)
 #Side: "check" | "impl"
 changed: [string]: #Side
 
+#Mention: "(REQ|SPEC)-[0-9a-hjkmnp-tv-z]{4}"
+
 jsonld: {
 	"@context": {
 		"@vocab":    "urn:harness:"
@@ -115,9 +140,16 @@ jsonld: {
 		confirmed:   {"@type": "@vocab"}
 		concerns:    {"@type": "@vocab"}
 		checked_by:  {"@type": "@vocab"}
+		serves:      {"@type": "@vocab"}
+		refers:      {"@type": "@vocab"}
 	}
 	"@graph": [
-		for k, n in nodes {{for f, v in n {(f): v}}, "@id": "urn:harness:\(k)"},
+		for k, n in nodes {
+			{for f, v in n {(f): v}}
+			"@id": "urn:harness:\(k)"
+			// 仕様が頼る REQ と SPEC。手では書かず、文にある番号から作る
+			if n.kind == "Spec" if n.statement =~ #Mention {refers: regexp.FindAll(#Mention, n.statement, -1)}
+		},
 		for r, _ in pending {"@id": "urn:harness:pending/\(r)", kind: "Pending", pending: r},
 		for p, side in changed {kind: "Change", path: p, "side": side},
 	]

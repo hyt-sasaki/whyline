@@ -3,7 +3,7 @@
 // Filenames are read from the product repository's acceptance/ and rules/ (the working directory).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, violations, type Run } from "./run.ts";
+import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, spec, violations, type Run } from "./run.ts";
 
 /** The run has a REQ-nwaz violation that names the missing ID. */
 function reportsMissing(run: Run, missing: string) {
@@ -28,6 +28,14 @@ const inLedger: Record<string, { missing: string; lines: string[]; pending?: str
     missing: "REQ-zzzz",
     lines: [GOAL, REQ, GROUP],
     pending: `pending: "REQ-zzzz": true`,
+  },
+  "Spec serves": {
+    missing: "REQ-zzzz",
+    lines: [GOAL, REQ, GROUP, spec("SPEC-0001", 'mark: "may", serves: ["REQ-0001", "REQ-zzzz"]')],
+  },
+  "the statement of a Spec": {
+    missing: "SPEC-zzzz",
+    lines: [GOAL, REQ, GROUP, spec("SPEC-0001", 'mark: "may"', "REQ-0001 と SPEC-zzzz に従う")],
   },
   "Decision depends_on": {
     missing: "DEC-zzzz",

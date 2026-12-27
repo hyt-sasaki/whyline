@@ -13,8 +13,8 @@ function fixture(t: TestContext) {
   const cwd = mkdtempSync(join(tmpdir(), "whyline-req-decisions-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
-  const write = (file: string, nodes: object) =>
-    writeFileSync(join(cwd, "ledger", file), `package ledger\nnodes: ${JSON.stringify(nodes)}\n`);
+  const write = (file: string, nodes: object, more = "") =>
+    writeFileSync(join(cwd, "ledger", file), `package ledger\nnodes: ${JSON.stringify(nodes)}\n${more}\n`);
   const commit = () => {
     git("add", "ledger");
     git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "ledger");
@@ -48,6 +48,16 @@ test("既存の REQ の書き換えは対象外で、追加した REQ は Decisi
   const fixed = check();
   assert.equal(fixed.status, 0, fixed.stderr);
   assert.match(fixed.stdout, /1 件、違反 0 件/);
+});
+
+test("SPEC も対象にし、REQ の種類を SPEC に変えただけなら求めない", t => {
+  const { write, check } = fixture(t);
+  const spec = { ...req, kind: "Spec" };
+  write("specs.cue", { "REQ-1111": spec, "SPEC-2222": spec });
+  write("legacy.cue", {}, 'legacy_spec_ids: ["REQ-1111"]');
+  const result = check();
+  assert.equal(result.status, 1, result.stderr);
+  assert.deepEqual(result.stderr.match(/(REQ|SPEC)-\d+/g), ["SPEC-2222"]);
 });
 
 test("既存の Decision も数え、本文や Group にしかない参照は数えず、抜けをすべて示す", t => {
@@ -96,6 +106,6 @@ test("基点の定義を評価できないときは、既存の REQ を新規扱
   write("specs.cue", { "REQ-1111": req });
   const result = check();
   assert.equal(result.status, 2, result.stderr);
-  assert.match(result.stderr, /追加した REQ を照合できません/);
+  assert.match(result.stderr, /追加した REQ と SPEC を照合できません/);
   assert.doesNotMatch(result.stderr, /を足す理由/);
 });
