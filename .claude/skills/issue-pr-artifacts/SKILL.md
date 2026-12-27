@@ -15,6 +15,7 @@ PR を出す前に `mise run artifacts:needed -- <PR 本文のファイル>` で
 PR の Artifacts は head にひも付け、push のたびに必要なものを同じ名前で載せ直す。
 
 - `explainer`（HTML）で変更を説明し、手元で確かめたことを示す。下の「`explainer`」の構成と検査に従う。
+- 信頼できる 2 つの commit を `mise run output:diff -- <base> <head>` で比べて違いの一覧を `explainer` に載せ、レビューでは違いごとに、どの REQ による変化か、まだ決めていない変化かを答える。
 - 文書だけの PR で「変わらない」だけを選ぶと、`artifacts:needed` は何も求めない。その場合も手元で確かめたことがあれば `explainer` を作る。
 - 操作や時間の流れを見せる場合は、動画や画像を `walkthrough`（Markdown）に添付する。何を見せるかを 1〜2 行で書き、見どころの時刻や場所を添える。
 
