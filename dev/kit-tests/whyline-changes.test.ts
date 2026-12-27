@@ -42,6 +42,18 @@ function project(t: TestContext, files: Record<string, string>) {
   return { cwd, write, commit, check };
 }
 
+test("whyline init classifies optional layer settings as hard before the files exist", (t) => {
+  const { cwd, check } = project(t, {});
+  // Both a missing classification and "hard" give the same read-all route.
+  const paths = JSON.parse(execFileSync("cue", ["export", "ledger/paths.cue", "-e", "paths"], { cwd, encoding: "utf8" }));
+  for (const file of ["oxlint.config.ts", ".dependency-cruiser.cjs", "tsconfig.json"]) {
+    assert.equal(paths[file], "hard", file);
+    assert.equal(existsSync(join(cwd, file)), false, file);
+  }
+  const result = check();
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+});
+
 test("only deletion of a pending marker can accompany implementation changes", async (t) => {
   for (const [operation, status] of [["remove", 0], ["add", 1], ["edit", 1], ["other ledger deletion", 1],
     ["nonmarker inside pending", 1], ["other REQ marker content", 1], ["marker plus definition", 1]] as const) {

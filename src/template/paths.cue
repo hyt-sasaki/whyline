@@ -11,6 +11,9 @@ paths: {
 	"mise.toml":     "hard"     // Settings that control the check
 	"mise.lock":     "hard"
 	"package.json":  "hard"
+	"oxlint.config.ts":        "hard"
+	".dependency-cruiser.cjs": "hard"
+	"tsconfig.json":           "hard"
 }
 
 // Paths matching neither product nor spec are development changes.
