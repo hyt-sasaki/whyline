@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { implementationSize, reviewChanges } from "../kernel/changes.ts";
 import { baseFromArgs, CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX } from "../kernel/evaluability.ts";
+import { PATH_TABLE } from "../kernel/paths.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 
 export const meta = { name: "route", category: "derive" } as const satisfies ToolMeta;
@@ -10,14 +11,15 @@ const limits = { lines: 400, bytes: 32_000, deletionDivisor: 10 };
 
 async function route(args: string[]) {
   const diff = reviewChanges(baseFromArgs(meta.name, args));
-  const all: string[] = [];
+  const all = (diff?.added ?? []).map(({ key, prefix, value }) =>
+    `${PATH_TABLE} の ${key} に「${prefix}」を「${value}」として追加しました。`);
   const contract: string[] = [];
   const impl = new Set<string>();
   for (const { path, classes } of diff?.paths ?? []) {
     const [before, after] = classes;
     const reason = before === after ? `${path} は「${before ?? "未分類"}」です。`
       : `${path} は基点で「${before ?? "未分類"}」、HEAD で「${after ?? "未分類"}」です。`;
-    if (classes.some((c) => c === undefined || c === "check" || c === "hard")) all.push(reason);
+    if (path === PATH_TABLE || classes.some((c) => c === undefined || c === "check" || c === "hard")) all.push(reason);
     else if (classes.includes("contract")) contract.push(reason);
     else if (classes.includes("impl")) impl.add(path);
   }

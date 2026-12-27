@@ -1,0 +1,65 @@
+diff --git a/.dependency-cruiser.cjs b/.dependency-cruiser.cjs
+new file mode 100644
+index 0000000..4cecff2
+--- /dev/null
++++ b/.dependency-cruiser.cjs
+@@ -0,0 +1,4 @@
++module.exports = require("@whyline/kit/config/dependency-cruiser.cjs").then(({ options }) => ({
++  options,
++  forbidden: [{ name: "pricing-without-ui", severity: "error", from: { path: "^src/pricing/" }, to: { path: "^src/ui/" } }],
++}));
+diff --git a/acceptance/REQ-0016.pricing-without-ui.test.ts b/acceptance/REQ-0016.pricing-without-ui.test.ts
+new file mode 100644
+index 0000000..1245c5e
+--- /dev/null
++++ b/acceptance/REQ-0016.pricing-without-ui.test.ts
+@@ -0,0 +1,15 @@
++import assert from "node:assert/strict";
++import { spawnSync } from "node:child_process";
++import { test } from "node:test";
++
++test("src/pricing は src/ui を import しない", () => {
++  const args = ["node_modules/dependency-cruiser/bin/dependency-cruiser.mjs", "--output-type", "json", "src"];
++  const { stdout, stderr } = spawnSync(process.execPath, args, { encoding: "utf8" });
++  assert.ok(stdout, stderr);
++  const { modules, summary } = JSON.parse(stdout) as {
++    modules: { source: string }[];
++    summary: { violations: { from: string; to: string }[] };
++  };
++  assert.ok(modules.some(({ source }) => source.startsWith("src/pricing/")), "src/pricing のファイルを 1 つも調べていません");
++  assert.deepEqual(summary.violations.map(({ from, to }) => `${from} -> ${to}`), [], "画面に依存しない値を引数で受け取ってください");
++});
+diff --git a/ledger/pending/REQ-0016.cue b/ledger/pending/REQ-0016.cue
+new file mode 100644
+index 0000000..021e96c
+--- /dev/null
++++ b/ledger/pending/REQ-0016.cue
+@@ -0,0 +1,3 @@
++package ledger
++
++pending: "REQ-0016": true
+diff --git a/ledger/uc16.cue b/ledger/uc16.cue
+new file mode 100644
+index 0000000..153a67b
+--- /dev/null
++++ b/ledger/uc16.cue
+@@ -0,0 +1,5 @@
++package ledger
++
++nodes: "GOAL-0016": {kind: "Goal", title: "料金の計算を画面なしで使えるようにする", status: "active", metric: "料金の計算を使う場所のうち、画面を読み込まずに済む数", budget: "1 日"}
++nodes: "SPEC-0016": {kind: "Spec", title: "料金の計算と画面", reqs: ["REQ-0016"]}
++nodes: "REQ-0016": {kind: "Req", goal: "GOAL-0016", statement: "src/pricing のファイルは src/ui のファイルを import しない", verify: "test", category: "constraint"}
+diff --git a/package.json b/package.json
+new file mode 100644
+index 0000000..4f55f0f
+--- /dev/null
++++ b/package.json
+@@ -0,0 +1 @@
++{ "name": "sample", "private": true, "type": "module" }
+diff --git a/tsconfig.json b/tsconfig.json
+new file mode 100644
+index 0000000..aec5662
+--- /dev/null
++++ b/tsconfig.json
+@@ -0,0 +1 @@
++{ "extends": "@whyline/kit/config/tsconfig.json", "include": ["src"] }
