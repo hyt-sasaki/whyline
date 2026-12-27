@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { exportCue } from "../external/cue.ts";
 import { list, repo, repositoryUrl, type Api } from "../github/api.ts";
 
 export const base = `https://github.com/${repo}`;
@@ -43,9 +43,7 @@ export function readIssues(api: Api): Issue[] {
 }
 
 export function roadmap(api: Api, issues: Issue[], withChildren = false) {
-  const nodes: Record<string, Goal> = JSON.parse(execFileSync("cue", ["export", "ledger/goals.cue", "-e", "nodes"], {
-    encoding: "utf8", timeout: 15_000,
-  }));
+  const nodes: Record<string, Goal> = JSON.parse(exportCue(["ledger/goals.cue", "-e", "nodes"]));
   const milestones = [...list<Milestone>(api, "milestones?state=all")];
   if (!milestones.some(m => m.number === development)) throw new Error("開発者体験のマイルストーンを確認してください。");
   const stages = goals.map((id, index) => {

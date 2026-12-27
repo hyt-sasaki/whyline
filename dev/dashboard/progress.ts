@@ -1,7 +1,9 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { basename, join, normalize } from "node:path";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
+import { exportCue } from "../external/cue.ts";
+import { git } from "../external/git.ts";
 import type { Api } from "../github/api.ts";
 import { readAssignments, tableFile, type Assignments } from "./assignments.ts";
 import { readHistory, type Counts, type History } from "./history.ts";
@@ -27,8 +29,8 @@ export function count(reqs: Requirement[]): Counts {
 }
 
 function readLedger(files: string[]): Ledger {
-  return JSON.parse(execFileSync("cue", ["export", ...files, "-e", "{items: nodes, waiting: pending}"], {
-    encoding: "utf8", timeout: 15_000, stdio: ["ignore", "pipe", "pipe"],
+  return JSON.parse(exportCue([...files, "-e", "{items: nodes, waiting: pending}"], {
+    stdio: ["ignore", "pipe", "pipe"],
   }));
 }
 
@@ -47,9 +49,8 @@ export function progressHistory(head: string, assignments: Assignments, cwd?: st
 
 // Pages の生成には Node と CUE だけがある。テストも規則も実行せず、同じ REQ の複数ファイルをまとめる。
 export function project(): Project {
-  const options = { encoding: "utf8", timeout: 15_000 } as const;
-  const head = execFileSync("git", ["rev-parse", "HEAD"], options).trim();
-  const usage = spawnSync(process.execPath, ["src/main.ts"], options);
+  const head = git(process.cwd(), "rev-parse", "HEAD");
+  const usage = spawnSync(process.execPath, ["src/main.ts"], { encoding: "utf8", timeout: 15_000 });
   if (usage.error || usage.signal || usage.status !== 2) throw new Error("whyline の使い方を取得できません。");
   const commands = [...new Set([...usage.stderr.matchAll(/\bwhyline ([\w-]+)/g)].map(m => m[1]))];
   if (!commands.length) throw new Error("whyline の使い方からコマンドを読み取れません。");
