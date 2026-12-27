@@ -99,8 +99,8 @@ await withCheckPage(async page => {
       const [left, right] = await layout();
       if (width === 1100) assert.deepEqual([left, right], [263, 808]);
       const guide = width === 1100
-        ? "数字は「確かめ済みの要件（REQ） / 全部の要件」、青はその割合です。棒は先に終える目的ほど左にあり、M1 の赤い縦線は今日です。"
-        : "数字と棒は「確かめ済みの要件（REQ） / 全部の要件」です。";
+        ? "数字は「確かめ済みの要件（REQ） / 全部の要件」、青はその割合です。人が確かめた要件も含めます。棒は先に終える目的ほど左にあり、M1 の赤い縦線は今日です。"
+        : "数字と棒は「確かめ済みの要件（REQ） / 全部の要件」です。人が確かめた要件も含めます。";
       assert.equal(await page.locator(".guide").innerText(), guide + "M2〜M6 の期日は未定です。");
       const visible = page.locator("#requests li:visible");
       assert.deepEqual(await visible.locator("a").evaluateAll(links => links.map(a => a.getAttribute("href")!.split("/").at(-1))), ["102", "101", "60"]);
@@ -147,7 +147,8 @@ await withCheckPage(async page => {
     assert.match(await page.locator(".top-strip").innerText(), /main check 取得不可/);
     assert.deepEqual(await counts.allInnerTexts(), fractions);
     const unconfirmed = await page.locator(".guide").innerText();
-    assert.equal(unconfirmed, guide.replace("確かめ済みの要件（REQ）", "テストか規則がある要件（REQ、合否は未確認）"));
+    assert.equal(unconfirmed, guide.replace("確かめ済みの要件（REQ）", "人が確かめた要件と、テストか規則がある要件")
+      .replace("人が確かめた要件も含めます。", "テストと規則の合否だけが未確認です。"));
     await measure();
     console.log(`${width}px　main check 成功 → 取得不可　6 行の分数は同じ（M1 は ${fractions[0]}）　${unconfirmed}`);
   }

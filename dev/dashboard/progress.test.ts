@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dashboard } from "./data.ts";
-import { mapFixture, now } from "./fixture.ts";
+import { capabilityFixture, mapFixture, now } from "./fixture.ts";
 import { html } from "./html.ts";
 import { assignments } from "./assignments.ts";
 import { mainCheck, project, requirements } from "./progress.ts";
@@ -99,6 +99,27 @@ test("REQ は検査ファイルが複数あっても 1 件、実装待ち・手�
   assert.deepEqual(result[0].files, ["acceptance/sub/a.two.test.ts", "rules/a.one.rq"]);
 });
 
+test("同じ GOAL で人が確かめた manual だけを分数、棒、地図に加える", () => {
+  const f = mapFixture();
+  const goal = "GOAL-9bj3";
+  const manual = { kind: "Req", goal, statement: "例", verify: "manual" } as const;
+  const items = {
+    [goal]: { kind: "Goal", status: "active", confirmed: ["ok", "ok", "waiting", "noTest", "noRule"] },
+    "GOAL-m483": { kind: "Goal", status: "planned", confirmed: ["other"] },
+    ok: manual, unchecked: manual, other: manual, waiting: manual,
+    noTest: { ...manual, verify: "test" }, noRule: { ...manual, verify: "rule" },
+  } as const;
+  f.project.requirements = requirements({ items, waiting: { waiting: true } }, ["rules/unchecked.rq"], "");
+  assert.deepEqual(f.project.requirements.map(r => r.state),
+    ["confirmed", "manual", "manual", "pending", "untested", "untested"]);
+  const page = html(dashboard(f.api, now, f.project), null);
+  const m1 = page.match(/data-stage="M1">([^]*?)<\/article>/)![1];
+  assert.ok(m1.includes(">1 / 6 REQ<"));
+  assert.ok(m1.includes(`class="rm-fill" style="width:${1 / 6 * 100}%"`));
+  assert.match(page, /M1-confirmed cap-cell passed"><span><b>1 件<\/b> 人が確かめた/);
+  assert.match(page, /M1-manual cap-cell manual"><span><b>2 件<\/b> 手動確認/);
+});
+
 test("印、手動、検査ファイル、目的と入口、未テストの順に決める。サブコマンドも区別する", () => {
   const req = { kind: "Req", goal: "M2", statement: "例", verify: "test" } as const;
   const active = { ...req, goal: "M1" };
@@ -150,12 +171,26 @@ test("main の check は生成対象のコミットに一致する結果だけ�
   }, now, f.project);
   const page = html(data, null);
   assert.doesNotMatch(page, /公開しない応答|main check 成功/);
-  assert.match(text(page), /main check 取得不可.*テストか規則がある要件（REQ、合否は未確認）/);
-  for (const status of ["失敗", "実行中", "結果待ち", "取得不可"] as const) {
-    const guide = html({ ...data, check: { status, at: null } }, null).match(/<p class="guide">([^]*?)<\/p>/)![1];
-    assert.doesNotMatch(guide, /確かめ済み/);
-    assert.match(guide, /数字は「テストか規則がある要件（REQ、合否は未確認） \/ 全部の要件」/);
-    assert.match(guide, /数字と棒は「テストか規則がある要件（REQ、合否は未確認） \/ 全部の要件」/);
-  }
+  assert.match(text(page), /main check 取得不可.*テストと規則の合否だけが未確認です。/);
   assert.deepEqual(data.mergeable.map(p => p.number), [101, 102]);
+});
+
+test("main の検査が成功していないときも分数と棒は変えず、テストと規則の合否だけを未確認と書く", () => {
+  const mixed = capabilityFixture();
+  const example = dashboard(mixed.api, now, mixed.project);
+  const success = html(example, null);
+  assert.match(success, /人が確かめた要件も含めます。/);
+  assert.match(success, />3 \/ 7 REQ</);
+  for (const status of ["失敗", "実行中", "結果待ち", "取得不可"] as const) {
+    const rendered = html({ ...example, check: { status, at: null } }, null);
+    const guide = rendered.match(/<p class="guide">([^]*?)<\/p>/)![1];
+    assert.doesNotMatch(guide, /確かめ済み/);
+    assert.match(guide, /数字は「人が確かめた要件と、テストか規則がある要件 \/ 全部の要件」/);
+    assert.match(guide, /数字と棒は「人が確かめた要件と、テストか規則がある要件 \/ 全部の要件」/);
+    assert.match(guide, /テストと規則の合否だけが未確認です。/);
+    assert.match(rendered, />3 \/ 7 REQ</);
+    assert.deepEqual(rendered.match(/class="rm-fill"[^>]+/g), success.match(/class="rm-fill"[^>]+/g));
+    assert.match(rendered, /badge passed">人が確かめた/);
+    assert.doesNotMatch(rendered, /badge passed">確かめ済み/);
+  }
 });

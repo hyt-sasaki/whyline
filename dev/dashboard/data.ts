@@ -117,7 +117,7 @@ export function dashboard(api: Api, now: number, source?: Project) {
     const { after = [], budget = "" } = stage.goal as { after?: string[]; budget?: string };
     return {
       ...stage, after, budget, assigned,
-      reqTotal: reqs.length, tested: reqs.filter(r => r.state === "tested").length,
+      reqTotal: reqs.length, counted: reqs.filter(r => r.state === "tested" || r.state === "confirmed").length,
     };
   });
   const board = { ...roadmapData, stages, reqTotal: stages.reduce((sum, s) => sum + s.reqTotal, 0) };

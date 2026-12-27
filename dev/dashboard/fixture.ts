@@ -108,14 +108,15 @@ export function capabilityFixture() {
   const req = (statement: string, goal = active, verify: "manual" | "rule" | "test" = "test") =>
     ({ kind: "Req", goal, statement, verify } as const);
   const items = {
-    [active]: { kind: "Goal", status: "active" },
-    [planned]: { kind: "Goal", status: "planned" },
+    [active]: { kind: "Goal", status: "active", confirmed: ["REQ-bt3z"] },
+    [planned]: { kind: "Goal", status: "planned", confirmed: ["REQ-amv5"] },
     [empty]: { kind: "Goal", status: "planned" },
     "REQ-2cmn": req("同じ差分で両方のパスを変えたことを検出する"),
     "REQ-mmw4": req("循環を検出する", active, "rule"),
     "REQ-26ed": req("状態遷移を読み取る", planned),
     "REQ-f8py": req("テストのない要件を検出する", active, "rule"),
     "REQ-bt3z": req("初期化した状態を読む", active, "manual"),
+    "REQ-amv5": req("出力を手作業で確かめる", active, "manual"),
     "REQ-w9qt": req("雛形に設定をコピーしない"),
     "REQ-jv5k": req("手作業で確かめる", empty, "manual"),
     "REQ-zzzz": req("割り当てのない例 <script> & \"引用\""),
