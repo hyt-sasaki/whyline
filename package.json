@@ -19,6 +19,9 @@
   },
   "files": [
     "dist",
+    "config/dependency-cruiser.cjs",
+    "config/layers",
+    "config/tsconfig.json",
     "src/template",
     "rules",
     "ledger/schema.cue"
