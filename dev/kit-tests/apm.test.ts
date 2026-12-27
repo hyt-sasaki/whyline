@@ -11,7 +11,7 @@ test("apm/ installs only whyline and its whyline-check skill for Claude Code and
   const cwd = join(dir, "consumer");
   execFileSync("git", ["init", "-q", cwd]);
 
-  const source = join(import.meta.dirname, "../apm");
+  const source = join(import.meta.dirname, "../../apm");
   const install = spawnSync("apm", ["install", source, "--target", "claude,codex"], {
     cwd, encoding: "utf8", timeout: 30_000,
     env: { ...process.env, HOME: dir, APM_HOME: join(dir, "apm-home") },

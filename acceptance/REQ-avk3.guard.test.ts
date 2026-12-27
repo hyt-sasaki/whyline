@@ -7,11 +7,11 @@
 // One test on purpose: while REQ-avk3 is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { GOAL, KIT, REQ, SPEC, ledger, makeRepo, pathWithoutCue, pendingMarker } from "./run.ts";
+import { GOAL, KIT, REQ, SPEC, kitCopy, ledger, makeRepo, pathWithoutCue, pendingMarker } from "./run.ts";
 
 const BASE = {
   "ledger/ledger.cue": ledger(GOAL, REQ, SPEC),
@@ -52,23 +52,6 @@ function repo(t: TestContext) {
   };
   git("switch", "-qc", "work");
   return { dir, git, put, commit };
-}
-
-/** The kit's working tree as a repository of its own, on a branch that has changed one implementation file. */
-function kitCopy(t: TestContext): string {
-  const files = spawnSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: KIT, encoding: "utf8" }).stdout;
-  const dir = makeRepo({ "ledger/fixture.cue": ledger(`paths: "src/": "impl"`, `paths: "acceptance/": "contract"`) });
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  for (const path of files.split("\0")) {
-    if (path && existsSync(join(KIT, path))) cpSync(join(KIT, path), join(dir, path), { verbatimSymlinks: true });
-  }
-  for (const args of [["add", "-A"], ["commit", "-qm", "kit"], ["update-ref", "refs/remotes/origin/main", "HEAD"]]) {
-    const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { cwd: dir, encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-  }
-  symlinkSync(join(KIT, "node_modules"), join(dir, "node_modules"));
-  writeFileSync(join(dir, "src/new.ts"), "// changed\n");
-  return dir;
 }
 
 function guard(cwd: string, call: Call, env: { PATH?: string } = {}) {
@@ -199,7 +182,8 @@ test("whyline guard denies the opposite side of a one-sided branch and stays sil
 
   // The kit's own repository calls the guard from both agents. Run its real hook commands in a copy that has
   // classes and an implementation change: the call must reach the guard, and the denial must reach the agent.
-  const kit = kitCopy(t);
+  const kit = kitCopy(t, `paths: "src/": "impl"`, `paths: "acceptance/": "contract"`);
+  writeFileSync(join(kit, "src/new.ts"), "// changed\n");
   const outside = join(tmpdir(), "outside");
   const notebook = (notebook_path: string): Call => ({ tool_name: "NotebookEdit", tool_input: { notebook_path } });
   const claude = [edit, write, notebook];
