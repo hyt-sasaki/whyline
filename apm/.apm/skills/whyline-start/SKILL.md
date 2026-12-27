@@ -16,7 +16,8 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 6. 手元で試す場合は手順 5 に代えて `apm install "<同じコミットの配布元の絶対パス>/apm" --target claude,codex` を実行する。
 7. `./node_modules/.bin/whyline init` を実行し、生成された `mise.toml` の内容を確認してから `mise trust` を実行する。
 8. `.gitignore` に `node_modules/` を追加し、比較元の `origin/main` または `main` を確認する。
-   まだコミットがなければ、`main` で `.gitignore` と手順 4〜7 で作ったファイル一式（`package.json`、`package-lock.json`、`apm.yml`、`apm.lock.yaml`、`.agents/`、`.claude/`、`.codex/`、`mise.toml`、`mise.lock`、`ledger/`）を最初にコミットする。
+   まだコミットがなければ、`.gitignore` と手順 4〜7 で作ったファイル一式（`package.json`、`package-lock.json`、`apm.yml`、`apm.lock.yaml`、`.agents/`、`.claude/`、`.codex/`、`mise.toml`、`mise.lock`、`ledger/`）を `git status --short` で確認する。
+   手順 9 の `schema.cue` の `#PathClass` を参照し、`ledger/paths.cue` の `paths` でこれらを分類してから、`main` に一式を最初にコミットする。
 9. `node_modules/@whyline/kit/ledger/schema.cue` の `#ID` に従い、種類名に `-` と 4 文字を続けて各 ID を自分で決める。
    同じスキーマに従って `ledger/project.cue` の `nodes` に最初の目的（GOAL）、仕様（SPEC）、要求（REQ）を書く。
 10. REQ に確認する操作と期待する結果、確かめ方を書き、`goal` で GOAL を、SPEC の `reqs` で REQ を指す。
