@@ -21,6 +21,7 @@ code{font-size:.92em}
 .kicker{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding-bottom:11px;border-bottom:2px solid var(--ink);color:var(--sub);font-size:13px;font-weight:600}
 .kicker span:first-child{color:var(--green);font-weight:800;letter-spacing:.07em}
 .lede{max-width:46em}
+.revision{margin-top:10px}
 aside{margin-top:18px;padding:12px 16px;background:#fff7e7;border-left:4px solid #b5640e;font-size:14px;line-height:1.7}
 aside strong{color:#783c08;display:block;margin-bottom:3px;font-size:15px}
 aside ol{list-style-position:outside;padding-left:1.45em}
@@ -91,14 +92,14 @@ section{margin-top:23px}
 <header>
 <div class="kicker"><span>WHYLINE &nbsp; / &nbsp; #283</span><span>PR の「何が変わるか」と「判断してほしいこと」</span></div>
 <h1>最初のテストはどこに書く？</h1>
-<p class="lede">要求（REQ）のテストは <strong><code>acceptance/</code></strong> に書きます。<a href="https://github.com/hyt-sasaki/whyline/issues/36" target="_blank" rel="noopener">空のリポジトリでの試行</a> では、置き場所と TypeScript の準備で 2 回止まりました。初めて使う人に <code>whyline-start</code> の 13 手順の中で両方を案内します。</p>
+<p class="lede">要求（REQ）のテストは <strong><code>acceptance/</code></strong> に書きます。<a href="https://github.com/hyt-sasaki/whyline/issues/36" target="_blank" rel="noopener">空のリポジトリでの試行</a> では、置き場所と TypeScript の準備で 2 回止まりました。この PR は <code>whyline-start</code> の中で両方を案内します。</p>
+<p class="lede revision"><strong>レビュー後に直したのは手順 4 の 1 行です。</strong> 配布元で <code>npm pack</code> の前に <a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/apm/.apm/skills/whyline-start/SKILL.md#L11" target="_blank" rel="noopener"><code>npm ci</code> を実行</a>します。</p>
 <aside>
-<strong>マージは保留　｜　未検証 4 件</strong>
+<strong>本体の検査　｜　未検証 3 件</strong>
 <ol>
-<li>検査の担当による初見の再試行。</li>
-<li>whyline 本体の全検査は main の必須チェックを取得できず停止（HTTP 403）。</li>
-<li>本体の開発用スキルの再取得も停止（HTTP 403）。</li>
-<li>Issue と PR の本文にある ID の GitHub 経由での照合。手元の定義とは照合済みです。</li>
+<li>main の必須チェックとの照合（取得時に HTTP 403）。</li>
+<li>開発用スキルの再取得（HTTP 403）。</li>
+<li>GitHub 経由での Issue・PR 本文の ID 照合。手元では照合済みです。</li>
 </ol>
 </aside>
 </header>
@@ -106,10 +107,10 @@ section{margin-top:23px}
 <p class="label">配布する SKILL.md　／　手順 11 の実際の文面</p>
 <figure>
 <div class="diff removed"><a href="https://github.com/hyt-sasaki/whyline/blob/df76684/apm/.apm/skills/whyline-start/SKILL.md#L18" target="_blank" rel="noopener">変更前</a><div>自動で確かめる REQ は <mark>whyline-change の手順でテストか規則を用意し</mark>、未実装なら実装待ちの印を付ける。</div></div>
-<div class="diff added"><a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/apm/.apm/skills/whyline-start/SKILL.md#L24-L25" target="_blank" rel="noopener">変更後</a><div>自動で確かめる REQ には受け入れテストか規則を用意する。受け入れテストは <mark><code>acceptance/&lt;REQ の ID&gt;.&lt;確かめること&gt;.test.ts</code> に <code>node:test</code></mark> で書く。未実装なら whyline-change の手順 4 に従って実装待ちの印を付ける。</div></div>
+<div class="diff added"><a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/apm/.apm/skills/whyline-start/SKILL.md#L24-L25" target="_blank" rel="noopener">変更後</a><div>自動で確かめる REQ には受け入れテストか規則を用意する。受け入れテストは <mark><code>acceptance/&lt;REQ の ID&gt;.&lt;確かめること&gt;.test.ts</code> に <code>node:test</code></mark> で書く。未実装なら whyline-change の手順 4 に従って実装待ちの印を付ける。</div></div>
 <svg class="trace" viewBox="0 0 340 168" role="img" aria-labelledby="trace-title trace-desc" data-deps-map="">
 <title id="trace-title">手順 11 からテストと実装待ちの印へ</title>
-<desc id="trace-desc">変更前はテストの作り方を別の手順に委ねていました。変更後はテストをその場で書き、未実装なら印を付けるためだけに手順 4 に進みます。</desc>
+<desc id="trace-desc">変更前はテストの作り方を別の手順に委ねていました。変更後はテストをその場で書き、未実装なら印を付けるためだけに whyline-change の手順 4 に進みます。</desc>
 <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#006951"/></marker></defs>
 <g fill="none" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">
 <path d="M66 30H145M191 30H216" stroke="#ae4a2d" stroke-dasharray="4 5"/>
@@ -128,7 +129,7 @@ section{margin-top:23px}
 <rect x="217" y="12" width="112" height="36" rx="4" fill="#fff5ee" stroke="#aa583b" stroke-dasharray="4 3" id="unknown"/>
 <text class="before" x="273" y="35" text-anchor="middle" data-explainer-shape="unknown">テストはどこ？</text>
 </a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/apm/.apm/skills/whyline-start/SKILL.md#L24-L25" target="_blank" rel="noopener">
+<a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/apm/.apm/skills/whyline-start/SKILL.md#L24-L25" target="_blank" rel="noopener">
 <circle cx="45" cy="95" r="19" fill="#006951"/>
 <text x="45" y="100" text-anchor="middle" style="fill:white">11</text>
 <path d="M114 75H200L216 91V113H114Z" fill="#e2f5ed" stroke="#006951" stroke-width="1.7"/>
@@ -137,61 +138,90 @@ section{margin-top:23px}
 </a>
 <text x="305" y="71" class="small after" text-anchor="middle">検査へ</text>
 <text x="104" y="143" class="small" text-anchor="end">未実装なら</text>
-<a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/apm/.apm/skills/whyline-change/SKILL.md#L11" target="_blank" rel="noopener">
+<a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/apm/.apm/skills/whyline-change/SKILL.md#L11" target="_blank" rel="noopener">
 <path d="M249 157V120L275 124 265 130 275 136 249 133Z" fill="#dff5eb" stroke="#006951" stroke-width="1.8"/>
-<text x="115" y="143" class="small after">印は手順 4</text>
+<text x="115" y="143" class="small after">印を付ける</text>
 </a>
 </svg>
-<figcaption>変更後はテストをその場で書き、実装待ちの印だけを <a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/apm/.apm/skills/whyline-change/SKILL.md#L10-L11" target="_blank" rel="noopener">whyline-change</a> で確認します。図の線は手順の流れです。</figcaption>
+<figcaption>変更後はテストをその場で書き、実装待ちの印だけを <a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/apm/.apm/skills/whyline-change/SKILL.md#L10-L11" target="_blank" rel="noopener">whyline-change の手順 4</a> で確認します。図の線は手順の流れです。</figcaption>
 </figure>
 </section>
 <section>
 <h2>型検査の準備はいつする？</h2>
-<p>手順 4 で CLI と一緒に済ませます。導入先の検査では定義と受け入れテストの両方を確かめます。</p>
+<p><code>whyline-start</code> の手順 4 で、配布元と導入先の両方を準備します。取り出したばかりの配布元で先に <code>npm pack</code> を実行すると、<a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/package.json#L26-L28" target="_blank" rel="noopener">ビルドに必要な TypeScript</a> がなくて止まります。</p>
+<figure>
+<div class="diff removed"><a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/apm/.apm/skills/whyline-start/SKILL.md#L11" target="_blank" rel="noopener">レビュー前</a><div>配布元のルートで <code>git rev-parse HEAD</code> が出すコミット SHA を記録し、そのコミットで <mark><code>npm pack</code></mark> を実行する。</div></div>
+<div class="diff added"><a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/apm/.apm/skills/whyline-start/SKILL.md#L11" target="_blank" rel="noopener">修正後</a><div>配布元のルートで <code>git rev-parse HEAD</code> が出すコミット SHA を記録し、そのコミットで <mark><code>npm ci</code></mark> と <code>npm pack</code> をこの順に実行する。</div></div>
+<figcaption>手順 4 の冒頭です。<a href="https://github.com/hyt-sasaki/whyline/pull/289#pullrequestreview-6519604011" target="_blank" rel="noopener">初見の再試行</a> では手順 13 まで進めましたが、配布元には依存パッケージがすでに入っていました。今回は空の場所に配布元を取り出して確かめました。</figcaption>
+</figure>
+</section>
+<section>
+<h2>最初の検査までに何を決める？</h2>
 <ol class="flow">
-<li><span class="num">1</span><b>何ができれば達成か</b><p>目的と制約に加え、<a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/ledger/schema.cue#L15-L21" target="_blank" rel="noopener">達成の目安と予算</a> を聞きます。例は「書名を入力してすぐに確認できる」「1 時間、費用なし」です。</p></li>
-<li><span class="num">4</span><b>どの版を入れるか</b><p>CLI とスキルは同じコミットから。<a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/src/template/mise.toml#L1-L4" target="_blank" rel="noopener">雛形の Node.js 24</a> に合わせ、TypeScript と <code>@types/node@24</code> を入れます。</p></li>
-<li><span class="num">8</span><b>何を最初のコミットに含めるか</b><p><code>node_modules/</code> を除外し、<a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/apm/.apm/skills/whyline-start/SKILL.md#L18-L20" target="_blank" rel="noopener">生成した一式</a> を検査側・実装側・どちらでもないものに分けます。例えば <code>apm.yml</code> は検査側にしました。分類を雛形のままにすると、今回の例では 7 件の違反になりました。</p></li>
-<li><span class="num">9</span><b>どう名前を付けるか</b><p><a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/ledger/schema.cue#L5-L8" target="_blank" rel="noopener">種類名と 4 文字</a> で ID を決めます。書名を登録する要求を <code>REQ-bk01</code> とすると、テストは <code>acceptance/REQ-bk01.add-title.test.ts</code> です。</p></li>
-<li><span class="num">12</span><b>失敗したのはなぜか</b><p>実装待ちの印を付けたテストが失敗しても、<code>pending</code> だけなら導入先の検査は終了 0 です。<a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/apm/.apm/skills/whyline-start/SKILL.md#L26-L30" target="_blank" rel="noopener">失敗の理由</a> が未実装だと確かめ、定義・テスト・印を次のコミットにまとめます。</p></li>
+<li><span class="num">1</span><b>何ができれば達成か</b><p>目的と制約に加え、<a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/ledger/schema.cue#L15-L21" target="_blank" rel="noopener">達成の目安と予算</a> を聞きます。例は「書名を入力してすぐに確認できる」「1 時間、費用なし」です。</p></li>
+<li><span class="num">4</span><b>どの版を入れるか</b><p>配布元で記録したコミットから CLI とスキルを入れます。導入先では <a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/src/template/mise.toml#L1-L4" target="_blank" rel="noopener">雛形の Node.js 24</a> に合わせ、TypeScript と <code>@types/node@24</code> を入れます。</p></li>
+<li><span class="num">8</span><b>何を最初のコミットに含めるか</b><p><code>node_modules/</code> を除外し、<a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/apm/.apm/skills/whyline-start/SKILL.md#L18-L20" target="_blank" rel="noopener">生成した一式</a> を検査側・実装側・どちらでもないものに分けます。例えば <code>apm.yml</code> は検査側にしました。分類を雛形のままにすると、今回の例では 7 件の違反になりました。</p></li>
+<li><span class="num">9</span><b>どう名前を付けるか</b><p><a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/ledger/schema.cue#L5-L8" target="_blank" rel="noopener">種類名と 4 文字</a> で ID を決めます。書名を登録する要求を <code>REQ-bk01</code> とすると、テストは <code>acceptance/REQ-bk01.add-title.test.ts</code> です。</p></li>
+<li><span class="num">12</span><b>失敗したのはなぜか</b><p>実装待ちの印を付けたテストが失敗しても、<code>pending</code> だけなら導入先の検査は終了 0 です。<a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/apm/.apm/skills/whyline-start/SKILL.md#L26-L30" target="_blank" rel="noopener">失敗の理由</a> が未実装だと確かめ、定義・テスト・印を次のコミットにまとめます。</p></li>
 </ol>
 <div class="question">
 <details><summary>実装ができてテストが通ったら、印を残したままでも検査は通る？</summary>
-<p>検査は止まります。テストが通っても印が残ると、<a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/src/tools/test.ts#L122-L126" target="_blank" rel="noopener">判定は違反</a> になります。<a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/src/kernel/check-output.ts#L25-L30" target="_blank" rel="noopener">終了コードを決める処理</a> は違反だけを数えます。</p></details>
+<p>検査は止まります。テストが通っても印が残ると、<a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/src/tools/test.ts#L122-L126" target="_blank" rel="noopener">判定は違反</a> になります。<a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/src/kernel/check-output.ts#L25-L30" target="_blank" rel="noopener">終了コードを決める処理</a> は違反だけを数えます。</p></details>
 </div>
 </section>
 <section id="record">
 <h2>確かめたこと</h2>
-<p class="fine">確かめたコミット　<a class="mono" href="https://github.com/hyt-sasaki/whyline/commit/da74ab7" target="_blank" rel="noopener">da74ab79652cb76f8a925f944e06a0a1bc68e0f9</a></p>
-<p class="fine">01〜03 は導入先、04 はマージ前に残る確認です。各項目を開くと結果と根拠を読めます。</p>
+<p class="fine">確かめたコミット　<a class="mono" href="https://github.com/hyt-sasaki/whyline/commit/82dd085" target="_blank" rel="noopener">82dd08552916b3c071590da8edb102fd039063a1</a></p>
+<p class="fine">01 は配布元と導入先、02〜03 は導入先、04 は本体で残る確認です。各項目を開くと結果と根拠を読めます。</p>
 <details class="record">
-<summary><span>01</span>同じ SHA の CLI とスキルを両方の経路で導入　<span>通った</span></summary>
-<p>手順 5 の GitHub 経由と手順 6 の手元のパス経由で、同じ手順と型を導入できるか確かめました。</p>
+<summary><span>01</span>新しく取り出した配布元から CLI とスキルを導入　<span>通った</span></summary>
+<p>配布元に <code>node_modules/</code> も <code>dist/</code> もない状態から、手順 4 で配布物を作れるか、手順 5 と 6 のどちらからでも導入できるかを確かめました。</p>
 <dl>
 <dt>自動の検査で足りない理由</dt>
-<dd><a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/dev/kit-tests/apm.test.ts#L19-L30" target="_blank" rel="noopener">配布テスト</a> は手元のフォルダーを使います。公開した SHA の指定や npm で実際に入る型の版は対象外です。</dd>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/dev/kit-tests/apm.test.ts#L19-L30" target="_blank" rel="noopener">配布テスト</a> は依存パッケージが入った環境で動きます。取り出したばかりの配布元で手順 4 のコマンドが足りるかは分かりません。</dd>
 <dt>確かめ方と結果</dt>
-<dd>同じ配布物を 2 つの空のリポジトリに入れ、スキルの導入元だけを変えました。両方で <code>.agents/</code> と <code>.claude/</code> の対象 2 ファイルが原本と一致し、Node.js と型のメジャーバージョンはともに 24 でした。<strong class="status">通った。</strong></dd>
+<dd>レビュー前の手順では <code>tsc</code> が見つからず終了 1 でした。修正後は <code>npm ci</code> で 60 パッケージを入れ、<code>npm pack</code> で配布物を作れました。これを 2 つの空のリポジトリに入れ、スキルの導入元だけを変えました。両方で <code>.agents/</code> と <code>.claude/</code> の対象 2 ファイルが原本と一致し、Node.js と型のメジャーバージョンはともに 24 でした。<strong class="status">通った。</strong></dd>
 <dt>これで足りると言える理由</dt>
-<dd>初期化前に読んだ雛形と生成された設定は同じでした。両方の導入先で、配布されたスキルに登場するコマンドも照合しました。</dd>
+<dd>配布元は毎回新しく取り出しました。GitHub から同じコミットを取り出して作った配布物も、手元の配布物とバイト単位で一致しました。両方の導入先で設定を雛形と照らし、スキルが案内するコマンドの有無も確かめました。</dd>
 </dl>
-<details><summary>手順 4〜7 のコマンドと出力（抜粋）</summary>
-<pre>配布元
+<details><summary>修正前のエラーと手順 4〜7 のコマンド・出力（抜粋）</summary>
+<pre>レビュー前の配布元（絶対パスの先頭を省略）
+$ npm pack
+&gt; node node_modules/typescript/bin/tsc -p src/tsconfig.build.json
+Error: Cannot find module &#x27;…/node_modules/typescript/bin/tsc&#x27;
+終了コード 1
+
+別の場所に取り出した修正後の配布元
 $ git rev-parse HEAD
-da74ab79652cb76f8a925f944e06a0a1bc68e0f9
-$ npm pack --silent --pack-destination &lt;保存先&gt;
+82dd08552916b3c071590da8edb102fd039063a1
+$ npm ci
+added 60 packages in 2s
+$ npm pack
+&gt; node node_modules/typescript/bin/tsc -p src/tsconfig.build.json
+npm notice total files: 33
 whyline-kit-0.0.0.tgz
+終了コード 0
+
+GitHub からも同じコミットを新しく取り出して比較
+$ git rev-parse HEAD
+82dd08552916b3c071590da8edb102fd039063a1
+$ npm ci
+added 60 packages in 1s
+$ npm pack
+whyline-kit-0.0.0.tgz
+$ cmp whyline-kit-0.0.0.tgz &quot;&lt;手元の配布元&gt;/whyline-kit-0.0.0.tgz&quot;
+出力なし、終了コード 0
 
 導入先 2 か所で同じ配布物を使用
-$ npm install --save-dev &quot;&lt;保存先&gt;/whyline-kit-0.0.0.tgz&quot; typescript @types/node@24
+$ npm install --save-dev &quot;&lt;配布元の絶対パス&gt;/whyline-kit-0.0.0.tgz&quot; typescript @types/node@24
 $ npm ls --depth=0
 ├── @types/node@24.19.5
 ├── @whyline/kit@0.0.0
 └── typescript@7.1.2
 
 手順 5（GitHub）
-$ apm install &quot;hyt-sasaki/whyline/apm#da74ab79652cb76f8a925f944e06a0a1bc68e0f9&quot; --target claude,codex
-  [+] github.com/hyt-sasaki/whyline/apm #da74ab79652cb76f8a925f944e06a0a1bc68e0f9 @da74ab79
+$ apm install &quot;hyt-sasaki/whyline/apm#82dd08552916b3c071590da8edb102fd039063a1&quot; --target claude,codex
+  [+] github.com/hyt-sasaki/whyline/apm #82dd08552916b3c071590da8edb102fd039063a1 @82dd0855
 手順 6（手元）
 $ apm install &quot;&lt;配布元の絶対パス&gt;/apm&quot; --target claude,codex
   |-- 5 skill(s) integrated -&gt; .agents/skills/, .claude/skills/
@@ -211,11 +241,11 @@ $ mise trust</pre>
 <p>初期化で作る 3 項目に npm と APM の生成物を加えても、検査が止まらないか確かめました。</p>
 <dl>
 <dt>自動の検査で足りない理由</dt>
-<dd><a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/dev/sandbox.ts#L14-L28" target="_blank" rel="noopener">既存の試行用リポジトリ</a> は初回コミットを雛形の 3 項目に限っています。スキルの配置先とロックファイルの分類漏れは分かりません。</dd>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/dev/sandbox.ts#L14-L28" target="_blank" rel="noopener">既存の試行用リポジトリ</a> は初回コミットを雛形の 3 項目に限っています。スキルの配置先とロックファイルの分類漏れは分かりません。</dd>
 <dt>確かめ方と結果</dt>
 <dd>初回に手元の経路では 27 ファイル、GitHub 経由ではライセンスの写し 10 ファイルを含む 37 ファイルをコミットしました。手元の経路で <code>ledger/paths.cue</code> だけを雛形に戻すと 7 件の違反で終了 1、分類を戻すと 0 件で終了 0 です。<strong class="status">通った。</strong></dd>
 <dt>これで足りると言える理由</dt>
-<dd><a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/src/tools/check.ts#L36-L51" target="_blank" rel="noopener">検査対象はコミット済みのパス</a> です。2 経路とも生成物をコミットした状態で確かめ、未追跡のファイルは残りませんでした。</dd>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/src/tools/check.ts#L36-L51" target="_blank" rel="noopener">検査対象はコミット済みのパス</a> です。2 経路とも生成物をコミットした状態で確かめ、未追跡のファイルは残りませんでした。</dd>
 </dl>
 <details><summary>コミットした範囲、7 件の内訳と比較結果</summary>
 <pre>$ git status --short
@@ -268,11 +298,11 @@ $ mise run check
 <p>書名の登録を例に、実装待ちの理由を読んでからコミットし、そのあとも同じ結果になるか確かめました。</p>
 <dl>
 <dt>自動の検査で足りない理由</dt>
-<dd><a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/acceptance/REQ-csb2.init-check-runs-tests.test.ts#L42-L56" target="_blank" rel="noopener">既存の受け入れテスト</a> は型検査に必要なファイルをコピーします。手順 4 のインストールから手順 13 のコミットまでの組み合わせは試していません。</dd>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/acceptance/REQ-csb2.init-check-runs-tests.test.ts#L42-L56" target="_blank" rel="noopener">既存の受け入れテスト</a> は型検査に必要なファイルをコピーします。手順 4 のインストールから手順 13 のコミットまでの組み合わせは試していません。</dd>
 <dt>確かめ方と結果</dt>
 <dd>本の登録を確かめるテストを <code>node:test</code> で書き、実装待ちの印を付けました。失敗の理由にある <code>src/books.mjs</code> は実際にまだありません。どちらの経路でも、コミット前後ともに <code>pending</code> は 1 件で終了 0 でした。<strong class="status">通った。</strong></dd>
 <dt>これで足りると言える理由</dt>
-<dd><a href="https://github.com/hyt-sasaki/whyline/blob/da74ab7/src/tools/test.ts#L99-L107" target="_blank" rel="noopener">実装待ちの型検査</a> を通ってテストが動き、<code>cannot evaluate</code> は出ませんでした。導入元が違っても 4 回の出力は一致しました。</dd>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/82dd085/src/tools/test.ts#L99-L107" target="_blank" rel="noopener">実装待ちの型検査</a> を通ってテストが動き、<code>cannot evaluate</code> は出ませんでした。導入元が違っても 4 回の出力は一致しました。</dd>
 </dl>
 <details><summary>実際に書いたテストと検査結果（抜粋）</summary>
 <pre>acceptance/REQ-bk01.add-title.test.ts
@@ -306,32 +336,31 @@ $ git status --short --branch
 </details>
 </details>
 <details class="record">
-<summary><span>04</span>マージ前に残る確認　<span class="stop">未検証 4 件</span></summary>
-<p>初見の再試行と、whyline 本体で外部に照会する検査が残っています。</p>
+<summary><span>04</span>マージ前に残る確認　<span class="stop">未検証 3 件</span></summary>
+<p><a href="https://github.com/hyt-sasaki/whyline/pull/289#pullrequestreview-6519604011" target="_blank" rel="noopener">検査の担当のレビュー</a> では、修正前の初見の再試行と本体の全検査はともに終了 0 でした。今回の変更は配布元での <code>npm ci</code> の追記だけです。</p>
 <dl>
 <dt>自動の検査で足りない理由</dt>
-<dd>初めて読む人がどこで迷うかは自動で判定できません。ほかの 3 件は GitHub への照会が必要です。</dd>
+<dd>前回の結果だけでは新しいコミットでの結果は分かりません。次の 3 件は GitHub への照会が必要です。</dd>
 <dt>確かめ方と結果</dt>
-<dd>① 初見の再試行は検査の担当が行います。② main の必須チェックと ③ 外部スキルの取得は HTTP 403 でした。④ 本文の ID 照合は GitHub から取得できず、手元で Issue と PR 案を定義に照らしました。<strong class="stop">未検証（別の読み手による試行と外部への再照会が必要）。</strong></dd>
+<dd>① main の必須チェックと ② 外部スキルの取得は HTTP 403 でした。③ 本文の ID 照合は GitHub から取得できず、別に取得した Issue と PR の本文を手元の定義に照らしました。<strong class="stop">未検証（GitHub への再照会が必要）。</strong></dd>
 <dt>この確認で分かる範囲</dt>
-<dd>手元の試行で確認できたのは、案内した手順が実行できるところまでです。初見の再試行と、接続できる環境での検査を待ってマージを判断します。</dd>
+<dd>配布元から導入先までの手順は今回のコミットで動きました。本体の全検査は終了コード 2 でした。全検査と本文の照合は、接続できる環境での確認が残っています。</dd>
 </dl>
-<details><summary>whyline 本体の検査で止まった箇所と本文の照合（抜粋）</summary><pre>$ mise run check
+<details><summary>whyline 本体の検査で止まった箇所と本文の照合（抜粋）</summary><pre>$ mise run --continue-on-error check
 [check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+[check:skills]     - GitHub refused the anonymous request to github.com while verifying that commit 4b36f09c2754e7663f93afe1ee8b79b684e59356 of https://github.com/DietrichGebert/ponytail.git is reachable (HTTP 403) without an auth challenge, so APM sent no credential.
+[check:skills] [x] 2 of 8 check(s) failed
 終了コード 2
 
-$ mise run check:skills
-- GitHub refused the anonymous request to github.com while verifying that commit 4b36f09c2754e7663f93afe1ee8b79b684e59356 of https://github.com/DietrichGebert/ponytail.git is reachable (HTTP 403) without an auth challenge, so APM sent no credential.
-[x] 2 of 8 check(s) failed
-終了コード 1
-
 $ mise run body:check 283
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。
+$ mise run body:check 289
 本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。
 
 手元の定義と dev/body-check.ts で照合
 Issue #283 IDs: REQ-tv22 undefined: 0
-title IDs: REQ-tv22 undefined: 0
-body IDs: none undefined: 0</pre></details>
+PR #289 title IDs: REQ-tv22 undefined: 0
+PR #289 body IDs: none undefined: 0</pre></details>
 </details>
 </section>
 <p class="smallnote">対象は <a href="https://github.com/hyt-sasaki/whyline/issues/283" target="_blank" rel="noopener">Issue #283</a> の配布用スキル 2 ファイルです。CLI、雛形、規則に変更はありません。</p>
