@@ -108,19 +108,22 @@ export function capabilityFixture() {
   const req = (statement: string, goal = active, verify: "manual" | "rule" | "test" = "test") =>
     ({ kind: "Req", goal, statement, verify } as const);
   const items = {
-    [active]: { kind: "Goal", status: "active" },
-    [planned]: { kind: "Goal", status: "planned" },
+    [active]: { kind: "Goal", status: "active", confirmed: ["REQ-bt3z", "REQ-qprx"] },
+    [planned]: { kind: "Goal", status: "planned", confirmed: ["REQ-amv5"] },
     [empty]: { kind: "Goal", status: "planned" },
     "REQ-2cmn": req("同じ差分で両方のパスを変えたことを検出する"),
     "REQ-mmw4": req("循環を検出する", active, "rule"),
     "REQ-26ed": req("状態遷移を読み取る", planned),
     "REQ-f8py": req("テストのない要件を検出する", active, "rule"),
     "REQ-bt3z": req("初期化した状態を読む", active, "manual"),
+    "REQ-amv5": req("別の目的にだけ記録がある", active, "manual"),
+    "REQ-vvf7": req("まだ記録がない", active, "manual"),
+    "REQ-qprx": req("記録があっても実装待ち", active, "manual"),
     "REQ-w9qt": req("雛形に設定をコピーしない"),
     "REQ-jv5k": req("手作業で確かめる", empty, "manual"),
     "REQ-zzzz": req("割り当てのない例 <script> & \"引用\""),
   } as const;
-  f.project.requirements = requirements({ items, waiting: { "REQ-f8py": true } }, [
+  f.project.requirements = requirements({ items, waiting: { "REQ-f8py": true, "REQ-qprx": true } }, [
     "acceptance/REQ-2cmn.mixed-change.test.ts", "rules/REQ-2cmn.mixed-change.rq",
     "rules/REQ-mmw4.decision-cycle.rq", "rules/REQ-f8py.unverified.rq",
   ], "Usage: whyline init | whyline check");
@@ -215,6 +218,10 @@ function responses(issues: ReturnType<typeof issue>[], pulls: ReturnType<typeof 
     }];
   }));
   const items = (ids: number[]) => ids.map(id => issues.find(i => i.number === id)!);
+  const checkRun = {
+    app: { slug: "github-actions" }, name: "check", status: "completed",
+    conclusion: "success", completed_at: "2026-12-22T02:18:00Z",
+  };
   const api: Api = (method, path, input) => {
     if (method === "POST" && path === "graphql") {
       const { query, variables } = input as { query: string; variables: { ids: string[]; id?: string } };
@@ -236,10 +243,7 @@ function responses(issues: ReturnType<typeof issue>[], pulls: ReturnType<typeof 
     if (method !== "GET") throw new Error(`読み取り以外の呼び出し ${method}`);
     if (!path) return { full_name: repo, visibility: "public", private: false };
     if (/^commits\/[0-9a-f]{40}\/check-runs\?check_name=check&filter=latest&per_page=100$/.test(path)) {
-      return { total_count: 1, check_runs: [{
-        head_sha: path.split("/")[1], app: { slug: "github-actions" }, name: "check",
-        status: "completed", conclusion: "success", completed_at: "2026-12-22T02:18:00Z",
-      }] };
+      return { total_count: 1, check_runs: [{ ...checkRun, head_sha: path.split("/")[1] }] };
     }
     if (path === "issues?state=all&sort=created&direction=asc&per_page=100&page=1") {
       return [...issues, ...pulls.map(p => ({ ...p, pull_request: {} }))];
@@ -264,5 +268,5 @@ function responses(issues: ReturnType<typeof issue>[], pulls: ReturnType<typeof 
     }
     throw new Error(`未定義の API ${path}`);
   };
-  return { api, issues, pulls, deps, evidence };
+  return { api, issues, pulls, deps, evidence, checkRun };
 }

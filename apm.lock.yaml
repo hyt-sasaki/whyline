@@ -396,7 +396,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:8a31b146dc6577d908900c11bdf081a0830c3ab6b5954bace92327e9afb295bd
+  content_hash: sha256:aee2a01de18aa2e75ec8ebdd7b480e8c042cd466424bbdd5f67756c53ee3cfb7
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/naruhodo
@@ -1107,7 +1107,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:8a31b146dc6577d908900c11bdf081a0830c3ab6b5954bace92327e9afb295bd
+  content_hash: sha256:aee2a01de18aa2e75ec8ebdd7b480e8c042cd466424bbdd5f67756c53ee3cfb7
 - kind: project-relative
   target: claude
   value: .claude/skills/naruhodo
@@ -1786,10 +1786,10 @@ local_deployed_file_hashes:
   .agents/skills/design-viewpoints/SKILL.md: sha256:36b25b6d19db89d059f24d85280f4405c0be9d21cf90554384fbddb91a57312a
   .agents/skills/design-viewpoints/viewpoints/VIEW-8q3d.coupling-balance.md: sha256:84956a3bd38f9bd8d3be75c946fd2ccb601890c40750a3798ccdb1150ea48fae
   .agents/skills/design-viewpoints/viewpoints/VIEW-e6xz.actionable-fix.md: sha256:912a2b2ff763b0c6d60f4faffb7230132d76ee94f4eda88a6dda90b4fa830bbb
-  .agents/skills/issue-pr-artifacts/SKILL.md: sha256:8a31b146dc6577d908900c11bdf081a0830c3ab6b5954bace92327e9afb295bd
+  .agents/skills/issue-pr-artifacts/SKILL.md: sha256:aee2a01de18aa2e75ec8ebdd7b480e8c042cd466424bbdd5f67756c53ee3cfb7
   .agents/skills/pr-writing/SKILL.md: sha256:e3e8d711c4562d9e0c0bd618f32c1114e23bac591dcaad60458a3e36f136e266
   .claude/skills/design-viewpoints/SKILL.md: sha256:36b25b6d19db89d059f24d85280f4405c0be9d21cf90554384fbddb91a57312a
   .claude/skills/design-viewpoints/viewpoints/VIEW-8q3d.coupling-balance.md: sha256:84956a3bd38f9bd8d3be75c946fd2ccb601890c40750a3798ccdb1150ea48fae
   .claude/skills/design-viewpoints/viewpoints/VIEW-e6xz.actionable-fix.md: sha256:912a2b2ff763b0c6d60f4faffb7230132d76ee94f4eda88a6dda90b4fa830bbb
-  .claude/skills/issue-pr-artifacts/SKILL.md: sha256:8a31b146dc6577d908900c11bdf081a0830c3ab6b5954bace92327e9afb295bd
+  .claude/skills/issue-pr-artifacts/SKILL.md: sha256:aee2a01de18aa2e75ec8ebdd7b480e8c042cd466424bbdd5f67756c53ee3cfb7
   .claude/skills/pr-writing/SKILL.md: sha256:e3e8d711c4562d9e0c0bd618f32c1114e23bac591dcaad60458a3e36f136e266

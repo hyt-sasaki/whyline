@@ -15,6 +15,8 @@ const proseRow = { id: "RULE-c627", category: "書き方", assumes: "project", w
 const rootRow = { ...proseRow, id, category: "安全" };
 const ledgerRow = { ...proseRow, id: "RULE-b318", category: "進め方" };
 const todoRow = { ...proseRow, why_prose: "検査をまだ書いていない", next: "手作業の一部を検査へ移す。" };
+const external = { why_prose: "リポジトリの外で守っている", enforced_by: "GitHub の ruleset の必須チェック" };
+const localCheck = "CI に置かないと決めた";
 const defaultRules = [rootRow, ledgerRow, proseRow];
 const mark = (line: string, rule = id) => line + " <!-- " + rule + " -->";
 const rootGuide = (rule: string, guidance = "") => [
@@ -102,18 +104,25 @@ for (const { name, opts, diagnostic } of failures) {
   });
 }
 
-test("理由ごとの項目と、実際の不備への参照を受け入れる", () => {
+test("外で守る仕組みの名前、検査へ移す道筋、実際の不備への参照を受け入れる", () => {
   const result = fixture({ rows: [
     { ...rootRow, broken: [19, 20] },
-    { ...ledgerRow, why_prose: "リポジトリの外で守っている" },
+    { ...ledgerRow, ...external },
     { ...todoRow, broken: [21] },
   ], baseRows: [todoRow] });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /3 件、違反 0 件/);
 });
 
-const whyProseDiagnostic = /why_prose.*機械では決められない・検査をまだ書いていない・リポジトリの外で守っている.*いずれか.*「リポジトリの外で守っている」.*GitHub の ruleset.*リポジトリの外で違反を実際に止める仕組みがある規則だけ/;
+const localCheckDiagnostic = /「CI に置かないと決めた」.*手元で走らせる検査.*CI に置かない理由.*\.github\/workflows\/AGENTS\.md.*規則だけ/;
+const whyProseDiagnostic = new RegExp(
+  /why_prose.*機械では決められない・検査をまだ書いていない・リポジトリの外で守っている・CI に置かないと決めた.*いずれか/.source +
+  /.*「リポジトリの外で守っている」.*GitHub の ruleset.*リポジトリの外で違反を実際に止める仕組みがある規則だけ.*/.source +
+  localCheckDiagnostic.source,
+);
 const nextDiagnostic = /next.*空欄でない1行/;
+const enforcedByDiagnostic = /リポジトリの外で守っている.*enforced_by.*違反を止める仕組みの名前.*空欄でない1行/;
+const removeEnforcedBy = /リポジトリの外で守っている.*以外.*enforced_by.*削除/;
 const assumesDiagnostic = /assumes.*リポジトリの決まりなら project.*モデルの弱さを補う規則なら model にしてください/;
 const testedOnDiagnostic = /model.*tested_on.*モデル名.*リスト.*\[\]/;
 const versionDiagnostic = /版の付いたモデル名（例：claude-opus-5-6）を書いてください/;
@@ -146,7 +155,15 @@ const metadataFailures = [
   { name: "複数行の道筋", row: { ...todoRow, next: "まず\n次に" }, diagnostic: nextDiagnostic },
   { name: "行区切りを含む道筋", row: { ...todoRow, next: "まず\u2028次に" }, diagnostic: nextDiagnostic },
   { name: "余分な道筋", row: { ...proseRow, next: "次へ" }, diagnostic: /next.*検査をまだ書いていない.*だけ/ },
-  { name: "外で守る規則の余分な道筋", row: { ...todoRow, why_prose: "リポジトリの外で守っている" }, diagnostic: /next.*検査をまだ書いていない.*だけ/ },
+  { name: "外で守る規則の余分な道筋", row: { ...todoRow, ...external }, diagnostic: /next.*検査をまだ書いていない.*だけ/ },
+  { name: "空の仕組みの名前", row: { ...proseRow, ...external, enforced_by: "" }, diagnostic: enforcedByDiagnostic },
+  { name: "空白だけの仕組みの名前", row: { ...proseRow, ...external, enforced_by: "　 \t" }, diagnostic: enforcedByDiagnostic },
+  { name: "複数行の仕組みの名前", row: { ...proseRow, ...external, enforced_by: "必須\nチェック" }, diagnostic: enforcedByDiagnostic },
+  { name: "行区切りを含む仕組みの名前", row: { ...proseRow, ...external, enforced_by: "必須\u2028チェック" }, diagnostic: enforcedByDiagnostic },
+  { name: "文字列でない仕組みの名前", row: { ...proseRow, ...external, enforced_by: 42 }, diagnostic: enforcedByDiagnostic },
+  { name: "手元の検査に enforced_by", row: { ...proseRow, why_prose: localCheck, enforced_by: external.enforced_by }, diagnostic: removeEnforcedBy },
+  { name: "機械では決められない規則に enforced_by", row: { ...proseRow, enforced_by: external.enforced_by }, diagnostic: removeEnforcedBy },
+  { name: "検査をまだ書いていない規則に enforced_by", row: { ...todoRow, enforced_by: external.enforced_by }, diagnostic: removeEnforcedBy },
   { name: "broken なし", row: { ...proseRow, broken: undefined }, diagnostic: /broken.*不明なら \[\]/ },
   { name: "broken に文字列の番号", row: { ...proseRow, broken: ["#20"] }, diagnostic: /broken.*正の整数/ },
   { name: "broken にゼロ", row: { ...proseRow, broken: [0] }, diagnostic: /broken.*正の整数/ },
@@ -215,7 +232,7 @@ test("基点と同数なら ID が入れ替わっても通り、減った場合�
   assert.equal(fewer.status, 0, fewer.stderr);
 });
 
-const artifactsRule = { ...rootRow, id: "RULE-g6t8" };
+const artifactsRule = { ...rootRow, id: "RULE-g6t8", why_prose: localCheck };
 const workflowRule = { ...proseRow, id: "RULE-z9j4" };
 const workflowTable = (row: string) => "| 決まり | 理由 | 守らせる所 |\n| --- | --- | --- |\n" + row;
 const workflowRow = "| " + mark("資料は手元で確かめる。", workflowRule.id) + " | CI を増やさない | 人のレビュー |";
@@ -253,6 +270,19 @@ test("同じ workflow の印を重複して置くと落ちる", () => {
   const result = fixture({ rows: [...defaultRules, workflowRule], workflowGuide: workflowTable(workflowRow + "\n" + workflowRow) });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /workflows\/AGENTS\.md:4: RULE-z9j4:.*重複/);
+});
+
+test("RULE-g6t8 を「リポジトリの外で守っている」に戻すと、違反を止める仕組みの名前を求める", () => {
+  const result = fixture({
+    rows: [...defaultRules, { ...artifactsRule, why_prose: external.why_prose }],
+    artifacts: mark("- 必須の資料を確かめる。", artifactsRule.id),
+  });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /config\/instruction-rules\.cue/);
+  assert.match(result.stderr, /RULE-g6t8/);
+  assert.match(result.stderr, enforcedByDiagnostic);
+  assert.match(result.stderr, /why_prose を選び直し/);
+  assert.match(result.stderr, localCheckDiagnostic);
 });
 
 test("Artifacts の節は印付きの規則だけ登録し、中身を説明する箇条は対象にしない", () => {

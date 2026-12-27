@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { runCheck } from "../../src/tools/check.ts";
 
 const req = "REQ-0003";
 const nested = "acceptance/flows/REQ-0003.behaviour.test.ts";
@@ -30,13 +31,92 @@ function put(root: string, file: string, data: string): void {
   writeFileSync(target, data);
 }
 
-function whyline(root: string, command: string) {
-  const run = spawnSync(process.execPath, [join(import.meta.dirname, "../../src/main.ts"), command], {
+function whyline(root: string, command: string, ...args: string[]) {
+  const run = spawnSync(process.execPath, [join(import.meta.dirname, "../../src/main.ts"), command, ...args], {
     cwd: root, encoding: "utf8", timeout: 30_000,
   });
   assert.ifError(run.error);
   return { output: run.stdout, status: run.status, diagnostic: run.stderr + run.stdout };
 }
+
+test("the in-process check matches the CLI for success, violations and bad arguments", async (t) => {
+  const root = fixture(t);
+  const original = process.cwd();
+  let output = "";
+  let errors = "";
+  t.mock.method(console, "log", (line: string) => { output += line + "\n"; });
+  t.mock.method(console, "error", (...args: string[]) => { errors += args.join(" ") + "\n"; });
+  async function compare(expected: number, ...args: string[]) {
+    output = errors = "";
+    const status = await runCheck(args);
+    assert.equal(status, expected, errors + output);
+    assert.deepEqual({ status, output, diagnostic: errors + output }, whyline(root, "check", ...args));
+  }
+  try {
+    process.chdir(root);
+    await compare(1);
+    put(root, nested, failing);
+    await compare(0, "--base", "HEAD");
+    await compare(2, "--base");
+  } finally {
+    process.chdir(original);
+  }
+});
+
+test("acceptance files overlap but failures are printed in filename order", (t) => {
+  const root = fixture(t);
+  const parallel = availableParallelism() > 1;
+  put(root, "order", "");
+  const events = `import { appendFileSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+async function waitFor(event) {
+  for (let i = 0; i < 500 && !readFileSync("order", "utf8").includes(event); i++) await delay(10);
+}
+`;
+  put(root, "acceptance/a.test.ts", events + `
+test("slow", async () => {
+  appendFileSync("order", "start ");
+  if (${parallel}) await waitFor("fast");
+  appendFileSync("order", "slow ");
+  throw new Error("first failure");
+});
+`);
+  put(root, "acceptance/z.test.ts", events + `
+test("fast", async () => {
+  await waitFor("start");
+  process.on("exit", () => appendFileSync("order", "fast "));
+  throw new Error("last failure");
+});
+`);
+  const run = whyline(root, "test");
+  assert.equal(readFileSync(join(root, "order"), "utf8"), parallel ? "start fast slow " : "start slow fast ");
+  assert.equal(run.status, 1, run.diagnostic);
+  const lines = run.output.trim().split("\n");
+  assert.equal(lines.length, 3, run.diagnostic);
+  assert.match(lines[0], /a\.test\.ts.*first failure/);
+  assert.match(lines[1], /z\.test\.ts.*last failure/);
+  assert.deepEqual(JSON.parse(lines[2]), { rules: 0, violations: 2 });
+});
+
+test("a completed file cannot supply the summary of an interrupted file", (t) => {
+  const root = fixture(t);
+  put(root, nested, 'import { test } from "node:test"; test("passes", () => {});');
+  put(root, "acceptance/early.test.ts", "process.exit(0);");
+  const run = whyline(root, "test");
+  assert.equal(run.status, 1, run.diagnostic);
+  assert.match(run.output, /"rule":"REQ-29tc".*acceptance\/early\.test\.ts/);
+});
+
+test("a signal stopping the Node test runner cannot be evaluated", (t) => {
+  const root = fixture(t);
+  put(root, "acceptance/a.test.ts", failing);
+  put(root, nested, 'process.kill(process.ppid, "SIGKILL");');
+  const run = whyline(root, "test");
+  assert.equal(run.status, 2, run.diagnostic);
+  assert.equal(run.output, "");
+  assert.match(run.diagnostic, /^cannot evaluate: .*SIGKILL/);
+});
 
 test("a nested acceptance test counts as REQ coverage and is executed", (t) => {
   const root = fixture(t);

@@ -11,7 +11,7 @@ export type Requirement = {
   goal: string;
   statement: string;
   files: string[];
-  state: "pending" | "manual" | "tested" | "planned" | "untested";
+  state: "pending" | "manual" | "confirmed" | "tested" | "planned" | "untested";
 };
 export type Project = {
   head: string;
@@ -42,7 +42,7 @@ export function project(): Project {
 type Ledger = {
   items: Record<string,
     { kind: "Req"; goal: string; statement: string; verify: "test" | "rule" | "manual" } |
-    { kind: "Goal"; status: string } |
+    { kind: "Goal"; status: string; confirmed?: readonly string[] } |
     { kind: "Spec" | "Decision" | "Characteristic" }>;
   waiting: Record<string, boolean>;
 };
@@ -58,7 +58,8 @@ export function requirements({ items, waiting }: Ledger, paths: string[], usage:
     const entry = assignments.get(id)?.entry;
     const absent = entry?.startsWith("whyline ") && !commands.includes(entry);
     const files = (filesById.get(id) ?? []).sort();
-    const state = waiting[id] ? "pending" : item.verify === "manual" ? "manual" : files.length ? "tested" :
+    const manual = parent?.kind === "Goal" && parent.confirmed?.includes(id) ? "confirmed" : "manual";
+    const state = waiting[id] ? "pending" : item.verify === "manual" ? manual : files.length ? "tested" :
       parent?.kind !== "Goal" || parent.status !== "active" || absent ? "planned" : "untested";
     return [{ id, goal, statement, files, state }];
   });

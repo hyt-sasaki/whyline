@@ -15,6 +15,7 @@ PR を出す前に `mise run artifacts:needed -- <PR 本文のファイル>` で
 PR の Artifacts は head にひも付け、push のたびに必要なものを同じ名前で載せ直す。
 
 - `explainer`（HTML）で変更を説明し、手元で確かめたことを示す。下の「`explainer`」の構成と検査に従う。
+- 信頼できる 2 つの commit を `mise run output:diff -- <base> <head>` で比べて違いの一覧を `explainer` に載せ、レビューでは違いごとに、どの REQ による変化か、まだ決めていない変化かを答える。
 - 文書だけの PR で「変わらない」だけを選ぶと、`artifacts:needed` は何も求めない。その場合も手元で確かめたことがあれば `explainer` を作る。
 - 操作や時間の流れを見せる場合は、動画や画像を `walkthrough`（Markdown）に添付する。何を見せるかを 1〜2 行で書き、見どころの時刻や場所を添える。
 
@@ -101,7 +102,7 @@ GitHub は HTML を sandbox 付きの iframe で描く。公式の文書には�
   2026 年 12 月の確認では、GitHub が `<picture>` と `srcset` を使った HTML の投稿を拒否した。
   `<img>` 2 枚を CSS の `display` で切り替えると投稿できた。
   画像を `data:` URL で埋め込んだ約 25 万字の HTML も投稿できた。
-- 開閉は `<details>`、選択肢の答え合わせは CSS の `:checked` で作る。`~` で解説を表示できるよう、`<input id="q1-a">`、`<label for="q1-a">`、解説をこの順に同じ親の下に置く。選択肢の長さをそろえ、正解の位置を固定しない。不正解の解説からも答えを確かめるコードへリンクする。
+- 開閉は `<details>`、選択肢の答え合わせは CSS の `:checked` で作る。`value` 属性は GitHub に載らないので、選択肢は `id` で見分ける。`~` で解説を表示できるよう、`<input id="q1-a">`、`<label for="q1-a">`、解説をこの順に同じ親の下に置く。選択肢の長さをそろえ、正解の位置を固定しない。不正解の解説からも答えを確かめるコードへリンクする。
 - `<meta name="viewport" content="width=device-width">` を入れ、幅 360px でも横にはみ出さないようにする。
 - 文字コードは UTF-8。
 - `http://` または `https://` から次の空白までを UTF-8 で 150 バイト以内にする。閉じかっこの後に続く文も数えるので、リンクの後ろに空白を入れる。commit へのリンクには 7 桁の SHA を使う。画像の `data:` URL は対象外。

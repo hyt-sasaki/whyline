@@ -37,6 +37,13 @@ const CASES: Case[] = [
   ["an implementation directory that becomes check side while a file in it goes",
     { rows: { "packages/": "impl" }, files: { "packages/a.ts": "1\n", "packages/b.ts": "1\n" } },
     { "packages/": "check" }, { "packages/a.ts": null, ...src }],
+  // Rows and files that only pass together in one step, whichever of the two comes first.
+  ["a row that widens to the directory above", { rows: { "packages/a/": "impl" }, files: { "packages/a/s.ts": "1\n" } },
+    { "packages/a/": null, "packages/": "impl" }, { "packages/a/s.ts": "2\n", "rules/x.rq": "2\n" }],
+  ["the first files under nested rows", { rows: { "packages/": "check", "packages/a/": "impl" } }, {},
+    { "packages/x.ts": "1\n", "packages/a/s.ts": "1\n" }],
+  ["a row removed while the file under it is replaced", { rows: { "src/gate/": "impl" }, files: { "src/gate/g.ts": "1\n" } },
+    { "src/gate/": null }, { "src/gate/g.ts": null, "src/gate/x/h.ts": "1\n", "rules/x.rq": "2\n" }],
   ["a rule, a test and the implementation", {}, {}, { "rules/x.rq": "2\n", "acceptance/helper.ts": "2\n", ...src }],
   ["6 rules and the implementation", {}, {},
     { ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`rules/r${i}.rq`, "1\n"])), ...src }],

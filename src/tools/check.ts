@@ -63,16 +63,20 @@ export async function check(args: string[]) {
   return { entries, rules };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+export async function runCheck(args: string[]): Promise<number> {
   try {
-    const { entries, rules } = await check(process.argv.slice(2));
+    const { entries, rules } = await check(args);
     const selected = existsSync("policy") && readdirSync("policy", { recursive: true, withFileTypes: true })
       .some((file) => file.isFile() && file.name.endsWith(".rego"));
     if (selected) await checkPolicy();
     else console.error("コマンドの決まり：なし");
-    process.exitCode = reportChecks(entries, rules);
+    return reportChecks(entries, rules);
   } catch (error) {
     console.error(CANNOT_EVALUATE_PREFIX, error instanceof Error ? error.message : error);
-    process.exitCode = CANNOT_EVALUATE;
+    return CANNOT_EVALUATE;
   }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  process.exitCode = await runCheck(process.argv.slice(2));
 }
