@@ -1,7 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, extname, join, posix } from "node:path";
+import type { SyntaxNode } from "unbash";
 import { readToml } from "../external/cue.ts";
 import { git, nulList, streamDiff } from "../external/git.ts";
 import { ledgerFiles } from "./ledger-files.ts";
@@ -51,6 +53,42 @@ function taskPaths(mise: string, manifest: string): string[] {
   });
 }
 
+type Hook = { command?: unknown; args?: unknown };
+type HookSettings = { hooks?: Record<string, { hooks?: Hook[] }[]> };
+
+function hookPaths(settings: unknown): string[] {
+  // Load the parser only for hook settings. The guard's argv drops the program's directory.
+  const require = createRequire(import.meta.url);
+  const { parse, forEachChild }: typeof import("unbash") = require("unbash");
+  const paths: string[] = [];
+  function visit(node: SyntaxNode) {
+    if (node.type === "Word") {
+      const first = node.parts?.[0];
+      const root = first?.type === "DoubleQuoted" ? first.parts[0] : first;
+      const expansion = root?.type === "SimpleExpansion" || root?.type === "ParameterExpansion"
+        || root?.type === "CommandExpansion";
+      paths.push(expansion && node.value.startsWith(root.text + "/") ? node.value.slice(root.text.length + 1) : node.value);
+    }
+    forEachChild(node, visit);
+  }
+
+  for (const group of Object.values((settings as HookSettings)?.hooks ?? {}).flat()) {
+    if (!Array.isArray(group?.hooks)) continue;
+    for (const hook of group.hooks) {
+      if (typeof hook?.command !== "string") continue;
+      if (!Array.isArray(hook.args)) {
+        visit(parse(hook.command));
+        continue;
+      }
+      // Exec form passes each word literally, including whitespace and shell metacharacters.
+      for (const arg of [hook.command, ...hook.args]) {
+        if (typeof arg === "string") paths.push(arg.replace(/^\$(?:\w+|\{[^}]+\}|\(.*?\))\//s, ""));
+      }
+    }
+  }
+  return paths.map((path) => posix.normalize(path));
+}
+
 export function trackedFiles(ref: string) {
   const regular = new Set<string>();
   const gitlinks = new Set<string>();
@@ -69,6 +107,11 @@ export function trackedFiles(ref: string) {
 function inspectSnapshot(ref: string, files: Set<string>, eitherRef: Set<string>, needTable: boolean) {
   const read = (path: string) => files.has(path) ? git("show", `${ref}:${path}`) : "";
   const check = new Set(taskPaths(read("mise.toml"), read("package.json")).filter((path) => files.has(path)));
+  for (const path of [".claude/settings.json", ".codex/hooks.json", ".codex/config.toml"]) {
+    if (!files.has(path)) continue;
+    const settings = path.endsWith(".toml") ? readToml(read(path)) : JSON.parse(read(path));
+    for (const file of hookPaths(settings)) if (files.has(file)) check.add(file);
+  }
   const tests = [...files].filter((path) => path.startsWith("acceptance/") && path.endsWith(".test.ts"))
     .map((path) => [path, read(path)]);
   const empty: PathTable = { paths: {}, kinds: {} };
