@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<title>「管理者の番」の最初の 3 件に何が並ぶ？｜whyline #267</title>
+<style>
+*{box-sizing:border-box;min-width:0}
+html{font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;background:#f3f6f7;color:#162b39;line-height:1.8;overflow-wrap:anywhere;font-size:16px}
+body{margin:0}main{max-width:960px;margin:auto;padding:32px clamp(16px,3vw,32px) 60px}
+header{border-top:5px solid #007466;padding-top:16px}
+h1,h2,h3,p,dl,figure,pre,ol{margin:0}p+p{margin-top:.6em}
+h1,h2,h3{line-height:1.5;font-weight:750;letter-spacing:.01em;text-wrap:balance}
+h1{font-size:clamp(24px,3.8vw,36px);margin-bottom:14px}
+h2{font-size:clamp(21px,2.7vw,25px);margin:4px 0 14px}
+h3{font-size:18px;margin-bottom:12px}
+.meta,.out{font-size:13px;color:#42596a;font-weight:650;letter-spacing:.025em}
+.meta{margin-bottom:6px}.meta span{color:#00695e}
+a{color:#005f81;text-decoration-line:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover,summary:hover{color:#004a40;text-decoration-thickness:2px}
+a:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid #bb5507;outline-offset:3px}
+.lead{font-size:clamp(16px,2vw,18px)}
+.notice{padding:13px 17px;background:#fff7e3;border-left:4px solid #ac5309;margin:20px 0 0;color:#57310b;font-size:15px}
+.notice strong{font-size:17px}.notice ol{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;padding-left:1.7em;margin:5px 0}.notice p{font-size:14px}
+section{margin:36px 0 0}.figs{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0 10px}
+figure,article,.panel,.quiz{border-radius:12px;border:1px solid #d0dce1;background:#fff}
+figure{padding:16px 14px}.figs svg{width:100%;max-width:390px;margin:auto;display:block}figcaption{font-size:14px;line-height:1.72;color:#304f60;margin-top:10px}
+svg text{fill:#1a3648;text-anchor:middle;font-weight:700;letter-spacing:0}
+svg .small{font-size:13px;font-weight:550;fill:#36556a}svg .over{font-size:15px}svg .wire{fill:none;stroke:#007466;stroke-width:2.5;stroke-linecap:round}
+svg .decision{fill:#edf1f5;stroke:#b6c3cf}svg .pr{fill:#007466;stroke:#005d52}svg .prtext{fill:white}
+svg .fold{fill:#f7f9fa;stroke:#778a99;stroke-dasharray:3 3}svg .product{fill:#eef6f2;stroke:#86ae9d}
+svg a{text-decoration:none}svg a:hover .label,svg a:focus .label{text-decoration:underline}svg a:hover .wire{stroke-width:3.5}
+.fine{font-size:14px;line-height:1.7;color:#40596a}.fine a{white-space:normal}
+.panel,article,.quiz{padding:clamp(14px,2.6vw,24px);margin-top:15px}
+.panel h3:not(:first-child){border-top:1px solid #dae3e8;margin-top:18px;padding-top:16px}
+.tag{display:inline-block;color:#00645a;background:#e6f5f0;padding:1px 7px;border-radius:5px;font-weight:700;font-size:14px;margin-right:.3em}
+.cut{display:grid;grid-template-columns:minmax(220px,38%) 1fr;gap:22px;align-items:center;margin:1em 0}
+.cut svg{display:block;width:100%;max-width:334px}
+.quiz{border-top:4px solid #007466}
+code,pre{font-family:ui-monospace,"SFMono-Regular",Consolas,monospace}
+code{background:#e8eff2;padding:.12em .26em;font-size:.92em;border-radius:3px}
+small{font-size:.88em}
+dl{display:grid;grid-template-columns:minmax(132px,11em) 1fr;gap:12px 16px;margin-top:12px}
+dt{font-size:14px;line-height:1.7;color:#3f5a6a;font-weight:650}
+dd{margin:0;font-size:15px}
+details{border-top:1px solid #d0dce1;padding-top:11px;margin-top:16px}
+summary{cursor:pointer;font-weight:700;color:#00645a;line-height:1.65;padding:3px 0}
+details[open] summary{margin-bottom:10px}
+pre{display:block;width:100%;max-width:100%;overflow-x:auto;white-space:pre;padding:14px;background:#142c3d;color:#eff8f4;line-height:1.64;font-size:13px;border-radius:7px;tab-size:2}
+.out{margin:12px 0 3px}
+.good{color:#00645a}.hold{color:#923c00}
+footer{margin-top:26px;border-top:1px solid #bdced7;padding-top:14px}
+@media(max-width:700px){
+main{padding-top:16px}header{padding-top:10px}
+h1{font-size:23px;line-height:1.43;margin-bottom:10px}h2{font-size:20px}h3{font-size:17px}
+.meta{font-size:12px}section{margin-top:26px}
+.notice{padding:10px 12px;line-height:1.64;font-size:14px;margin-top:14px}.notice ol{display:block}
+.figs,.cut,dl{display:block}figure{margin-top:14px;padding:12px 9px}.cut svg{margin:0 auto 12px}
+dl{margin-top:0}dt{margin:14px 0 3px}dd{font-size:15px}
+}
+</style>
+</head>
+<body>
+<main>
+<header id="top">
+<p class="meta"><span>whyline　/　ロードマップ</span>　　「何が変わるか」の補足</p>
+<h1>「管理者の番」の最初の 3 件に何が並ぶ？</h1>
+<p><a href="https://github.com/hyt-sasaki/whyline/issues/267">Issue #267</a> の報告では、管理者の判断を待つ Issue が 10 件あり、マージできる PR 4 本がすべて「ほか 11 件」に隠れていました。</p>
+<p>変更後はマージできる PR を判断より上に出し、各 PR の本文に書いた「先に入れる PR」から順に並べます。</p>
+<p class="lead"><strong>確認用の例では、最初の 3 件がすべて判断からマージに変わりました。</strong></p>
+<aside class="notice" aria-label="マージ前に残る確認">
+<strong>未検証 4 件</strong>
+<ol><li>公開ページの現在の並び</li><li>main の必須チェックとの一致</li><li>外部スキルを含む配信内容の再現</li><li>選んだスキルの一致</li></ol>
+<p>HTTP 403 で必要な情報を取得できず、共通検査はルール照合とスキル監査の 2 項目が通りませんでした。 <a href="#public">確認の内訳へ</a></p>
+</aside>
+</header>
+<section id="example">
+<p class="meta">確認用の例　/　判断 10 件・マージ 4 件</p>
+<h2>いちばん小さい #101 がなぜ 4 番目？</h2>
+<p>確認用の例では #102 と #103 の本文に「先に入れる PR：#104」と書きました。#101 はその両方を待つので、番号がいちばん小さくても 4 番目です。</p>
+<div class="figs">
+<figure><svg viewBox="0 0 336 253" role="group" aria-label="変更前は判断が3件、変更後はマージが3件。どちらもほか11件を折りたたむ"><defs><marker id="rise" viewBox="0 0 10 10" markerWidth="4.5" markerHeight="4.5" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#007466"/></marker></defs><a href="https://github.com/hyt-sasaki/whyline/blob/ed6516d/dev/dashboard/html.ts#L61-L79" aria-label="変更前の表示順を決めるコード"><text class="over" x="73" y="22">変更前</text><rect id="row00" class="decision" x="6" y="34" width="134" height="35" rx="4"/><text data-explainer-shape="row00" x="73.0" y="56.3" style="font-size:14px" class="label decisiontext">判断 #60</text><rect id="row01" class="decision" x="6" y="77" width="134" height="35" rx="4"/><text data-explainer-shape="row01" x="73.0" y="99.3" style="font-size:14px" class="label decisiontext">判断 #63</text><rect id="row02" class="decision" x="6" y="120" width="134" height="35" rx="4"/><text data-explainer-shape="row02" x="73.0" y="142.3" style="font-size:14px" class="label decisiontext">判断 #70</text><rect id="fold0" class="fold" x="6" y="170" width="134" height="35" rx="6"/><text data-explainer-shape="fold0" x="73.0" y="191.9" style="font-size:13px" class="label foldtext">ほか 11 件</text><rect x="8.2" y="214" width="7" height="7" rx=".5" fill="#687488"/><rect x="20.5" y="214" width="7" height="7" rx=".5" fill="#687488"/><rect x="32.8" y="214" width="7" height="7" rx=".5" fill="#687488"/><rect x="45.1" y="214" width="7" height="7" rx=".5" fill="#687488"/><rect x="57.4" y="214" width="7" height="7" rx=".5" fill="#687488"/><rect x="69.7" y="214" width="7" height="7" rx=".5" fill="#687488"/><rect x="82.0" y="214" width="7" height="7" rx=".5" fill="#687488"/><rect x="93.1" y="214" width="10" height="6" rx="3" fill="#007466"/><rect x="105.4" y="214" width="10" height="6" rx="3" fill="#007466"/><rect x="117.7" y="214" width="10" height="6" rx="3" fill="#007466"/><rect x="130.0" y="214" width="10" height="6" rx="3" fill="#007466"/><text class="small" x="73" y="241">うちマージ 4 本</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/html.ts#L61-L81" aria-label="変更後の表示順を決めるコード"><text class="over" x="263" y="22">変更後</text><rect id="row10" class="pr" x="196" y="34" width="134" height="35" rx="17.5"/><text data-explainer-shape="row10" x="263.0" y="56.3" style="font-size:14px" class="label prtext">マージ #104</text><rect id="row11" class="pr" x="196" y="77" width="134" height="35" rx="17.5"/><text data-explainer-shape="row11" x="263.0" y="99.3" style="font-size:14px" class="label prtext">マージ #102</text><rect id="row12" class="pr" x="196" y="120" width="134" height="35" rx="17.5"/><text data-explainer-shape="row12" x="263.0" y="142.3" style="font-size:14px" class="label prtext">マージ #103</text><rect id="fold1" class="fold" x="196" y="170" width="134" height="35" rx="6"/><text data-explainer-shape="fold1" x="263.0" y="191.9" style="font-size:13px" class="label foldtext">ほか 11 件</text><rect x="197.0" y="214" width="10" height="6" rx="3" fill="#007466"/><rect x="210.5" y="214" width="7" height="7" rx=".5" fill="#687488"/><rect x="222.8" y="214" width="7" height="7" rx=".5" fill="#687488"/><rect x="235.1" y="214" width="7" height="7" rx=".5" fill="#687488"/><rect x="247.4" y="214" width="7" height="7" rx=".5" fill="#687488"/><rect x="259.7" y="214" width="7" height="7" rx=".5" fill="#687488"/><rect x="272.0" y="214" width="7" height="7" rx=".5" fill="#687488"/><rect x="284.3" y="214" width="7" height="7" rx=".5" fill="#687488"/><rect x="296.6" y="214" width="7" height="7" rx=".5" fill="#687488"/><rect x="308.9" y="214" width="7" height="7" rx=".5" fill="#687488"/><rect x="321.2" y="214" width="7" height="7" rx=".5" fill="#687488"/><text class="small" x="263" y="241">うちマージ 1 本</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/html.ts#L61-L81" aria-label="折りたたまれたマージを先頭に出す処理"><path d="M141 217.5 C182 217.5 152 51 192 51" class="wire" marker-end="url(#rise)"/></a></svg><figcaption>ブラウザで実測した先頭 3 件です。四角は判断、両端が丸い形はマージを示します。小さな印は折りたたんだ 11 件です。</figcaption></figure>
+<figure><svg viewBox="0 0 336 253" role="group" aria-label="先に入れる #104 から #102 と #103 に分かれ、どちらも #101 に合流する"><defs><marker id="end" viewBox="0 0 10 10" markerWidth="4.5" markerHeight="4.5" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#007466"/></marker></defs><text class="over" x="168" y="22">先に入れる PR</text><a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/data.ts#L136-L149" aria-label="#104 の順番を決めるコード"><rect id="dep104" class="pr" x="115" y="34" width="106" height="35" rx="17.5"/><text data-explainer-shape="dep104" x="168.0" y="56.9" style="font-size:16px" class="label prtext">#104</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/graph.ts#L17-L39" aria-label="#102 の順番を決めるコード"><rect id="dep102" class="pr" x="16" y="113" width="106" height="35" rx="17.5"/><text data-explainer-shape="dep102" x="69.0" y="135.9" style="font-size:16px" class="label prtext">#102</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/graph.ts#L17-L39" aria-label="#103 の順番を決めるコード"><rect id="dep103" class="pr" x="214" y="113" width="106" height="35" rx="17.5"/><text data-explainer-shape="dep103" x="267.0" y="135.9" style="font-size:16px" class="label prtext">#103</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/data.ts#L136-L149" aria-label="#101 の順番を決めるコード"><rect id="dep101" class="pr" x="115" y="192" width="106" height="35" rx="17.5"/><text data-explainer-shape="dep101" x="168.0" y="214.9" style="font-size:16px" class="label prtext">#101</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/graph.ts#L17-L39" aria-label="#104 を #102 より先にする"><path d="M151 70 Q151 88 69 89 L69 108" class="wire" marker-end="url(#end)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/graph.ts#L17-L39" aria-label="#104 を #103 より先にする"><path d="M185 70 Q185 88 267 89 L267 108" class="wire" marker-end="url(#end)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/graph.ts#L17-L39" aria-label="#102 を #101 より先にする"><path d="M69 149 L69 168 Q151 169 151 187" class="wire" marker-end="url(#end)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/graph.ts#L17-L39" aria-label="#103 を #101 より先にする"><path d="M267 149 L267 168 Q185 169 185 187" class="wire" marker-end="url(#end)"/></a><text class="small" x="168" y="245">両方を待つ PR</text></svg><figcaption>矢印は先に入れる側から待つ側へ向かいます。#102 と #103 の行にはそれぞれ「先に #104」と出ます。</figcaption></figure>
+</div>
+<p class="fine">番号は確認用です。図の行と矢印から、その順番を決めるコードをたどれます。 <a href="#screens">画面で確かめた結果へ</a></p>
+</section>
+<section id="design">
+<p class="meta">決めたこと　/　PR の「見てほしい所」を補う</p>
+<h2>マージできる条件は変わる？</h2>
+<div class="panel">
+<h3>本文の 1 行から順番を読む</h3>
+<p>「管理者の番」には<a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/turn.ts#L101-L205">これまでと同じ条件</a>でマージできると判定した PR を並べます。 <a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/.github/pull_request_template.md#L12-L18">「先に入れる PR」の行</a>がない場合は「なし」と同じなので、古い PR の書き直しは不要です。</p>
+<p class="fine">#101 の本文での書き方　<a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/.apm/skills/pr-writing/SKILL.md#L25-L32">本文の書き方へ</a></p>
+<p><code>- 先に入れる PR：#102（準備）と #103（手順）</code></p>
+<p>その行の番号のうち、<a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/data.ts#L12-L43">HTML コメント</a>の中にある番号、Issue、自分自身、閉じた PR は除き、同じ PR は 1 回だけ数えます。 図の #104 がマージされると、次のページ生成時に #102 と #103 から<a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/data.ts#L136-L149">「先に #104」が消えます</a>。</p>
+<h3>候補が同時にそろったら番号順</h3>
+<p>まだ並べていないマージ対象の PR 同士を比べ、その中に先に入れる相手がいない PR を<a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/graph.ts#L17-L39">次の候補</a>にします。 候補の中では番号の小さい順なので、#104 の次は #102、続いて #103 です。</p>
+<h3>循環する PR だけに印を付ける</h3>
+<p>もし #104 も #102 を先に入れるよう指定したら、互いを待つ #102 と #104 だけに<a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/graph.ts#L21-L30">循環を示し</a>、番号順で #103 より上に並べます。</p>
+<p><span class="tag">表示例</span> #102、#104 に「先に入れる PR が循環している」。<a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/dashboard.test.ts#L93-L110">循環の外で待つ PR のテストへ</a></p>
+</div>
+<div class="cut">
+<svg data-deps-map="" viewBox="0 0 334 75" role="group" aria-label="src/ の依存関係は変更なし">
+<a href="https://github.com/hyt-sasaki/whyline/blob/ed6516d/dev/deps-diff.ts#L19-L30" aria-label="変更前の集計対象"><path d="M5 14V6h43l8 8h75q6 0 6 6v23q0 6-6 6H11q-6 0-6-6Z" fill="#e6f3ee" stroke="#79aa96"/><text x="71" y="37" style="font-size:14px">src/　変更前</text></a>
+<path d="M155 24H179 M155 33H179" class="wire"/>
+<a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/deps-diff.ts#L19-L30" aria-label="変更後の集計対象"><path d="M197 14V6h43l8 8h75q6 0 6 6v23q0 6-6 6H203q-6 0-6-6Z" fill="#e6f3ee" stroke="#79aa96"/><text x="263" y="37" style="font-size:14px">src/　変更後</text></a>
+<text x="167" y="66" class="small">追加 0 本　・　削除 0 本</text></svg>
+<p class="fine"><b>変更の地図</b>　今回変えた順番は開発用ページのものです。<a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/deps-diff.ts#L19-L30">依存を照合する対象</a>は製品の <code>src/</code> で、変更した依存はありません。</p>
+</div>
+<details><summary>依存の差分を確認したコマンドと出力</summary><pre tabindex="0" aria-label="コマンド">mise run deps:diff -- ed6516d3410af1a9149f5786fe29276128f8cf44 HEAD --json</pre><p class="out">出力</p><pre tabindex="0" aria-label="出力">{
+  &quot;nodes&quot;: [],
+  &quot;edges&quot;: []
+}</pre></details>
+</section>
+<section class="quiz">
+<p class="meta">コードで確かめる問い</p>
+<h2>先に入れる PR が下書きなら、何が見える？</h2>
+<p>別の例で、マージできる #101 が「先に入れる PR」に、検査待ちの #102 と下書きの #103 を挙げています。</p>
+<p><b>「管理者の番」に出るのは何本で、どの PR の行に何と表示されますか。</b></p>
+<p class="fine"><a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/data.ts#L136-L149">対象を選ぶコード</a>と<a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/html.ts#L67-L80">表示を作るコード</a>から予想できます。</p>
+<details><summary>答えと理由を開く</summary><p><strong>「管理者の番」に並ぶのは #101 の 1 本で、その行に「先に #102」「先に #103」と表示されます。</strong></p>
+<p>注記には開いている PR を残すので、検査待ちの PR も下書きも含まれます。 <a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/dashboard.test.ts#L48-L64">3 本の状態が変わるテストへ</a></p></details>
+</section>
+<section id="checks">
+<p class="meta">PR の「判断してほしいこと」を補う</p>
+<h2>確かめたこと</h2>
+<p class="fine">確かめた commit　<a href="https://github.com/hyt-sasaki/whyline/commit/ae5e32c"><code>ae5e32cea41a30a77f2e12afa98e6eb467f13c5f</code></a></p>
+<p>判断 10 件とマージ 4 件の比較とは別に、公開 API で取得できた Issue と PR を使って「管理者の番」の行と保存データを比べました。</p>
+<article id="screens">
+<h3>1　開いた直後に見える 3 件</h3>
+<dl>
+<dt>確かめたこと</dt><dd>スマホと PC でマージが先に見えるか。循環してもページが開き、該当する 2 本にだけ警告が出るか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>普段の画面テストは判断とマージが各 2 件です。14 件のときの折りたたみや、警告を含む行の見え方までは比べていません。</dd>
+<dt>確かめ方と結果</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/dashboard.ts#L9-L15">ページ生成処理</a>で図の例、循環、マージ後のページを作りました。変更前の例も合わせ、幅 360・390・1100 px の明暗と開閉で計 48 通りを Chromium で確認しました。先頭 3 件の実測値は<a href="#example">変更前後の図</a>に示しました。横のはみ出しは 0 件でした。<strong class="good">通った。</strong></dd>
+<dt>これで足りると言える理由</dt><dd>生成したページで行の順、開いた後の全件数、循環の表示数を照合しました。順番だけを変えたときは保存データも同じでした。</dd>
+</dl><details><summary>先頭 3 件の照合を含むコマンドと、循環・マージ後の出力</summary><pre tabindex="0" aria-label="コマンド">set -eu
+export EXAMPLE=&quot;$(mktemp -d)&quot;
+mkdir &quot;$EXAMPLE/base&quot;
+git archive ed6516d dev .github/workflows .github/required-checks.yml | tar -x -C &quot;$EXAMPLE/base&quot;
+ln -s &quot;$PWD/node_modules&quot; &quot;$PWD/src&quot; &quot;$EXAMPLE/base&quot;
+mise exec -- node --input-type=module &lt;&lt;&#x27;JS&#x27;
+import assert from &quot;node:assert/strict&quot;;
+import { readFileSync } from &quot;node:fs&quot;;
+import { mapFixture, now } from &quot;./dev/dashboard/fixture.ts&quot;;
+import { generate } from &quot;./dev/dashboard/dashboard.ts&quot;;
+const { generate: baseline } = await import(process.env.EXAMPLE+&quot;/base/dev/dashboard/dashboard.ts&quot;);
+import { withCheckPage } from &quot;./dev/check-browser.ts&quot;;
+import { readability } from &quot;./dev/dashboard/checks.browser.ts&quot;;
+const f = mapFixture();
+for (let n=70; n&lt;78; n++) {
+  const decision=f.issues.find(i=&gt;i.number===60);
+  f.issues.push({...decision,number:n,node_id:&quot;I_&quot;+n,title:&quot;判断の例 &quot;+n});
+}
+f.pulls[2].draft=false;
+f.pulls[3].merged_at=null;
+f.pulls[3].state=&quot;open&quot;;
+for(const id of [103,104]) f.evidence.get(id).node.statusCheckRollup.state=&quot;SUCCESS&quot;;
+const api=(m,p,b)=&gt;p.startsWith(&quot;pulls/104/reviews?&quot;) ? f.evidence.get(104).reviews : f.api(m,p,b);
+f.pulls[0].body+=&quot;\n- 先に入れる PR：#102（準備）と #103（手順）&quot;;
+f.pulls[1].body+=&quot;\n- 先に入れる PR：#104&quot;;
+f.pulls[2].body+=&quot;\n- 先に入れる PR：#104&quot;;
+const root=process.env.EXAMPLE+&quot;/cases&quot;;
+baseline(root+&quot;/base&quot;,api,now,null,f.project);
+generate(root+&quot;/after&quot;,api,now,null,f.project);
+f.pulls[3].body+=&quot;\n- 先に入れる PR：#102&quot;;
+generate(root+&quot;/cycle&quot;,api,now,null,f.project);
+f.pulls[3].state=&quot;closed&quot;;
+f.pulls[3].merged_at=&quot;2026-12-22T02:00:00Z&quot;;
+generate(root+&quot;/merged&quot;,api,now,null,f.project);
+const get=(kind,file)=&gt;readFileSync(root+&quot;/&quot;+kind+&quot;/&quot;+file,&quot;utf8&quot;);
+assert.equal(get(&quot;base&quot;,&quot;state.json&quot;),get(&quot;after&quot;,&quot;state.json&quot;));
+assert.equal(get(&quot;base&quot;,&quot;state.json&quot;),get(&quot;cycle&quot;,&quot;state.json&quot;));
+await withCheckPage(async page=&gt;{
+  for (const [kind,first,total] of [[&quot;base&quot;,[60,63,70],14],[&quot;after&quot;,[104,102,103],14],[&quot;cycle&quot;,[102,104,103],14],[&quot;merged&quot;,[102,103,101],13]]){
+    for (const width of [360,390,1100]) {
+      for (const colorScheme of [&quot;light&quot;,&quot;dark&quot;]) {
+        await page.setViewportSize({width,height:844});
+        await page.emulateMedia({colorScheme});
+        await page.setContent(get(kind,&quot;index.html&quot;));
+        await page.evaluate(()=&gt;document.fonts.ready);
+        const visible=page.locator(&quot;#requests li:visible&quot;);
+        const numbers=async()=&gt;visible.locator(&quot;a&quot;).evaluateAll(as=&gt;as.map(a=&gt;Number(a.getAttribute(&quot;href&quot;).split(&quot;/&quot;).at(-1))));
+        assert.deepEqual(await numbers(),first);
+        assert.equal(await page.locator(&quot;#requests summary&quot;).innerText(),&quot;ほか &quot;+(total-3)+&quot; 件&quot;);
+        const widthOk=async()=&gt;assert.equal(await page.evaluate(()=&gt;Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)),width);
+        await widthOk();
+        assert.ok((await page.evaluate(readability)).minimum &gt;= 4.5);
+
+        await page.locator(&quot;#requests summary&quot;).click();
+        await widthOk();
+        assert.equal(await visible.count(),total);
+        const ids=await numbers();
+        const text=await page.locator(&quot;#requests&quot;).innerText();
+        assert.ok(!text.includes(&quot;先に #104&quot;) === (kind===&quot;merged&quot;||kind===&quot;base&quot;));
+        assert.equal((text.match(/先に入れる PR が循環している/g)||[]).length,kind===&quot;cycle&quot;?2:0);
+        if (kind===&quot;cycle&quot;) assert.deepEqual(ids.slice(0,4),[102,104,103,101]);
+        if (kind===&quot;after&quot;) assert.deepEqual(ids.slice(0,4),[104,102,103,101]);
+        if(width===360 &amp;&amp; colorScheme===&quot;light&quot;) console.log(kind,first.join(&quot; &quot;), &quot;ほか&quot;,total-3,&quot;件&quot;, &quot;循環&quot;,(text.match(/先に入れる PR が循環している/g)||[]).length,&quot;件&quot;, &quot;先に #104&quot;,(text.match(/先に #104/g)||[]).length,&quot;件&quot;);
+      }
+    }
+  }
+  console.log(&quot;360 / 390 / 1100 px、明暗、4 例、閉じた状態と開いた状態で 48 通り、横はみ出し 0&quot;);
+});
+JS</pre><p class="out">出力</p><pre tabindex="0" aria-label="出力">cycle 102 104 103 ほか 11 件 循環 2 件 先に #104 2 件
+merged 102 103 101 ほか 10 件 循環 0 件 先に #104 0 件
+360 / 390 / 1100 px、明暗、4 例、閉じた状態と開いた状態で 48 通り、横はみ出し 0</pre></details><details><summary>キーボードと表示の検査から抜粋</summary><pre tabindex="0" aria-label="コマンド">mise run roadmap:check -- &quot;$W/final&quot;</pre><p class="out">出力</p><pre tabindex="0" aria-label="出力">dark 1100px　初期 1100px　全展開 1100px　6 行の軸 263〜808px　文字と背景の最小比 6.15 / 6.15（全展開 16 組、code 6.77）　文字 5 段階　Tab・Enter・Space とフォーカス保持を確認
+light 360px　初期 360px　全展開 360px　M1 の棒（M2〜M6 は 1 段） 20〜340px　文字と背景の最小比 5.58 / 5.77（全展開 16 組、code 6.14）　文字 5 段階　Tab・Enter・Space とフォーカス保持を確認</pre></details>
+</article><article id="notes">
+<h3>2　本文を書き直さなくても注記が消えるか</h3>
+<dl>
+<dt>確かめたこと</dt><dd>指定行がない場合と「なし」の場合、重複・自分・Issue・コメントを含めた場合、先に入れる PR の状態が変わった場合。</dd>
+<dt>自動の検査で足りない理由</dt><dd>各条件には個別のテストがあります。複数の条件が重なった状態で入力順を逆にし、ページを連続で作ったときの全行は別に確かめました。</dd>
+<dt>確かめ方と結果</dt><dd>PR と Issue を逆順で渡し、本文と状態を順に変えてページを作り直しました。行なしと「なし」で並びは同じです。#102 をマージするとその注記が消え、下書きの #103 を閉じると注記はなくなりました。<strong class="good">通った。</strong></dd>
+<dt>これで足りると言える理由</dt><dd>同じ本文のまま相手の状態だけを変え、<a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/data.ts#L136-L149">開いている相手の抽出</a>から表示までを確認できました。</dd>
+</dl><details><summary>入力を変えた 6 回のコマンドと出力</summary><pre tabindex="0" aria-label="コマンド">mise exec -- node --input-type=module &lt;&lt;&#x27;JS&#x27;
+import { mkdtempSync, readFileSync } from &#x27;node:fs&#x27;;
+import { tmpdir } from &#x27;node:os&#x27;;
+import { join } from &#x27;node:path&#x27;;
+import { generate } from &#x27;./dev/dashboard/dashboard.ts&#x27;;
+import { mapFixture, now } from &#x27;./dev/dashboard/fixture.ts&#x27;;
+const dir = mkdtempSync(join(tmpdir(), &#x27;requests-&#x27;));
+const f = mapFixture();
+const [a,b,c] = f.pulls;
+function show(label) {
+  generate(dir, f.api, now, null, f.project);
+  const section = readFileSync(join(dir,&#x27;index.html&#x27;),&#x27;utf8&#x27;).match(/&lt;section id=&quot;requests&quot;&gt;([^]*?)&lt;\/section&gt;/)[1];
+  const links = [...section.matchAll(/href=&quot;[^&quot;]+\/(pull|issues)\/(\d+)&quot;/g)].map(m=&gt;m[1]+&#x27;/&#x27;+m[2]);
+  console.log(label,links.join(&#x27; &#x27;),(section.match(/先に #\d+/g)??[]).join(&#x27; &#x27;) || &#x27;注記なし&#x27;);
+}
+f.pulls.reverse();
+f.issues.reverse();
+show(&#x27;行なし&#x27;);
+a.body+=&#x27;\n&lt;!--\n- 先に入れる PR：#102\n--&gt;\n- 先に入れる PR：なし&#x27;;
+show(&#x27;コメントと「なし」&#x27;);
+a.body+=&#x27;\n- 先に入れる PR：#102、#102、#103、#101、#20、#104、#999&#x27;;
+show(&#x27;重複・自分・Issue・マージ済み・不明を含む&#x27;);
+f.evidence.get(102).node.statusCheckRollup.state=&#x27;PENDING&#x27;;
+show(&#x27;検査待ちと下書き&#x27;);
+b.state=&#x27;closed&#x27;;
+b.merged_at=&#x27;2026-12-22T02:00:00Z&#x27;;
+show(&#x27;#102 マージ後&#x27;);
+c.state=&#x27;closed&#x27;;
+show(&#x27;#103 閉鎖後&#x27;);
+JS</pre><p class="out">出力</p><pre tabindex="0" aria-label="出力">行なし pull/101 pull/102 issues/60 issues/63 注記なし
+コメントと「なし」 pull/101 pull/102 issues/60 issues/63 注記なし
+重複・自分・Issue・マージ済み・不明を含む pull/102 pull/101 issues/60 issues/63 先に #102 先に #103
+検査待ちと下書き pull/101 issues/60 issues/63 先に #102 先に #103
+#102 マージ後 pull/101 issues/60 issues/63 先に #103
+#103 閉鎖後 pull/101 issues/60 issues/63 注記なし</pre></details>
+</article><article id="order">
+<h3>3　分岐と循環が混ざったときの順番</h3>
+<dl>
+<dt>確かめたこと</dt><dd>循環の前後に別の PR があっても順番を守るか。入力の取得順に左右されないか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>テストは代表例を使います。4 本について、1 本から別の 1 本への指定があり得る 12 か所の組み合わせをすべて試す検査はありません。</dd>
+<dt>確かめ方と結果</dt><dd>4 本の順列を 24 通り列挙し、条件を満たす中で先頭から番号が最小になる順を選びました。指定の有無は全 4,096 通りで、うち 3,553 通りが循環します。入力を昇順と降順にして <a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/graph.ts#L17-L39">並べ替えの結果</a>と比べ、順番と警告が 8,192 件すべて一致しました。<strong class="good">通った。</strong></dd>
+<dt>これで足りると言える理由</dt><dd>本体は 1 本ずつ選び、比較用の処理は全順列から選びます。違う手順で、循環に入らない PR の位置と警告の有無まで確かめました。全通りという範囲は 4 本に限ります。</dd>
+</dl><details><summary>全順列と比べたコマンドと出力</summary><pre tabindex="0" aria-label="コマンド">mise exec -- node --input-type=module &lt;&lt;&#x27;JS&#x27;
+import assert from &quot;node:assert/strict&quot;;
+import { mergeOrder } from &quot;./dev/dashboard/graph.ts&quot;;
+
+function permutations(ns) {
+  if (!ns.length) return [[]];
+  return ns.flatMap(n =&gt; permutations(ns.filter(x =&gt; x !== n)).map(rest =&gt; [n, ...rest]));
+}
+let checked = 0, cycles = 0;
+const ids = [1, 2, 3, 4];
+const orders = permutations(ids);
+for (let mask = 0; mask &lt; 4096; mask++) {
+  let bit = 0;
+  const reaches = ids.map(i =&gt; ids.map(j =&gt; i !== j &amp;&amp; !!(mask &amp; 1 &lt;&lt; bit++)));
+  const pulls = ids.map((number, i) =&gt; ({ number, before: ids.filter((_,j) =&gt; reaches[i][j]) }));
+  for (let k = 0; k &lt; 4; k++) for (let i = 0; i &lt; 4; i++) for (let j = 0; j &lt; 4; j++)
+    reaches[i][j] ||= reaches[i][k] &amp;&amp; reaches[k][j];
+  const first = orders.find(order =&gt; order.every((n, i) =&gt;
+    order.slice(i + 1).every(m =&gt; !reaches[n-1][m-1] || (reaches[m-1][n-1] &amp;&amp; n &lt; m))));
+  const expect = first.map(n =&gt; [n, reaches[n-1][n-1]]);
+  if (expect.some(([, cycle]) =&gt; cycle)) cycles++;
+  for (const input of [pulls, pulls.toReversed()]) {
+    const actual = mergeOrder(input).map(p =&gt; [p.number, p.cycle]);
+    assert.deepEqual(actual, expect, JSON.stringify(input));
+    checked++;
+  }
+}
+console.log(&quot;4 本の組み合わせ 4096 通り、循環あり&quot;, cycles, &quot;通り、昇順と降順で&quot;, checked, &quot;件一致&quot;);
+JS</pre><p class="out">出力</p><pre tabindex="0" aria-label="出力">4 本の組み合わせ 4096 通り、循環あり 3553 通り、昇順と降順で 8192 件一致</pre></details>
+</article><article id="public">
+<h3>4　公開データでどこまで比べられたか</h3>
+<dl>
+<dt>確かめたこと</dt><dd>未検証の 1 件目。現在の公開ページでマージできる PR がどの順に出るか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>固定した例からは、取得時点の本物の検査結果やレビュー状態は分かりません。</dd>
+<dt>確かめ方と結果</dt><dd>2026 年 12 月 27 日 12 時 43 分ごろ（日本時間）の Issue 一覧と開いている PR 9 本を使いました。8 本の検査・レビュー情報とマイルストーンを取得できず、公開ページも開けませんでした。変更前後で判断 10 件の並びと保存データは一致しました。実際のマージ候補の順は<strong class="hold">未検証（HTTP 403）。</strong></dd>
+<dt>これで足りると言える理由</dt><dd>マイルストーンと main の検査は固定の例で補い、子 Issue と依存の一覧は空にしました。9 本に「先に入れる PR」の指定はありませんでした。下書き以外の 8 本は<a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/dashboard/turn.ts#L203-L210">状態不明</a>で、出力の「マージ 0」は実際の候補数を示しません。</dd>
+</dl><details><summary>取得エラーの抜粋と、手元に保存したページの照合</summary><pre tabindex="0" aria-label="コマンド"># W は取得した入力・変更前後のページを手元に保存したディレクトリ。
+# 現在の入力は変わるため、下記は保存時点の照合。
+mise exec -- node --input-type=module &lt;&lt;&#x27;JS&#x27;
+import assert from &quot;node:assert/strict&quot;;
+import { readFileSync } from &quot;node:fs&quot;;
+import { references } from &quot;./dev/dashboard/data.ts&quot;;
+const get = path =&gt; readFileSync(process.env.W+&quot;/&quot;+path, &quot;utf8&quot;);
+const { time, open, calls } = JSON.parse(get(&quot;subset-current.json&quot;));
+const denied = Object.entries(calls).filter(([key,v]) =&gt;
+  JSON.parse(key)[1] === &quot;graphql&quot; &amp;&amp; v.error?.includes(&quot;HTTP 403&quot;));
+console.log(new Date(time).toISOString(), &quot;open&quot;, open.length, &quot;GraphQL 403&quot;, denied.length);
+console.log(&quot;指定がある PR&quot;,open.filter(p=&gt;references(p.body,&quot;before&quot;).length).length);
+const requests = dir =&gt; get(dir+&quot;/index.html&quot;).match(/&lt;section id=&quot;requests&quot;&gt;([^]*?)&lt;\/section&gt;/)[1];
+const before=requests(&quot;current-base&quot;), after=requests(&quot;current-replay&quot;);
+assert.equal(before,after);
+assert.equal(get(&quot;current-base/state.json&quot;),get(&quot;current-replay/state.json&quot;));
+console.log(&quot;管理者の番と state.json は一致&quot;);
+console.log(after.match(/&lt;div class=&quot;turn-head&quot;&gt;([^]*?)&lt;\/div&gt;/)[1].replace(/&lt;[^&gt;]*&gt;/g,&#x27; &#x27;).trim().replace(/\s+/g,&#x27; &#x27;));
+console.log([...after.matchAll(/href=&quot;[^&quot;]+\/(issues|pull)\/(\d+)&quot;/g)].map(m=&gt;m[2]).join(&#x27; &#x27;));
+JS</pre><p class="out">出力</p><pre tabindex="0" aria-label="出力">error milestones?state=all&amp;per_page=100&amp;page=1 GitHub の GET milestones?state=all&amp;per_page=100&amp;page=1 に失敗しました（HTTP 403）。対象と権限を確認し、再実行してください。
+2026-12-27T03:43:07.637Z open 9 GraphQL 403 8
+指定がある PR 0
+管理者の番と state.json は一致
+管理者の番 10 件 判断 10・マージ 0 ほかの開いている PR 9 本
+24 42 114 179 194 233 263 264 265 266</pre></details>
+</article><article id="external">
+<h3>5　共通検査で確認できなかった 3 件</h3>
+<dl>
+<dt>確かめたこと</dt><dd>未検証の 2〜4 件目。main の必須チェックが定義と一致するか、固定版を使って配信内容を再現できるか、選んだスキルが一致するか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>これらは共通検査の対象です。外部の現在の状態を取得する必要があり、手元のファイルだけでは判定できません。</dd>
+<dt>確かめ方と結果</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/.github/workflows/check-workflows.ts#L19-L37">main のルール</a>と外部スキル ponytail の固定版を取得するときに HTTP 403 が返りました。ルール照合とスキル監査の 2 項目が失敗しました。<strong class="hold">通らなかった。</strong></dd>
+<dt>これで足りると言える理由</dt><dd>この結果だけでマージの可否は決められません。GitHub から必要な情報を読める環境で、この 3 件の照合が残ります。</dd>
+</dl><details><summary>共通検査で通らなかった項目の抜粋</summary><pre tabindex="0" aria-label="コマンド">mise run --continue-on-error --jobs 2 check</pre><p class="out">出力</p><pre tabindex="0" aria-label="出力">[check:skills] | [x]      | skill-subset-consistency | not verified: the install replay       |
+[check:skills] | [x]      | drift                    | drift replay failed; see details       |
+(HTTP 403)
+[check:skills] [x] 2 of 8 check(s) failed
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+ERROR 2 task(s) failed:
+[check:skills] exited with status 1
+[check:workflows] exited with status 2</pre></details>
+</article><article id="distribution">
+<h3>6　本文の書き方が両方の配信先に届くか</h3>
+<dl>
+<dt>確かめたこと</dt><dd>リポジトリ内のスキルに加えた 1 行が、両方の配信先とロックファイルに反映されたか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>外部スキルの取得で監査が止まったため、手元で再現できる範囲を分けて確認しました。</dd>
+<dt>確かめ方と結果</dt><dd>別の作業用ディレクトリでリポジトリ内のスキルだけを APM で配信し直し、生成した 2 ファイルを照合しました。<a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/apm.lock.yaml#L413-L418">ロックファイル</a>に記録された配信済みファイル 140 件は、手元の内容と一致しました。<strong class="good">通った。</strong></dd>
+<dt>これで足りると言える理由</dt><dd>変更したスキルと配信先の一致を確認できます。外部スキルを再取得した場合の結果は、この確認の範囲外です。</dd>
+</dl><details><summary>ローカルの配信を再現したコマンドと出力の抜粋</summary><pre tabindex="0" aria-label="コマンド">set -eu
+export APM_CHECK=&quot;$(mktemp -d)&quot;
+git archive HEAD .apm | tar -x -C &quot;$APM_CHECK&quot;
+python3 - &lt;&lt;&#x27;PY&#x27;
+from pathlib import Path
+from os import environ
+import yaml
+config = yaml.safe_load(Path(&#x27;apm.yml&#x27;).read_text())
+config[&#x27;dependencies&#x27;][&#x27;apm&#x27;] = []
+Path(environ[&#x27;APM_CHECK&#x27;], &#x27;apm.yml&#x27;).write_text(yaml.safe_dump(config, sort_keys=False))
+PY
+mise exec -- sh -c &#x27;
+  export HOME=&quot;$APM_CHECK/home&quot;
+  mkdir -p &quot;$HOME&quot;
+  cd &quot;$APM_CHECK&quot; &amp;&amp; apm install &amp;&amp; apm audit --ci
+&#x27;
+for dir in .agents .claude; do
+  file=&quot;$dir/skills/pr-writing/SKILL.md&quot;
+  cmp &quot;$file&quot; &quot;$APM_CHECK/$file&quot;
+done
+echo &quot;pr-writing 配信先 2 件が一致&quot;</pre><p class="out">出力</p><pre tabindex="0" aria-label="出力">|-- 3 skill(s) integrated -&gt; .agents/skills/, .claude/skills/
+[*] All 15 check(s) passed
+pr-writing 配信先 2 件が一致</pre></details><details><summary>配信ファイルをロックと照合したコマンドと出力</summary><pre tabindex="0" aria-label="コマンド">sha256sum .apm/skills/pr-writing/SKILL.md .agents/skills/pr-writing/SKILL.md .claude/skills/pr-writing/SKILL.md
+python3 - &lt;&lt;&#x27;PY&#x27;
+import hashlib, yaml
+from pathlib import Path
+lock = yaml.safe_load(Path(&quot;apm.lock.yaml&quot;).read_text())
+files = {d[&quot;value&quot;]: d[&quot;content_hash&quot;] for d in lock[&quot;deployments&quot;]
+         if d[&quot;kind&quot;] == &quot;project-relative&quot; and d.get(&quot;content_hash&quot;)
+         and Path(d[&quot;value&quot;]).is_file()}
+for name, expected in files.items():
+    assert &quot;sha256:&quot; + hashlib.sha256(Path(name).read_bytes()).hexdigest() == expected, name
+local = lock[&quot;local_deployed_file_hashes&quot;]
+assert all(files[f] == h for f,h in local.items())
+print(&quot;配信&quot;, len(files), &quot;件、うちリポジトリ内&quot;, len(local), &quot;件、不一致 0 件&quot;)
+PY</pre><p class="out">出力</p><pre tabindex="0" aria-label="出力">e3e8d711c4562d9e0c0bd618f32c1114e23bac591dcaad60458a3e36f136e266  .apm/skills/pr-writing/SKILL.md
+e3e8d711c4562d9e0c0bd618f32c1114e23bac591dcaad60458a3e36f136e266  .agents/skills/pr-writing/SKILL.md
+e3e8d711c4562d9e0c0bd618f32c1114e23bac591dcaad60458a3e36f136e266  .claude/skills/pr-writing/SKILL.md
+配信 140 件、うちリポジトリ内 10 件、不一致 0 件</pre></details>
+</article><article id="body">
+<h3>7　Issue と PR 案の本文にある ID</h3>
+<dl>
+<dt>確かめたこと</dt><dd>本文に、定義ファイルと照合する ID があるか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>通常の本文チェックは、GitHub からの取得に失敗しても警告だけで終わります。</dd>
+<dt>確かめ方と結果</dt><dd>Issue 本文は別に取得し、PR 案とともに<a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/body-check.ts#L34-L45">同じ ID 抽出処理</a>に渡しました。両方とも照合対象は 0 件でした。手元での確認は<strong class="good">通った。</strong></dd>
+<dt>これで足りると言える理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/ae5e32c/dev/body-check.ts#L75-L85">本文チェックの手順</a>では、ID が 0 件なら定義ファイルの照合は不要です。GitHub 経由のコマンドは警告で終わっています。</dd>
+</dl><details><summary>警告と、取得済みの本文で ID を調べた結果</summary><pre tabindex="0" aria-label="コマンド">mise run body:check 267
+# W に Issue 本文 issue267.md と PR 案 pr.md を保存
+mise exec -- node --input-type=module &lt;&lt;&#x27;JS&#x27;
+import { readFileSync } from &quot;node:fs&quot;;
+import { bodyIds } from &quot;./dev/body-check.ts&quot;;
+for(const file of [&quot;issue267.md&quot;,&quot;pr.md&quot;]) {
+  console.log(file, [...await bodyIds(readFileSync(process.env.W+&quot;/&quot;+file,&quot;utf8&quot;))]);
+}
+JS</pre><p class="out">出力</p><pre tabindex="0" aria-label="出力">[body:check] $ node dev/body-check.ts 267
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。
+issue267.md []
+pr.md []</pre></details>
+</article></section>
+<footer class="fine">関連する変更　<a href="https://github.com/hyt-sasaki/whyline/pull/239">最初の 3 件に絞った PR #239</a>　·　<a href="#top">先頭へ戻る</a></footer>
+</main></body></html>
+
+<!-- explainer-check: ok ae5e32cea41a30a77f2e12afa98e6eb467f13c5f -->
