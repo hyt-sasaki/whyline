@@ -1,7 +1,7 @@
 import { execFile, execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { devNull, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const root = join(import.meta.dirname, "../..");
 const goal = 'nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}';
@@ -13,9 +13,22 @@ const decision = (id: string, depends: string[] = [], status = "agreed") =>
 const done = goal.replace("active", "done");
 const planned = 'nodes: "GOAL-0002": {kind: "Goal", title: "g", status: "planned", metric: "m", budget: "b", after: ["GOAL-0001"], entry: "e"}';
 
+const paths = `package ledger
+paths: "ledger/": "contract"
+paths: "ledger/paths.cue": "check"
+paths: "rules/": "check"
+paths: "src/": "impl"
+paths: "acceptance/": "contract"
+`;
+const base = { "ledger/paths.cue": paths, "rules/x.rq": "SELECT ?id WHERE { ?id ?p ?o }\n", "src/a.ts": "export const a = 1;\n" };
+const edit = { "src/a.ts": "export const a = 2;\n" };
+const testImport = 'import { test } from "node:test";\nimport { a } from "../src/a.ts";\n'
+  + 'test("positive", () => { if (a <= 0) throw new Error("expected a positive value"); });\n';
+
 // Supply the same input on both sides, independently of either commit's fixtures.
-type Scene = { name: string; ledger?: string; args?: string[]; stdin?: string };
-const scenes: Scene[] = [
+type Files = Record<string, string>;
+type Scene = { name: string; ledger?: string; args?: string[]; stdin?: string; base?: Files; change?: Files };
+export const scenes: Scene[] = [
   { name: "正常な定義ファイル", ledger: valid },
   { name: "項目のない定義ファイル", ledger: "nodes: {}" },
   { name: "知らない欄を 1 つ書く", ledger: goal + '\nnodes: "GOAL-0001": extra: true' },
@@ -45,6 +58,17 @@ const scenes: Scene[] = [
   { name: "差分のない PR の読み方を調べる", ledger: valid, args: ["route"] },
   { name: "受け入れテストが 0 本", ledger: valid, args: ["test"] },
   { name: "編集前のフックに必須の欄がない", args: ["guard"], stdin: "{}" },
+  { name: "検査側と実装側を一緒に変える", ledger: valid, base,
+    change: { ...edit, "rules/x.rq": "SELECT DISTINCT ?id WHERE { ?id ?p ?o }\n" } },
+  { name: "分類の行とその行に当たる実装を足す", ledger: valid, base,
+    change: { "ledger/paths.cue": paths + 'paths: "packages/": "impl"\n', "packages/a.ts": "export const a = 1;\n" } },
+  { name: "受け入れテストが import する実装と別の実装を変える", ledger: valid.replace("manual", "test"),
+    base: { ...base, "src/b.ts": "export const b = 1;\n", "acceptance/REQ-0001.a.test.ts": testImport },
+    change: { ...edit, "src/b.ts": "export const b = 2;\n" } },
+  { name: "どのファイルにも当たらない分類の行を足す", ledger: valid, base,
+    change: { "ledger/paths.cue": paths + 'paths: "src/missing/": "impl"\n' } },
+  { name: "失敗する受け入れテストを足す", ledger: valid.replace("manual", "test"), base, args: ["test"],
+    change: { "acceptance/REQ-0001.fail.test.ts": 'import { test } from "node:test";\ntest("example", () => { throw new Error("failed"); });\n' } },
 ];
 
 function environment(dir: string) {
@@ -66,13 +90,24 @@ function prepare(ref: string, dir: string) {
   const sha = git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").toString().trim();
   const input = git("archive", sha, "src", "rules", "ledger/schema.cue", "package.json");
   execFileSync("tar", ["-xf", "-"], { cwd: kit, env, input });
-  // Node checks the real path of the Wasm file, so a symlink outside the kit won't work.
-  const oxigraph = "node_modules/oxigraph";
+  // Node checks real paths for Wasm and for the native bindings used to scan acceptance imports.
   const pkg = (path: string) => JSON.parse(readFileSync(join(path, "package.json"), "utf8"));
-  if (pkg(kit).dependencies?.oxigraph !== pkg(join(root, oxigraph)).version) {
-    throw new Error(`${ref} と手元の oxigraph の版が違います。`);
+  const copy = (name: string, version: string) => {
+    const source = join(root, "node_modules", name);
+    const installed = pkg(source);
+    if (installed.version !== version) throw new Error(`${ref} と手元の ${name} の版が違います。`);
+    cpSync(source, join(kit, "node_modules", name), { recursive: true });
+    return installed;
+  };
+  const deps = pkg(kit).dependencies;
+  copy("oxigraph", deps.oxigraph);
+  for (const name of ["oxc-parser", "oxc-resolver"]) {
+    if (!deps[name]) continue;
+    const bindings = copy(name, deps[name]).optionalDependencies;
+    for (const binding of Object.keys(bindings)) {
+      if (existsSync(join(root, "node_modules", binding))) copy(binding, bindings[binding]);
+    }
   }
-  cpSync(join(root, oxigraph), join(kit, oxigraph), { recursive: true });
   return { dir, cli: join(kit, "src/main.ts") };
 }
 
@@ -82,9 +117,8 @@ export function normalize(text: string, dir: string) {
   return text.replaceAll(dir, "<tmp>").replace(/("elapsedMs"\s*:\s*)\d+(?:\.\d+)?(?=\s*[,}])/g, '$1"<時間>"');
 }
 
-async function run({ cli, dir }: ReturnType<typeof prepare>, index: number, scene: Scene & { args: string[] }): Promise<Result> {
-  const cwd = join(dir, String(index));
-  const env = environment(dir);
+export function createRepo(cwd: string, scene: Pick<Scene, "ledger" | "base" | "change">) {
+  const env = environment(cwd);
   mkdirSync(cwd);
   if (scene.ledger !== undefined) {
     mkdirSync(join(cwd, "ledger"));
@@ -92,9 +126,26 @@ async function run({ cli, dir }: ReturnType<typeof prepare>, index: number, scen
   }
   const git = (...args: string[]) => execFileSync("git", args, { cwd, env, stdio: "pipe" });
   git("init", "-q", "-b", "main", "--template=");
-  git("add", "-A");
-  git("-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture", "--allow-empty");
+  const commit = (files: Files) => {
+    for (const [path, contents] of Object.entries(files)) {
+      mkdirSync(dirname(join(cwd, path)), { recursive: true });
+      writeFileSync(join(cwd, path), contents);
+    }
+    git("add", "-A");
+    git("-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture", "--allow-empty");
+  };
+  commit(scene.base ?? {});
+  if (scene.change) {
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+    git("switch", "-q", "-c", "change");
+    commit(scene.change);
+  }
+}
 
+async function run({ cli, dir }: ReturnType<typeof prepare>, index: number, scene: Scene & { args: string[] }): Promise<Result> {
+  const cwd = join(dir, String(index));
+  const env = environment(dir);
+  createRepo(cwd, scene);
   const args = scene.args;
   return new Promise((resolve) => {
     const child = execFile(process.execPath, [cli, ...args], { cwd, env, timeout: 5000 }, (error, stdout, stderr) => {

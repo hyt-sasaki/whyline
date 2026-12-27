@@ -1,13 +1,27 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { markdown, normalize } from "./output-diff.ts";
+import { createRepo, markdown, normalize, scenes } from "./output-diff.ts";
 
-test("output:diff ignores only the scratch path and elapsed time and distinguishes a missing run", (t) => {
+test("output:diff keeps the base commit, meaningful differences and unavailable runs distinct", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "whyline-report-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
+  let changed = 0;
+  for (const scene of scenes) {
+    if (!scene.change) continue;
+    const cwd = join(dir, String(changed++));
+    createRepo(cwd, scene);
+    const env = { PATH: process.env.PATH, HOME: cwd, GIT_CONFIG_NOSYSTEM: "1" };
+    const git = (...args: string[]) => execFileSync("git", args, { cwd, env, encoding: "utf8" });
+    assert.equal(git("rev-parse", "origin/main"), git("rev-parse", "HEAD^"));
+    const files = git("diff", "--name-only", "origin/main", "HEAD").trim().split("\n");
+    assert.deepEqual(new Set(files), new Set(Object.keys(scene.change)), scene.name);
+  }
+  assert.ok(changed >= 5);
+
   const result = (side: string, elapsedMs: number, violations: number) => ({
     code: 1,
     stdout: normalize(`shared\n${JSON.stringify({ violations, elapsedMs })}\n`, side),
