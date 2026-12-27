@@ -1,7 +1,7 @@
 package ledger
 
-nodes: "SPEC-ynxh": {
-	kind:  "Spec"
+nodes: "GROUP-ynxh": {
+	kind:  "Group"
 	title: "定義ファイルと整合性検査"
 	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-n2qg", "REQ-wfs3", "REQ-29tc", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
 }
@@ -89,7 +89,7 @@ nodes: "REQ-fk92": {
 nodes: "REQ-e3mf": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "whyline query impact <ID> は、指定した ID から影響を受ける REQ と、その受け入れテストを列挙する。影響を受ける REQ は起点の種類ごとに次のとおり。GOAL：その GOAL を goal に持つ REQ と、after でその GOAL の後に来る GOAL の REQ。SPEC：その SPEC の reqs に並ぶ REQ。REQ：その REQ 自身。DEC：deferred_by でその DEC を指す GOAL の REQ と、depends_on でその DEC を参照するものから辿った REQ"
+	statement: "whyline query impact <ID> は、指定した ID から影響を受ける REQ と、その受け入れテストを列挙する。影響を受ける REQ は起点の種類ごとに次のとおり。GOAL：その GOAL を goal に持つ REQ と、after でその GOAL の後に来る GOAL の REQ。GROUP：その GROUP の reqs に並ぶ REQ。REQ：その REQ 自身。DEC：deferred_by でその DEC を指す GOAL の REQ と、depends_on でその DEC を参照するものから辿った REQ"
 	verify:    "test"
 	category:  "function"
 }
@@ -134,8 +134,8 @@ nodes: "REQ-w6k2": {
 	category:  "quality"
 }
 
-nodes: "SPEC-qv2f": {
-	kind:  "Spec"
+nodes: "GROUP-qv2f": {
+	kind:  "Group"
 	title: "変更のレビューの区分と `whyline guard`"
 	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
 }
@@ -292,8 +292,8 @@ nodes: "REQ-x7kd": {
 	category:  "function"
 }
 
-nodes: "SPEC-71xh": {
-	kind:  "Spec"
+nodes: "GROUP-71xh": {
+	kind:  "Group"
 	title: "ツールの契約と配布"
 	reqs:  ["REQ-ndrt", "REQ-tbfe", "REQ-amv5"]
 }
@@ -322,8 +322,8 @@ nodes: "REQ-amv5": {
 	category:  "function"
 }
 
-nodes: "SPEC-q5at": {
-	kind:  "Spec"
+nodes: "GROUP-q5at": {
+	kind:  "Group"
 	title: "計測"
 	reqs:  ["REQ-vvf7"]
 }
@@ -336,8 +336,8 @@ nodes: "REQ-vvf7": {
 	category:  "function"
 }
 
-nodes: "SPEC-m6nf": {
-	kind:  "Spec"
+nodes: "GROUP-m6nf": {
+	kind:  "Group"
 	title: "雛形とスキル"
 	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-pap6", "REQ-w9qt", "REQ-tv22", "REQ-bt3z"]
 }
@@ -390,8 +390,8 @@ nodes: "REQ-bt3z": {
 	category:  "function"
 }
 
-nodes: "SPEC-ew8p": {
-	kind:  "Spec"
+nodes: "GROUP-ew8p": {
+	kind:  "Group"
 	title: "続きの計画"
 	reqs:  ["REQ-v7k2", "REQ-gw3j", "REQ-d6aq", "REQ-qprx", "REQ-7hcx"]
 }
@@ -436,8 +436,8 @@ nodes: "REQ-qprx": {
 	category:  "interface"
 }
 
-nodes: "SPEC-0439": {
-	kind:  "Spec"
+nodes: "GROUP-0439": {
+	kind:  "Group"
 	title: "宣言と抽出"
 	reqs:  ["REQ-0tke", "REQ-1rkk", "REQ-26ed", "REQ-2htc", "REQ-2sa6", "REQ-3k90", "REQ-3qw6", "REQ-5y0y", "REQ-629a"]
 }
@@ -514,8 +514,8 @@ nodes: "REQ-629a": {
 	category:  "function"
 }
 
-nodes: "SPEC-0d86": {
-	kind:  "Spec"
+nodes: "GROUP-0d86": {
+	kind:  "Group"
 	title: "構造の規則"
 	reqs:  ["REQ-3rch", "REQ-43k0", "REQ-47v0"]
 }
@@ -544,8 +544,8 @@ nodes: "REQ-47v0": {
 	category:  "function"
 }
 
-nodes: "SPEC-0rab": {
-	kind:  "Spec"
+nodes: "GROUP-0rab": {
+	kind:  "Group"
 	title: "例外"
 	reqs:  ["REQ-4tqd", "REQ-5vp6", "REQ-5vw6"]
 }
@@ -574,8 +574,8 @@ nodes: "REQ-5vw6": {
 	category:  "function"
 }
 
-nodes: "SPEC-7gft": {
-	kind:  "Spec"
+nodes: "GROUP-7gft": {
+	kind:  "Group"
 	title: "計測と定期レビュー"
 	reqs:  ["REQ-7ydd", "REQ-8xgw", "REQ-8z88", "REQ-92ng", "REQ-92z5", "REQ-9rsr"]
 }
@@ -628,8 +628,8 @@ nodes: "REQ-9rsr": {
 	category:  "constraint"
 }
 
-nodes: "SPEC-7nfm": {
-	kind:  "Spec"
+nodes: "GROUP-7nfm": {
+	kind:  "Group"
 	title: "契約と通知"
 	reqs:  ["REQ-abcq", "REQ-awsp", "REQ-bjh4", "REQ-bnem", "REQ-bpjm"]
 }
@@ -674,8 +674,8 @@ nodes: "REQ-bpjm": {
 	category:  "constraint"
 }
 
-nodes: "SPEC-ct50": {
-	kind:  "Spec"
+nodes: "GROUP-ct50": {
+	kind:  "Group"
 	title: "用語と表現"
 	reqs:  ["REQ-drdf", "REQ-dzt8", "REQ-e3r2", "REQ-ezm9", "REQ-fad6"]
 }
@@ -720,8 +720,8 @@ nodes: "REQ-fad6": {
 	category:  "interface"
 }
 
-nodes: "SPEC-czge": {
-	kind:  "Spec"
+nodes: "GROUP-czge": {
+	kind:  "Group"
 	title: "学習と前提"
 	reqs:  ["REQ-gkbh", "REQ-gvn8", "REQ-gzfh", "REQ-j8mc", "REQ-jczd", "REQ-jv5k"]
 }
@@ -774,8 +774,8 @@ nodes: "REQ-jv5k": {
 	category:  "function"
 }
 
-nodes: "SPEC-k27r": {
-	kind:  "Spec"
+nodes: "GROUP-k27r": {
+	kind:  "Group"
 	title: "基準と段階導入"
 	reqs:  ["REQ-kdzf", "REQ-kjyt"]
 }
@@ -796,8 +796,8 @@ nodes: "REQ-kjyt": {
 	category:  "function"
 }
 
-nodes: "SPEC-mcwb": {
-	kind:  "Spec"
+nodes: "GROUP-mcwb": {
+	kind:  "Group"
 	title: "厚い検証と整理"
 	reqs:  ["REQ-ne7m", "REQ-nq55", "REQ-p048", "REQ-qk5y", "REQ-qqvf", "REQ-qw61", "REQ-qyk0", "REQ-rym2"]
 }

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { test } from "node:test";
 import { commit, whyline, type Edits } from "./route.ts";
-import { GOAL, REQ, SPEC, assertClean, ledger, makeRepo, violations } from "./run.ts";
+import { GOAL, REQ, GROUP, assertClean, ledger, makeRepo, violations } from "./run.ts";
 
 const hooks = (...commands: object[]) => ({ hooks: { PreToolUse: [{ matcher: "Bash", hooks: commands.map((c) => ({ type: "command", ...c })) }] } });
 const CLAUDE = ".claude/settings.json";
@@ -18,7 +18,7 @@ const claude = JSON.stringify(hooks(
   { command: "node src/hook.ts" },
 ));
 const BASE = {
-  "ledger/ledger.cue": ledger(GOAL, REQ, SPEC),
+  "ledger/ledger.cue": ledger(GOAL, REQ, GROUP),
   "ledger/paths.cue": ledger(...Object.entries({ "src/": "impl", "docs/": "free", "ledger/": "free", ".claude/": "check", ".codex/": "free" })
     .map(([path, value]) => `paths: "${path}": "${value}"`)),
   [CLAUDE]: claude,

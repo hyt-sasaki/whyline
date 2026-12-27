@@ -2,9 +2,9 @@ package ledger
 
 import "strings"
 
-#ID:     =~"^(GOAL|SPEC|REQ|DEC|VIEW|CHAR)-[0-9a-hjkmnp-tv-z]{4}$"
+#ID:     =~"^(GOAL|GROUP|REQ|DEC|VIEW|CHAR)-[0-9a-hjkmnp-tv-z]{4}$"
 #GoalID: #ID & =~"^GOAL-"
-#SpecID: #ID & =~"^SPEC-"
+#GroupID: #ID & =~"^GROUP-"
 #ReqID:  #ID & =~"^REQ-"
 #DecID:  #ID & =~"^DEC-"
 
@@ -29,7 +29,7 @@ import "strings"
 	confirmed?: [...#ReqID]
 	if status == "planned" {after: [_, ...], entry: string}
 }
-#Spec: {kind: "Spec", id: #SpecID, title: string, reqs: [...#ReqID]}
+#Group: {kind: "Group", id: #GroupID, title: string, reqs: [...#ReqID]}
 #Req: {
 	kind:      "Req"
 	id:        #ReqID
@@ -68,7 +68,7 @@ import "strings"
 	checked_by: [...(#ReqID | #ViewID)] | *[]
 	if status == "top" {rank: 1 | 2 | 3, checked_by: [_, ...]}
 }
-#Node: #Goal | #Spec | #Req | #Decision | #Characteristic
+#Node: #Goal | #Group | #Req | #Decision | #Characteristic
 
 nodes: [string]~(ID,_): #Node & {id: ID}
 

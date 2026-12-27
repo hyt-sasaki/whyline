@@ -12,7 +12,7 @@ const dec = (id: string, extra = "") =>
 /**
  * GOAL-0001 has REQ-0001 and REQ-0004; GOAL-0002 comes after GOAL-0001 and has REQ-0002;
  * GOAL-0003 is deferred by DEC-000a and has REQ-0003; DEC-000b depends on DEC-000a and REQ-0001;
- * SPEC-0001 lists REQ-0004; REQ-0005 belongs to GOAL-0004, which nothing points to.
+ * GROUP-0001 lists REQ-0004; REQ-0005 belongs to GOAL-0004, which nothing points to.
  * REQ-0001 has two acceptance tests, REQ-0004 has none.
  */
 export function impactRepo(): string {
@@ -26,7 +26,7 @@ export function impactRepo(): string {
     "ledger/specs.cue": ledger(
       req("REQ-0001", "GOAL-0001"), req("REQ-0002", "GOAL-0002"), req("REQ-0003", "GOAL-0003"),
       req("REQ-0004", "GOAL-0001"), req("REQ-0005", "GOAL-0004"),
-      `nodes: "SPEC-0001": {kind: "Spec", title: "s", reqs: ["REQ-0004"]}`,
+      `nodes: "GROUP-0001": {kind: "Group", title: "s", reqs: ["REQ-0004"]}`,
     ),
     "ledger/decisions.cue": ledger(dec("DEC-000a"), dec("DEC-000b", `, depends_on: ["DEC-000a", "REQ-0001"]`)),
     "acceptance/REQ-0001.b.test.ts": "",

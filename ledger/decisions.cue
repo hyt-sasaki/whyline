@@ -105,7 +105,7 @@ nodes: "DEC-g2zn": {
 	status:        "agreed"
 	reversibility: "easy"
 	why:           "意味を保つ書き換えで、振る舞いは変えない。Issue と PR のタイトルを直すうちに、仕様の語が伝わりにくいことがわかった。「経路」はグラフの経路と、「保留」は判断の先送りと紛らわしい。「区画」「持ち主」「契約の差分」は、名前から何を指すか読み取れない。そこで、レビューの区分、実装待ち、モジュール、要求とテストの差分に言い換え、「持ち主」は「1 か所に書く」という決まりの形に書き直す。英語の識別子（route、pending、contract）は変えない。"
-	depends_on: ["GOAL-1vh3", "GOAL-9bj3", "GOAL-m483", "SPEC-qv2f", "REQ-2cmn", "REQ-47v0", "REQ-5y0y", "REQ-629a", "REQ-7ydd", "REQ-8nye", "REQ-abcq", "REQ-bnem", "REQ-fad6", "REQ-p048", "REQ-pjre"]
+	depends_on: ["GOAL-1vh3", "GOAL-9bj3", "GOAL-m483", "GROUP-qv2f", "REQ-2cmn", "REQ-47v0", "REQ-5y0y", "REQ-629a", "REQ-7ydd", "REQ-8nye", "REQ-abcq", "REQ-bnem", "REQ-fad6", "REQ-p048", "REQ-pjre"]
 }
 
 nodes: "DEC-r8vk": {
@@ -416,6 +416,15 @@ nodes: "DEC-p6zk": {
 	why:           "DEC-3cs0 のうち、DEC-w4rn が変えない部分を引き継ぐ。コピーすると製品ごとに規則が古びる。戻すと製品側の全ファイルに手が入る。lint・依存・型の設定は、雛形には入れず、使う製品だけが読み込む"
 	depends_on:    ["REQ-w9qt"]
 	supersedes:    ["DEC-3cs0"]
+}
+
+nodes: "DEC-g4rp": {
+	kind:          "Decision"
+	title:         "REQ を束ねる見出しの種類を SPEC から GROUP に変え、15 件の番号を付け直す"
+	status:        "agreed"
+	reversibility: "costly"
+	why:           "SPEC は「この場面ではどうなるか」を書く仕様に使う（管理者が決めた）。見出しの SPEC を残すと、同じ接頭辞が 2 つの種類を指す。ID は変えない決まりの例外は、この 1 回だけにする。4 文字の部分は残すので、前の番号からたどれる。前の番号は使い回さない。見出しをなくす案は、REQ をひとまとまりで読む手がかりと、見出しを起点にした影響の一覧がなくなるので採らない"
+	depends_on:    ["REQ-gcs4", "REQ-e3mf"]
 }
 
 nodes: "DEC-c7qe": {

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { GOAL, KIT, SPEC, ledger, makeRepo } from "./run.ts";
+import { GOAL, KIT, GROUP, ledger, makeRepo } from "./run.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trimEnd();
 
@@ -24,7 +24,7 @@ for (const withViolations of [false, true]) {
   test(`check's raw output survives copying, reverse file creation and locale changes (${withViolations ? "violations" : "no violations"})`, (t) => {
     const files = {
       "ledger/goals.cue": ledger(GOAL),
-      "ledger/specs.cue": ledger(SPEC),
+      "ledger/specs.cue": ledger(GROUP),
       "ledger/reqs.cue": ledger(req("REQ-0001")),
       ...(withViolations ? {
         "ledger/first.cue": ledger(req("REQ-0003", "GOAL-0003")),
