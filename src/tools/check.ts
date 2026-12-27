@@ -1,7 +1,8 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX, baseFromArgs } from "../kernel/evaluability.ts";
+import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX, baseFromArgs, checkLedger } from "../kernel/evaluability.ts";
+import { ledgerFiles } from "../kernel/ledger-files.ts";
 import type { Violation } from "../kernel/graph.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 import { changedDefinition, pathMismatches, trackedFiles } from "../kernel/changes.ts";
@@ -13,23 +14,26 @@ export async function check(args: string[]) {
   const base = baseFromArgs(meta.name, args);
   const kit = join(import.meta.dirname, "../..");
   const dir = join(process.cwd(), "ledger");
-  // Importing tool metadata in the launcher must not initialize Oxigraph before re-exec.
-  const { addVerificationEdges, ledgerFiles, loadGraph, pendingRules, runRule } = await import("../kernel/graph.ts");
   const files = ledgerFiles(dir, join(kit, "ledger", "schema.cue"));
+  // Start CUE while Oxigraph loads, only after the launcher has applied the tool permissions.
+  const [ledger, { addVerificationEdges, ledgerStore, pendingRules, runRule }] = await Promise.all([
+    checkLedger(files), import("../kernel/graph.ts"),
+  ]);
   const head = trackedFiles("HEAD");
-  const graph = loadGraph(files, (paths) => changedDefinition(files, base, head, Object.keys(paths).length > 0));
   let violations: Violation[];
   let rules = 0;
   let pending = new Set<string>();
-  if ("diagnostic" in graph) {
-    violations = ledgerViolations(graph.diagnostic);
+  if ("diagnostic" in ledger) {
+    violations = ledgerViolations(ledger.diagnostic);
   } else {
-    pending = pendingRules(graph.store);
-    addVerificationEdges(graph.store, process.cwd());
+    const extra = changedDefinition(files, base, head, Object.keys(ledger.paths).length > 0);
+    const store = ledgerStore(files, extra, ledger.jsonld);
+    pending = pendingRules(store);
+    addVerificationEdges(store, process.cwd());
     const rulesDir = join(kit, "rules");
     const names = readdirSync(rulesDir).filter((name) => name.endsWith(".rq")).sort();
-    violations = names.flatMap((name) => runRule(graph.store, join(rulesDir, name)));
-    const { unmatchedPrefixes, unclassified } = pathMismatches(graph.paths, graph.kinds, head.paths);
+    violations = names.flatMap((name) => runRule(store, join(rulesDir, name)));
+    const { unmatchedPrefixes, unclassified } = pathMismatches(ledger.paths, ledger.kinds, head.paths);
     for (const prefix of unmatchedPrefixes) {
       violations.push({
         rule: "REQ-8x8h", id: prefix,

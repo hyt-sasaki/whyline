@@ -3,6 +3,9 @@ import { check } from "./tools/check.ts";
 
 try {
   process.env.GIT_NO_LAZY_FETCH = "1";
+  // Reduce worker and garbage collection overhead in the short-lived CUE processes.
+  process.env.GOMAXPROCS ??= "2";
+  process.env.GOGC ??= "300";
   const { entries } = await check([]);
   const violations = entries.filter(({ verdict }) => verdict === "violation");
   if (violations.length) {

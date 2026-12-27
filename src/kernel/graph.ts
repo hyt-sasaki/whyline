@@ -13,23 +13,21 @@ function vetLedger(files: string[]): string | undefined {
   return vetDiagnostic(result);
 }
 
-type Graph = { store: Store; paths: Record<string, string>; kinds: Record<string, string> };
-
-export function loadGraph(files: string[], additionalDefinition?: (paths: Graph["paths"]) => string): Graph | { diagnostic: string } {
+export function loadGraph(files: string[]): { store: Store } | { diagnostic: string } {
   const diagnostic = vetLedger(files);
   if (diagnostic !== undefined) return { diagnostic };
-  const read = (extra?: string) => JSON.parse(execFileSync("cue", [
-    "export", ...files, ...(extra ? ["-"] : []), "-e", "[jsonld, paths, kinds]", "--out", "json",
-  ], {
-    input: extra,
-    encoding: "utf8",
-    stdio: [extra ? "pipe" : "ignore", "pipe", "pipe"],
-  })) as [unknown, Graph["paths"], Graph["kinds"]];
-  const [jsonld, paths, kinds] = read();
-  const extra = additionalDefinition?.(paths);
+  return { store: ledgerStore(files) };
+}
+
+export function ledgerStore(files: string[], extra?: string, exported?: unknown): Store {
+  // Reuse the initial export unless the committed diff adds facts to the graph.
+  const jsonld = !extra && exported !== undefined ? JSON.stringify(exported)
+    : execFileSync("cue", ["export", ...files, ...(extra ? ["-"] : []), "-e", "jsonld", "--out", "json"], {
+      input: extra, encoding: "utf8", stdio: [extra ? "pipe" : "ignore", "pipe", "pipe"],
+    });
   const store = new Store();
-  store.load(JSON.stringify(extra ? read(extra)[0] : jsonld), { format: "application/ld+json" });
-  return { store, paths, kinds };
+  store.load(jsonld, { format: "application/ld+json" });
+  return store;
 }
 
 export function pendingRules(store: Store): Set<string> {
