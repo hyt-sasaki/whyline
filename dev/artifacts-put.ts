@@ -5,6 +5,22 @@ import { join } from "node:path";
 
 const repo = "hyt-sasaki/whyline";
 const sha = /^[0-9a-f]{40}$/;
+const maxUrlBytes = 150;
+
+function checkUrls(body: string): void {
+  const problems: string[] = [];
+  for (const [index, line] of body.split(/\r\n?|\n/).entries()) {
+    // GitHub は閉じかっこやタグの後ろも、次の空白まで一緒に数える。
+    for (const [segment] of line.matchAll(/https?:\/\/\S*/gi)) {
+      const bytes = Buffer.byteLength(segment);
+      if (bytes > maxUrlBytes) problems.push(`${index + 1} 行目（${bytes} バイト）`);
+    }
+  }
+  if (problems.length) {
+    throw new Error(`URL の始まりから次の空白までが UTF-8 で ${maxUrlBytes} バイトを超えています。\n` +
+      `${problems.join("\n")}\nリンクの後ろに空白を入れてください。URL 自体が長ければ短くしてください。`);
+  }
+}
 
 function git(...args: string[]): string {
   return execFileSync("git", args, { encoding: "utf8" }).trim();
@@ -36,6 +52,8 @@ function put([pr, name, file, ...extra]: string[]): void {
   if (!/^[1-9][0-9]*$/.test(pr) || !/^[a-z0-9][a-z0-9-]*$/.test(name) || !file || extra.length) {
     throw new Error("使い方: mise run artifacts:put -- <PR 番号> <名前> <ファイル>");
   }
+  const body = readFileSync(file, "utf8");
+  checkUrls(body);
   const endpoint = `repos/${repo}/pulls/${pr}`;
   const { base, head } = pullRef(endpoint);
   if (git("rev-parse", "HEAD") !== head) throw new Error("手元の HEAD が PR の head と違うため、載せませんでした。");
@@ -43,7 +61,6 @@ function put([pr, name, file, ...extra]: string[]): void {
   const dir = mkdtempSync(join(tmpdir(), "whyline-artifacts-"));
   try {
     const explainer = name === "explainer";
-    const body = readFileSync(file, "utf8");
     const snapshot = join(dir, explainer ? "explainer.html" : "artifact.md");
     writeFileSync(snapshot, body);
     if (explainer) {
