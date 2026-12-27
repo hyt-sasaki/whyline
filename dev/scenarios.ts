@@ -59,9 +59,9 @@ for (const scenario of readdirSync(root, { withFileTypes: true }).sort((a, b) =>
       `${scenario.name}/${patch}: after が不正です`);
   }
   sandbox((dir) => {
-    // The packed kit omits the dev dependencies needed to type-check pending tests.
+    // A product installs these itself: pending tests are type-checked, and the UC-16 rule runs dependency-cruiser.
     if ([...steps, ...bad].some(({ expected }) => expected.test !== undefined)) {
-      for (const name of ["typescript", "@types"]) {
+      for (const name of ["typescript", "@types", "dependency-cruiser"]) {
         symlinkSync(join(import.meta.dirname, "../node_modules", name), join(dir, "node_modules", name), "dir");
       }
     }
