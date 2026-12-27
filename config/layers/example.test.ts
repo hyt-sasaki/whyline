@@ -6,11 +6,16 @@
 // oxlint.config.ts
 //   import layers from "@whyline/kit/config/layers/oxlint.mjs";
 //   export default layers(["src/order"]);
+//   製品独自の lint 規則も使う場合は、上の export を次のように書き換えます。
+//   export default { extends: [layers(["src/order"])], rules: { "no-debugger": "error" } };
+//   ...layers(["src/order"]) で展開すると ignorePatterns も引き継ぎ、src/order の外で製品の規則が効かなくなります。
 // tsconfig.json
 //   { "extends": "@whyline/kit/config/tsconfig.json", "include": ["src"] }
 //
 // 設定で対象を狭めても、下の違反例が残ればテストは通ることがあります。
 // 設定を変える PR は人が読み、検査から外れる場所を確かめてください。
+// respectEslintDisableDirectives が効くのは eslint-disable だけです。
+// oxlint-disable コメントで規則を無効にできるので、その追加も人が確認してください。
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, lstatSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
