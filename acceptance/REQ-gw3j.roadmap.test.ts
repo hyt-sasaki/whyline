@@ -41,8 +41,8 @@ test("query roadmap は、完了条件を満たした GOAL、着手できる GOA
   const result = query(repo, "roadmap");
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(result.lines.map((l) => JSON.parse(l)), [
-    { kind: "done", id: "GOAL-0001" },
-    { kind: "ready", id: "GOAL-0005" },
-    { kind: "revisit", id: "DEC-000a" },
+    { next: "finish", id: "GOAL-0001" },
+    { next: "start", id: "GOAL-0005" },
+    { next: "revisit", id: "DEC-000a" },
   ]);
 });

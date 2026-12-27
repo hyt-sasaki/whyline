@@ -230,10 +230,20 @@ nodes: "DEC-0g6f": {
 nodes: "DEC-5k3m": {
 	kind:          "Decision"
 	title:         "GOAL の完了条件の欄を done_when に、whyline query roadmap で完了候補を示す kind を done に改名する"
-	status:        "agreed"
+	status:        "superseded"
 	reversibility: "easy"
 	why:           "従来の欄名はシナリオで終了コードを表す項目と同じで、通るべき REQ の一覧だと分かりにくい。done_when なら、どの REQ が通れば GOAL の status を done にできるかが分かる。出力の kind も done にそろえ、完了条件の判定は変えない"
 	depends_on:    ["REQ-gw3j"]
+}
+
+nodes: "DEC-n3xt": {
+	kind:          "Decision"
+	title:         "whyline query roadmap の出力の欄名を next に、値を finish・start・revisit にする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "kind は定義ファイルでノードの種類を表す欄と同じ名前で、値の done は GOAL の status の done と取り違える。出すのは次にすることなので、欄名も値もそう読める語にする（管理者が決めた）。欄名だけを変える案は、done の取り違えが残るので選ばない。GOAL の完了条件の欄を done_when とすることは DEC-5k3m から引き継ぐ"
+	depends_on:    ["REQ-gw3j"]
+	supersedes:    ["DEC-5k3m"]
 }
 
 nodes: "DEC-r4w8": {
