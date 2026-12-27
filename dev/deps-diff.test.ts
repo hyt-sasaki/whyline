@@ -43,6 +43,60 @@ function diff(cwd: string, base: string, head: string, kit = KIT, ...flags: stri
   return result;
 }
 
+function checkDeps(t: TestContext, sources: Record<string, string>, kit = KIT) {
+  const cwd = makeRepo({
+    "package.json": files["package.json"],
+    "tsconfig.json": files["tsconfig.json"],
+    "src/main.ts": 'import "./tools/read.ts";',
+    "src/tools/read.ts": 'export type { Data } from "../kernel/data.ts";',
+    "src/kernel/data.ts": "export type Data = string;",
+    ...sources,
+  });
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const result = spawnSync(process.execPath, [join(kit, ".dependency-cruiser.mjs")], {
+    cwd, encoding: "utf8", timeout: 60_000,
+  });
+  assert.ifError(result.error);
+  return result;
+}
+
+test("check:deps allows main → tools → kernel", (t) => {
+  const result = checkDeps(t, {});
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.match(result.stdout, /2 dependencies cruised/);
+});
+
+for (const [name, sources, rule, fix] of [
+  ["a type import from kernel to tools", {
+    "src/kernel/a.ts": 'import type { Data } from "../tools/read.ts"; export type A = Data;',
+  }, "kernel-independence", "共通の型や処理を src/kernel/ に移して"],
+  ["an import from kernel to main", {
+    "src/kernel/a.ts": 'import "../main.ts";',
+  }, "kernel-independence", "共通の型や処理を src/kernel/ に移して"],
+  ["a dynamic import between tools", {
+    "src/tools/a.ts": 'export const load = () => import("./read.ts");',
+  }, "independent-tools", "共通の処理を src/kernel/ に移して"],
+  ["a cycle inside kernel", {
+    "src/kernel/a.ts": 'import "./b.ts";',
+    "src/kernel/b.ts": 'import "./a.ts";',
+  }, "no-cycles", "共通部分を src/kernel/ の別のファイルに移し"],
+] as const) {
+  test("check:deps rejects " + name + " and suggests a fix", (t) => {
+    const { status, stdout, stderr } = checkDeps(t, sources);
+    assert.equal(status, 1, stderr + stdout);
+    assert.ok(stdout.includes(rule), stdout);
+    assert.ok(stdout.includes(fix), stdout);
+  });
+}
+
+test("check:deps still fails when the error count wraps to a zero exit code", (t) => {
+  const sources = Object.fromEntries(Array.from({ length: 256 }, (_, i) =>
+    [`src/kernel/file${i}.ts`, 'import "../main.ts";']));
+  const { status, stdout, stderr } = checkDeps(t, sources);
+  assert.equal(status, 1, stderr);
+  assert.equal(stdout.match(/kernel-independence/g)?.length, 256);
+});
+
 test("compares committed type imports, colors both diagrams, and stops at one hop without changing worktree or index", (t) => {
   const dir = makeRepo(files);
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -93,11 +147,32 @@ function copyKit(t: TestContext): string {
   t.after(() => rmSync(kit, { recursive: true, force: true }));
   mkdirSync(join(kit, "dev"));
   mkdirSync(join(kit, "config"));
-  for (const file of ["dev/deps-diff.ts", "config/dependency-cruiser.cjs", "package.json"]) {
+  for (const file of ["dev/deps-diff.ts", ".dependency-cruiser.mjs", "config/dependency-cruiser.cjs", "package.json"]) {
     copyFileSync(join(KIT, file), join(kit, file));
   }
   return kit;
 }
+
+test("both commands fail without TypeScript even if a JavaScript module can be read", (t) => {
+  const kit = copyKit(t);
+  const modules = join(kit, "node_modules");
+  mkdirSync(modules);
+  // Resolve TypeScript from the isolated copy of dependency-cruiser.
+  for (const entry of readdirSync(join(KIT, "node_modules"))) {
+    const source = join(KIT, "node_modules", entry);
+    const target = join(modules, entry);
+    if (entry === "dependency-cruiser") cpSync(source, target, { recursive: true });
+    else if (entry !== "typescript") symlinkSync(source, target, "dir");
+  }
+  const js = { "src/also.js": "export {};" };
+  const dir = makeRepo({ ...files, ...js });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const result of [checkDeps(t, js, kit), diff(dir, "HEAD", "HEAD", kit)]) {
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /TypeScript を解析できません。.*mise run setup/);
+    assert.equal(result.stdout, "");
+  }
+});
 
 test("zero analyzed modules fail without reporting a no-change graph", (t) => {
   const dir = makeRepo(files);
