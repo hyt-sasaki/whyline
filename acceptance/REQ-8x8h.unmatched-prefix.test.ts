@@ -6,10 +6,10 @@ import assert from "node:assert/strict";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { GOAL, REQ, SPEC, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
+import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
 
 const FILES = {
-  "ledger/ledger.cue": ledger(GOAL, REQ, SPEC),
+  "ledger/ledger.cue": ledger(GOAL, REQ, GROUP),
   "package.json": "{}\n",
   "src/kernel/graph.ts": "\n",
 };

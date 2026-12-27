@@ -7,9 +7,9 @@ import { test } from "node:test";
 import { bodyIds, definedIds } from "./body-check.ts";
 
 test("ID words follow #ID even next to Japanese, without partial or duplicate matches", async () => {
-  const ids = await bodyIds("（REQ-t6kc）とREQ-t6kcの件。**DEC-y6f8**、[SPEC-0001](https://example.org)\n" +
+  const ids = await bodyIds("（REQ-t6kc）とREQ-t6kcの件。**DEC-y6f8**、[GROUP-0001](https://example.org)\n" +
     "GOAL-9bj3 VIEW-0001 REQ-12345 xREQ-1234 REQ-abcd_ REQ-abci REQ-abcl REQ-abco REQ-abcu REQ-ABCD BAD-1234");
-  assert.deepEqual([...ids], ["REQ-t6kc", "DEC-y6f8", "SPEC-0001", "GOAL-9bj3", "VIEW-0001"]);
+  assert.deepEqual([...ids], ["REQ-t6kc", "DEC-y6f8", "GROUP-0001", "GOAL-9bj3", "VIEW-0001"]);
 });
 
 test("skip fenced, indented and inline code including nested backticks in lists and quotes", async () => {

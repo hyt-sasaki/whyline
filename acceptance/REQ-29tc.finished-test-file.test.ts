@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { test, type TestContext } from "node:test";
-import { GOAL, REQ, SPEC, ledger, makeRepo, pendingMarker, runTests, violations } from "./run.ts";
+import { GOAL, REQ, GROUP, ledger, makeRepo, pendingMarker, runTests, violations } from "./run.ts";
 
 const FILE = "acceptance/REQ-0003.behaviour.test.ts";
 const TREQ = `nodes: "REQ-0003": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}`;
@@ -17,7 +17,7 @@ test("second", async () => { await 0; assert.equal(price(2), 2); });
 
 function run(t: TestContext, body: string, price = "", pending = false) {
   const dir = makeRepo({
-    "ledger/ledger.cue": ledger(GOAL, REQ, SPEC, TREQ),
+    "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, TREQ),
     [FILE]: body,
     "src/price.ts": price,
     ...(pending ? { "ledger/pending/REQ-0003.cue": pendingMarker("REQ-0003") } : {}),

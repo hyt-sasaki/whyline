@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
-import { GOAL, KIT, REQ, SPEC, ledger, makeRepo } from "./run.ts";
+import { GOAL, KIT, REQ, GROUP, ledger, makeRepo } from "./run.ts";
 
 /** policy/ that chooses recommended rules by name, one line each. */
 export const chosen = (...names: string[]) => [
@@ -16,7 +16,7 @@ export const chosen = (...names: string[]) => [
 /** A product repository with these files in policy/. Its path has no links, as the guard reports real paths. */
 export function product(t: TestContext, policy: Record<string, string>): string {
   const dir = realpathSync(makeRepo({
-    "ledger/ledger.cue": ledger(GOAL, REQ, SPEC),
+    "ledger/ledger.cue": ledger(GOAL, REQ, GROUP),
     ...Object.fromEntries(Object.entries(policy).map(([name, body]) => [`policy/${name}`, body])),
   }));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

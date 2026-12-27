@@ -7,9 +7,9 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
-import { GOAL, KIT, REQ, SPEC, check, ledger, makeRepo, pathWithBrokenExport, pathWithCrashingVet, pathWithoutCue, tempDir, which } from "./run.ts";
+import { GOAL, KIT, REQ, GROUP, check, ledger, makeRepo, pathWithBrokenExport, pathWithCrashingVet, pathWithoutCue, tempDir, which } from "./run.ts";
 
-const clean = { "ledger/ledger.cue": ledger(GOAL, REQ, SPEC) };
+const clean = { "ledger/ledger.cue": ledger(GOAL, REQ, GROUP) };
 
 test("cue を実行できない", () => {
   const run = check(makeRepo(clean), { PATH: pathWithoutCue() });

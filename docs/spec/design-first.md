@@ -61,7 +61,7 @@ whyline/
 
 | ノード | 出どころ | 辺 |
 | --- | --- | --- |
-| Goal・Spec・Req・Decision | 定義ファイルの `cue export -e jsonld` | Spec `reqs` Req、Req `goal` Goal、Goal `after` Goal、Goal `deferred_by` Decision、Decision `depends_on` 任意のノード |
+| Goal・Group・Req・Decision | 定義ファイルの `cue export -e jsonld` | Group `reqs` Req、Req `goal` Goal、Goal `after` Goal、Goal `deferred_by` Decision、Decision `depends_on` 任意のノード |
 | Test | `acceptance/` のファイル名 | Test `verifies` Req |
 | Rule | `rules/` のファイル名 | Rule `verifies` Req |
 | Change | `git diff --name-only <基準>` と paths.cue | Change `touches` パス。パスごとに側（検査・実装）と行数を持つ |
@@ -149,8 +149,8 @@ auto_max_lines: 400
 
 | スキル | 使う場面 | 進め方 |
 | --- | --- | --- |
-| whyline-start | 新しいプロジェクトの最初 | 目的・制約・譲れない点を聞く。npm と APM でキットを入れ、`whyline init` を実行する。最初の GOAL・SPEC・REQ を定義ファイルに入れ、`mise run check` を通す |
-| whyline-upstream | 作りたいものが出たとき | GOAL・SPEC・REQ・DEC に落とす。REQ は観測できる形で書き、DEC には戻しやすさと見直し条件を書く。検査の PR として出す |
+| whyline-start | 新しいプロジェクトの最初 | 目的・制約・譲れない点を聞く。npm と APM でキットを入れ、`whyline init` を実行する。最初の GOAL・GROUP・REQ を定義ファイルに入れ、`mise run check` を通す |
+| whyline-upstream | 作りたいものが出たとき | GOAL・GROUP・REQ・DEC に落とす。REQ は観測できる形で書き、DEC には戻しやすさと見直し条件を書く。検査の PR として出す |
 | whyline-change | Issue を進めるとき | roadmap と対象の Issue を確かめる。検査の PR（REQ、テストか規則、REQ ごとの実装待ちの印）を先に出し、次に実装の PR を出して対象の印を外す（[DEC-c5p5](../../ledger/decisions.cue)）。落ちたら 3 手（コードを直す、意図を直す、DEC 付きの例外）から選ぶ |
 | whyline-inconsistency | マージ後に不整合を見つけたとき | テンプレートで Issue を開き、捕まえるべきだった検査と関わる ID を書く。規則にできるなら検査の PR を出す |
 
@@ -212,7 +212,7 @@ CI は GitHub Actions のワークフロー 1 本です。
 ここの 11 段は部品どうしの依存の説明です。実際に作る順番は、各段階の Issue の依存で決めます。最初の段階は 11 の段に分け、段 3 からは「検査の PR、次に実装の PR」の順で入れます。ゲートができるまでの段 1〜2 は、すべて人間が読みます。
 
 1. **土台。** リポジトリを作り、Node.js・cue・oxigraph の版を固定し、mise.toml と CI の骨組みを置きます。Node.js の現行 LTS で、型を外した実行・権限フラグ・oxigraph の組み合わせを確かめます。
-2. **定義ファイル。** `schema.cue` と、6 つの段階の GOAL・SPEC・REQ・DEC を定義ファイルに入れます。2 段階目以降の GOAL は planned です。ここから定義ファイルが正本です。
+2. **定義ファイル。** `schema.cue` と、6 つの段階の GOAL・GROUP・REQ・DEC を定義ファイルに入れます。2 段階目以降の GOAL は planned です。ここから定義ファイルが正本です。
 3. **検査の芯。** kernel、`whyline check`、決定の循環と依存を調べる規則とフィクスチャ、3 値の出力を入れます。
 4. **コードとの対応。** ファイル名からの抽出、dangling と unverified の規則、`whyline query`（impact・pending）、実装待ちの扱いを入れます。
 5. **レビューの区分。** paths.cue、差分の抽出、mixed-change の規則、`whyline route`、CI のラベルと自動マージを入れます。

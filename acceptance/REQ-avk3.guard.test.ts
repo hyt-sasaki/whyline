@@ -11,10 +11,10 @@ import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { GOAL, KIT, REQ, SPEC, kitCopy, ledger, makeRepo, pathWithoutCue, pendingMarker } from "./run.ts";
+import { GOAL, KIT, REQ, GROUP, kitCopy, ledger, makeRepo, pathWithoutCue, pendingMarker } from "./run.ts";
 
 const BASE = {
-  "ledger/ledger.cue": ledger(GOAL, REQ, SPEC),
+  "ledger/ledger.cue": ledger(GOAL, REQ, GROUP),
   "ledger/paths.cue": ledger(
     `paths: "ledger/": "contract"`, `paths: "acceptance/": "contract"`, `paths: "rules/": "check"`,
     `paths: "src/": "impl"`, `paths: "docs/": "free"`,
