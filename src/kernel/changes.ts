@@ -1,11 +1,12 @@
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { basename, extname, join, posix } from "node:path";
+import { readToml } from "../external/cue.ts";
+import { git, nulList, streamDiff } from "../external/git.ts";
 import { ledgerFiles } from "./ledger-files.ts";
 import {
-  PATH_TABLE, type PathTable, type Side, classifier, committedChanges, git, nulList,
+  PATH_TABLE, type PathTable, type Side, classifier, committedChanges,
   prefixesOf, readPrefixes, readTable, sideClassifier,
 } from "./paths.ts";
 import { mixed, onlyRows, rowChanges, splitFix } from "./path-rows.ts";
@@ -18,9 +19,7 @@ export { pathMismatches } from "./paths.ts";
 function taskPaths(mise: string, manifest: string): string[] {
   const commands: string[] = [];
   if (mise) {
-    const config = JSON.parse(execFileSync("cue", ["export", "toml:", "-", "--out", "json"], {
-      input: mise, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"],
-    })) as { tasks?: Record<string, { run?: unknown }> };
+    const config = readToml(mise) as { tasks?: Record<string, { run?: unknown }> };
     for (const task of Object.values(config.tasks ?? {})) {
       const run = task?.run;
       if (typeof run === "string") commands.push(run);
@@ -184,14 +183,12 @@ export async function implementationSize(fork: string, impl: Set<string>, gitlin
   // Stream raw bytes so a long line cannot overflow a buffer. Distinct indicators exclude ---/+++ headers.
   for (const [filter, names] of Object.entries(paths)) {
     if (!names.length) continue;
-    const patch = spawn("git", [
-      "--literal-pathspecs", "diff", ...options, "--no-renames", "--unified=0", "--diff-filter=" + filter,
-      "--output-indicator-new=>", "--output-indicator-old=<", fork, "HEAD", "--", ...names,
-    ], { stdio: ["ignore", "pipe", "inherit"] });
-    const done = once(patch, "close");
     let start = true;
     let side: typeof added | undefined;
-    for await (const chunk of patch.stdout.setEncoding("latin1")) {
+    await streamDiff([
+      "--literal-pathspecs", "diff", ...options, "--no-renames", "--unified=0", "--diff-filter=" + filter,
+      "--output-indicator-new=>", "--output-indicator-old=<", fork, "HEAD", "--", ...names,
+    ], (chunk) => {
       for (const byte of chunk) {
         if (start) {
           if (byte === "\\" && side) side.bytes--; // Git inserted a newline before its missing-LF notice.
@@ -199,8 +196,7 @@ export async function implementationSize(fork: string, impl: Set<string>, gitlin
         } else if (side) side.bytes++;
         start = byte === "\n";
       }
-    }
-    if ((await done)[0] !== 0) throw new Error("実装の差分を取得できません。");
+    });
   }
   return { added, deleted };
 }

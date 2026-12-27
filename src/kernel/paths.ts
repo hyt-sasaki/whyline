@@ -1,26 +1,11 @@
-import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { promisify } from "node:util";
+import { exportExpression, exportPaths, matchesPendingMarker } from "../external/cue.ts";
+import { git, nulList } from "../external/git.ts";
 
 export type Side = "check" | "impl";
 type PathClass = Side | "hard" | "contract" | "free";
 export const PATH_TABLE = "ledger/paths.cue";
 export type PathTable = { paths: Record<string, PathClass>; kinds: Record<string, string> };
-
-export const git = (...args: string[]) => execFileSync("git", args, {
-  encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
-});
-export const nulList = (value: string) => value.split("\0").filter(Boolean);
-
-export function requireBase(refs = ["refs/remotes/origin/main", "refs/heads/main"]) {
-  for (const ref of refs) {
-    const result = spawnSync("git", ["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`], { encoding: "utf8" });
-    if (result.error) throw result.error;
-    if (result.status === 0) return result.stdout.trim();
-    if (result.status !== 1) throw new Error(result.stderr.trim() || "git rev-parse failed");
-  }
-  throw new Error(`git base not found: ${refs.join(", ")}`);
-}
 
 export function matchesPrefix(path: string, prefix: string) {
   return prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix;
@@ -48,12 +33,7 @@ export function pathMismatches(paths: Record<string, string>, kinds: Record<stri
 export function isPendingMarker(path: string, ref?: string) {
   const req = /^ledger\/pending\/(REQ-[0-9a-hjkmnp-tv-z]{4})\.cue$/.exec(path)?.[1];
   if (!req) return false;
-  const result = spawnSync("cue", ["export", "cue:", "-", "--out", "json"], {
-    input: ref ? git("show", ref + ":" + path) : readFileSync(path, "utf8"), encoding: "utf8",
-  });
-  if (result.error) throw result.error;
-  if (result.status !== 0) return false;
-  return JSON.stringify(JSON.parse(result.stdout)) === JSON.stringify({ pending: { [req]: true } });
+  return matchesPendingMarker(ref ? git("show", ref + ":" + path) : readFileSync(path, "utf8"), req);
 }
 
 export function committedChanges(base: string) {
@@ -66,22 +46,16 @@ export function committedChanges(base: string) {
 }
 
 export function readTable(files: string[], cwd?: string): PathTable {
-  const [paths, kinds] = JSON.parse(execFileSync("cue", ["export", ...files, "-e", "[paths, kinds]", "--out", "json"], {
-    cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
-  }));
+  const [paths, kinds] = JSON.parse(exportExpression(files, "[paths, kinds]", { cwd }));
   return { paths, kinds };
 }
 
-const prefixArgs = (files: string[]) => ["export", ...files, "-e", "paths", "--out", "json"];
-
 export function readPrefixes(files: string[]) {
-  const stdout = execFileSync("cue", prefixArgs(files), { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-  return prefixesOf(JSON.parse(stdout) as PathTable["paths"]);
+  return prefixesOf(JSON.parse(exportExpression(files, "paths")) as PathTable["paths"]);
 }
 
 export async function readPrefixesAsync(files: string[]) {
-  const { stdout } = await promisify(execFile)("cue", prefixArgs(files));
-  return prefixesOf(JSON.parse(stdout) as PathTable["paths"]);
+  return prefixesOf(await exportPaths(files) as PathTable["paths"]);
 }
 
 export function prefixesOf<T extends string>(paths: Record<string, T>) {
