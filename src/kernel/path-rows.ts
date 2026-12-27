@@ -1,10 +1,10 @@
 import { spawnSync } from "node:child_process";
 import { posix } from "node:path";
-import { PATH_TABLE, type PathTable, type Side, classifier, git, matchesPrefix, prefixesOf } from "./paths.ts";
+import { PATH_TABLE, type PathTable, type Side, classifier, git, matchesPrefix, pathMismatches, prefixesOf, sideClassifier } from "./paths.ts";
 
 type Snapshot = { table: PathTable; files: Set<string> };
 type Addition = { key: keyof PathTable; prefix: string; value: string; safe: boolean };
-type Rows = { added: Addition[]; removed: string[]; other: boolean; exempt: boolean };
+type Rows = ReturnType<typeof rowChanges>;
 
 // Export the file on its own. Reading only the package's paths would hide a pending marker or requirement here.
 export function onlyRows(ref: string, regular: Set<string>) {
@@ -16,13 +16,14 @@ export function onlyRows(ref: string, regular: Set<string>) {
   return result.status === 0 && Object.keys(JSON.parse(result.stdout)).every((key) => key === "paths" || key === "kinds");
 }
 
-export function rowChanges(before: Snapshot, after: Snapshot, pure: boolean, inferred: Set<string>): Rows {
+export function rowChanges(before: Snapshot, after: Snapshot, pure: boolean, inferred: Set<string>) {
   const added: Addition[] = [];
   const removed = new Set<string>();
   const classify = classifier(new Set(), prefixesOf(before.table.paths));
   const baseFiles = [...before.files];
   const headFiles = [...after.files];
-  let rewritten = !pure;
+  const rewritten = new Set<string>();
+  let removable = true;
   for (const key of ["paths", "kinds"] as const) {
     const from = before.table[key];
     const to = after.table[key];
@@ -42,13 +43,21 @@ export function rowChanges(before: Snapshot, after: Snapshot, pure: boolean, inf
     }
     for (const [prefix, value] of Object.entries(from)) {
       if (Object.hasOwn(to, prefix)) {
-        if (to[prefix] !== value) rewritten = true;
-      } else if (headFiles.some((path) => matchesPrefix(path, prefix))) rewritten = true;
-      else removed.add(prefix);
+        if (to[prefix] !== value) rewritten.add(prefix);
+      } else {
+        removed.add(prefix);
+        if (headFiles.some((path) => matchesPrefix(path, prefix))) removable = false;
+      }
     }
   }
-  const other = rewritten || (!added.length && !removed.size);
-  return { added, removed: [...removed], other, exempt: !other && added.every((row) => row.safe) };
+  const named = [...new Set([...added.map((row) => row.prefix), ...removed])].filter((p) => !rewritten.has(p));
+  const other = !pure || rewritten.size > 0 || !named.length;
+  const exempt = !other && removable && added.every((row) => row.safe);
+  return { added, named, rewritten: [...rewritten], other, pure, inferred, exempt };
+}
+
+export function mixed(sides: (Side | undefined)[], rows: Rows | undefined) {
+  return sides.includes("impl") && (sides.includes("check") || rows?.exempt === false);
 }
 
 function listFiles(files: string[], remaining: Set<string>) {
@@ -61,89 +70,142 @@ function listFiles(files: string[], remaining: Set<string>) {
   });
 }
 
+type Step = { paths: string[]; names: string[]; other: boolean };
+
+function join(batch: Step[]): Step {
+  return { paths: batch.flatMap((p) => p.paths), names: batch.flatMap((p) => p.names), other: batch.some((p) => p.other) };
+}
+
+type Apply = (from: Snapshot, step: Step) => Snapshot | undefined;
+
+// Each bit is one group of edits. Try shorter orders first. Different ways of reaching
+// the same remaining edits leave exactly the same files and rows.
+function plan(parts: Step[], start: Snapshot, apply: Apply) {
+  // Bound the search to 4096 states per folder, regardless of the number of files.
+  if (parts.length > 12) return;
+  const full = (1 << parts.length) - 1;
+  const queue = [{ from: start, left: full, steps: [] as Step[] }];
+  const seen = new Set<number>();
+  for (const { from, left, steps } of queue) {
+    for (let take = left; take; take = (take - 1) & left) {
+      const rest = left ^ take;
+      if (seen.has(rest)) continue;
+      const step = join(parts.filter((_, i) => take & (1 << i)));
+      const next = apply(from, step);
+      if (!next) continue;
+      if (!rest) return [...steps, step];
+      seen.add(rest);
+      queue.push({ from: next, left: rest, steps: [...steps, step] });
+    }
+  }
+}
+
+// Prefixes in different top-level folders cannot match one another. All rewrites are
+// one item in the fix, so only the steps containing them have to line up.
+function byFolder(parts: Step[], start: Snapshot, apply: Apply) {
+  const early: Step[] = [], shared: Step[] = [], late: Step[] = [];
+  const folder = (s: Step) => (s.paths[0] ?? s.names[0] ?? PATH_TABLE).split("/", 1)[0];
+  for (const group of Map.groupBy(parts, folder).values()) {
+    const local = plan(group, start, apply);
+    if (!local) return;
+    let queue = early;
+    for (const step of local) {
+      if (step.other) {
+        shared.push(step);
+        queue = late;
+      } else queue.push(step);
+    }
+  }
+  const order = [...early, ...(shared.length ? [join(shared)] : []), ...late];
+  let current = start;
+  for (const step of order) {
+    const next = apply(current, step);
+    if (!next) return;
+    current = next;
+  }
+  return order;
+}
+
 export function splitFix(
   files: Map<string, Side | undefined>, rows: Rows | undefined, before: Snapshot, after: Snapshot,
   oldSide: (path: string) => Side | undefined,
 ) {
-  const remaining = new Set(files.keys());
-  const check: string[] = [];
-  let impl: string[] = [];
-  const firstCheck: string[] = [];
-  const firstCheckRows: string[] = [];
-  const firstImpl: string[] = [];
-  const firstRows: string[] = [];
-  const checkRows: string[] = [];
-  const implRows: string[] = [];
-  // An unused nested row is allowed only when the whole top-level folder is gone (REQ-8x8h).
-  const deleted = [...files.keys()].filter((path) => !after.files.has(path));
-  const deletedImpl = deleted.filter((path) => files.get(path) === "impl");
-  const top = (path: string) => path.slice(0, path.indexOf("/") + 1);
-  const gone = new Set(deletedImpl.map(top).filter(Boolean));
-  for (const path of after.files) gone.delete(top(path));
-  const paired = rows?.removed.filter((prefix) => deletedImpl.some((path) => matchesPrefix(path, prefix))) ?? [];
-  const checkLast = new Set<string>();
-  const kept = rows ? { ...after.table.paths, ...after.table.kinds } : undefined;
-  for (const prefix of Object.keys({ ...before.table.paths, ...before.table.kinds })) {
-    if (!gone.has(top(prefix)) || (kept && !Object.hasOwn(kept, prefix))) continue;
-    // A retained row matching only checks needs one of them until the folder disappears.
-    if (!deleted.some((path) => files.get(path) !== "check" && matchesPrefix(path, prefix))) checkLast.add(top(prefix));
-  }
-  for (const [path, side] of files) {
-    const folder = top(path);
-    if (!after.files.has(path) && (rows || gone.has(folder))) {
-      // Delete implementation files before a new or rewritten parent changes their side.
-      const lastImpl = gone.has(folder) && !checkLast.has(folder);
-      if (side === "impl" || (!side && lastImpl)) firstImpl.push(path);
-      else if (lastImpl || (!gone.has(folder) && paired.some((p) => matchesPrefix(path, p)))) firstCheck.push(path);
-      else check.push(path);
-    } else (side === "impl" ? impl : check).push(path);
-  }
-  if (rows) {
-    let other = rows.other;
-    for (const prefix of rows.removed) {
-      // Send the row with its last matching file. Checks under a retiring parent can go first.
-      const label = `${PATH_TABLE} の「${prefix}」の行`;
-      const matches = (path: string) => matchesPrefix(path, prefix);
-      if (check.some(matches)) other = true;
-      else if (firstImpl.some(matches)) firstRows.push(label);
-      else if (firstCheck.some(matches)) firstCheckRows.push(label);
-      else other = true;
+  const apply: Apply = (from, step) => {
+    const next: Snapshot = { files: new Set(from.files), table: from.table };
+    for (const path of step.paths) {
+      if (after.files.has(path)) next.files.add(path);
+      else next.files.delete(path);
     }
-    const parents = new Set([...Object.keys(before.table.paths), ...Object.keys(after.table.paths)]);
-    const changedParents = [...parents].filter((p) => before.table.paths[p] !== after.table.paths[p]);
-    for (const [prefix, additions] of Map.groupBy(rows.added, (row) => row.prefix)) {
-      const matches = (path: string) => matchesPrefix(path, prefix);
-      const label = `${PATH_TABLE} の「${prefix}」の行`;
-      if (additions.every((row) => row.safe) && impl.some(matches) && !check.some(matches)) {
-        // Land a child before a new or rewritten parent can take away its exemption.
-        if (changedParents.some((p) => p !== prefix && matchesPrefix(prefix, p))) {
-          firstRows.push(label);
-          firstImpl.push(...impl.filter(matches));
-          impl = impl.filter((path) => !matches(path));
-        } else implRows.push(label);
-        continue;
-      }
-      checkRows.push(label);
-      // REQ-8x8h: a nested row cannot precede its first file. Land it under the old classification.
-      if (![...before.files, ...check].some(matches) && prefix.includes("/")) {
-        for (const path of impl.filter(matches)) {
-          (oldSide(path) === "impl" ? firstImpl : firstCheck).push(path);
+    if (step.names.length) {
+      next.table = { paths: { ...from.table.paths }, kinds: { ...from.table.kinds } };
+      for (const key of ["paths", "kinds"] as const) {
+        for (const p of step.names) {
+          if (Object.hasOwn(after.table[key], p)) next.table[key][p] = after.table[key][p];
+          else delete next.table[key][p];
         }
-        impl = impl.filter((path) => !matches(path));
       }
     }
-    if (other) checkRows.push(`${PATH_TABLE} のほかの変更`);
+    const { unmatchedPrefixes, unclassified } = pathMismatches(next.table.paths, next.table.kinds, [...next.files]);
+    if (unmatchedPrefixes.length || unclassified.size) return;
+    const prev = from.table === before.table ? oldSide : sideClassifier(prefixesOf(from.table.paths), rows?.inferred);
+    const now = next.table === from.table ? prev : sideClassifier(prefixesOf(next.table.paths), rows?.inferred);
+    const sides = step.paths.map((path) => {
+      if (!rows) return files.get(path);
+      return next.files.has(path) ? now(path) : prev(path);
+    });
+    const delta = rows && (step.names.length || step.other) ? rowChanges(from, next, rows.pure, rows.inferred) : undefined;
+    if (!mixed(sides, delta)) return next;
+  };
+
+  // Try like changes together first. When the table changes, the side before the edit
+  // also matters: a new implementation file may start on the check side.
+  const paths = [...files.keys()];
+  const deleted = new Set(paths.filter((path) => files.get(path) === "impl" && !after.files.has(path)));
+  const named = rows?.named ?? [];
+  const added = new Set(rows?.added.map((a) => a.prefix));
+  const rewrites = rows?.rewritten ?? [];
+  const paired = named.filter((p) => !added.has(p) && deleted.values().some((path) => matchesPrefix(path, p)));
+  const coarse: Step[] = [];
+  const groupSide = (p: string) => [files.get(p), rows && oldSide(p)].join("/");
+  for (const batch of Map.groupBy(paths.filter((p) => !deleted.has(p)), groupSide).values()) {
+    const step = { paths: batch, names: [], other: false };
+    if (files.get(batch[0]) === "impl") coarse.unshift(step);
+    else coarse.push(step);
   }
-  const steps: string[] = [];
-  function add(paths: string[], labels: string[] = []) {
-    if (!paths.length && !labels.length) return;
-    const items = [...listFiles(paths, remaining), ...labels];
-    for (const path of paths) remaining.delete(path);
-    steps.push(`${steps.length + 1} 回目：${items.join("、")}。`);
+  const rest = [...named.filter((p) => !paired.includes(p)), ...rewrites];
+  if (rows && (rows.other || rest.length)) coarse.push({ paths: [], names: rest, other: rows.other });
+  // Prefer deleting implementation files with their obsolete rows, before reclassification.
+  if (deleted.size) coarse.push({ paths: [...deleted], names: paired, other: false });
+  let steps = plan(coarse, before, apply);
+  if (!steps) {
+    // File changes with the same operation and matching prefixes move as one.
+    const top = (p: string) => p.split("/", 1)[0];
+    const prefixes = prefixesOf({ ...before.table.paths, ...before.table.kinds, ...after.table.paths, ...after.table.kinds });
+    const group = (p: string) => JSON.stringify([top(p), prefixes.find(([k]) => matchesPrefix(p, k))?.[0],
+      before.files.has(p), after.files.has(p), rows?.inferred.has(p), files.get(p)]);
+    const fine: Step[] = [];
+    for (const batch of Map.groupBy(paths, group).values()) fine.push({ paths: batch, names: [], other: false });
+    for (const p of named) fine.push({ paths: [], names: [p], other: false });
+    // Search up to 64 states together for a short answer. Split larger searches by folder.
+    const separate = fine.length + Number(!!rows?.other) > 6;
+    if (rows?.other) {
+      const batches = separate && rewrites.length ? Map.groupBy(rewrites, top).values() : [rewrites];
+      for (const names of batches) fine.push({ paths: [], names, other: true });
+    }
+    steps = separate ? byFolder(fine, before, apply) : plan(fine, before, apply);
   }
-  add(firstCheck, firstCheckRows);
-  add(firstImpl, firstRows);
-  add(check, checkRows);
-  add(impl, implRows);
-  return `${steps.length} 回に分けて、この順で main に入れてください。${steps.join("")}`;
+  if (!steps) return "各回の検査が通る順を確認できません。ledger/paths.cue の行と対象のファイルを見直し、whyline check をもう一度実行してください。";
+
+  const remaining = new Set(paths);
+  // A single “other changes” label covers all rewrites and any removals not named separately.
+  const other = steps.find((s) => s.other) ?? steps.find((s) =>
+    s.names.some((p) => !added.has(p)) && s.paths.some((p) => files.get(p) === "check"));
+  const lines = steps.map((s, i) => {
+    const items = [...listFiles(s.paths, remaining)];
+    for (const p of s.paths) remaining.delete(p);
+    for (const p of s.names) if (s !== other || added.has(p)) items.push(`${PATH_TABLE} の「${p}」の行`);
+    if (s === other) items.push(`${PATH_TABLE} のほかの変更`);
+    return `${i + 1} 回目：${items.join("、")}。`;
+  });
+  return `${lines.length} 回に分けて、この順で main に入れてください。${lines.join("")}`;
 }

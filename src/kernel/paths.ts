@@ -26,6 +26,25 @@ export function matchesPrefix(path: string, prefix: string) {
   return prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix;
 }
 
+export function pathMismatches(paths: Record<string, string>, kinds: Record<string, string>, head: string[]) {
+  const matches = (prefix: string) => head.some((path) => matchesPrefix(path, prefix));
+  const unmatchedPrefixes = Object.keys({ ...paths, ...kinds }).filter((prefix) => {
+    const slash = prefix.indexOf("/");
+    return slash !== -1 && !matches(prefix) && matches(prefix.slice(0, slash + 1));
+  });
+
+  const classifications = Object.keys(paths);
+  const unclassified = new Set<string>();
+  if (classifications.length) {
+    for (const path of head) {
+      if (classifications.some((prefix) => matchesPrefix(path, prefix))) continue;
+      const slash = path.indexOf("/");
+      unclassified.add(slash === -1 ? path : path.slice(0, slash + 1));
+    }
+  }
+  return { unmatchedPrefixes, unclassified };
+}
+
 export function isPendingMarker(path: string, ref?: string) {
   const req = /^ledger\/pending\/(REQ-[0-9a-hjkmnp-tv-z]{4})\.cue$/.exec(path)?.[1];
   if (!req) return false;
@@ -54,11 +73,6 @@ export function readTable(files: string[], cwd?: string): PathTable {
 }
 
 const prefixArgs = (files: string[]) => ["export", ...files, "-e", "paths", "--out", "json"];
-
-export function readPrefixes(files: string[]) {
-  const stdout = execFileSync("cue", prefixArgs(files), { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-  return prefixesOf(JSON.parse(stdout) as PathTable["paths"]);
-}
 
 export async function readPrefixesAsync(files: string[]) {
   const { stdout } = await promisify(execFile)("cue", prefixArgs(files));

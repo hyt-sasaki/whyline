@@ -5,11 +5,13 @@ import { tmpdir } from "node:os";
 import { basename, extname, join, posix } from "node:path";
 import { ledgerFiles } from "./ledger-files.ts";
 import {
-  PATH_TABLE, type PathTable, type Side, classifier, committedChanges, git, matchesPrefix, nulList,
-  prefixesOf, readPrefixes, readTable, sideClassifier,
+  PATH_TABLE, type PathTable, type Side, classifier, committedChanges, git, nulList,
+  prefixesOf, readTable, sideClassifier,
 } from "./paths.ts";
-import { onlyRows, rowChanges, splitFix } from "./path-rows.ts";
+import { mixed, onlyRows, rowChanges, splitFix } from "./path-rows.ts";
 import { nodePermissions } from "./permissions.ts";
+
+export { pathMismatches } from "./paths.ts";
 
 // Inspect literal run strings and arrays of strings, never executing repository tasks.
 // Shell expansion, inline code and arbitrary interpreter options are not resolved.
@@ -63,25 +65,6 @@ export function trackedFiles(ref: string) {
     if (entry.startsWith("160000 ")) gitlinks.add(path);
   }
   return { regular, paths, gitlinks };
-}
-
-export function pathMismatches(paths: Record<string, string>, kinds: Record<string, string>, head: string[]) {
-  const matches = (prefix: string) => head.some((path) => matchesPrefix(path, prefix));
-  const unmatchedPrefixes = Object.keys({ ...paths, ...kinds }).filter((prefix) => {
-    const slash = prefix.indexOf("/");
-    return slash !== -1 && !matches(prefix) && matches(prefix.slice(0, slash + 1));
-  });
-
-  const classifications = Object.keys(paths);
-  const unclassified = new Set<string>();
-  if (classifications.length) {
-    for (const path of head) {
-      if (classifications.some((prefix) => matchesPrefix(path, prefix))) continue;
-      const slash = path.indexOf("/");
-      unclassified.add(slash === -1 ? path : path.slice(0, slash + 1));
-    }
-  }
-  return { unmatchedPrefixes, unclassified };
 }
 
 function inspectSnapshot(ref: string, files: Set<string>, eitherRef: Set<string>, needTable: boolean) {
@@ -147,7 +130,8 @@ export function changedDefinition(
 ): string {
   const diff = changes(base, after, false, hasPaths);
   if (!diff) return "";
-  const sideOf = sideClassifier(diff.rows ? prefixesOf(diff.after.table.paths) : readPrefixes(files), diff.check);
+  const table = diff.rows ? diff.after.table : readTable(files);
+  const sideOf = sideClassifier(prefixesOf(table.paths), diff.check);
   const oldSide = sideClassifier(prefixesOf(diff.before.table.paths), diff.check);
   const changed: [string, Side][] = [];
   const sides = new Map<string, Side | undefined>();
@@ -160,8 +144,10 @@ export function changedDefinition(
     sides.set(path, side);
     if (side) changed.push([path, side]);
   }
-  if (changed.some(([, side]) => side === "check") && changed.some(([, side]) => side === "impl")) {
-    onMixed?.(splitFix(sides, diff.rows, diff.before, diff.after, oldSide));
+  if (mixed([...sides.values()], diff.rows)) {
+    // Even an unchanged table can have an empty nested row that needs its first file.
+    const start = diff.rows ? diff.before : { ...diff.before, table };
+    onMixed?.(splitFix(sides, diff.rows, start, diff.after, oldSide));
   }
   return changed.length ? `package ledger\nchanged: ${JSON.stringify(Object.fromEntries(changed))}\n` : "";
 }
