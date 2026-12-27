@@ -7,7 +7,8 @@ import { readAssignments, tableFile, type Assignments } from "./assignments.ts";
 import { readHistory, type Counts, type History } from "./history.ts";
 import { sha } from "./turn.ts";
 
-export type Requirement = {
+type Spec = { serves?: readonly string[]; mark?: "undecided" | "may" };
+export type Requirement = Spec & {
   id: string;
   goal: string;
   statement: string;
@@ -22,8 +23,26 @@ export type Project = {
   history: History;
 };
 
-export function count(reqs: Requirement[]): Counts {
-  return { reqTotal: reqs.length, counted: reqs.filter(r => r.state === "tested" || r.state === "confirmed").length };
+function verified(r: Requirement) {
+  return r.mark !== "undecided" && (r.state === "tested" || r.state === "confirmed");
+}
+
+export function count(reqs: Requirement[], goal?: string): Counts {
+  // 別の目的の仕様や、複数の要件に共通する仕様もある。目的で絞る前に、要件ごとにまとめる。
+  const allVerified = new Map<string, boolean>();
+  for (const spec of reqs) {
+    if (spec.mark === "may") continue;
+    for (const id of spec.serves ?? []) {
+      allVerified.set(id, (allVerified.get(id) ?? true) && verified(spec));
+    }
+  }
+  const units = reqs.filter(r => (goal === undefined || r.goal === goal) && !r.serves?.length && r.mark !== "may");
+  const counted = units.filter(r => {
+    // 仕様で確かめる要件には専用の検査ファイルを求めない。自身の実装待ちや手動確認は残る。
+    if (r.state === "pending" || r.state === "manual") return false;
+    return allVerified.get(r.id) ?? verified(r);
+  }).length;
+  return { reqTotal: units.length, counted };
 }
 
 function readLedger(files: string[]): Ledger {
@@ -39,9 +58,8 @@ export function progressHistory(head: string, assignments: Assignments, cwd?: st
     // コマンドの有無は「未実装」と「未テスト」の区別に使う。どちらも分母だけに入る。
     const data = readLedger(ledger);
     const reqs = requirements(data, paths.filter(evidence), "", assignments);
-    const byGoal = Map.groupBy(reqs, r => r.goal);
     return new Map(Object.keys(data.items).filter(id => data.items[id].kind === "Goal")
-      .map(id => [id, count(byGoal.get(id) ?? [])]));
+      .map(id => [id, count(reqs, id)]));
   }, cwd);
 }
 
@@ -69,7 +87,8 @@ export function project(): Project {
 
 type Ledger = {
   items: Record<string,
-    { kind: "Req" | "Spec"; goal: string; statement: string; verify: "test" | "rule" | "manual" } |
+    (Spec & { kind: "Req" | "Spec"; goal: string; statement: string; verify: "test" | "rule" | "manual" }) |
+    { kind: "Spec"; reqs: readonly string[] } |
     { kind: "Goal"; status: string; confirmed?: readonly string[] } |
     { kind: "Group" | "Decision" | "Characteristic" }>;
   waiting: Record<string, boolean>;
@@ -80,9 +99,9 @@ export function requirements({ items, waiting }: Ledger, paths: string[], usage:
   // 「whyline query impact」があっても「whyline query roadmap」があるとは限らない。
   const commands = [...usage.matchAll(/\bwhyline [\w-]+(?: [\w-]+)*/g)].map(match => match[0]);
   return Object.entries(items).flatMap(([id, item]) => {
-    // 仕様も 1 件と数える。要件の数で数えるのは #347。
-    if (item.kind !== "Req" && item.kind !== "Spec") return [];
-    const { goal, statement } = item;
+    // 過去の Spec は要件を束ねる見出しで、goal を持たない。
+    if (!("goal" in item)) return [];
+    const { goal, statement, serves, mark } = item;
     const parent = items[goal];
     const entry = places.get(id)?.entry;
     const absent = entry !== undefined && entries.get(entry) === "cli" && !commands.includes(entry);
@@ -90,7 +109,7 @@ export function requirements({ items, waiting }: Ledger, paths: string[], usage:
     const manual = parent?.kind === "Goal" && parent.confirmed?.includes(id) ? "confirmed" : "manual";
     const state = waiting[id] ? "pending" : item.verify === "manual" ? manual : files.length ? "tested" :
       parent?.kind !== "Goal" || parent.status !== "active" || absent ? "planned" : "untested";
-    return [{ id, goal, statement, files, state }];
+    return [{ id, goal, statement, files, state, serves, mark }];
   });
 }
 
