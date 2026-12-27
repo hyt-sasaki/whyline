@@ -12,13 +12,16 @@ job を足す前に、次の問いに答えます。CI には金額と時間が�
 | 検査の置き場所は `mise.toml` の集約タスク（CI は `check:ci`、push 前は `check`、main の週次点検は `audit:weekly`）で決める。 | マージを止める検査を `check:ci` の `depends` で確認できる。 | `check:workflows` が PR で動く job の `run` を `mise run setup` と `mise run check:ci` に限る。 |
 | job と step には `continue-on-error` を書かない（`false` も不可）。 | 警告だけの job があると、成功の表示から必要な検査が通ったか分からない。 | `check:workflows` |
 | PR の Artifacts の有無と見た目は CI で検査しない。手元で `artifacts:needed` と `artifacts:put` を使い、レビューでも確かめる。 <!-- RULE-z9j4 --> | Artifacts は判断を助けるもので、見逃しても致命的な欠陥にならず、CI の金額と時間に見合わない。 | 手元のタスクと人のレビュー |
-| PR で動く job は `.github/required-checks.yml` に出どころとして載せ、その名前を `main` の ruleset で必須にする。 | 必須でない job は落ちてもマージできる。 | `check:workflows` で照合。管理者は手元で `ruleset:apply` を使う |
+| PR で動く job と、`workflow_run` で動き `statuses: write` を持つ job は `.github/required-checks.yml` に出どころとして載せ、一覧の名前を `main` の ruleset で必須にする。 | 必須でない検査は落ちてもマージできる。 | `check:workflows` で照合。管理者は手元で `ruleset:apply` を使う |
 | Pages は main のコードだけで生成し、PR の更新は相互レビューの判定後に反映する。 | PR のコードや成果物を公開権限で実行せず、必須の検査を増やさない。 | `dashboard.yml` と手元のテスト |
 
-## 相互レビューの例外
+## コミットステータスを必須にする場合
 
-相互レビューは、一覧の `commit_status_from` が指す job の成功ではなく、その job が書くコミットステータスを必須にします。
+相互レビューと PR をどこまで読むかの判定では、一覧の `commit_status_from` に配信元の job を指定し、その job が書くコミットステータスを必須にします。
 改名するときは一覧・ruleset と、配信する `context` を揃えます。
+
+`workflow_run` で動く job に `permissions` があれば、`check:workflows` はその指定だけを見ます。省略したときは workflow 全体の指定を使います。
+`write-all` も `statuses: write` を含みます。`workflow_run` だけで動く job には、PR で動く job の `run` を 2 コマンドに限る決まりは適用しません。
 
 ## 新しい job を足す手順
 

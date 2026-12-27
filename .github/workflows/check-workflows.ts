@@ -89,7 +89,8 @@ function compare(required: Set<string>, sources: ReturnType<typeof requiredSourc
     listedJobs.add(source);
     const job = sourceJobs.get(source);
     if (!job) {
-      problems.push(`${name}: ${source} が見つからないか、必須チェックの出どころにできない job です（${guide}）。`);
+      const hint = kind === "commit_status_from" ? "workflow_run の出どころには statuses: write が必要です。" : "";
+      problems.push(`${name}: ${source} が見つからないか、PR で動く job ではありません。${hint}`);
     } else if (kind === "job" && !job.checksPr) {
       problems.push(`${name}: ${source} は workflow_run でステータスを書くので、${registry} に commit_status_from で指定してください。`);
     } else if (kind === "job" && name !== job.name) {
