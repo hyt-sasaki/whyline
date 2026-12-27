@@ -47,6 +47,7 @@ function fixture(opts: Fixture = {}) {
   try {
     for (const folder of ["dev", "ledger", "config", ".github/workflows"]) mkdirSync(join(root, folder), { recursive: true });
     copyFileSync(tester, join(root, "dev/check-instructions.ts"));
+    copyFileSync(join(import.meta.dirname, "check-base.ts"), join(root, "dev/check-base.ts"));
     write("AGENTS.md", rootGuide(opts.rule ?? mark(instruction), opts.guidance) +
       (opts.artifacts ? "\n\n## Issue と PR の Artifacts\n\n" + opts.artifacts : ""));
     if (opts.skill !== undefined) {
