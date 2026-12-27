@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>大きな定義と、印を読む途中の中断 | whyline check · #308</title>
+<style>:root{--text:#172c35;--soft:#4a5d64;--line:#c9d6d4;--teal:#00675a;--rust:#9b4229;--canvas:#f7f8f4;--ink:#102d36;--code:"DejaVu Sans Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--text);font:16px/1.8 "Noto Sans CJK JP","Yu Gothic",sans-serif;overflow-wrap:anywhere}
+main{max-width:900px;margin:auto;padding:26px 38px 56px}header{border-top:5px solid var(--ink)}
+p{margin:.5em 0 1em}b,strong{font-weight:700}a{color:var(--teal);text-underline-offset:.22em;text-decoration-thickness:1px}
+a:hover,summary:hover{color:#913b25}a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid #d16729;outline-offset:3px}
+small,.small,figcaption{color:var(--soft);font-size:.87rem}
+header .kicker{display:flex;justify-content:space-between;align-items:baseline;gap:1em;margin:13px 0 11px;font-size:.83rem;color:var(--soft)}
+.kicker b{font:700 .9rem/1.4 var(--code);color:var(--ink);letter-spacing:.015em}
+h1,h2,h3{font-weight:750;text-wrap:balance;line-height:1.47;letter-spacing:.005em;margin:0}
+h1{font-size:clamp(1.64rem,3.7vw,2.05rem);line-height:1.4}h2{font-size:1.48rem;margin:38px 0 13px;border-top:2px solid var(--ink);padding-top:18px}
+h3{font-size:1.07rem;margin:24px 0 7px}code,kbd{font:.92em/1.6 var(--code);color:#153e47}
+.lead{font-size:1.055rem;margin:9px 0 12px}
+.note{border-left:4px solid #b0642a;background:#fff3dc;padding:9px 16px;color:#633615;font-size:.88rem;margin:16px 0 21px}
+.note p{margin:.2em 0}
+figure{margin:1rem 0}figcaption{margin-top:9px}.outcome{border-top:1px solid var(--line);padding-top:0;margin:12px 0 17px}
+.outcome h3{margin:12px 0 8px;font-size:1.015rem}
+.outcome h3 span{color:var(--soft);font-size:.81rem;margin-left:.5em;font-weight:400}
+.cells{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:17px;row-gap:10px}
+.cell{position:relative;min-width:0;background:#fff;padding:11px 14px 10px;border-top:3px solid var(--rust)}
+.cell.new{border-color:var(--teal)}
+.cell .row{display:flex;gap:9px;align-items:baseline;flex-wrap:wrap;justify-content:space-between;font-size:.82rem;line-height:1.4}
+.row b{color:var(--rust);font-size:.98rem}.new .row b{color:var(--teal)}.row small{font-size:.74rem}
+.cell samp{display:block;font: .84rem/1.55 var(--code);margin-top:7px;word-break:normal;overflow-wrap:anywhere;white-space:pre-wrap;min-height:2.1em;color:var(--ink)}
+.cell details{margin:.3em 0 0;border:none;padding:0}.cell summary{font-size:.79rem}
+.cell .full{font: .77rem/1.65 var(--code);white-space:pre-wrap;overflow-wrap:anywhere;margin:.8em 0}
+.subtle{color:var(--soft);font-size:.885rem}
+details{border-top:1px solid var(--line);margin:12px 0;padding:9px 0 3px}
+details[open] summary{padding-bottom:.35em}summary{cursor:pointer;color:var(--teal);font-weight:600}
+pre{display:block;max-width:100%;overflow-x:auto;background:var(--ink);color:#ecf6f2;padding:.96em 1.12em;font:.8rem/1.65 var(--code);border-radius:3px}
+pre code{color:inherit;font-size:inherit}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.83rem;color:var(--soft)}
+.add,.remove{display:flex;gap:7px;align-items:center}
+.add::before,.remove::before{content:"";width:33px;border-top:3px solid #00705f}
+.remove::before{border-top:2px dashed #a8492d}
+.diagram{background:white;overflow-x:auto;padding:12px 11px 0;margin-top:10px}
+.deps{display:block;width:100%;min-width:570px;max-width:760px;margin:auto}
+svg text{fill:var(--ink);font: 13px "Noto Sans CJK JP",sans-serif}
+svg .label{font: 13.2px var(--code)}svg .caption{fill:var(--soft);font-size:13px}
+svg .group-label{font-weight:700;font-size:16px}svg path.added{fill:none;stroke:#00705f;stroke-width:2.25}
+svg path.removed{fill:none;stroke:#a8492d;stroke-width:2;stroke-dasharray:6 5}
+svg rect{fill:#fbfcfa;stroke:#a1b7b5}svg .hub{fill:#005b50;stroke:#005b50}
+svg .hubtext{font-weight:700;fill:white}svg .builtin{fill:#e2f2ee;stroke:#7eb0a3}svg .prior{fill:#fff5e9;stroke:#ce927b;stroke-dasharray:4 3}
+svg a:hover rect,svg a:focus-visible rect{stroke:#c55517;stroke-width:2.6px}
+svg a:hover .added,svg a:hover .removed{stroke-width:3.4px}
+ul,ol{padding-left:1.35em}li{margin:.45em 0}
+dt{font-weight:700;margin-top:.75em;color:var(--ink)}dd{margin:.2em 0 .5em}
+.deck{display:grid;grid-template-columns:10.7em minmax(0,1fr);gap:10px;align-items:baseline;margin:15px 0;}
+.deck dt,.deck dd{margin:0}
+.prompt{padding:14px 18px;border-left:4px solid var(--teal);background:#edf4f0}
+.prompt p{margin:.3em 0 .7em}
+.evidence{border-top:1px solid var(--line);padding:18px 0 5px}
+.evidence h3{margin:0 0 5px}.evidence p{margin:.45em 0 .65em}
+.success{color:var(--teal)}.attention{color:var(--rust)}
+table{width:100%;border-collapse:collapse;font-size:.9em;line-height:1.6;font-variant-numeric:tabular-nums}
+th,td{vertical-align:top;text-align:left;border-bottom:1px solid var(--line);padding:.46em .48em}
+th{font-weight:650;color:var(--soft)}.nums td:not(:first-child),.nums th:not(:first-child){text-align:right}
+.mobile{display:none}.sha{font-size:.87rem;overflow-wrap:anywhere}
+footer{border-top:2px solid var(--ink);margin-top:24px;padding:12px 0;font-size:.82rem;color:var(--soft)}
+@media(max-width:700px){
+main{padding:15px 16px 36px}body{font-size:15px}header .kicker{gap:8px;font-size:.73rem}.kicker b{font-size:.78rem}
+.lead{font-size:1rem}.note{font-size:.84rem;padding:8px 11px}.note p{margin:.31em 0}
+h1{font-size:1.48rem}h2{font-size:1.25rem;margin-top:27px;padding-top:13px}.outcome h3 span{margin-left:0;display:block}
+.cells,.deck{grid-template-columns:minmax(0,1fr)}.deck{row-gap:5px}.deck dd{margin-bottom:7px}
+.cell{padding:9px 11px 7px}.cell samp{min-height:auto;font-size:.8rem;margin-top:6px}.cell .row b{font-size:.93rem}
+.diagram{margin-left:0;margin-right:0;padding:7px 6px 0}.mobile{display:inline}table{font-size:.825rem}
+th,td{padding:.5em .24em}.nums td{white-space:nowrap}.nums td:first-child{white-space:normal}
+}
+
+@media(max-width:420px){.nums{font-size:.725rem}.nums td,.nums th{padding:.5em .15em}.nums code{font-size:1em}.nums th:last-child{width:3rem}.kicker{font-size:.78rem}.note{padding:6px 9px;line-height:1.62}.outcome h3{line-height:1.35}.cell samp{font-size:.775rem}}
+</style></head>
+<body><main>
+<header>
+<div class="kicker"><b>whyline check</b><span><a href="https://github.com/hyt-sasaki/whyline/issues/308" >#308</a>　<a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/ledger/specs.cue#L73-L86" >REQ-zdez</a></span></div>
+<h1>検査が完了したか、途中で止まったか</h1>
+<p class="lead">要件を2,500件追加した検査が完了します。実装待ちの印を読む CUE がシグナルで止まると、終了コード2で中断を知らせます。</p>
+<div class="note"><p><strong>未検証 3 件</strong>　外部スキルと <code>main</code> のルールセットを取得できず、<a href="#proof-6">検査2件が失敗</a>。GitHub 上の本文の ID も未確認です。</p>
+<p><a href="#proof-5">編集フックの時間</a>は、15回の中央値の増加が5 ms を超えた組もあります。</p></div>
+</header>
+<p class="small">PR の「何が変わるか」　配布版の出力</p>
+<figure aria-label="大きな定義と、印を読む処理に SIGTERM を送った場合の実際の出力">
+<div class="outcome"><h3>要件（REQ）を2,500件追加 <span>CUE の出力は1,717,679バイト</span></h3><div class="cells"><div class="cell old"><div class="row"><b><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/evaluability.ts#L19-L23" >変更前</a>　終了 2</b><small>標準エラー</small></div><samp>cannot evaluate: stdout maxBuffer length exceeded</samp></div><div class="cell new"><div class="row"><b><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/cue.ts#L4-L7" >変更後</a>　終了 0</b><small>標準出力</small></div><samp>{&quot;rules&quot;:9,&quot;violations&quot;:0}</samp></div></div></div>
+<div class="outcome"><h3>実装待ちの印の読み取りを中断 <span>印を読む処理にだけ SIGTERM を送信</span></h3><div class="cells"><div class="cell old"><div class="row"><b><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/paths.ts#L50-L58" >変更前</a>　終了 1</b><small>標準出力・最終行</small></div><samp>{&quot;rules&quot;:9,&quot;violations&quot;:1}</samp><details><summary>違反を報告した1行目</summary><pre class="full" style="overflow-x: auto">{&quot;rule&quot;:&quot;REQ-2cmn&quot;,&quot;verdict&quot;:&quot;violation&quot;,&quot;id&quot;:&quot;ledger/pending/REQ-0001.cue&quot;,&quot;message&quot;:&quot;検査側の ledger/pending/REQ-0001.cue と実装側の src/work.ts を同じ差分で変えている&quot;,&quot;fix&quot;:&quot;2 回に分けて、この順で main に入れてください。1 回目：ledger/pending/REQ-0001.cue。2 回目：src/work.ts。&quot;}</pre></details></div><div class="cell new"><div class="row"><b><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/cue.ts#L65-L72" >変更後</a>　終了 2</b><small>標準エラー</small></div><samp>cannot evaluate: cue export: SIGTERM</samp></div></div></div>
+<figcaption>変更前は <a href="https://github.com/hyt-sasaki/whyline/pull/316" >#316</a> を取り込んだ <a href="https://github.com/hyt-sasaki/whyline/commit/60c8c5f" >60c8c5f</a>、変更後は <a href="https://github.com/hyt-sasaki/whyline/commit/15b23d4" >15b23d4</a>。「変更前」「変更後」から該当のコードを開けます。</figcaption>
+</figure>
+<h2>なぜ中断すると、違反を1件報告していたのか</h2>
+<p><code>ledger/pending/REQ-0001.cue</code> は、要件 REQ-0001 の実装が済むまで置いておく「実装待ちの印」です。 この例では、<code>src/work.ts</code> の実装を追加するときに、この印を削除しました。</p>
+<p>実装と定義は別々の PR に分ける決まりですが、<a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/paths.ts#L33-L45" >実装待ちの印だけを消す変更</a>は実装と一緒に入れられます。従来は確認の途中で CUE が止まると、通常の定義ファイルを削除したと判定し、実装と定義を別の PR に分けるよう求めていました。</p>
+<p>そこで <a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/cue.ts#L65-L72" >印を読む処理</a> でも、<a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/cue.ts#L15-L21" >CUE の終了を見分ける処理</a>を使います。</p>
+<table><thead><tr><th>印を読む CUE の結果</th><th>検査の次の動作</th></tr></thead><tbody>
+<tr><td>正常に終了</td><td>ファイルに該当する要件の印だけがあるかを確かめます。</td></tr>
+<tr><td>終了1で診断あり</td><td>単独では読めないため、印の削除に認める例外を適用せず、通常の分類を続けます。</td></tr>
+<tr><td>起動失敗、シグナル、診断なしの失敗、その他の異常終了</td><td>判定を打ち切り、評価できないことを終了2で知らせます。</td></tr>
+</tbody></table>
+<h2>どこで外部とのやりとりを読むか</h2>
+<p>PR の「見てほしい所」に対応します。矢印の始点が参照する側で、先端が <code>import</code> の相手です。<code>src/kernel/</code> 内のファイルは名前だけを示しています。</p>
+<figure>
+<div class="legend"><span class="add">追加した参照</span><span class="remove">× 外した参照</span><span class="mobile">図を左右に送ると矢印の先を読めます。</span></div>
+<div class="diagram" tabindex="0" role="region" aria-label="依存関係の変更を示す図"><svg class="deps" data-deps-map viewBox="0 0 640 1032" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="追加した参照20本と外した参照9本。矢印から該当する import に移動できます">
+ <defs>
+ <marker id="addedarrow" markerWidth="5" markerHeight="5" refX="5" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#00705f"/></marker>
+ <marker id="removedarrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 1L6 3.5L0 6" fill="none" stroke="#a8492d" stroke-width="1.2"/></marker>
+ </defs><line x1="5" x2="635" y1="2" y2="2" stroke="#c3d5d3"/><text class="group-label" x="8" y="30">追加した参照　20 本</text><text class="caption" x="8" y="58">呼び出す側</text><text class="caption" x="245" y="58">src/external/</text><text class="caption" x="449" y="58">Node.js 組み込み</text><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/edit-feedback.ts#L2" ><title>src/edit-feedback.ts → src/external/cue.ts</title><path class="added" d="M183 85 C209.2 85 220.2 137.5 244 137.5" data-from="src/edit-feedback.ts" data-to="src/external/cue.ts" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/edit-feedback.ts#L2" ><title>src/edit-feedback.ts を読む</title><rect class="regular" x="8" y="71.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="89.6">edit-feedback.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/changes.ts#L5" ><title>src/kernel/changes.ts → src/external/cue.ts</title><path class="added" d="M183 117 C209.2 117 220.2 148.5 244 148.5" data-from="src/kernel/changes.ts" data-to="src/external/cue.ts" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/changes.ts#L5" ><title>src/kernel/changes.ts を読む</title><rect class="regular" x="8" y="103.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="121.6">changes.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/evaluability.ts#L3" ><title>src/kernel/evaluability.ts → src/external/cue.ts</title><path class="added" d="M183 149 C209.2 149 220.2 159.5 244 159.5" data-from="src/kernel/evaluability.ts" data-to="src/external/cue.ts" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/evaluability.ts#L3" ><title>src/kernel/evaluability.ts を読む</title><rect class="regular" x="8" y="135.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="153.6">evaluability.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/graph.ts#L4" ><title>src/kernel/graph.ts → src/external/cue.ts</title><path class="added" d="M183 181 C209.2 181 220.2 170.5 244 170.5" data-from="src/kernel/graph.ts" data-to="src/external/cue.ts" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/graph.ts#L4" ><title>src/kernel/graph.ts を読む</title><rect class="regular" x="8" y="167.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="185.6">graph.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/path-rows.ts#L2" ><title>src/kernel/path-rows.ts → src/external/cue.ts</title><path class="added" d="M183 213 C209.2 213 220.2 181.5 244 181.5" data-from="src/kernel/path-rows.ts" data-to="src/external/cue.ts" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/path-rows.ts#L2" ><title>src/kernel/path-rows.ts を読む</title><rect class="regular" x="8" y="199.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="217.6">path-rows.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/paths.ts#L2" ><title>src/kernel/paths.ts → src/external/cue.ts</title><path class="added" d="M183 245 C209.2 245 220.2 192.5 244 192.5" data-from="src/kernel/paths.ts" data-to="src/external/cue.ts" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/paths.ts#L2" ><title>src/kernel/paths.ts を読む</title><rect class="regular" x="8" y="231.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="249.6">paths.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/cue.ts#L1" ><title>src/external/cue.ts → node:child_process</title><path class="added" d="M393 159.5 C416.6 159.5 426.6 144.5 448 144.5" data-from="src/external/cue.ts" data-to="node:child_process" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/cue.ts#L1" ><title>node:child_process を読む</title><rect class="builtin" x="449" y="131.0" width="183" height="27" rx="5"/><text class="label builtintext" text-anchor="middle" x="540.5" y="149.1">node:child_process</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/cue.ts#L2" ><title>src/external/cue.ts → node:util</title><path class="added" d="M393 170.5 C416.6 170.5 426.6 185.5 448 185.5" data-from="src/external/cue.ts" data-to="node:util" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/cue.ts#L2" ><title>node:util を読む</title><rect class="builtin" x="449" y="172.0" width="183" height="27" rx="5"/><text class="label builtintext" text-anchor="middle" x="540.5" y="190.1">node:util</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/cue.ts" ><title>src/external/cue.ts を読む</title><rect class="hub" x="245" y="128.0" width="148" height="74" rx="12"/><text class="label hubtext" text-anchor="middle" x="319.0" y="169.6">cue.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/edit-feedback.ts#L3" ><title>src/edit-feedback.ts → src/external/git.ts</title><path class="added" d="M183 297 C209.2 297 220.2 360.0 244 360.0" data-from="src/edit-feedback.ts" data-to="src/external/git.ts" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/edit-feedback.ts#L3" ><title>src/edit-feedback.ts を読む</title><rect class="regular" x="8" y="283.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="301.6">edit-feedback.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/changes.ts#L6" ><title>src/kernel/changes.ts → src/external/git.ts</title><path class="added" d="M183 329 C209.2 329 220.2 371.0 244 371.0" data-from="src/kernel/changes.ts" data-to="src/external/git.ts" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/changes.ts#L6" ><title>src/kernel/changes.ts を読む</title><rect class="regular" x="8" y="315.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="333.6">changes.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/evaluability.ts#L1" ><title>src/kernel/evaluability.ts → src/external/git.ts</title><path class="added" d="M183 361 C209.2 361 220.2 382.0 244 382.0" data-from="src/kernel/evaluability.ts" data-to="src/external/git.ts" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/evaluability.ts#L1" ><title>src/kernel/evaluability.ts を読む</title><rect class="regular" x="8" y="347.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="365.6">evaluability.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/guard.ts#L5" ><title>src/kernel/guard.ts → src/external/git.ts</title><path class="added" d="M183 393 L244 393.0" data-from="src/kernel/guard.ts" data-to="src/external/git.ts" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/guard.ts#L5" ><title>src/kernel/guard.ts を読む</title><rect class="regular" x="8" y="379.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="397.6">guard.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/path-rows.ts#L3" ><title>src/kernel/path-rows.ts → src/external/git.ts</title><path class="added" d="M183 425 C209.2 425 220.2 404.0 244 404.0" data-from="src/kernel/path-rows.ts" data-to="src/external/git.ts" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/path-rows.ts#L3" ><title>src/kernel/path-rows.ts を読む</title><rect class="regular" x="8" y="411.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="429.6">path-rows.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/paths.ts#L3" ><title>src/kernel/paths.ts → src/external/git.ts</title><path class="added" d="M183 457 C209.2 457 220.2 415.0 244 415.0" data-from="src/kernel/paths.ts" data-to="src/external/git.ts" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/paths.ts#L3" ><title>src/kernel/paths.ts を読む</title><rect class="regular" x="8" y="443.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="461.6">paths.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/main.ts#L4" ><title>src/main.ts → src/external/git.ts</title><path class="added" d="M183 489 C209.2 489 220.2 426.0 244 426.0" data-from="src/main.ts" data-to="src/external/git.ts" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/main.ts#L4" ><title>src/main.ts を読む</title><rect class="regular" x="8" y="475.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="493.6">main.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/git.ts#L1" ><title>src/external/git.ts → node:child_process</title><path class="added" d="M393 387.5 C416.6 387.5 426.6 372.5 448 372.5" data-from="src/external/git.ts" data-to="node:child_process" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/git.ts#L1" ><title>node:child_process を読む</title><rect class="builtin" x="449" y="359.0" width="183" height="27" rx="5"/><text class="label builtintext" text-anchor="middle" x="540.5" y="377.1">node:child_process</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/git.ts#L2" ><title>src/external/git.ts → node:events</title><path class="added" d="M393 398.5 C416.6 398.5 426.6 413.5 448 413.5" data-from="src/external/git.ts" data-to="node:events" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/git.ts#L2" ><title>node:events を読む</title><rect class="builtin" x="449" y="400.0" width="183" height="27" rx="5"/><text class="label builtintext" text-anchor="middle" x="540.5" y="418.1">node:events</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/git.ts" ><title>src/external/git.ts を読む</title><rect class="hub" x="245" y="350.0" width="148" height="86" rx="12"/><text class="label hubtext" text-anchor="middle" x="319.0" y="397.6">git.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/edit-feedback.ts#L1" ><title>src/edit-feedback.ts → src/external/agent-hook.ts</title><path class="added" d="M183 541 C209.2 541 220.2 551.5 244 551.5" data-from="src/edit-feedback.ts" data-to="src/external/agent-hook.ts" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/edit-feedback.ts#L1" ><title>src/edit-feedback.ts を読む</title><rect class="regular" x="8" y="527.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="545.6">edit-feedback.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/guard.ts#L4" ><title>src/kernel/guard.ts → src/external/agent-hook.ts</title><path class="added" d="M183 573 C209.2 573 220.2 562.5 244 562.5" data-from="src/kernel/guard.ts" data-to="src/external/agent-hook.ts" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/guard.ts#L4" ><title>src/kernel/guard.ts を読む</title><rect class="regular" x="8" y="559.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="577.6">guard.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/agent-hook.ts#L1" ><title>src/external/agent-hook.ts → node:fs</title><path class="added" d="M393 557.0 L448 557.0" data-from="src/external/agent-hook.ts" data-to="node:fs" data-change="added" marker-end="url(#addedarrow)"/></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/agent-hook.ts#L1" ><title>node:fs を読む</title><rect class="builtin" x="449" y="543.5" width="183" height="27" rx="5"/><text class="label builtintext" text-anchor="middle" x="540.5" y="561.6">node:fs</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/agent-hook.ts" ><title>src/external/agent-hook.ts を読む</title><rect class="hub" x="245" y="527.0" width="148" height="60" rx="12"/><text class="label hubtext" text-anchor="middle" x="319.0" y="561.6">agent-hook.ts</text></a><line x1="5" x2="635" y1="614" y2="614" stroke="#c3d5d3"/><text class="group-label" x="8" y="642">外した参照　9 本</text><text class="caption" x="8" y="671">以前の呼び出し元</text><text class="caption" x="449" y="671">以前の参照先</text><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/evaluability.ts#L1" ><title>src/kernel/evaluability.ts → node:child_process</title><path class="removed" d="M183 699 C296.9 699 344.6 729.0 448 729.0" data-from="src/kernel/evaluability.ts" data-to="node:child_process" data-change="removed" marker-end="url(#removedarrow)"/></a><path d="M194 695 l8 8 M202 695 l-8 8" fill="none" stroke="#9b3f25" stroke-width="2.3" stroke-linecap="round" pointer-events="none"/><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/evaluability.ts#L1" ><title>src/kernel/evaluability.ts を読む</title><rect class="regular" x="8" y="685.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="703.6">evaluability.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/graph.ts#L1" ><title>src/kernel/graph.ts → node:child_process</title><path class="removed" d="M183 731 C296.9 731 344.6 741.0 448 741.0" data-from="src/kernel/graph.ts" data-to="node:child_process" data-change="removed" marker-end="url(#removedarrow)"/></a><path d="M194 727 l8 8 M202 727 l-8 8" fill="none" stroke="#9b3f25" stroke-width="2.3" stroke-linecap="round" pointer-events="none"/><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/graph.ts#L1" ><title>src/kernel/graph.ts を読む</title><rect class="regular" x="8" y="717.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="735.6">graph.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/path-rows.ts#L1" ><title>src/kernel/path-rows.ts → node:child_process</title><path class="removed" d="M183 763 C296.9 763 344.6 753.0 448 753.0" data-from="src/kernel/path-rows.ts" data-to="node:child_process" data-change="removed" marker-end="url(#removedarrow)"/></a><path d="M194 759 l8 8 M202 759 l-8 8" fill="none" stroke="#9b3f25" stroke-width="2.3" stroke-linecap="round" pointer-events="none"/><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/path-rows.ts#L1" ><title>src/kernel/path-rows.ts を読む</title><rect class="regular" x="8" y="749.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="767.6">path-rows.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/paths.ts#L1" ><title>src/kernel/paths.ts → node:child_process</title><path class="removed" d="M183 795 C296.9 795 344.6 765.0 448 765.0" data-from="src/kernel/paths.ts" data-to="node:child_process" data-change="removed" marker-end="url(#removedarrow)"/></a><path d="M194 791 l8 8 M202 791 l-8 8" fill="none" stroke="#9b3f25" stroke-width="2.3" stroke-linecap="round" pointer-events="none"/><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/paths.ts#L1" ><title>src/kernel/paths.ts を読む</title><rect class="regular" x="8" y="781.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="799.6">paths.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/evaluability.ts#L1" ><title>node:child_process を読む</title><rect class="prior" x="449" y="717.0" width="183" height="60" rx="5"/><text class="label priortext" text-anchor="middle" x="540.5" y="751.6">node:child_process</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/evaluability.ts#L2" ><title>src/kernel/evaluability.ts → node:util</title><path class="removed" d="M183 838 C296.9 838 344.6 848.0 448 848.0" data-from="src/kernel/evaluability.ts" data-to="node:util" data-change="removed" marker-end="url(#removedarrow)"/></a><path d="M194 834 l8 8 M202 834 l-8 8" fill="none" stroke="#9b3f25" stroke-width="2.3" stroke-linecap="round" pointer-events="none"/><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/evaluability.ts#L2" ><title>src/kernel/evaluability.ts を読む</title><rect class="regular" x="8" y="824.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="842.6">evaluability.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/paths.ts#L3" ><title>src/kernel/paths.ts → node:util</title><path class="removed" d="M183 870 C296.9 870 344.6 860.0 448 860.0" data-from="src/kernel/paths.ts" data-to="node:util" data-change="removed" marker-end="url(#removedarrow)"/></a><path d="M194 866 l8 8 M202 866 l-8 8" fill="none" stroke="#9b3f25" stroke-width="2.3" stroke-linecap="round" pointer-events="none"/><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/paths.ts#L3" ><title>src/kernel/paths.ts を読む</title><rect class="regular" x="8" y="856.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="874.6">paths.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/evaluability.ts#L2" ><title>node:util を読む</title><rect class="prior" x="449" y="837.0" width="183" height="34" rx="5"/><text class="label priortext" text-anchor="middle" x="540.5" y="858.6">node:util</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/changes.ts#L3" ><title>src/kernel/changes.ts → node:events</title><path class="removed" d="M183 913 L448 913.0" data-from="src/kernel/changes.ts" data-to="node:events" data-change="removed" marker-end="url(#removedarrow)"/></a><path d="M194 909 l8 8 M202 909 l-8 8" fill="none" stroke="#9b3f25" stroke-width="2.3" stroke-linecap="round" pointer-events="none"/><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/changes.ts#L3" ><title>src/kernel/changes.ts を読む</title><rect class="regular" x="8" y="899.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="917.6">changes.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/changes.ts#L3" ><title>node:events を読む</title><rect class="prior" x="449" y="899.0" width="183" height="28" rx="5"/><text class="label priortext" text-anchor="middle" x="540.5" y="917.6">node:events</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/graph.ts#L5" ><title>src/kernel/graph.ts → src/kernel/evaluability.ts</title><path class="removed" d="M183 956 L448 956.0" data-from="src/kernel/graph.ts" data-to="src/kernel/evaluability.ts" data-change="removed" marker-end="url(#removedarrow)"/></a><path d="M194 952 l8 8 M202 952 l-8 8" fill="none" stroke="#9b3f25" stroke-width="2.3" stroke-linecap="round" pointer-events="none"/><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/graph.ts#L5" ><title>src/kernel/graph.ts を読む</title><rect class="regular" x="8" y="942.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="960.6">graph.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/evaluability.ts" ><title>src/kernel/evaluability.ts を読む</title><rect class="prior" x="449" y="942.0" width="183" height="28" rx="5"/><text class="label priortext" text-anchor="middle" x="540.5" y="960.6">evaluability.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/evaluability.ts#L3" ><title>src/kernel/evaluability.ts → src/kernel/paths.ts</title><path class="removed" d="M183 999 L448 999.0" data-from="src/kernel/evaluability.ts" data-to="src/kernel/paths.ts" data-change="removed" marker-end="url(#removedarrow)"/></a><path d="M194 995 l8 8 M202 995 l-8 8" fill="none" stroke="#9b3f25" stroke-width="2.3" stroke-linecap="round" pointer-events="none"/><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/evaluability.ts#L3" ><title>src/kernel/evaluability.ts を読む</title><rect class="regular" x="8" y="985.5" width="175" height="27" rx="5"/><text class="label regulartext" text-anchor="middle" x="95.5" y="1003.6">evaluability.ts</text></a><a href="https://github.com/hyt-sasaki/whyline/blob/60c8c5f/src/kernel/paths.ts" ><title>src/kernel/paths.ts を読む</title><rect class="prior" x="449" y="985.0" width="183" height="28" rx="5"/><text class="label priortext" text-anchor="middle" x="540.5" y="1003.6">paths.ts</text></a></svg></div>
+<figcaption>同じ名前は同じファイルです。図の線を選ぶと、その参照を追加した行か、削除する前の行が開きます。変更のない参照は省いています。</figcaption>
+</figure>
+<dl class="deck">
+<dt><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/cue.ts#L1-L25" >CUE の呼び出し</a></dt><dd>すべての呼び出しで出力の上限を1 MiB から16 MiB に広げました。<a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/path-rows.ts#L10-L15" >分類表を単独で読む処理</a>も、印と同じ関数を使います。</dd>
+<dt><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/git.ts#L4-L34" >Git の起動</a></dt><dd>基点と最上位の取得、差分を少しずつ読む処理もまとめました。<a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/changes.ts#L55-L64" >git ls-tree の引数</a>は、どのファイルを選ぶか分かるように、使う側に残しました。</dd>
+<dt><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/agent-hook.ts#L6-L45" >編集フックの入出力</a></dt><dd>編集の前後に呼ばれるフックは、<a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/agent-hook.ts#L14-L29" >apply_patch の移動元と移動先</a>も読み、<a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/agent-hook.ts#L37-L45" >拒否や追加の通知</a>を JSON にします。編集を止める条件は <a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/guard.ts#L55-L80" >guard.ts</a> で読めます。</dd>
+</dl>
+<h2>どちらの失敗を先に伝えるか</h2>
+<div class="prompt">
+<p>印の確認に入る前に、定義の検査と書き出しが並行して走ります。同じ定義を並行して読む <code>cue vet</code> が診断付きで終了1、<code>cue export</code> が終了3で失敗した場合、<code>whyline check</code> の終了コードは1と2のどちらでしょうか。</p>
+<p class="small"><a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/cue.ts#L29-L44" >両方の結果を読む箇所</a>と、<a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/tools/check.ts#L19-L32" >診断を違反に変える箇所</a>から予想できます。</p>
+<details><summary>答えと根拠を開く</summary><p><strong>終了コードは1です。</strong> <a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/external/cue.ts#L35-L42" >checkLedger</a> は両方の結果を待ち、検査で見つかった定義の誤りを先に返します。診断がなく、必要な書き出しだけが失敗したときは終了2です。</p></details>
+</div>
+<h2>確かめたこと</h2>
+<p>確認した commit　<a class="sha" href="https://github.com/hyt-sasaki/whyline/commit/15b23d4" ><code>15b23d478b1cf425d6ca53d7e5d3404bebc49b33</code></a></p><section class="evidence" id="proof-1"><h3>1　大きな定義を最後まで検査できるか</h3>
+ <p>配布用のキットと、リポジトリの定義を複製した作業場所の両方を使いました。</p><p><strong>追加で確かめた理由</strong>　<a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/dev/kit-tests/whyline-cue.test.ts#L22-L28" >追加したテスト</a>は、短い定義に長い文の要件を追加します。配布時の変換や、実際の定義を複製した場合も同じ結果になるかは確認が要ります。</p>
+ <p><strong>方法と結果</strong>　変更前後のキットを別々に梱包し、同じ作業場所に入れ替えました。冒頭の例は要件ごとに440文字の文を使い、既存の1件に2,500件を加えています。実際の定義の複製でも、97件から2,597件にしたときの出力は1,462,167バイト。前は上限で止まり、後は違反0件で完了しました。 <strong class="success">通った</strong></p>
+ <p><strong>分かる範囲</strong>　どちらも従来の1 MiB を超えています。新しい上限は16 MiB で、無制限ではありません。</p><details><summary>配布版の実行方法と、実際の定義を複製した場合の出力</summary><pre style="overflow-x: auto">npm pack --silent --pack-destination &quot;$out&quot;
+npm install --no-save --no-package-lock --no-audit --no-fund &quot;$tarball&quot;
+./node_modules/.bin/whyline init
+./node_modules/.bin/whyline check
+
+# 実際の定義を使った追加の確認
+node src/main.ts check --base HEAD
+requirements 97 → 2597 export bytes 1462167
+{&quot;rule&quot;:&quot;REQ-f8py&quot;,&quot;verdict&quot;:&quot;pending&quot;,&quot;id&quot;:&quot;REQ-2vgv&quot;,&quot;message&quot;:&quot;REQ-2vgv は確かめ方が test だが、acceptance/ に受け入れテストがない&quot;,&quot;fix&quot;:&quot;acceptance/REQ-2vgv.&lt;確かめること&gt;.test.ts を置く&quot;}
+{&quot;rule&quot;:&quot;REQ-f8py&quot;,&quot;verdict&quot;:&quot;pending&quot;,&quot;id&quot;:&quot;REQ-3aqd&quot;,&quot;message&quot;:&quot;REQ-3aqd は確かめ方が test だが、acceptance/ に受け入れテストがない&quot;,&quot;fix&quot;:&quot;acceptance/REQ-3aqd.&lt;確かめること&gt;.test.ts を置く&quot;}
+{&quot;rules&quot;:9,&quot;violations&quot;:0}</pre></details></section><section class="evidence" id="proof-2"><h3>2　止まった処理を違反として報告しないか</h3>
+ <p>印を読む CUE のみを止め、標準出力に違反が出ず、標準エラーに停止理由が出ることを確認しました。</p><p><strong>追加で確かめた理由</strong>　<a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/dev/kit-tests/whyline-cue.test.ts#L30-L44" >追加したテスト</a>が再現するのは SIGTERM です。起動失敗や診断のない終了1、検査と書き出しの同時失敗も個別に試しました。</p>
+ <p><strong>方法と結果</strong>　印の削除と実装の変更を同じコミットに入れました。通常は新旧とも終了0です。中断では冒頭のとおり終了1から2に変わり、診断のない終了1と、診断があっても終了3のときも評価を打ち切りました。 <strong class="success">通った</strong></p>
+ <p><strong>分かる範囲</strong>　停止させる前に入力を読み切るため、パイプへの書き込み失敗と区別できます。印そのものを単独で読んで診断付きの終了1になれば、従来どおり通常のファイルとして判定されます。</p><details><summary>中断させる条件と、別の失敗を試した出力</summary><pre style="overflow-x: auto"># 一時的に PATH の先頭に置く cue の分岐
+if [ &quot;$1&quot; = export ] &amp;&amp; [ &quot;$2&quot; = cue: ]; then
+  cat &gt;/dev/null
+  kill -TERM &quot;$$&quot;
+fi
+# 上記以外は元の cue に渡す
+./node_modules/.bin/whyline check
+
+印・終了1、診断なし → 終了 2
+cannot evaluate: cue export: 1
+
+印・終了3、診断あり → 終了 2
+cannot evaluate: cue export: 3: unable to read marker
+
+起動失敗 → 終了 2
+cannot evaluate: spawn cue ENOENT
+
+検査中のシグナル → 終了 2
+cannot evaluate: cue vet: SIGTERM
+
+検査・終了1、診断なし → 終了 2
+cannot evaluate: cue vet: 1
+
+検査・終了3、診断あり → 終了 2
+cannot evaluate: cue vet: 3: unavailable
+
+検査・診断付きの終了1と、書き出し・終了3 → 終了 1
+{&quot;rule&quot;:&quot;REQ-gcs4&quot;,&quot;verdict&quot;:&quot;violation&quot;,&quot;id&quot;:&quot;REQ-0001&quot;,&quot;message&quot;:&quot;nodes.\&quot;REQ-0001\&quot;.goal: invalid&quot;,&quot;fix&quot;:&quot;定義ファイルをスキーマに合うように直してください。&quot;}
+{&quot;rules&quot;:0,&quot;violations&quot;:1}</pre></details></section><section class="evidence" id="proof-3"><h3>3　#316 の分類と分け方の案内を保っているか</h3>
+ <p>分類の行を追加する場合、分類の行とファイルを同時に削除する場合、既存の分類を変える場合を調べました。</p><p><strong>追加で確かめた理由</strong>　判定が同じでも、どの順で変更を分けるべきかを示す文や、エラーの出し先が変わる可能性があります。</p>
+ <p><strong>方法と結果</strong>　比較の基点、キットの設置先、入力をそろえ、終了コードと標準出力、標準エラーを変更前後で比べました。分類の行とファイルを同時に削除する例を含む60通りで、三つとも一致しました。 <code>check</code> と <code>route</code> は、取り込み前の <a href="https://github.com/hyt-sasaki/whyline/commit/d62ce48" >#316 の d62ce48</a> と <a href="https://github.com/hyt-sasaki/whyline/commit/166c2fc" >当時の main</a> を基点にした場合も、取り込み後の <a href="https://github.com/hyt-sasaki/whyline/commit/60c8c5f" >main の 60c8c5f</a> を基点にした場合も、それぞれ新旧で一致しました。 <strong class="success">通った</strong></p>
+ <p><strong>分かる範囲</strong>　取り込み前後で #308 独自の12ファイルの差分はバイト単位で一致しました。60通りには16 MiB を超える1行、バイナリ、改名、編集フック、入力エラーも含みます。</p><details><summary>三つの基点での実際の出力（check は最終行）</summary><pre style="overflow-x: auto">node src/main.ts check --base d62ce48c0b887308846117f85c4d3ca2bdbdda39
+{&quot;rules&quot;:9,&quot;violations&quot;:0}
+
+node src/main.ts route --base d62ce48c0b887308846117f85c4d3ca2bdbdda39
+{&quot;route&quot;:&quot;auto-merge&quot;,&quot;reasons&quot;:[&quot;削除分を 1/10 で数えると、実装の差分は 252.2 行、12299.5 バイトです。上限は 400 行、32000 バイトです。&quot;]}
+
+node src/main.ts check --base 166c2fcc36fd64c00628ff6f5382a5925ae8fce9
+{&quot;rules&quot;:9,&quot;violations&quot;:0}
+
+node src/main.ts route --base 166c2fcc36fd64c00628ff6f5382a5925ae8fce9
+{&quot;route&quot;:&quot;read-contract&quot;,&quot;reasons&quot;:[&quot;削除分を 1/10 で数えると、実装の差分は 876.8 行、43937.2 バイトです。上限は 400 行、32000 バイトです。&quot;]}
+
+node src/main.ts check --base 60c8c5f3cef4a2aa53f8fe2a94cef87ff1cc908a\n{&quot;rules&quot;:9,&quot;violations&quot;:0}
+
+node src/main.ts route --base 60c8c5f3cef4a2aa53f8fe2a94cef87ff1cc908a\n{&quot;route&quot;:&quot;auto-merge&quot;,&quot;reasons&quot;:[&quot;削除分を 1/10 で数えると、実装の差分は 252.2 行、12299.5 バイトです。上限は 400 行、32000 バイトです。&quot;]}</pre></details><details><summary>60通りの比較記録（ケース、操作、変更前と変更後の終了コード、出力の一致）</summary><pre style="overflow-x: auto">node compare-same.mjs
+clean check 0 0 same
+clean route 0 0 same
+clean post 0 0 same
+clean query impact GOAL-0001 0 0 same
+clean query roadmap 0 0 same
+clean query impact REQ-zzzz 2 2 same
+clean test 0 0 same
+clean check --base missing 2 2 same
+clean route --base 2 2 same
+new-directory check 0 0 same
+new-directory route 0 0 same
+remove-row-and-file check 1 1 same
+remove-row-and-file route 0 0 same
+remove-nested check 1 1 same
+remove-nested route 0 0 same
+remove-reclassify check 1 1 same
+remove-reclassify route 0 0 same
+rule-plus-impl check 1 1 same
+rule-plus-impl route 0 0 same
+rule-plus-impl post 0 0 same
+nested-impl check 1 1 same
+nested-impl route 0 0 same
+free-file check 0 0 same
+free-file route 0 0 same
+task-lookup check 1 1 same
+task-lookup route 0 0 same
+marker check 0 0 same
+marker route 0 0 same
+not-a-marker check 1 1 same
+not-a-marker route 0 0 same
+unclassified check 1 1 same
+unclassified route 0 0 same
+non-ascii check 0 0 same
+non-ascii route 0 0 same
+long-line check 0 0 same
+long-line route 0 0 same
+binary check 0 0 same
+binary route 0 0 same
+renamed check 0 0 same
+renamed route 0 0 same
+edit check 0 0 same
+edit route 0 0 same
+edit edit 0 0 same
+edit write 0 0 same
+edit notebook 0 0 same
+edit allowed-edit 0 0 same
+edit table 0 0 same
+edit unused 0 0 same
+edit move 0 0 same
+edit delete 0 0 same
+edit add 0 0 same
+edit bad-patch 1 1 same
+edit bad-json 1 1 same
+edit missing-event 1 1 same
+ledger-invalid check 1 1 same
+ledger-invalid route 0 0 same
+ledger-invalid post 0 0 same
+dangling check 1 1 same
+dangling route 0 0 same
+dangling post 0 0 same
+MATCH 60</pre></details><p><strong>分類表だけを読む処理の中断</strong>　#316 が追加した処理にも、印の読み取りと同じ失敗の判定を使います。分類表を単独で読む CUE を止めたときは、<code>check</code> と <code>route</code> の両方が評価を打ち切りました。</p><details><summary>追加で試した12通り（分類表と下位ディレクトリからの編集）</summary><pre style="overflow-x: auto">table-check-normal 0 0 same
+table-check-signal 1 2 cannot evaluate: cue export: SIGTERM
+table-check-diag 1 1 same
+table-check-empty 1 2 cannot evaluate: cue export: 1
+table-check-other 1 2 cannot evaluate: cue export: 3
+table-route-normal 0 0 same
+table-route-signal 0 2 cannot evaluate: cue export: SIGTERM
+table-route-diag 0 0 same
+table-route-empty 0 2 cannot evaluate: cue export: 1
+table-route-other 0 2 cannot evaluate: cue export: 3
+nested-Edit 0 0 same
+nested-apply_patch 0 0 same
+IMPORTS 6; FOLLOWUP 12</pre></details></section><section class="evidence" id="proof-4"><h3>4　フックだけの設定と、直接起動する場所を保っているか</h3>
+ <p>通常の検査、編集の直前、編集後、編集後に設定済みの値を使う場合を比べました。</p><p><strong>追加で確かめた理由</strong>　検査結果の JSON だけでは、子プロセスに渡る設定や起動箇所の重複まで分かりません。</p>
+ <p><strong>方法と結果</strong>　CUE の直前で設定値を記録しました。<code>GOMAXPROCS=2</code> と <code>GOGC=300</code> は編集後だけで有効です。指定済みの7と50も保持しました。<code>GIT_NO_LAZY_FETCH=1</code> は編集前と編集後だけで有効です。<code>node:child_process</code> の直接参照は指定の6ファイルです。 <strong class="success">通った</strong></p>
+ <p><strong>分かる範囲</strong>　編集前は配布版の guard、編集後はリポジトリの <a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/edit-feedback.ts#L1-L12" >edit-feedback.ts</a> を実行しました。<code>apply_patch</code> の追加・削除・移動、編集拒否、追加通知の出力も前の60通りに含まれています。</p><details><summary>直接起動できるファイルと編集拒否の出力</summary><pre style="overflow-x: auto">git grep -l node:child_process -- src | sort
+src/external/cue.ts
+src/external/git.ts
+src/kernel/changes.ts
+src/kernel/guard.ts
+src/main.ts
+src/tools/test.ts
+
+./node_modules/.bin/whyline guard
+{&quot;hookSpecificOutput&quot;:{&quot;hookEventName&quot;:&quot;PreToolUse&quot;,&quot;permissionDecision&quot;:&quot;deny&quot;,&quot;permissionDecisionReason&quot;:&quot;実装側に変更があるため、検査側の rules/build.rq は別の回に main に入れてください。&quot;}}</pre></details><details><summary>CUE 起動時に記録した3変数の値（各経路の先頭の1件）</summary><pre style="overflow-x: auto">操作 | GOMAXPROCS | GOGC | GIT_NO_LAZY_FETCH
+ordinary | 未設定 | 未設定 | 未設定
+guard | 未設定 | 未設定 | 1
+post | 2 | 300 | 1
+post-env | 7 | 50 | 1</pre></details></section><section class="evidence" id="proof-5"><h3>5　編集フックの中央値の増加が5 ms 以内か</h3>
+ <p>編集しようとしたファイルは <code>rules/example.rq</code> です。すでに <code>src/example.ts</code> に実装の変更があるため、編集を拒否する例です。</p><p><strong>追加で確かめた理由</strong>　編集を拒否する JSON が同じでも、判定にかかる時間は機械や負荷で変わります。</p>
+ <p><strong>方法と結果</strong>　CPU 0〜3の4コア、同じ Git 履歴、同じ入力で、先に測る版を交互に替えました。通常のシェルから<a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/.claude/settings.json#L14-L22" >登録したコマンド</a>を起動し、<a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/src/kernel/guard-env.sh#L1-L12" >mise のツール探索</a>を含む時間を比較しました。拒否の JSON は全回一致しました。 <strong class="attention">キャッシュを分けた最初の各15回は通った。反復では5 ms を超える組もありました。</strong></p>
+ <p><strong>分かる範囲</strong>　キャッシュを分けた各225回の中央値の差は、Edit で +7.678 ms、apply_patch で +5.107 ms でした。<a href="https://github.com/hyt-sasaki/whyline/blob/15b23d4/docs/spec/design-first.md#L118" >設計上の目安</a>である2回目以降の120 ms は変更前後とも超えました。</p><h3>初回の比較（取り込み前）</h3><p class="subtle">変更前、変更後、増加は各15回の中央値とその差（ms）。右端は増加が5 ms を超えた組の数です。</p><table class="nums"><thead><tr><th>入力</th><th>変更前</th><th>変更後</th><th>増加</th><th>5 ms 超</th></tr></thead><tbody><tr><td><code>Edit</code></td><td>195.486</td><td>198.185</td><td>+2.699</td><td>6 / 15</td></tr><tr><td><code>apply_patch</code></td><td>184.917</td><td>187.254</td><td>+2.337</td><td>2 / 15</td></tr></tbody></table>
+<details><summary>設定に登録されたコマンドと最初の15回の実測値</summary><pre style="overflow-x: auto">(root=$(git rev-parse --show-toplevel) &amp;&amp; cd &quot;$root&quot; &amp;&amp; . ./src/kernel/guard-env.sh &amp;&amp; exec node --permission --allow-fs-read=&quot;$root&quot; &quot;$@&quot; --allow-child-process --disable-warning=PERM0002 src/kernel/guard.ts) || exit 1
+
+Edit（単位 ms）
+変更前　313.567, 287.731, 176.859, 240.134, 155.498, 234.793, 161.118, 172.963, 129.727, 178.281, 195.486, 210.093, 209.344, 199.232, 128.596
+変更後　423.805, 252.012, 239.836, 136.983, 219.675, 155.860, 198.185, 143.293, 193.365, 144.323, 294.101, 145.145, 200.398, 134.058, 267.329
+出力  {&quot;hookSpecificOutput&quot;:{&quot;hookEventName&quot;:&quot;PreToolUse&quot;,&quot;permissionDecision&quot;:&quot;deny&quot;,&quot;permissionDecisionReason&quot;:&quot;実装側に変更があるため、検査側の rules/example.rq は別の回に main に入れてください。&quot;}}
+
+apply_patch（単位 ms）
+変更前　199.979, 184.917, 130.136, 207.334, 232.581, 282.574, 138.059, 187.337, 120.527, 190.554, 185.859, 180.906, 135.853, 170.745, 123.652
+変更後　189.970, 174.372, 218.788, 176.181, 386.325, 195.713, 183.009, 151.028, 190.015, 137.820, 187.254, 126.464, 254.128, 140.905, 193.815
+出力  {&quot;hookSpecificOutput&quot;:{&quot;hookEventName&quot;:&quot;PreToolUse&quot;,&quot;permissionDecision&quot;:&quot;deny&quot;,&quot;permissionDecisionReason&quot;:&quot;実装側に変更があるため、検査側の rules/example.rq は別の回に main に入れてください。&quot;}}</pre></details><p><strong>取り込み前の全測定</strong>　Edit・全225回の中央値 200.639 → 200.398 ms（-0.241 ms）。 apply_patch・全225回の中央値 199.979 → 200.088 ms（+0.109 ms）。</p><details><summary>取り込み前の各組の中央値</summary><pre style="overflow-x: auto">15回ずつの組 | 変更前 ms | 変更後 ms | 増加 ms
+Edit          1 |  195.486 |  198.185 |   +2.699
+apply_patch   1 |  184.917 |  187.254 |   +2.337
+Edit          2 |  240.506 |  245.820 |   +5.314
+apply_patch   2 |  274.042 |  252.890 |  -21.152
+Edit          3 |  220.258 |  218.444 |   -1.814
+apply_patch   3 |  248.675 |  229.733 |  -18.942
+Edit          4 |  213.717 |  193.663 |  -20.054
+apply_patch   4 |  190.985 |  170.745 |  -20.240
+Edit          5 |  198.306 |  182.879 |  -15.427
+apply_patch   5 |  215.551 |  211.229 |   -4.322
+Edit          6 |  220.074 |  226.866 |   +6.792
+apply_patch   6 |  195.877 |  222.701 |  +26.824
+Edit          7 |  223.452 |  218.245 |   -5.207
+apply_patch   7 |  190.316 |  192.469 |   +2.153
+Edit          8 |  208.942 |  216.584 |   +7.642
+apply_patch   8 |  208.028 |  200.088 |   -7.940
+Edit          9 |  153.370 |  164.197 |  +10.827
+apply_patch   9 |  172.954 |  199.926 |  +26.972
+Edit         10 |  198.018 |  186.155 |  -11.863
+apply_patch  10 |  253.858 |  234.476 |  -19.382
+Edit         11 |  217.736 |  231.487 |  +13.751
+apply_patch  11 |  197.785 |  181.378 |  -16.407
+Edit         12 |  263.506 |  222.496 |  -41.010
+apply_patch  12 |  261.065 |  229.498 |  -31.567
+Edit         13 |  218.527 |  211.433 |   -7.094
+apply_patch  13 |  215.567 |  204.106 |  -11.461
+Edit         14 |  165.559 |  159.293 |   -6.266
+apply_patch  14 |  183.412 |  181.468 |   -1.944
+Edit         15 |  181.748 |  194.584 |  +12.836
+apply_patch  15 |  180.155 |  175.663 |   -4.492</pre></details><h3>取り込み後の再確認</h3><p>各版で実行するファイルが取り込み前と同じことを照合し、同じ条件で再測定しました。表は変更後と変更前の中央値の差（ms）です。右端は各15回の15組で5 ms を超えた組数です。</p><table class="nums"><thead><tr><th>入力</th><th>最初の15回</th><th>全225回</th><th>5 ms 超</th></tr></thead><tbody><tr><td><code>Edit</code></td><td>+27.049</td><td>-0.744</td><td>4 / 15</td></tr><tr><td><code>apply_patch</code></td><td>+2.418</td><td>-11.783</td><td>4 / 15</td></tr></tbody></table><details><summary>取り込み後の実測値と各組の中央値</summary><pre style="overflow-x: auto">Edit　最初の15回の実測値（ms）\n変更前　378.850, 277.380, 184.933, 301.560, 188.394, 231.567, 320.202, 258.254, 170.725, 257.363, 180.157, 198.238, 137.677, 283.779, 125.443\n変更後　440.396, 184.105, 378.866, 170.431, 311.062, 258.616, 351.503, 270.880, 243.114, 179.147, 259.834, 218.831, 210.336, 149.955, 275.368\n全225回の中央値 205.491 → 204.747 ms（-0.744 ms）\napply_patch　最初の15回の実測値（ms）\n変更前　281.962, 215.301, 206.436, 245.563, 158.077, 240.470, 163.013, 201.751, 169.106, 214.722, 150.744, 238.202, 198.604, 246.643, 185.294\n変更後　323.239, 162.478, 241.010, 166.148, 233.457, 136.609, 216.055, 184.841, 284.214, 145.325, 208.854, 209.798, 204.673, 157.233, 276.713\n全225回の中央値 222.894 → 211.111 ms（-11.783 ms）\n\n15回ずつの組 | 変更前 ms | 変更後 ms | 増加 ms
+Edit          1 |  231.567 |  258.616 |  +27.049
+apply_patch   1 |  206.436 |  208.854 |   +2.418
+Edit          2 |  188.429 |  185.914 |   -2.515
+apply_patch   2 |  182.705 |  201.760 |  +19.055
+Edit          3 |  173.381 |  171.287 |   -2.094
+apply_patch   3 |  179.794 |  191.462 |  +11.668
+Edit          4 |  217.156 |  214.562 |   -2.594
+apply_patch   4 |  272.560 |  271.088 |   -1.472
+Edit          5 |  248.693 |  275.751 |  +27.058
+apply_patch   5 |  243.360 |  202.932 |  -40.428
+Edit          6 |  190.759 |  204.747 |  +13.988
+apply_patch   6 |  185.843 |  168.729 |  -17.114
+Edit          7 |  197.413 |  189.491 |   -7.922
+apply_patch   7 |  238.455 |  280.545 |  +42.090
+Edit          8 |  217.926 |  213.986 |   -3.940
+apply_patch   8 |  238.030 |  217.718 |  -20.312
+Edit          9 |  209.818 |  212.991 |   +3.173
+apply_patch   9 |  227.241 |  223.397 |   -3.844
+Edit         10 |  203.980 |  184.085 |  -19.895
+apply_patch  10 |  223.927 |  226.393 |   +2.466
+Edit         11 |  261.590 |  228.069 |  -33.521
+apply_patch  11 |  306.076 |  302.741 |   -3.335
+Edit         12 |  197.711 |  186.162 |  -11.549
+apply_patch  12 |  224.708 |  279.808 |  +55.100
+Edit         13 |  221.546 |  252.108 |  +30.562
+apply_patch  13 |  237.151 |  190.122 |  -47.029
+Edit         14 |  213.222 |  184.485 |  -28.737
+apply_patch  14 |  202.832 |  198.813 |   -4.019
+Edit         15 |  172.091 |  173.185 |   +1.094
+apply_patch  15 |  210.285 |  206.177 |   -4.108</pre></details><h3>キャッシュを版ごとに分けた場合</h3><p>同じ場所で版を替えるたびに、Node.js が変換結果を保存する4ファイルも書き換わりました。そこで保存先を版ごとに分け、初回起動と、2回目以降の15回ずつを分けて測りました。</p><p class="small">初回は変更前 348.109 ms、変更後 346.515 ms で、どちらも目安の200 ms を超えました。以下は2回目以降の中央値の差（ms）です。正の値は増加、負の値は短縮を示します。</p><table class="nums"><thead><tr><th>入力</th><th>最初の15回</th><th>全225回</th><th>5 ms 超</th></tr></thead><tbody><tr><td><code>Edit</code></td><td>-8.461</td><td>+7.678</td><td>4 / 15</td></tr><tr><td><code>apply_patch</code></td><td>-13.857</td><td>+5.107</td><td>8 / 15</td></tr></tbody></table><details><summary>版ごとに保存先を分けた場合の実測値と各組の中央値</summary><pre style="overflow-x: auto">Edit　最初の15回の実測値（ms）\n変更前　234.994, 279.692, 212.039, 158.646, 177.406, 229.826, 266.115, 182.394, 178.133, 260.959, 243.663, 224.839, 203.479, 219.629, 273.746\n変更後　226.787, 486.681, 186.642, 190.324, 211.755, 222.044, 216.378, 194.007, 209.334, 198.873, 226.780, 362.674, 202.881, 275.522, 311.958\n全225回の中央値 185.797 → 193.475 ms（+7.678 ms）\napply_patch　最初の15回の実測値（ms）\n変更前　469.905, 276.425, 252.912, 228.038, 265.945, 233.446, 224.456, 249.732, 391.333, 203.834, 188.387, 181.580, 161.071, 177.434, 160.386\n変更後　284.280, 284.848, 155.089, 214.181, 186.183, 316.748, 290.657, 298.833, 225.754, 206.465, 202.702, 195.711, 168.056, 233.560, 180.638\n全225回の中央値 195.044 → 200.151 ms（+5.107 ms）\n\n15回ずつの組 | 変更前 ms | 変更後 ms | 増加 ms
+Edit          1 |  224.839 |  216.378 |   -8.461
+apply_patch   1 |  228.038 |  214.181 |  -13.857
+Edit          2 |  185.797 |  189.387 |   +3.590
+apply_patch   2 |  170.061 |  194.908 |  +24.847
+Edit          3 |  130.111 |  147.773 |  +17.662
+apply_patch   3 |  146.527 |  137.002 |   -9.525
+Edit          4 |  132.008 |  128.456 |   -3.552
+apply_patch   4 |  166.536 |  169.567 |   +3.031
+Edit          5 |  196.178 |  186.725 |   -9.453
+apply_patch   5 |  209.573 |  187.435 |  -22.138
+Edit          6 |  220.351 |  252.071 |  +31.720
+apply_patch   6 |  217.163 |  224.612 |   +7.449
+Edit          7 |  201.984 |  185.233 |  -16.751
+apply_patch   7 |  185.544 |  173.068 |  -12.476
+Edit          8 |  197.072 |  184.616 |  -12.456
+apply_patch   8 |  208.204 |  179.689 |  -28.515
+Edit          9 |  152.749 |  156.713 |   +3.964
+apply_patch   9 |  209.508 |  237.919 |  +28.411
+Edit         10 |  213.723 |  241.769 |  +28.046
+apply_patch  10 |  238.104 |  247.712 |   +9.608
+Edit         11 |  193.328 |  210.190 |  +16.862
+apply_patch  11 |  191.836 |  212.186 |  +20.350
+Edit         12 |  219.597 |  196.485 |  -23.112
+apply_patch  12 |  210.340 |  196.027 |  -14.313
+Edit         13 |  184.198 |  161.759 |  -22.439
+apply_patch  13 |  191.311 |  202.858 |  +11.547
+Edit         14 |  210.305 |  210.274 |   -0.031
+apply_patch  14 |  206.041 |  226.130 |  +20.089
+Edit         15 |  206.794 |  210.647 |   +3.853
+apply_patch  15 |  156.138 |  174.460 |  +18.322</pre></details><p class="small">取り込み前後のフック、実装、定義、設定は同一です。予備測定では計測側も <code>mise exec</code> から動かしており、通常のシェルとは Node.js の環境変数が違います。両版の作業場所を分けた場合と、同じ作業場所を使った場合の結果を分けて示します。</p><details><summary>予備測定での各組の中央値</summary><pre style="overflow-x: auto">別々の作業場所、同じ #316 を基点にした場合
+15回ずつの組 | 変更前 ms | 変更後 ms | 増加 ms
+Edit          1 |  242.488 |  259.172 |  +16.684
+apply_patch   1 |  224.069 |  203.692 |  -20.377
+CLI           1 |  382.278 |  381.774 |   -0.504
+Edit          2 |  219.928 |  229.403 |   +9.475
+apply_patch   2 |  180.539 |  185.101 |   +4.562
+CLI           2 |  303.053 |  325.704 |  +22.651
+Edit          3 |  203.964 |  190.342 |  -13.622
+apply_patch   3 |  233.021 |  230.563 |   -2.458
+CLI           3 |  406.155 |  384.026 |  -22.129
+Edit          4 |  246.192 |  252.982 |   +6.790
+apply_patch   4 |  224.670 |  239.084 |  +14.414
+CLI           4 |  405.703 |  459.574 |  +53.871
+Edit          5 |  237.054 |  239.459 |   +2.405
+apply_patch   5 |  223.644 |  244.611 |  +20.967
+CLI           5 |  370.140 |  363.525 |   -6.615
+Edit          6 |  173.391 |  198.417 |  +25.026
+apply_patch   6 |  189.796 |  204.906 |  +15.110
+CLI           6 |  346.807 |  364.961 |  +18.154
+Edit          7 |  205.094 |  209.678 |   +4.584
+apply_patch   7 |  232.923 |  220.348 |  -12.575
+CLI           7 |  418.405 |  434.844 |  +16.439
+Edit          8 |  253.418 |  234.557 |  -18.861
+apply_patch   8 |  200.109 |  224.613 |  +24.504
+CLI           8 |  380.345 |  397.323 |  +16.978
+Edit          9 |  199.498 |  218.428 |  +18.930
+apply_patch   9 |  209.808 |  191.864 |  -17.944
+CLI           9 |  361.975 |  359.726 |   -2.249
+Edit         10 |  186.541 |  192.478 |   +5.937
+apply_patch  10 |  202.944 |  205.288 |   +2.344
+CLI          10 |  372.556 |  338.897 |  -33.659
+Edit         11 |  177.791 |  172.354 |   -5.437
+apply_patch  11 |  162.331 |  164.376 |   +2.045
+CLI          11 |  400.115 |  378.282 |  -21.833
+Edit         12 |  186.274 |  195.481 |   +9.207
+apply_patch  12 |  207.771 |  217.241 |   +9.470
+CLI          12 |  377.225 |  352.921 |  -24.304
+Edit         13 |  191.241 |  199.986 |   +8.745
+apply_patch  13 |  229.311 |  232.460 |   +3.149
+CLI          13 |  342.809 |  361.190 |  +18.381
+Edit         14 |  200.755 |  207.515 |   +6.760
+apply_patch  14 |  251.144 |  261.235 |  +10.091
+CLI          14 |  399.708 |  411.980 |  +12.272
+Edit         15 |  211.632 |  241.978 |  +30.346
+apply_patch  15 |  219.200 |  199.167 |  -20.033
+CLI          15 |  514.570 |  482.685 |  -31.885
+
+同一の作業場所、同じ履歴と編集内容の場合
+15回ずつの組 | 変更前 ms | 変更後 ms | 増加 ms
+Edit          1 |  247.489 |  210.516 |  -36.973
+apply_patch   1 |  192.700 |  238.741 |  +46.041
+Edit          2 |  203.218 |  212.713 |   +9.495
+apply_patch   2 |  219.853 |  220.014 |   +0.161
+Edit          3 |  204.359 |  201.006 |   -3.353
+apply_patch   3 |  219.841 |  227.118 |   +7.277
+Edit          4 |  201.719 |  217.100 |  +15.381
+apply_patch   4 |  215.073 |  207.233 |   -7.840
+Edit          5 |  200.556 |  198.901 |   -1.655
+apply_patch   5 |  205.497 |  197.293 |   -8.204
+Edit          6 |  212.934 |  228.131 |  +15.197
+apply_patch   6 |  180.267 |  189.140 |   +8.873
+Edit          7 |  221.556 |  208.157 |  -13.399
+apply_patch   7 |  200.275 |  209.639 |   +9.364
+Edit          8 |  193.888 |  196.714 |   +2.826
+apply_patch   8 |  224.533 |  262.797 |  +38.264
+Edit          9 |  216.142 |  223.873 |   +7.731
+apply_patch   9 |  264.806 |  229.936 |  -34.870
+Edit         10 |  217.053 |  268.267 |  +51.214
+apply_patch  10 |  262.820 |  261.712 |   -1.108
+Edit         11 |  241.858 |  254.909 |  +13.051
+apply_patch  11 |  272.202 |  249.194 |  -23.008
+Edit         12 |  280.376 |  267.764 |  -12.612
+apply_patch  12 |  253.747 |  259.627 |   +5.880
+Edit         13 |  311.467 |  304.272 |   -7.195
+apply_patch  13 |  270.125 |  243.032 |  -27.093
+Edit         14 |  286.833 |  240.763 |  -46.070
+apply_patch  14 |  293.757 |  311.445 |  +17.688
+Edit         15 |  213.156 |  227.188 |  +14.032
+apply_patch  15 |  248.233 |  254.332 |   +6.099</pre></details></section><section class="evidence" id="proof-6"><h3>6　マージ前に残る確認</h3>
+ <p>外部スキルが固定した版に一致するか、main のルールセットがワークフローに一致するか、GitHub 上の本文にある ID が定義済みかを確認します。</p><p><strong>追加で確かめた理由</strong>　どの確認にも GitHub 上のデータが必要です。</p>
+ <p><strong>方法と結果</strong>　外部スキルの取得を拒否され、再現検査と、それに依存する照合が完了しませんでした。ルールセットの取得は HTTP 403、本文の ID の確認は取得不能の警告が出ました。 <strong class="attention">未検証（取得を拒否されたため）</strong></p>
+ <p><strong>分かる範囲</strong>　手元の結果では GitHub 側の状態は確定できません。これらの3件は、必要なデータにアクセスできる環境での確認が必要です。</p><details><summary>失敗・未検証を示す出力（抜粋）</summary><pre style="overflow-x: auto">mise run --continue-on-error --jobs 2 check
+[check:skills] [x] 2 of 8 check(s) failed
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+ERROR 2 task(s) failed:
+[check:skills] exited with status 1
+[check:workflows] exited with status 2
+
+mise run body:check 308
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</pre></details></section><footer>対象の差分　<a href="https://github.com/hyt-sasaki/whyline/compare/60c8c5f...15b23d4" >60c8c5f から 15b23d4</a>　／　先に入れる PR　<a href="https://github.com/hyt-sasaki/whyline/pull/316" >#316</a>（マージ済み）</footer></main></body></html>
