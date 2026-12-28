@@ -466,6 +466,15 @@ nodes: "DEC-ak7y": {
 	depends_on:    ["REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th"]
 }
 
+nodes: "DEC-5f2c": {
+	kind:          "Decision"
+	title:         "設定を読み解けないときは、どの版のどのファイルかを git show に渡せる形で出す"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "読む設定は 5 つあり、基点と HEAD の両方を読むので、候補は 10 通りになる。いまは構文の誤りだけが出て、どれを直すか分からない。基点の側が壊れていると、手元のファイルを見ても誤りが見つからない。「版:パス」なら、git show に渡して壊れた中身をそのまま見られる。何が悪いかの文は読み解く道具ごとに違うので、文は決めない"
+	depends_on:    ["SPEC-8wxb"]
+}
+
 nodes: "DEC-h7mk": {
 	kind:          "Decision"
 	title:         "検査側に数えるフックは、Claude Code と Codex がリポジトリから読む 3 つの設定に書かれたものにする"
