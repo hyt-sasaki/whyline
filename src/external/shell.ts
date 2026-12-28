@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
-import { basename, isAbsolute, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { forEachChild, parse, type CommandArgument, type SyntaxNode } from "unbash";
+import { physicalPath } from "./symlinks.ts";
 
 type Scope = { cwd: string; via: { argv: string[] }[]; args_from_stdin: boolean };
 type Command = Scope & {
@@ -74,14 +75,26 @@ function substitutions(arg: CommandArgument) {
     .filter((part) => part.type === "CommandExpansion").map((part) => part.text);
 }
 
-function outside(cwd: string, arg: string) {
-  const path = relative(process.cwd(), resolve(cwd, arg));
-  return path === ".." || path.startsWith(".." + sep) || isAbsolute(path);
-}
-
 export function shellInput(text: string, cwd: string) {
   const commands: Command[] = [];
   const problems: string[] = [];
+
+  function directory(cwd: string, dir: string) {
+    try {
+      return physicalPath(cwd, dir);
+    } catch (error) {
+      // A loop or an unreadable path must not discard the other arguments or commands.
+      problems.push(error instanceof Error ? error.message : String(error));
+      return resolve(cwd, dir);
+    }
+  }
+
+  function outside(cwd: string, arg: string) {
+    // Without a trailing slash, rm removes a final link itself.
+    const target = arg.endsWith(sep) ? directory(cwd, arg) : join(directory(cwd, dirname(arg)), basename(arg));
+    const path = relative(process.cwd(), target);
+    return path === ".." || path.startsWith(".." + sep) || isAbsolute(path);
+  }
 
   function visit(node: SyntaxNode, scope: Scope, expanded?: string[]) {
     if (node.type === "CommandExpansion" && expanded?.includes(node.text)) return;
@@ -102,7 +115,7 @@ export function shellInput(text: string, cwd: string) {
       const name = basename(argv[0]);
       const { end: count, dir } = prefix(name, argv);
       if (!count || count >= argv.length) break;
-      if (dir) cwd = resolve(cwd, dir);
+      if (dir) cwd = directory(cwd, dir); // chdir follows links, unlike the shell's logical cd.
       if (name === "xargs") args_from_stdin = true;
       via.push({ argv: argv.slice(0, count) });
       argv = argv.slice(count);
