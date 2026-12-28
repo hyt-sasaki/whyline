@@ -220,6 +220,7 @@ function responses(issues: ReturnType<typeof issue>[], pulls: ReturnType<typeof 
         state: "SUCCESS", commit: { oid }, contexts: { pageInfo: { ...pageInfo }, nodes: [
           { __typename: "CheckRun", name: "check", status: "COMPLETED", conclusion: "SUCCESS" },
           { __typename: "StatusContext", context: "cross-review", state: "SUCCESS" },
+          { __typename: "StatusContext", context: "review-route", state: "SUCCESS" },
         ] },
       },
       commits: { totalCount: 1 },
