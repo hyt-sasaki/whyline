@@ -22,7 +22,9 @@ test("check と相互レビューの完了だけを受け、main で動く 2 つ
   assert.deepEqual(Object.keys(jobs).sort(), ["merge", "route"]);
   const { route, merge } = jobs;
   assert.deepEqual(route.permissions, { contents: "read", "pull-requests": "read", statuses: "read" });
-  assert.deepEqual(merge.permissions, { contents: "write", actions: "write", "pull-requests": "read", checks: "read", statuses: "read" });
+  assert.deepEqual(merge.permissions, {
+    contents: "write", actions: "write", issues: "write", "pull-requests": "read", statuses: "read", checks: "read",
+  });
   assert.equal(merge.needs, "route");
   assert.deepEqual(merge.concurrency, { group: "auto-merge-main", queue: "max" });
   for (const job of [route, merge]) {
