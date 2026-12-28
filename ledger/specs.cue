@@ -165,7 +165,7 @@ nodes: "REQ-w6k2": {
 nodes: "GROUP-qv2f": {
 	kind:  "Group"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
+	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
 }
 
 nodes: "REQ-pjre": {
@@ -233,6 +233,14 @@ nodes: "REQ-2cmn": {
 	verify:    "rule"
 	category:  "function"
 	serves:    ["REQ-8nye", "REQ-2vgv", "REQ-695g"]
+}
+
+nodes: "SPEC-3a8s": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "whyline check は、定義ファイルを読めて評価できたとき、違反の有無によらず、コミットの範囲で調べる検査（REQ-2cmn、REQ-8x8h、REQ-zvpj）が見た範囲を標準エラーに出す。範囲は、基点のコミットの ID と HEAD のコミットの ID で示し、コミットしていない変更はこの検査に入っていないことを添える。コミットしていない変更があるかどうかで、この文は変わらない"
+	verify:    "test"
+	category:  "interface"
 }
 
 nodes: "REQ-2vgv": {
