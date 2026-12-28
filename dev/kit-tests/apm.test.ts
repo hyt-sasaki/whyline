@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -19,7 +21,7 @@ function consumer(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), "whyline-apm-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const cwd = join(dir, "consumer");
-  execFileSync("git", ["init", "-q", cwd]);
+  execFileSync("git", ["init", "-qb", "main", cwd]);
   return cwd;
 }
 
@@ -50,6 +52,53 @@ test("apm/ installs only whyline and its five skills for Claude Code and Codex",
       assert.equal(readFileSync(join(cwd, path, file), "utf8"), expected, `wrong ${file} in ${path}`);
     }
   }
+});
+
+test("whyline-start installs the CLI in a clone with an empty npm cache", (t) => {
+  const cwd = consumer(t);
+  const dir = dirname(cwd);
+  const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: kit, encoding: "utf8" });
+  const tarball = join(dir, packed.trim());
+  const skill = readFileSync(join(source, ".apm/skills/whyline-start/SKILL.md"), "utf8");
+  const step = (n: number) => skill.split(`\n${n}. `)[1]?.split(`\n${n + 1}. `)[0] ?? assert.fail(`missing step ${n}`);
+
+  // Follow the example without evaluating Markdown as shell code.
+  const setup = step(4).replaceAll("<配布物のパス>.tgz", tarball);
+  const vendor = "vendor/whyline-kit.tgz";
+  if (setup.includes("`mkdir -p vendor`")) mkdirSync(join(cwd, "vendor"));
+  if (setup.includes('`cp "' + tarball + '" ' + vendor + '`')) copyFileSync(tarball, join(cwd, vendor));
+  const [, file, types] = setup.match(/`npm install --save-dev "([^"]+\.tgz)" typescript (@types\/node@\d+)`/)
+    ?? assert.fail("missing npm install example in step 4");
+  assert.ok(file === tarball || file === `./${vendor}`, `unexpected kit path: ${file}`);
+  execFileSync("npm", ["install", "--save-dev", file, "typescript", types, "--no-audit", "--no-fund"], {
+    cwd, timeout: 90_000, stdio: "pipe",
+  });
+  installSkills(cwd);
+  execFileSync("./node_modules/.bin/whyline", ["init"], { cwd });
+  appendFileSync(join(cwd, ".gitignore"), "\nnode_modules/\n");
+  execFileSync("git", ["add", "-A"], { cwd });
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid",
+    "-c", "commit.gpgsign=false", "commit", "-qm", "fixture"], { cwd });
+
+  unlinkSync(tarball);
+  const clone = join(dir, "elsewhere/clone");
+  execFileSync("git", ["clone", "-q", "--no-local", cwd, clone]);
+  const cache = mkdtempSync(join(dir, "npm-cache-"));
+  execFileSync("npm", ["ci", "--cache", cache, "--no-audit", "--no-fund"], {
+    cwd: clone, timeout: 90_000, stdio: "pipe",
+  });
+  assert.ok(existsSync(join(clone, "node_modules/.bin/whyline")));
+  assert.ok(step(8).includes("`" + vendor + "`"), "commit the tarball in step 8");
+  const read = (name: string) => JSON.parse(readFileSync(join(clone, name), "utf8"));
+  const lock = read("package-lock.json").packages;
+  assert.equal(read("package.json").devDependencies["@whyline/kit"], `file:${vendor}`);
+  assert.equal(lock[""].devDependencies["@whyline/kit"], `file:${vendor}`);
+  assert.equal(lock["node_modules/@whyline/kit"].resolved, `file:${vendor}`);
+  const paths = execFileSync("cue", ["export", "ledger/paths.cue", "-e", "paths"], { cwd: clone, encoding: "utf8" });
+  assert.equal(JSON.parse(paths)["vendor/"], "hard");
+  execFileSync("mise", ["run", "check"], {
+    cwd: clone, env: { ...process.env, MISE_TRUSTED_CONFIG_PATHS: clone }, timeout: 60_000, stdio: "pipe",
+  });
 });
 
 test("the packed kit guards edits before opt-in and only the chosen commands after opt-in", () => {
