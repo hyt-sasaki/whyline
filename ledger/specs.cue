@@ -3,7 +3,7 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-h2vc", "REQ-e3mf", "REQ-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "SPEC-8wxb", "REQ-h2vc", "REQ-e3mf", "REQ-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
 }
 
 nodes: "REQ-t6kc": {
@@ -101,6 +101,14 @@ nodes: "REQ-h2vc": {
 	statement: "変更の影響を受ける要件とテストが、直す前に分かる"
 	verify:    "test"
 	category:  "function"
+}
+
+nodes: "SPEC-8wxb": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "whyline check と whyline route は、mise.toml、package.json、.claude/settings.json、.codex/hooks.json、.codex/config.toml のどれかの中身を読み解けずに評価できない（REQ-fk92 の 2）とき、そのファイルを、比べる 2 つの版のどちらかと合わせて「版:パス」の形で標準エラーに出す。版は、基点なら基点のコミットの ID、いまの変更なら HEAD とし、そのまま git show に渡せる"
+	verify:    "test"
+	category:  "interface"
 }
 
 nodes: "REQ-e3mf": {
