@@ -10,7 +10,10 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 3. 新しいプロジェクトのルートで作業し、まだ Git リポジトリでなければ `git init -b main` を実行する。
 4. 配布元のルートで `git rev-parse HEAD` が出すコミット SHA を記録し、そのコミットで `npm ci` と `npm pack` をこの順に実行する。
    `@types/node` は配布元の `src/template/mise.toml` にある Node.js と同じメジャーバージョンを選ぶ。
-   新しいプロジェクトのルートに戻り、例えば Node.js 24 なら `npm install --save-dev "<配布物のパス>.tgz" typescript @types/node@24` で `@whyline/kit` の CLI と型検査に必要なパッケージを入れる。
+   新しいプロジェクトのルートに戻り、`mkdir -p vendor` を実行する。
+   `npm pack` で作ったファイルを `cp "<配布物のパス>.tgz" vendor/whyline-kit.tgz` でコピーする。
+   例えば Node.js 24 なら `npm install --save-dev "./vendor/whyline-kit.tgz" typescript @types/node@24` で `@whyline/kit` の CLI と型検査に必要なパッケージを入れる。
+   `package.json` と `package-lock.json` で `@whyline/kit` の参照先が `file:vendor/whyline-kit.tgz` になっていることを確認する。
    手順 5 か 6 でも記録した SHA が指すコミットを使う。
 5. 同じコミットのスキルとフックが未導入なら、`apm install "hyt-sasaki/whyline/apm#<コミット SHA>" --target claude,codex` で入れる。
 6. 手元で試す場合は手順 5 に代えて `apm install "<同じコミットの配布元の絶対パス>/apm" --target claude,codex` を実行する。
@@ -43,7 +46,8 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 
 8. `.gitignore` に `node_modules/` を追加し、比較元の `origin/main` または `main` を確認する。
    `whyline guard` は `origin/main`（なければ `main`）の `policy/` を読むので、止めたい操作を選んだ場合は `policy/shell.rego`（分類は `check`）も最初のコミットに含める。
-   まだコミットがなければ、`.gitignore` と手順 4〜7 で作ったファイル一式（`package.json`、`package-lock.json`、`apm.yml`、`apm.lock.yaml`、`.agents/`、`.claude/`、`.codex/`、`mise.toml`、`mise.lock`、`ledger/`）を `git status --short` で確認する。
+   複製先で `npm ci` が配布物を読めるように、`vendor/whyline-kit.tgz`、`package.json`、`package-lock.json` を一緒にコミットする。
+   まだコミットがなければ、`.gitignore` と手順 4〜7 で作ったファイル一式（`vendor/whyline-kit.tgz`、`package.json`、`package-lock.json`、`apm.yml`、`apm.lock.yaml`、`.agents/`、`.claude/`、`.codex/`、`mise.toml`、`mise.lock`、`ledger/`）を `git status --short --untracked-files=all` で確認する。
    手順 9 の `schema.cue` の `#PathClass` を参照し、`ledger/paths.cue` の `paths` でこれらを分類してから、`main` に一式を最初にコミットする。
 
    Claude Code と Codex の `PreToolUse` フックは、コマンドの決まりを選ばなくても、`src/` だけを変えたブランチで `policy/` を編集しようとすると止める。
