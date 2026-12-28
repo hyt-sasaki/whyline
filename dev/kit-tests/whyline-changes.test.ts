@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { changedDefinition } from "../../src/kernel/changes.ts";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
+import { committedChanges } from "../../src/kernel/paths.ts";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 
 const cli = join(import.meta.dirname, "../../src/main.ts");
@@ -170,7 +171,7 @@ paths: {"src/work.ts": "impl", "ledger/": "contract", "mise.toml": "hard", "mise
   const original = process.cwd();
   try {
     process.chdir(repo.cwd);
-    const definition = changedDefinition(ledgerFiles("ledger", join(import.meta.dirname, "../../ledger/schema.cue")), "origin/main");
+    const definition = changedDefinition(ledgerFiles("ledger", join(import.meta.dirname, "../../ledger/schema.cue")), committedChanges("origin/main"));
     const changed: Record<string, string> = JSON.parse(execFileSync("cue", ["export", "-", "-e", "changed"],
       { input: definition, encoding: "utf8" }));
     assert.equal(changed["src/work.ts"], "impl");
