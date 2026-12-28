@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>検査が見逃した 7 か所をどう見つけるか ｜ whyline #214</title>
+<style>
+:root{--ink:#152e38;--muted:#48616a;--sea:#00675c;--cool:#e7f4ef;--red:#a43820;--warm:#fff1e9;--hair:#cedad7;--paper:#fcfdfb;--code:#14313d}
+*{box-sizing:border-box}
+html{background:var(--paper);color:var(--ink);font-family:"Noto Sans CJK JP","Hiragino Kaku Gothic ProN",sans-serif;font-size:16px;line-height:1.78;overflow-wrap:anywhere}
+body,figure,dl,dd{margin:0}
+main{max-width:808px;margin:auto;padding:26px clamp(17px,4vw,38px) 56px}
+a{color:#005f69;text-decoration-thickness:1px;text-underline-offset:.2em}
+a:hover{color:var(--red)}
+a:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid #1477bb;outline-offset:3px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:.8rem;padding-bottom:11px;border-bottom:1px solid var(--hair)}
+header a{font-size:.91rem;font-weight:800;letter-spacing:.04em}
+h1,h2,h3{line-height:1.4;text-wrap:balance;margin:0}
+h1{font-size:clamp(1.7rem,4.5vw,2.45rem);letter-spacing:-.03em;margin:.65em 0 .42em}
+h2{font-size:clamp(1.27rem,3.1vw,1.64rem);letter-spacing:-.02em;margin:1.45em 0 .55em}
+h3{font-size:1.08rem;margin:1em 0 .5em}
+p{margin:.63em 0}
+b,strong{font-weight:750}
+.lead{font-size:1.045rem;line-height:1.8}
+code,pre,.mono{font-family:"SFMono-Regular",Consolas,"Liberation Mono","Noto Sans Mono CJK JP",monospace;font-size:.905em;letter-spacing:0}
+code{color:#23434f;background:#eef2f1;border-radius:4px;padding:.09em .22em}
+pre{padding:14px 16px;background:var(--code);color:#f1faf6;white-space:pre;overflow-x:auto;max-width:100%;border-radius:7px;line-height:1.7;margin:12px 0 5px;font-size:.835rem;tab-size:4}
+.diagram{margin:20px 0 16px;padding:17px clamp(12px,2.5vw,22px) 13px;background:#f0f5f3;border-radius:12px}
+.cap{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;justify-content:space-between;color:var(--muted);font-size:.85rem}
+.cap b{color:var(--ink);font-size:.93rem}
+.matrix{display:grid;grid-template-columns:6.2em minmax(0,1fr) 4.3em;align-items:center;gap:6px;margin:14px 0 10px}
+.matrix svg{display:block;width:100%;height:auto}
+.axis{display:flex;flex-direction:column;justify-content:space-between;align-self:stretch}
+.axis>a{display:flex;flex-direction:column;justify-content:center;min-height:45%;font-weight:700;font-size:.93em}
+.axis small{font-weight:400;font-size:.84em;color:var(--muted);font-family:monospace;line-height:1.1}
+.nums{text-align:right;line-height:1.25;font-variant-numeric:tabular-nums;justify-content:space-around;color:var(--sea)}
+.nums b{font-size:1.75em;letter-spacing:-.04em}
+.nums span+span{color:var(--red)}
+figcaption,.small{color:var(--muted);font-size:.875rem}
+.notice{font-size:.91rem;background:var(--warm);color:#63311e;padding:9px 15px 11px;border-left:4px solid var(--red);margin:15px 0 22px}
+.notice strong{color:#88341e}
+.notice p{margin:3px 0}
+ol{padding-left:1.6em;margin:.5em 0}
+li{margin:.36em 0;padding-left:.2em}
+li::marker{font-weight:800;color:var(--sea)}
+aside.rule{padding:9px 15px;border:1px solid #a7cfc2;border-radius:8px;background:var(--cool);margin:14px 0}
+.rule b{color:var(--sea)}
+section{border-top:1px solid var(--hair);margin-top:25px}
+section>h2:first-child{margin-top:.95em}
+details{border-bottom:1px solid var(--hair);padding:0;min-width:0}
+summary{cursor:pointer;font-weight:700;padding:14px 2px;line-height:1.65;color:var(--ink)}
+summary::marker{color:var(--sea)}
+details[open]>summary{color:var(--sea)}
+details[open]{padding-bottom:14px}
+dl{margin:0}
+dt{margin:12px 0 1px;font-size:.87rem;line-height:1.55;color:var(--sea);font-weight:700}
+dd{font-size:.95rem}
+dt:first-child{margin-top:0}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:.87rem;font-variant-numeric:tabular-nums}
+th,td{padding:7px 6px;text-align:left;border-bottom:1px solid var(--hair);vertical-align:middle}
+th{font-weight:650}
+td:nth-last-child(-n+2),th:nth-last-child(-n+2){text-align:center}
+thead th{background:#eef4f1}
+td.found{color:var(--sea);font-weight:700}
+td.lost{background:#fff4ee;color:var(--red)}
+caption{text-align:left;font-size:.9rem;margin:7px 0}
+.brief{display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,3vw,28px);margin:15px 0}
+.brief div{border-top:3px solid var(--sea);padding-top:6px}
+.brief div+div{border-color:#65788a}
+.brief h3{margin:.35em 0 .3em;font-size:1rem}
+.brief p{font-size:.93rem;margin:4px 0}
+.quiz{border:1px solid var(--hair);border-radius:9px;padding:12px 16px;margin:10px 0 18px}
+.quiz p{margin:0 0 .5em}
+.quiz details{border-top:1px solid var(--hair);border-bottom:0}
+.quiz summary{padding:10px 0 0;color:var(--sea)}
+.quiz details[open]{padding:0}
+.quiz details[open]>summary{margin-bottom:10px}
+.map{width:100%;max-width:435px;margin:16px auto 5px}
+.map svg{display:block;width:100%;height:auto}
+.map figcaption{margin-top:9px}
+footer{margin-top:24px;color:var(--muted);font-size:.86rem}
+@media(max-width:560px){
+main{padding-top:18px}
+header{font-size:.75rem;gap:4px}
+.lead{font-size:.99rem}
+.matrix{grid-template-columns:5.8em minmax(0,1fr) 3.1em;gap:2px;font-size:.82rem}
+.matrix svg{height:89px}
+.nums b{font-size:1.52em}
+.axis>a{line-height:1.3}
+.cap{gap:2px}
+.brief{grid-template-columns:1fr}
+th,td{font-size:.8rem;padding:6px 3px}
+table{table-layout:fixed}
+th:first-child{width:23%}
+th:nth-child(2){width:39%}
+th:nth-child(3){width:14%}
+thead th{font-size:clamp(.64rem,3.3vw,.8rem);padding-inline:1px}
+header{padding-bottom:7px}
+.diagram{margin:12px 0;padding-top:10px}
+.matrix{margin:8px 0}
+.notice{margin-top:12px}
+header span{font-size:.73rem}
+summary{font-size:.94rem}
+code{font-size:.87em}
+h1{line-height:1.35}
+}
+.tracks{display:grid;grid-template-columns:repeat(8,1fr);width:100%;height:108px;align-content:center}
+.lane{display:flex;align-items:center;flex-direction:column;justify-content:space-between;position:relative;height:84px}
+.lane:before{content:"";position:absolute;top:12px;bottom:12px;border-left:2px dashed #be8d78;left:calc(50% - 1px)}
+.lane.ok:before{border-left:3px solid var(--sea)}
+.lane i{position:relative;display:block;width:clamp(16px,4vw,29px);aspect-ratio:1;border-radius:50%;background:var(--sea);border:2px solid var(--sea)}
+.lane i:after{position:absolute;content:"";height:25%;width:48%;border:solid white;border-width:0 0 2px 2px;transform:rotate(-45deg);left:21%;top:26%}
+.lane:not(.ok) i:last-child{background:#fff5ed;border:2px solid #bd5435;border-radius:20%}
+.lane:not(.ok) i:last-child:after{height:0;border:0;border-top:2px solid var(--red);width:55%;left:22%;top:calc(50% - 1px);transform:none}
+@media(max-width:560px){.tracks{height:94px}.lane{height:66px}.lane i:after{left:17%;top:22%}}
+</style>
+</head>
+<body>
+<main>
+<header><a href="https://github.com/hyt-sasaki/whyline/issues/214" >whyline　#214</a><span>PR の「何が変わるか」「見てほしい所」の補足</span></header>
+<h1>検査が見逃した 7 か所を<br>どう見つけるか</h1>
+<p class="lead"><a href="https://github.com/hyt-sasaki/whyline/pull/209" >PR #209</a> では、スキルのタスク名を一つずつ誤記すると、8 か所のうち 7 か所で検査が通りました。</p>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/5ab5c6f/.apm/skills/pr-writing/SKILL.md#L90-L109" >新しいレビュー手順</a>ではまず検査ごとにテストを書きます。テストにできないときだけ、検査の担当が手元で検出数を比べます。</p>
+
+<figure class="diagram">
+<div class="cap"><b>#209 を再現済み</b><span>縦 1 列が同じ箇所</span></div>
+<div class="matrix">
+<div class="axis">
+<a href="https://github.com/hyt-sasaki/whyline/blob/eafaedb/dev/skill-commands.ts#L13-L21" >変更前<small>eafaedb</small></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/79c3a01/dev/skill-commands.ts#L13-L18" >再レビュー時<small>79c3a01</small></a>
+</div>
+<div class="tracks" role="img" aria-label="変更前は 8 か所すべてで検出。再レビュー時は、引数に穴埋めがある 7 か所を見逃し、右端の 1 か所だけ検出。"><span class="lane" aria-hidden="true"><i></i><i></i></span><span class="lane" aria-hidden="true"><i></i><i></i></span><span class="lane" aria-hidden="true"><i></i><i></i></span><span class="lane" aria-hidden="true"><i></i><i></i></span><span class="lane" aria-hidden="true"><i></i><i></i></span><span class="lane" aria-hidden="true"><i></i><i></i></span><span class="lane" aria-hidden="true"><i></i><i></i></span><span class="lane ok" aria-hidden="true"><i></i><i></i></span></div>
+<div class="axis nums"><span><b>8</b> 件</span><span><b>1</b> 件</span></div>
+</div>
+<figcaption>丸は検出、四角は見逃しです。どちらも検出したのは右端の <code>mise run check</code> だけ。<a href="#why" >残る 7 か所に共通するのは？</a>　<a href="#evidence" >全 8 か所の記録</a></figcaption>
+</figure>
+<aside class="notice" id="status">
+<p><strong>未検証 4 件</strong>　全検査は GitHub への照会で停止（HTTP 403）。</p>
+<p>① main の必須チェック　② 外部スキルを含む配置の照合　③ 再配置後の差分　④ Issue #214 本文の ID の自動照合</p>
+</aside>
+<section>
+<h2>どの PR で、何を比べるか</h2>
+<p><code>rules/</code>、<code>src/tools/check.ts</code>、<code>dev/</code> や <code>.github/workflows/</code> の検査で、違反を決めるコードを変える PR が対象です。</p>
+<aside class="rule"><b>最初にテストを書きます。</b> 検査ごとに対象の一覧をリポジトリの実物から読み、1 か所ずつ誤りを入れ、すべてを検出することを確かめます。</aside>
+<p>検査の担当がレビューで比較するのは、テストにできない場合だけです。</p>
+<ol>
+<li>変更前と変更後を別々に用意します。両方で同じ箇所を試し、まず誤りを入れる前に検査が通ることを確かめます。</li>
+<li>両方の同じ 1 か所に同じ誤りを入れます。その誤りを報告した場合だけ 1 件と数え、元に戻してから次へ進みます。</li>
+<li>壊した数、変更前に見つけた数、変更後に見つけた数をレビューに書きます。<strong>見つけた数が減ったら要修正です。</strong></li>
+</ol>
+<p class="small">変更前と変更後で同じ箇所を壊しても、壊した数は 1 です。検査自体を実行できなかった場合は検出数を比較できません。</p>
+</section>
+<section>
+<h2 id="why">なぜ 7 か所を見逃したのか</h2>
+<p>7 か所ともタスク名の後ろに、実行する人が引数を埋める欄がありました。右端の <code>mise run check</code> だけは引数がありません。</p>
+<p>当時のスキルにある <a href="https://github.com/hyt-sasaki/whyline/blob/79c3a01/.apm/skills/issue-pr-artifacts/SKILL.md#L66" ><code>mise run explainer:check -- &lt;file&gt;</code></a> を例に取ります。<code>&lt;file&gt;</code> がファイル名を入れる欄です。</p>
+<p>再レビュー時の検査は<a href="https://github.com/hyt-sasaki/whyline/blob/79c3a01/dev/skill-commands.ts#L15-L18" >穴埋めを見つけると引数の一覧を空にし</a>、<a href="https://github.com/hyt-sasaki/whyline/blob/79c3a01/dev/skill-commands.ts#L100-L107" >タスク名の照合も飛ばしました</a>。当時の<a href="https://github.com/hyt-sasaki/whyline/blob/79c3a01/dev/skill-commands.test.ts#L56-L68" >テストの一つ</a>は、誤った名前の後に穴埋めがあれば検査を通ると想定していました。</p>
+<p>この問題は <a href="https://github.com/hyt-sasaki/whyline/commit/65de94e" >#209 の修正後</a>には解消し、<a href="https://github.com/hyt-sasaki/whyline/pull/209" >再レビューの記録</a>で 8 か所すべての検出を確認できます。今回の再現で比較したのは変更前と再レビュー時の 2 つです。</p>
+<div class="quiz">
+<h3>今の検査ならどちらを報告する？</h3>
+<p>今の検査はタスク名を確定できる行だけを照合します。<code>whyline214-missing</code> は未登録の名前です。</p>
+<p>① <code>mise run &lt;タスク&gt;</code><br>② <code>mise run whyline214-missing -- &lt;file&gt;</code></p>
+<details><summary>予想してから答えを見る</summary>
+<p><strong>② だけです。</strong> 今の検査は<a href="https://github.com/hyt-sasaki/whyline/blob/5ab5c6f/dev/skill-commands.ts#L20-L26" >穴埋めを仮の語に置き換え</a>ます。① はタスク名そのものが穴埋めなので<a href="https://github.com/hyt-sasaki/whyline/blob/5ab5c6f/dev/skill-commands.ts#L107-L115" >報告を見送ります</a>。② はタスク名が確定しているので検査の対象です。</p>
+</details>
+</div>
+</section>
+
+<section>
+<h2>実物だけで分かる範囲は？</h2>
+<div class="brief">
+<div><h3><a href="https://github.com/hyt-sasaki/whyline/pull/208" >#208</a>　実物で分かる</h3><p>検査側と実装側を同時に変えた差分で、検査側を見分ける条件だけを <code>rules/</code> から <code>rulse/</code> に変えました。#208 の変更前も変更後も、違反が 1 件から 0 件に減りました。これは<a href="https://github.com/hyt-sasaki/whyline/blob/6a7736c/ledger/decisions.cue#L239-L246" >変更前からあった見逃し</a>です。</p></div>
+<div><h3><a href="https://github.com/hyt-sasaki/whyline/pull/198" >#198</a>　別の例が要る</h3><p><code>--jobs 4 check</code> という書き方は当時のスキルにありませんでした。実物のタスク名だけを書き換えても、<a href="https://github.com/hyt-sasaki/whyline/blob/eafaedb/dev/skill-commands.ts#L13-L21" ><code>4</code> をタスク名と誤る問題</a>は見つかりません。</p></div>
+</div>
+</section>
+<section id="evidence">
+<h2>確かめたこと</h2>
+<p>確かめた commit　<a href="https://github.com/hyt-sasaki/whyline/commit/5ab5c6f" ><code>5ab5c6f2eab6477c7b4090b34fda4d32c41939f6</code></a></p>
+<p class="small">この手順を追加した差分は <a href="https://github.com/hyt-sasaki/whyline/pull/383" >PR #383</a> の <a href="https://github.com/hyt-sasaki/whyline/commit/12da15c" ><code>12da15c</code></a> を基点に確認しました。次の 8 か所は過去の #209 のものです。</p>
+<details open>
+<summary>#209 の同じ 8 か所で、検出が 8 件から 1 件に減るか</summary>
+<dl>
+<dt>確かめたこと</dt><dd>レビュー手順どおりに数えたとき、当時の再レビューで要修正になった理由を再現できるか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>変更前と再レビュー時のコードを動かし、当時の全箇所で検出数を比べるテストはありません。</dd>
+<dt>確かめ方と結果</dt><dd>変更前と再レビュー時を別々にチェックアウトし、両方でスキルの内容が同一であることと、検査が通ることを確認しました。タスク名だけを <code>whyline214-missing</code> に変えました。検出と数える条件は、その行と名前を報告し、終了コード 1 を返すことです。毎回ファイルを元に戻し、最後も両方で検査が通りました。<b>壊した数 8、変更前に見つけた数 8、再レビュー時に見つけた数 1。</b> 再現は通った。</dd>
+<dt>これで足りると言える理由</dt><dd>変更前と再レビュー時の両方で、タスク名が書かれた 8 か所すべてを試しました。同じ名前でも、行が違えば別々に数えています。Node から直接動かしても、mise 経由でも、各行の結果は一致しました。</dd>
+</dl>
+<p class="small">「資料」は <code>issue-pr-artifacts/SKILL.md</code>、「PR」は <code>pr-writing/SKILL.md</code> の略です。変更前は <code>eafaedb</code>、再レビュー時は <code>79c3a01</code> です。</p>
+<table>
+<caption>各行の終了コード。1 はその行の誤記を報告、0 は見逃し。</caption>
+<thead><tr><th scope="col">元の行</th><th scope="col">元のタスク名</th><th scope="col">変更前</th><th scope="col">再レビュー時</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="https://github.com/hyt-sasaki/whyline/blob/79c3a01/.apm/skills/issue-pr-artifacts/SKILL.md#L14" >資料 14 行</a></th><td><code>artifacts:needed</code></td><td class="found">1</td><td class="lost">0</td></tr>
+<tr><th scope="row"><a href="https://github.com/hyt-sasaki/whyline/blob/79c3a01/.apm/skills/issue-pr-artifacts/SKILL.md#L61" >資料 61 行</a></th><td><code>deps:diff</code></td><td class="found">1</td><td class="lost">0</td></tr>
+<tr><th scope="row"><a href="https://github.com/hyt-sasaki/whyline/blob/79c3a01/.apm/skills/issue-pr-artifacts/SKILL.md#L62" >資料 62 行</a></th><td><code>explainer:check</code></td><td class="found">1</td><td class="lost">0</td></tr>
+<tr><th scope="row"><a href="https://github.com/hyt-sasaki/whyline/blob/79c3a01/.apm/skills/issue-pr-artifacts/SKILL.md#L66" >資料 66 行</a></th><td><code>explainer:check</code></td><td class="found">1</td><td class="lost">0</td></tr>
+<tr><th scope="row"><a href="https://github.com/hyt-sasaki/whyline/blob/79c3a01/.apm/skills/issue-pr-artifacts/SKILL.md#L121" >資料 121 行</a></th><td><code>artifacts:put</code></td><td class="found">1</td><td class="lost">0</td></tr>
+<tr><th scope="row"><a href="https://github.com/hyt-sasaki/whyline/blob/79c3a01/.apm/skills/issue-pr-artifacts/SKILL.md#L122" >資料 122 行</a></th><td><code>artifacts:put</code></td><td class="found">1</td><td class="lost">0</td></tr>
+<tr><th scope="row"><a href="https://github.com/hyt-sasaki/whyline/blob/79c3a01/.apm/skills/pr-writing/SKILL.md#L27" >PR 27 行</a></th><td><code>body:check</code></td><td class="found">1</td><td class="lost">0</td></tr>
+<tr><th scope="row"><a href="https://github.com/hyt-sasaki/whyline/blob/79c3a01/.apm/skills/pr-writing/SKILL.md#L41" >PR 41 行</a></th><td><code>check</code></td><td class="found">1</td><td class="found">1</td></tr>
+</tbody></table>
+<details>
+<summary>当時の 8 行と 16 回の診断を読む</summary>
+<p class="small">元の各行から抜き出したコマンドと、タスク名を置き換えた後の終了コード・標準エラーを載せました。標準出力はすべて空でした。</p>
+<pre tabindex="0">$ node dev/skill-commands.ts .apm/skills
+.apm/skills/issue-pr-artifacts/SKILL.md:14
+  mise run artifacts:needed -- &lt;PR 本文のファイル&gt;
+  eafaedb   1   .apm/skills/issue-pr-artifacts/SKILL.md:14: mise run whyline214-missing は存在しません
+  79c3a01   0   （出力なし）
+
+.apm/skills/issue-pr-artifacts/SKILL.md:61
+  mise run deps:diff -- &lt;base&gt; &lt;head&gt; --json
+  eafaedb   1   .apm/skills/issue-pr-artifacts/SKILL.md:61: mise run whyline214-missing は存在しません
+  79c3a01   0   （出力なし）
+
+.apm/skills/issue-pr-artifacts/SKILL.md:62
+  mise run explainer:check -- &lt;file&gt; --deps &lt;base&gt; &lt;head&gt;
+  eafaedb   1   .apm/skills/issue-pr-artifacts/SKILL.md:62: mise run whyline214-missing は存在しません
+  79c3a01   0   （出力なし）
+
+.apm/skills/issue-pr-artifacts/SKILL.md:66
+  mise run explainer:check -- &lt;file&gt;
+  eafaedb   1   .apm/skills/issue-pr-artifacts/SKILL.md:66: mise run whyline214-missing は存在しません
+  79c3a01   0   （出力なし）
+
+.apm/skills/issue-pr-artifacts/SKILL.md:121
+  mise run artifacts:put -- &lt;PR番号&gt; explainer explainer.html
+  eafaedb   1   .apm/skills/issue-pr-artifacts/SKILL.md:121: mise run whyline214-missing は存在しません
+  79c3a01   0   （出力なし）
+
+.apm/skills/issue-pr-artifacts/SKILL.md:122
+  mise run artifacts:put -- &lt;PR番号&gt; verification verification.md
+  eafaedb   1   .apm/skills/issue-pr-artifacts/SKILL.md:122: mise run whyline214-missing は存在しません
+  79c3a01   0   （出力なし）
+
+.apm/skills/pr-writing/SKILL.md:27
+  mise run body:check &lt;PR か Issue の番号&gt;
+  eafaedb   1   .apm/skills/pr-writing/SKILL.md:27: mise run whyline214-missing は存在しません
+  79c3a01   0   （出力なし）
+
+.apm/skills/pr-writing/SKILL.md:41
+  mise run check
+  eafaedb   1   .apm/skills/pr-writing/SKILL.md:41: mise run whyline214-missing は存在しません
+  79c3a01   1   .apm/skills/pr-writing/SKILL.md:41: mise run whyline214-missing は存在しません</pre>
+<p class="small">同じ手順を利用者が使うタスクでも繰り返しました。以下は再レビュー時に見つけた 41 行目の例です。</p>
+<pre tabindex="0">$ mise run check:skill-commands
+[check:skill-commands] $ node dev/skill-commands.ts .apm/skills
+.apm/skills/pr-writing/SKILL.md:41: mise run whyline214-missing は存在しません
+[check:skill-commands] ERROR task failed</pre>
+</details>
+</details>
+
+<details>
+<summary>#208 と #198 で、実物から分かる範囲を確かめる</summary>
+<dl>
+<dt>確かめたこと</dt><dd>実物を使えば気づける見逃しと、実物にない書き方で初めて起きる誤検出を区別できるか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>現在のテストで過去の 2 件の状況は再現していません。そこで、それぞれ当時のコードを使いました。</dd>
+<dt>確かめ方と結果</dt><dd>#208 の<a href="https://github.com/hyt-sasaki/whyline/commit/44f8313" >分岐点 <code>44f8313</code></a> と<a href="https://github.com/hyt-sasaki/whyline/commit/6a7736c" >修正後 <code>6a7736c</code></a> の両方で<a href="https://github.com/hyt-sasaki/whyline/blob/6a7736c/acceptance/REQ-2cmn.mixed-change.test.ts#L15-L21" >受け入れテストのパス分類</a>を使い、一時リポジトリで <code>rules/a.rq</code> と <code>src/app.ts</code> を同時に変えました。どちらも正しい分類では違反 1 件、書き間違えると 0 件でした。#198 の <code>eafaedb</code> では当時のスキルにない <code>--jobs 4 check</code> の例を別に作ると、<code>4</code> が未登録だと報告されました。どちらも再現は通った。</dd>
+<dt>これで足りると言える理由</dt><dd>#208 では同じ差分のまま分類の 1 か所だけを変えました。#198 では当時の全スキルを調べ、別に試した書き方がないことを確認しました。</dd>
+</dl>
+<pre tabindex="0"># PR #208　両方の版で同じ差分を検査し、同じ出力を確認
+$ node &lt;44f8313 の作業場所&gt;/src/main.ts check
+$ node &lt;6a7736c の作業場所&gt;/src/main.ts check
+rules/ exit 1 {"rule":"REQ-2cmn","verdict":"violation","id":"rules/a.rq","message":"検査側の rules/a.rq と実装側の src/app.ts を同じ差分で変えている","fix":"検査側（規則、受け入れテスト、定義ファイルの型、検査から呼ばれるファイルなど）の変更を先の PR に分け、マージしてから実装の PR を出す"}
+{"rules":7,"violations":1}
+rulse/ exit 0 {"rules":7,"violations":0}
+
+# PR #198　別に作った例
+$ node dev/skill-commands.ts ../check198
+../check198/SKILL.md:1: mise run 4 は存在しません</pre>
+</details>
+<details>
+<summary>現在の手順とスキルの 12 か所を調べる</summary>
+<dl>
+<dt>確かめたこと</dt><dd>配布元と配置先の両方から手順が読めるか。追加した例を含めて、実際のタスク名を誤ると検査がその行を示すか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>通常の検査は正しいファイルを読みます。タスク名を一つずつ誤った名前に変えた場合と、手順が Markdown でどう区切られるかは別に確かめました。</dd>
+<dt>確かめ方と結果</dt><dd>3 ファイルを Markdown として読み、「レビュー」内の 5 手順、事例 3 件と先行 PR の表を確認しました。別に用意したコピーでタスク名を変えたのは 12 か所です。1 か所ずつ試したところ、すべてで行と名前が一致し、復元後は検査が通りました。上の問いの 2 例と <code>--jobs 4 check</code> も別々に試しました。通った。</dd>
+<dt>これで足りると言える理由</dt><dd>配布元と配置先の全 3 ファイルで、追加部分以外は <code>12da15c</code> と一致しています。検出の確認では Markdown のコード中にあるタスク名の一覧と照らしました。</dd>
+</dl>
+<pre tabindex="0">.apm/skills/pr-writing/SKILL.md  レビュー / 手順 5 項目 / 事例 3 件 / #133 の表 5 行を維持 / コマンド OK
+.agents/skills/pr-writing/SKILL.md  レビュー / 手順 5 項目 / 事例 3 件 / #133 の表 5 行を維持 / コマンド OK
+.claude/skills/pr-writing/SKILL.md  レビュー / 手順 5 項目 / 事例 3 件 / #133 の表 5 行を維持 / コマンド OK
+違反例 SKILL.md:104: mise run whyline214-missing は存在しません exit 1
+
+$ mise run check:skill-commands
+.apm/skills/design-viewpoints/SKILL.md:37 audit:weekly exit 1 位置・名前が一致
+.apm/skills/issue-pr-artifacts/SKILL.md:14 artifacts:needed exit 1 位置・名前が一致
+.apm/skills/issue-pr-artifacts/SKILL.md:18 output:diff exit 1 位置・名前が一致
+.apm/skills/issue-pr-artifacts/SKILL.md:73 deps:diff exit 1 位置・名前が一致
+.apm/skills/issue-pr-artifacts/SKILL.md:74 explainer:check exit 1 位置・名前が一致
+.apm/skills/issue-pr-artifacts/SKILL.md:84 explainer:check exit 1 位置・名前が一致
+.apm/skills/issue-pr-artifacts/SKILL.md:142 artifacts:put exit 1 位置・名前が一致
+.apm/skills/pr-writing/SKILL.md:36 body:check exit 1 位置・名前が一致
+.apm/skills/pr-writing/SKILL.md:43 body:check exit 1 位置・名前が一致
+.apm/skills/pr-writing/SKILL.md:62 check exit 1 位置・名前が一致
+.apm/skills/pr-writing/SKILL.md:104 check exit 1 位置・名前が一致
+.apm/skills/pr-writing/SKILL.md:121 artifacts:put exit 1 位置・名前が一致
+実在するタスク名 12 か所すべてで検出。復元後は終了コード 0。
+
+$ node dev/skill-commands.ts probe
+mise run &lt;タスク&gt; exit 0
+mise run whyline214-missing -- &lt;file&gt; exit 1 probe/SKILL.md:1: mise run whyline214-missing は存在しません
+mise run --jobs 4 check exit 0</pre>
+</details>
+<details>
+<summary>4 ファイルの差分と CLI の出力を比べる</summary>
+<dl>
+<dt>確かめたこと</dt><dd>手順の追加が配置先とロックに反映され、CLI の出力と製品の依存関係が同じか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>通常の配置の照合が外部依存の取得で止まりました。CLI の出力と依存の前後比較も別に実行しました。</dd>
+<dt>確かめ方と結果</dt><dd>外部依存を除いた一時コピーで、変更前と変更後をそれぞれ APM で配置して照合しました。反映したのは、生成された 2 ファイルとロックのハッシュ 4 か所だけです。手元に配置済みの全 148 ファイルのハッシュもロックの 2 種類の記録と一致しました。CLI の出力は 34 場面で差がありません。通った。</dd>
+<dt>これで足りると言える理由</dt><dd>手元のファイルの一致と、調べた場面での出力を確認できました。外部の取得元と一致するかは、この比較では分かりません。</dd>
+</dl>
+<figure class="map">
+<svg data-deps-map="" viewBox="0 0 364 164" role="img" aria-label="一つの配布元から二つの配置先へ。ロックにはそれぞれのハッシュを二つずつ記録。製品の依存に変更なし。">
+<g stroke="#548478" fill="none" stroke-width="2.3"><path d="M132 62 H154 V30 H179 M154 62 V95 H179"/><path d="M172 25 L179 30 172 35 M172 90 L179 95 172 100"/></g>
+<rect id="origin" x="2" y="35" width="129" height="54" rx="6" fill="#133641"/>
+<text x="66.5" y="67" text-anchor="middle" data-explainer-shape="origin" fill="#fff" font-size="15">配布元 .apm</text>
+<rect id="dest1" x="182" y="4" width="179" height="52" rx="6" fill="#e7f4ef" stroke="#548478"/>
+<rect id="dest2" x="182" y="69" width="179" height="52" rx="6" fill="#e7f4ef" stroke="#548478"/>
+<g text-anchor="middle" fill="#173f3c" font-size="15">
+<g fill="#007065"><rect x="318" y="20" width="12" height="19" rx="2"/><rect x="336" y="20" width="12" height="19" rx="2"/><rect x="318" y="85" width="12" height="19" rx="2"/><rect x="336" y="85" width="12" height="19" rx="2"/></g>
+<text x="249" y="35" data-explainer-shape="dest1">.agents　2 件</text>
+<text x="249" y="100" data-explainer-shape="dest2">.claude　2 件</text>
+<text x="182" y="151">製品の依存　追加 0 件・削除 0 件</text>
+</g></svg>
+<figcaption>矢印は APM による配置、右端の小さな四角はロックの記録です。<a href="https://github.com/hyt-sasaki/whyline/blob/5ab5c6f/.apm/skills/pr-writing/SKILL.md#L90-L109" >配布元</a>から <a href="https://github.com/hyt-sasaki/whyline/blob/5ab5c6f/.agents/skills/pr-writing/SKILL.md#L90-L109" >.agents</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/5ab5c6f/.claude/skills/pr-writing/SKILL.md#L90-L109" >.claude</a> に配置し、<a href="https://github.com/hyt-sasaki/whyline/blob/5ab5c6f/apm.lock.yaml#L481-L489" >.agents の記録</a>、<a href="https://github.com/hyt-sasaki/whyline/blob/5ab5c6f/apm.lock.yaml#L1210-L1218" >.claude の記録</a>、<a href="https://github.com/hyt-sasaki/whyline/blob/5ab5c6f/apm.lock.yaml#L1832-L1839" >ファイル一覧</a>で照合しました。</figcaption>
+</figure>
+<pre tabindex="0"># 外部依存を除いたコピーで、変更前後とも同じ結果
+$ apm install
+  |-- 3 skill(s) integrated -&gt; .agents/skills/, .claude/skills/
+$ apm audit --ci
+[+] No drift detected
+[*] All 15 check(s) passed
+
+$ git diff --numstat 12da15c HEAD
+21	0	.agents/skills/pr-writing/SKILL.md
+21	0	.apm/skills/pr-writing/SKILL.md
+21	0	.claude/skills/pr-writing/SKILL.md
+4	4	apm.lock.yaml
+
+$ mise run deps:diff -- 12da15c HEAD --json
+{
+  "nodes": [],
+  "edges": []
+}
+$ mise run output:diff -- 12da15c HEAD
+比較できた 34 場面は違いなし
+
+# 先に入れる PR #383 も含む比較
+$ mise run deps:diff -- a915f92 HEAD --json
+{
+  "nodes": [],
+  "edges": []
+}
+$ mise run output:diff -- a915f92 HEAD
+比較できた 34 場面は違いなし</pre>
+</details>
+<details id="pending">
+<summary>未検証の 4 件と、手元で確認できた範囲</summary>
+<dl>
+<dt>確かめたこと</dt><dd>① main の必須チェックとワークフローの一致、② 外部スキルを含む配置とロックの一致、③ 通常の再配置後に差分が残らないこと、④ Issue #214 本文の ID と定義の一致です。</dd>
+<dt>自動の検査で足りない理由</dt><dd>① と ② は全検査に含まれます。いずれも GitHub に接続したところで止まりました。③ は再配置後の差分の確認、④ は提出前の本文の照合です。</dd>
+<dt>確かめ方と結果</dt><dd>全検査は ① で終了コード 2 になりました。個別の実行では ① が 2、② が 1 です。② は外部の取得が止まり、8 項目中 2 項目を確認できませんでした。③ はコピーで試し、外部 4 件を取得できず終了コード 1 で止まりました。④ は終了コード 0 でも、取得できなかったという警告が出ました。4 件とも未検証（HTTP 403）。</dd>
+<dt>これで足りると言える理由</dt><dd>手元では<a href="https://github.com/hyt-sasaki/whyline/blob/5ab5c6f/.github/workflows/check-workflows.test.ts#L15-L20" >既存テストの必須チェック 2 件</a>を入力して 5 件のワークフローを照合しました。公開ページで Issue の本文と履歴も読みました。GitHub 上の設定と外部の配布元を直接確かめるには、この結果だけでは足りません。</dd>
+</dl>
+<pre tabindex="0"># 診断の抜粋
+$ mise run check
+[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
+
+$ mise run check:workflows
+workflow を照合できません: main の ruleset が読めません（HTTP 403）
+
+$ node .github/workflows/check-workflows.ts --rules rules-from-test.json
+workflow の照合: 5 件、違反 0 件
+
+$ mise run check:skills
+| [x]      | skill-subset-consistency | not verified: the install replay       |
+|          |                          | failed (reported under drift)          |
+| [x]      | drift                    | drift replay failed; see details       |
+[x] 2 of 8 check(s) failed
+
+$ apm install
+  [x] 4 packages failed:
+[x] Installation failed with 4 error(s) in 0.6s. No install transaction changes were committed.
+
+$ mise run body:check 214
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</pre>
+</details>
+</section>
+<footer>関連する変更は <a href="https://github.com/hyt-sasaki/whyline/commit/5ab5c6f" >#214 の差分</a>から、指摘を受けたあとの手順は <a href="https://github.com/hyt-sasaki/whyline/blob/5ab5c6f/.apm/skills/pr-writing/SKILL.md#L111-L124" >#383 の表</a>から読めます。</footer>
+</main>
+</body>
+</html>
