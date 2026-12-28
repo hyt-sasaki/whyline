@@ -23,9 +23,10 @@ function completed(base: string): string[] {
 function unchecked(body: string | null): string[] {
   const items: string[] = [];
   void marked.walkTokens(marked.lexer(body ?? ""), token => {
-    if (token.type !== "list_item") return;
-    const first = token.raw.split("\n", 1)[0].trim();
-    if (/^-[ \t]+\[ \](?:[ \t]|$)/.test(first)) items.push(first);
+    if (token.type !== "list_item" || token.checked) return;
+    // 説明のない [ ] は通常のリスト項目として解析される。
+    if (!token.task && token.text.split("\n", 1)[0].trim() !== "[ ]") return;
+    items.push(token.raw.split("\n", 1)[0].trim());
   });
   return items;
 }

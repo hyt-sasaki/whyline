@@ -156,3 +156,23 @@ test("通信失敗、マイルストーンが 0 件か複数、基点や CUE の
   assert.equal(invalid.status, 2);
   assert.match(invalid.stderr, /評価できません.*cue export/);
 });
+
+test("点検用 Issue だけでも、記号や番号の違う未チェック項目をすべて示す", t => {
+  const { git, goals, commit, run, write } = fixture(t);
+  git("switch", "-qc", "topic");
+  goals("done");
+  commit("Closes #43");
+  const body = "* [ ] 棚卸し\n+ [ ] 集計\n1. [ ] 配布\n- [X] 記録\n- 説明";
+  write("issues", JSON.stringify([{ ...review, body }]));
+  const result = run();
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /\* \[ \] 棚卸し/);
+  assert.match(result.stderr, /\+ \[ \] 集計/);
+  assert.match(result.stderr, /1\. \[ \] 配布/);
+  assert.doesNotMatch(result.stderr, /記録|説明/);
+
+  write("issues", JSON.stringify([{ ...review, body: "- [ ]" }]));
+  assert.equal(run().status, 1);
+  write("issues", JSON.stringify([{ ...review, body: "* [x] 確認\n+ [X] [ ]\n1. [x] 配布" }]));
+  assert.equal(run().status, 0);
+});
