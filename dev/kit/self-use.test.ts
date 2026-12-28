@@ -1,29 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, matchesGlob, sep } from "node:path";
+import { readFileSync, statSync } from "node:fs";
+import { matchesGlob } from "node:path";
 import { test } from "node:test";
 import { matchesPrefix } from "../../src/kernel/paths.ts";
+import { distribution, filesUnder } from "./distribution.ts";
 import { localOnly, shipped, viewpoints, type Row } from "./self-use.ts";
 
 const table = "dev/kit/self-use.ts";
-
-function filesUnder(dir: string) {
-  if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) return [];
-  return readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter(entry => !entry.isDirectory())
-    .map(entry => join(entry.parentPath, entry.name).split(sep).join("/")).sort();
-}
-
-function distribution() {
-  const output = execFileSync("npm", ["pack", "--dry-run", "--json"], {
-    encoding: "utf8", stdio: "pipe", timeout: 60_000,
-  });
-  const [pack]: { files: { path: string }[] }[] = JSON.parse(output);
-  const npm = pack.files.map(file => file.path);
-  const apm = filesUnder("apm/.apm");
-  return { npm, apm };
-}
 
 function references() {
   const errors: string[] = [];
@@ -69,11 +53,14 @@ test("配布物を使う場所か使わない理由と、ソースを配らな�
   // tsconfig.json の参照を消すと prepack も失敗する。先に参照の直し方を出す。
   const broken = references();
   if (broken.length) assert.fail(broken.join("\n"));
-  const { npm, apm } = distribution();
-  const sources = new Set(npm.map(file => file.replace(/^dist\/(.+)\.js$/, "src/$1.ts")));
+  const output = execFileSync("npm", ["pack", "--dry-run", "--json"], {
+    encoding: "utf8", stdio: "pipe", timeout: 60_000,
+  });
+  const [pack] = JSON.parse(output);
+  const { npm, apm, sources } = distribution(pack.files);
   const src = filesUnder("src");
   const missing = src.filter(file => !sources.has(file));
-  const views = filesUnder(viewpoints).filter(path => !apm.includes("apm/" + path));
+  const views = filesUnder(viewpoints).filter(path => !sources.has("apm/" + path));
   const errors = [
     ...compare([...npm, ...apm], shipped, "shipped"),
     ...compare([...missing, ...views], localOnly, "localOnly"),

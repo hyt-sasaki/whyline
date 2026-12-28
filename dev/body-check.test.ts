@@ -1,12 +1,13 @@
 import { strict as assert } from "node:assert";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { matchesPrefix, prefixesOf, readTable } from "../src/kernel/paths.ts";
 import { bodyIds, definedIds, pullMessages } from "./body-check.ts";
 import { createRepo } from "./issue-pr/output-diff.ts";
+import { distribution } from "./kit/distribution.ts";
 
 test("ID words follow #ID even next to Japanese, without partial or duplicate matches", async () => {
   const ids = await bodyIds("（REQ-t6kc）とREQ-t6kcの件。**DEC-y6f8**、[GROUP-0001](https://example.org)\n" +
@@ -125,12 +126,7 @@ test("the schema has its own product entry and local skills keep the development
 
 test("product rows match package.json files and the separately distributed apm/ skills", () => {
   const { kinds, kindOf } = repositoryKinds();
-  const files: string[] = JSON.parse(readFileSync("package.json", "utf8")).files;
-  const shipped = new Set(["apm/"]);
-  for (const file of files) {
-    const path = file === "dist" ? "src" : file;
-    shipped.add(statSync(path).isDirectory() ? path + "/" : path);
-  }
+  const { sources: shipped } = distribution();
   // A shipped directory can already be covered by a parent, as src/template is by src/.
   for (const path of shipped) assert.equal(kindOf(path), "product", path);
   for (const [path, kind] of Object.entries(kinds)) {
