@@ -22,7 +22,17 @@ export function requireBase(refs = ["refs/remotes/origin/main", "refs/heads/main
   throw new Error(`git base not found: ${refs.join(", ")}`);
 }
 
+// The installed hook enters its own project before starting either the guard
+// or the CLI. A Git alias in a submodule can still point Git at the submodule.
+export function useHookProject() {
+  if (process.env.WHYLINE_GUARD_PROJECT !== process.cwd()) return;
+  delete process.env.WHYLINE_GUARD_PROJECT;
+  delete process.env.GIT_DIR;
+  delete process.env.GIT_WORK_TREE;
+}
+
 export function repositoryRoot() {
+  useHookProject();
   const root = spawnSync("git", ["rev-parse", "--show-toplevel"], output);
   return root.status === 0 ? root.stdout.replace(/\n$/, "") : process.cwd();
 }
