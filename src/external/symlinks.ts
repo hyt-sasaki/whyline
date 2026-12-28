@@ -17,7 +17,7 @@ function linkTarget(root: string, path: string): string | undefined {
 }
 
 // Resolve each link before the next "..", including links to files that do not exist yet.
-export function physicalPath(cwd: string, path: string, links = 0): string {
+export function physicalPath(cwd: string, path: string, targets = new Map<string, string | undefined>(), links = 0): string {
   if (!path || !isAbsolute(cwd)) throw new Error("missing path or cwd");
   const root = process.cwd();
   const absolute = isAbsolute(path) ? path : cwd + sep + path;
@@ -25,10 +25,12 @@ export function physicalPath(cwd: string, path: string, links = 0): string {
   const parts = absolute.slice(current.length).split(sep);
   for (const [i, part] of parts.entries()) {
     current = join(current, part);
-    const target = linkTarget(root, current);
+    // A non-link is a result too: don't spawn readlink again for a shared parent.
+    if (!targets.has(current)) targets.set(current, linkTarget(root, current));
+    const target = targets.get(current);
     if (!target) continue;
     if (links >= 40) throw new Error(`too many symbolic links: ${path}`);
-    return physicalPath(dirname(current), [target, ...parts.slice(i + 1)].join(sep), links + 1);
+    return physicalPath(dirname(current), [target, ...parts.slice(i + 1)].join(sep), targets, links + 1);
   }
   return current;
 }

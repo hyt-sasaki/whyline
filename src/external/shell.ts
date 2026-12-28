@@ -78,10 +78,11 @@ function substitutions(arg: CommandArgument) {
 export function shellInput(text: string, cwd: string) {
   const commands: Command[] = [];
   const problems: string[] = [];
+  const linkTargets = new Map<string, string | undefined>();
 
   function directory(cwd: string, dir: string) {
     try {
-      return physicalPath(cwd, dir);
+      return physicalPath(cwd, dir, linkTargets);
     } catch (error) {
       // A loop or an unreadable path must not discard the other arguments or commands.
       problems.push(error instanceof Error ? error.message : String(error));
