@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { sourceLines } from "../acceptance/REQ-tbfe.size-limits.test.ts";
 import { exportCue } from "./external/cue.ts";
-import { gitOutput, headCommand } from "./external/git.ts";
+import { extractArchive, gitOutput, headCommand, offlineGit } from "./external/git.ts";
 import { weeklyEnv, type TestTime } from "./weekly-reporter.ts";
 import { weeklyViewpoints } from "./weekly-viewpoints.ts";
 
@@ -115,6 +116,50 @@ export function weeklyModelRules(commit: string, cwd = process.cwd()): string {
   }
 }
 
+// The history lives in the common git directory, including when the audit runs from a worktree.
+function countCommit(cwd: string, commit: string) {
+  const dir = mkdtempSync(join(tmpdir(), "whyline-src-"));
+  try {
+    extractArchive(commit, ["src"], dir, { cwd, env: { ...process.env, ...offlineGit }, stdio: "pipe", timeout: 15_000 });
+    return sourceLines(dir);
+  } catch {
+    return undefined;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function sourceReport(cwd: string, commit: string, previous?: string): string {
+  const heading = "## 製品のコードの行数（REQ-tbfe）";
+  const current = countCommit(cwd, commit);
+  if (!current) return `${heading}\n\n未集計です。今回の commit の \`src/\` を確認してください。`;
+  const before = previous ? countCommit(cwd, previous) : undefined;
+  const signed = (n: number) => n > 0 ? `+${n}` : String(n);
+  const lines = [heading, "", "空行とコメントを除きました。L1 は入口の `src/main.ts` と `check`・`guard` のツールの合計です。", ""];
+  if (!before) lines.push(previous ? "前回の commit の `src/` を集計できないため、差は不明です。" : "初回のため差は出しません。", "");
+  lines.push("| 場所 | 今回（行） | 前回との差（行） | 対応 |", "| --- | ---: | ---: | --- |");
+  const places = new Set([...current.places.keys(), ...(before?.places.keys() ?? [])]);
+  for (const place of [...places].sort()) {
+    const now = current.places.get(place) ?? 0;
+    const last = before?.places.get(place) ?? 0;
+    const delta = now - last;
+    // Compare integers so exactly 20% never warns. Zero has no growth rate.
+    const action = !before || delta <= 0 ? "" : last === 0 ? "前回 0 行のため増加率なし"
+      : delta * 5 > last ? "2 割超。理由か、分ける案を書く" : "";
+    lines.push(`| ${code(place)} | ${now} | ${before ? signed(delta) : "—"} | ${action} |`);
+  }
+  if (before) {
+    const paths = new Set([...current.files.keys(), ...before.files.keys()]);
+    const changes = [...paths].sort().map(path => ({
+      path, delta: (current.files.get(path) ?? 0) - (before.files.get(path) ?? 0),
+    })).filter(({ delta }) => delta !== 0).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+    lines.push("", "### 行数の増減が大きいファイル（上位 3 件）", "");
+    if (!changes.length) lines.push("行数が変わったファイルはありません。");
+    for (const { path, delta } of changes.slice(0, 3)) lines.push(`- ${code(path)}　${signed(delta)} 行`);
+  }
+  return lines.join("\n");
+}
+
 function weeklyReport(current: WeeklyRun, previous?: ReturnType<typeof baseline>): string {
   const sorted = current.tests;
   const lines = [
@@ -165,7 +210,7 @@ export function recordWeekly(history: string, run: WeeklyRun, success: boolean, 
   const last = records.trim().split("\n").at(-1);
   const before = previous ?? (last ? baseline(compact(JSON.parse(last))) : undefined);
   const report = [
-    weeklyReport(current, before), ...sections,
+    weeklyReport(current, before), sourceReport(dirname(history), current.commit, before?.commit), ...sections,
     success ? hiddenRecord(record) : "検査に失敗したため、今回の記録は保存しません。",
   ].filter(Boolean).join("\n\n");
   // Include the final newline printed by console.log. Never publish or save a partial run.
