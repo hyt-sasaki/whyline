@@ -1,7 +1,9 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { exportCue } from "./external/cue.ts";
+import { gitOutput, headCommand } from "./external/git.ts";
 import { weeklyEnv, type TestTime } from "./weekly-reporter.ts";
 import { weeklyViewpoints } from "./weekly-viewpoints.ts";
 
@@ -94,9 +96,9 @@ export function weeklyModelRules(commit: string, cwd = process.cwd()): string {
   const config = "config/instruction-rules.cue";
   try {
     // 点検中に origin/main が動いても、所要時間と同じ commit の一覧を読む。
-    const options = { cwd, encoding: "utf8", stdio: "pipe", timeout: 15_000 } as const;
-    const input = execFileSync("git", ["show", `${commit}:${config}`], options);
-    const json = execFileSync("cue", ["export", "cue:", "-", "-e", "_untested"], { ...options, input });
+    const options = { cwd, stdio: "pipe", timeout: 15_000 } as const;
+    const input = gitOutput(["show", `${commit}:${config}`], options);
+    const json = exportCue(["cue:", "-", "-e", "_untested"], { ...options, input });
     const missing: Record<string, string[]> = JSON.parse(json);
     const rows = Object.entries(missing).map(([id, models]) => `- ${code(id)}　${models.map(code).join("、")}`);
     if (!rows.length) return "";
@@ -181,12 +183,12 @@ function audit(args: string[]): void {
     throw new Error("使い方: mise run audit:weekly -- --previous <前回の報告書>");
   }
   const previous = args.length ? readPrevious(args[1]) : undefined;
-  const gitDir = execFileSync("git", ["rev-parse", "--git-common-dir"], { encoding: "utf8" }).trim();
+  const gitDir = gitOutput(["rev-parse", "--git-common-dir"]).trim();
   const history = join(gitDir, "whyline-weekly.jsonl");
   const dir = mkdtempSync(join(tmpdir(), "whyline-weekly-"));
   try {
     // Stamp the actual worktree revision just after setup, before check starts.
-    const setup = 'mise run setup && git rev-parse HEAD > "$WHYLINE_WEEKLY_DIR/commit"';
+    const setup = `mise run setup && ${headCommand} > "$WHYLINE_WEEKLY_DIR/commit"`;
     const result = spawnSync("mise", ["run", "--at", "origin/main", "--at-setup", setup, "--continue-on-error", "check"], {
       env: weeklyEnv(dir), stdio: "inherit",
     });

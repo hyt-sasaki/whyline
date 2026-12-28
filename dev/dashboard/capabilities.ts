@@ -110,12 +110,12 @@ export function capabilities({ board, requirements, assignments, head, check }: 
     <p class="cap-guide">main ${escape(head.slice(0, 7))} ・ 検査${check.status}${at}${note}</p>
     <fieldset><legend>目的</legend>${purposes.join("")}</fieldset>
     <fieldset><legend>状態</legend>${states.join("")}</fieldset>
-    <p class="cap-guide">マスを押すと要件の詳細に移ります。<span class="compact-only">地図は横に動かせます。</span></p>
-    <div class="cap-scroll" tabindex="0" role="region" aria-label="入口と受け入れ条件ごとの要件数">
+    <p class="cap-guide">地図では要件と仕様を別々に数えます。マスを押すと詳細に移ります。<span class="compact-only">地図は横に動かせます。</span></p>
+    <div class="cap-scroll" tabindex="0" role="region" aria-label="入口と受け入れ条件ごとの要件と仕様の数">
       <table><thead><tr><th scope="col">入口</th>${conditions.map(c => `<th scope="col">${escape(c)}</th>`).join("")}</tr></thead>
       <tbody>${rows.join("")}</tbody></table>
     </div>
-    <p class="cap-none">該当する要件はありません。</p>
+    <p class="cap-none">該当する要件や仕様はありません。</p>
     ${details.join("")}
   </section>`;
   return { body, css };

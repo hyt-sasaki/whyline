@@ -2,6 +2,7 @@ name: check
 
 on:
   pull_request:
+  workflow_dispatch:
   push:
     branches: [main]
 
@@ -10,6 +11,9 @@ permissions:
 
 jobs:
   check:
+    if: >-
+      github.event_name != 'workflow_dispatch' ||
+      (github.repository == 'hyt-sasaki/whyline' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -25,5 +29,5 @@ jobs:
       - run: mise run check:ci
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          # Empty on a push to main: compare with the default base.
+          # Empty on main (push or dispatch): compare with the default base.
           CHECK_BASE: ${{ github.base_ref && format('origin/{0}', github.base_ref) }}

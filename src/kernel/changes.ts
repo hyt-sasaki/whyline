@@ -104,14 +104,14 @@ export function trackedFiles(ref: string) {
   return { regular, paths, gitlinks };
 }
 
-function inspectSnapshot(ref: string, files: Set<string>, eitherRef: Set<string>, needTable: boolean) {
+function inspectSnapshot(ref: string, files: Set<string>, eitherRef: Set<string>, needTable: boolean, label = ref) {
   const read = (path: string) => files.has(path) ? git("show", `${ref}:${path}`) : "";
   const parse = (path: string, text: string): unknown => {
     try {
       return path.endsWith(".toml") ? readToml(text) : JSON.parse(text);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      throw new Error(`${ref}:${path} ${reason}`, { cause: error });
+      throw new Error(`${label}:${path} ${reason}`, { cause: error });
     }
   };
   const check = new Set(taskPaths(read("mise.toml"), read("package.json"), parse).filter((path) => files.has(path)));
@@ -154,8 +154,10 @@ function inspectSnapshot(ref: string, files: Set<string>, eitherRef: Set<string>
   }
 }
 
-function changes(base: string, after: ReturnType<typeof trackedFiles>, review = false, hasPaths = true) {
-  const { fork, paths } = committedChanges(base);
+type CommittedChanges = ReturnType<typeof committedChanges>;
+
+function changes(committed: CommittedChanges, after: ReturnType<typeof trackedFiles>, review = false, hasPaths = true) {
+  const { fork, head, paths } = committed;
   if (!paths.length) return;
   const headFiles = new Set(after.paths);
   const deleted = paths.some((path) => !headFiles.has(path));
@@ -165,20 +167,21 @@ function changes(base: string, after: ReturnType<typeof trackedFiles>, review = 
   const eitherRef = new Set([...before.regular, ...after.regular]);
   const changedTable = paths.includes(PATH_TABLE);
   const from = inspectSnapshot(fork, before.regular, eitherRef, review || changedTable || deleted);
-  const to = inspectSnapshot("HEAD", after.regular, eitherRef, review || changedTable);
+  const to = inspectSnapshot(head, after.regular, eitherRef, review || changedTable, "HEAD");
   const check = new Set([...from.check, ...to.check]);
   const gitlinks = new Set([...before.gitlinks, ...after.gitlinks]);
   const baseSnapshot = { table: from.table, files: new Set(before.paths) };
   const headSnapshot = { table: to.table, files: headFiles };
   const rows = changedTable ? rowChanges(baseSnapshot, headSnapshot,
-    (!baseSnapshot.files.has(PATH_TABLE) || onlyRows(fork, before.regular)) && onlyRows("HEAD", after.regular), check) : undefined;
+    (!baseSnapshot.files.has(PATH_TABLE) || onlyRows(fork, before.regular)) && onlyRows(head, after.regular), check) : undefined;
   return { fork, paths, check, gitlinks, before: baseSnapshot, after: headSnapshot, rows };
 }
 
 export function changedDefinition(
-  files: string[], base: string, after = trackedFiles("HEAD"), hasPaths = true, onMixed?: (fix: string) => void,
+  files: string[], committed: CommittedChanges, after = trackedFiles(committed.head),
+  hasPaths = true, onMixed?: (fix: string) => void,
 ): string {
-  const diff = changes(base, after, false, hasPaths);
+  const diff = changes(committed, after, false, hasPaths);
   if (!diff) return "";
   const sideOf = sideClassifier(diff.rows ? prefixesOf(diff.after.table.paths) : readPrefixes(files), diff.check);
   const oldSide = sideClassifier(prefixesOf(diff.before.table.paths), diff.check);
@@ -202,7 +205,8 @@ export function changedDefinition(
 }
 
 export function reviewChanges(base: string) {
-  const diff = changes(base, trackedFiles("HEAD"), true);
+  const committed = committedChanges(base);
+  const diff = changes(committed, trackedFiles(committed.head), true);
   if (!diff) return;
   const { fork, paths, check, gitlinks } = diff;
   const from = classifier(check, prefixesOf(diff.before.table.paths));

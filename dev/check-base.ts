@@ -1,8 +1,4 @@
-import { execFileSync } from "node:child_process";
-
-export function git(cwd: string, ...args: string[]): string {
-  return execFileSync("git", args, { cwd, encoding: "utf8", timeout: 15_000 }).trim();
-}
+import { git } from "./external/git.ts";
 
 export function baseCommit(cwd: string): string {
   const base = process.env.CHECK_BASE;

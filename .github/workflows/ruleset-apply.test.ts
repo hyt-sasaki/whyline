@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { repo, requiredSources } from "./required-checks.ts";
+import { githubActionsId, repo, requiredSources } from "./required-checks.ts";
 import { test } from "node:test";
 import { applyRequiredChecks, confirmSource, type Api } from "./ruleset-apply.ts";
 
@@ -11,7 +11,7 @@ const root = `repos/${repo}`;
 const main = `${root}/rules/branches/main`;
 const endpoint = `${root}/rulesets/12`;
 const pr = { type: "pull_request", parameters: { required_approving_review_count: 1 } };
-const check = { context: "check", integration_id: 42 };
+const check = { context: "check", integration_id: githubActionsId };
 const previous = { type: "required_status_checks", parameters: {
   strict_required_status_checks_policy: true, do_not_enforce_on_create: true, required_status_checks: [check],
 } };
@@ -22,15 +22,16 @@ const ruleset = {
 };
 const item = { ...previous, ruleset_id: 12, ruleset_source: repo, ruleset_source_type: "Repository" };
 
-function stub() {
+function stub(checks: Record<string, unknown>[] = [check]) {
+  const parameters = { ...previous.parameters, required_status_checks: checks };
   const log: string[] = [];
   const calls: Array<[string, string, unknown]> = [];
   const api: Api = (method, path, body) => {
     calls.push([method, path, body]);
     if (method === "PUT") return {};
-    if (path === main) return [item];
+    if (path === main) return [{ ...item, parameters }];
     assert.equal(path, endpoint);
-    return ruleset;
+    return { ...ruleset, rules: [pr, { ...previous, parameters }] };
   };
   return { log, calls, api, print: (line: string) => log.push(line) };
 }
@@ -45,12 +46,13 @@ test("no changes are reported and even --yes does not write", () => {
 test("dry run prints the additions and removals without a PUT", () => {
   const { api, calls, log, print } = stub();
   applyRequiredChecks(["cross-review"], false, api, print, () => assert.fail("dry run checked write permission"));
-  assert.ok(log.includes("+ cross-review"));
+  assert.ok(log.includes(`+ cross-review (integration_id: ${githubActionsId})`));
   assert.ok(log.includes("- check"));
   assert.deepEqual(calls.map(([method]) => method), ["GET", "GET"]);
 });
 
 test("--yes preserves the other rule and parameters and submits only the rules array", () => {
+  assert.equal(githubActionsId, 15368);
   const { api, calls, print } = stub();
   let confirmed = false;
   applyRequiredChecks(["cross-review", "check"], true, api, print, () => { confirmed = true; });
@@ -60,9 +62,44 @@ test("--yes preserves the other rule and parameters and submits only the rules a
     ["GET", main, undefined], ["GET", endpoint, undefined],
     ["PUT", endpoint, { rules: [pr, { type: "required_status_checks", parameters: {
       strict_required_status_checks_policy: true, do_not_enforce_on_create: true,
-      required_status_checks: [{ context: "check", integration_id: 42 }, { context: "cross-review" }],
+      required_status_checks: [check, { context: "cross-review", integration_id: githubActionsId }],
     } }] }],
   ]);
+});
+
+for (const [label, fields] of [["未指定", {}], ["42", { integration_id: 42 }]] as const) {
+  test(`an integration_id of ${label} alone is shown in preview and corrected by --yes`, () => {
+    const route = { context: "review-route", extra: "keep", ...fields };
+    const names = ["check", "review-route"];
+    const preview = stub([route, check]);
+    applyRequiredChecks(names, false, preview.api, preview.print, () => assert.fail("dry run checked write permission"));
+    assert.deepEqual(preview.log.slice(1, -1), [`~ review-route (integration_id: ${label} → ${githubActionsId})`]);
+    assert.deepEqual(preview.calls.map(([method]) => method), ["GET", "GET"]);
+
+    const { api, calls, print } = stub([route, check]);
+    applyRequiredChecks(names, true, api, print, () => {});
+    assert.deepEqual(calls.map(([method]) => method), ["GET", "GET", "GET", "GET", "PUT"]);
+    assert.deepEqual(calls.at(-1), ["PUT", endpoint, { rules: [pr, { ...previous, parameters: {
+      ...previous.parameters, required_status_checks: [
+        { context: "review-route", extra: "keep", integration_id: githubActionsId }, check,
+      ],
+    } }] }]);
+  });
+}
+
+test("additions, removals and corrections are disjoint and keep unrelated check settings", () => {
+  const kept = { ...check, extra: true };
+  const { api, calls, log, print } = stub([kept, { context: "obsolete" }, { context: "cross-review", integration_id: 42 }]);
+  applyRequiredChecks(["check", "cross-review", "review-route"], true, api, print, () => {});
+  assert.deepEqual(log.slice(1, -1), [
+    `+ review-route (integration_id: ${githubActionsId})`, "- obsolete",
+    `~ cross-review (integration_id: 42 → ${githubActionsId})`,
+  ]);
+  assert.deepEqual(calls.at(-1), ["PUT", endpoint, { rules: [pr, { ...previous, parameters: {
+    ...previous.parameters, required_status_checks: [
+      kept, { context: "cross-review", integration_id: githubActionsId }, { context: "review-route", integration_id: githubActionsId },
+    ],
+  } }] }]);
 });
 
 test("ambiguity, edits during preview, and an empty registry do not permit a write", () => {

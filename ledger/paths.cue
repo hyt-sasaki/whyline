@@ -29,6 +29,7 @@ paths: {
 	".github/":                "hard"
 	"mise.toml":               "hard"
 	"mise.lock":               "hard"
+	"hk.pkl":                  "hard"
 	"package.json":            "hard"
 	"package-lock.json":       "hard"
 	"tsconfig.json":           "hard"

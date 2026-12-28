@@ -3,6 +3,14 @@ import { join } from "node:path";
 
 export const repo = "hyt-sasaki/whyline";
 export const registry = ".github/required-checks.yml";
+// All checks in the registry come from https://api.github.com/apps/github-actions.
+export const githubActionsId = 15368;
+
+export function integrationDiff(id: unknown): string | undefined {
+  if (id === githubActionsId) return;
+  const current = id === undefined || id === null ? "未指定" : JSON.stringify(id);
+  return `integration_id: ${current} → ${githubActionsId}`;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);

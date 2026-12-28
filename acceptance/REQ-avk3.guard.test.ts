@@ -3,7 +3,7 @@
 // Input: Claude Code sends Edit, Write and NotebookEdit with an absolute path. Codex sends apply_patch with
 // the patch text in tool_input.command, and its paths are relative to cwd.
 // Output: a denial is JSON with exit 0. Everything else prints nothing on stdout: an explicit "allow" would skip
-// the user's own permission prompt. Exit 2 blocks the edit in both agents, so "cannot evaluate" is exit 1 here.
+// the user's own permission prompt. An edit that cannot be judged is SPEC-7dhv's.
 // One test on purpose: while REQ-avk3 is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -54,9 +54,9 @@ function repo(t: TestContext) {
   return { dir, git, put, commit };
 }
 
-function guard(cwd: string, call: Call, env: { PATH?: string } = {}) {
+function guard(cwd: string, call: Call) {
   const r = spawnSync(process.execPath, [join(KIT, "src/main.ts"), "guard"], {
-    cwd, env: { ...process.env, ...env }, encoding: "utf8", timeout: 60_000,
+    cwd, encoding: "utf8", timeout: 60_000,
     input: JSON.stringify({ session_id: "s", transcript_path: null, cwd, permission_mode: "default", hook_event_name: "PreToolUse", tool_use_id: "u", ...call }),
   });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
@@ -163,22 +163,6 @@ test("whyline guard denies the opposite side of a one-sided branch and stays sil
   bare.put("ledger/more.cue", ledger());
   bare.commit("src/a.ts");
   passed(bare.dir, edit(join(bare.dir, "rules/a.rq")));
-
-  // Cannot evaluate: say why, but do not block, or the broken file could never be repaired.
-  const broken = repo(t);
-  broken.commit("src/a.ts");
-  const target = edit(join(broken.dir, "rules/a.rq"));
-  const noCue = guard(broken.dir, target, { PATH: pathWithoutCue() });
-  broken.put("ledger/paths.cue", "package ledger\npaths: {");
-  const syntax = guard(broken.dir, target);
-  broken.git("checkout", "-q", "--", ".");
-  broken.git("update-ref", "-d", "refs/remotes/origin/main");
-  broken.git("branch", "-qD", "main");
-  const noBase = guard(broken.dir, target);
-  for (const [name, r] of Object.entries({ noCue, syntax, noBase })) {
-    assert.deepEqual({ status: r.status, stdout: r.stdout }, { status: 1, stdout: "" }, `${name}\n${r.stderr}`);
-    assert.notEqual(r.stderr.trim(), "", `${name} should say why`);
-  }
 
   // The kit's own repository calls the guard from both agents. Run its real hook commands in a copy that has
   // classes and an implementation change: the call must reach the guard, and the denial must reach the agent.

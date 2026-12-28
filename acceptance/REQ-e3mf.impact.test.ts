@@ -41,3 +41,33 @@ test("query impact DEC：起点を参照しない決定を経由した REQ は�
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(reqs(result), ["REQ-0001"], result.lines.join("\n"));
 });
+
+// One step is not enough to tell "after" and "depends_on" from their closures, and a decision can also name a GOAL or a GROUP.
+test("query impact：2 段先の GOAL と決定、決定が頼る GOAL と GROUP の REQ も出す", () => {
+  const goal = (id: string, after?: string) => `nodes: "${id}": {kind: "Goal", title: "g", metric: "m", budget: "b", ` +
+    (after ? `status: "planned", after: ["${after}"], entry: "e"}` : `status: "active"}`);
+  const req = (id: string, goal: string) => `nodes: "${id}": {kind: "Req", goal: "${goal}", statement: "s", verify: "manual"}`;
+  const dec = (id: string, deps: string) =>
+    `nodes: "${id}": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", depends_on: [${deps}]}`;
+  const repo = makeRepo({
+    "ledger/goals.cue": ledger(goal("GOAL-0001"), goal("GOAL-0002", "GOAL-0001"), goal("GOAL-0003", "GOAL-0002"), goal("GOAL-0004")),
+    "ledger/specs.cue": ledger(
+      req("REQ-0001", "GOAL-0001"), req("REQ-0002", "GOAL-0002"), req("REQ-0003", "GOAL-0003"),
+      req("REQ-0004", "GOAL-0004"), req("REQ-0005", "GOAL-0004"),
+      `nodes: "GROUP-0001": {kind: "Group", title: "s", reqs: ["REQ-0004"]}`,
+    ),
+    "ledger/decisions.cue": ledger(
+      `nodes: "DEC-000a": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w"}`,
+      dec("DEC-000b", `"DEC-000a", "GROUP-0001"`),
+      dec("DEC-000c", `"DEC-000b", "GOAL-0003"`),
+    ),
+  });
+  for (const [from, expected] of [
+    ["GOAL-0001", ["REQ-0001", "REQ-0002", "REQ-0003"]],
+    ["DEC-000a", ["REQ-0003", "REQ-0004"]],
+  ] as const) {
+    const result = query(repo, "impact", from);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(reqs(result), expected, from);
+  }
+});

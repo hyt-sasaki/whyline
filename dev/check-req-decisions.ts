@@ -1,25 +1,23 @@
-import { execFileSync } from "node:child_process";
 import { mkdtempDisposableSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ledgerFiles } from "../src/kernel/ledger-files.ts";
 import { baseCommit } from "./check-base.ts";
+import { exportCue } from "./external/cue.ts";
+import { extractArchive } from "./external/git.ts";
 
 type Nodes = Record<string, { kind: string; depends_on?: string[] }>;
 const kinds = new Set(["Req", "Spec"]);
 const options = { timeout: 15_000, maxBuffer: 16 * 1024 * 1024 };
 
 function nodes(dir: string): Nodes {
-  return JSON.parse(execFileSync("cue", ["export", ...ledgerFiles(dir), "-e", "nodes"], {
-    ...options, encoding: "utf8",
-  }));
+  return JSON.parse(exportCue([...ledgerFiles(dir), "-e", "nodes"], options));
 }
 
 function baseNodes(): Nodes {
   // 基点のスキーマと定義ファイルを一緒に評価し、作業中の定義と混ぜない。
-  const archive = execFileSync("git", ["archive", baseCommit(process.cwd()), "ledger"], options);
   using dir = mkdtempDisposableSync(join(tmpdir(), "whyline-req-base-"));
-  execFileSync("tar", ["-xf", "-"], { ...options, cwd: dir.path, input: archive });
+  extractArchive(baseCommit(process.cwd()), ["ledger"], dir.path, options);
   return nodes(join(dir.path, "ledger"));
 }
 

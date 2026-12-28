@@ -322,6 +322,15 @@ nodes: "DEC-v61g": {
 	depends_on:    ["REQ-c8zs", "REQ-2cmn"]
 }
 
+nodes: "DEC-t3kc": {
+	kind:          "Decision"
+	title:         "編集を判定できないときも、コマンドと同じく、理由をエージェントに知らせる"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "終了コード 1 と標準エラーはエージェントに届かない。フックに渡る欄の名前が変わると、編集の守りが働かないまま作業が進み、CI で落ちるまで気づけなかった。止めない方針（DEC-rn4d）は変えない。止めると、壊れた paths.cue を直す編集もできない。PreToolUse と分からない入力にこの形で答えると、別のフックの出力として読まれるおそれがあるので、標準エラーのままにする"
+	depends_on:    ["SPEC-7dhv"]
+}
+
 nodes: "DEC-9wq4": {
 	kind:          "Decision"
 	title:         "whyline 自身の開発でも検査側と実装側を分け、開発用の道具の dev/ は検査側に数える"
@@ -388,6 +397,16 @@ nodes: "DEC-v8cr": {
 	depends_on:    ["REQ-csb2", "REQ-8nye"]
 }
 
+nodes: "DEC-c5hj": {
+	kind:          "Decision"
+	title:         "飛ばした受け入れテストは、理由や環境によらず違反にする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "飛ばしたテストは何も確かめないのに、要件は確かめ済みとして数えられる。失敗するテストに skip を付けるだけで、違反 0 件になった。まだ作っていないものには、実装待ちの印がある。理由つきの skip を許すと、理由が本当かを機械で見分けられない"
+	revisit_if:    "決まった OS でしか動かない要件を持つ導入先が出たとき"
+	depends_on:    ["REQ-8nye", "SPEC-v6tn"]
+}
+
 nodes: "DEC-x4mt": {
 	kind:          "Decision"
 	title:         "lint に Oxlint を使い、検査を止めるコメントは lint とは別の検査で見つける"
@@ -426,6 +445,16 @@ nodes: "DEC-p6zk": {
 	why:           "DEC-3cs0 のうち、DEC-w4rn が変えない部分を引き継ぐ。コピーすると製品ごとに規則が古びる。戻すと製品側の全ファイルに手が入る。lint・依存・型の設定は、雛形には入れず、使う製品だけが読み込む"
 	depends_on:    ["REQ-w9qt"]
 	supersedes:    ["DEC-3cs0"]
+}
+
+nodes: "DEC-54cd": {
+	kind:          "Decision"
+	title:         "whyline check は、変更の検査がどのコミットの範囲を見たかを毎回出す"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "コミットの前に走らせると、変更を見ていないのに違反 0 と出て、通ったと読まれる。未コミットの変更も調べる案は、同じコミットで CI と結果が分かれる。変更があるときだけ知らせる案も出力が変わり、REQ-w6k2 に反する。評価できないとして止める案は、作業の途中で使えない。定義ファイルとテストは作業ツリーから読むので、見ていないと言うのは変更の検査だけにする"
+	revisit_if:    "毎回出しても、コミットの前の結果を合格と読む例が続いたとき"
+	depends_on:    ["SPEC-3a8s"]
 }
 
 nodes: "DEC-g4rp": {
@@ -485,6 +514,15 @@ nodes: "DEC-h7mk": {
 	depends_on:    ["REQ-2vgv", "REQ-2cmn"]
 }
 
+nodes: "DEC-d0ce": {
+	kind:          "Decision"
+	title:         "コマンドの行き先が作業フォルダーの外かは、リンクをたどった実体の場所で決める"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "パスの文字だけで見ると、中に置いたリンクを通して外のファイルを消すコマンドが通る。編集の判定はすでに実体で見ている。リンクを通る引数をすべて外とみなす案は、中どうしを結ぶリンクやリンク自身の削除まで止める。最後のリンクをたどらないのは、rm がリンクの先を消さないため"
+	depends_on:    ["SPEC-2g45"]
+}
+
 nodes: "DEC-w2gx": {
 	kind:          "Decision"
 	title:         "影響の一覧と GOAL の完了条件は、要件につながる仕様までたどる"
@@ -493,4 +531,14 @@ nodes: "DEC-w2gx": {
 	why:           "仕様を別の種類に分けると、要件だけを見る一覧と完了条件から漏れるため。未決の仕様にはテストも実装待ちの印も求めないので、完了条件で見ないと、決めないまま GOAL を done にしても違反 0 件で通る（定義ファイルの写しで確かめた）。影響は、番号を書いた文からもたどる。書いた先が変われば、書いた側の文も見直しが要るため。いまある仕様 27 件のうち、つなぐ要件が分かる 10 件だけを先につなぐ。残りは文を変えるときにつなぐ"
 	revisit_if:    "影響の一覧が長くなり、直す前に読まれなくなったとき"
 	depends_on:    ["DEC-n5tq", "REQ-h2vc", "REQ-j9tf", "SPEC-4wd7", "SPEC-m8kt", "SPEC-r5ye"]
+}
+
+nodes: "DEC-a9pd": {
+	kind:          "Decision"
+	title:         "GOAL に、誰が何に困り何を得たいかを書く欄 need を足し、省けるようにする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "GOAL の題名は「〜できる」という機能の言い方で、要件の文にない場面をどちらに決めるかを、目的から選べなかったため。題名を書き直す案は、一覧で読む短い名前がなくなるので選ばない。必須にする案は、いま使っている定義ファイルが違反になり、立ち上げのときに形だけの文を書かせるので選ばない"
+	revisit_if:    "need を読まずに仕様を決めたための手戻りが 2 回起きたとき"
+	depends_on:    ["REQ-7rj7", "GOAL-9bj3"]
 }
