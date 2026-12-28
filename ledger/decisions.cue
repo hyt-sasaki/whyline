@@ -542,3 +542,13 @@ nodes: "DEC-a9pd": {
 	revisit_if:    "need を読まずに仕様を決めたための手戻りが 2 回起きたとき"
 	depends_on:    ["REQ-7rj7", "GOAL-9bj3"]
 }
+
+nodes: "DEC-gdf6": {
+	kind:          "Decision"
+	title:         "whyline init が、PR を検査する GitHub Actions のワークフローをいつも置く"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "検査の結果が PR に出ないと、落ちた変更も普通の PR に見える。共有ワークフローを固定して呼ぶ形は、init が自分のコミットを知らず、版を 2 か所で上げることになるので選ばない。置く YAML は手順の呼び出しだけにし、区分の文は whyline route から出すので、キットを更新すれば製品側も新しくなる（DEC-p6zk）。区分は変えた場所と大きさだけで決まり、テストが落ちても「読まずにマージ」になりうるので、検査が通ったときだけ出す。GitHub の名前を製品側に書くのはこのファイルだけにする（DEC-m3kv）"
+	revisit_if:    "GitHub Actions を使わない導入先が出たとき、または、置いたファイルをキットの更新のたびに直すことになったとき"
+	depends_on:    ["REQ-d5fk", "SPEC-80xn", "SPEC-92k8", "DEC-m3kv"]
+}

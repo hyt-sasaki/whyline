@@ -182,7 +182,7 @@ nodes: "REQ-w6k2": {
 nodes: "GROUP-qv2f": {
 	kind:  "Group"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "SPEC-7dhv", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "SPEC-2g45", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
+	reqs:  ["REQ-pjre", "REQ-6edn", "SPEC-92k8", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "SPEC-7dhv", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "SPEC-2g45", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
 }
 
 nodes: "REQ-pjre": {
@@ -201,6 +201,15 @@ nodes: "REQ-6edn": {
 	verify:    "test"
 	category:  "interface"
 	serves:    ["REQ-w3ny"]
+}
+
+nodes: "SPEC-92k8": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "whyline route に --text を付けると、REQ-6edn の JSON の代わりに、レビューの区分の名前（「全部読む」「要求とテストの差分だけ読む」「読まずにマージ」のどれか 1 つ）と、JSON の reasons にある理由のすべてを、人が読む文で標準出力に出す。--base と一緒に使え、終了コードと、評価できないときの振る舞いは変わらない"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-d5fk"]
 }
 
 nodes: "REQ-w3ny": {
@@ -423,7 +432,7 @@ nodes: "REQ-vvf7": {
 nodes: "GROUP-m6nf": {
 	kind:  "Group"
 	title: "雛形とスキル"
-	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-pap6", "REQ-w9qt", "REQ-tv22", "REQ-bt3z"]
+	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-d5fk", "SPEC-80xn", "REQ-pap6", "REQ-w9qt", "REQ-tv22", "REQ-bt3z"]
 }
 
 nodes: "REQ-mvyg": {
@@ -440,6 +449,23 @@ nodes: "REQ-csb2": {
 	statement: "whyline init を実行したリポジトリの mise run check は、受け入れテストも実行し、失敗したテストと、通ったのに残っている実装待ちの印を違反として止める。実装待ちのテストを調べる TypeScript がないときは、入れるコマンドを示して止まる"
 	verify:    "test"
 	category:  "function"
+}
+
+nodes: "REQ-d5fk": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "whyline init を実行したリポジトリでは、PR を出すたびに、手元と同じ mise run check が GitHub Actions で動き、結果が PR に出る。検査が通った PR には、レビューの区分とその理由も出す。検査が落ちた PR には区分を出さない"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "SPEC-80xn": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "whyline init は、REQ-d5fk を満たす .github/workflows/check.yml を置く。動くきっかけは pull_request だけ、権限は contents の読み取りだけにする。使う action はどれもコミットの SHA で固定する。履歴をすべて取り出し、npm ci のあとに mise run check を 1 回動かす。それが通ったときだけ、whyline route --text（SPEC-92k8）の出力を実行結果の要約に足す"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-d5fk"]
 }
 
 nodes: "REQ-pap6": {
