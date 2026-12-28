@@ -45,6 +45,7 @@ test("第 1 親の #85 以降を日本時間で日ごとに数える。追加、
   const root = commit("2026-12-16T01:00:00Z", []);
   const branch = commit("2026-12-17T01:00:00Z", [root]);
   set("a", "b");
+  write("ledger/groups.cue", 'package ledger\nnodes: heading: {kind: "Spec", reqs: ["a", "b"]}');
   const start = commit("2026-12-18T01:00:00Z", [root, branch], "Merge pull request #85 from example/change");
   set("a", "b", "c");
   const morning = commit("2026-12-19T00:00:00Z", [start]);
@@ -59,7 +60,14 @@ test("第 1 親の #85 以降を日本時間で日ごとに数える。追加、
   const broken = commit("2026-12-23T01:00:00Z", [waiting, side]);
   set();
   const empty = commit("2026-12-24T01:00:00Z", [broken]);
-  const head = commit("2026-12-26T15:00:00Z", [empty]);
+  set("c", "m");
+  write("ledger/groups.cue", `package ledger
+    nodes: heading: {kind: "Group", reqs: ["c", "m"]}
+    nodes: s: {kind: "Spec", goal: "goal", statement: "共有", verify: "rule", serves: ["c", "m"]}`);
+  const linked = commit("2026-12-25T01:00:00Z", [empty]);
+  write("rules/s.rq", "");
+  const checked = commit("2026-12-26T01:00:00Z", [linked]);
+  const head = commit("2026-12-26T15:00:00Z", [checked]);
   const assignments = readAssignments();
   const history = progressHistory(head, assignments, dir.path);
   assert.equal(history.date, "2026-12-27");
@@ -67,6 +75,7 @@ test("第 1 親の #85 以降を日本時間で日ごとに数える。追加、
     ["2026-12-18", { counted: 1, reqTotal: 2 }], ["2026-12-19", { counted: 3, reqTotal: 4 }],
     ["2026-12-20", { counted: 3, reqTotal: 3 }], ["2026-12-21", { counted: 2, reqTotal: 3 }],
     ["2026-12-23", null], ["2026-12-24", { counted: 0, reqTotal: 0 }],
+    ["2026-12-25", { counted: 0, reqTotal: 2 }], ["2026-12-26", { counted: 2, reqTotal: 2 }],
   ]);
   assert.equal(history.past[4].goals, null);
   assert.deepEqual(progressHistory(branch, assignments, dir.path), { date: "2026-12-17", past: [], truncated: true });
