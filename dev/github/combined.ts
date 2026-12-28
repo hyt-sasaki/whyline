@@ -8,7 +8,8 @@ type Pull = GitHubPull & { head: { repo: { full_name: string } | null } };
 
 function mainHead(api: Api) {
   const ref = api("GET", "git/ref/heads/main") as { ref: string; object: { type: string; sha: string } };
-  if (ref.ref !== "refs/heads/main" || ref.object?.type !== "commit" || !sha.test(ref.object.sha)) {
+  if (ref.ref !== "refs/heads/main" || ref.object?.type !== "commit" ||
+      typeof ref.object.sha !== "string" || !sha.test(ref.object.sha)) {
     throw new Error("main のコミットを確認できません。");
   }
   return ref.object.sha;

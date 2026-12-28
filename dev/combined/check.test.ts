@@ -5,9 +5,22 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { gitOutput } from "../external/git.ts";
+import { copyEnvironment } from "../external/mise.ts";
 import { repo } from "../github/api.ts";
 
 const root = join(import.meta.dirname, "../..");
+
+test("プロキシの認証情報があるときは、値を表示せず実行前に止める", () => {
+  const saved = process.env.HTTPS_PROXY;
+  try {
+    process.env.HTTPS_PROXY = "https://user:dummy@example.invalid";
+    assert.throws(() => copyEnvironment(tmpdir()), (e: Error) =>
+      e.message.includes("HTTPS_PROXY") && !e.message.includes("dummy"));
+  } finally {
+    if (saved === undefined) delete process.env.HTTPS_PROXY;
+    else process.env.HTTPS_PROXY = saved;
+  }
+});
 
 // 実際のタスク、Git と mise を通す。GitHub には手元の 2 つのコミットを指す応答だけを用意する。
 function fixture(t: TestContext) {

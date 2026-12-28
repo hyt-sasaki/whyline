@@ -11,7 +11,7 @@ const options = { timeout: 60_000, stdio: "pipe", maxBuffer: 16 << 20 } as const
 // GitHub からは固定したコミットだけを取得する。すべて手元にあればネットワークは不要。
 function prepare(store: string, main: string, pulls: Pull[]) {
   const ids = [main, ...pulls.map(p => p.head)];
-  if (ids.some(id => !/^[0-9a-f]{40}$/.test(id)) || pulls.some(p => !validId(p.number)) ||
+  if (ids.some(id => typeof id !== "string" || !/^[0-9a-f]{40}$/.test(id)) || pulls.some(p => !validId(p.number)) ||
       new Set(pulls.map(p => p.number)).size !== pulls.length) throw new Error("PR 番号かコミットが不正です。");
   const env = { ...copyEnvironment(store), ...noGitPrompt };
   const git = (...args: string[]) => gitOutput(args, { ...options, cwd: store, env: { ...env, ...offlineGit } });

@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { devNull } from "node:os";
+import { dirname, join } from "node:path";
 
 // setup から PR のコードが動く。呼び出し元の認証情報、設定ファイル、キャッシュは引き継がない。
 export function copyEnvironment(home: string) {
@@ -22,7 +23,10 @@ export function copyEnvironment(home: string) {
 }
 
 export function checkCopy(cwd: string, home: string) {
-  const env = { ...copyEnvironment(home), MISE_TRUSTED_CONFIG_PATHS: cwd };
+  const env = {
+    ...copyEnvironment(home), MISE_TRUSTED_CONFIG_PATHS: cwd, MISE_CEILING_PATHS: dirname(cwd),
+    MISE_SYSTEM_CONFIG_DIR: devNull,
+  };
   const start = Date.now();
   const setup = spawnSync("mise", ["run", "setup"], { cwd, env, stdio: ["ignore", 2, 2] });
   if (setup.status !== 0) throw new Error("mise run setup に失敗しました。依存の取得とツールの版を確認してください。");
@@ -31,13 +35,14 @@ export function checkCopy(cwd: string, home: string) {
   const check = spawnSync("mise", ["run", "--continue-on-error", "--report-file", report, "check"],
     { cwd, env, stdio: ["ignore", 2, 2] });
   try {
-    const { tasks, status } = JSON.parse(readFileSync(report, "utf8")) as {
-      tasks: { name: string; status: string }[]; status: string;
+    const { version, tasks, status } = JSON.parse(readFileSync(report, "utf8")) as {
+      version: number; tasks: { name: string; status: string }[]; status: string;
     };
-    if (check.status === null || !tasks.some(t => t.name === "check") ||
+    if (version !== 1 || check.status === null || !tasks.some(t => t.name === "check") ||
       tasks.some(t => !["passed", "failed"].includes(t.status) || !t.name || typeof t.name !== "string")) throw new Error();
     const failed = tasks.filter(t => t.status === "failed").map(t => t.name).sort();
-    if (failed.length ? status !== "failed" || !check.status : status !== "passed" || check.status) throw new Error();
+    const passed = failed.length === 0;
+    if (status !== (passed ? "passed" : "failed") || passed !== (check.status === 0)) throw new Error();
     return { failed, setupMs: ready - start, checkMs: Date.now() - ready };
   } catch {
     throw new Error("検査の結果を確認できません。mise run の --report-file 対応と中断の有無を確認してください。");

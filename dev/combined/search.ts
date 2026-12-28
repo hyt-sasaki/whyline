@@ -3,7 +3,7 @@ import { mergeOrder } from "../dashboard/graph.ts";
 export type Pull = { number: number; head: string; before: number[] };
 export type Trial =
   | { conflict: number; mergeMs: number }
-  | { failed: string[]; mergeMs: number; setupMs: number; checkMs: number };
+  | { failed: string[]; tree: string; mergeMs: number; setupMs: number; checkMs: number };
 
 export function order(pulls: Pull[]) {
   const ready = new Set<number>();
@@ -70,35 +70,44 @@ export function search(ordered: Pull[], run: (pulls: Pull[]) => Trial) {
   while (remaining.length) {
     const result = test(remaining);
     if ("failed" in result && !result.failed.length) break;
-    let group: Pull[];
+    const findings: { group: Pull[]; cause: { conflict: number } | { failed: string[] } }[] = [];
     if ("conflict" in result) {
       const prefix = remaining.slice(0, result.pulls.indexOf(result.conflict) + 1);
-      group = narrow(prefix, subset => {
+      const group = narrow(prefix, subset => {
         if (!subset.some(p => p.number === result.conflict)) return false;
         const smaller = test(subset);
         return "conflict" in smaller && smaller.conflict === result.conflict;
       });
+      findings.push({ group, cause: { conflict: result.conflict } });
     } else {
       const main = test([]);
       if ("conflict" in main) throw new Error("main だけで競合しました。");
       baseline = main.failed;
-      const task = result.failed.find(name => !baseline.includes(name));
-      if (!task) break;
-      group = narrow(remaining, subset => {
-        const smaller = test(subset);
-        return "failed" in smaller && smaller.failed.includes(task);
-      });
+      // 別の検査が単独でも落ちるとき、それまで組み合わせの失敗として扱わない。
+      for (const task of result.failed) {
+        if (baseline.includes(task)) continue;
+        const group = narrow(remaining, subset => {
+          const smaller = test(subset);
+          return "failed" in smaller && smaller.failed.includes(task);
+        });
+        findings.push({ group, cause: { failed: [task] } });
+      }
     }
+    if (!findings.length) break;
     // 前提を外したまま後続だけを試せない。前提は残して、ほかの PR ともう一度確かめる。
-    const required = new Set(group.flatMap(p => p.before));
-    const excluded = numbers(group).filter(n => !required.has(n));
-    const rest = without(remaining, excluded);
-    const deferred = numbers(remaining).filter(n => !excluded.includes(n) && !rest.some(p => p.number === n));
-    const observed = test(group);
-    groups.push({ pulls: numbers(group), required: [...required], excluded, deferred,
-      ...("conflict" in observed ? { conflict: observed.conflict } : { failed: observed.failed.filter(t => !baseline.includes(t)) }) });
-    remaining = rest;
+    const remove = [];
+    for (const { group, cause } of findings) {
+      const required = new Set(group.flatMap(p => p.before));
+      const excluded = numbers(group).filter(n => !required.has(n));
+      const rest = without(remaining, excluded);
+      const deferred = numbers(remaining).filter(n => !excluded.includes(n) && !rest.some(p => p.number === n));
+      groups.push({ pulls: numbers(group), required: [...required], excluded, deferred, ...cause });
+      remove.push(...excluded);
+    }
+    remaining = without(remaining, remove);
   }
   const status = !ordered.length ? "empty" : baseline.length ? "inconclusive" : groups.length ? "failed" : "passed";
-  return { status, baseline, groups, remaining: numbers(remaining), trials: [...trials.values()] };
+  const attempts = [...trials.values()];
+  return { status, baseline, groups, remaining: numbers(remaining), trials: attempts,
+    checks: attempts.filter(t => "failed" in t).length, additionalTrials: Math.max(0, attempts.length - 1) };
 }

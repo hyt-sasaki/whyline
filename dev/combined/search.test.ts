@@ -7,7 +7,7 @@ function pr(number: number, ...before: number[]): Pull {
 }
 
 const batch = (...ids: number[]) => ids.map(n => pr(n));
-const check = (...failed: string[]) => ({ failed, mergeMs: 1, setupMs: 2, checkMs: 3 });
+const check = (...failed: string[]) => ({ failed, tree: "a".repeat(40), mergeMs: 1, setupMs: 2, checkMs: 3 });
 const includes = (pulls: Pull[], ...ids: number[]) => ids.every(n => pulls.some(p => p.number === n));
 
 test("先に入れる PR を優先し、同時に入れられる PR は番号順。待ちと循環を後続に伝える", () => {
@@ -22,8 +22,21 @@ test("対象なしなら走らせず、全体が通れば main も個々の PR �
   assert.equal(empty.status, "empty");
   const ok = search(batch(1, 2, 3), () => check());
   assert.equal(ok.status, "passed");
+  assert.equal(ok.checks, 1);
+  assert.equal(ok.additionalTrials, 0);
   assert.deepEqual(ok.trials.map(t => t.pulls), [[1, 2, 3]]);
   assert.deepEqual(ok.remaining, [1, 2, 3]);
+});
+
+test("同時に落ちた検査は別々に絞る。単独の失敗を組み合わせの失敗として示さない", () => {
+  const r = search(batch(1, 2, 3), pulls => {
+    if (includes(pulls, 1, 2)) return check("tools", "types");
+    return includes(pulls, 1) ? check("types") : check();
+  });
+  assert.deepEqual(r.groups.map(g => [g.pulls, "failed" in g && g.failed]), [
+    [[1, 2], ["tools"]], [[1], ["types"]],
+  ]);
+  assert.deepEqual(r.remaining, [3]);
 });
 
 test("両半分をまたぐ 2 本を絞り、残った組を確かめる。同じ組は一度だけ試す", () => {
