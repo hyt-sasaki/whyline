@@ -83,23 +83,35 @@ test("the packed kit guards edits before opt-in and only the chosen commands aft
     const spy = join(root, ".git", "guard-argv.mjs");
     writeFileSync(spy, "console.error(JSON.stringify(process.execArgv));\n");
     const flags = nodePermissions(guard.category, [realpathSync(root), realpathSync(join(root, "node_modules/@whyline/kit"))]);
+    const report = JSON.stringify(flags) + "\n";
     const NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ""} --import=${pathToFileURL(spy).href}`;
     function hook(file: string) {
+      // Copying the flags would also pass the runtime check until a category changes.
+      assert.doesNotMatch(read(file) + read(join(dirname(file), "hooks/apm/guard.sh")), /--permission|--allow-/);
       const { hooks } = JSON.parse(read(file));
       assert.equal(hooks.SessionStart.length, 1, file);
       const groups: { matcher: string; hooks: { command: string }[] }[] = hooks.PreToolUse;
-      return (tool_name: string, tool_input: Record<string, string>) => {
+      function run(tool_name: string, input: string) {
         const matches = groups.filter(({ matcher }) => new RegExp(matcher).test(tool_name));
         const commands = matches.flatMap((group) => group.hooks);
         assert.equal(commands.length, 1, file + " " + tool_name);
         if (tool_name === "Bash") assert.equal(matches[0].matcher, "^Bash$");
         const { stdout, stderr, status, error } = spawnSync("sh", ["-c", commands[0].command], {
-          cwd, env: { ...env, NODE_OPTIONS }, encoding: "utf8", timeout: 10_000,
-          input: JSON.stringify({ cwd, hook_event_name: "PreToolUse", tool_name, tool_input }),
+          cwd, env: { ...env, NODE_OPTIONS }, encoding: "utf8", timeout: 10_000, input,
         });
         assert.ifError(error);
+        assert.ok(stderr.startsWith(report), file + " " + tool_name + ": " + stderr);
+        return { stdout, status, stderr: stderr.slice(report.length) };
+      }
+      // Unreadable input must leave the user free to fix the project (exit 2 would block).
+      const invalid = run("Bash", "not JSON");
+      assert.equal(invalid.status, 1, invalid.stderr);
+      assert.equal(invalid.stdout, "");
+      assert.match(invalid.stderr, /^whyline guard: .+\n$/);
+      return (tool_name: string, tool_input: Record<string, string>) => {
+        const { stdout, status, stderr } = run(tool_name, JSON.stringify({ cwd, hook_event_name: "PreToolUse", tool_name, tool_input }));
         assert.equal(status, 0, stderr);
-        assert.equal(stderr, JSON.stringify(flags) + "\n", file + " " + tool_name);
+        assert.equal(stderr, "", file + " " + tool_name);
         if (!stdout) return;
         const output = JSON.parse(stdout).hookSpecificOutput;
         assert.equal(output.hookEventName, "PreToolUse", stdout);
