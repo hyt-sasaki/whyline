@@ -106,7 +106,7 @@ nodes: "REQ-h2vc": {
 nodes: "SPEC-r7nq": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "whyline check は、製品の rules/ の直下にある規則（.rq）も、キットの規則と同じに実行し、見つけた違反を出して、最後の 1 行の rules に数える。製品の規則が規則として読めないか、id・message・fix のいずれかを返さなければ、そのファイルのパスを標準エラーに出し、評価できない（REQ-fk92 の 2）を返す。キットのリポジトリでは、同じ規則を 2 度は実行しない"
+	statement: "whyline check は、製品の rules/ の直下にあって名前が REQ か SPEC の ID で始まる規則（.rq）も、キットの規則と同じに実行し、見つけた違反を出して、最後の 1 行の rules に数える。製品の規則が規則として読めないか、id・message・fix のいずれかを返さなければ、そのファイルのパスを標準エラーに出し、評価できない（REQ-fk92 の 2）を返す。キットのリポジトリでは、同じ規則を 2 度は実行しない"
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-f8py"]

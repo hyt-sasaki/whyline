@@ -29,12 +29,12 @@ const check = (files: Record<string, string>, goal = GOAL) => whyline(makeRepo({
 }), "check");
 
 test("製品の rules/ にある規則を実行し、読めない規則は合格にしない", async (t) => {
-  const [found, clean, broken, noFix, nested] = await Promise.all([
+  const [found, clean, broken, noFix, others] = await Promise.all([
     check({ [FILE]: rule() }),
     check({ [FILE]: rule() }, GOAL.replace('title: "g"', 'title: "ok"')),
     check({ [FILE]: "これは SPARQL ではない\n" }),
     check({ [FILE]: rule("?id ?message") }),
-    check({ [FILE]: rule(), "rules/fixtures/REQ-0001.draft.rq": "読めない\n" }, GOAL.replace('title: "g"', 'title: "ok"')),
+    check({ [FILE]: rule(), "rules/drafts/REQ-0001.draft.rq": "読めない\n", "rules/draft.rq": "読めない\n" }, GOAL.replace('title: "g"', 'title: "ok"')),
   ]);
 
   assert.equal(found.status, 1, found.stderr);
@@ -52,8 +52,8 @@ test("製品の rules/ にある規則を実行し、読めない規則は合格
     assert.ok(run.stderr.includes(FILE), run.stderr);
   }
 
-  // Only the files right under rules/ are rules.
-  assert.equal(nested.status, 0, nested.stderr);
+  // A file in a folder below, or without an ID in its name, verifies no requirement, so it is not a rule.
+  assert.equal(others.status, 0, others.stderr);
 
   // In the kit's own repository, rules/ is the kit's: each rule still runs once.
   const cwd = kitCopy(t);
