@@ -127,7 +127,7 @@ footer { border-top:1px solid var(--rule); padding-top:18px; display:flex; flex-
 <div class="top"><b>whyline check　<a href="https://github.com/hyt-sasaki/whyline/issues/326" >#326</a></b><span>PR の「何が変わるか」「見てほしい所」の補足</span></div>
 <h1>「違反 0」は、どこまでの結果？</h1>
 <p class="lead">コミット前に <code>whyline check</code> を実行した人が、手元の編集も検査済みだと思い込まないように、<strong>変更の検査が見た範囲</strong>を毎回表示します。</p>
-<p class="note"><b>GitHub との照合で未検証 3 件</b><code>check:workflows</code> と <code>check:skills</code> は HTTP 403 で停止。<code>body:check</code> は Issue #326 の本文にある ID を照合できませんでした。<a href="#pending" >検査の担当による確認を待っています。</a></p>
+<p class="note"><b>未検証 0 件</b>同じ実装で全 13 タスクが通りました。<a href="#verification" >Issue #326 の本文照合で警告が 1 件</a>出ました。仕様は比較元の PR #388 と今回の実装に定義されています。</p>
 </header>
 <figure id="compare">
 <figcaption><span class="index">01　出力の比較</span>同じコミットで、whyline の配布物だけを入れ替える</figcaption>
@@ -493,30 +493,29 @@ stderr
 @@ -1,0 +2 @@
 +変更の検査は基点 6e95b61962ca5396712b85debc59391621dd67b6 から HEAD 157ae314659e1f640eab6aa7bea516f51643ae15 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 ```</pre><b>この確認は通った。</b></dd><dt>これで足りると言える理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/dev/issue-pr/output-diff.ts#L31-L71" >比較対象の 34 場面</a> で、<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/dev/issue-pr/output-diff.ts#L116-L118" >一時パスと経過時間をそろえた後</a> に <a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/dev/issue-pr/output-diff.ts#L206-L220" >標準出力、標準エラー、終了コードを比較</a> しました。ここでの結論はこの 34 場面に限ります。実装前は <a href="https://github.com/hyt-sasaki/whyline/commit/f2cea69" >f2cea69</a> です。</dd></dl></div></details></article>
-<article id="pending" class="record">
-<h3><span class="wait">未検証 3 件</span>検査の担当による確認待ち</h3>
-<p>この実装を確認した環境での結果です。未検証 3 件のうち、main の必須チェックと外部スキルの取得は HTTP 403 で止まり、本文の ID も GitHub 上で照合できませんでした。</p>
-<p>手元では <code>review-route</code> を含む照合用データで 5 件のワークフローに違反がなく、スキル 134 ファイルのハッシュも <code>apm.lock.yaml</code> と一致しました。これらの結果だけでは、GitHub 上の現在の設定や取得先の状態は分かりません。</p>
-<details><summary>止まった箇所と手元の照合範囲を開く</summary><div>
+<article id="verification" class="record">
+<h3><span class="wait">警告 1 件</span>Issue の本文はどの定義と照合される？</h3>
+<p>Issue #326 の本文にある <code>SPEC-3a8s</code> に未定義の警告が出ました。本文の照合では、<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/dev/body-check.ts#L137-L140" >Issue では main、PR ではその HEAD を参照します</a>。確認時点の main にはこの仕様がなく、<a href="https://github.com/hyt-sasaki/whyline/pull/388" >PR #388</a> と今回の実装では <a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/ledger/specs.cue#L238-L244" >ledger/specs.cue の 238 行目</a> に定義があります。</p>
+<details><summary>本文照合の警告と、同じ実装での再検査結果を開く</summary><div>
 <dl>
-<dt>1　main の必須チェック</dt>
-<dd>実際の設定を取得できず、<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/.github/required-checks.yml#L1-L3" >登録したチェック</a> と比べられませんでした。親のブランチには <a href="https://github.com/hyt-sasaki/whyline/pull/375" >#375</a> が入っており、<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/.github/workflows/check-workflows.test.ts#L10-L25" >検査用データの例</a> に合わせて <code>check</code>、<code>cross-review</code>、<code>review-route</code> を指定して照合しました。
-<pre tabindex="0">$ mise run check:workflows
-workflow を照合できません: main の ruleset が読めません（HTTP 403）
-$ node .github/workflows/check-workflows.ts --rules offline-rules.json
-workflow の照合: 5 件、違反 0 件</pre>
-<b class="blocked">未検証（実際の設定の取得時に HTTP 403）。</b></dd>
-<dt>2　外部スキルの取得</dt>
-<dd>手元のファイルを固定済みのハッシュと照合できても、取得先からの再現には外部への接続が必要です。出力は該当箇所を抜き出しました。
-<pre tabindex="0">$ mise run check:skills
-- GitHub refused the anonymous request to github.com while verifying that commit 4b36f09c2754e7663f93afe1ee8b79b684e59356 of https://github.com/DietrichGebert/ponytail.git is reachable (HTTP 403)</pre>
-<b class="blocked">未検証（取得先の確認時に HTTP 403）。</b></dd>
-<dt>3　GitHub 上の本文と定義の照合</dt>
-<dd>手元の PR 本文案にある ID は実装の定義にあります。GitHub 上の本文の照合には、対象を取得できる環境が必要です。
+<dt>本文の照合</dt>
+<dd>対象は Issue #326 です。警告を出した箇所は <a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/dev/body-check.ts#L149-L158" >定義された ID を照合する処理</a> です。
 <pre tabindex="0">$ mise run body:check 326
-本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</pre>
-<b class="blocked">未検証（Issue の本文と ID の照合を完了できず、PR の本文も未確認）。</b></dd>
-</dl></div></details>
+[exit] 0</pre>
+<p>警告は <code>SPEC-3a8s</code> の 1 件です。比較元と実装の両方で定義を確認しました。</p>
+</dd>
+<dt>GitHub と照合する検査</dt>
+<dd>最初の確認では GitHub への接続時に止まったため、同じ実装を別の環境で再検査しました。ワークフロー 5 件で違反は 0 件、スキルの検査も 15 項目すべてが通りました。<a href="https://github.com/hyt-sasaki/whyline/pull/375" >PR #375</a> の変更を含む <code>.github/</code> の内容は、比較元、今回の実装、確認時点の main で一致しました。<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/.github/required-checks.yml#L1-L3" >必須チェックの一覧</a> に <code>review-route</code> が含まれています。</dd>
+<dt>同じ実装での再検査</dt>
+<dd>比較元を PR #388 のコミットに固定しました。
+<pre tabindex="0">$ mise run setup
+[exit] 0
+$ CHECK_BASE=f2cea692d36a979e696a6d41a3a6ccb748cd341a mise run check
+[exit] 0</pre>
+<p>全 13 タスクが約 224 秒で完了しました。開発用テスト 362 件、フィクスチャ 18 件が通り、定義ファイルの検査は 9 規則で違反 0 件でした。<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/acceptance/SPEC-3a8s.check-range.test.ts#L13-L41" >SPEC-3a8s の受け入れテスト</a> は単独でも通りました。</p>
+</dd>
+</dl>
+</div></details>
 </article>
 </section>
 <footer><span><a href="https://github.com/hyt-sasaki/whyline/issues/326" >Issue #326</a>　／　<a href="https://github.com/hyt-sasaki/whyline/pull/388" >仕様と受け入れテスト #388</a></span><a href="#top" >最初の出力に戻る ↑</a></footer>
