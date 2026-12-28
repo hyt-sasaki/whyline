@@ -1,10 +1,13 @@
 #!/bin/sh
 # Git runs the alias from the project root, including in nested sessions.
 set -eu
-# A command found on PATH can itself be a mise shim.
+# Prefer the project's installed tools over incompatible versions on PATH.
 export MISE_AUTO_INSTALL=false MISE_OFFLINE=true
-if [ "$#" -eq 0 ] && { ! command -v node >/dev/null || ! command -v cue >/dev/null; }; then
-  exec mise exec -- sh "$0" activated
+if command -v mise >/dev/null; then
+  bins=$(mise bin-paths </dev/null) || exit 1
+  if [ -n "$bins" ]; then
+    PATH=$(printf '%s' "$bins" | tr '\n' ':'):$PATH
+  fi
 fi
 
 cd -P . || exit 1

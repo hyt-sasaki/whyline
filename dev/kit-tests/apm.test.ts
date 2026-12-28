@@ -85,6 +85,11 @@ test("the packed kit guards edits before opt-in and only the chosen commands aft
     const flags = nodePermissions(guard.category, [realpathSync(root), realpathSync(join(root, "node_modules/@whyline/kit"))]);
     const report = JSON.stringify(flags) + "\n";
     const NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ""} --import=${pathToFileURL(spy).href}`;
+    // A system Node earlier on PATH may not understand the project's permission flags.
+    const system = join(root, ".git", "bin");
+    mkdirSync(system);
+    writeFileSync(join(system, "node"), "#!/bin/sh\nexit 9\n", { mode: 0o755 });
+    const PATH = [system, process.env.PATH].join(delimiter);
     function hook(file: string) {
       // Copying the flags would also pass the runtime check until a category changes.
       assert.doesNotMatch(read(file) + read(join(dirname(file), "hooks/apm/guard.sh")), /--permission|--allow-/);
@@ -97,7 +102,7 @@ test("the packed kit guards edits before opt-in and only the chosen commands aft
         assert.equal(commands.length, 1, file + " " + tool_name);
         if (tool_name === "Bash") assert.equal(matches[0].matcher, "^Bash$");
         const { stdout, stderr, status, error } = spawnSync("sh", ["-c", commands[0].command], {
-          cwd, env: { ...env, NODE_OPTIONS }, encoding: "utf8", timeout: 10_000, input,
+          cwd, env: { ...env, NODE_OPTIONS, PATH }, encoding: "utf8", timeout: 10_000, input,
         });
         assert.ifError(error);
         assert.ok(stderr.startsWith(report), file + " " + tool_name + ": " + stderr);
