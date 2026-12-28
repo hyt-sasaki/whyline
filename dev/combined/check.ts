@@ -8,7 +8,19 @@ import { order, search, type Pull } from "./search.ts";
 
 const options = { timeout: 60_000, stdio: "pipe", maxBuffer: 16 << 20 } as const;
 
-// GitHub からは固定したコミットだけを取得する。すべて手元にあればネットワークは不要。
+// 浅い clone では、指定したコミットがすべてあっても親をたどれないことがある。
+function hasHistory(ids: string[], env: NodeJS.ProcessEnv) {
+  const read = { ...options, env: { ...env, ...offlineGit } };
+  try {
+    if (gitOutput(["rev-parse", "--is-shallow-repository"], read).trim() !== "false") return false;
+    gitOutput(["rev-list", "--no-walk", ...ids], read);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// 手元で履歴をそろえられない場合だけ、固定したコミットを GitHub から取得する。
 function prepare(store: string, main: string, pulls: Pull[]) {
   const ids = [main, ...pulls.map(p => p.head)];
   if (ids.some(id => typeof id !== "string" || !/^[0-9a-f]{40}$/.test(id)) || pulls.some(p => !validId(p.number)) ||
@@ -16,12 +28,7 @@ function prepare(store: string, main: string, pulls: Pull[]) {
   const env = { ...copyEnvironment(store), ...noGitPrompt };
   const git = (...args: string[]) => gitOutput(args, { ...options, cwd: store, env: { ...env, ...offlineGit } });
   git("init", "--bare", "--quiet", "--template=", "-b", "main");
-  let source = process.cwd();
-  try {
-    gitOutput(["rev-list", "--no-walk", ...ids], { ...options, env: { ...env, ...offlineGit } });
-  } catch {
-    source = base + ".git";
-  }
+  const source = hasHistory(ids, env) ? process.cwd() : base + ".git";
   const refs = [main + ":refs/heads/main", ...pulls.map(p => p.head + ":refs/heads/pr-" + p.number)];
   gitOutput(["fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", source, ...refs],
     { ...options, cwd: store, env });
@@ -57,6 +64,8 @@ function trial(store: string, main: string, pulls: Pull[]) {
       return { conflict: pull.number, mergeMs: Date.now() - start };
     }
   }
+  // 1 本の差分に対する規則は各 PR の CI で確認済み。ここではマージ後の main として検査する。
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
   const tree = git("rev-parse", "HEAD^{tree}").trim();
   return { tree, mergeMs: Date.now() - start, ...checkCopy(cwd, home) };
 }

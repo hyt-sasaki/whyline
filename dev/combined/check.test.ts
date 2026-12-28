@@ -26,7 +26,7 @@ test("プロキシの認証情報があるときは、値を表示せず実行�
 function fixture(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), "whyline-merge-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const cwd = join(dir, "repo");
+  let cwd = join(dir, "repo");
   const home = join(dir, "home");
   mkdirSync(cwd);
   mkdirSync(home);
@@ -49,6 +49,8 @@ for (const key of ["GH_TOKEN", "GITHUB_TOKEN", "SSH_AUTH_SOCK", "NPM_TOKEN", "OT
 assert.equal(existsSync(process.env.HOME + "/private"), false);
 assert.equal(execFileSync("git", ["remote"], { encoding: "utf8" }), "");
 assert.equal(existsSync(".git/objects/info/alternates"), false);
+const [base, head] = execFileSync("git", ["rev-parse", "refs/remotes/origin/main", "HEAD"], { encoding: "utf8" }).trim().split("\\n");
+assert.equal(base, head);
 const setup = process.argv[2] === "setup";
 assert.equal(existsSync("prepared"), !setup);
 writeFileSync(setup ? "prepared" : "checked", "", { flag: "wx" });
@@ -64,8 +66,27 @@ if (setup ? existsSync("bad-setup") : existsSync("left") && existsSync("right"))
     git("commit", "-qm", text);
     return git("rev-parse", "HEAD");
   }
-  function run(first: string, second: string) {
+  function run(first: string, second: string, missingParent?: string) {
     git("switch", "-q", "main");
+    if (missingParent) {
+      const full = cwd;
+      git("branch", "first", first);
+      git("branch", "second", second);
+      git("clone", "-q", "--no-local", "--depth=1", "--no-single-branch", "--template=", full, join(dir, "shallow"));
+      cwd = join(dir, "shallow");
+      assert.equal(git("rev-parse", "--is-shallow-repository"), "true");
+      git("rev-list", "--no-walk", main, first, second);
+      assert.throws(() => git("cat-file", "-e", missingParent));
+      // GitHub に向けた取得だけを完全な手元の履歴に振り替え、通信は許さない。
+      writeFileSync(join(cwd, "git"), `#!/usr/bin/env node
+const { delimiter, dirname } = require("node:path");
+process.env.PATH = process.env.PATH.split(delimiter).filter(p => p !== dirname(process.argv[1])).join(delimiter);
+process.env.GIT_ALLOW_PROTOCOL = "file";
+const redirect = "url." + ${JSON.stringify(full)} + ".insteadOf=https://github.com/${repo}.git";
+const args = ["-c", redirect, ...process.argv.slice(2)];
+process.exitCode = require("node:child_process").spawnSync("git", args, { stdio: "inherit" }).status ?? 1;
+`, { mode: 0o755 });
+    }
     const task = readFileSync(join(root, "mise.toml"), "utf8").match(/\[tasks\.combined\][^]*?\n\n/)![0];
     writeFileSync(join(cwd, "mise.toml"), task);
     symlinkSync(join(root, "dev"), join(cwd, "dev"), "dir");
@@ -89,11 +110,15 @@ const ref = { ref: "refs/heads/main", object: { type: "commit", sha: "${main}" }
 console.log(JSON.stringify(path === "git/ref/heads/main" ? ref : f.api(method, path, body)));
 `, { mode: 0o755 });
     const before = git("status", "--porcelain");
+    const refs = git("show-ref");
+    const remotes = git("remote", "-v");
     const output = spawnSync("mise", ["run", "combined"], { cwd, encoding: "utf8", timeout: 60_000, env: {
       PATH: [cwd, process.env.PATH].join(delimiter), HOME: home, TMPDIR: dir, MISE_TRUSTED_CONFIG_PATHS: cwd,
       GH_TOKEN: "dummy", GITHUB_TOKEN: "dummy", SSH_AUTH_SOCK: "dummy", NPM_TOKEN: "dummy", OTHER_SECRET: "dummy",
     } });
     assert.equal(git("status", "--porcelain"), before);
+    assert.equal(git("show-ref"), refs);
+    assert.equal(git("remote", "-v"), remotes);
     assert.equal(git("rev-parse", "HEAD"), main);
     assert.ok(!readdirSync(dir).some(file => file.startsWith("whyline-")));
     return output;
@@ -110,6 +135,17 @@ test("2 本の head の親子関係を補い、秘密を渡さずに 1 回だけ
   assert.equal(result.status, "passed");
   assert.deepEqual(result.ordered[1].before, [102]);
   assert.deepEqual(result.trials.map((r: { pulls: number[] }) => r.pulls), [[102, 101]]);
+});
+
+test("浅い clone に全 head があっても、欠けている親を含む履歴を取得してから重ねる", t => {
+  const { head, run } = fixture(t);
+  const middle = head("middle", "missing");
+  const first = head("first", "parent", middle);
+  const output = run(head("second", "child", first), first, middle);
+  assert.equal(output.status, 0, output.stderr);
+  const result = JSON.parse(output.stdout);
+  assert.equal(result.checks, 1);
+  assert.deepEqual(result.ordered[1].before, [102]);
 });
 
 test("行の競合がなくても重ねると落ちる 2 本を示す", t => {
