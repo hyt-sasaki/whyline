@@ -135,8 +135,8 @@ h1{line-height:1.35}
 <figcaption>丸は検出、四角は見逃しです。どちらも検出したのは右端の <code>mise run check</code> だけ。<a href="#why" >残る 7 か所に共通するのは？</a>　<a href="#evidence" >全 8 か所の記録</a></figcaption>
 </figure>
 <aside class="notice" id="status">
-<p><strong>未検証 4 件</strong>　全検査は GitHub への照会で停止（HTTP 403）。</p>
-<p>① main の必須チェック　② 外部スキルを含む配置の照合　③ 再配置後の差分　④ Issue #214 本文の ID の自動照合</p>
+<p><strong>既知の失敗 1 件</strong>　<a href="https://github.com/hyt-sasaki/whyline/pull/375" >#375</a> が入るまで、<code>review-route</code> の追加で <code>check:workflows</code> が失敗します。</p>
+<p><strong>未検証 2 件</strong>　通常の再配置後の差分と、Issue #214 本文の ID の自動照合です。</p>
 </aside>
 <section>
 <h2>どの PR で、何を比べるか</h2>
@@ -356,29 +356,43 @@ $ mise run output:diff -- a915f92 HEAD
 比較できた 34 場面は違いなし</pre>
 </details>
 <details id="pending">
-<summary>未検証の 4 件と、手元で確認できた範囲</summary>
+<summary>検査の担当が確認した範囲と、#375 を待つ理由</summary>
 <dl>
-<dt>確かめたこと</dt><dd>① main の必須チェックとワークフローの一致、② 外部スキルを含む配置とロックの一致、③ 通常の再配置後に差分が残らないこと、④ Issue #214 本文の ID と定義の一致です。</dd>
-<dt>自動の検査で足りない理由</dt><dd>① と ② は全検査に含まれます。いずれも GitHub に接続したところで止まりました。③ は再配置後の差分の確認、④ は提出前の本文の照合です。</dd>
-<dt>確かめ方と結果</dt><dd>全検査は ① で終了コード 2 になりました。個別の実行では ① が 2、② が 1 です。② は外部の取得が止まり、8 項目中 2 項目を確認できませんでした。③ はコピーで試し、外部 4 件を取得できず終了コード 1 で止まりました。④ は終了コード 0 でも、取得できなかったという警告が出ました。4 件とも未検証（HTTP 403）。</dd>
-<dt>これで足りると言える理由</dt><dd>手元では<a href="https://github.com/hyt-sasaki/whyline/blob/5ab5c6f/.github/workflows/check-workflows.test.ts#L15-L20" >既存テストの必須チェック 2 件</a>を入力して 5 件のワークフローを照合しました。公開ページで Issue の本文と履歴も読みました。GitHub 上の設定と外部の配布元を直接確かめるには、この結果だけでは足りません。</dd>
+<dt>確かめたこと</dt><dd>検査の担当から、同じ <code>5ab5c6f</code> で検査が通ったとの報告がありました。<a href="https://github.com/hyt-sasaki/whyline/blob/5ab5c6f/mise.toml#L70-L76" >一連の検査</a>に <code>check:skills</code> も含まれます。現在は main の必須チェックに <code>review-route</code> が加わり、<code>check:workflows</code> が失敗します。</dd>
+<dt>自動の検査で足りない理由</dt><dd>手元では GitHub が HTTP 403 を返したため、全検査と <code>check:workflows</code> は設定を読めず終了コード 2 で止まりました。<code>check:skills</code> も外部の取得が止まり、8 項目中 2 項目を照合できず終了コード 1 でした。ここでは設定を取得できなかった場合と、設定を読んで不一致が見つかる場合を分けて確かめました。</dd>
+<dt>確かめ方と結果</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/5ab5c6f/.github/workflows/check-workflows.test.ts#L15-L20" >既存テストの必須チェック 2 件</a>を入力すると、ワークフロー 5 件で違反は 0 件でした。入力に <code>review-route</code> だけを加えると、<a href="https://github.com/hyt-sasaki/whyline/blob/5ab5c6f/.github/required-checks.yml#L1-L2" >リポジトリの一覧</a>にないという<a href="https://github.com/hyt-sasaki/whyline/blob/5ab5c6f/.github/workflows/check-workflows.ts#L87-L89" >診断</a>が 1 件出て終了コード 1 になりました。<a href="https://github.com/hyt-sasaki/whyline/pull/375" >PR #375</a> が入るまで起きる既知の失敗を再現しました。照合は通らなかった。</dd>
+<dt>これで足りると言える理由</dt><dd>手元では入力の違いを 1 件に絞り、検査の担当から報告された失敗の原因を切り分けました。実際の main の設定は手元から取得できていません。</dd>
 </dl>
-<pre tabindex="0"># 診断の抜粋
+<pre tabindex="0"># 手元の診断の抜粋
 $ mise run check
 [check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
 
 $ mise run check:workflows
 workflow を照合できません: main の ruleset が読めません（HTTP 403）
 
-$ node .github/workflows/check-workflows.ts --rules rules-from-test.json
+# check と cross-review の 2 件を入力
+$ node .github/workflows/check-workflows.ts --rules checks-2.json
 workflow の照合: 5 件、違反 0 件
+
+# review-route を加えた 3 件を入力
+$ node .github/workflows/check-workflows.ts --rules checks-3.json
+review-route: main の ruleset で必須ですが .github/required-checks.yml にありません。
 
 $ mise run check:skills
 | [x]      | skill-subset-consistency | not verified: the install replay       |
 |          |                          | failed (reported under drift)          |
 | [x]      | drift                    | drift replay failed; see details       |
-[x] 2 of 8 check(s) failed
-
+[x] 2 of 8 check(s) failed</pre>
+</details>
+<details id="unverified">
+<summary>未検証の 2 件は何か</summary>
+<dl>
+<dt>確かめたこと</dt><dd>外部の依存も含めて通常どおり再配置した後に差分が残らないことと、Issue #214 本文の ID と定義が一致することです。</dd>
+<dt>自動の検査で足りない理由</dt><dd>通常の <code>apm install</code> 後の差分と <code>mise run body:check 214</code> は全検査とは別に確かめます。検査の担当から、この 2 件を個別に実行したとの報告はありません。</dd>
+<dt>確かめ方と結果</dt><dd>手元のコピーでは外部 4 件を取得できず、再配置は終了コード 1 で止まりました。本文の自動照合は終了コード 0 でも取得できなかったという警告が出ました。どちらも未検証（HTTP 403）。</dd>
+<dt>これで足りると言える理由</dt><dd>手元にある 148 ファイルとロックの一致は確認済みです。外部の取得を伴う再配置後の差分は別に確かめる必要があります。公開ページで Issue の本文と履歴を読みましたが、ID の自動照合までは確認できていません。</dd>
+</dl>
+<pre tabindex="0"># 手元の診断の抜粋
 $ apm install
   [x] 4 packages failed:
 [x] Installation failed with 4 error(s) in 0.6s. No install transaction changes were committed.
