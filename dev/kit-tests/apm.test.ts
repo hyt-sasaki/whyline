@@ -166,9 +166,10 @@ exec "$REAL_NODE" "$@"
     git("add", "policy", "mise.toml", "mise.lock");
     commit();
     assert.doesNotMatch(check(), /コマンドの決まり：なし/);
-    // A nested repository is not the project that installed the hooks.
+    // Like a submodule, the nested repository has a .git file. Git passes
+    // its separate GIT_DIR to the alias, but the hook belongs to the parent.
     const nested = join(root, "vendor");
-    git("init", "-q", nested);
+    git("init", "-q", "--separate-git-dir", join(root, ".git", "vendor"), nested);
     assert.match(claude("Edit", { file_path: "../rules/example.rego" }, nested), /rules\/example.rego/);
     assert.match(codex("apply_patch", patch("../rules/example.rego"), nested), /rules\/example.rego/);
     assert.equal(claude("Edit", { file_path: "../src/more.ts" }, nested), undefined);

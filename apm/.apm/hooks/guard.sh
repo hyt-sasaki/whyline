@@ -3,6 +3,8 @@ set -eu
 # The nearest Git root can be a submodule. APM puts this script in
 # .claude/hooks/apm or .codex/hooks/apm under the project to guard.
 CDPATH= cd -P "${0%/*}/../../.." || exit 1
+# A Git alias in a submodule inherits its GIT_DIR. Rediscover Git here.
+unset GIT_DIR GIT_WORK_TREE
 
 # Prefer the project's installed tools over incompatible versions on PATH.
 export MISE_AUTO_INSTALL=false MISE_OFFLINE=true
