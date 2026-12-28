@@ -15,7 +15,8 @@ test("変更の検査が見たコミットの範囲と、コミットしてい�
     "ledger/ledger.cue": ledger(GOAL, REQ, GROUP), "ledger/paths.cue": PATHS, "config/x.json": "{}\n", "src/a.ts": "\n",
   });
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const head = () => execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+  const head = () => git("rev-parse", "HEAD");
   const base = head();
   const checked = async (status: number, label: string) => {
     const run = await whyline(dir, "check");
@@ -29,6 +30,9 @@ test("変更の検査が見たコミットの範囲と、コミットしてい�
 
   await checked(0, "nothing changed since the base");
   commit(dir, { "src/a.ts": "export {};\n" });
+  // main moves on after the branch was cut: the range still starts where the branch left main, not at the tip of main.
+  git("update-ref", "refs/remotes/origin/main",
+    git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit-tree", "-p", base, "-m", "main moved", `${base}^{tree}`));
   const before = await checked(0, "one committed change");
 
   writeFileSync(join(dir, "config/x.json"), "{ }\n");
@@ -38,4 +42,10 @@ test("変更の検査が見たコミットの範囲と、コミットしてい�
   commit(dir, {});
   const after = await checked(1, "the same change, committed"); // 対：コミットすると違反になる
   assert.ok(violations(after).some(({ id }) => id === "config/x.json"), after.lines.join("\n"));
+
+  // No range was looked at when the ledger could not be read, so nothing says one was.
+  writeFileSync(join(dir, "ledger/ledger.cue"), "package ledger\n\nnodes: {\n");
+  const unread = await whyline(dir, "check");
+  assert.notEqual(unread.status, 0, unread.stderr);
+  assert.doesNotMatch(unread.stderr, /コミットしていない変更/);
 });
