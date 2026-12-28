@@ -121,6 +121,7 @@ capabilityMap: {
 		{id: "REQ-rym2", entry: "Hooks / CI / 規約", condition: "正常系"},
 		{id: "REQ-kkd8", entry: "Hooks / CI / 規約", condition: "正常系"},
 		{id: "REQ-avk3", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
+		{id: "SPEC-7dhv", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-92ng", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-abcq", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-drdf", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
