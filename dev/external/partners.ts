@@ -55,6 +55,7 @@ export const partners: Partner[] = [
     "src/main.ts", "src/kernel/changes.ts", "src/tools/test.ts", "dev/", "apm/.apm/hooks/", "config/layers/",
     "src/external/cue.ts", "src/external/git.ts", "src/external/opa.ts", "src/kernel/guard.ts", policy,
     workflows + "required-checks.ts", workflows + "ruleset-apply.ts", workflows + "check-workflows.test.ts", workflows + "ruleset-apply.test.ts",
+    workflows + "merge-route.ts",
     "scenarios/UC-08.implement-a-req/01-add-acceptance.patch", layers,
   ] },
 ];

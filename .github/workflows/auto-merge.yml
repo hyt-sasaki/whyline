@@ -1,0 +1,89 @@
+name: 読まずにマージできる PR の自動マージ
+
+on:
+  workflow_run:
+    workflows: [check, 相互レビューの判定]
+    types: [completed]
+
+permissions: {}
+env:
+  MISE_LOCKED: "1"
+
+jobs:
+  route:
+    # マージ後に起動した main の check では再びマージを試さない。
+    if: >-
+      github.repository == 'hyt-sasaki/whyline' && github.ref == 'refs/heads/main' &&
+      ((github.event.workflow_run.path == '.github/workflows/check.yml' &&
+        github.event.workflow_run.event == 'pull_request') ||
+       (github.event.workflow_run.path == '.github/workflows/cross-review.yml' &&
+        (github.event.workflow_run.event == 'pull_request' ||
+         github.event.workflow_run.event == 'pull_request_review' ||
+         github.event.workflow_run.event == 'issue_comment')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+    outputs:
+      candidate: ${{ steps.route.outputs.candidate }}
+    steps:
+      # workflow_run の github.sha は main。区分の発行を待つ間は PR の履歴も不要。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: node cue
+          add_shims_to_path: false
+          cache: false
+      - id: target
+        run: node dev/github/auto-merge.ts select
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # 待っている間に main が進んでも、最新の道具と同じコミットを比較元にする。
+      - if: steps.target.outputs.target != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+      - if: steps.target.outputs.target != ''
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - id: route
+        if: steps.target.outputs.target != ''
+        run: node .github/workflows/merge-route.ts
+        env:
+          TARGET: ${{ steps.target.outputs.target }}
+
+  merge:
+    needs: route
+    if: needs.route.outputs.candidate != ''
+    # 2 本が同じ main を同時に確認してマージしないようにする。
+    concurrency:
+      group: auto-merge-main
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # 確認した head をマージする
+      actions: write # マージ後に main の 3 つの workflow を起動する
+      pull-requests: read
+      statuses: read
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: node cue
+          github_token: ""
+          cache: false
+      - run: node dev/github/auto-merge.ts merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ needs.route.outputs.candidate }}

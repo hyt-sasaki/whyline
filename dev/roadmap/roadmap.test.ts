@@ -164,13 +164,14 @@ function checkBuild(steps: Step[], script: string, checkout: object) {
   assert.deepEqual(commands.filter(line => !/^(?:(?:node|mise|git) --version|node -v|cue version)$/.test(line)), ["node " + script]);
 }
 
-test("公開は相互レビュー後、main の check 完了後、Issue、main、2 時間ごと。権限とコードは job ごとに分離する", () => {
+test("公開は相互レビュー後、main の check 完了後、Issue、main の push と dispatch、2 時間ごと。権限とコードは job ごとに分離する", () => {
   const dir = join(import.meta.dirname, "../../.github/workflows");
   const file = "dashboard.yml";
   const workflow = readYaml(join(dir, file), file);
   assert.deepEqual(workflow.permissions, {});
   const triggers = workflow.on as Record<string, unknown>;
-  assert.deepEqual(Object.keys(triggers).sort(), ["issues", "push", "schedule", "workflow_run"]);
+  assert.deepEqual(Object.keys(triggers).sort(), ["issues", "push", "schedule", "workflow_dispatch", "workflow_run"]);
+  assert.equal(triggers.workflow_dispatch, null);
   assert.deepEqual(triggers.push, { branches: ["main"] });
   const schedule = triggers.schedule as { cron: string }[];
   assert.equal(schedule.length, 1);
@@ -179,6 +180,13 @@ test("公開は相互レビュー後、main の check 完了後、Issue、main�
   const check = readYaml(join(dir, "check.yml"), "check.yml");
   assert.equal(cross.name, "相互レビューの判定");
   assert.equal(check.name, "check");
+  assert.deepEqual(check.on, { push: { branches: ["main"] }, pull_request: null, workflow_dispatch: null });
+  const startsCheck = condition((check.jobs as Record<string, Job>).check.if);
+  const dispatch = { ...main, event_name: "workflow_dispatch" };
+  assert.equal(startsCheck(dispatch), true);
+  assert.equal(startsCheck({ ...dispatch, ref: "refs/heads/topic" }), false);
+  assert.equal(startsCheck({ ...dispatch, repository: "other/fork" }), false);
+  assert.equal(startsCheck({ ...main, event_name: "pull_request", ref: "refs/pull/7/merge" }), true);
   const trigger = triggers.workflow_run as { workflows: string[] };
   assert.deepEqual({ ...trigger, workflows: trigger.workflows.toSorted() }, { workflows: [check.name, cross.name], types: ["completed"] });
   for (const { source } of requiredSources().values()) assert.ok(!source.startsWith(file + "/"));
@@ -203,7 +211,8 @@ test("公開は相互レビュー後、main の check 完了後、Issue、main�
       name, event, head_branch: "main", head_repository: head, pull_requests: pr(7), ...change,
     } },
   });
-  for (const event_name of ["push", "schedule", "issues"]) {
+  const mainChecks = ["push", "workflow_dispatch"];
+  for (const event_name of [...mainChecks, "schedule", "issues"]) {
     const good = { ...main, event_name, event: { repository } };
     assert.equal(starts(good), true);
     assert.equal(group(good), "roadmap-pages");
@@ -215,25 +224,25 @@ test("公開は相互レビュー後、main の check 完了後、Issue、main�
 
   const reviews = Object.keys(cross.on as object);
   for (const name of [check.name, cross.name, "other"]) {
-    for (const event of ["push", ...reviews, "workflow_dispatch"]) {
+    for (const event of [...mainChecks, ...reviews]) {
       for (const head_branch of ["main", "topic"]) {
         const github = context(name, event, { head_branch });
-        const expected: boolean = name === check.name ? event === "push" && head_branch === "main" :
+        const expected: boolean = name === check.name ? mainChecks.includes(event) && head_branch === "main" :
           name === cross.name && reviews.includes(event);
         assert.equal(starts(github), expected, [name, event, head_branch].join("/"));
-        assert.equal(group(github), name === check.name && event !== "push" ? "roadmap-ignored-check" : "roadmap-pages");
+        assert.equal(group(github), name === check.name && !mainChecks.includes(event) ? "roadmap-ignored-check" : "roadmap-pages");
       }
     }
   }
-  for (const event of ["push", ...reviews]) {
-    const name: string = event === "push" ? check.name : cross.name;
+  for (const event of [...mainChecks, ...reviews]) {
+    const name: string = mainChecks.includes(event) ? check.name : cross.name;
     const run = (change: object): object => context(name, event, change);
     assert.equal(stops(run({})), false, event);
     assert.equal(stops(run({ head_repository: { ...head, full_name: "other/fork" } })), true, event);
     assert.equal(stops(run({ head_repository: { ...head, id: 8 } })), true, event);
-    assert.equal(stops(run({ pull_requests: [] })), !["push", "issue_comment"].includes(event), event);
+    assert.equal(stops(run({ pull_requests: [] })), ![...mainChecks, "issue_comment"].includes(event), event);
     if (event !== "push") assert.equal(stops(run({ pull_requests: pr(8) })), true, event);
-    if (event === "issue_comment") {
+    if (event === "issue_comment" || event === "workflow_dispatch") {
       assert.equal(stops(run({ head_branch: "topic", pull_requests: [] })), true);
       assert.equal(stops(run({ head_branch: "topic" })), true);
     }
@@ -249,7 +258,7 @@ test("公開は相互レビュー後、main の check 完了後、Issue、main�
   assert.doesNotMatch(readFileSync(join(dir, file), "utf8"), /secrets\.|download-artifact|head_sha|head_ref|continue-on-error/);
 });
 
-test("only main pushes and the daily schedule can run the roadmap, without pull request permissions", () => {
+test("main pushes, dispatches and the daily schedule can run the roadmap without pull request permissions", () => {
   const dir = join(import.meta.dirname, "../../.github/workflows");
   const workflows = readdirSync(dir).filter(file => /\.ya?ml$/.test(file)
     && /dev\/roadmap\/|publish-roadmap/.test(readFileSync(join(dir, file), "utf8")));
@@ -259,7 +268,7 @@ test("only main pushes and the daily schedule can run the roadmap, without pull 
   for (const { source } of sources.values()) assert.ok(!source.startsWith("roadmap.yml/"));
   const workflow = readYaml(join(dir, "roadmap.yml"), "roadmap.yml");
   const { schedule, ...triggers } = workflow.on as { schedule: { cron: string }[] };
-  assert.deepEqual(triggers, { push: { branches: ["main"] } });
+  assert.deepEqual(triggers, { push: { branches: ["main"] }, workflow_dispatch: null });
   assert.equal(schedule.length, 1);
   assert.match(schedule[0].cron, /^[0-5]?\d 22 \* \* \*$/);
   assert.deepEqual(workflow.permissions, {});
@@ -277,10 +286,12 @@ test("only main pushes and the daily schedule can run the roadmap, without pull 
 test("the CLI refuses PR events, other branches and other repositories before calling GitHub", () => {
   const env = { PATH: "", GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: repo, GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: "push" };
   for (const change of [{ GITHUB_EVENT_NAME: "pull_request" }, { GITHUB_EVENT_NAME: "pull_request_target" },
-    { GITHUB_EVENT_NAME: "workflow_dispatch" }, { GITHUB_REF: "refs/heads/other" }, { GITHUB_REPOSITORY: "other/fork" }]) {
+    { GITHUB_EVENT_NAME: "workflow_run" }, { GITHUB_REF: "refs/heads/other" }, { GITHUB_REPOSITORY: "other/fork" },
+    { GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_REF: "refs/heads/other" },
+    { GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_REPOSITORY: "other/fork" }]) {
     const result = spawnSync(process.execPath, [join(import.meta.dirname, "issue.ts")],
       { env: { ...env, ...change }, encoding: "utf8" });
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /固定 Issue の更新は main の push と定時/);
+    assert.match(result.stderr, /固定 Issue の更新は main の push、定時、workflow_dispatch/);
   }
 });

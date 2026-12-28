@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { github, type Api } from "./api.ts";
+import { github, repo, type Api } from "./api.ts";
+import { latest, runTarget, type Target } from "./merge-target.ts";
 
 const titles = new Map([
   ["auto-merge", "読まずにマージ"],
@@ -7,6 +8,20 @@ const titles = new Map([
   ["read-all", "全部読む"],
 ]);
 const labels = [...titles.keys()].map((route) => `review:${route}`);
+
+// 同じ head に対しても、異なる PR や行き先で付いたステータスは使えない。
+function comparison({ head, number }: Target) {
+  return `https://github.com/${repo}/compare/main...${head}#main-pr-${number}`;
+}
+
+export function autoRoute(api: Api, target: Target) {
+  const status = latest(api, target.head, "review-route");
+  if (!status) return "missing";
+  const prefix = titles.get("auto-merge") + "：";
+  return status.state === "success" && status.creator.login === "github-actions[bot]" &&
+    status.target_url === comparison(target) && status.description?.startsWith(prefix) &&
+    status.description.slice(prefix.length).trim() ? "auto-merge" : "stop";
+}
 
 function readRoute(file: string) {
   try {
@@ -24,7 +39,7 @@ function readRoute(file: string) {
 type Label = { name: string };
 type Pull = { state: string; head: { sha: string }; labels: Label[] };
 
-export function publish(api: Api, number: string, sha: string, file: string): void {
+export function publish(api: Api, number: string, sha: string, file: string, target?: Target): void {
   if (!/^[1-9]\d*$/.test(number) || !/^[0-9a-f]{40}$/.test(sha) || !file) {
     throw new Error("使い方: node dev/github/review-route.ts <PR 番号> <コミットの SHA> <route の出力ファイル>");
   }
@@ -32,6 +47,7 @@ export function publish(api: Api, number: string, sha: string, file: string): vo
   api("POST", `statuses/${sha}`, {
     context: "review-route", state: result ? "success" : "error",
     description: result?.description ?? "レビューの区分を評価できません。判定のログを確認してください。",
+    target_url: target?.number === Number(number) && target.head === sha ? comparison(target) : undefined,
   });
 
   // ステータスは判定したコミットに残す。PR のラベルは書く直前に head を確かめ、
@@ -57,5 +73,7 @@ export function publish(api: Api, number: string, sha: string, file: string): vo
 
 if (import.meta.main) {
   const [number, sha, file] = process.argv.slice(2);
-  publish(github, number, sha, file);
+  const target = process.env.GITHUB_EVENT_NAME === "workflow_run"
+    ? runTarget(JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH!, "utf8"))) : undefined;
+  publish(github, number, sha, file, target);
 }
