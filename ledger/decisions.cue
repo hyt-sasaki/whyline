@@ -322,6 +322,15 @@ nodes: "DEC-v61g": {
 	depends_on:    ["REQ-c8zs", "REQ-2cmn"]
 }
 
+nodes: "DEC-t3kc": {
+	kind:          "Decision"
+	title:         "編集を判定できないときも、コマンドと同じく、理由をエージェントに知らせる"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "終了コード 1 と標準エラーはエージェントに届かない。フックに渡る欄の名前が変わると、編集の守りが働かないまま作業が進み、CI で落ちるまで気づけなかった。止めない方針（DEC-rn4d）は変えない。止めると、壊れた paths.cue を直す編集もできない。PreToolUse と分からない入力にこの形で答えると、別のフックの出力として読まれるおそれがあるので、標準エラーのままにする"
+	depends_on:    ["SPEC-7dhv"]
+}
+
 nodes: "DEC-9wq4": {
 	kind:          "Decision"
 	title:         "whyline 自身の開発でも検査側と実装側を分け、開発用の道具の dev/ は検査側に数える"
@@ -388,6 +397,16 @@ nodes: "DEC-v8cr": {
 	depends_on:    ["REQ-csb2", "REQ-8nye"]
 }
 
+nodes: "DEC-c5hj": {
+	kind:          "Decision"
+	title:         "飛ばした受け入れテストは、理由や環境によらず違反にする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "飛ばしたテストは何も確かめないのに、要件は確かめ済みとして数えられる。失敗するテストに skip を付けるだけで、違反 0 件になった。まだ作っていないものには、実装待ちの印がある。理由つきの skip を許すと、理由が本当かを機械で見分けられない"
+	revisit_if:    "決まった OS でしか動かない要件を持つ導入先が出たとき"
+	depends_on:    ["REQ-8nye", "SPEC-v6tn"]
+}
+
 nodes: "DEC-x4mt": {
 	kind:          "Decision"
 	title:         "lint に Oxlint を使い、検査を止めるコメントは lint とは別の検査で見つける"
@@ -428,6 +447,16 @@ nodes: "DEC-p6zk": {
 	supersedes:    ["DEC-3cs0"]
 }
 
+nodes: "DEC-54cd": {
+	kind:          "Decision"
+	title:         "whyline check は、変更の検査がどのコミットの範囲を見たかを毎回出す"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "コミットの前に走らせると、変更を見ていないのに違反 0 と出て、通ったと読まれる。未コミットの変更も調べる案は、同じコミットで CI と結果が分かれる。変更があるときだけ知らせる案も出力が変わり、REQ-w6k2 に反する。評価できないとして止める案は、作業の途中で使えない。定義ファイルとテストは作業ツリーから読むので、見ていないと言うのは変更の検査だけにする"
+	revisit_if:    "毎回出しても、コミットの前の結果を合格と読む例が続いたとき"
+	depends_on:    ["SPEC-3a8s"]
+}
+
 nodes: "DEC-g4rp": {
 	kind:          "Decision"
 	title:         "REQ を束ねる見出しの種類を SPEC から GROUP に変え、15 件の番号を付け直す"
@@ -466,6 +495,15 @@ nodes: "DEC-ak7y": {
 	depends_on:    ["REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th"]
 }
 
+nodes: "DEC-5f2c": {
+	kind:          "Decision"
+	title:         "設定を読み解けないときは、どの版のどのファイルかを git show に渡せる形で出す"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "読む設定は 5 つあり、基点と HEAD の両方を読むので、候補は 10 通りになる。いまは構文の誤りだけが出て、どれを直すか分からない。基点の側が壊れていると、手元のファイルを見ても誤りが見つからない。「版:パス」なら、git show に渡して壊れた中身をそのまま見られる。何が悪いかの文は読み解く道具ごとに違うので、文は決めない"
+	depends_on:    ["SPEC-8wxb"]
+}
+
 nodes: "DEC-h7mk": {
 	kind:          "Decision"
 	title:         "検査側に数えるフックは、Claude Code と Codex がリポジトリから読む 3 つの設定に書かれたものにする"
@@ -474,6 +512,15 @@ nodes: "DEC-h7mk": {
 	why:           "利用者のホームの設定や settings.local.json は PR の差分に出ない。git のフックは置き場が道具ごとに違い、多くは mise のタスクから数えられる。Codex は hooks.json と config.toml の両方を読むので、片方だけでは抜けられる。Claude Code の手引きは command と args を分ける形をすすめるので、args も読む。引数に渡しただけのファイルも数えるが、多く数えても PR を分ける手間で済む。数え漏らすと、検査を弱める変更が実装と同じ PR に入る"
 	revisit_if:    "対応するエージェントが増えたとき、または、呼んでいないファイルが検査側に数えられて PR を分けることが 2 回起きたとき"
 	depends_on:    ["REQ-2vgv", "REQ-2cmn"]
+}
+
+nodes: "DEC-d0ce": {
+	kind:          "Decision"
+	title:         "コマンドの行き先が作業フォルダーの外かは、リンクをたどった実体の場所で決める"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "パスの文字だけで見ると、中に置いたリンクを通して外のファイルを消すコマンドが通る。編集の判定はすでに実体で見ている。リンクを通る引数をすべて外とみなす案は、中どうしを結ぶリンクやリンク自身の削除まで止める。最後のリンクをたどらないのは、rm がリンクの先を消さないため"
+	depends_on:    ["SPEC-2g45"]
 }
 
 nodes: "DEC-w2gx": {

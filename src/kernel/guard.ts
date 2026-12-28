@@ -1,42 +1,17 @@
-import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, readlinkSync } from "node:fs";
-import { dirname, isAbsolute, join, parse, relative, sep } from "node:path";
+import { existsSync } from "node:fs";
+import { join, relative, sep } from "node:path";
 import { deny, notifyBeforeTool, readHook } from "../external/agent-hook.ts";
 import { disableLazyFetch, git, nulList, requireBase } from "../external/git.ts";
 import { basePolicy } from "../external/opa.ts";
+import { physicalPath } from "../external/symlinks.ts";
 import { ledgerFiles } from "./ledger-files.ts";
 import {
   PATH_TABLE, type Side, committedChanges, isPendingMarker, readPrefixesAsync, sideClassifier,
 } from "./paths.ts";
 
-function linkTarget(root: string, path: string): string | undefined {
-  // Git gives us the physical root. Its ancestors cannot be links.
-  if (path === sep || path === root || root.startsWith(path + sep)) return;
-  if (path.startsWith(root + sep)) {
-    return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() ? readlinkSync(path) : undefined;
-  }
-  // An alias of the repository (or an ancestor such as /tmp) is outside Node's read grant.
-  // Ask only for the link text. The absolute path is a single argument, never shell input.
-  const link = spawnSync("readlink", [path], { encoding: "utf8" });
-  if (link.error) throw link.error;
-  if (link.status === 0) return link.stdout.replace(/\n$/, "");
-  if (link.status !== 1) throw new Error(link.stderr.trim() || "readlink failed");
-}
-
-// Resolve each link before the next "..", including links to files that do not exist yet.
-function localPath(cwd: string, path: string, links = 0): string | undefined {
-  if (!path || !isAbsolute(cwd)) throw new Error("missing path or cwd");
+function localPath(cwd: string, path: string): string | undefined {
   const root = process.cwd();
-  const absolute = isAbsolute(path) ? path : cwd + sep + path;
-  let current = parse(absolute).root;
-  const parts = absolute.slice(current.length).split(sep);
-  for (const [i, part] of parts.entries()) {
-    current = join(current, part);
-    const target = linkTarget(root, current);
-    if (!target) continue;
-    if (links >= 40) throw new Error(`too many symbolic links: ${path}`);
-    return localPath(dirname(current), [target, ...parts.slice(i + 1)].join(sep), links + 1);
-  }
+  const current = physicalPath(cwd, path);
   if (current.startsWith(root + sep)) return relative(root, current).split(sep).join("/");
 }
 

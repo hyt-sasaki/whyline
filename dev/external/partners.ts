@@ -42,7 +42,7 @@ export const partners: Partner[] = [
   ] },
   { name: "npm", commands: ["npm", "npx"], places: ["dev/sandbox.ts"] },
   { name: "tar", commands: ["tar"], places: ["dev/external/git.ts"] },
-  { name: "readlink", commands: ["readlink"], places: ["src/kernel/guard.ts"] },
+  { name: "readlink", commands: ["readlink"], places: ["src/external/symlinks.ts"] },
   { name: "シェル", commands: ["/bin/sh"], places: ["src/external/git.ts", "src/external/opa.ts"] },
   { name: "whyline", commands: ["./node_modules/.bin/whyline"], imports: ["@whyline/kit"], places: ["apm/.apm/hooks/session-start.cjs", layers] },
   { name: "Oxigraph", imports: ["oxigraph"], places: ["src/kernel/graph.ts", "src/tools/query.ts"] },
@@ -53,7 +53,7 @@ export const partners: Partner[] = [
   { name: "dependency-cruiser", imports: ["dependency-cruiser"], places: [".dependency-cruiser.mjs", "config/dependency-cruiser.cjs", "dev/deps-diff.ts", layers] },
   { name: "Node.js", imports: ["child_process"], places: [
     "src/main.ts", "src/kernel/changes.ts", "src/tools/test.ts", "dev/", "apm/.apm/hooks/", "config/layers/",
-    "src/external/cue.ts", "src/external/git.ts", "src/external/opa.ts", "src/kernel/guard.ts", policy,
+    "src/external/cue.ts", "src/external/git.ts", "src/external/opa.ts", "src/external/symlinks.ts", policy,
     workflows + "required-checks.ts", workflows + "ruleset-apply.ts", workflows + "check-workflows.test.ts", workflows + "ruleset-apply.test.ts",
     workflows + "merge-route.ts",
     "scenarios/UC-08.implement-a-req/01-add-acceptance.patch", layers,

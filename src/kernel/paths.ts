@@ -37,12 +37,13 @@ export function isPendingMarker(path: string, ref?: string) {
 }
 
 export function committedChanges(base: string) {
-  const fork = git("merge-base", base, "HEAD").trim();
-  const diff = nulList(git("diff", "--name-status", "--no-renames", "--ignore-submodules=none", "-z", fork, "HEAD", "--"));
+  const head = git("rev-parse", "HEAD").trim();
+  const fork = git("merge-base", base, head).trim();
+  const diff = nulList(git("diff", "--name-status", "--no-renames", "--ignore-submodules=none", "-z", fork, head, "--"));
   // REQ-8nye permits implementation to remove a pending marker, but not add or edit it.
   const paths = diff.filter((path, i) =>
     i % 2 === 1 && !(diff[i - 1] === "D" && isPendingMarker(path, fork)));
-  return { fork, paths };
+  return { fork, head, paths };
 }
 
 export function readTable(files: string[], cwd?: string): PathTable {
