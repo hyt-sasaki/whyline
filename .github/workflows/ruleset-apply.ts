@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { isDeepStrictEqual } from "node:util";
-import { array, record, registry, repo, requiredSources } from "./required-checks.ts";
+import { array, githubActionsId, integrationDiff, record, registry, repo, requiredSources } from "./required-checks.ts";
 
 const apiRoot = `repos/${repo}`;
 const required = "required_status_checks";
@@ -43,14 +43,26 @@ export function applyRequiredChecks(
   }
 
   const additions = names.filter((name) => !contexts.has(name)).sort();
-  const removals = [...contexts.keys()].filter((name) => !names.includes(name)).sort();
-  if (additions.length === 0 && removals.length === 0) {
+  const removals: string[] = [];
+  const changes: string[] = [];
+  const checks = [];
+  for (const [name, item] of contexts) {
+    if (!names.includes(name)) {
+      removals.push(name);
+      continue;
+    }
+    const diff = integrationDiff(item.integration_id);
+    if (diff) changes.push(`~ ${name} (${diff})`);
+    checks.push(diff ? { ...item, integration_id: githubActionsId } : item);
+  }
+  if (additions.length === 0 && removals.length === 0 && changes.length === 0) {
     print("必須チェックに差分はありません。");
     return;
   }
   print(`${repo} の main（ruleset #${branch.ruleset_id}）`);
-  for (const name of additions) print(`+ ${name}`);
-  for (const name of removals) print(`- ${name}`);
+  for (const name of additions) print(`+ ${name} (integration_id: ${githubActionsId})`);
+  for (const name of removals.sort()) print(`- ${name}`);
+  for (const change of changes.sort()) print(change);
   if (!yes) {
     print("差分を表示しただけです。反映するには管理者が --yes を付けて実行してください。");
     return;
@@ -63,7 +75,7 @@ export function applyRequiredChecks(
   // The API replaces the rules array. Keep every other rule and parameter from the read.
   const updated = { ...statusRule, parameters: {
     ...parameters,
-    required_status_checks: [...names].sort().map((name) => contexts.get(name) ?? { context: name }),
+    required_status_checks: [...checks, ...additions.map(context => ({ context, integration_id: githubActionsId }))],
   } };
   api("PUT", endpoint, { rules: rules.map((rule) => rule === statusRule ? updated : rule) });
   print("必須チェックを反映しました。");
