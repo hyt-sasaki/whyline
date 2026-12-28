@@ -1,0 +1,104 @@
+import { mergeOrder } from "../dashboard/graph.ts";
+
+export type Pull = { number: number; head: string; before: number[] };
+export type Trial =
+  | { conflict: number; mergeMs: number }
+  | { failed: string[]; mergeMs: number; setupMs: number; checkMs: number };
+
+export function order(pulls: Pull[]) {
+  const ready = new Set<number>();
+  const waiting = [];
+  const ordered = [];
+  for (const { cycle, ...pull } of mergeOrder(pulls)) {
+    const missing = pull.before.filter(n => !ready.has(n));
+    if (cycle || missing.length) {
+      waiting.push({ number: pull.number, reason: cycle ? "先に入れる PR が循環" : "先に入れる PR 待ち", missing });
+      continue;
+    }
+    ready.add(pull.number);
+    ordered.push(pull);
+  }
+  return { ordered, waiting };
+}
+
+const numbers = (pulls: Pull[]) => pulls.map(p => p.number);
+
+// 先に入れる PR を外したら、それを待つ PR も外す。残した組の順序は変えない。
+function without(pulls: Pull[], removed: number[]) {
+  const absent = new Set(removed);
+  return pulls.filter(p => {
+    if (p.before.some(n => absent.has(n))) absent.add(p.number);
+    return !absent.has(p.number);
+  });
+}
+
+// 両半分が通っても、境目をまたぐ組がある。外す単位を半分ずつ細かくし、
+// どの 1 本を外しても同じ検査が落ちなくなるまで絞る。
+function narrow(pulls: Pull[], fails: (subset: Pull[]) => boolean) {
+  let group = pulls;
+  for (let size = Math.ceil(group.length / 2); group.length > 1;) {
+    let reduced = false;
+    for (let i = 0; i < group.length; i += size) {
+      const subset = without(group, numbers(group.slice(i, i + size)));
+      if (!subset.length || !fails(subset)) continue;
+      group = subset;
+      size = Math.ceil(group.length / 2);
+      reduced = true;
+      break;
+    }
+    if (reduced) continue;
+    if (size === 1) break;
+    size = Math.ceil(size / 2);
+  }
+  return group;
+}
+
+export function search(ordered: Pull[], run: (pulls: Pull[]) => Trial) {
+  const trials = new Map<string, Trial & { pulls: number[] }>();
+  function test(pulls: Pull[]) {
+    const ids = numbers(pulls);
+    const key = ids.join(",");
+    const known = trials.get(key);
+    if (known) return known;
+    const result = { pulls: ids, ...run(pulls) };
+    trials.set(key, result);
+    return result;
+  }
+  const groups = [];
+  let remaining = ordered;
+  let baseline: string[] = [];
+  while (remaining.length) {
+    const result = test(remaining);
+    if ("failed" in result && !result.failed.length) break;
+    let group: Pull[];
+    if ("conflict" in result) {
+      const prefix = remaining.slice(0, result.pulls.indexOf(result.conflict) + 1);
+      group = narrow(prefix, subset => {
+        if (!subset.some(p => p.number === result.conflict)) return false;
+        const smaller = test(subset);
+        return "conflict" in smaller && smaller.conflict === result.conflict;
+      });
+    } else {
+      const main = test([]);
+      if ("conflict" in main) throw new Error("main だけで競合しました。");
+      baseline = main.failed;
+      const task = result.failed.find(name => !baseline.includes(name));
+      if (!task) break;
+      group = narrow(remaining, subset => {
+        const smaller = test(subset);
+        return "failed" in smaller && smaller.failed.includes(task);
+      });
+    }
+    // 前提を外したまま後続だけを試せない。前提は残して、ほかの PR ともう一度確かめる。
+    const required = new Set(group.flatMap(p => p.before));
+    const excluded = numbers(group).filter(n => !required.has(n));
+    const rest = without(remaining, excluded);
+    const deferred = numbers(remaining).filter(n => !excluded.includes(n) && !rest.some(p => p.number === n));
+    const observed = test(group);
+    groups.push({ pulls: numbers(group), required: [...required], excluded, deferred,
+      ...("conflict" in observed ? { conflict: observed.conflict } : { failed: observed.failed.filter(t => !baseline.includes(t)) }) });
+    remaining = rest;
+  }
+  const status = !ordered.length ? "empty" : baseline.length ? "inconclusive" : groups.length ? "failed" : "passed";
+  return { status, baseline, groups, remaining: numbers(remaining), trials: [...trials.values()] };
+}
