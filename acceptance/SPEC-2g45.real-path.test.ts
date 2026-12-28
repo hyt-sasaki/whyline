@@ -15,6 +15,7 @@ test("rm -rf の行き先が外かを、リンクをたどった実体の場所�
   mkdirSync(join(cwd, "docs/old"), { recursive: true });
   symlinkSync(other, join(cwd, "link"));
   symlinkSync("docs", join(cwd, "inner"));
+  symlinkSync("loop", join(cwd, "loop"));
   const alias = join(other, "alias");
   symlinkSync(cwd, alias);
 
@@ -25,11 +26,15 @@ test("rm -rf の行き先が外かを、リンクをたどった実体の場所�
     [cwd, "rm -rf link/not-there/yet", true],
     [cwd, "rm -rf link/../x", true], // The parent of the link's target, not of the link.
     [cwd, "cd link && rm -rf sub", true],
+    [cwd, "env -C link rm -rf sub", true],
+    [cwd, "env -C link sh -c 'cd .. && rm -rf docs'", true], // The shell starts in the real folder, so cd .. leads out.
+    [cwd, `rm -rf loop/x ${other}/sub`, true], // A link that leads nowhere must not hide the other arguments.
     // 対：リンクを通っても、消えるものが中にある
     [cwd, "rm -rf link", false],
     [cwd, "rm -rf inner/old", false],
     [cwd, "rm -rf inner/", false],
     [cwd, "rm -rf not-there/yet", false],
+    [cwd, "env -C inner rm -rf old", false],
     [cwd, "cd link && cd .. && rm -rf docs", false], // cd .. goes back the way the shell came.
     [alias, "rm -rf docs", false],
     [alias, `rm -rf ${alias}/docs`, false],
