@@ -132,6 +132,7 @@ capabilityMap: {
 		{id: "REQ-ne7m", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-nq55", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-b8mt", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
+		{id: "SPEC-2g45", entry: "Hooks / CI / 規約", condition: "境界・状態"},
 		{id: "REQ-hq6t", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-j9tf", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-p8th", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},

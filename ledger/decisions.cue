@@ -466,6 +466,15 @@ nodes: "DEC-ak7y": {
 	depends_on:    ["REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th"]
 }
 
+nodes: "DEC-d0ce": {
+	kind:          "Decision"
+	title:         "コマンドの行き先が作業フォルダーの外かは、リンクをたどった実体の場所で決める"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "パスの文字だけで見ると、中に置いたリンクを通して外のファイルを消すコマンドが通る。編集の判定はすでに実体で見ている。リンクを通る引数をすべて外とみなす案は、中どうしを結ぶリンクやリンク自身の削除まで止める。最後のリンクをたどらないのは、rm がリンクの先を消さないため"
+	depends_on:    ["SPEC-2g45"]
+}
+
 nodes: "DEC-h7mk": {
 	kind:          "Decision"
 	title:         "検査側に数えるフックは、Claude Code と Codex がリポジトリから読む 3 つの設定に書かれたものにする"

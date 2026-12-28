@@ -165,7 +165,7 @@ nodes: "REQ-w6k2": {
 nodes: "GROUP-qv2f": {
 	kind:  "Group"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
+	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "SPEC-2g45", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
 }
 
 nodes: "REQ-pjre": {
@@ -306,6 +306,15 @@ nodes: "REQ-k602": {
 	statement: "whyline guard は、シェルのコマンドを読み解き、次の項目を持つ JSON を決まりの input として渡す。項目は足すだけにし、名前か意味を変えるときは version を上げる。version：1。tool：shell。text：打たれた文字のまま。commands：実行されるコマンドの一覧。problems：読み解けなかった理由の一覧。commands の 1 件が持つ項目は、argv（前置きを除いた本体。先頭はパスを外した名前）、cwd（動く場所。前の cd を反映する）、via（前に付いたコマンド。外側から順に argv を持つ）、args_from_stdin（残りの引数が標準入力で決まるか）、dynamic（実行時に決まる語の、argv での位置）、outside（作業フォルダーの外を指す引数）、git（git のときだけ。subcommand と、その後ろの args）"
 	verify:    "test"
 	category:  "interface"
+	serves:    ["REQ-j9tf"]
+}
+
+nodes: "SPEC-2g45": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "whyline guard は、引数が作業フォルダーの外を指すか（REQ-k602 の outside）を、シンボリックリンクをたどった実体の場所で決める。途中のフォルダーがリンクなら、その先で見る。最後の要素がリンクで、末尾に / がなければ、消えるのはリンクだけなので、リンクの置き場所で見る。まだないパスは、ある所までたどって見る。作業フォルダーをリンクの名前で開いていても、実体で比べる"
+	verify:    "test"
+	category:  "function"
 	serves:    ["REQ-j9tf"]
 }
 
