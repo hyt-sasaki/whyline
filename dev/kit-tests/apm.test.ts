@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { pathToFileURL } from "node:url";
+import { nodePermissions } from "../../src/kernel/permissions.ts";
+import { meta as guard } from "../../src/tools/guard.ts";
 import { sandbox } from "../sandbox.ts";
 
 const kit = join(import.meta.dirname, "../..");
@@ -76,6 +79,11 @@ test("the packed kit guards edits before opt-in and only the chosen commands aft
     const cwd = join(root, "src");
     mkdirSync(cwd);
     writeFileSync(join(cwd, "work.ts"), "// implementation\n");
+    // Each Node process reports once. The installed hooks must start just the restricted guard.
+    const spy = join(root, ".git", "guard-argv.mjs");
+    writeFileSync(spy, "console.error(JSON.stringify(process.execArgv));\n");
+    const flags = nodePermissions(guard.category, [realpathSync(root), realpathSync(join(root, "node_modules/@whyline/kit"))]);
+    const NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ""} --import=${pathToFileURL(spy).href}`;
     function hook(file: string) {
       const { hooks } = JSON.parse(read(file));
       assert.equal(hooks.SessionStart.length, 1, file);
@@ -85,10 +93,13 @@ test("the packed kit guards edits before opt-in and only the chosen commands aft
         const commands = matches.flatMap((group) => group.hooks);
         assert.equal(commands.length, 1, file + " " + tool_name);
         if (tool_name === "Bash") assert.equal(matches[0].matcher, "^Bash$");
-        const stdout = execFileSync("sh", ["-c", commands[0].command], {
-          cwd, env, encoding: "utf8", timeout: 10_000,
+        const { stdout, stderr, status, error } = spawnSync("sh", ["-c", commands[0].command], {
+          cwd, env: { ...env, NODE_OPTIONS }, encoding: "utf8", timeout: 10_000,
           input: JSON.stringify({ cwd, hook_event_name: "PreToolUse", tool_name, tool_input }),
         });
+        assert.ifError(error);
+        assert.equal(status, 0, stderr);
+        assert.equal(stderr, JSON.stringify(flags) + "\n", file + " " + tool_name);
         if (!stdout) return;
         const output = JSON.parse(stdout).hookSpecificOutput;
         assert.equal(output.hookEventName, "PreToolUse", stdout);
