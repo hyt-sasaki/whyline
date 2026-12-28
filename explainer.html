@@ -88,8 +88,8 @@ pre{max-width:100%;padding:14px 16px;background:#142f3b;color:#f0faf7;overflow-x
 <h1>その import に、検査を足す？</h1>
 <p class="intro">製品の <code>src/</code> から開発用の <code>dev/</code> を読み込むと、<a href="https://github.com/hyt-sasaki/whyline/blob/12da15c/src/tsconfig.build.json#L3-L9" >配布物の組み立て</a>で止まります。同じ検査を CI に重ねると、費用と待ち時間が増えます。<strong>今回変えるのはレビュー手順だけです。</strong>検査を足す前に防ぎ方を選ぶ表を加えます。</p>
 <div class="notice">
-<p><strong>未検証 4 件</strong>　GitHub が読み取りを拒みました（HTTP 403）。</p>
-<p>外部依存を含むスキルの再配置（APM）、スキルの照合、<code>main</code> の必須検査の照合、Issue #133 の本文の自動照合が残っています。<strong>全体の検査は通っていません。</strong> <a href="#pending" >記録を見る</a></p>
+<p><strong>未検証 2 件</strong>　検査の担当がこのコミットで全検査の通過と実例 5 件のマージを確認しました。</p>
+<p>外部依存を含めてスキルを再配置した後の差分と、Issue #133 の本文の自動照合は、手元で GitHub が読み取りを拒んだため未確認です（HTTP 403）。<a href="#pending" >記録を見る</a></p>
 </div>
 </header>
 <section>
@@ -200,9 +200,9 @@ head changed: exit 1, PUT 0</pre>
 <summary>配置先 2 ファイルと apm.lock.yaml、出力 34 場面</summary>
 <dl>
 <dt>確かめたこと</dt><dd>今回のスキルを配置すると何が更新されるか。利用者から見える出力が変わらないか。</dd>
-<dt>自動の検査で足りない理由</dt><dd>通常のスキルの照合は外部依存の取得で止まりました。手元のファイルを使い、変更分だけを再現できるか調べました。</dd>
+<dt>自動の検査で足りない理由</dt><dd>スキルの照合では、今回の差分が意図した配置先とハッシュだけに限られるかまでは分かりません。手元でも変更前後を比べました。</dd>
 <dt>確かめ方と結果</dt><dd>隔離した作業場所で外部依存 4 件を外し、変更前後のスキルを APM で配置しました。以前の <a href="https://github.com/hyt-sasaki/whyline/pull/358" >#358</a> でも同じ方法で確定済みの差分を再現しました。今回は配置先 2 ファイルと <code>apm.lock.yaml</code> のハッシュ 4 か所だけに差分があります。出力を比較できた 34 場面に違いはありません。通った。</dd>
-<dt>これで足りると言える理由</dt><dd>手元で再現した配置先は元のファイルと同じ内容で、<code>apm.lock.yaml</code> の残りは変更前のままです。外部依存まで含めた配置の再現は次の項目に残しました。</dd>
+<dt>これで足りると言える理由</dt><dd>手元で再現した配置先は元のファイルと同じ内容で、<code>apm.lock.yaml</code> の残りは変更前のままです。外部依存を含むスキルとロックの一致は、検査の担当が同じコミットで確認した <a href="https://github.com/hyt-sasaki/whyline/blob/12da15c/mise.toml#L42-L44" ><code>check:skills</code></a> の通過が根拠です。</dd>
 </dl>
 <pre tabindex="0">$ apm install
 [*] Updated local content in 0.3s.
@@ -220,23 +220,25 @@ $ mise run output:diff -- a915f92772e12183d310514d1d7867e463aacd8b 12da15caa335c
 <p>上段の APM は外部依存を外したコピーで実行しました。変更前後の比較元はこの PR が分岐した <code>main</code> です。</p>
 </details>
 <details class="evidence" id="pending">
-<summary>未検証の 4 件と、全体の検査が止まった理由</summary>
+<summary>未検証 1　外部依存を含めて再配置した後の差分</summary>
 <dl>
-<dt>確かめたこと</dt><dd>外部依存を含む APM の再配置、スキルの照合、<code>main</code> の必須検査の照合、Issue #133 の本文の自動照合です。</dd>
-<dt>自動の検査で足りない理由</dt><dd>4 件とも自動で確かめられますが、GitHub から依存先や設定、本文を読み取る必要があります。</dd>
-<dt>確かめ方と結果</dt><dd>通常の APM の配置に失敗しました。全体の検査で通らなかったのはスキルと必須検査の照合です。Issue の本文は公開ページで読めましたが、自動照合は警告を出しました。未検証（HTTP 403）。</dd>
-<dt>これで足りると言える理由</dt><dd>まだ足りません。読み取りができる環境で同じコミットを使い、通常の配置で差分が出ないこと、全体の検査が通ること、本文の照合に警告が出ないことを確かめる必要があります。</dd>
+<dt>確かめたこと</dt><dd>外部依存 4 件を含む通常の設定でスキルを再配置した後、ファイルに差分が出ないか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>検査の担当が確認した全検査には <code>check:skills</code> と <code>check:workflows</code> も含まれます。前者は配置済みのスキルを照合します。単独で再配置した直後の差分は別に確かめる必要があります。</dd>
+<dt>確かめ方と結果</dt><dd>同じコミットのコピーで通常の配置を試しました。外部依存 4 件を取得できず、配置が完了しませんでした。未検証（HTTP 403）。</dd>
+<dt>これで足りると言える理由</dt><dd>既存の配置とロックの一致、今回の変更分は確認できました。外部依存を取得できる環境で再配置しても差分が出ないかは、この結果からは分かりません。</dd>
 </dl>
 <pre tabindex="0">$ apm install
-[x] Installation failed with 4 error(s) in 1.9s. No install transaction changes were committed.
-
-$ mise run check
-[check:skills] ERROR task failed
-$ mise run --continue-on-error check
-[check:skills]     - GitHub refused the anonymous request to github.com
-[check:workflows] workflow を照合できません: main の ruleset が読めません（HTTP 403）
-
-$ mise run body:check 133
+[x] Installation failed with 4 error(s) in 0.6s. No install transaction changes were committed.</pre>
+</details>
+<details class="evidence">
+<summary>未検証 2　Issue #133 の本文の自動照合</summary>
+<dl>
+<dt>確かめたこと</dt><dd>Issue #133 の本文にある ID を定義ファイルと照合できるか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>本文の自動照合は全検査に含まれません。GitHub から本文を取得して別に実行します。</dd>
+<dt>確かめ方と結果</dt><dd>公開ページで本文と履歴を読みました。自動照合は GitHub から本文を取得できず、警告を出しました。未検証（HTTP 403）。</dd>
+<dt>これで足りると言える理由</dt><dd>Issue の範囲と終わりの条件は本文で確認しました。ID の自動照合については結果を得られていません。</dd>
+</dl>
+<pre tabindex="0">$ mise run body:check 133
 本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</pre>
 </details>
 </section>
