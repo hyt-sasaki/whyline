@@ -466,15 +466,6 @@ nodes: "DEC-ak7y": {
 	depends_on:    ["REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th"]
 }
 
-nodes: "DEC-d0ce": {
-	kind:          "Decision"
-	title:         "コマンドの行き先が作業フォルダーの外かは、リンクをたどった実体の場所で決める"
-	status:        "agreed"
-	reversibility: "easy"
-	why:           "パスの文字だけで見ると、中に置いたリンクを通して外のファイルを消すコマンドが通る。編集の判定はすでに実体で見ている。リンクを通る引数をすべて外とみなす案は、中どうしを結ぶリンクやリンク自身の削除まで止める。最後のリンクをたどらないのは、rm がリンクの先を消さないため"
-	depends_on:    ["SPEC-2g45"]
-}
-
 nodes: "DEC-h7mk": {
 	kind:          "Decision"
 	title:         "検査側に数えるフックは、Claude Code と Codex がリポジトリから読む 3 つの設定に書かれたものにする"
@@ -483,6 +474,15 @@ nodes: "DEC-h7mk": {
 	why:           "利用者のホームの設定や settings.local.json は PR の差分に出ない。git のフックは置き場が道具ごとに違い、多くは mise のタスクから数えられる。Codex は hooks.json と config.toml の両方を読むので、片方だけでは抜けられる。Claude Code の手引きは command と args を分ける形をすすめるので、args も読む。引数に渡しただけのファイルも数えるが、多く数えても PR を分ける手間で済む。数え漏らすと、検査を弱める変更が実装と同じ PR に入る"
 	revisit_if:    "対応するエージェントが増えたとき、または、呼んでいないファイルが検査側に数えられて PR を分けることが 2 回起きたとき"
 	depends_on:    ["REQ-2vgv", "REQ-2cmn"]
+}
+
+nodes: "DEC-d0ce": {
+	kind:          "Decision"
+	title:         "コマンドの行き先が作業フォルダーの外かは、リンクをたどった実体の場所で決める"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "パスの文字だけで見ると、中に置いたリンクを通して外のファイルを消すコマンドが通る。編集の判定はすでに実体で見ている。リンクを通る引数をすべて外とみなす案は、中どうしを結ぶリンクやリンク自身の削除まで止める。最後のリンクをたどらないのは、rm がリンクの先を消さないため"
+	depends_on:    ["SPEC-2g45"]
 }
 
 nodes: "DEC-w2gx": {
