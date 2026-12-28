@@ -388,6 +388,16 @@ nodes: "DEC-v8cr": {
 	depends_on:    ["REQ-csb2", "REQ-8nye"]
 }
 
+nodes: "DEC-c5hj": {
+	kind:          "Decision"
+	title:         "飛ばした受け入れテストは、理由や環境によらず違反にする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "飛ばしたテストは何も確かめないのに、要件は確かめ済みとして数えられる。失敗するテストに skip を付けるだけで、違反 0 件になった。まだ作っていないものには、実装待ちの印がある。理由つきの skip を許すと、理由が本当かを機械で見分けられない"
+	revisit_if:    "決まった OS でしか動かない要件を持つ導入先が出たとき"
+	depends_on:    ["REQ-8nye", "SPEC-v6tn"]
+}
+
 nodes: "DEC-x4mt": {
 	kind:          "Decision"
 	title:         "lint に Oxlint を使い、検査を止めるコメントは lint とは別の検査で見つける"

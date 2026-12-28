@@ -3,7 +3,7 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "SPEC-8wxb", "REQ-h2vc", "REQ-e3mf", "REQ-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "SPEC-8wxb", "REQ-h2vc", "REQ-e3mf", "REQ-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
 }
 
 nodes: "REQ-t6kc": {
@@ -152,6 +152,15 @@ nodes: "REQ-29tc": {
 	statement: "whyline test は、受け入れテストのファイルが最後まで動いたことを確かめられなければ、そのファイルの終了コードが 0 でも違反にし、ファイルのパスを示す。読み込みやテストの途中で終わったときと、テストが 1 件もないときを含む。実装待ちの印があっても違反にする"
 	verify:    "test"
 	category:  "function"
+}
+
+nodes: "SPEC-v6tn": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "whyline test は、受け入れテストのファイルに飛ばしたテスト（Node.js の skip か todo）が 1 件でもあれば違反にし、ファイルとテストの名前を示す。describe ごと飛ばしたときは、describe の名前を示す。飛ばす理由が書いてあっても、実装待ちの印があっても違反にする。直し方には、テストを動かすことと、実装待ちなら ledger/pending に印を付けることを書く。決まった環境でしか動かないテストも飛ばさず、その環境で whyline test を実行する"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-8nye"]
 }
 
 nodes: "REQ-3xr7": {
