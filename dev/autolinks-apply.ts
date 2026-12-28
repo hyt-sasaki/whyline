@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
+import { gitOutput } from "./external/git.ts";
 import { repo, request } from "./github/api.ts";
 import { idFormat } from "./id-format.ts";
 
@@ -107,7 +107,7 @@ if (import.meta.main) {
       throw new Error("使い方: mise run autolinks:apply -- [--yes]");
     }
     if (process.env.CI) throw new Error("管理者の手元でだけ実行してください。");
-    const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8", timeout: 10_000 }).trim();
+    const git = (...args: string[]) => gitOutput(args, { timeout: 10_000 }).trim();
     applyAutolinks(configuredLinks(), args[0] === "--yes", autolinksApi, console.log, () => confirmMain(autolinksApi, git));
   } catch (error) {
     console.error(`自動リンクを反映できません: ${error instanceof Error ? error.message : String(error)}`);

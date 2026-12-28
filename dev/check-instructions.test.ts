@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-const tester = join(import.meta.dirname, "check-instructions.ts");
 const config = "config/instruction-rules.cue";
 // 本物の定義を使い、モデル名と ID ごとのデータだけをテスト用に差し替える。
 const schema = readFileSync(join(import.meta.dirname, "..", config), "utf8").split("\nmodels:", 1)[0];
@@ -47,9 +46,10 @@ function fixture(opts: Fixture = {}) {
     writeFileSync(join(root, path), contents);
   }
   try {
-    for (const folder of ["dev", "ledger", "config", ".github/workflows"]) mkdirSync(join(root, folder), { recursive: true });
-    copyFileSync(tester, join(root, "dev/check-instructions.ts"));
-    copyFileSync(join(import.meta.dirname, "check-base.ts"), join(root, "dev/check-base.ts"));
+    for (const folder of ["dev/external", "ledger", "config", ".github/workflows"]) mkdirSync(join(root, folder), { recursive: true });
+    for (const file of ["check-instructions.ts", "check-base.ts", "external/cue.ts", "external/git.ts"]) {
+      copyFileSync(join(import.meta.dirname, file), join(root, "dev", file));
+    }
     write("AGENTS.md", rootGuide(opts.rule ?? mark(instruction), opts.guidance) +
       (opts.artifacts ? "\n\n## Issue と PR の Artifacts\n\n" + opts.artifacts : ""));
     if (opts.skill !== undefined) {

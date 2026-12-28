@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
+import { gitOutput } from "../external/git.ts";
 import { tableFile } from "./assignments.ts";
 import { localDate } from "./weeks.ts";
 
@@ -17,8 +17,8 @@ export type History = {
 // main の先頭から第 1 親だけをたどる。日本時間で同じ日のうち、最初に出会うのがその日の最後のコミット。
 export function readHistory(head: string, count: (ledger: string[], paths: string[]) => DailyCounts,
     cwd = process.cwd()): History {
-  const git = (...args: string[]) => execFileSync("git", args, {
-    cwd, encoding: "utf8", timeout: 15_000, maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
+  const git = (...args: string[]) => gitOutput(args, {
+    cwd, timeout: 15_000, maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
   });
   const commits = new Map<string, string>();
   let truncated = true;

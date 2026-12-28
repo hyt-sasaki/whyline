@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readPrevious, type WeeklyRun } from "./audit-weekly.ts";
+import { gitOutput } from "./external/git.ts";
 import { github, list, repo } from "./github/api.ts";
 
 type Issue = { number: number; created_at: string; pull_request?: { merged_at: string | null } };
@@ -67,7 +67,7 @@ function counts(label: typeof requiredLabels[number]): Map<number, number> {
 
 function* timings(files: string[]): Generator<Timing> {
   for (const file of files) yield fromReport(file);
-  const dir = execFileSync("git", ["rev-parse", "--git-common-dir"], { encoding: "utf8" }).trim();
+  const dir = gitOutput(["rev-parse", "--git-common-dir"]).trim();
   let history: string;
   try {
     history = readFileSync(join(dir, "whyline-weekly.jsonl"), "utf8");

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, symlinkSync } from "node:fs";
 import { basename, join } from "node:path";
+import { gitOutput } from "./external/git.ts";
 import { sandbox } from "./sandbox.ts";
 
 const root = join(import.meta.dirname, "../scenarios");
@@ -10,7 +11,7 @@ type Expected = { exit: number; rules?: string[]; pending?: string[] };
 type Step = { patch: string; expected: Expected & { test?: Expected; route?: string; after?: string } };
 
 // Even when invoked from a Git hook, sandbox() and its children must use only the temporary repository.
-for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).trim().split("\n")) {
+for (const name of gitOutput(["rev-parse", "--local-env-vars"]).trim().split("\n")) {
   delete process.env[name];
 }
 
@@ -65,7 +66,7 @@ for (const scenario of readdirSync(root, { withFileTypes: true }).sort((a, b) =>
         symlinkSync(join(import.meta.dirname, "../node_modules", name), join(dir, "node_modules", name), "dir");
       }
     }
-    const git = (...args: string[]) => execFileSync("git", ["-c", "core.hooksPath=/dev/null", ...args], { cwd: dir });
+    const git = (...args: string[]) => gitOutput(["-c", "core.hooksPath=/dev/null", ...args], { cwd: dir });
     function run({ patch, expected }: Step) {
       git("apply", "--index", "--", join(folder, patch));
       git("-c", "user.name=Whyline Sandbox", "-c", "user.email=sandbox@example.invalid",

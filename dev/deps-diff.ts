@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { extractArchive, gitOutput } from "./external/git.ts";
 
 const kit = join(import.meta.dirname, "..");
 const cli = join(kit, "node_modules/dependency-cruiser/bin/dependency-cruiser.mjs");
@@ -17,11 +18,10 @@ const key = (edge: Edge) => JSON.stringify(edge);
 const byKey = ([a]: readonly [string, unknown], [b]: readonly [string, unknown]) => a < b ? -1 : a > b ? 1 : 0;
 
 function inspect(ref: string): Edge[] {
-  const commit = execFileSync("git", ["rev-parse", "--verify", "--end-of-options", ref + "^{commit}"], { encoding: "utf8" }).trim();
+  const commit = gitOutput(["rev-parse", "--verify", "--end-of-options", ref + "^{commit}"]).trim();
   const dir = mkdtempSync(join(tmpdir(), "whyline-deps-"));
   try {
-    const archive = execFileSync("git", ["archive", commit, "src", "tsconfig.json", "package.json"], { maxBuffer: 32 * 1024 * 1024 });
-    execFileSync("tar", ["-xf", "-"], { cwd: dir, input: archive });
+    extractArchive(commit, ["src", "tsconfig.json", "package.json"], dir);
     symlinkSync(join(kit, "node_modules"), join(dir, "node_modules"), "dir");
     const result = JSON.parse(execFileSync(process.execPath,
       [cli, "--config", config, "--output-type", "json", "src"], {
