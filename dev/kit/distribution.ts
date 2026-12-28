@@ -8,7 +8,7 @@ export function filesUnder(dir: string) {
     .map(entry => join(entry.parentPath, entry.name).split(sep).join("/")).sort();
 }
 
-// #122 は配布の指定をフォルダー単位で、#402 は npm pack の結果と APM の実物をファイル単位で照合する。
+// #122 は package.json の配布指定と apm/ を、#402 は npm pack と apm/.apm/ に含まれるファイルを調べる。
 export function distribution(packed?: { path: string }[]) {
   const npm: string[] = packed?.map(file => file.path) ?? JSON.parse(readFileSync("package.json", "utf8")).files;
   const apm = packed ? filesUnder("apm/.apm") : ["apm/"];
