@@ -3,19 +3,20 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-e3mf", "REQ-n2qg", "REQ-wfs3", "REQ-29tc", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-h2vc", "REQ-e3mf", "REQ-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
 }
 
 nodes: "REQ-t6kc": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "名前が VIEW- と ID で始まる観点のファイル（.apm/skills/design-viewpoints/viewpoints/VIEW-xxxx.<名前>.md）を、whyline check はファイル名から観点としてグラフに加え、中身は読まない。観点を指す参照の扱いは REQ-nwaz に従う"
 	verify:    "test"
 	category:  "function"
+	serves:    ["REQ-nwaz"]
 }
 
 nodes: "REQ-eqx7": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "status が top のアーキテクチャ特性どうしで rank が重なると、重なった特性がそれぞれ違反になる"
 	verify:    "rule"
@@ -23,7 +24,7 @@ nodes: "REQ-eqx7": {
 }
 
 nodes: "REQ-v8wg": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "status が given_up のアーキテクチャ特性は、その特性を depends_on で直接指し、見直す条件（revisit_if）を持つ Decision がなければ違反になる。superseded の Decision は数えない"
 	verify:    "rule"
@@ -47,7 +48,7 @@ nodes: "REQ-mmw4": {
 }
 
 nodes: "REQ-zs6k": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "agreed の決定から depends_on だけを辿り、agreed 以外の決定（superseded の決定も含む）に届くと違反になる。supersedes は辿らない"
 	verify:    "rule"
@@ -79,7 +80,7 @@ nodes: "REQ-f8py": {
 }
 
 nodes: "REQ-zdez": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "cue を実行できない、cue vet が定義ファイルの誤りを示さずに失敗した、書き出しに失敗した、git の基準が取れない、知らないサブコマンドや不正な引数を渡した、ledger/ がない、規則が id・message・fix のいずれかを返さない、検査の処理がシグナルで止まり終了コードを返さない、のいずれかの場合は、評価できない（REQ-fk92 の 2）を返し、合格にしない"
 	verify:    "test"
@@ -87,27 +88,46 @@ nodes: "REQ-zdez": {
 }
 
 nodes: "REQ-fk92": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "違反は 1 件を JSON 1 行（rule・verdict・id・message・fix）で出し、verdict は violation とする。終了コードが 0 か 1 のときは、最後に、評価した規則の数（rules）と違反の件数（violations）だけを持つ JSON 1 行を出す。終了コードは 0（見つからず）・1（違反）・2（評価できない）のほかは返さない"
 	verify:    "test"
 	category:  "interface"
 }
 
-nodes: "REQ-e3mf": {
+nodes: "REQ-h2vc": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "whyline query impact <ID> は、指定した ID から影響を受ける REQ と、その受け入れテストを列挙する。影響を受ける REQ は起点の種類ごとに次のとおり。GOAL：その GOAL を goal に持つ REQ と、after でその GOAL の後に来る GOAL の REQ。GROUP：その GROUP の reqs に並ぶ REQ。REQ：その REQ 自身。DEC：deferred_by でその DEC を指す GOAL の REQ と、depends_on でその DEC を参照するものから辿った REQ"
+	statement: "変更の影響を受ける要件とテストが、直す前に分かる"
 	verify:    "test"
 	category:  "function"
 }
 
+nodes: "REQ-e3mf": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "whyline query impact <ID> は、指定した ID から影響を受ける REQ と、その受け入れテストを列挙する。影響を受ける REQ は起点の種類ごとに次のとおり。GOAL：その GOAL を goal に持つ REQ と、after でその GOAL の後に来る GOAL の REQ。GROUP：その GROUP の reqs に並ぶ REQ。REQ：その REQ 自身。DEC：deferred_by でその DEC を指す GOAL の REQ と、depends_on でその DEC を参照するものから辿った REQ"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-h2vc"]
+}
+
 nodes: "REQ-n2qg": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "whyline query impact <ID> は、影響を受ける REQ を 1 行に 1 件の JSON {\"req\": REQ の ID, \"tests\": [受け入れテストのパス]} で、REQ の ID の順に出し、終了コード 0 で終わる。影響を受ける REQ がなければ何も出さずに 0 で終わる。受け入れテストのパスは acceptance/ の下で名前が REQ の ID と . で始まるものを、名前の順に並べる。指定した ID が定義ファイルにないときは評価できない（終了コード 2）"
 	verify:    "test"
 	category:  "interface"
+	serves:    ["REQ-h2vc"]
+}
+
+nodes: "SPEC-4wd7": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "whyline query impact は、REQ-e3mf で挙げた要件と仕様から先を、新しく見つからなくなるまでたどり、次の仕様も挙げる。挙げた要件に serves でつながる仕様と、挙げた要件か仕様の番号を文に書いている仕様"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-h2vc"]
 }
 
 nodes: "REQ-wfs3": {
@@ -127,7 +147,7 @@ nodes: "REQ-29tc": {
 }
 
 nodes: "REQ-3xr7": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "同じ条件で定義ファイルの REQ の件数を倍にしたとき、whyline check が使う CPU 時間は 2.5 倍を超えない。件数ごとの時間は 3 回の計測の中央値を使う"
 	verify:    "test"
@@ -145,23 +165,25 @@ nodes: "REQ-w6k2": {
 nodes: "GROUP-qv2f": {
 	kind:  "Group"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
+	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
 }
 
 nodes: "REQ-pjre": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "whyline route は、基点から HEAD までの差分のパスと大きさだけから、レビューの区分を 1 つ決める。区分は重い順に「全部読む」「要求とテストの差分だけ読む」「読まずにマージ」で、差分が当てはまるうちのいちばん重いものにする。check・hard に当たるパス、REQ-2cmn で検査側に加えるファイル、どの分類にも当たらないパスは「全部読む」、contract に当たるパスは「要求とテストの差分だけ読む」にする。impl の差分は、大きさが上限を超えるか行数が分からなければ「要求とテストの差分だけ読む」、そうでなければ「読まずにマージ」にする。大きさは行数とバイト数の両方で測り、削除は軽く数え、中身の変わらない移動は数えない。free のパスと、REQ-8nye で実装の PR に許す実装待ちの印の削除は数えない。同じ差分で paths.cue の分類を変えても、区分は軽くならない"
 	verify:    "test"
 	category:  "function"
+	serves:    ["REQ-w3ny", "REQ-kkd8"]
 }
 
 nodes: "REQ-6edn": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "whyline route は、区分を route、理由の一覧を reasons に入れた JSON 1 行だけを出し、終了コード 0 で終わる。区分は「全部読む」を read-all、「要求とテストの差分だけ読む」を read-contract、「読まずにマージ」を auto-merge とする。理由は、その区分になったもとのパスか、差分の大きさを含む文にする。基点は whyline check と同じく --base で指定でき、見つからなければ評価できない（終了コード 2）"
 	verify:    "test"
 	category:  "interface"
+	serves:    ["REQ-w3ny"]
 }
 
 nodes: "REQ-w3ny": {
@@ -181,7 +203,7 @@ nodes: "REQ-kkd8": {
 }
 
 nodes: "REQ-3aqd": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "whyline route は、REQ-6edn の JSON に、変更の種類の一覧を kinds として足す。種類は「製品」を product、「仕様」を spec、「開発」を development とする。差分のパスが paths.cue の kinds で product に当たれば製品、spec に当たれば仕様、どちらにも当たらなければ開発で、当て方は paths と同じにする。消したパスは基点の kinds、足したパスは HEAD の kinds、両方にあるパスは両方の kinds で決める。REQ-8nye で実装の PR に許す実装待ちの印の削除は数えない。当たった種類をすべて、product、spec、development の順に 1 回ずつ並べ、差分がなければ空の配列にする"
 	verify:    "test"
@@ -189,7 +211,7 @@ nodes: "REQ-3aqd": {
 }
 
 nodes: "REQ-8x8h": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "paths.cue の paths か kinds に書いた先頭のうち、最初のフォルダーは HEAD にあるのに HEAD のどのファイルにも当たらないものは、先頭ごとに違反になる。最初のフォルダーがまだない先頭と、ルートのファイルを指す先頭は、当たらなくても違反にしない"
 	verify:    "test"
@@ -197,7 +219,7 @@ nodes: "REQ-8x8h": {
 }
 
 nodes: "REQ-zvpj": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "paths.cue の paths に 1 行でも書いてあるとき、HEAD のファイルのうち paths のどの先頭にも当たらないものは違反になる。違反は最初のフォルダーごとに 1 件、ルートのファイルはファイルごとに 1 件とし、paths に足す行と、5 つの分類の選び方を案内する。whyline init の雛形の paths は、README.md、.github/、package-lock.json など、多くのリポジトリにあるファイルを分類しておく"
 	verify:    "test"
@@ -205,11 +227,12 @@ nodes: "REQ-zvpj": {
 }
 
 nodes: "REQ-2cmn": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "検査側のパスと実装側のパスを同じ差分で触ると違反になる。検査側は paths.cue の check・hard・contract に当たるパスで、「全部読む」と「要求とテストの差分だけ読む」の両方のレビューの区分を含む。mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルも検査側に数える。ただし、paths.cue で impl に当たるファイルは、そこから使われても実装側のまま数える。どちらの側にも数えないものは REQ-y9eb と REQ-c8zs に書く。フックの設定から呼ばれるファイルは REQ-2vgv で数える。ワークフローの run: 行から呼ばれるファイルは保留"
 	verify:    "rule"
 	category:  "function"
+	serves:    ["REQ-8nye", "REQ-2vgv", "REQ-695g"]
 }
 
 nodes: "REQ-2vgv": {
@@ -229,7 +252,7 @@ nodes: "REQ-8nye": {
 }
 
 nodes: "REQ-y9eb": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "REQ-2cmn は、paths と kinds の行だけを書いた ledger/paths.cue の変更が次の行に限られるとき、検査側に数えない。(1) 足す行：基点でその場所に分類がないか free で、足しても基点のどのファイルの分類も変わらないもの。(2) 消す行：HEAD でその先頭に当たるファイルがないもの。消したファイルの側は、基点の分類で決める。whyline guard は ledger/paths.cue の編集をどちらの側にも数えず、止めない。whyline route の区分は変えず、足した行の先頭と分類を理由の一覧の最初に出す"
 	verify:    "test"
@@ -245,7 +268,7 @@ nodes: "REQ-695g": {
 }
 
 nodes: "REQ-c8zs": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "REQ-2cmn は、ファイル名そのものを paths.cue に free と書いたファイルを、mise のタスク、package.json の scripts、受け入れテストから使われていても、検査側に数えない。docs/ のようなフォルダーの free に当たるファイルは、使われていれば検査側に数える"
 	verify:    "test"
@@ -253,39 +276,50 @@ nodes: "REQ-c8zs": {
 }
 
 nodes: "REQ-avk3": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "Claude Code と Codex の PreToolUse フックから呼ばれる whyline guard が、ブランチが検査側か実装側（REQ-2cmn）の片方だけに触っているとき、逆の側のファイルの編集を実行の前に拒否し、パスと理由を返す。1 回の編集で両方の側に触るときも拒否する。触った側は、手元にある PR の基点からの差分と、コミットしていない変更から数え、基点を取りに行かない。パスはリンクをたどった実体で、paths.cue の分類だけから判定する。free のパス、分類のないパス、リポジトリの外、REQ-8nye で実装の PR に許す印の削除は止めない。ledger/paths.cue の編集は REQ-y9eb に従う。止めないときは何も出力しない。判定できないときは、編集を止めず、理由を標準エラーに出して終了コード 1 を返す"
 	verify:    "test"
 	category:  "function"
 }
 
-nodes: "REQ-hq6t": {
+nodes: "REQ-j9tf": {
 	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "プロジェクトが禁じたコマンドを、エージェントは実行できない"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "REQ-hq6t": {
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "Claude Code と Codex の PreToolUse フックから呼ばれる whyline guard が、シェルのコマンドを、プロジェクトの選んだ決まりが拒否するとき、実行の前に理由を付けて拒否する。決まりは PR の基点の policy/ にある Rego で、package policy の deny が返した文字列を理由としてすべて返す。前置きのコマンドのあと、別のシェルに渡した文字列、コマンド置換の中で実行されるコマンドも判定に渡す（REQ-k602）。policy/ がなければ何も出力せず、whyline check は標準エラーに「コマンドの決まり：なし」と出す"
 	verify:    "test"
 	category:  "function"
+	serves:    ["REQ-j9tf"]
 }
 
 nodes: "REQ-k602": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "whyline guard は、シェルのコマンドを読み解き、次の項目を持つ JSON を決まりの input として渡す。項目は足すだけにし、名前か意味を変えるときは version を上げる。version：1。tool：shell。text：打たれた文字のまま。commands：実行されるコマンドの一覧。problems：読み解けなかった理由の一覧。commands の 1 件が持つ項目は、argv（前置きを除いた本体。先頭はパスを外した名前）、cwd（動く場所。前の cd を反映する）、via（前に付いたコマンド。外側から順に argv を持つ）、args_from_stdin（残りの引数が標準入力で決まるか）、dynamic（実行時に決まる語の、argv での位置）、outside（作業フォルダーの外を指す引数）、git（git のときだけ。subcommand と、その後ろの args）"
 	verify:    "test"
 	category:  "interface"
+	serves:    ["REQ-j9tf"]
 }
 
 nodes: "REQ-b8mt": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "キットは、推奨の決まりを package whyline.shell に 1 つずつ配る。git_force_push は強制 push、git_reset_hard は git reset --hard、git_clean は git clean、rm_rf_outside は作業フォルダーの外の rm -rf を拒否する。--force-with-lease を付けた push と、消さずに一覧を出す git clean -n は拒否しない。プロジェクトは policy/ に 1 行ずつ書いて選び、選ばなかった決まりは効かない。中身はプロジェクトに写さず、キットから読む"
 	verify:    "test"
 	category:  "function"
+	serves:    ["REQ-j9tf"]
 }
 
 nodes: "REQ-p8th": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "コマンドの決まりを選んだのに、OPA がない、基点が手元にない、決まりを評価できない、のいずれかのとき、whyline guard はコマンドを止めず、終了コード 0 で、理由をエージェントに毎回知らせる（フックの出力の additionalContext）。基点が手元にないときは、作業フォルダーに policy/ があれば選んだものとして扱う。whyline check は、作業フォルダーの policy/ を評価できないか、キットにない推奨の決まり（REQ-b8mt）を選んでいれば、評価できない（REQ-fk92 の 2）を返す"
 	verify:    "test"
@@ -315,7 +349,7 @@ nodes: "REQ-ndrt": {
 }
 
 nodes: "REQ-tbfe": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "L1 の実行スクリプトのコードが合計 300 行を超えると落ちる。300 行は入口と各ツールの本体に当て、共有の kernel は別に数えて記録する。AGENTS.md が 60 行を超えても落ちる"
 	verify:    "test"
@@ -401,7 +435,7 @@ nodes: "REQ-bt3z": {
 nodes: "GROUP-ew8p": {
 	kind:  "Group"
 	title: "続きの計画"
-	reqs:  ["REQ-v7k2", "REQ-gw3j", "REQ-d6aq", "REQ-qprx", "REQ-7hcx"]
+	reqs:  ["REQ-v7k2", "REQ-gw3j", "REQ-d6aq", "REQ-qprx", "REQ-7hcx", "SPEC-m8kt", "SPEC-r5ye"]
 }
 
 nodes: "REQ-v7k2": {
@@ -413,15 +447,16 @@ nodes: "REQ-v7k2": {
 }
 
 nodes: "REQ-gw3j": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "whyline query roadmap が、完了条件を満たした active の GOAL、先行する GOAL の status がすべて done の planned の GOAL、見直し条件（revisit_if）を持つ決定を一覧する。完了条件を満たしたとは、GOAL の done_when に並ぶ REQ のどれにも実装待ちの印がなく、そのうち verify が manual の REQ がすべて同じ GOAL の confirmed にあることをいう。done_when のない GOAL は完了条件を満たさない。1 行に 1 件の JSON {\"next\": \"finish\" | \"start\" | \"revisit\", \"id\": ID} を、finish、start、revisit の順、同じ next の中は ID の順に出し、終了コード 0 で終わる"
 	verify:    "test"
 	category:  "function"
+	serves:    ["REQ-qprx"]
 }
 
 nodes: "REQ-d6aq": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "active の GOAL が 1 つもなく、先行がすべて done の planned の GOAL が残っているとき、その GOAL に見送りの決定（DEC）がなければ違反になる。見送りの決定が superseded なら、見送りの記録がないものとして扱う"
 	verify:    "rule"
@@ -429,11 +464,29 @@ nodes: "REQ-d6aq": {
 }
 
 nodes: "REQ-7hcx": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "status が done の GOAL が完了条件（REQ-gw3j）を満たさなければ、その GOAL の違反になる。dropped の GOAL と、完了条件を満たした active の GOAL は違反にしない"
 	verify:    "rule"
 	category:  "function"
+}
+
+nodes: "SPEC-m8kt": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "GOAL の完了条件（REQ-gw3j）は、done_when に並ぶ要件に serves でつながる仕様も見る。どれか 1 つに実装待ちの印があるか、verify が manual で同じ GOAL の confirmed にないものがあれば、完了条件を満たさない。REQ-7hcx も同じ条件で見る。mark のある仕様は、この条件では見ない"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-qprx"]
+}
+
+nodes: "SPEC-r5ye": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "未決（mark が undecided）の仕様が残る GOAL は、完了条件（REQ-gw3j）を満たさない。見るのは、goal がその GOAL の仕様と、done_when に並ぶ要件に serves でつながる仕様。status が done なら REQ-7hcx の違反にし、決める Issue の番号を fix に出す。active の間は違反にしない"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-qprx"]
 }
 
 nodes: "REQ-qprx": {
@@ -597,7 +650,7 @@ nodes: "REQ-7ydd": {
 }
 
 nodes: "REQ-8xgw": {
-	kind:      "Req"
+	kind:      "Spec"
 	goal:      "GOAL-1vh3"
 	statement: "最初の親を辿ったマージが 20 件たまると、CI が review を実行し、上位 3 件の Issue が開く"
 	verify:    "manual"
