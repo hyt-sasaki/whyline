@@ -495,6 +495,15 @@ nodes: "DEC-h7mk": {
 	depends_on:    ["REQ-2vgv", "REQ-2cmn"]
 }
 
+nodes: "DEC-d0ce": {
+	kind:          "Decision"
+	title:         "コマンドの行き先が作業フォルダーの外かは、リンクをたどった実体の場所で決める"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "パスの文字だけで見ると、中に置いたリンクを通して外のファイルを消すコマンドが通る。編集の判定はすでに実体で見ている。リンクを通る引数をすべて外とみなす案は、中どうしを結ぶリンクやリンク自身の削除まで止める。最後のリンクをたどらないのは、rm がリンクの先を消さないため"
+	depends_on:    ["SPEC-2g45"]
+}
+
 nodes: "DEC-w2gx": {
 	kind:          "Decision"
 	title:         "影響の一覧と GOAL の完了条件は、要件につながる仕様までたどる"
