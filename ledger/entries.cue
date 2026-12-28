@@ -63,6 +63,7 @@ capabilityMap: {
 		{id: "SPEC-8wxb", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "REQ-w6k2", entry: "whyline check", condition: "出力・終了"},
 		{id: "REQ-695g", entry: "whyline check", condition: "出力・終了"},
+		{id: "SPEC-3a8s", entry: "whyline check", condition: "出力・終了"},
 		{id: "REQ-3xr7", entry: "whyline check", condition: "性能・制約"},
 
 		{id: "REQ-e3mf", entry: "whyline query impact", condition: "正常系"},
