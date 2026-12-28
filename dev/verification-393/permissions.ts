@@ -1,4 +1,4 @@
-// Argument: absolute path to the second, already verified Node.js binary.
+// Pass a verified second Node.js binary, or --isolate to compare the same pinned Node across namespaces.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { once } from "node:events";
@@ -11,7 +11,8 @@ import { promisify } from "node:util";
 const exec = promisify(execFile);
 assert.equal(process.version, "v24.23.0");
 const newer = process.argv[2];
-assert.ok(newer && isAbsolute(newer), "Pass the absolute path to the comparison Node.js binary");
+const testNamespace = newer === "--isolate";
+assert.ok(testNamespace || (newer && isAbsolute(newer)), "Pass the absolute path to the comparison Node.js binary");
 let connections = 0;
 let requests = 0;
 const server = createServer((req, res) => {
@@ -26,7 +27,7 @@ const address = server.address();
 assert.ok(address && typeof address !== "string");
 const port = String(address.port);
 
-async function measure(binary: string, mode: "control" | "read" | "net") {
+async function measure(binary: string, mode: "control" | "read" | "net" | "isolated") {
   const cwd = mkdtempSync(join(tmpdir(), "whyline-393-access-"));
   try {
     const domain = join(cwd, "src/order/domain");
@@ -39,8 +40,10 @@ async function measure(binary: string, mode: "control" | "read" | "net") {
     const args = mode === "control" ? [] : ["--permission", "--allow-fs-read=" + cwd];
     if (mode === "net") args.push("--allow-net");
     args.push("read.mjs", port);
+    const isolated = mode === "isolated";
+    if (isolated) args.unshift("--user", "--net", binary);
     const before = { connections, requests };
-    const { stdout, stderr } = await exec(binary, args, {
+    const { stdout, stderr } = await exec(isolated ? "/usr/bin/unshare" : binary, args, {
       cwd, env: {}, timeout: 10_000, encoding: "utf8",
     });
     if (mode === "net") {
@@ -63,13 +66,15 @@ async function measure(binary: string, mode: "control" | "read" | "net") {
     if (created) assert.equal(readFileSync(join(cwd, "output.txt"), "utf8"), "scratch");
     assert.equal(row.write, control ? "created" : "ERR_ACCESS_DENIED/FileSystemWrite");
     assert.equal(row.child, control ? "42" : "ERR_ACCESS_DENIED/ChildProcess");
-    const reached = binary === process.execPath || mode !== "read";
+    const denied = binary === newer && mode === "read";
+    const reached = !denied && !isolated;
     assert.equal(tcpCount, reached ? 3 : 0);
     assert.equal(httpCount, reached ? 2 : 0);
     if (reached) {
       assert.deepEqual([row.tcp, row.http, row.fetch], ["connected", "200", "ok"]);
     } else {
-      for (const error of [row.tcp, row.http, row.fetch]) assert.equal(error, "ERR_ACCESS_DENIED");
+      const expected = isolated ? /^(ENETUNREACH|EHOSTUNREACH|ECONNREFUSED)$/ : /^ERR_ACCESS_DENIED$/;
+      for (const error of [row.tcp, row.http, row.fetch]) assert.match(error, expected);
     }
   } finally {
     rmSync(cwd, { recursive: true, force: true });
@@ -77,11 +82,15 @@ async function measure(binary: string, mode: "control" | "read" | "net") {
 }
 
 try {
-  for (const binary of [process.execPath, newer]) {
-    await measure(binary, "control");
-    await measure(binary, "read");
+  if (!testNamespace) await measure(process.execPath, "control");
+  await measure(process.execPath, "read");
+  if (testNamespace) {
+    await measure(process.execPath, "isolated");
+  } else {
+    await measure(newer, "control");
+    await measure(newer, "read");
+    await measure(newer, "net");
   }
-  await measure(newer, "net");
 } finally {
   server.close();
   server.closeAllConnections();
