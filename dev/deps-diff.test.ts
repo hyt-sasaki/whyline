@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
+import { formatDiff, type Edge } from "./deps-diff.ts";
 
 const KIT = join(import.meta.dirname, "..");
 
@@ -98,10 +99,11 @@ test("check:deps still fails when the error count wraps to a zero exit code", (t
 });
 
 test("compares committed type imports, colors both diagrams, and stops at one hop without changing worktree or index", (t) => {
-  const dir = makeRepo(files);
+  const dir = makeRepo({ ...files, "src/vendor.ts": 'export { readFile } from "node:fs";' });
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const source = join(dir, "src/source.ts");
   writeFileSync(source, 'import type { New } from "./new.ts";\nexport type Data = New;\n');
+  writeFileSync(join(dir, "src/vendor.ts"), 'export { Store } from "oxigraph";');
   git(dir, "add", ".");
   git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "change");
   writeFileSync(source, "// staged edit\n");
@@ -112,34 +114,37 @@ test("compares committed type imports, colors both diagrams, and stops at one ho
 
   const result = diff(dir, "HEAD~1", "HEAD");
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /^増えた依存\nsrc\/source\.ts → src\/new\.ts\n\n消えた依存\nsrc\/source\.ts → src\/old\.ts\n/);
+  assert.match(result.stdout, /^増えた依存\nsrc\/source\.ts → src\/new\.ts\nsrc\/vendor\.ts → oxigraph\n\n消えた依存\nsrc\/source\.ts → src\/old\.ts\nsrc\/vendor\.ts → node:fs\n/);
   assert.equal(result.stdout.match(/flowchart LR/g)?.length, 2);
   assert.match(result.stdout, /変更前\n[\s\S]*stroke:#b91c1c[\s\S]*変更後\n[\s\S]*stroke:#15803d/);
   assert.match(result.stdout, /src\/neighbor\.ts/);
   const json = diff(dir, "HEAD~1", "HEAD", KIT, "--json");
   assert.equal(json.status, 0, json.stderr);
-  assert.deepEqual(JSON.parse(json.stdout), {
-    nodes: ["neighbor", "new", "old", "source"].map((name) => ({ id: `src/${name}.ts`, label: `src/${name}.ts`, group: "src" })),
+  const actual = JSON.parse(json.stdout);
+  const external = actual.nodes[1].id;
+  assert.match(external, /^oxigraph\//);
+  assert.deepEqual(actual, {
+    nodes: [
+      { id: "node:fs", label: "node:fs", group: "Node.js 組み込み" },
+      { id: external, label: "oxigraph", group: "パッケージ" },
+      ...["neighbor", "new", "old", "source", "vendor"].map(name => ({ id: `src/${name}.ts`, label: `src/${name}.ts`, group: "src" })),
+    ],
     edges: [
       { from: "src/neighbor.ts", to: "src/old.ts", change: "unchanged" },
       { from: "src/source.ts", to: "src/new.ts", change: "added" },
       { from: "src/source.ts", to: "src/old.ts", change: "removed" },
+      { from: "src/vendor.ts", to: "node:fs", change: "removed" },
+      { from: "src/vendor.ts", to: external, change: "added" },
     ],
   });
   assert.doesNotMatch(result.stdout, /two-hops/);
   assert.deepEqual(["status --porcelain", "diff", "diff --cached", "rev-parse HEAD"].map((s) => git(dir, ...s.split(" "))), before);
 });
 
-test("different commits with the same graph print only the no-change line", (t) => {
-  const dir = makeRepo(files);
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--allow-empty", "-qm", "no edge changes");
-  const result = diff(dir, "HEAD~1", "HEAD");
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, "依存の変化なし\n");
-  const json = diff(dir, "HEAD~1", "HEAD", KIT, "--json");
-  assert.equal(json.status, 0, json.stderr);
-  assert.deepEqual(JSON.parse(json.stdout), { nodes: [], edges: [] });
+test("identical dependency lists give only the no-change line or an empty graph", () => {
+  const edges: Edge[] = [["src/source.ts", "src/old.ts"], ["src/neighbor.ts", "src/old.ts"]];
+  assert.equal(formatDiff(edges, [...edges]), "依存の変化なし");
+  assert.deepEqual(JSON.parse(formatDiff(edges, [...edges], "--json")), { nodes: [], edges: [] });
 });
 
 function copyKit(t: TestContext): string {
@@ -187,24 +192,17 @@ test("zero analyzed modules fail without reporting a no-change graph", (t) => {
   assert.equal(result.stdout, "");
 });
 
-test("the list keeps stable external names and the diagrams group nodes without expanding from externals", (t) => {
-  const initial = {
-    ...files,
-    "src/source.ts": 'import fs from "node:fs";\nexport { fs };',
-    "src/unrelated.ts": 'export { readFile } from "node:fs";',
-    "src/neighbor.ts": 'export { fs } from "./source.ts";\nexport { dirname } from "node:path";',
-    "src/kernel/data.ts": 'export { fs } from "../source.ts";',
-    "src/tools/read.ts": 'export { fs } from "../source.ts";',
-  };
-  const dir = makeRepo(initial);
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  writeFileSync(join(dir, "src/source.ts"), 'export { Store } from "oxigraph";');
-  git(dir, "add", ".");
-  git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "external switch");
-
-  const result = diff(dir, "HEAD~1", "HEAD");
-  assert.equal(result.status, 0, result.stderr);
-  const [list, diagrams] = result.stdout.split("\n変更前\n");
+test("the list keeps stable external names and the diagrams group nodes without expanding from externals", () => {
+  const fixed: Edge[] = [
+    ["src/unrelated.ts", "node:fs"], ["src/neighbor.ts", "src/source.ts"], ["src/neighbor.ts", "node:path"],
+    ["src/kernel/data.ts", "src/source.ts"], ["src/tools/read.ts", "src/source.ts"], ["src/two-hops.ts", "src/neighbor.ts"],
+  ];
+  const graph = (target: string): Edge[] => [...fixed, ["src/source.ts", target]];
+  const base = graph("node:fs");
+  const head = graph("node_modules/oxigraph/node.js");
+  const relocated = graph("/elsewhere/node_modules/oxigraph/node.js");
+  const result = formatDiff(base, head);
+  const [list, diagrams] = result.split("\n変更前\n");
   assert.equal(list, "増えた依存\nsrc/source.ts → oxigraph\n\n消えた依存\nsrc/source.ts → node:fs\n");
   const [before, after] = diagrams.split("\n変更後\n");
   function groups(diagram: string) {
@@ -220,49 +218,18 @@ test("the list keeps stable external names and the diagrams group nodes without 
   assert.deepEqual(groups(after), { ...internal, "パッケージ": ["oxigraph"] });
   assert.doesNotMatch(diagrams, /node_modules|unrelated\.ts|node:path/);
 
-  const kit = copyKit(t);
-  const modules = join(kit, "node_modules");
-  mkdirSync(modules);
-  for (const entry of readdirSync(join(KIT, "node_modules"))) {
-    const source = join(KIT, "node_modules", entry);
-    const target = join(modules, entry);
-    if (entry === "oxigraph") cpSync(source, target, { recursive: true });
-    else symlinkSync(source, target, "dir");
-  }
-  const relocated = diff(dir, "HEAD~1", "HEAD", kit);
-  assert.equal(relocated.status, 0, relocated.stderr);
-  assert.equal(relocated.stdout, result.stdout);
-  const json = diff(dir, "HEAD~1", "HEAD", KIT, "--json");
-  const relocatedJson = diff(dir, "HEAD~1", "HEAD", kit, "--json");
-  assert.equal(json.status, 0, json.stderr);
-  assert.equal(relocatedJson.status, 0, relocatedJson.stderr);
-  assert.equal(relocatedJson.stdout, json.stdout);
-  assert.doesNotMatch(json.stdout, /node_modules|unrelated\.ts|node:path/);
-  assert.match(json.stdout, /"id": "oxigraph\/[^"]+",\s+"label": "oxigraph",\s+"group": "パッケージ"/);
-  assert.match(json.stdout, /"id": "node:fs",\s+"label": "node:fs",\s+"group": "Node.js 組み込み"/);
-
+  assert.equal(formatDiff(base, relocated), result);
+  const json = formatDiff(base, head, "--json");
+  assert.equal(formatDiff(base, relocated, "--json"), json);
+  assert.doesNotMatch(json, /node_modules|unrelated\.ts|node:path|two-hops/);
+  assert.match(json, /"id": "oxigraph\/[^"]+",\s+"label": "oxigraph",\s+"group": "パッケージ"/);
+  assert.match(json, /"id": "node:fs",\s+"label": "node:fs",\s+"group": "Node.js 組み込み"/);
 });
 
-
-test("JSON keeps two subpaths separate when they have the same package label", (t) => {
-  const kit = copyKit(t);
-  const modules = join(kit, "node_modules");
-  mkdirSync(modules);
-  for (const entry of readdirSync(join(KIT, "node_modules"))) {
-    symlinkSync(join(KIT, "node_modules", entry), join(modules, entry), "dir");
-  }
-  const pkg = join(modules, "fixture-pkg");
-  mkdirSync(pkg);
-  writeFileSync(join(pkg, "package.json"), '{"type":"module","exports":{"./old":"./old.js","./new":"./new.js"}}');
-  for (const name of ["old", "new"]) writeFileSync(join(pkg, name + ".js"), "export const value = 1;");
-  const dir = makeRepo({ ...files, "src/source.ts": 'export { value } from "fixture-pkg/old";' });
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  writeFileSync(join(dir, "src/source.ts"), 'export { value } from "fixture-pkg/new";');
-  git(dir, "add", ".");
-  git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "switch subpath");
-  const json = diff(dir, "HEAD~1", "HEAD", kit, "--json");
-  assert.equal(json.status, 0, json.stderr);
-  assert.deepEqual(JSON.parse(json.stdout).edges, [
+test("JSON keeps two subpaths separate when they have the same package label", () => {
+  const graph = (name: string): Edge[] => [["src/source.ts", "node_modules/fixture-pkg/" + name + ".js"]];
+  const json = formatDiff(graph("old"), graph("new"), "--json");
+  assert.deepEqual(JSON.parse(json).edges, [
     { from: "src/source.ts", to: "fixture-pkg/new.js", change: "added" },
     { from: "src/source.ts", to: "fixture-pkg/old.js", change: "removed" },
   ]);

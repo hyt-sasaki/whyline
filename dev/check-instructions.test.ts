@@ -171,19 +171,33 @@ const metadataFailures = [
   { name: "broken に小数", row: { ...proseRow, broken: [1.5] }, diagnostic: /broken.*正の整数/ },
   { name: "broken に安全な整数の範囲を越えた番号", row: { ...proseRow, broken: [Number.MAX_SAFE_INTEGER + 1] }, diagnostic: /broken.*正の整数/ },
   { name: "broken がリストでない", row: { ...proseRow, broken: 42 }, diagnostic: /broken.*リスト/ },
-  { name: "定義にない欄", row: { ...proseRow, extra: true }, diagnostic: /#Rules にない欄は削除/ },
   { name: "ID に大文字", row: { ...proseRow, id: "RULE-A123" }, diagnostic: /ID.*RULE-.*英小文字・数字.*4文字/ },
   { name: "ID が長すぎる", row: { ...proseRow, id: "RULE-a1234" }, diagnostic: /ID.*RULE-.*英小文字・数字.*4文字/ },
 ];
-for (const { name, row, diagnostic } of metadataFailures) {
+
+// 同じ直し方になる例も、別の ID の診断では通さない。ID 自体の誤りはそのまま使う。
+const rows = metadataFailures.map(({ row }, i) => ({
+  ...row, id: row.id === proseRow.id ? "RULE-" + String(i).padStart(4, "0") : row.id,
+}));
+const batch = fixture({ rows: [rootRow, ledgerRow, ...rows] });
+const messages = batch.stderr.split(/\n(?=\S)/);
+for (const [i, { name, diagnostic }] of metadataFailures.entries()) {
   test(`ファイル名と直し方を示して一覧の不備を拒否する（${name}）`, () => {
-    const result = fixture({ rows: [rootRow, ledgerRow, row] });
-    assert.equal(result.status, 1, result.stderr);
-    assert.match(result.stderr, /config\/instruction-rules\.cue/);
-    assert.ok(result.stderr.includes(row.id), result.stderr);
-    assert.match(result.stderr, diagnostic);
+    assert.equal(batch.status, 1, batch.stderr);
+    const prefix = `rules."${rows[i].id}"`;
+    const report = messages.filter(block => block.startsWith(prefix)).join("\n");
+    assert.match(report, /config\/instruction-rules\.cue/, prefix);
+    assert.match(report, diagnostic, prefix);
   });
 }
+
+// この直し方は CUE の診断に続く共通の案内なので、単独で確かめる。
+test("ファイル名と直し方を示して一覧の不備を拒否する（定義にない欄）", () => {
+  const result = fixture({ rows: [rootRow, ledgerRow, { ...proseRow, extra: true }] });
+  assert.equal(result.status, 1, result.stderr);
+  assert.ok(result.stderr.includes(proseRow.id), result.stderr);
+  assert.match(result.stderr, /config\/instruction-rules\.cue: #Rules にない欄は削除/);
+});
 
 test("同じ ID の分類や不備の番号が違えば、ファイル名と直し方を示して拒否する", () => {
   for (const duplicate of [{ ...rootRow, category: "書き方" }, { ...rootRow, broken: [20] }]) {

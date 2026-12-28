@@ -7,7 +7,7 @@ import { join } from "node:path";
 const kit = join(import.meta.dirname, "..");
 const cli = join(kit, "node_modules/dependency-cruiser/bin/dependency-cruiser.mjs");
 const config = join(kit, "config/dependency-cruiser.cjs");
-type Edge = readonly [from: string, to: string];
+export type Edge = readonly [from: string, to: string];
 export type DependencyDiff = {
   nodes: { id: string; label: string; group: string }[];
   edges: { from: string; to: string; change: "added" | "removed" | "unchanged" }[];
@@ -105,31 +105,31 @@ function diagram(edges: Edge[], changed: Set<string>, touched: Set<string>, colo
   return ["\x60\x60\x60mermaid", "flowchart LR", ...labels, ...links, ...styles, "\x60\x60\x60"].join("\n");
 }
 
-try {
-  const [baseRef, headRef, format, ...extra] = process.argv.slice(2);
-  if (!baseRef || !headRef || (format !== undefined && format !== "--json") || extra.length) {
-    throw new Error("使い方: mise run deps:diff -- <base> <head> [--json]");
-  }
-  const base = inspect(baseRef);
-  const head = inspect(headRef);
-  if (format === "--json") console.log(JSON.stringify(jsonDiagram(base, head), null, 2));
-  else printTextDiff(base, head);
-} catch (error) {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
-}
-
-function printTextDiff(base: Edge[], head: Edge[]): void {
+export function formatDiff(base: Edge[], head: Edge[], format?: "--json"): string {
+  if (format === "--json") return JSON.stringify(jsonDiagram(base, head), null, 2);
   const baseKeys = new Set(base.map(key));
   const headKeys = new Set(head.map(key));
   const added = head.filter((edge) => !baseKeys.has(key(edge)));
   const removed = base.filter((edge) => !headKeys.has(key(edge)));
   const touched = new Set([...added, ...removed].flat());
-  if (!touched.size) console.log("依存の変化なし");
-  else {
-    const list = (edges: Edge[]) => edges.length ? edges.map(([a, b]) => a + " → " + dependencyLabel(b)).sort().join("\n") : "なし";
-    console.log("増えた依存\n" + list(added) + "\n\n消えた依存\n" + list(removed));
-    console.log("\n変更前\n" + diagram(base, new Set(removed.map(key)), touched, "#b91c1c"));
-    console.log("\n変更後\n" + diagram(head, new Set(added.map(key)), touched, "#15803d"));
+  if (!touched.size) return "依存の変化なし";
+  const list = (edges: Edge[]) => edges.length ? edges.map(([a, b]) => a + " → " + dependencyLabel(b)).sort().join("\n") : "なし";
+  return [
+    "増えた依存\n" + list(added), "消えた依存\n" + list(removed),
+    "変更前\n" + diagram(base, new Set(removed.map(key)), touched, "#b91c1c"),
+    "変更後\n" + diagram(head, new Set(added.map(key)), touched, "#15803d"),
+  ].join("\n\n");
+}
+
+if (import.meta.main) {
+  try {
+    const [baseRef, headRef, format, ...extra] = process.argv.slice(2);
+    if (!baseRef || !headRef || (format !== undefined && format !== "--json") || extra.length) {
+      throw new Error("使い方: mise run deps:diff -- <base> <head> [--json]");
+    }
+    console.log(formatDiff(inspect(baseRef), inspect(headRef), format));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
   }
 }
