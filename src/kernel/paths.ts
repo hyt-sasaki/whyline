@@ -1,4 +1,3 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync } from "node:fs";
 import { exportExpression, exportPaths, matchesPendingMarker } from "../external/cue.ts";
 import { git, nulList } from "../external/git.ts";
@@ -37,9 +36,6 @@ export function isPendingMarker(path: string, ref?: string) {
   return matchesPendingMarker(ref ? git("show", ref + ":" + path) : readFileSync(path, "utf8"), req);
 }
 
-// Let the CLI observe the exact comparison without repeating it or affecting hooks.
-export const onCommitRange = new AsyncLocalStorage<(range: { fork: string; head: string }) => void>();
-
 export function committedChanges(base: string) {
   const head = git("rev-parse", "HEAD").trim();
   const fork = git("merge-base", base, head).trim();
@@ -47,9 +43,7 @@ export function committedChanges(base: string) {
   // REQ-8nye permits implementation to remove a pending marker, but not add or edit it.
   const paths = diff.filter((path, i) =>
     i % 2 === 1 && !(diff[i - 1] === "D" && isPendingMarker(path, fork)));
-  const changes = { fork, head, paths };
-  onCommitRange.getStore()?.(changes);
-  return changes;
+  return { fork, head, paths };
 }
 
 export function readTable(files: string[], cwd?: string): PathTable {

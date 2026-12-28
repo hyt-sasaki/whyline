@@ -7,7 +7,7 @@ import { ledgerFiles } from "../kernel/ledger-files.ts";
 import type { Violation } from "../kernel/graph.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 import { changedDefinition, pathMismatches, trackedFiles } from "../kernel/changes.ts";
-import { onCommitRange } from "../kernel/paths.ts";
+import { committedChanges } from "../kernel/paths.ts";
 import { reportChecks, ledgerViolations, type CheckEntry } from "../kernel/check-output.ts";
 
 export const meta = { name: "check", category: "check" } as const satisfies ToolMeta;
@@ -21,15 +21,18 @@ export async function check(args: string[]) {
   const [ledger, { addVerificationEdges, ledgerStore, pendingRules, runRule }] = await Promise.all([
     checkLedger(files), import("../kernel/graph.ts"),
   ]);
-  const head = trackedFiles("HEAD");
+  let range: { fork: string; head: string } | undefined;
   let violations: Violation[];
   let rules = 0;
   let pending = new Set<string>();
   if ("diagnostic" in ledger) {
     violations = ledgerViolations(ledger.diagnostic);
   } else {
+    const committed = committedChanges(base);
+    range = { fork: committed.fork, head: committed.head };
+    const head = trackedFiles(committed.head);
     let split: string | undefined;
-    const extra = changedDefinition(files, base, head, Object.keys(ledger.paths).length > 0, (fix) => { split = fix; });
+    const extra = changedDefinition(files, committed, head, Object.keys(ledger.paths).length > 0, (fix) => { split = fix; });
     const store = ledgerStore(files, extra, ledger.jsonld);
     pending = pendingRules(store);
     addVerificationEdges(store, process.cwd());
@@ -61,21 +64,20 @@ export async function check(args: string[]) {
   const entries: CheckEntry[] = violations.map((entry) => ({
     ...entry, verdict: pending.has(entry.rule) ? "pending" : "violation",
   }));
-  return { entries, rules };
+  return { entries, rules, range };
 }
 
 export async function runCheck(args: string[]): Promise<number> {
   try {
-    let range: string | undefined;
-    const { entries, rules } = await onCommitRange.run(({ fork, head }) => {
-      range = `変更の検査は基点 ${fork} から HEAD ${head} までです。`
-        + "コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。";
-    }, check, args);
+    const { entries, rules, range } = await check(args);
     const selected = existsSync("policy") && readdirSync("policy", { recursive: true, withFileTypes: true })
       .some((file) => file.isFile() && file.name.endsWith(".rego"));
     if (selected) await checkPolicy();
     else console.error("コマンドの決まり：なし");
-    if (range) console.error(range);
+    if (range) {
+      console.error(`変更の検査は基点 ${range.fork} から HEAD ${range.head} までです。`
+        + "コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。");
+    }
     return reportChecks(entries, rules);
   } catch (error) {
     console.error(CANNOT_EVALUATE_PREFIX, error instanceof Error ? error.message : error);
