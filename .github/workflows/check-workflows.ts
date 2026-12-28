@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { array, readYaml, record, registry, repo as defaultRepo, requiredSources } from "./required-checks.ts";
+import { array, integrationDiff, readYaml, record, registry, repo as defaultRepo, requiredSources } from "./required-checks.ts";
 
 const guide = ".github/workflows/AGENTS.md";
 const prCommands = new Set(["mise run setup", "mise run check:ci"]);
@@ -24,29 +24,38 @@ async function branchRules(args: string[]): Promise<unknown> {
   return response.json();
 }
 
-function requiredContexts(value: unknown): Set<string> {
-  const contexts = new Set<string>();
+function requiredContexts(value: unknown): Map<string, string | undefined> {
+  const contexts = new Map<string, string | undefined>();
   for (const item of array(value, "main の ruleset の応答")) {
     const rule = record(item, "ruleset のルール");
     if (rule.type !== "required_status_checks") continue;
     const parameters = record(rule.parameters, "必須チェックの設定");
     for (const item of array(parameters.required_status_checks, "必須チェック")) {
-      const context = record(item, "必須チェックの項目").context;
+      const check = record(item, "必須チェックの項目");
+      const context = check.context;
       if (typeof context !== "string") throw new Error("必須チェックの名前がありません");
-      contexts.add(context);
+      // 複数の規則に同じ名前があれば、最初の不一致を残す。
+      if (contexts.get(context) === undefined) contexts.set(context, integrationDiff(check.integration_id));
     }
   }
   return contexts;
 }
 
-function prWorkflow(value: unknown): boolean {
-  const events = typeof value === "string" ? [value] : Array.isArray(value) ? value : Object.keys(record(value ?? {}, "on"));
-  return ["pull_request", "pull_request_target", "pull_request_review"].some((event) => events.includes(event));
+function workflowEvents(value: unknown): unknown[] {
+  return typeof value === "string" ? [value] : Array.isArray(value) ? value : Object.keys(record(value ?? {}, "on"));
 }
 
-function inspectWorkflow(file: string, prJobs: Map<string, string>): string[] {
+function canWriteStatus(permissions: unknown): boolean {
+  if (typeof permissions === "string") return permissions === "write-all";
+  return record(permissions ?? {}, "permissions").statuses === "write";
+}
+
+type SourceJobs = Map<string, { name: string; checksPr: boolean }>;
+
+function inspectWorkflow(file: string, sourceJobs: SourceJobs): string[] {
   const workflow = readYaml(join(import.meta.dirname, file), file);
-  const checksPr = prWorkflow(workflow.on);
+  const events = workflowEvents(workflow.on);
+  const checksPr = ["pull_request", "pull_request_target", "pull_request_review"].some(event => events.includes(event));
   const problems: string[] = [];
   const jobs = record(workflow.jobs, file + " の jobs");
   for (const [id, value] of Object.entries(jobs)) {
@@ -54,7 +63,10 @@ function inspectWorkflow(file: string, prJobs: Map<string, string>): string[] {
     const name = job.name ?? id;
     if (typeof name !== "string") throw new Error(`${file} の job ${id} の name が文字列ではありません`);
     const location = `${file}: job \`${name}\``;
-    if (checksPr) prJobs.set(`${file}/${id}`, name);
+    // job に permissions があれば、workflow 全体の設定を丸ごと置き換える。
+    if (checksPr || (events.includes("workflow_run") && canWriteStatus(job.permissions ?? workflow.permissions))) {
+      sourceJobs.set(`${file}/${id}`, { name, checksPr });
+    }
     const reason = `に continue-on-error があります。必須の検査なら削除し、警告だけならPR の CI に置かないでください（${guide}）。`;
     if (Object.hasOwn(job, "continue-on-error")) problems.push(`${location} ${reason}`);
     array(job.steps ?? [], `${location} の steps`).forEach((rawStep, index) => {
@@ -71,23 +83,31 @@ function inspectWorkflow(file: string, prJobs: Map<string, string>): string[] {
   return problems;
 }
 
-function compare(required: Set<string>, sources: ReturnType<typeof requiredSources>, prJobs: Map<string, string>): string[] {
+function compare(
+  required: ReturnType<typeof requiredContexts>, sources: ReturnType<typeof requiredSources>, sourceJobs: SourceJobs,
+): string[] {
   const problems: string[] = [];
   const listedJobs = new Set<string>();
   for (const [name, { kind, source }] of sources) {
     if (!required.has(name)) problems.push(`${name}: ${registry} にありますが main の ruleset で必須ではありません。`);
+    const diff = required.get(name);
+    if (diff) problems.push(`${name}: main の ruleset で GitHub Actions の指定が必要です（${diff}）。` +
+      "管理者が PR の head で mise run ruleset:apply -- --pr <番号> を実行し、差分を確認してから --yes を付けて反映してください。");
     listedJobs.add(source);
-    const displayName = prJobs.get(source);
-    if (displayName === undefined) {
-      problems.push(`${name}: ${source} が見つからないか、PR で動く job ではありません。`);
-    } else if (kind === "job" && name !== displayName) {
-      problems.push(`${name}: ${source} の表示名は ${displayName} です。一覧の名前と揃えてください。`);
+    const job = sourceJobs.get(source);
+    if (!job) {
+      const hint = kind === "commit_status_from" ? "workflow_run の出どころには statuses: write が必要です。" : "";
+      problems.push(`${name}: ${source} が見つからないか、PR で動く job ではありません。${hint}`);
+    } else if (kind === "job" && !job.checksPr) {
+      problems.push(`${name}: ${source} は workflow_run でステータスを書くので、${registry} に commit_status_from で指定してください。`);
+    } else if (kind === "job" && name !== job.name) {
+      problems.push(`${name}: ${source} の表示名は ${job.name} です。一覧の名前と揃えてください。`);
     }
   }
-  for (const name of required) {
+  for (const name of required.keys()) {
     if (!sources.has(name)) problems.push(`${name}: main の ruleset で必須ですが ${registry} にありません。`);
   }
-  for (const source of prJobs.keys()) {
+  for (const source of sourceJobs.keys()) {
     if (!listedJobs.has(source)) problems.push(`${source}: ${registry} に出どころとして載せるか、PR の CI に置かないでください（${guide}）。`);
   }
   return problems;
@@ -97,9 +117,9 @@ try {
   const sources = requiredSources();
   const required = requiredContexts(await branchRules(process.argv.slice(2)));
   const files = readdirSync(import.meta.dirname).filter((name) => /\.ya?ml$/.test(name)).sort();
-  const prJobs = new Map<string, string>();
-  const problems = files.flatMap((file) => inspectWorkflow(file, prJobs));
-  problems.push(...compare(required, sources, prJobs));
+  const sourceJobs: SourceJobs = new Map();
+  const problems = files.flatMap((file) => inspectWorkflow(file, sourceJobs));
+  problems.push(...compare(required, sources, sourceJobs));
   for (const line of problems) console.error(line);
   if (problems.length === 0) console.log(`workflow の照合: ${files.length} 件、違反 0 件`);
   process.exitCode = problems.length === 0 ? 0 : 1;

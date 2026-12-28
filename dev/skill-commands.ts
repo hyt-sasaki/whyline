@@ -115,7 +115,32 @@ async function missingTask(args: string[], where: string): Promise<string | unde
   return next < 0 ? undefined : missingTask(args.slice(next + 1), where);
 }
 
-async function checkFile(file: string, usage: Promise<Set<string>>): Promise<void> {
+type Usage = Map<string, Set<string>>;
+
+function parseUsage(stderr: string): Usage {
+  const verbs: Usage = new Map();
+  // Collect literal targets per verb, stopping before arguments such as <ID> or [--base <ref>].
+  for (const [, verb, target] of stderr.matchAll(/\bwhyline ([\w-]+)(?: ([\w-]+))?/g)) {
+    const targets = verbs.get(verb) ?? new Set<string>();
+    if (target) targets.add(target);
+    verbs.set(verb, targets);
+  }
+  return verbs;
+}
+
+function missingWhyline(text: string, verbs: Usage): string | undefined {
+  // Read consecutive names without crossing a command separator or a newline.
+  const word = /(?:^|[ \t]+)(["']?)([\p{L}\p{N}_][\p{L}\p{N}_:./+@-]*)\1/uy;
+  const verb = word.exec(text)?.[2];
+  if (!verb || !verbs.size) return;
+  const targets = verbs.get(verb);
+  if (!targets) return verb;
+  if (!targets.size) return;
+  const target = word.exec(text)?.[2];
+  if (target && !targets.has(target)) return `${verb} ${target}`;
+}
+
+async function checkFile(file: string, usage: Promise<Usage>): Promise<void> {
   // marked has no source positions and folds newlines in code spans. Tag the
   // program names first so identical commands in prose cannot shift a report.
   const source = readFileSync(file, "utf8").replaceAll("\0", "\uFFFD").split(/\r\n?|\n/)
@@ -132,16 +157,14 @@ async function checkFile(file: string, usage: Promise<Set<string>>): Promise<voi
       const where = `${file}:${verbLine ?? taskLine}`;
       let name;
       if (verbLine) {
-        name = /^(["']?)([\p{L}\p{N}_][\p{L}\p{N}_:./+@-]*)\1/u.exec(text.slice(command.lastIndex))?.[2];
-        const verbs = await usage;
-        if (!name || !verbs.size || verbs.has(name)) continue;
+        name = missingWhyline(text.slice(command.lastIndex), await usage);
       } else {
         const { args, end } = miseArgs(text, command.lastIndex, where);
         command.lastIndex = end;
         if (!args.length) continue;
         name = await missingTask(args, where);
-        if (!name) continue;
       }
+      if (!name) continue;
       console.error(`${where}: ${verbLine ? "whyline" : "mise run"} ${name} は存在しません`);
       process.exitCode = 1;
     }
@@ -154,9 +177,9 @@ try {
 
   // Read the CLI usage while mise checks tasks. With no verb, whyline prints
   // usage on stderr and exits non-zero. An empty list is a check failure.
-  const usage = new Promise<Set<string>>((resolve) => {
+  const usage = new Promise<Usage>((resolve) => {
     execFile(process.execPath, [join(import.meta.dirname, "../src/main.ts")], (_error, _stdout, stderr) => {
-      resolve(new Set([...stderr.matchAll(/\bwhyline ([\w-]+)/g)].map((m) => m[1])));
+      resolve(parseUsage(stderr));
     });
   });
 

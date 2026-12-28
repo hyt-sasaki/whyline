@@ -17,9 +17,11 @@ import (
 #CharID: #ID & =~"^CHAR-"
 
 #Goal: {
-	kind:         "Goal"
-	id:           #GoalID
-	title:        string
+	kind:  "Goal"
+	id:    #GoalID
+	title: string
+	// 誰が、何に困り、何を得たいか（REQ-7rj7）。要件の文にない場面をどちらに決めるかは、ここから選ぶ
+	need?:        string
 	status:       "planned" | "active" | "done" | "dropped"
 	metric:       string
 	budget:       string
@@ -27,10 +29,10 @@ import (
 	after:        [...#GoalID] | *[]
 	entry?:       string
 	deferred_by?: #DecID
-	// 完了条件（REQ-gw3j）：done_when に並ぶ REQ がすべて通れば完了条件を満たしたとする。verify が manual の REQ は、
-	// 人が確かめて confirmed に書いたものだけを通ったとする。期日は due に書く
+	// 完了条件（REQ-gw3j、SPEC-m8kt、SPEC-r5ye）：done_when に並ぶ REQ と、それにつながる SPEC がすべて通れば完了条件を満たしたとする。
+	// verify が manual のものは、人が確かめて confirmed に書いたものだけを通ったとする。期日は due に書く
 	done_when?: [#ReqID, ...#ReqID]
-	confirmed?: [...#ReqID]
+	confirmed?: [...(#ReqID | #SpecID)]
 	if status == "planned" {after: [_, ...], entry: string}
 }
 #Group: {kind: "Group", id: #GroupID, title: string, reqs: [...(#ReqID | #SpecID)]}

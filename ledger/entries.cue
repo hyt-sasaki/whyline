@@ -11,7 +11,7 @@ capabilityMap: {
 		}]
 		conditions: ["正常系", "拒否・エラー", "境界・状態", "出力・終了", "性能・制約"]
 		places: [...{
-			id:        =~"^REQ-"
+			id:        =~"^(REQ|SPEC)-"
 			entry:     or(_names)
 			condition: or(conditions)
 		}]
@@ -35,7 +35,7 @@ capabilityMap: {
 		{name: "Hooks / CI / 規約", type: "automation"},
 	]
 
-	// 要件を追加したら、入口と条件を 1 件 1 行で書く。
+	// 要件か仕様を追加したら、入口と条件を 1 件 1 行で書く。
 	places: [
 		{id: "REQ-mvyg", entry: "whyline init", condition: "正常系"},
 		{id: "REQ-csb2", entry: "whyline init", condition: "正常系"},
@@ -60,20 +60,28 @@ capabilityMap: {
 		{id: "REQ-c8zs", entry: "whyline check", condition: "境界・状態"},
 		{id: "REQ-y9eb", entry: "whyline check", condition: "境界・状態"},
 		{id: "REQ-fk92", entry: "whyline check", condition: "出力・終了"},
+		{id: "SPEC-8wxb", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "REQ-w6k2", entry: "whyline check", condition: "出力・終了"},
 		{id: "REQ-695g", entry: "whyline check", condition: "出力・終了"},
+		{id: "SPEC-3a8s", entry: "whyline check", condition: "出力・終了"},
 		{id: "REQ-3xr7", entry: "whyline check", condition: "性能・制約"},
 
 		{id: "REQ-e3mf", entry: "whyline query impact", condition: "正常系"},
+		{id: "REQ-h2vc", entry: "whyline query impact", condition: "正常系"},
+		{id: "SPEC-4wd7", entry: "whyline query impact", condition: "境界・状態"},
 		{id: "REQ-n2qg", entry: "whyline query impact", condition: "出力・終了"},
 
 		{id: "REQ-gw3j", entry: "whyline query roadmap", condition: "正常系"},
 		{id: "REQ-v7k2", entry: "whyline query roadmap", condition: "拒否・エラー"},
+		{id: "REQ-7rj7", entry: "whyline check", condition: "正常系"},
 		{id: "REQ-d6aq", entry: "whyline query roadmap", condition: "境界・状態"},
 		{id: "REQ-7hcx", entry: "whyline query roadmap", condition: "境界・状態"},
+		{id: "SPEC-m8kt", entry: "whyline query roadmap", condition: "境界・状態"},
+		{id: "SPEC-r5ye", entry: "whyline query roadmap", condition: "拒否・エラー"},
 
 		{id: "REQ-wfs3", entry: "whyline test", condition: "正常系"},
 		{id: "REQ-29tc", entry: "whyline test", condition: "拒否・エラー"},
+		{id: "SPEC-v6tn", entry: "whyline test", condition: "拒否・エラー"},
 		{id: "REQ-8nye", entry: "whyline test", condition: "境界・状態"},
 		{id: "REQ-ndrt", entry: "whyline test", condition: "出力・終了"},
 		{id: "REQ-tbfe", entry: "whyline test", condition: "性能・制約"},
@@ -116,6 +124,7 @@ capabilityMap: {
 		{id: "REQ-rym2", entry: "Hooks / CI / 規約", condition: "正常系"},
 		{id: "REQ-kkd8", entry: "Hooks / CI / 規約", condition: "正常系"},
 		{id: "REQ-avk3", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
+		{id: "SPEC-7dhv", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-92ng", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-abcq", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-drdf", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
@@ -128,7 +137,9 @@ capabilityMap: {
 		{id: "REQ-ne7m", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-nq55", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-b8mt", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
+		{id: "SPEC-2g45", entry: "Hooks / CI / 規約", condition: "境界・状態"},
 		{id: "REQ-hq6t", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
+		{id: "REQ-j9tf", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-p8th", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-2vgv", entry: "Hooks / CI / 規約", condition: "境界・状態"},
 		{id: "REQ-jv5k", entry: "Hooks / CI / 規約", condition: "境界・状態"},

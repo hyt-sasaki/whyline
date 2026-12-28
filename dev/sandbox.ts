@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CANNOT_EVALUATE } from "../src/kernel/evaluability.ts";
+import { gitOutput } from "./external/git.ts";
 
 const kit = join(import.meta.dirname, "..");
 
@@ -14,7 +15,7 @@ function initialized(): string {
   if (template) return template;
   const dir = mkdtempSync(join(tmpdir(), "whyline-sandbox-template-"));
   process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
-  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, stdio: "pipe" });
+  const git = (...args: string[]) => gitOutput(args, { cwd: dir, stdio: "pipe" });
   const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: kit, encoding: "utf8" });
   const tarball = join(dir, packed.trim());
   execFileSync("npm", ["install", "--no-save", "--no-package-lock", "--no-audit", "--no-fund", tarball], {
@@ -36,7 +37,7 @@ export function sandbox(use: (dir: string) => void, keep = false): void {
   try {
     cpSync(source, dir, { recursive: true, verbatimSymlinks: true });
     // Git records file times, and the copies have new ones.
-    execFileSync("git", ["reset", "-q"], { cwd: dir, stdio: "pipe" });
+    gitOutput(["reset", "-q"], { cwd: dir, stdio: "pipe" });
     use(dir);
     retained = keep;
   } finally {
