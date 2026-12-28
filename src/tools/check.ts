@@ -1,5 +1,5 @@
-import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, realpathSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkPolicy } from "../external/opa.ts";
 import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX, baseFromArgs, checkLedger } from "../kernel/evaluability.ts";
@@ -35,13 +35,14 @@ export async function check(args: string[]) {
     const extra = changedDefinition(files, committed, head, Object.keys(ledger.paths).length > 0, (fix) => { split = fix; });
     const store = ledgerStore(files, extra, ledger.jsonld);
     pending = pendingRules(store);
-    addVerificationEdges(store, process.cwd());
-    const rulesDir = join(kit, "rules");
-    const names = readdirSync(rulesDir).filter((name) => name.endsWith(".rq")).sort();
-    violations = names.flatMap((name) => runRule(store, join(rulesDir, name)));
+    const rulesDir = realpathSync(join(kit, "rules"));
+    const productRules = addVerificationEdges(store, process.cwd()).filter((path) => dirname(path) !== rulesDir);
+    const kitRules = readdirSync(rulesDir).filter((name) => name.endsWith(".rq")).sort();
+    violations = kitRules.flatMap((name) => runRule(store, join(rulesDir, name)));
     for (const entry of violations) {
       if (entry.rule === "REQ-2cmn" && split) entry.fix = split;
     }
+    violations = violations.concat(productRules.flatMap((path) => runRule(store, path)));
     const { unmatchedPrefixes, unclassified } = pathMismatches(ledger.paths, ledger.kinds, head.paths);
     for (const prefix of unmatchedPrefixes) {
       violations.push({
@@ -59,7 +60,7 @@ export async function check(args: string[]) {
           + "実装は impl、規則や検査の道具は check、検査を動かす設定は hard、要求や受け入れテストは contract、どちらの側にも属さないものは free を選びます。",
       });
     }
-    rules = names.length;
+    rules = kitRules.length + productRules.length;
   }
   const entries: CheckEntry[] = violations.map((entry) => ({
     ...entry, verdict: pending.has(entry.rule) ? "pending" : "violation",

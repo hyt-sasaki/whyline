@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { namedNode, quad, Store } from "oxigraph";
 import { exportExpression, vetLedger } from "../external/cue.ts";
@@ -55,7 +55,7 @@ function addViewpoints(store: Store, root: string): void {
   }
 }
 
-export function addVerificationEdges(store: Store, root: string): void {
+export function addVerificationEdges(store: Store, root: string): string[] {
   addViewpoints(store, root);
   const add = (file: string, req: string) => store.add(quad(
     namedNode(`urn:harness:${file}`),
@@ -67,27 +67,44 @@ export function addVerificationEdges(store: Store, root: string): void {
     if (req) add(`acceptance/${encodeURIComponent(relative(acceptance, path))}`, req);
   }
   const rules = join(root, "rules");
-  if (!existsSync(rules)) return;
-  for (const file of readdirSync(rules, { withFileTypes: true })) {
+  if (!existsSync(rules)) return [];
+  const dir = realpathSync(rules);
+  const paths: string[] = [];
+  for (const file of readdirSync(dir, { withFileTypes: true })) {
     if (!file.isFile() || !file.name.endsWith(".rq")) continue;
     const req = ruleReq(file.name);
-    if (req) add(`rules/${encodeURIComponent(file.name)}`, req);
+    if (!req) continue;
+    add(`rules/${encodeURIComponent(file.name)}`, req);
+    paths.push(join(dir, file.name));
   }
+  return paths.sort();
 }
 
 export function runRule(store: Store, rulePath: string): Violation[] {
   const filename = basename(rulePath);
   const rule = ruleReq(filename);
-  if (!rule) throw new Error(`${filename}: rule filename must start with a REQ ID`);
-  const rows = store.query(readFileSync(rulePath, "utf8"));
-  if (!Array.isArray(rows)) throw new Error(`${rule}: rules must be SELECT queries`);
-  return rows.map((row) => {
-    if (!(row instanceof Map)) throw new Error(`${rule}: rules must be SELECT queries`);
-    const get = (key: string) => {
-      const value = row.get(key)?.value;
-      if (!value) throw new Error(`${rule}: missing ?${key}`);
-      return value;
+  if (!rule) throw new Error(`${filename}: rule filename must start with a REQ or SPEC ID`);
+  try {
+    // The SPARQL JSON header preserves the selected columns even when there are no rows.
+    const json = store.query(readFileSync(rulePath, "utf8"), { results_format: "json" });
+    const { head, results } = JSON.parse(json as string) as {
+      head: { vars: string[] };
+      results?: { bindings: Record<string, { value: unknown }>[] };
     };
-    return { rule, id: get("id"), message: get("message"), fix: get("fix") };
-  });
+    if (!results) throw new Error("rules must be SELECT queries");
+    for (const key of ["id", "message", "fix"]) {
+      if (!head.vars.includes(key)) throw new Error(`missing ?${key}`);
+    }
+    return results.bindings.map((row) => {
+      const get = (key: string) => {
+        const value = row[key]?.value;
+        if (typeof value !== "string" || !value) throw new Error(`missing ?${key}`);
+        return value;
+      };
+      return { rule, id: get("id"), message: get("message"), fix: get("fix") };
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`${relative(process.cwd(), rulePath)}: ${message}`, { cause: error });
+  }
 }
