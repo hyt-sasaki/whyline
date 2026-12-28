@@ -3,7 +3,7 @@ amends "hk:/Config.pkl"
 default_branch = "origin/main"
 
 hooks {
-  // 途中の作業を保全するときだけ HK_SKIP_HOOK=pre-push git push を使える。PR 前の最後の push は必ずフックを通す。
+  // 途中の作業を保全するときに限り、hk の設定がないブランチ（導入前のブランチや解説専用ブランチ）でも HK=0 git push を使える。PR 前の最後の push は必ずフックを通す。
   ["pre-push"] {
     steps {
       ["check"] {
