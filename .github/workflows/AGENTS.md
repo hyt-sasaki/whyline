@@ -15,6 +15,10 @@ job を足す前に、次の問いに答えます。CI には金額と時間が�
 | PR で動く job と、`workflow_run` で動き `statuses: write` を持つ job は `.github/required-checks.yml` に出どころとして載せ、一覧の名前を `main` の ruleset で必須にする。 | 必須でない検査は落ちてもマージできる。 | `check:workflows` で照合。管理者は手元で `ruleset:apply` を使う |
 | Pages は main のコードだけで生成し、PR の更新は相互レビューの判定後に反映する。 | PR のコードや成果物を公開権限で実行せず、必須の検査を増やさない。 | `dashboard.yml` と手元のテスト |
 
+`.github/required-checks.yml` の必須チェックはどれも GitHub Actions が結果を書くため、`main` の ruleset で各チェックの `integration_id` に `15368` を指定します。
+`ruleset:apply` と `check:workflows` は `required-checks.ts` の定数 `githubActionsId` を共通で使います。
+名前が一致していても ID が未指定か値が違う場合は、`check:workflows` が違反と直し方を、`ruleset:apply` が変更前後の値を示します。
+
 ## コミットステータスを必須にする場合
 
 相互レビューと PR をどこまで読むかの判定では、一覧の `commit_status_from` に配信元の job を指定し、その job が書くコミットステータスを必須にします。

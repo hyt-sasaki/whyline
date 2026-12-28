@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { array, readYaml, record, registry, repo as defaultRepo, requiredSources } from "./required-checks.ts";
+import { array, integrationDiff, readYaml, record, registry, repo as defaultRepo, requiredSources } from "./required-checks.ts";
 
 const guide = ".github/workflows/AGENTS.md";
 const prCommands = new Set(["mise run setup", "mise run check:ci"]);
@@ -24,16 +24,18 @@ async function branchRules(args: string[]): Promise<unknown> {
   return response.json();
 }
 
-function requiredContexts(value: unknown): Set<string> {
-  const contexts = new Set<string>();
+function requiredContexts(value: unknown): Map<string, string | undefined> {
+  const contexts = new Map<string, string | undefined>();
   for (const item of array(value, "main の ruleset の応答")) {
     const rule = record(item, "ruleset のルール");
     if (rule.type !== "required_status_checks") continue;
     const parameters = record(rule.parameters, "必須チェックの設定");
     for (const item of array(parameters.required_status_checks, "必須チェック")) {
-      const context = record(item, "必須チェックの項目").context;
+      const check = record(item, "必須チェックの項目");
+      const context = check.context;
       if (typeof context !== "string") throw new Error("必須チェックの名前がありません");
-      contexts.add(context);
+      // 複数の規則に同じ名前があれば、最初の不一致を残す。
+      if (contexts.get(context) === undefined) contexts.set(context, integrationDiff(check.integration_id));
     }
   }
   return contexts;
@@ -81,11 +83,16 @@ function inspectWorkflow(file: string, sourceJobs: SourceJobs): string[] {
   return problems;
 }
 
-function compare(required: Set<string>, sources: ReturnType<typeof requiredSources>, sourceJobs: SourceJobs): string[] {
+function compare(
+  required: ReturnType<typeof requiredContexts>, sources: ReturnType<typeof requiredSources>, sourceJobs: SourceJobs,
+): string[] {
   const problems: string[] = [];
   const listedJobs = new Set<string>();
   for (const [name, { kind, source }] of sources) {
     if (!required.has(name)) problems.push(`${name}: ${registry} にありますが main の ruleset で必須ではありません。`);
+    const diff = required.get(name);
+    if (diff) problems.push(`${name}: main の ruleset で GitHub Actions の指定が必要です（${diff}）。` +
+      "管理者が PR の head で mise run ruleset:apply -- --pr <番号> を実行し、差分を確認してから --yes を付けて反映してください。");
     listedJobs.add(source);
     const job = sourceJobs.get(source);
     if (!job) {
@@ -97,7 +104,7 @@ function compare(required: Set<string>, sources: ReturnType<typeof requiredSourc
       problems.push(`${name}: ${source} の表示名は ${job.name} です。一覧の名前と揃えてください。`);
     }
   }
-  for (const name of required) {
+  for (const name of required.keys()) {
     if (!sources.has(name)) problems.push(`${name}: main の ruleset で必須ですが ${registry} にありません。`);
   }
   for (const source of sourceJobs.keys()) {
