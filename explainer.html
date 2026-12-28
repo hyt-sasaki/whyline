@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<title>whyline #393　製品の domain を読み込むときの権限と検査</title>
+<style>
+:root {
+  color-scheme:light dark;
+  --paper:#fff;--ink:#1c2d38;--quiet:#4d626d;--line:#cbd7da;--soft:#f1f5f5;
+  --main:#075b72;--ok:#00634c;--warn:#8a4500;--warn-bg:#fff7e8;
+  --code:#eef2f4;--term:#142933;--fg:#e6f5f4;--mid:#c15b19;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+}
+@media(prefers-color-scheme:dark) {
+  :root{--paper:#121b21;--ink:#e1e9ea;--quiet:#b1c4cc;--line:#425960;--soft:#1d2b31;
+  --main:#8ddbe9;--ok:#8ae6c0;--warn:#ffbc74;--warn-bg:#31281b;--code:#22333c;
+  --term:#0d151a;--fg:#e2f6f4;--mid:#ffb477}
+}
+*{box-sizing:border-box}
+html{font-family:system-ui,"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans CJK JP",sans-serif;color:var(--ink);background:var(--paper);font-size:16px;line-height:1.8;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-break:strict}
+body,figure,ol{margin:0}
+main{max-width:984px;margin:auto;padding:32px clamp(16px,4vw,42px) 28px}
+a{color:var(--main);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover,a:focus-visible{color:var(--ok);text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--mid);outline-offset:3px}
+:target{scroll-margin-top:1rem}
+h1,h2,h3,h4,summary{line-height:1.5;font-weight:700;text-wrap:pretty}
+h1{font-size:clamp(1.45rem,3.8vw,2.1rem);margin:.65em 0 .7em;letter-spacing:.012em}
+h2{font-size:clamp(1.35rem,3.4vw,1.68rem);margin:0 0 .75em}
+h3{font-size:clamp(1.17rem,2.5vw,1.43rem);margin:.4rem 0 1rem}
+h4{font-size:1.03rem;margin:1.3em 0 .45em}
+p{margin:.78rem 0}
+header{border-top:5px solid var(--main)}
+.mast,footer,.kicker,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.3em 1.1em;color:var(--quiet);font-size:.89rem}
+.mast{padding-top:13px}
+.mast a,.kicker a{font-weight:700}
+nav,.kicker{justify-content:flex-start}
+nav{margin:1.1rem 0 0;gap:.5rem 1.3rem}
+.kicker{font-weight:600;letter-spacing:.05em}
+section,footer{margin-top:2.6rem;border-top:2px solid var(--ink);padding-top:1.4rem}
+article{margin-top:2.1rem;padding-top:1.35rem;border-top:1px solid var(--line)}
+footer{border-color:var(--line)}
+code,pre{font: .91em/1.6 var(--mono)}
+code{background:var(--code);border-radius:3px;padding:.07em .22em}
+pre{overflow-x:auto;max-width:100%;padding:15px 17px;color:var(--fg);background:var(--term);margin:.8rem 0;white-space:pre;tab-size:4;border-radius:5px}
+pre code{font-size:1em;background:transparent;padding:0}
+.verdict{padding:0;list-style:none;border-top:1px solid var(--line)}
+.verdict li{border-bottom:1px solid var(--line)}
+.verdict a{display:grid;grid-template-columns:2.2em 10.8em 5.6em minmax(0,1fr);align-items:baseline;color:var(--ink);text-decoration:none;padding:.52rem .15rem;line-height:1.58}
+.verdict a:hover,.verdict a:focus-visible{background:var(--soft)}
+.verdict .item{color:var(--main);font-weight:650;text-decoration:underline;text-underline-offset:4px}
+.verdict .num{font:600 .88rem var(--mono);color:var(--quiet)}
+.desc,.notice,.note,.status,.hint,.refs,.why{font-size:.92rem}
+.good,.status strong{color:var(--ok)}
+.caution,.status .caution,.notice strong,.note strong{color:var(--warn)}
+.notice,.note,.status{border-left:4px solid var(--warn);background:var(--warn-bg);padding:.65rem 1rem;margin:1rem 0}
+.notice p{margin:.12em 0}
+.lead{margin:1.2rem 0 0}
+.hint,.why,.refs,figcaption span{color:var(--quiet)}
+.refs{margin:1.05rem 0;font-size:.87rem}
+.refs > span{margin:0 .35em}
+.refs a{display:inline-block;max-width:100%}
+.status{border-left-color:var(--main);background:var(--soft);margin-top:1.3rem}
+details{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:1rem 0}
+details+details{margin-top:calc(-1rem - 1px)}
+summary{color:var(--main);cursor:pointer;font-size:.95rem;padding:.86rem .15rem}
+summary::marker{color:var(--main)}
+details[open]>summary{background:var(--soft);padding-left:.55rem}
+.fold{padding:.15rem 0 .6rem;min-width:0}
+.fold h4,.fold p{font-size:.92rem}
+.quiz{padding:.25rem 1.1rem .2rem;background:var(--soft);border-radius:6px;margin:1.2rem 0}
+.quiz h4{margin-top:.65rem;color:var(--main)}
+.quiz details{margin-bottom:.3rem;border-bottom:0}
+.net{display:grid;grid-template-columns:minmax(14em,1.55fr) minmax(6em,1fr) minmax(5.7em,.5fr) minmax(10em,1fr);align-items:center;gap:1em;padding:.8rem .5rem;border-bottom:1px solid var(--line);font-size:.91rem}
+.net strong,.net span:nth-child(3){text-align:center}
+.net strong{font:700 1.13rem var(--mono);color:var(--ok)}
+.net.block strong{color:var(--warn)}
+.net code{justify-self:start;padding:0;background:none}
+.net.legend{font-size:.87rem;font-weight:600;background:var(--soft)}
+.net .wire{position:relative;display:block;height:18px;color:var(--ok)}
+.wire:before,.wire:after{position:absolute;content:"";width:10px;height:10px;border-radius:50%;top:4px;left:0;background:currentColor}
+.wire:after{left:auto;right:0;border-radius:2px}
+.wire i{display:block;position:absolute;top:8px;left:4px;right:4px;border-top:2.5px solid}
+.arrive .wire b{display:block;position:absolute;top:5px;right:15px;width:8px;height:8px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.block .wire{color:var(--warn)}
+.block .wire:after{border:1.7px solid var(--quiet);width:9px;height:9px;top:3px;background:none}
+.block .wire i{right:52%}
+.block .wire b{display:block;position:absolute;left:48%;height:18px;width:4px;background:currentColor}
+figure{margin:1.3rem 0}
+figcaption{font-weight:650;margin-bottom:.8rem}
+figcaption span{font-weight:400;font-size:.9rem;margin-left:.6rem}
+.dots{padding:1rem 1.25rem;border:1px solid var(--line)}
+.measure{display:grid;grid-template-columns:8em 1fr 7.8em;gap:1em;align-items:center;font-size:.95rem}
+.measure+.measure{border-top:1px solid var(--line)}
+.measure strong{grid-column:3;grid-row:1;text-align:right;color:var(--main);font:700 1rem var(--mono)}
+.axis{height:76px;position:relative;border-inline:1px solid var(--line);background:linear-gradient(90deg,transparent calc(100% - 1px),var(--line) 0) left/33.33333% 100%}
+.axis i{width:8px;height:8px;transform:translateX(-4px);background:var(--main);border-radius:50%;position:absolute;z-index:1}
+.axis b{position:absolute;height:100%;border-left:2.5px solid var(--mid)}
+.ticks{position:relative;font-size:.95rem;margin:.2em 8.8em 0 9em;display:flex;justify-content:space-between;color:var(--quiet);line-height:1.45}
+.ticks span{font-family:var(--mono);font-size:.85rem;white-space:nowrap;position:absolute;transform:translateX(-50%)}
+.ticks{height:1.4em}
+.ticks span:first-child{left:0}
+.ticks span:nth-child(2){left:33.33333%}
+.ticks span:nth-child(3){left:66.66666%}
+.ticks span:last-child{right:0;transform:translateX(50%)}
+.trace{background:var(--soft);padding:1.15rem;font-size:.94rem}
+.path{display:grid;grid-template-columns:1fr 3.3em 1fr 3.3em 1fr;align-items:center;text-align:center}
+.path div{background:var(--paper);padding:.7rem .15rem;border:1px solid var(--line);border-radius:4px}
+.path .candidate{border:4px double var(--main)}
+.path a{font-weight:bold}
+.path small{display:block;font-size:.86rem;color:var(--quiet);line-height:1.6;margin-top:.2rem}
+.path i{border-top:2px solid var(--main);position:relative}
+.path i:after{content:"";position:absolute;width:7px;height:7px;right:3px;top:-5px;border:2px solid var(--main);border-width:2px 2px 0 0;transform:rotate(45deg)}
+.trace .refs{margin:.6rem 0 0;text-align:center}
+table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:.92rem;line-height:1.65;margin:1rem 0}
+th,td{vertical-align:top;text-align:left;border-bottom:1px solid var(--line);padding:.7rem .6rem}
+thead{background:var(--soft)}
+.smallhead{display:none}
+.lint th:nth-child(1){width:21%}
+.lint th:nth-child(2){width:14%}
+.lint td:nth-child(2){font:700 1rem/1.6 var(--mono)}
+.part12 th:nth-child(1){width:11%}
+.part12 th:nth-child(2){width:32%}
+.part14 th:nth-child(1){width:13%}
+.part14 th:nth-child(2){width:29%}
+.part14 th:nth-child(3){width:27%}
+@media(max-width:800px) {
+  .verdict a{grid-template-columns:2em 9.1em 5em minmax(0,1fr);font-size:.91rem}
+  .desc{font-size:.9rem}
+  .net{grid-template-columns:minmax(11em,1.5fr) 1fr 5em 10.2em;font-size:.85rem;gap:.75em}
+  .path{grid-template-columns:1fr 2.2em 1fr 2.2em 1.25fr}
+  .path a{font-size:.86rem}
+}
+@media(max-width:680px){
+  main{padding:16px 16px 24px}
+  body{font-size:.96rem}
+  .mast{font-size:.78rem}
+  .verdict a{grid-template-columns:2.1em 1fr auto;gap:.22em 0}
+  .verdict .desc{grid-column:2/-1;line-height:1.58}
+  .notice,.status,.note{padding:.6rem .72rem}
+  .notice p+p{margin-top:.45rem}
+  section,footer{margin-top:2rem;padding-top:1rem}
+  .net{grid-template-columns:1fr 5em minmax(8.8rem,1fr);gap:.25em .4em;padding:.7rem .15rem}
+  .net .label{grid-column:1/-1;font-size:.93rem}
+  .net.legend{display:none}
+  .net strong{font-size:1rem}
+  .net code{font-size:.79rem;justify-self:end}
+  .dots{padding:.75rem 1.1rem 1rem}
+  figcaption span{display:block;margin-left:0}
+  .measure{grid-template-columns:1fr auto;gap:.25rem;padding:.35rem 0}
+  .measure strong{grid-column:2}
+  .axis{grid-column:1/-1}
+  .ticks{margin:0}
+  .quiz pre{font-size:clamp(.69rem,3.36vw,.88rem);padding:.7rem .65rem;white-space:pre-wrap}
+  .refs > span{display:none}
+  .refs{display:flex;flex-wrap:wrap;gap:.15em 1.1em}
+  .quiz,.trace{padding:.6rem .8rem}
+  .path{grid-template-columns:1fr}
+  .path div{padding:.42rem .25rem}
+  .path small br{display:initial}
+  .path small{margin-top:0}
+  .path i{border:0;border-left:2px solid var(--main);height:1.55rem;justify-self:center}
+  .path i:after{top:auto;bottom:3px;right:-3px;transform:rotate(135deg)}
+  .wide,.wide tbody,.wide tr{display:block}
+  .wide thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .wide tr{padding:.48rem 0;border-bottom:1px solid var(--line)}
+  .wide tr:first-child{border-top:1px solid var(--line)}
+  .wide tbody tr th:first-child,.wide tbody tr td{display:grid;grid-template-columns:5.3em minmax(0,1fr);gap:.55em;width:100%;border:0;padding:.24rem .15rem}
+  .wide tbody tr th a,.wide tbody tr td a{justify-self:start}
+  .smallhead{display:block;color:var(--quiet);font-weight:500;font-size:.85rem;line-height:1.8}
+  .part12 tbody tr td:nth-child(2){color:var(--quiet)}
+  .lint th,.lint td{font-size:.87rem;padding:.5rem .35rem}
+  .lint th:nth-child(1){width:27%}
+  .lint th:nth-child(2){width:18%}
+  .kicker{font-size:.81rem;letter-spacing:normal}
+  .refs a{margin-bottom:.35rem}
+  summary{font-size:.91rem}
+}
+@media(max-width:340px){
+  .net{grid-template-columns:1fr 4.2em minmax(7em,1.4fr)}
+  .net code{font-size:.7rem}
+}
+@media print {
+  :root{color-scheme:light;--paper:white;--ink:#111;--quiet:#333;--line:#777;--main:#17424a;--term:#efefef;--fg:#111;--code:#eee;--soft:#eee;--ok:#124c3e;--warn:#653418;--warn-bg:white}
+  main{padding:0}
+  nav,.back{display:none}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow:visible;font-size:.76rem}
+  tr,figure,.status,.notice,.note{break-inside:avoid}
+  h2,h3,h4{break-after:avoid}
+}
+</style>
+</head>
+<body>
+<main id="top">
+<header>
+<div class="mast"><span><a href="https://github.com/hyt-sasaki/whyline/issues/393" >whyline　#393</a>　/　「確かめること」の検証結果</span><time datetime="2026-12-28">2026 年 12 月 28 日</time></div>
+<h1>製品の domain を読み込むときの権限と検査</h1>
+<ol class="verdict"><li><a href="#t1"><span class="num">01</span><span class="item">読み込み</span><strong class="good">できる</strong><span class="desc">仮の <code>defineWorkflow</code> の有無で各 10 回成功。現行品からは読めず</span></a></li><li><a href="#t2"><span class="num">02</span><span class="item">権限</span><strong class="caution">条件つき</strong><span class="desc">読み取り許可のみで 24.23.0 は接続、26.15.1 は拒否</span></a></li><li><a href="#t3"><span class="num">03</span><span class="item">OS の隔離</span><strong class="caution">条件つき</strong><span class="desc">手元の <code>unshare --user --net</code> で接続 0 件。CI は未実行</span></a></li><li><a href="#t4"><span class="num">04</span><span class="item">import 前の選別</span><strong class="caution">条件つき</strong><span class="desc">別名と型は区別可能。再 export と未使用に注意</span></a></li><li><a href="#t5"><span class="num">05</span><span class="item">lint への受け渡し</span><strong class="caution">条件つき</strong><span class="desc">一覧の切り替えに成功。同名の別用途を 1 件誤検出</span></a></li></ol>
+<div class="notice"><p><strong>未検証 1 件</strong>。GitHub Actions の <code>ubuntu-latest</code> で通信を止められるかは公式資料で照合し、CI は実行していません。</p><p><strong>通らなかった条件</strong>　現行キットからの値の import、<code>enum</code>、拡張子なしの参照、固定版の権限だけでの通信禁止、隔離の起動 3 通り、import 文だけでの厳密な選別、同名の比較の区別。</p></div>
+<p class="lead">製品の宣言をどう読み込み、取り出した状態名や種類名をどこまで検査できるかを調べました。注文の初期状態 <code>draft</code> は読み込めました。固定版の Node.js 24.23.0 で読み取りだけを許しても、手元のサーバーに接続できました。</p>
+<nav aria-label="資料内の移動"><a href="#network">通信の比較</a><a href="#checks">確かめたこと</a><a href="#rerun">再現手順</a><a href="#prior">旧設計との違い</a><a href="#choices">代案</a></nav>
+</header>
+<section id="network">
+<h2>読み取りだけを許したとき、通信は届くか</h2>
+<p>同じマシンの <code>127.0.0.1</code> にサーバーを立て、TCP 接続を 1 回、<code>http.get</code> と <code>fetch</code> で HTTP 要求を 1 回ずつ試しました。</p>
+<p class="hint">図の数値はサーバー側で数えた TCP 接続数 / HTTP 要求数です。丸が検査用プロセス、四角がサーバーです。HTTP 2 件もそれぞれ TCP を使うため、全て届くと 3 / 2 になります。線が途切れた行ではサーバーの受信がありません。</p>
+<figure aria-label="手元のサーバーが受け取った TCP 接続と HTTP 要求の数"><div class="net legend" aria-hidden="true"><span>実行条件</span><span>接続経路</span><span>接続 / 要求</span><span>結果</span></div><div class="net arrive"><span class="label"><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/permissions.ts#L83-L96" >制限なし・両版で各</a></span><span class="wire" aria-hidden="true"><i></i><b></b></span><strong aria-label="TCP 接続 3 件、HTTP 要求 2 件">3 / 2</strong><code>200 と ok</code></div><div class="net arrive"><span class="label"><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/permissions.ts#L83-L96" >24.23.0・読み取りのみ</a></span><span class="wire" aria-hidden="true"><i></i><b></b></span><strong aria-label="TCP 接続 3 件、HTTP 要求 2 件">3 / 2</strong><code>200 と ok</code></div><div class="net block"><span class="label"><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/permissions.ts#L83-L96" >26.15.1・読み取りのみ</a></span><span class="wire" aria-hidden="true"><i></i><b></b></span><strong aria-label="TCP 接続 0 件、HTTP 要求 0 件">0 / 0</strong><code>ERR_ACCESS_DENIED</code></div><div class="net arrive"><span class="label"><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/permissions.ts#L83-L96" >26.15.1・通信も許可</a></span><span class="wire" aria-hidden="true"><i></i><b></b></span><strong aria-label="TCP 接続 3 件、HTTP 要求 2 件">3 / 2</strong><code>200 と ok</code></div><div class="net block"><span class="label"><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/permissions.ts#L39-L76" >24.23.0・読み取りのみ＋OS 隔離</a></span><span class="wire" aria-hidden="true"><i></i><b></b></span><strong aria-label="TCP 接続 0 件、HTTP 要求 0 件">0 / 0</strong><code>ENETUNREACH</code></div></figure>
+<p class="refs"><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/probe.ts#L19-L49" >接続元の 3 操作</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/permissions.ts#L16-L30" >受信側の計数</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/permissions.ts#L57-L76" >期待値との照合</a></p>
+<p>Node.js の権限機能は信頼したコードの誤操作を防ぐためのものです。公式資料は悪意あるコードに対する安全性を保証していません。</p>
+<p class="refs"><a href="https://nodejs.org/download/release/v24.23.0/docs/api/permissions.html" >Node.js 24 の権限モデル</a><span aria-hidden="true"> · </span><a href="https://nodejs.org/download/release/v26.15.1/docs/api/permissions.html" >Node.js 26 の権限モデル</a></p>
+</section>
+<section id="checks">
+<h2>確かめたこと</h2>
+<p>現行の <code>whyline check</code> には製品の <code>.ts</code> を読み込んで宣言を取り出す処理がないため、既存の受け入れテストで確認できない 5 項目を専用のコードで試しました。<code>mise.lock</code> の Node.js 24.23.0 と、2026 年 12 月 28 日の公式配布一覧で alpha を除いた最新版 26.15.1 を比較しました。</p>
+<p>検査したコミットは <a href="https://github.com/hyt-sasaki/whyline/commit/b0b92e3" ><code>b0b92e3066913ee5094837bbc94a8fd20efe273e</code></a> です。基点は main の <a href="https://github.com/hyt-sasaki/whyline/commit/5054964" ><code>5054964</code></a> で、追加したのは検査用の 9 ファイルです。数値はこのコミットを GitHub から取得し直した後のものです。</p>
+<p class="refs"><a href="https://github.com/hyt-sasaki/whyline/blob/5054964/ledger/specs.cue#L469-L475" >REQ-26ed　宣言の読み込み</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/5054964/ledger/specs.cue#L539-L553" >REQ-43k0・REQ-47v0　種類と状態名の検査</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/5054964/docs/spec/design-later.md#L18-L104" >GOAL-m483 の旧設計</a></p>
+<p class="hint">Linux x86_64 ／ npm 11.21.3 ／ @whyline/kit 0.0.0 ／ TypeScript 7.1.2 ／ oxc-parser 0.163.0 ／ Oxlint 1.99.0</p>
+<p class="refs"><a href="https://github.com/hyt-sasaki/whyline/blob/5054964/mise.lock#L186-L188" >固定した Node.js</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/5054964/package-lock.json#L1863-L1866" >パーサー</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/5054964/package-lock.json#L1935-L1938" >Oxlint</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/5054964/package-lock.json#L2212-L2214" >TypeScript</a><span aria-hidden="true"> · </span><a href="https://nodejs.org/dist/index.json" >Node.js 配布一覧</a><span aria-hidden="true"> · </span><a href="https://nodejs.org/en/blog/release/v26.15.1" >26.15.1 のリリース</a></p>
+
+<article id="t1"><div class="kicker"><a href="#top">01 / 05</a><span>製品の .ts とキットの値</span></div><h3>別のリポジトリで製品の .ts を読み込めるか</h3>
+<p class="why">既存のキット導入試験で調べていない、製品側からの値の参照と別プロセスの起動時間を測りました。</p>
+<p>キットのコピーを <code>npm pack</code> で固め、別の Git リポジトリに入れて <code>src/order/domain/index.ts</code> を読み込みました。現行品から <code>@whyline/kit/domain</code> を読み込むと <code>ERR_MODULE_NOT_FOUND</code> になったので、作業用コピーだけに <code>exports</code> と仮の <code>defineWorkflow</code> を加え、もう一度梱包しました。</p>
+<p>図の「単独」ではキットの関数を使わず、<code>order</code> をそのまま公開します。仮の関数ありの場合は、キットの <code>./domain</code> を <code>./dist/domain.js</code> に向けました。仮の関数は受け取った値に印を付けて返すため、<code>draft true</code> でその関数を通ったと確認できます。</p>
+<details class=""><summary>製品側の 2 ファイルを見る</summary><div class="fold"><pre tabindex="0"><code>// 製品の src/order/domain/index.ts
+export { orderFlow } from "./workflow.ts";
+
+// workflow.ts（値を読み込む場合）
+import { defineWorkflow } from "@whyline/kit/domain";
+const order: { initial: string } = { initial: "draft" };
+export const orderFlow = defineWorkflow(order);</code></pre><p class="refs"><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/load.ts#L20-L27" >2 条件の入力と読み取り側</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/load.ts#L70-L80" >作業用コピーでの準備</a></p></div></details>
+<figure class="dots" aria-label="各条件の起動から終了までの時間を、同じ時間軸で比較"><figcaption>起動から終了までの時間（ms）<span>点は上から試行順、縦線は中央値</span></figcaption><div class="measure"><span>単独</span><strong>56.849 ms</strong><div class="axis" aria-hidden="true"><i style="left:55.5043%;top:5%"></i><i style="left:32.8790%;top:13%"></i><i style="left:48.8558%;top:21%"></i><i style="left:33.4930%;top:29%"></i><i style="left:45.2200%;top:37%"></i><i style="left:8.6644%;top:45%"></i><i style="left:42.4885%;top:53%"></i><i style="left:64.8944%;top:61%"></i><i style="left:36.5026%;top:69%"></i><i style="left:28.0662%;top:77%"></i><b style="left:39.4967%"></b></div></div><div class="measure"><span>仮の関数あり</span><strong>55.609 ms</strong><div class="axis" aria-hidden="true"><i style="left:40.9160%;top:5%"></i><i style="left:48.6251%;top:13%"></i><i style="left:23.5678%;top:21%"></i><i style="left:55.0927%;top:29%"></i><i style="left:9.4227%;top:37%"></i><i style="left:14.2878%;top:45%"></i><i style="left:89.0624%;top:53%"></i><i style="left:66.2828%;top:61%"></i><i style="left:29.8101%;top:69%"></i><i style="left:25.6762%;top:77%"></i><b style="left:35.3633%"></b></div></div><div class="ticks" aria-hidden="true"><span>45</span><span>55</span><span>65</span><span>75</span></div></figure>
+<p>同じコミットでの初回は単独 58.523 ms、仮の関数あり 65.358 ms で、再実行と大小関係が逆でした。関数の有無による速度差は判断できません。</p>
+<p>各回で新しい Node.js を起動し、親プロセスから起動直前と終了直後の差を測りました。実行順は毎回入れ替え、各条件の 1 回目から 10 回目までを昇順に並べて 5 番目と 6 番目の平均を取りました。</p>
+<p>各 10 回のうち、単独の中央値は 55.950767 と 57.746549 の平均、仮の関数ありでは 53.943017 と 57.274801 の平均です。表示は小数第 3 位までです。今回は梱包・インストールとグラフへの変換を含まないので、旧設計の抽出時間 139 ms と比べて高速化したとは言えません。</p>
+<p>型注釈と <code>./workflow.ts</code> は <code>tsconfig.json</code> のない製品でも読めましたが、<code>enum</code> と拡張子を省いた <code>./workflow</code> は失敗しました。Node.js は <code>tsconfig.json</code> を読まず、<code>erasableSyntaxOnly</code> は型を取り除くだけでは動かない構文を TypeScript で事前に検出する設定です。</p>
+<p class="status"><strong>通った</strong>　単独と仮の関数ありで各 10 回、初期状態と印の有無を確認。<br><strong class="caution">限界</strong>　現行キットでの値の import は通らなかった。実際のグラフ生成と型制約は対象外。</p>
+<details class=""><summary>実行コマンド、全 20 回の値と失敗例</summary><div class="fold"><p class="hint">「<a href="#rerun">再現手順</a>」の変数を使い、<code>run.sh</code> の該当部分だけを実行する場合です。</p><pre tabindex="0"><code>env -i PATH="$path" TMPDIR="$tmp" npm_config_cache="$cache" node "$p/load.ts"</code></pre><p>以下は内部の処理をシェルで示したものです。<code>$product</code> は各製品の絶対パスです。ディレクトリとファイルは <code>load.ts</code> が用意して最後に削除します。</p><pre tabindex="0"><code># load.ts がそれぞれの一時リポジトリで実行する処理
+# キットのコピーで梱包し、製品側でインストール
+npm pack --silent --pack-destination "$product"
+cd "$product"
+npm install --offline --no-save --no-package-lock --no-audit --no-fund \
+  --ignore-scripts ./whyline-kit-0.0.0.tgz
+env -i "$pin" --permission --allow-fs-read="$product" read.mjs</code></pre><h4>出力 <code>[load]</code></h4><pre tabindex="0"><code>Node v24.23.0 npm 11.21.3 kit b0b92e3066913ee5094837bbc94a8fd20efe273e
+plain npm pack -&gt; whyline-kit-0.0.0.tgz
+plain installed @whyline/kit@0.0.0 exports null
+value npm pack -&gt; whyline-kit-0.0.0.tgz
+value installed @whyline/kit@0.0.0 exports { './domain': './dist/domain.js' }
+plain 10/10 exit 0 -&gt; draft false
+ms 61.651276 54.863704 59.656736 55.047905 58.565987 47.599314 57.746549 64.468306 55.950767 53.419850
+median ms 56.849
+value 10/10 exit 0 -&gt; draft true
+ms 57.274801 59.587543 52.070348 61.527812 47.826819 49.286327 71.718727 64.884846 53.943017 52.702848
+median ms 55.609
+unmodified kit + value import exit 1 ERR_MODULE_NOT_FOUND
+enum exit 1 ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX
+missing extension exit 1 ERR_MODULE_NOT_FOUND</code></pre></div></details>
+<details class=""><summary>同じコミットでの初回と、掲載手順を使った 2 回の再確認</summary><div class="fold"><h4>初回の測定</h4><pre tabindex="0"><code>Node v24.23.0 npm 11.21.3 kit b0b92e3066913ee5094837bbc94a8fd20efe273e
+plain npm pack -&gt; whyline-kit-0.0.0.tgz
+plain installed @whyline/kit@0.0.0 exports null
+value npm pack -&gt; whyline-kit-0.0.0.tgz
+value installed @whyline/kit@0.0.0 exports { './domain': './dist/domain.js' }
+plain 10/10 exit 0 -&gt; draft false
+ms 55.506604 54.863330 139.228305 78.916646 67.149869 64.376380 50.190224 60.440728 56.605304 52.369219
+median ms 58.523
+value 10/10 exit 0 -&gt; draft true
+ms 117.835304 60.902463 69.813620 78.333354 73.812935 56.622251 53.255803 58.637041 74.208861 51.350437
+median ms 65.358
+unmodified kit + value import exit 1 ERR_MODULE_NOT_FOUND
+enum exit 1 ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX
+missing extension exit 1 ERR_MODULE_NOT_FOUND</code></pre><p>下の 2 組は、掲載したコマンドを HTML から取り出して行った再現性の確認です。各組は単独と仮の関数ありを 10 回ずつ計測し、図の値には合算していません。計測時間を除く 5 項目の出力は、見出しと空行を除いて一致しました。</p><h4>一括実行の読み込み結果</h4><pre tabindex="0"><code>Node v24.23.0 npm 11.21.3 kit b0b92e3066913ee5094837bbc94a8fd20efe273e
+plain npm pack -&gt; whyline-kit-0.0.0.tgz
+plain installed @whyline/kit@0.0.0 exports null
+value npm pack -&gt; whyline-kit-0.0.0.tgz
+value installed @whyline/kit@0.0.0 exports { './domain': './dist/domain.js' }
+plain 10/10 exit 0 -&gt; draft false
+ms 65.270275 64.860545 83.241148 57.423302 60.710100 54.923992 53.700465 63.166250 68.287542 64.164713
+median ms 63.665
+value 10/10 exit 0 -&gt; draft true
+ms 58.576608 69.035355 56.970949 66.109530 73.825816 63.352556 59.827692 61.646558 74.320218 119.739101
+median ms 64.731
+unmodified kit + value import exit 1 ERR_MODULE_NOT_FOUND
+enum exit 1 ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX
+missing extension exit 1 ERR_MODULE_NOT_FOUND</code></pre><h4>個別実行の読み込み結果</h4><pre tabindex="0"><code>Node v24.23.0 npm 11.21.3 kit b0b92e3066913ee5094837bbc94a8fd20efe273e
+plain npm pack -&gt; whyline-kit-0.0.0.tgz
+plain installed @whyline/kit@0.0.0 exports null
+value npm pack -&gt; whyline-kit-0.0.0.tgz
+value installed @whyline/kit@0.0.0 exports { './domain': './dist/domain.js' }
+plain 10/10 exit 0 -&gt; draft false
+ms 62.480298 65.723429 113.472936 61.317231 53.299505 63.140884 56.789617 56.202560 58.966151 74.477123
+median ms 61.899
+value 10/10 exit 0 -&gt; draft true
+ms 69.758356 60.267360 64.239516 55.032558 53.739137 57.819362 58.360150 58.485586 69.460346 76.193191
+median ms 59.376
+unmodified kit + value import exit 1 ERR_MODULE_NOT_FOUND
+enum exit 1 ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX
+missing extension exit 1 ERR_MODULE_NOT_FOUND</code></pre></div></details>
+<p class="refs"><a href="https://github.com/hyt-sasaki/whyline/blob/5054964/package.json#L16-L37" >現行キットの配布内容</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/load.ts#L28-L52" >梱包と計時</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/load.ts#L81-L110" >試行順、中央値と失敗例</a><span aria-hidden="true"> · </span><a href="https://nodejs.org/download/release/v24.23.0/docs/api/typescript.html" >Node.js の TypeScript 対応</a><span aria-hidden="true"> · </span><a href="https://www.typescriptlang.org/tsconfig/erasableSyntaxOnly.html" >erasableSyntaxOnly</a></p>
+</article>
+<article id="t2"><div class="kicker"><a href="#top">02 / 05</a><span>読み取り・書き込み・子プロセス・通信</span></div><h3>Node.js の権限だけで何を止められるか</h3>
+<p class="why">版による違いを切り分けるため、同じファイルを同じ手元のサーバーに対して、制限なしと読み取り許可だけの両方で実行しました。</p>
+<p>制限を外すと一時ファイルを作成でき、子プロセスが <code>42</code> を返しました。<code>--permission --allow-fs-read=&lt;一時ディレクトリ&gt;</code> だけを指定すると、両版とも入力を読め、書き込みと子プロセスの起動を <code>ERR_ACCESS_DENIED</code> で拒否しました。</p>
+<p>書き込みは <code>output.txt</code> の新規作成、子プロセスは <code>node -p '6*7'</code> です。親でもファイルの有無と、作成できたときの内容を確認しました。</p>
+<p>読み取りだけを許した 24.23.0 では <code>tcp</code>、<code>http</code>、<code>fetch</code> の全てが届きました。通信を拒否した 26.15.1 に <code>--allow-net</code> を加えると、3 件とも接続でき、実験的なオプションを示す警告が出ました。</p>
+<p>毎回、使い捨てのディレクトリで環境変数を空にして起動し、通信先は手元のサーバーだけに絞りました。外部ホストへの通信は試していません。Node.js の資料で <code>--allow-net</code> が加わったのは v25.0.0 で、26.15.1 では安定度 1.1 の機能です。</p>
+<p class="status"><strong>通った</strong>　両版で読み取りができ、書き込みと子プロセスの起動を拒否。26.15.1 では手元への通信も拒否。<br><strong class="caution">限界</strong>　24.23.0 での通信禁止は通らなかった。観測したのは上記の 3 操作。</p>
+<details class=""><summary>実行コマンドと 5 条件の出力</summary><div class="fold"><p class="hint">「<a href="#rerun">再現手順</a>」の変数を使い、<code>run.sh</code> の該当部分だけを実行する場合です。</p><pre tabindex="0"><code>env -i PATH="$path" TMPDIR="$tmp" node "$p/permissions.ts" "$node26"</code></pre><p><code>control</code> は制限なし、<code>read</code> は読み取り許可のみ、<code>net</code> はさらに <code>--allow-net</code> を指定した条件です。<code>file</code> は親から確認したファイルの有無です。</p><h4>出力 <code>[permissions]</code></h4><pre tabindex="0"><code>control {"node":"v24.23.0","read":"read-ok","write":"created","child":"42","tcp":"connected","http":"200","fetch":"ok"} file=true connections=3 requests=2
+read {"node":"v24.23.0","read":"read-ok","write":"ERR_ACCESS_DENIED/FileSystemWrite","child":"ERR_ACCESS_DENIED/ChildProcess","tcp":"connected","http":"200","fetch":"ok"} file=false connections=3 requests=2
+control {"node":"v26.15.1","read":"read-ok","write":"created","child":"42","tcp":"connected","http":"200","fetch":"ok"} file=true connections=3 requests=2
+read {"node":"v26.15.1","read":"read-ok","write":"ERR_ACCESS_DENIED/FileSystemWrite","child":"ERR_ACCESS_DENIED/ChildProcess","tcp":"ERR_ACCESS_DENIED","http":"ERR_ACCESS_DENIED","fetch":"ERR_ACCESS_DENIED"} file=false connections=0 requests=0
+ExperimentalWarning: The flag --allow-net is under experimental phase.
+(Use `node --trace-warnings ...` to show where the warning was created)
+net {"node":"v26.15.1","read":"read-ok","write":"ERR_ACCESS_DENIED/FileSystemWrite","child":"ERR_ACCESS_DENIED/ChildProcess","tcp":"connected","http":"200","fetch":"ok"} file=false connections=3 requests=2</code></pre></div></details>
+<p class="refs"><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/permissions.ts#L31-L54" >引数と空の環境変数</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/probe.ts#L19-L49" >読み書き・起動・接続</a><span aria-hidden="true"> · </span><a href="https://nodejs.org/download/release/v26.15.1/docs/api/cli.html#--allow-net" >Node.js CLI の --allow-net</a></p>
+</article>
+<article id="t3"><div class="kicker"><a href="#top">03 / 05</a><span>手元の実測と GitHub Actions の資料</span></div><h3>OS で通信を止められる条件は何か</h3>
+<h4>手元で実行した結果</h4>
+<p>権限フラグで通信が届いた固定版を使い、ホストのネットワークから分けた状態でも同じ操作を試しました。Debian 13 で <code>unshare --user --net</code> を使うと、24.23.0 は検査用の <code>src/order/domain/index.ts</code> を import し、<code>input.txt</code> から <code>read-ok</code> を読めました。隔離の外に置いたサーバーへの接続は 3 回とも <code>ENETUNREACH</code> になりました。</p>
+<p><code>unshare --net</code> は権限不足で起動できず、<code>unshare --user --map-root-user --net</code> と <code>bwrap</code> はユーザー ID の対応表に書き込めませんでした。成功した組み合わせでは、Node.js から見た稼働中のネットワークインターフェースは <code>[]</code> でした。管理者権限やホスト設定の変更は使っていません。</p>
+<p class="status"><strong>通った</strong>　同じサーバーへの到達が、隔離の前後で 3 件から 0 件に変化。<br><strong class="caution">限界</strong>　別の 3 通りの起動は通らなかった。ホストは Debian 13、カーネル 6.18.64。</p>
+<details class=""><summary>実行コマンド、OS の情報、起動エラーと接続結果</summary><div class="fold"><p class="hint">「<a href="#rerun">再現手順</a>」の変数を使い、<code>run.sh</code> の該当部分だけを実行する場合です。</p><pre tabindex="0"><code>env -i PATH="$path" TMPDIR="$tmp" sh "$p/isolate.sh"</code></pre><p>それぞれの起動可否は <code>/usr/bin/true</code> で先に調べています。<code>isolated</code> は <code>unshare --user --net</code> で実際に Node.js の検査を起動した結果です。</p><h4>出力 <code>[isolation]</code></h4><pre tabindex="0"><code>PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+Linux 6.18.64 x86_64 GNU/Linux
+CapEff:	0000000000000000
+NoNewPrivs:	1
+Seccomp:	2
+unshare from util-linux 2.41.5
+$ unshare --net /usr/bin/true
+unshare: unshare failed: Operation not permitted
+exit 1
+$ unshare --user --map-root-user --net /usr/bin/true
+unshare: cannot open /proc/self/uid_map: Read-only file system
+exit 1
+$ unshare --user --net /usr/bin/true
+exit 0
+bubblewrap 0.12.0
+$ bwrap --unshare-net --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib64 /lib64 -- /usr/bin/true
+bwrap: setting up uid map: Read-only file system
+exit 1
+$ unshare --user --net node -p 'Object.keys(require("node:os").networkInterfaces())'
+[]
+exit 0
+read {"node":"v24.23.0","read":"read-ok","write":"ERR_ACCESS_DENIED/FileSystemWrite","child":"ERR_ACCESS_DENIED/ChildProcess","tcp":"connected","http":"200","fetch":"ok"} file=false connections=3 requests=2
+isolated {"node":"v24.23.0","read":"read-ok","write":"ERR_ACCESS_DENIED/FileSystemWrite","child":"ERR_ACCESS_DENIED/ChildProcess","tcp":"ENETUNREACH","http":"ENETUNREACH","fetch":"ENETUNREACH"} file=false connections=0 requests=0</code></pre></div></details>
+<p class="refs"><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/isolate.sh#L18-L32" >OS と各コマンド</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/permissions.ts#L39-L49" >隔離した検査の起動</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/permissions.ts#L65-L75" >接続とエラーの照合</a></p>
+<h4>GitHub Actions について公式資料から分かること</h4>
+<p>GitHub の公式資料では <code>ubuntu-latest</code> は Ubuntu 26.04 x64 の仮想マシンで、パスワードなしで <code>sudo</code> を使えます。公表されたイメージ <code>20261214.36.1</code> は Ubuntu 26.04.1 LTS で、カーネルは Azure が <code>7.0.0-1024-azure</code>、AWS が <code>7.0.0-1021-aws</code> です。Docker 29.4.2 が含まれます。</p>
+<p class="refs"><a href="https://github.com/actions/runner-images#available-images" >ラベルと OS</a><span aria-hidden="true"> · </span><a href="https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36" >イメージの版とカーネル</a><span aria-hidden="true"> · </span><a href="https://github.com/actions/runner-images/blob/8faf3b7/images/ubuntu/Ubuntu2604-Readme.md" >搭載ツール</a><span aria-hidden="true"> · </span><a href="https://docs.github.com/en/actions/reference/runners/github-hosted-runners#administrative-privileges" >ランナーの管理権限</a></p>
+<p>ネットワーク名前空間の作成には、それを所有するユーザー名前空間で <code>CAP_SYS_ADMIN</code> が必要です。Ubuntu では AppArmor がユーザー名前空間の作成を制限することもあります。</p>
+<p>ユーザー名前空間とネットワーク名前空間を同時に作ると、前者が先に作られます。この順序なら、新しいユーザー名前空間内で必要な権限を持てます。</p>
+<p class="note"><strong>未検証</strong>　CI は実行していません。公式資料だけでは実際のランナーで一般ユーザーが <code>unshare --user --net</code> を実行できるかまでは判断できません。Docker の代案も資料での確認に限ります。</p>
+<p class="refs"><a href="https://manpages.ubuntu.com/manpages/resolute/man1/unshare.1.html" >unshare のオプション</a><span aria-hidden="true"> · </span><a href="https://manpages.ubuntu.com/manpages/resolute/man2/unshare.2.html" >CLONE_NEWNET の要件</a><span aria-hidden="true"> · </span><a href="https://manpages.ubuntu.com/manpages/resolute/man7/user_namespaces.7.html" >名前空間を作る順序</a><span aria-hidden="true"> · </span><a href="https://documentation.ubuntu.com/security/security-features/security-features-tables/" >Ubuntu の制限</a></p>
+</article>
+
+<article id="t4"><div class="kicker"><a href="#top">04 / 05</a><span>別名、再 export、型だけの import</span></div><h3>import 文だけで読み込み先を選べるか</h3>
+<p class="why">宣言を使わないファイルを実行せずに済むかを、入口と宣言が違うファイルにある例も含めて調べました。</p>
+<p><code>oxc-parser</code> 0.163.0 で製品のコードを実行せず、<code>@whyline/kit/domain</code> から <code>defineWorkflow</code> か <code>defineExtensionPoint</code> を値として直接 import するファイルを探しました。<code>staticImports</code> の各項目で <code>importName.name</code> を見れば別名でも元の名前が分かり、<code>isType</code> が真の項目だけを除けば型と値が混ざる文にも対応できます。</p>
+<aside class="quiz"><h4>読み込む前に予想する</h4><p>次の import でローカル名は <code>defineWorkflow</code> です。このファイルは候補に入るでしょうか。</p><pre tabindex="0"><code>import {
+  defineQuery as defineWorkflow
+} from "@whyline/kit/domain";</code></pre><details class=""><summary>答えと判定箇所を見る</summary><div class="fold"><p><strong>入りません。</strong> 元の名前は <code>defineQuery</code> で、対象の 2 関数に含まれません。出力の <code>query false false</code> がこの例です。</p><p class="refs"><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/select.ts#L19-L22" >入力の例</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/select.ts#L31-L40" >判定条件</a></p></div></details></aside>
+<p><code>index.ts</code> が <code>orderFlow</code> を再 export する例では、<code>staticExports</code> にある <code>./workflow.ts</code> までたどって初めて候補が見つかりました。</p>
+<figure class="trace"><figcaption>製品の入口と宣言が別ファイルの例<span>二重枠が候補</span></figcaption><div class="path">
+<div><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/select.ts#L24" >index.ts</a><small>orderFlow を再 export<br>直接の import なし</small></div>
+<i aria-hidden="true"></i>
+<div class="candidate"><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/select.ts#L25" >workflow.ts</a><small>flow を import<br>ここで候補になる</small></div>
+<i aria-hidden="true"></i>
+<div><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/select.ts#L5-L6" >@whyline/kit/domain</a><small>元の名前は<br>defineWorkflow</small></div>
+</div><p class="refs"><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/select.ts#L52-L61" >相対パスの照合</a></p></figure>
+<p>関数そのものを再 export する <code>relay.ts</code> でも、利用側の <code>via-relay.ts</code> にある import 元は <code>./relay.ts</code> です。再 export の記録と合わせれば、元の関数名まで確認できます。</p>
+<p>直接の名前付き import に限ると、対象の関数を import しても呼び出さないファイルまで候補に入り、<code>import * as kit</code> 経由の呼び出しや動的な <code>import()</code> は漏れます。今回は相対パス 1 段の 2 例だけをたどり、構文エラーの 1 例は判定を保留しました。</p>
+<p class="status"><strong>通った</strong>　構文が正しい 18 例で、直接の値の import と名前付きの再 export をそれぞれ期待どおりに分類。<br><strong class="caution">限界</strong>　実際に呼び出すモジュールだけを選ぶ条件は通らなかった。名前解決全般や循環参照は対象外。</p>
+<details class=""><summary>別名・型・再 export の入力例</summary><div class="fold"><pre tabindex="0"><code>// alias → 候補
+import {defineWorkflow as flow} from "@whyline/kit/domain"; flow({});
+
+// type / inline-type → どちらも対象外
+import type {defineWorkflow} from "@whyline/kit/domain";
+import {type defineExtensionPoint as ext} from "@whyline/kit/domain";
+
+// relay.ts → 直接の import はなく、名前付きの再 export だけ
+export {defineWorkflow as flow} from "@whyline/kit/domain";
+// via-relay.ts → import 元は ./relay.ts
+import {flow} from "./relay.ts"; flow({});</code></pre><p>各例は独立した入力です。<code>unused</code> の末尾には実行されれば例外になる式を置き、構文解析だけで終わることを確認しました。</p></div></details>
+<details class=""><summary>実行コマンドと全 19 例の出力</summary><div class="fold"><p class="hint">「<a href="#rerun">再現手順</a>」の変数を使い、<code>run.sh</code> の該当部分だけを実行する場合です。</p><pre tabindex="0"><code>env -i PATH="$path" TMPDIR="$tmp" node "$p/select.ts"</code></pre><p>第 2 列が直接の値の import、第 3 列がキットからの名前付き再 export です。<code>type-export</code> と <code>export *</code> は後者に含めていません。</p><h4>出力 <code>[selection]</code></h4><pre tabindex="0"><code>file direct named-re-export | source / imported -&gt; local or exported / kind
+named true false | @whyline/kit/domain defineWorkflow -&gt; defineWorkflow value
+alias true false | @whyline/kit/domain defineWorkflow -&gt; flow value
+extension true false | @whyline/kit/domain defineExtensionPoint -&gt; ext value
+relay false true | @whyline/kit/domain defineWorkflow -&gt; flow export-value
+via-relay false false | ./relay.ts flow -&gt; flow value
+star false false | @whyline/kit/domain AllButDefault -&gt; * export-value
+type false false | @whyline/kit/domain defineWorkflow -&gt; defineWorkflow type
+inline-type false false | @whyline/kit/domain defineExtensionPoint -&gt; ext type
+type-export false false | @whyline/kit/domain defineWorkflow -&gt; defineWorkflow export-type
+mixed true false | @whyline/kit/domain defineWorkflow -&gt; defineWorkflow type, @whyline/kit/domain defineExtensionPoint -&gt; ext value
+namespace false false | @whyline/kit/domain NamespaceObject -&gt; kit value
+dynamic false false | dynamic import
+other-source false false | ./other.ts defineWorkflow -&gt; defineWorkflow value
+query false false | @whyline/kit/domain defineQuery -&gt; defineWorkflow value
+unused true false | @whyline/kit/domain defineWorkflow -&gt; defineWorkflow value
+plain false false | -
+index false false | ./workflow.ts orderFlow -&gt; orderFlow export-value
+workflow true false | @whyline/kit/domain defineWorkflow -&gt; flow value
+index -&gt; ./workflow.ts direct=true; via-relay -&gt; ./relay.ts named-re-export=true
+syntax-error | undecided: Expected `}` but found `EOF`
+18 valid fixtures + 1 syntax error</code></pre></div></details>
+<p class="refs"><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/select.ts#L7-L26" >入力と期待値</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/select.ts#L31-L50" >選別条件と照合</a><span aria-hidden="true"> · </span><a href="https://oxc.rs/docs/guide/usage/parser" >Oxc Parser の公式ガイド</a></p>
+</article>
+<article id="t5"><div class="kicker"><a href="#top">05 / 05</a><span>一覧の受け渡しと誤検出</span></div><h3>状態名や種類名の一覧を Oxlint に渡せるか</h3>
+<p class="why">一覧を規則に埋め込まずに取り替えられるかを、同じ 32 行のファイルに 4 種類の一覧を渡して調べました。</p>
+<p>別コマンドの <code>names.ts</code> が検査用の遷移から状態名を、支払い方法の <code>variants</code> から種類名を取り出し、JSON 配列を標準出力に返します。<code>lint.ts</code> が一覧を一時設定の <code>rules</code> に入れ、<code>jsPlugins</code> で読み込んだ規則が <code>context.options[0].names</code> で受け取ります。</p>
+<p><code>case</code> の値と 8 種類の比較演算子の左右に直接書いた文字列だけを照合し、代入、ログ、コメント、部分一致では 1 件も検出しませんでした。対象は <code>SwitchCase.test</code> と <code>BinaryExpression</code> の左右の文字列リテラルです。比較演算子は <code>== != === !== &lt; &lt;= &gt; &gt;=</code> です。</p>
+<table class="lint"><thead><tr><th scope="col">一覧</th><th scope="col">検出数</th><th scope="col">検出した位置</th></tr></thead><tbody>
+<tr><th scope="row">注文</th><td>10</td><td>4 行の case、9～16 行の比較、24 行の別用途の比較</td></tr>
+<tr><th scope="row">キュー</th><td>2</td><td>6 行と 23 行の <code>queued</code></td></tr>
+<tr><th scope="row">支払い方法</th><td>2</td><td>28 行の <code>card</code> と 30 行の <code>bank</code></td></tr>
+<tr><th scope="row">空</th><td>0</td><td>該当なし</td></tr>
+</tbody></table>
+<p>注文の状態名で検出した 10 件のうち 1 件は、注文と無関係な <code>windowMode === "open"</code> でした。<code>open</code> は 4 文字なので、旧設計の案どおりに 4 文字未満を除いてもこの誤検出は残ります。</p>
+<p><code>case "paid"</code> は検出しましたが、比較で同じ値をテンプレートリテラルや <code>"paid" as const</code> で書くと検出しませんでした。比較相手の型、判別キー、モジュール境界は調べていません。今回の一覧は検査用のデータから作っており、製品のグラフとの接続は対象外です。</p>
+<p class="note">Oxlint 1.99.0 の型定義と公式ガイドは、自作規則を読み込む <code>jsPlugins</code> を alpha とし、バージョン番号による互換性の保証から外しています。</p>
+<p class="refs"><a href="https://oxc.rs/docs/guide/usage/linter/js-plugins" >JS プラグインの安定性</a><span aria-hidden="true"> · </span><a href="https://oxc.rs/docs/guide/usage/linter/config-file-reference#jsplugins" >設定の仕様</a><span aria-hidden="true"> · </span><a href="https://oxc.rs/docs/guide/usage/linter/writing-js-plugins" >自作規則の書き方</a></p>
+<p class="status"><strong>通った</strong>　入力一覧を変えると、行番号、文字列の範囲、診断の種類、件数と終了コードが期待どおりに変化。<br><strong class="caution">限界</strong>　無関係な比較を除く条件は通らなかった。注文では 9 件が意図した検出、1 件が誤検出。</p>
+<details class=""><summary>実行コマンド、一時設定と 4 通りの出力</summary><div class="fold"><p class="hint">「<a href="#rerun">再現手順</a>」の変数を使い、<code>run.sh</code> の該当部分だけを実行する場合です。</p><pre tabindex="0"><code>env -i PATH="$path" TMPDIR="$tmp" node "$p/lint.ts"</code></pre><p>内部で呼ぶ 2 つのコマンドと、注文の検査に渡した一時設定を整形して示します。</p><pre tabindex="0"><code>node dev/verification-393/names.ts order
+# lint.ts が一時ディレクトリで実行する CLI（$cli は絶対パス）
+node "$cli" -c .oxlintrc.json --format=json example.ts</code></pre><pre tabindex="0"><code>{
+  "jsPlugins": [
+    "./rule.ts"
+  ],
+  "rules": {
+    "probe/state-name": [
+      "error",
+      {
+        "names": [
+          "cancelled",
+          "draft",
+          "open",
+          "paid",
+          "placed"
+        ]
+      }
+    ]
+  }
+}</code></pre><p><code>exit 1</code> は Oxlint が違反を報告した結果です。検査スクリプトは実際の JSON 診断を期待値と照合し、全て一致すれば 0 で終了します。</p><h4>出力 <code>[lint]</code></h4><pre tabindex="0"><code>Version: 1.99.0
+order ["cancelled","draft","open","paid","placed"] exit 1 hits 10 ["4:case paid","9:=== draft","10:!== placed","11:== paid","12:!= cancelled","13:&lt; draft","14:&lt;= draft","15:&gt; paid","16:&gt;= paid","24:=== open"]
+queue ["queued","sent"] exit 1 hits 2 ["6:case queued","23:=== queued"]
+payment ["bank","card"] exit 1 hits 2 ["28:=== card","30:case bank"]
+empty [] exit 0 hits 0 []</code></pre></div></details>
+<details class=""><summary>インストールした 1.99.0 の型定義でも確認</summary><div class="fold"><pre tabindex="0"><code>sed -n '536p' node_modules/oxlint/dist/index.d.ts</code></pre><pre tabindex="0"><code>   * Note: JS plugins are in alpha and not subject to semver.</code></pre></div></details>
+<p class="refs"><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/names.ts#L4-L16" >一覧を作る別コマンド</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/lint.ts#L8-L41" >検査対象の 32 行</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/lint.ts#L57-L87" >設定から CLI と診断へ</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/rule.ts#L7-L34" >自作規則</a></p>
+</article>
+</section>
+<section id="rerun">
+<h2>5 項目を再現する</h2>
+<p>Linux x86_64 で <code>mise</code>、Git、curl、tar、xz、sha256sum、util-linux を使います。<code>bwrap</code> はインストール済みの場合に限って試します。準備では GitHub、パッケージ配布元、Node.js の公式配布元からファイルを取得します。通信の試験はループバック内に限ります。</p>
+<p>親に <code>node_modules</code> がある場所では npm が親にキットを入れ、導入試験の <code>whyline init</code> が <code>ENOENT</code> になりました。再現手順ではその影響を避け、<code>/tmp</code> 直下に作業場所を作ります。</p>
+<p>一時リポジトリで <code>mise run sandbox</code> を先に実行すると、梱包したキットをオフラインで取り込むための情報が npm のキャッシュに入ります。比較用の Node.js は一時ディレクトリに取り出し、プロジェクトの固定版を維持します。</p>
+<details class=""><summary>取得、準備、5 項目の一括実行</summary><div class="fold"><pre tabindex="0"><code>set -eu
+tmp=$(mktemp -d /tmp/whyline-393.XXXXXXXX)
+git clone --no-tags --single-branch --depth 6 --branch dot/whyline-393 \
+  https://github.com/hyt-sasaki/whyline.git "$tmp/whyline"
+cd "$tmp/whyline"
+git rev-parse HEAD
+test "$(git rev-parse HEAD)" = b0b92e3066913ee5094837bbc94a8fd20efe273e
+
+# mise.toml の内容を確認した後、取得したコピーを使用
+mise trust ./mise.toml
+export npm_config_cache="$tmp/npm-cache"
+mise run setup
+TMPDIR="$tmp" mise run sandbox
+mise exec -- node -p '[process.version,...["oxc-parser","oxlint","typescript"].map(p=&gt;p+" "+require("./node_modules/"+p+"/package.json").version)].join(" / ")'
+
+# 公式配布一覧で通常リリースの先頭を確認。再測定は 26.15.1 固定
+curl -fsS https://nodejs.org/dist/index.json -o "$tmp/node-index.json"
+mise exec -- node -p 'require(process.argv[1]).find(v=&gt;/^v\d+\.\d+\.\d+$/.test(v.version)).version' "$tmp/node-index.json"
+(
+  cd "$tmp"
+  url=https://nodejs.org/dist/v26.15.1
+  pkg=node-v26.15.1-linux-x64.tar.xz
+  curl -fsS "$url/SHASUMS256.txt" -o SHASUMS256.txt
+  curl -fsS "$url/$pkg" -o "$pkg"
+  grep ' node-v26.15.1-linux-x64.tar.xz$' SHASUMS256.txt | sha256sum --check
+  tar -xf "$pkg" node-v26.15.1-linux-x64/bin/node
+)
+node26="$tmp/node-v26.15.1-linux-x64/bin/node"
+TMPDIR="$tmp" mise exec -- sh dev/verification-393/run.sh "$node26"
+printf 'exit %s\n' "$?"</code></pre><h4>準備の出力から抜粋</h4><pre tabindex="0"><code>b0b92e3066913ee5094837bbc94a8fd20efe273e
+[setup] $ npm ci --no-audit --no-fund
+
+added 61 packages in 2s
+[sandbox] $ node dev/sandbox.ts
+コマンドの決まり：なし
+{"rules":9,"violations":0}
+v24.23.0 / oxc-parser 0.163.0 / oxlint 1.99.0 / typescript 7.1.2
+v26.15.1
+node-v26.15.1-linux-x64.tar.xz: OK</code></pre><p>各項目の出力は上の 5 節に分けて掲載しました。5 項目の一括実行は <code>exit 0</code> でした。通常リリースの先頭は取得時点によって変わります。</p><h4>個別に再実行するための変数</h4><pre tabindex="0"><code># 上記と同じシェルで使用
+p=dev/verification-393
+pin=$(mise exec -- sh -c 'command -v node')
+path="$(dirname "$pin"):/usr/local/bin:/usr/bin:/bin"
+cache=$(mise exec -- npm config get cache)</code></pre><p><code>run.sh</code> は両版の番号を先に照合し、検査を空の環境から起動します。OS が名前空間の作成を許さない環境でも、後続の選別と lint を実行し、一括実行は失敗を返します。</p></div></details>
+<details class=""><summary>既存の検査と whyline check の出力</summary><div class="fold"><pre tabindex="0"><code>mise run check
+mise exec -- node src/main.ts check</code></pre><h4>出力から抜粋</h4><pre tabindex="0"><code>[check:lint] Found 0 warnings and 0 errors.
+[check:ledger] {"rules":9,"violations":0}
+[check:ledger] ℹ tests 18
+[check:ledger] ℹ pass 18
+[check:ledger] ℹ fail 0
+[check:skills] [!] No org policy found at unknown; enforcement skipped (set policy.fetch_failure_default=block in apm.yml to fail closed)
+[check:dev-tools] ℹ tests 362
+[check:dev-tools] ℹ pass 362
+[check:dev-tools] ℹ fail 0</code></pre><p>既存の検査は終了コード 0 です。APM は組織ポリシーを見つけられず、その適用をスキップしました。個別に実行した <code>whyline check</code> の結果も次のとおりです。</p><pre tabindex="0"><code>{"rules":9,"violations":0}</code></pre></div></details>
+<p class="refs"><a href="https://github.com/hyt-sasaki/whyline/blob/b0b92e3/dev/verification-393/run.sh#L1-L27" >一括実行スクリプト</a><span aria-hidden="true"> · </span><a href="https://github.com/hyt-sasaki/whyline/blob/5054964/dev/sandbox.ts" >梱包した CLI での導入試験</a><span aria-hidden="true"> · </span><a href="https://nodejs.org/dist/v26.15.1/SHASUMS256.txt" >比較用バイナリの SHA-256</a></p>
+</section>
+<section id="prior">
+<h2>旧設計と実測の違い</h2>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/5054964/docs/spec/design-later.md#L18-L104" >2026 年 12 月 6 日の試作を含む旧設計</a> と、今回測定した範囲を対照します。行番号から該当箇所へ移れます。</p>
+<table class="wide part12"><thead><tr><th scope="col">行</th><th scope="col">旧設計の記述</th><th scope="col">今回の結果</th></tr></thead><tbody><tr><th scope="row"><span class="smallhead" aria-hidden="true">行</span><span><a href="https://github.com/hyt-sasaki/whyline/blob/5054964/docs/spec/design-later.md#L22-L50" >22–50</a></span></th><td><span class="smallhead" aria-hidden="true">旧設計</span><span>キットが 2 関数を公開</span></td><td><span class="smallhead" aria-hidden="true">今回の結果</span><span>現行キットに公開口なし。仮の 1 関数を JS で配ると成功</span></td></tr><tr><th scope="row"><span class="smallhead" aria-hidden="true">行</span><span><a href="https://github.com/hyt-sasaki/whyline/blob/5054964/docs/spec/design-later.md#L59-L64" >59–64</a></span></th><td><span class="smallhead" aria-hidden="true">旧設計</span><span>試作の抽出は中央値 139 ms</span></td><td><span class="smallhead" aria-hidden="true">今回の結果</span><span>起動から終了まで単独 56.849 ms、仮の関数あり 55.609 ms。測定区間が異なる</span></td></tr><tr><th scope="row"><span class="smallhead" aria-hidden="true">行</span><span><a href="https://github.com/hyt-sasaki/whyline/blob/5054964/docs/spec/design-later.md#L64" >64</a></span></th><td><span class="smallhead" aria-hidden="true">旧設計</span><span>型を消せる構文と拡張子が必要</span></td><td><span class="smallhead" aria-hidden="true">今回の結果</span><span>既定の Node.js で enum と拡張子なしは失敗。設定ファイルなしでも型注釈は成功</span></td></tr><tr><th scope="row"><span class="smallhead" aria-hidden="true">行</span><span><a href="https://github.com/hyt-sasaki/whyline/blob/5054964/docs/spec/design-later.md#L64" >64</a></span></th><td><span class="smallhead" aria-hidden="true">旧設計</span><span>権限フラグでは通信を止められない</span></td><td><span class="smallhead" aria-hidden="true">今回の結果</span><span>固定版で再現。26.15.1 では 3 種とも拒否</span></td></tr><tr><th scope="row"><span class="smallhead" aria-hidden="true">行</span><span><a href="https://github.com/hyt-sasaki/whyline/blob/5054964/docs/spec/design-later.md#L64" >64</a></span></th><td><span class="smallhead" aria-hidden="true">旧設計</span><span>CI で OS により隔離</span></td><td><span class="smallhead" aria-hidden="true">今回の結果</span><span>手元は名前空間の作り方に依存。CI は未検証</span></td></tr><tr><th scope="row"><span class="smallhead" aria-hidden="true">行</span><span><a href="https://github.com/hyt-sasaki/whyline/blob/5054964/docs/spec/design-later.md#L59" >59</a></span></th><td><span class="smallhead" aria-hidden="true">旧設計</span><span>import 前の選別方法は未定</span></td><td><span class="smallhead" aria-hidden="true">今回の結果</span><span>別名と型を識別。再 export は参照先の確認が必要</span></td></tr><tr><th scope="row"><span class="smallhead" aria-hidden="true">行</span><span><a href="https://github.com/hyt-sasaki/whyline/blob/5054964/docs/spec/design-later.md#L71-L74" >71–74</a></span></th><td><span class="smallhead" aria-hidden="true">旧設計</span><span>一覧の渡し方は未検証</span></td><td><span class="smallhead" aria-hidden="true">今回の結果</span><span>一時設定から受け渡し可能。JS プラグインは alpha</span></td></tr><tr><th scope="row"><span class="smallhead" aria-hidden="true">行</span><span><a href="https://github.com/hyt-sasaki/whyline/blob/5054964/docs/spec/design-later.md#L74" >74</a></span></th><td><span class="smallhead" aria-hidden="true">旧設計</span><span>試作は 8 ファイルで誤検出 0、別の比較例で 1 件</span></td><td><span class="smallhead" aria-hidden="true">今回の結果</span><span>今回は別の 1 ファイルで同名の比較を 1 件誤検出。旧サンプルとの率の比較は不可</span></td></tr></tbody></table>
+</section>
+<section id="choices">
+<h2>条件を満たせない場合の選択肢</h2>
+<table class="wide part14"><thead><tr><th scope="col">対象</th><th scope="col">代案</th><th scope="col">利点</th><th scope="col">欠点</th></tr></thead><tbody><tr><th scope="row"><span class="smallhead" aria-hidden="true">対象</span><span>読み込み</span></th><td><span class="smallhead" aria-hidden="true">代案</span><span>キットで JS をビルドし、公開先を exports で指定</span></td><td><span class="smallhead" aria-hidden="true">利点</span><span>製品の .ts から値を直接 import できる</span></td><td><span class="smallhead" aria-hidden="true">欠点</span><span>公開ファイルと型定義の保守が必要</span></td></tr><tr><th scope="row"><span class="smallhead" aria-hidden="true">対象</span><span>権限</span></th><td><span class="smallhead" aria-hidden="true">代案</span><span>26.15.1 に <code>--permission --allow-fs-read=…</code> を指定</span></td><td><span class="smallhead" aria-hidden="true">利点</span><span>今回の TCP と HTTP を拒否</span></td><td><span class="smallhead" aria-hidden="true">欠点</span><span>版の管理が増え、悪意あるコードの隔離は保証しない</span></td></tr><tr><th scope="row"><span class="smallhead" aria-hidden="true">対象</span><span>権限</span></th><td><span class="smallhead" aria-hidden="true">代案</span><span>24 系のまま OS の名前空間を使う</span></td><td><span class="smallhead" aria-hidden="true">利点</span><span>固定版を維持できる</span></td><td><span class="smallhead" aria-hidden="true">欠点</span><span>環境ごとに起動の可否を確認する必要がある</span></td></tr><tr><th scope="row"><span class="smallhead" aria-hidden="true">対象</span><span>OS の隔離</span></th><td><span class="smallhead" aria-hidden="true">代案</span><span><a href="https://docs.docker.com/engine/network/drivers/none/" >Docker の --network none を使う</a></span></td><td><span class="smallhead" aria-hidden="true">利点</span><span>外のネットワークに接続するインターフェースを持たない</span></td><td><span class="smallhead" aria-hidden="true">欠点</span><span>コンテナの用意が必要で、内部のループバックは残る</span></td></tr><tr><th scope="row"><span class="smallhead" aria-hidden="true">対象</span><span>選別</span></th><td><span class="smallhead" aria-hidden="true">代案</span><span>対象の関数を直接 import する書き方に限定</span></td><td><span class="smallhead" aria-hidden="true">利点</span><span>別名と型の判別が簡単</span></td><td><span class="smallhead" aria-hidden="true">欠点</span><span>再 export を使う既存コードに制約が生じる</span></td></tr><tr><th scope="row"><span class="smallhead" aria-hidden="true">対象</span><span>選別</span></th><td><span class="smallhead" aria-hidden="true">代案</span><span>相対パスをたどり、呼び出しと変数の参照先を照合</span></td><td><span class="smallhead" aria-hidden="true">利点</span><span>別ファイルからの利用や未使用を区別しやすい</span></td><td><span class="smallhead" aria-hidden="true">欠点</span><span>循環や動的 import の扱いが複雑</span></td></tr><tr><th scope="row"><span class="smallhead" aria-hidden="true">対象</span><span>lint</span></th><td><span class="smallhead" aria-hidden="true">代案</span><span>比較相手のプロパティ名でさらに絞る</span></td><td><span class="smallhead" aria-hidden="true">利点</span><span>無関係な同名の比較を減らせる</span></td><td><span class="smallhead" aria-hidden="true">欠点</span><span>別変数に取り出した値を見落としうる</span></td></tr><tr><th scope="row"><span class="smallhead" aria-hidden="true">対象</span><span>lint</span></th><td><span class="smallhead" aria-hidden="true">代案</span><span>独立した構文木検査に一覧を直接渡す</span></td><td><span class="smallhead" aria-hidden="true">利点</span><span>alpha のプラグイン API に依存しない</span></td><td><span class="smallhead" aria-hidden="true">欠点</span><span>診断位置や lint との統合を別途実装する必要がある</span></td></tr></tbody></table>
+<p>表の各案は検討用です。通信の止め方と直書きの検査範囲は #381 で管理者が判断します。</p>
+</section>
+<footer><a href="#top" class="back">5 つの判定へ戻る ↑</a><span>whyline　/　#393　/　検証結果</span></footer>
+</main>
+</body>
+</html>
