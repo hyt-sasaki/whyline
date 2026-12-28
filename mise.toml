@@ -29,6 +29,10 @@ run = "node dev/check-req-decisions.ts"
 description = "Install tools, npm packages and the pre-push hook"
 run = ["npm ci --no-audit --no-fund", "hk install --mise"]
 
+[tasks."check:goal-completion"]
+description = "Check open milestone issues only when a GOAL becomes done"
+run = "node dev/issue-pr/check-goal-completion.ts"
+
 [tasks."check:ledger"]
 description = "Check the ledger, rule fixtures and CLI acceptance tests"
 # CHECK_BASE is the ref to compare with (default: main). CI sets it to the branch the PR merges into, because a PR
@@ -69,7 +73,7 @@ run = "node .dependency-cruiser.mjs"
 
 [tasks."check:ci"]
 description = "Checks that block merging a pull request"
-depends = ["check:skill-links", "check:ledger", "check:types", "check:deps", "scenarios", "check:skills", "check:workflows"]
+depends = ["check:skill-links", "check:ledger", "check:goal-completion", "check:types", "check:deps", "scenarios", "check:skills", "check:workflows"]
 
 [tasks.check]
 description = "All checks; must pass before pushing"
