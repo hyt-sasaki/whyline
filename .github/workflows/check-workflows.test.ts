@@ -4,14 +4,16 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { array, readYaml, record } from "./required-checks.ts";
+import { array, githubActionsId, readYaml, record } from "./required-checks.ts";
 
 const registry = readFileSync(join(import.meta.dirname, "../required-checks.yml"), "utf8");
-const beforeReviewRoute = ["check", "cross-review"];
+const beforeReviewRoute = ["check", "cross-review"].map(context => ({ context, integration_id: githubActionsId }));
+const reviewRoute = { context: "review-route", integration_id: githubActionsId };
 const unlisted = ".github/required-checks.yml に出どころとして載せるか、PR の CI に置かないでください（.github/workflows/AGENTS.md）。";
 
+type Options = { contexts?: { context: string; integration_id?: unknown }[]; checks?: string };
 function checkWorkflows(t: TestContext, files: Record<string, string>,
-    { contexts = [...beforeReviewRoute, "review-route"], checks = registry } = {}) {
+    { contexts = [...beforeReviewRoute, reviewRoute], checks = registry }: Options = {}) {
   const root = mkdtempSync(join(tmpdir(), "whyline-workflows-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const dir = join(root, "workflows");
@@ -19,7 +21,7 @@ function checkWorkflows(t: TestContext, files: Record<string, string>,
   writeFileSync(join(root, "required-checks.yml"), checks);
   const rules = join(root, "rules.json");
   writeFileSync(rules, JSON.stringify([{ type: "required_status_checks", parameters: {
-    required_status_checks: contexts.map(context => ({ context })),
+    required_status_checks: contexts,
   } }]));
   for (const [file, yaml] of Object.entries(files)) writeFileSync(join(dir, file), yaml);
   const result = spawnSync(process.execPath, [join(dir, "check-workflows.ts"), "--rules", rules], { encoding: "utf8" });
@@ -55,6 +57,30 @@ test("before the ruleset update only the missing review-route requirement fails"
   const result = checkWorkflows(t, {}, { contexts: beforeReviewRoute });
   assert.equal(result.status, 1, result.stderr);
   assert.equal(result.stderr.trim(), "review-route: .github/required-checks.yml にありますが main の ruleset で必須ではありません。");
+});
+
+for (const [label, fields] of [["未指定", {}], ["42", { integration_id: 42 }]] as const) {
+  test(`a matching review-route with integration_id ${label} fails and explains how to fix it`, (t) => {
+    const result = checkWorkflows(t, {}, { contexts: [...beforeReviewRoute, { context: "review-route", ...fields }] });
+    assert.equal(result.status, 1, result.stderr);
+    const message = result.stderr.trim();
+    assert.match(message, /^review-route: .*main の ruleset.*GitHub Actions/);
+    assert.ok(message.includes(`integration_id: ${label} → ${githubActionsId}`));
+    assert.match(message, /管理者.*mise run ruleset:apply -- --pr <番号>.*差分.*--yes/);
+    assert.equal(message.split("\n").length, 1);
+  });
+}
+
+test("a correct source cannot hide another requirement with the same name and a different source", (t) => {
+  const result = checkWorkflows(t, {}, { contexts: [
+    { context: "check", integration_id: null }, ...beforeReviewRoute,
+    { context: "cross-review", integration_id: String(githubActionsId) }, reviewRoute,
+  ] });
+  assert.equal(result.status, 1, result.stderr);
+  const messages = result.stderr.trim().split("\n");
+  assert.equal(messages.length, 2);
+  assert.match(messages[0], /^check: .*integration_id: 未指定/);
+  assert.ok(messages[1].startsWith("cross-review: ") && messages[1].includes(`integration_id: "${githubActionsId}"`));
 });
 
 test("workflow_run inherits permissions only if the job omits them and uses the same diagnostic as a PR job", (t) => {
