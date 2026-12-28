@@ -58,7 +58,7 @@ nodes: "REQ-zs6k": {
 nodes: "REQ-s4mk": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "SPEC（要件の文だけでは決まらない場面で、どうなるかを書く仕様）を、REQ と同じに確かめる。acceptance/ と rules/ のファイル名と、実装待ちの印にある SPEC の ID を読み、REQ-f8py、REQ-8nye、実装の PR に許す印の削除を、SPEC にも同じに当てる。ただし、未決か自由の印（mark）がある SPEC と、SPEC がつながった REQ には、受け入れテストも規則ファイルも求めない。whyline query impact は SPEC も影響を受けるものとして並べ、req の欄に SPEC の ID を入れる"
+	statement: "SPEC（要件の文だけでは決まらない場面で、どうなるかを書く仕様）を、REQ と同じに確かめる。acceptance/ と rules/ のファイル名と、実装待ちの印にある SPEC の ID を読み、REQ-f8py、REQ-8nye、実装の PR に許す印の削除を、SPEC にも同じに当てる。whyline query impact は SPEC も影響を受けるものとして並べ、req の欄に SPEC の ID を入れる"
 	verify:    "test"
 	category:  "function"
 }
@@ -74,7 +74,7 @@ nodes: "REQ-nwaz": {
 nodes: "REQ-f8py": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "確かめ方が「テスト」の REQ に受け入れテストがない、「規則」の REQ に規則ファイルがないと違反になる。SPEC の扱いと、求めない場合は REQ-s4mk に従う"
+	statement: "確かめ方が「テスト」の REQ に受け入れテストがない、「規則」の REQ に規則ファイルがないと違反になる。ただし、未決か自由の印（mark）がある SPEC と、SPEC がつながった REQ には求めない"
 	verify:    "rule"
 	category:  "function"
 }
