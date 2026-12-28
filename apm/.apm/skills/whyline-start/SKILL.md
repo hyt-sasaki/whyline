@@ -24,6 +24,9 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 6. 手元の配布元で試す場合は `apm install "<同じコミットの配布元の絶対パス>/apm" --target claude,codex` を実行する。
 7. `./node_modules/.bin/whyline init` を実行し、生成された `mise.toml` の内容を確認してから `mise trust` を実行する。
    `whyline init` は質問しない。
+   `whyline init` は `.github/workflows/check.yml` がなければ作成する。
+   このファイルを使って GitHub Actions が PR ごとに `mise run check` を実行し、検査が通ったときだけ実行結果の要約にレビューの区分と理由を表示する。
+
    推奨の四つ（強制 push、`git reset --hard`、`git clean`、作業フォルダーの外の `rm -rf`）のうち、実行前に止めたいものを利用者に聞く（複数可、なしでもよい）。
    `git push --force-with-lease` と `git clean -n` は許すが、最後の決まりを選ぶと作業フォルダーの外にある `/tmp` のファイルを消す `rm -rf` も止める。
    何も選ばなければ `policy/` を作らず、決まりを評価する OPA も追加しない。
@@ -54,10 +57,10 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    すでにコミットがあれば、比較元の `origin/main` または `main` を確認する。
    `whyline guard` は `origin/main`（なければ `main`）の `policy/` を読むので、止めたい操作を選んだ場合は `policy/shell.rego`（分類は `check`）も最初のコミットに含める。
    複製先で `npm ci` が配布物を読めるように、`vendor/whyline-kit.tgz`、`package.json`、`package-lock.json` を一緒にコミットする。
-   `.gitignore` と手順 4〜7 で作ったファイル一式（`vendor/whyline-kit.tgz`、`package.json`、`package-lock.json`、`apm.yml`、`apm.lock.yaml`、`.agents/`、`.claude/`、`.codex/`、`mise.toml`、`mise.lock`、`ledger/`）を `git status --short --untracked-files=all` で確認する。
+   `.gitignore` と手順 4〜7 で作ったファイル一式（`vendor/whyline-kit.tgz`、`package.json`、`package-lock.json`、`apm.yml`、`apm.lock.yaml`、`.agents/`、`.claude/`、`.codex/`、`mise.toml`、`mise.lock`、`ledger/`、`.github/workflows/check.yml`）を `git status --short --untracked-files=all` で確認する。
    `whyline init` が作る `ledger/paths.cue` では、ここまでに導入したファイルは分類済み。
    ほかにファイルを追加し、どの分類にも当たらない場合だけ、手順 9 の `schema.cue` の `#PathClass` を参照して `paths` に分類を書き足す。
-   まだコミットがなければ、この一式を `main` にコミットする。
+   まだコミットがなければ、`.gitignore` と手順 4〜7 で作ったファイル（`.github/workflows/check.yml` を含む）を `main` にコミットする。
 
    Claude Code と Codex の `PreToolUse` フックは、コマンドの決まりを選ばなくても、`src/` だけを変えたブランチで `policy/` を編集しようとすると止める。
    Codex ではプロジェクトを信頼して開き直し、`/hooks` で `.codex/hooks.json` の `Bash` と `apply_patch` の起動コマンドを確認してから、それぞれを信頼する。
