@@ -452,13 +452,21 @@ nodes: "REQ-bt3z": {
 nodes: "GROUP-ew8p": {
 	kind:  "Group"
 	title: "続きの計画"
-	reqs:  ["REQ-v7k2", "REQ-gw3j", "REQ-d6aq", "REQ-qprx", "REQ-7hcx", "SPEC-m8kt", "SPEC-r5ye"]
+	reqs:  ["REQ-v7k2", "REQ-7rj7", "REQ-gw3j", "REQ-d6aq", "REQ-qprx", "REQ-7hcx", "SPEC-m8kt", "SPEC-r5ye"]
 }
 
 nodes: "REQ-v7k2": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
 	statement: "後の段階は planned の GOAL として定義ファイルにあり、先行する GOAL と入口の条件を持つ。持たなければ形の違反になる"
+	verify:    "test"
+	category:  "interface"
+}
+
+nodes: "REQ-7rj7": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "GOAL の need の欄に、誰が何に困り、何を得たいかを書ける。省いても違反にしない"
 	verify:    "test"
 	category:  "interface"
 }

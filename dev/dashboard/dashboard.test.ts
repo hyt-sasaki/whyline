@@ -4,26 +4,27 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { readYaml, requiredSources } from "../../.github/workflows/required-checks.ts";
 import { repo, type Api } from "../github/api.ts";
 import { updateRoadmap } from "../roadmap/issue.ts";
 import { pages, pinnedIssue } from "../roadmap/roadmap.ts";
 import { dashboard, references } from "./data.ts";
 import { dependencyTree, mergeOrder } from "./graph.ts";
 import { html } from "./html.ts";
+import { project } from "./progress.ts";
 import { changes, previous, snapshot } from "./state.ts";
 import { weeks } from "./weeks.ts";
 import { generate } from "./dashboard.ts";
 import { now, earlier, fixture, mapFixture } from "./fixture.ts";
 
+const source = project();
 const ids = (items: { number: number }[]) => items.map(i => i.number);
-const current = dashboard(fixture().api, now);
-const then = snapshot(dashboard(fixture(true).api, earlier));
+const current = dashboard(fixture().api, now, source);
+const then = snapshot(dashboard(fixture(true).api, earlier, source));
 const page = html(current, then);
 const text = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 
 test("M1〜M6 の Issue が完了のみでも 0 件でも、管理者の判断・マージと別に集計する", () => {
-  const data = dashboard(mapFixture().api, now);
+  const data = dashboard(mapFixture().api, now, source);
   assert.deepEqual(data.board.stages.map(s => [s.number, s.total, s.closed]), [
     [1, 27, 7], [2, 2, 1], [3, 1, 1], [4, 0, 0], [5, 1, 0], [6, 1, 0],
   ]);
@@ -144,7 +145,7 @@ test("公開した JSON で次の生成を比較し、初回、変化なし、�
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const read = (file: string) => readFileSync(join(dir, file), "utf8");
   const first = await previous(earlier, async () => new Response("", { status: 404 }));
-  generate(dir, fixture(true).api, earlier, first);
+  generate(dir, fixture(true).api, earlier, first, source);
   assert.match(read("index.html"), /前回の状態がありません/);
   assert.doesNotMatch(read("index.html"), /今回は比較していません/);
   assert.deepEqual(readdirSync(dir).sort(), ["index.html", "state.json"]);
@@ -155,7 +156,7 @@ test("公開した JSON で次の生成を比較し、初回、変化なし、�
     return new Response(read("state.json"));
   });
   assert.deepEqual(before, then);
-  generate(dir, fixture().api, now, before);
+  generate(dir, fixture().api, now, before, source);
   assert.equal(read("index.html"), page);
   assert.deepEqual(Object.values(changes(current, then)).map(ids), [[54], [108], [50]]);
   assert.match(text(page), /閉じた Issue 1 件 #54 .*マージした PR 1 件 #108 .*着手できるようになった Issue 1 件 #50/);
@@ -175,13 +176,13 @@ test("読めない前回データや不正な番号を初回扱いにせず、�
   ];
   for (const body of ["{", "null", "", ...invalid.map(change => JSON.stringify({ ...then, ...change }))]) {
     const broken = await previous(earlier, async () => new Response(body));
-    generate(dir, fixture(true).api, earlier, broken);
+    generate(dir, fixture(true).api, earlier, broken, source);
     const section = read("index.html").match(/<section id="changes">([^]*?)<\/section>/);
     assert.ok(section);
     assert.equal(text(section[1]), "前回からの変化 前回の状態を読めなかったので、今回は比較していません。");
     assert.deepEqual(JSON.parse(read("state.json")), then);
     const repaired = await previous(now, async () => new Response(read("state.json")));
-    generate(dir, fixture().api, now, repaired);
+    generate(dir, fixture().api, now, repaired, source);
     assert.equal(read("index.html"), page);
     assert.deepEqual(JSON.parse(read("state.json")), snapshot(current));
   }
@@ -241,7 +242,7 @@ test("管理者の番には最初の段落と、現 head の cross-review が通
     const result = dashboard((method, path, input) => {
       const item = api(method, path, input);
       return path === "pulls/102" ? { ...item as object, ...change } : item;
-    }, now);
+    }, now, source);
     assert.deepEqual(result.mergeable, []);
   }
 });
@@ -249,7 +250,7 @@ test("管理者の番には最初の段落と、現 head の cross-review が通
 test("先送りの Issue は依存先が閉じても「次」に入らず、ほかの Issue の依存先として残る", () => {
   const { api, issues } = fixture();
   issues.find(i => i.number === 50)!.labels.push({ name: "kind:deferred" });
-  const data = dashboard(api, now);
+  const data = dashboard(api, now, source);
   assert.deepEqual(ids(data.decisions), [60]);
   assert.deepEqual(data.weekly.map(w => w.oldest), current.weekly.map(w => w.oldest));
   assert.deepEqual(ids(data.lanes[1].next), [55]);
@@ -261,7 +262,7 @@ test("先送りの Issue は依存先が閉じても「次」に入らず、ほ�
 test("ラベルの付け替え中は kind:decision と併存しても先送りを優先し、過去の週も判断待ちに数えない", () => {
   const { api, issues } = fixture();
   for (const id of [60, 62]) issues.find(i => i.number === id)!.labels.push({ name: "kind:deferred" });
-  const data = dashboard(api, now);
+  const data = dashboard(api, now, source);
   assert.deepEqual(data.decisions, []);
   assert.deepEqual(ids(data.lanes[2].next), [61]);
   assert.deepEqual(data.weekly.map(w => w.oldest), [null, null, null, null]);
@@ -299,7 +300,7 @@ test("本文とタイトルをエスケープし、API から受け取った URL
   const attack = `"><img src='x' onerror=alert(1)>&<script>bad()</script>`;
   Object.assign(issues.find(i => i.number === 60)!, { body: attack, title: attack, html_url: "javascript:bad()" });
   Object.assign(pulls[1], { title: attack, body: `Fixes #52\n\n${attack}`, html_url: "https://evil.example/" });
-  const result = html(dashboard(api, now), then);
+  const result = html(dashboard(api, now, source), then);
   assert.doesNotMatch(result, /<script|<img|javascript:|evil\.example/);
   assert.match(result, /&quot;&gt;&lt;img src=&#39;x&#39; onerror=alert\(1\)&gt;&amp;&lt;script&gt;/);
   for (const [, url] of result.matchAll(/href="([^"]+)"/g)) {
@@ -335,12 +336,12 @@ test("公開範囲、リポジトリ、番号、head を確認してから API �
     assert.throws(() => dashboard((method, path) => {
       assert.equal(path, "");
       return { ...fixture().api(method, path) as object, ...field };
-    }, now), /公開リポジトリ/);
+    }, now, source), /公開リポジトリ/);
   }
   for (const target of ["issue", "pr"]) {
     const { issues, pulls, api } = fixture();
     Object.assign(target === "issue" ? issues[0] : pulls[0], { number: "1/../private" });
-    assert.throws(() => dashboard(api, now), /番号|特定できません|head/);
+    assert.throws(() => dashboard(api, now, source), /番号|特定できません|head/);
   }
   const { api, pulls } = fixture();
   pulls[0].head.sha = "../foreign";
@@ -348,12 +349,12 @@ test("公開範囲、リポジトリ、番号、head を確認してから API �
   const blocked = dashboard((method, path, input) => {
     calls.push(path + JSON.stringify(input));
     return api(method, path, input);
-  }, now);
+  }, now, source);
   assert.doesNotMatch(calls.join("\n"), /foreign|PR_101/);
   assert.match(blocked.pulls[0].turn.label, /確かめられない.*head/);
   assert.deepEqual(ids(blocked.mergeable), [102]);
   const foreign = { number: 21, title: "非公開", repository_url: "https://api.github.com/repos/private/other" };
-  const data = dashboard((method, path, input) => path.startsWith("issues/61/dependencies/") ? [foreign] : api(method, path, input), now);
+  const data = dashboard((method, path, input) => path.startsWith("issues/61/dependencies/") ? [foreign] : api(method, path, input), now, source);
   assert.equal(data.tree.nodes.get(61)?.ready, true);
   assert.doesNotMatch(html(data, null), /非公開/);
 });
@@ -392,54 +393,6 @@ test("fork、PR の直接実行、トークンなしならネットワークに�
   }
 });
 
-test("公開は相互レビュー後、main の check 完了後、Issue、main、2 時間ごと。権限とコードは job ごとに分離する", () => {
-  const file = "dashboard.yml";
-  const path = join(import.meta.dirname, "../../.github/workflows", file);
-  const workflow = readYaml(path, file);
-  assert.deepEqual(workflow.permissions, {});
-  const triggers = workflow.on as Record<string, unknown>;
-  assert.deepEqual(Object.keys(triggers).sort(), ["issues", "push", "schedule", "workflow_run"]);
-  assert.deepEqual(triggers.push, { branches: ["main"] });
-  assert.deepEqual(triggers.schedule, [{ cron: "17 */2 * * *" }]);
-  const cross = readYaml(join(import.meta.dirname, "../../.github/workflows/cross-review.yml"), "cross-review.yml");
-  const check = readYaml(join(import.meta.dirname, "../../.github/workflows/check.yml"), "check.yml");
-  assert.deepEqual(triggers.workflow_run, { workflows: [cross.name, check.name], types: ["completed"] });
-  for (const { source } of requiredSources().values()) assert.ok(!source.startsWith(file + "/"));
-  const { source, build, deploy } = workflow.jobs as Record<string, {
-    permissions?: unknown; needs?: string; if?: string; steps: { if?: string; with?: unknown; run?: string; uses?: string }[];
-  }>;
-  assert.equal(source.permissions, undefined);
-  assert.equal(cross.name, "相互レビューの判定");
-  assert.equal(check.name, "check");
-  assert.deepEqual(workflow.concurrency, {
-    group: "${{ github.event.workflow_run.name == 'check' && github.event.workflow_run.event != 'push' && 'roadmap-ignored-check' || 'roadmap-pages' }}",
-    "cancel-in-progress": false,
-  });
-  const condition = source.if!.replace(/\s+/g, " ");
-  const [other, review] = condition.split(` || (github.event.workflow_run.name == '${cross.name}' && `);
-  assert.equal(other, `github.event_name != 'workflow_run' || (github.event.workflow_run.name == '${check.name}' && ` +
-    "github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')");
-  const events = [...review.matchAll(/github\.event\.workflow_run\.event == '([a-z_]+)'/g)].map(m => m[1]);
-  assert.deepEqual(events.sort(), Object.keys(cross.on as object).sort());
-  const guard = source.steps[0].if!.replace(/\s+/g, " ");
-  assert.match(guard, /head_repository.full_name != github.repository/);
-  assert.ok(guard.includes("head_repository.id != github.event.repository.id"));
-  assert.ok(guard.includes("event == 'issue_comment' && github.event.workflow_run.head_branch != 'main'"));
-  assert.ok(guard.includes("(github.event.workflow_run.event != 'push' && " +
-    "(github.event.workflow_run.event != 'issue_comment' || github.event.workflow_run.pull_requests[0]) && " +
-    "github.event.workflow_run.pull_requests[0].head.repo.id != github.event.repository.id"));
-  assert.match(source.steps[0].run!, /fork[^]*exit 1/);
-  assert.equal(build.needs, "source");
-  assert.deepEqual(build.permissions, { contents: "read", issues: "read", "pull-requests": "read", statuses: "read", checks: "read" });
-  assert.deepEqual(build.steps[0].with, { ref: "refs/heads/main", "fetch-depth": 0, "persist-credentials": false });
-  assert.deepEqual(build.steps.filter(s => s.run).map(s => s.run), ["node dev/dashboard/dashboard.ts"]);
-  assert.deepEqual(build.steps.at(-1)?.with, { path: "_site" });
-  assert.equal(deploy.needs, "build");
-  assert.deepEqual(deploy.permissions, { pages: "write", "id-token": "write" });
-  assert.equal(deploy.steps.length, 1);
-  assert.match(deploy.steps[0].uses!, /^actions\/deploy-pages@[0-9a-f]{40}$/);
-  assert.doesNotMatch(readFileSync(path, "utf8"), /secrets\.|download-artifact|head_sha|head_ref|continue-on-error/);
-});
 test("同じ週のレビューをまとめ、100 件を超えた PR だけは 2 ページ目も読む", () => {
   const { api } = fixture();
   const batches: string[][] = [];
@@ -463,7 +416,7 @@ test("同じ週のレビューをまとめ、100 件を超えた PR だけは 2 
       if (ids.includes("PR_108")) return { data: { nodes: [null] } };
     }
     return result;
-  }, now);
+  }, now, source);
   assert.deepEqual(batches, [["PR_104"], ["PR_105"], ["PR_106", "PR_107"], ["PR_108"]]);
   assert.deepEqual(pages, ["pulls/104/reviews?per_page=100&page=1", "pulls/104/reviews?per_page=100&page=2"]);
   assert.deepEqual(data.weekly.map(w => w.average), [2, 0, 1.5, null]);

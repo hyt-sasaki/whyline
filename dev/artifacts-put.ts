@@ -1,7 +1,8 @@
-import { spawnSync, execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gitOutput } from "./external/git.ts";
 import { pullShas, putArtifact, repo } from "./github/api.ts";
 
 const sha = /^[0-9a-f]{40}$/;
@@ -22,10 +23,6 @@ function checkUrls(body: string): void {
   }
 }
 
-function git(...args: string[]): string {
-  return execFileSync("git", args, { encoding: "utf8" }).trim();
-}
-
 function pullRef(endpoint: string): { base: string; head: string } {
   const [base, head] = pullShas(endpoint);
   if (!sha.test(base) || !sha.test(head)) throw new Error("PR の base と head を確認できません。");
@@ -38,7 +35,7 @@ function checkHtml(snapshot: string, base: string, head: string): void {
   });
   let result = check();
   if (result.status === 1 && result.stderr.includes("依存の地図を照合するには --deps <base> <head> を指定してください")) {
-    result = check("--deps", git("merge-base", base, head), head);
+    result = check("--deps", gitOutput(["merge-base", base, head]).trim(), head);
   }
   process.stdout.write(result.stdout ?? "");
   process.stderr.write(result.stderr ?? "");
@@ -54,7 +51,7 @@ function put([pr, name, file, ...extra]: string[]): void {
   checkUrls(body);
   const endpoint = `repos/${repo}/pulls/${pr}`;
   const { base, head } = pullRef(endpoint);
-  if (git("rev-parse", "HEAD") !== head) throw new Error("手元の HEAD が PR の head と違うため、載せませんでした。");
+  if (gitOutput(["rev-parse", "HEAD"]).trim() !== head) throw new Error("手元の HEAD が PR の head と違うため、載せませんでした。");
 
   const dir = mkdtempSync(join(tmpdir(), "whyline-artifacts-"));
   try {

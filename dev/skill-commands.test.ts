@@ -33,7 +33,35 @@ run = "touch task-ran"
   return result;
 }
 
-for (const [command, missing] of [
+test("report the location and full name of each unknown whyline query target", (t) => {
+  const result = check(t, [
+    "whyline query plan",
+    "Run `whyline query plan`.",
+    "```sh",
+    "whyline query roadmap && ./node_modules/.bin/whyline query 'check'",
+    "```",
+  ]);
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(result.stderr.trim(), [
+    "SKILL.md:2: whyline query plan は存在しません",
+    "SKILL.md:4: whyline query check は存在しません",
+  ].join("\n"));
+});
+
+test("accept whyline query targets without checking arguments or placeholders", (t) => {
+  const result = check(t, [
+    "`whyline query impact REQ-0001`",
+    "`whyline query roadmap`",
+    "`whyline check --base origin/main`",
+    "`whyline query <対象>`",
+    "`whyline query [対象]`",
+    "`whyline query`",
+  ]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, "");
+});
+
+const missingTasks = [
   ["mise run 'check:missing'", "check:missing"],
   ["mise run --continue-on-error nope", "nope"],
   ["mise run --jobs 4 nope", "nope"],
@@ -45,17 +73,20 @@ for (const [command, missing] of [
   ["mise run --jobs 4 missing <番号>", "missing"],
   ['mise run -q check ::: "nope" -- <base> <head>', "nope"],
   ["mise run <タスク> ::: missing", "missing"],
-]) {
-  test(`report the task name in ${command}`, (t) => {
-    const result = check(t, [
-      '`mise run --continue-on-error "check"`',
-      "`mise run <タスク>`",
-      `\`${command}\``,
-    ]);
-    assert.equal(result.status, 1, result.stderr);
-    assert.equal(result.stderr.trim(), `SKILL.md:3: mise run ${missing} は存在しません`);
-  });
-}
+] as const;
+
+test("report each missing task on its own line", async (t) => {
+  const valid = ['`mise run --continue-on-error "check"`', "`mise run <タスク>`"];
+  const result = check(t, [...valid, ...missingTasks.map(([command]) => `\`${command}\``)]);
+  assert.equal(result.status, 1, result.stderr);
+  const reports = result.stderr.trim().split("\n");
+  assert.equal(reports.length, missingTasks.length, result.stderr);
+  for (const [i, [command, missing]] of missingTasks.entries()) {
+    await t.test(`report the task name in ${command}`, () => {
+      assert.equal(reports[i], `SKILL.md:${valid.length + i + 1}: mise run ${missing} は存在しません`);
+    });
+  }
+});
 
 test("let mise resolve options, quoted names, aliases and multiple tasks without running them", (t) => {
   const result = check(t, [

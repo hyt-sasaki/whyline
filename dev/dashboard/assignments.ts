@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { exportCue } from "../external/cue.ts";
 
 export const tableFile = "ledger/entries.cue";
 export const tableField = "capabilityMap";
@@ -10,9 +10,7 @@ type Table = {
 
 // ページを作るコミットの表を一度だけ読み、状態の判定と地図の描画に使う。
 export function readAssignments() {
-  const { entries, conditions, places } = JSON.parse(execFileSync("cue", ["export", tableFile, "-e", tableField], {
-    encoding: "utf8", timeout: 15_000,
-  })) as Table;
+  const { entries, conditions, places } = JSON.parse(exportCue([tableFile, "-e", tableField])) as Table;
   return {
     entries: new Map(entries.map(e => [e.name, e.type])),
     conditions,

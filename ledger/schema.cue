@@ -17,9 +17,11 @@ import (
 #CharID: #ID & =~"^CHAR-"
 
 #Goal: {
-	kind:         "Goal"
-	id:           #GoalID
-	title:        string
+	kind:  "Goal"
+	id:    #GoalID
+	title: string
+	// 誰が、何に困り、何を得たいか（REQ-7rj7）。要件の文にない場面をどちらに決めるかは、ここから選ぶ
+	need?:        string
 	status:       "planned" | "active" | "done" | "dropped"
 	metric:       string
 	budget:       string

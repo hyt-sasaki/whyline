@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { GOAL, KIT, REQ, GROUP, kitCopy, ledger, makeRepo, pathWithoutCue, pendingMarker } from "./run.ts";
 
@@ -169,13 +169,17 @@ test("whyline guard denies the opposite side of a one-sided branch and stays sil
   broken.commit("src/a.ts");
   const target = edit(join(broken.dir, "rules/a.rq"));
   const noCue = guard(broken.dir, target, { PATH: pathWithoutCue() });
+  // Its parent is the guard's own process, which then ends without an exit code. The entry point must not turn that into a 2.
+  const bin = pathWithoutCue();
+  writeFileSync(join(bin, "cue"), '#!/bin/sh\nkill -KILL "$PPID"\n', { mode: 0o755 });
+  const killed = guard(broken.dir, target, { PATH: [bin, process.env.PATH ?? ""].join(delimiter) });
   broken.put("ledger/paths.cue", "package ledger\npaths: {");
   const syntax = guard(broken.dir, target);
   broken.git("checkout", "-q", "--", ".");
   broken.git("update-ref", "-d", "refs/remotes/origin/main");
   broken.git("branch", "-qD", "main");
   const noBase = guard(broken.dir, target);
-  for (const [name, r] of Object.entries({ noCue, syntax, noBase })) {
+  for (const [name, r] of Object.entries({ noCue, killed, syntax, noBase })) {
     assert.deepEqual({ status: r.status, stdout: r.stdout }, { status: 1, stdout: "" }, `${name}\n${r.stderr}`);
     assert.notEqual(r.stderr.trim(), "", `${name} should say why`);
   }

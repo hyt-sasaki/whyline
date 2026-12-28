@@ -2,6 +2,8 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { offlineCue } from "./external/cue.ts";
+import { gitOutput, localGit, noGitPrompt } from "./external/git.ts";
 import { graphql } from "./github/api.ts";
 import { idFormat } from "./id-format.ts";
 
@@ -79,8 +81,8 @@ const kindNames = new Map([["product", "製品"], ["spec", "仕様"], ["developm
 
 function changeKinds({ baseRefOid: base, headRefOid: head }: Pull): unknown {
   if (!sha.test(base)) throw new Error("PR の比較元を取得できません。");
-  const git = (...args: string[]) => execFileSync("git", args, {
-    encoding: "utf8", stdio: "pipe", timeout: 15_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+  const git = (...args: string[]) => gitOutput(args, {
+    stdio: "pipe", timeout: 15_000, env: { ...process.env, ...noGitPrompt },
   }).trim();
   const main = git("show-ref", "--verify", "--hash", "refs/remotes/origin/main");
   try {
@@ -93,16 +95,15 @@ function changeKinds({ baseRefOid: base, headRefOid: head }: Pull): unknown {
   const cwd = mkdtempSync(join(tmpdir(), "whyline-body-"));
   try {
     // Keep the caller's Git directory, credentials and config out of the clone.
-    const run = (program: string, ...args: string[]) => execFileSync(program, args, {
+    const options = {
       cwd, encoding: "utf8", stdio: "pipe", timeout: 60_000, maxBuffer: 16 * 1024 * 1024,
-      env: { PATH: process.env.PATH, HOME: cwd, TMPDIR: cwd, GIT_CONFIG_NOSYSTEM: "1", GIT_NO_LAZY_FETCH: "1",
-        GIT_ALLOW_PROTOCOL: "file", CUE_REGISTRY: "none", NODE_OPTIONS: "--preserve-symlinks" },
-    });
-    run("git", "clone", "--shared", "--no-checkout", "--template=", "--", process.cwd(), ".");
-    run("git", "restore", "--source=" + main, "--worktree", "--", "src", "ledger/schema.cue", "package.json");
-    run("git", "update-ref", "--no-deref", "HEAD", head);
+      env: { PATH: process.env.PATH, HOME: cwd, TMPDIR: cwd, ...localGit, ...offlineCue, NODE_OPTIONS: "--preserve-symlinks" },
+    } as const;
+    gitOutput(["clone", "--shared", "--no-checkout", "--template=", "--", process.cwd(), "."], options);
+    gitOutput(["restore", "--source=" + main, "--worktree", "--", "src", "ledger/schema.cue", "package.json"], options);
+    gitOutput(["update-ref", "--no-deref", "HEAD", head], options);
     symlinkSync(join(import.meta.dirname, "../node_modules"), join(cwd, "node_modules"), "junction");
-    return JSON.parse(run(process.execPath, "src/main.ts", "route", "--base", base)).kinds;
+    return JSON.parse(execFileSync(process.execPath, ["src/main.ts", "route", "--base", base], options)).kinds;
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }

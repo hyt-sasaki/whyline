@@ -72,6 +72,7 @@ capabilityMap: {
 
 		{id: "REQ-gw3j", entry: "whyline query roadmap", condition: "正常系"},
 		{id: "REQ-v7k2", entry: "whyline query roadmap", condition: "拒否・エラー"},
+		{id: "REQ-7rj7", entry: "whyline check", condition: "正常系"},
 		{id: "REQ-d6aq", entry: "whyline query roadmap", condition: "境界・状態"},
 		{id: "REQ-7hcx", entry: "whyline query roadmap", condition: "境界・状態"},
 		{id: "SPEC-m8kt", entry: "whyline query roadmap", condition: "境界・状態"},
