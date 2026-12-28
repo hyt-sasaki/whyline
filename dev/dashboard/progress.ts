@@ -70,7 +70,7 @@ export function project(): Project {
 
 type Ledger = {
   items: Record<string,
-    { kind: "Req"; goal: string; statement: string; verify: "test" | "rule" | "manual" } |
+    { kind: "Req" | "Spec"; goal: string; statement: string; verify: "test" | "rule" | "manual" } |
     { kind: "Goal"; status: string; confirmed?: readonly string[] } |
     { kind: "Group" | "Decision" | "Characteristic" }>;
   waiting: Record<string, boolean>;
@@ -81,7 +81,8 @@ export function requirements({ items, waiting }: Ledger, paths: string[], usage:
   // 「whyline query impact」があっても「whyline query roadmap」があるとは限らない。
   const commands = [...usage.matchAll(/\bwhyline [\w-]+(?: [\w-]+)*/g)].map(match => match[0]);
   return Object.entries(items).flatMap(([id, item]) => {
-    if (item.kind !== "Req") return [];
+    // 仕様も 1 件と数える。要件の数で数えるのは #347。
+    if (item.kind !== "Req" && item.kind !== "Spec") return [];
     const { goal, statement } = item;
     const parent = items[goal];
     const entry = places.get(id)?.entry;
