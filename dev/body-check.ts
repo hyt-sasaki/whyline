@@ -82,12 +82,32 @@ export function readWordRules(directory = ".yomiyasu-words") {
   return { rules, warnings };
 }
 
+function withoutUrls(text: string): string {
+  // A bare URL can contain nested parentheses. A closing delimiter outside it starts prose again.
+  const url = /https?:\/\/|ftp:\/\/|www\./giu;
+  let prose = "";
+  let start = 0;
+  for (let match; (match = url.exec(text));) {
+    prose += text.slice(start, match.index) + " ";
+    let depth = 0;
+    for (start = url.lastIndex; start < text.length; start++) {
+      const ch = text[start];
+      if (/[\s<>「」、。（）]/u.test(ch)) break;
+      if (ch === "(") depth++;
+      if (ch === ")" && --depth < 0) break;
+    }
+    url.lastIndex = start;
+  }
+  return prose + text.slice(start);
+}
+
 export async function wordMatches(markdown: string, rules: readonly WordRule[]): Promise<WordMatch[]> {
   const { marked } = await import("marked");
   // Match on the original lines so $ never sees a Markdown token boundary.
   // Like skill-commands, tag occurrences before parsing: marked has no source positions.
   const candidates: WordMatch[] = [];
-  const source = markdown.replaceAll("\0", "\uFFFD").split(/\r\n?|\n/).map((line, i) => {
+  // Use a private-use character: control characters invalidate Markdown link destinations.
+  const source = markdown.replaceAll("\uE000", "\uFFFD").split(/\r\n?|\n/).map((line, i) => {
     const tags: { end: number; id: number }[] = [];
     for (const { pattern, advice, literal } of rules) {
       for (const match of line.matchAll(pattern)) {
@@ -101,7 +121,7 @@ export async function wordMatches(markdown: string, rules: readonly WordRule[]):
     let tagged = "";
     let start = 0;
     for (const { end, id } of tags.sort((a, b) => a.end - b.end)) {
-      tagged += line.slice(start, end) + `\0${id}\0`;
+      tagged += line.slice(start, end) + `\uE000${id}\uE000`;
       start = end;
     }
     return tagged + line.slice(start);
@@ -110,12 +130,23 @@ export async function wordMatches(markdown: string, rules: readonly WordRule[]):
   if (!candidates.length) return [];
   const hits: WordMatch[] = [];
   const quotes: number[] = [];
-  void marked.walkTokens(marked.lexer(source), token => {
+  const lexer = new marked.Lexer();
+  // Reference names must still resolve even when their occurrences have different tags.
+  if (source.includes("][")) {
+    const links = marked.lexer(markdown).links;
+    for (const [, name] of source.matchAll(/\]\[([^[\]]+)\]/gu)) {
+      const key = name.trim().replace(/\s+/gu, " ").toLowerCase();
+      const link = links[key.replace(/\uE000\d+\uE000/gu, "")];
+      if (link) lexer.tokens.links[key] = link;
+    }
+  }
+  void marked.walkTokens(lexer.lex(source), token => {
+    // The whole label of an angle-bracket autolink is the URL, including Japanese punctuation.
+    if (token.type === "link" && token.autolink && token.raw.startsWith("<")) token.tokens = [];
     // Inline HTML code and preformatted text are marked as escaped.
     if (token.type !== "text" || token.tokens || token.escaped) return;
-    // Autolinks have text tokens too. Keep parentheses inside a URL but stop at a closing delimiter.
-    const url = /(?:https?:\/\/|ftp:\/\/|www\.)(?:\([^\s()]*\)|[^\s<>()「」、。）])+/giu;
-    for (const [part, id] of token.text.replace(url, " ").matchAll(/「|」|\0(\d+)\0/gu)) {
+    // The decoded text could contain a tag supplied as HTML character references.
+    for (const [part, id] of withoutUrls(token.raw).matchAll(/「|」|\uE000(\d+)\uE000/gu)) {
       if (id) hits.push(candidates[Number(id)]);
       if (part === "「") quotes.push(hits.length);
       if (part === "」") hits.length = quotes.pop() ?? hits.length;

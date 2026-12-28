@@ -98,6 +98,25 @@ test("skip code, URLs and balanced Japanese quotes without losing visible text o
   ]);
 });
 
+test("skip relative and nested URLs but keep link labels and the words following a URL", async () => {
+  const { rules } = readWordRules();
+  const text = [
+    "[説明](../読む範囲.md) [入口](./docs/道具#見本)",
+    '![見本](/docs/入口.png "実物") と [説明](#道具)',
+    "<https://example.org/入口、見本> と 道具",
+    "(https://example.org/a_(b(c))/入口)見本",
+    "実物\uE0000\uE000 &#xE000;42&#xE000;",
+    "[見本][入口] と [道具][入口]",
+    "((https://example.org/道具)https://example.org/見本)入口",
+    "", "[入口]: ../読む範囲.md",
+  ].join("\n");
+  const hits = await wordMatches(text, rules);
+  assert.deepEqual(hits.map(hit => [hit.line, hit.word]), [
+    [1, "入口"], [2, "見本"], [3, "道具"], [4, "見本"], [5, "実物"],
+    [6, "見本"], [6, "道具"], [7, "入口"],
+  ]);
+});
+
 const ledger = { entries: [
   { name: "new.cue", mode: 0o100644, object: { isTruncated: false, text:
     'nodes: "REQ-t6kc": {goal: "GOAL-1234"}\n// nodes: "REQ-2q76": {}\npending: "REQ-1111": true' } },
