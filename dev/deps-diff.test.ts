@@ -141,7 +141,7 @@ test("compares committed type imports, colors both diagrams, and stops at one ho
   assert.deepEqual(["status --porcelain", "diff", "diff --cached", "rev-parse HEAD"].map((s) => git(dir, ...s.split(" "))), before);
 });
 
-test("継承先のない旧コミットと配布設定を継承したコミットを、手元の設定に頼らず比べる", t => {
+test("配布設定がない旧コミットと配布設定を継承するコミットを、手元の設定に頼らず比べる", t => {
   const dir = makeRepo(files);
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, "config"));

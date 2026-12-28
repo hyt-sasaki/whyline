@@ -61,8 +61,8 @@ function compare(files: string[], rows: Row[], section: "shipped" | "localOnly")
   return errors;
 }
 
-// #402・#403 手元でも CI でも、mise run check のたびにその時点の npm pack と apm/.apm/ の中身を調べる。
-// 結果は機械によらない。PR の mise run check:ci は開発用のテストを含まない。
+// #402・#403 mise run check のたびに、その時点の npm pack と apm/.apm/ の中身を調べる。
+// 手元と CI で条件は同じで、結果は機械によらない。PR の CI は check:ci だけを実行するため、このテストは動かない。
 // 理由のない違いが 1 件でもあれば失敗。自分でも使うか、使わない理由を 1 行書く。
 // 理由がなければ配布をやめることも検討する。配布物をそのまま使い、差が生じなくなったらこの検査をやめる。
 test("配布物を使う場所か使わない理由と、ソースを配らない理由が揃っている", t => {
