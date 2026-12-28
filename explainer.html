@@ -67,7 +67,7 @@ dd ul{padding-left:1.4em;margin:7px 0 0}
 <div class="eyebrow">whyline <span>/</span> <a href="https://github.com/hyt-sasaki/whyline/issues/356" >#356</a> <span>/</span> <a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/ledger/specs.cue#L106-L111" >SPEC-8wxb</a></div>
 <h1>読めなかった設定をどう開く？</h1>
 <p class="lead"><code>whyline check</code> や <code>whyline route</code> が設定を読み解けずに止まったら、標準エラーの「版:パス」を <code>git show</code> に渡すと、そのときのファイルを開けます。</p>
-<div class="status"><strong>未検証 3 件</strong><span>外部照合のみ（HTTP 403）。main の必須検査、外部スキルの再配置、Issue 本文の ID が対象です。下の CLI の実例は確認済みです。</span></div>
+<div class="status"><strong>CLI の実例は確認済み</strong><span>未検証 2 件　スキルの再インストール（<code>apm install</code> 単独）と本文の照合（<code>body:check 356</code>）。<br>既知の失敗　<code>review-route</code> の必須化に伴い、<a href="https://github.com/hyt-sasaki/whyline/pull/375" >#375</a> のマージまで <code>check:workflows</code> は失敗します。</span></div>
 </header>
 <section class="example">
 <p class="kicker">01　何が変わるか</p>
@@ -90,7 +90,7 @@ dd ul{padding-left:1.4em;margin:7px 0 0}
 <section>
 <p class="kicker">02　版の見分け方</p>
 <h2>基点のファイルなら？</h2>
-<p>基点は比較するブランチと今の変更が分かれたコミットです。基点ではコミット ID を省略せずに表示し、今のコミットでは <code>HEAD</code> と表示します。</p>
+<p>基点は比較するブランチと今の変更が分かれたコミットです。基点ではコミット ID を省略せずに表示し、今のコミットでは <code>HEAD</code> と表示します。<code>HEAD</code> の指す先は変わるので、別のコミットに移る前に <code>git show</code> で開きます。</p>
 <details><summary>基点の <code>package.json</code> を開いた例</summary>
 <p>以下の ID は確認用リポジトリのものです。利用中のリポジトリでは、実際に表示された ID とパスを使います。</p>
 <pre tabindex="0">$ whyline route
@@ -118,13 +118,14 @@ $ git show 2e95199f4c6a1c806717d99918d326350dc24736:package.json
 <div class="mapline">
 <svg data-deps-map="" role="img" aria-label="import の追加 0 件、削除 0 件" viewBox="0 0 290 62">
 <title>import の追加も削除もありません</title>
-<rect id="plus" x="1" y="1" width="138" height="60" rx="9" fill="#e3f2ee"/>
-<rect id="minus" x="151" y="1" width="138" height="60" rx="9" fill="#edf1f6"/>
+<rect id="imports-before" x="1" y="1" width="116" height="60" rx="9" fill="#e3f2ee"/>
+<rect id="imports-after" x="173" y="1" width="116" height="60" rx="9" fill="#e3f2ee"/>
+<path d="M134 26h22M134 36h22" fill="none" stroke="#166659" stroke-width="4" stroke-linecap="round"/>
 <g fill="#103a40" text-anchor="middle" font-size="16" font-weight="700">
-<text data-explainer-shape="plus" x="70" y="38">追加 0 件</text>
-<text data-explainer-shape="minus" x="220" y="38">削除 0 件</text>
+<text data-explainer-shape="imports-before" x="59" y="38">変更前</text>
+<text data-explainer-shape="imports-after" x="231" y="38">変更後</text>
 </g></svg>
-<div><b>ファイル間の依存</b><p class="note">変更前後で <code>import</code> の増減はありません。</p></div>
+<div><b>ファイル間の依存</b><p class="note"><code>import</code> の追加 0 件、削除 0 件。</p></div>
 </div>
 <p class="source"><a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/src/kernel/changes.ts#L21-L34" >タスクの設定 2 つ</a> ・ <a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/src/kernel/changes.ts#L107-L121" >共通の処理とフックの設定 3 つ</a> ・ <a href="https://github.com/hyt-sasaki/whyline/commit/ed9c40a" >差分を見る</a></p>
 <aside>
@@ -167,10 +168,12 @@ $ git show 11954b9d03640ed54d2b1c07f73f509157d00276:.codex/config.toml
 比較できた 34 場面は違いなし</pre>
 </details>
 <details><summary>外部の情報を使う照合</summary>
-<dl><dt>確かめたこと</dt><dd>main の必須検査とワークフローが一致するか、外部スキルを同じ内容で配置できるか、Issue 本文の ID に定義があるか。</dd>
+<dl><dt>確かめたこと</dt><dd>main の必須検査とワークフローが一致するか、外部スキルの監査と再配置ができるか、Issue 本文の ID に定義があるか。</dd>
 <dt>自動の検査で足りない理由</dt><dd>いずれも GitHub から情報を取得する必要があります。</dd>
-<dt>確かめ方と結果</dt><dd>手元では必須検査と外部スキルの照合が HTTP 403 で停止しました。同じコミットでの全検査の確認を待っています。 Issue 本文の自動照合は未検証（main の定義を取得するときに HTTP 403）。</dd>
-<dt>直接確かめた範囲</dt><dd><a href="https://github.com/hyt-sasaki/whyline/issues/356" >Issue #356</a> の本文と実装コミットの定義を照合し、<code>SPEC-8wxb</code> があることを確認しました。main の定義との自動照合は残っています。</dd></dl>
+<dt>確かめ方と結果</dt><dd><code>check:workflows</code> は main で必須になった <code>review-route</code> に対応する <a href="https://github.com/hyt-sasaki/whyline/pull/375" >#375</a> がマージされるまで失敗します。検査の担当からは、この例外を除き同じコミットで検査を通過したと連絡がありました。</dd>
+<dd>手元では <code>check:workflows</code> と <code>check:skills</code>（<code>apm audit --ci</code>）は GitHub へのアクセスが HTTP 403 で止まり、照合結果を確認できませんでした。</dd>
+<dd>手元では <code>apm install</code> を単独で実行していません。<code>body:check 356</code> は main の定義の取得時に HTTP 403 で止まりました。どちらも検査の担当から個別の完了報告がなく、未検証です。</dd>
+<dt>直接確かめた範囲</dt><dd><a href="https://github.com/hyt-sasaki/whyline/issues/356" >Issue #356</a> と PR 本文の ID を実装コミットの定義と直接照合し、<code>SPEC-8wxb</code> があることを確認しました。</dd></dl>
 <pre tabindex="0">$ mise run body:check 356
 本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</pre>
 </details>
