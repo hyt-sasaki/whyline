@@ -122,6 +122,7 @@ exec "$REAL_NODE" "$@"
       renameSync(script + ".saved", script);
       assert.equal(missing.status, 1, missing.stderr);
       assert.equal(missing.stdout, "");
+      assert.match(missing.stderr, /guard\.sh/);
       // Unreadable input must leave the user free to fix the project (exit 2 would block).
       const invalid = run("Bash", "not JSON");
       assert.equal(invalid.status, 1, invalid.stderr);

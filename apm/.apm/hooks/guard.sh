@@ -28,5 +28,5 @@ read -r permission readRoot child quiet <<EOF_OPTIONS
 $options
 EOF_OPTIONS
 
-# Exit 2 would block the edit needed to repair the project.
-node "$permission" "$readRoot$PWD" "$readRoot$kit" "$child" "$quiet" "$kit/dist/tools/guard.js" || exit 1
+# The calling alias maps failures to 1. Exit 2 would block repairs.
+exec node "$permission" "$readRoot$PWD" "$readRoot$kit" "$child" "$quiet" "$kit/dist/tools/guard.js"
