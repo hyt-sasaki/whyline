@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>読めなかった設定をどう開く？ | whyline #356</title>
+<style>:root{--ink:#14343d;--muted:#465e65;--teal:#00665d;--line:#c9d9d8;--paper:#fff;--pale:#eef7f4;--amber:#85400e;--dark:#122d36}
+*{box-sizing:border-box}html{background:var(--paper);color:var(--ink);font:16px/1.78 system-ui,"Noto Sans CJK JP",sans-serif;overflow-wrap:anywhere;line-break:strict}
+body,h1,h2,h3,p,figure,dl,dd,pre{margin:0}
+main{max-width:850px;padding:34px clamp(16px,4.3vw,44px) 66px;margin:0 auto}
+h1,h2,h3{line-height:1.4;letter-spacing:-.025em}h1{font-size:clamp(25px,4.7vw,40px);margin:16px 0 10px;text-wrap:balance}
+h2{font-size:clamp(21px,3.2vw,28px);margin:5px 0 12px}h3{font-size:18px;margin:20px 0 8px}
+a{color:var(--teal);text-underline-offset:.21em;text-decoration-thickness:1px}a:hover{text-decoration-thickness:2px}
+a:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid #b0540a;outline-offset:3px}
+code,pre{font:.93em/1.6 ui-monospace,"Noto Sans Mono CJK JP",monospace;font-variant-ligatures:none}
+code{color:#174e57}a code{color:inherit}pre{overflow-x:auto;tab-size:2;max-width:100%}
+.eyebrow,.kicker{color:var(--teal);font-size:.84rem;font-weight:700;letter-spacing:.04em}
+.eyebrow{display:flex;align-items:center;gap:12px}.eyebrow:before{content:"";width:26px;height:4px;background:var(--teal)}.eyebrow span{color:#7f969b}
+.lead{font-size:clamp(16px,1.95vw,18px)}
+.status{display:flex;align-items:baseline;gap:4px 16px;background:#fff5e4;color:#713c15;padding:11px 15px;margin-top:18px;border-left:4px solid #bd6226;font-size:14px;line-height:1.65}
+.status strong{flex:none}
+section{padding-top:27px;margin-top:30px;border-top:1px solid var(--line)}
+section.example{margin-top:23px;padding-top:0;border:0}
+figure{margin:14px 0 12px}
+.terminal{background:var(--dark);border-radius:13px;overflow:hidden;color:#f0f8f9}
+.terminal>div{padding:14px 22px;display:grid;grid-template-columns:5em minmax(0,1fr);gap:8px;border-top:1px solid #36545e}
+.terminal .cmd{display:flex;gap:.6rem;align-items:baseline;font:600 15px/1.5 monospace;border:0;background:#0e2730}
+.cmd small{margin-left:auto;font:500 12px/1.5 system-ui;color:#c2d9dd}
+.terminal pre{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;line-height:1.65}
+.terminal b{font-size:14px;font-weight:650}
+.terminal .old{color:#d4e2e6}.terminal .new{background:#193e46;box-shadow:inset 4px 0 0 #63dfc2}
+.terminal .new b,.terminal span{color:#87efd3}
+mark{background:#acf2d9;color:#062f2b;font-weight:700;border-radius:3px;padding:1px 2px;box-decoration-break:clone}
+.terminal .show{display:block;margin:0;padding:13px 22px 15px 22px}
+.terminal .show b{display:block;color:#bce9dd;font-size:13px;margin-bottom:5px}
+figcaption,.source,.note,.revision{font-size:14px;color:var(--muted);line-height:1.7;margin-top:9px}
+details{margin:14px 0 0;padding:0 16px;border:1px solid var(--line);border-radius:9px}
+details[open]{padding-bottom:16px}
+summary{font-weight:650;cursor:pointer;line-height:1.55;color:var(--teal);padding:13px 0}
+summary:focus-visible{outline-offset:0}summary::marker{color:var(--teal)}details>pre{color:#e6f4f8;background:var(--dark);padding:14px 16px;border-radius:8px;margin-top:12px;font-size:14px}
+table{width:100%;font-size:15px;border-spacing:0;margin-top:10px;line-height:1.55}
+th,td{text-align:center;border-bottom:1px solid var(--line);padding:9px 7px}
+th:first-child{text-align:left}th[scope=row]{font-weight:500}thead{color:var(--muted);background:#f1f6f6}
+td span{display:inline-flex;gap:6px;align-items:center;font-size:14px}
+.ok{color:#126450}.ok:before{content:"";display:inline-block;border:2px solid var(--teal);width:7px;height:7px;border-radius:50%}
+.broken{color:#943c08;font-weight:700;background:#ffeedc;padding:2px 7px;border-radius:4px;outline:1px solid #cb743e}
+.broken:before{content:"×";font-size:1.1em;line-height:1}
+.later{color:#637279}.later:before{content:"";display:inline-block;width:11px;height:2px;background:#85949b}
+.mapline{display:flex;flex-wrap:wrap;align-items:center;gap:12px 25px;padding:14px 0}
+.mapline svg{display:block;width:270px;max-width:100%;height:auto}.mapline .note{margin:0}
+aside{margin-top:22px;background:var(--pale);border-radius:12px;padding:18px 22px}aside h3{margin-top:0}aside details{padding:0;border:none;border-top:1px solid #b9d8d1;border-radius:0}aside details[open]{padding-bottom:0}aside summary{padding-bottom:2px}aside details[open] summary{padding-bottom:12px}
+dt{font-size:14px;color:var(--muted);font-weight:700}dd+dt{margin-top:14px}
+@media(max-width:580px){main{padding-top:22px}.status{display:block;padding:10px 13px}.status strong{display:block;margin-bottom:2px}.eyebrow{gap:9px}.terminal>div,.terminal .show{grid-template-columns:1fr;gap:4px;padding:12px 14px}.terminal pre{font-size:13px}section{margin-top:24px;padding-top:22px}details{padding:0 12px}details>pre{font-size:13px;padding:10px}aside{padding:15px}td,th{padding:8px 3px}td span,table{font-size:12px}td span{gap:4px}.broken{padding:1px 3px}.ok:before{border-width:1.5px;width:5px;height:5px}.later:before{width:7px}.mapline{gap:8px}.mapline svg{width:240px}h1{font-size:clamp(21px,6.4vw,28px)}}
+@media print{details{break-inside:avoid}figure,aside,table{break-inside:avoid}body{font-size:12pt}}
+.terminal .show{display:grid;grid-template-columns:5em minmax(0,1fr);align-items:baseline;gap:8px;padding:4px 22px 13px;margin:0}
+.terminal .show b{font-size:12px;line-height:1.5;align-self:start;margin:28px 0 0}
+.transfer{font:14px/1.65 ui-monospace,"Noto Sans Mono CJK JP",monospace;min-width:0}
+.transfer svg{margin-left:16ch;display:block;width:12ch;height:26px}
+td span{white-space:nowrap}.source a{display:inline-block}.lead code,mark{white-space:nowrap}
+dd ul{padding-left:1.4em;margin:7px 0 0}
+@media(max-width:580px){.terminal .show{display:block;position:relative;padding:4px 14px 12px}.terminal .show b{position:absolute;left:14px;top:7px;margin:0}.transfer{font-size:13px}.source{font-size:13px}h2{font-size:20px}.terminal .cmd{gap:8px}td span{font-size:12px}}
+@media(max-width:365px){.status{font-size:13px}.lead{font-size:15px}.terminal .new pre{font-size:12.5px}.terminal .show pre{font-size:12.5px}.transfer{font-size:12.5px}}
+</style>
+</head>
+<body><main>
+<header>
+<div class="eyebrow">whyline <span>/</span> <a href="https://github.com/hyt-sasaki/whyline/issues/356" >#356</a> <span>/</span> <a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/ledger/specs.cue#L106-L111" >SPEC-8wxb</a></div>
+<h1>読めなかった設定をどう開く？</h1>
+<p class="lead"><code>whyline check</code> や <code>whyline route</code> が設定を読み解けずに止まったら、標準エラーの「版:パス」を <code>git show</code> に渡すと、そのときのファイルを開けます。</p>
+<div class="status"><strong>未検証 3 件</strong><span>外部照合のみ（HTTP 403）。main の必須検査、外部スキルの再配置、Issue 本文の ID が対象です。下の CLI の実例は確認済みです。</span></div>
+</header>
+<section class="example">
+<p class="kicker">01　何が変わるか</p>
+<h2>エラーに「版:パス」が加わる</h2>
+<p>今のコミットの <code>package.json</code> に構文の誤りがある例です。5 つの設定を 2 つの版で比べるため、構文の誤りだけを見て探すと候補は 10 通りあります。</p>
+<figure>
+<div class="terminal">
+<div class="cmd"><span>$</span> whyline check <small>標準エラー</small></div>
+<div class="old"><b>変更前</b><pre>cannot evaluate: Expected property name or &#x27;}&#x27; in JSON at position 2 (line 1 column 3)</pre></div>
+<div class="new"><b>変更後</b><pre>cannot evaluate: <mark>HEAD:package.json</mark> Expected property name or &#x27;}&#x27; in JSON at position 2 (line 1 column 3)</pre></div>
+<div class="show"><b>そのまま渡す</b><div class="transfer">
+<svg viewBox="0 0 110 26" aria-hidden="true" width="110" height="26"><path d="M92 1v4q0 6-7 6H25q-7 0-7 6v6m-5-5 5 5 5-5" fill="none" stroke="#87efd3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<pre><span>$</span> git show <mark>HEAD:package.json</mark>
+{ broken</pre></div></div>
+</div>
+<figcaption>元のエラー文は同じです。<code>git show</code> の下の行が、試しに壊した設定の中身です。</figcaption>
+</figure>
+<p class="source"><a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/src/kernel/changes.ts#L109-L116" >エラー文を組み立てる箇所</a> ・ <a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/src/tools/check.ts#L66-L77" >check の出力</a> ・ <a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/src/tools/route.ts#L39-L46" >route の出力</a></p>
+</section>
+<section>
+<p class="kicker">02　版の見分け方</p>
+<h2>基点のファイルなら？</h2>
+<p>基点は比較するブランチと今の変更が分かれたコミットです。基点ではコミット ID を省略せずに表示し、今のコミットでは <code>HEAD</code> と表示します。</p>
+<details><summary>基点の <code>package.json</code> を開いた例</summary>
+<p>以下の ID は確認用リポジトリのものです。利用中のリポジトリでは、実際に表示された ID とパスを使います。</p>
+<pre tabindex="0">$ whyline route
+cannot evaluate: 2e95199f4c6a1c806717d99918d326350dc24736:package.json Expected property name or &#x27;}&#x27; in JSON at position 2 (line 1 column 3)
+$ git show 2e95199f4c6a1c806717d99918d326350dc24736:package.json
+{ broken</pre>
+</details>
+<p class="source"><a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/src/kernel/paths.ts#L39-L45" >基点を求める git merge-base</a> ・ <a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/src/kernel/changes.ts#L167-L168" >比較する 2 つの版</a></p>
+<h3>最初の例で読んだ範囲</h3>
+<p>基点の列を上から読み、次に HEAD の列を上から読みます。</p>
+<table>
+<thead><tr><th scope="col">設定</th><th scope="col">基点</th><th scope="col">HEAD</th></tr></thead>
+<tbody><tr><th scope="row"><a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/src/kernel/changes.ts#L23-L29" ><code>mise.toml</code></a></th><td><span class="ok">読めた</span></td><td><span class="ok">読めた</span></td></tr>
+<tr><th scope="row"><a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/src/kernel/changes.ts#L31-L34" ><code>package.json</code></a></th><td><span class="ok">読めた</span></td><td><span class="broken">エラー</span></td></tr>
+<tr><th scope="row"><a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/src/kernel/changes.ts#L118-L121" ><code>.claude/settings.json</code></a></th><td><span class="ok">読めた</span></td><td><span class="later">未読</span></td></tr>
+<tr><th scope="row"><a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/src/kernel/changes.ts#L118-L121" ><code>.codex/hooks.json</code></a></th><td><span class="ok">読めた</span></td><td><span class="later">未読</span></td></tr>
+<tr><th scope="row"><a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/src/kernel/changes.ts#L118-L121" ><code>.codex/config.toml</code></a></th><td><span class="ok">読めた</span></td><td><span class="later">未読</span></td></tr>
+</tbody></table>
+<p class="note">「未読」は、その版で設定を読み解けずに処理が止まり、そこまで進まなかったことを表します。</p>
+</section>
+<section>
+<p class="kicker">03　決めたこと</p>
+<h2>エラー文を直す場所は 1 か所</h2>
+<p><code>inspectSnapshot</code> は設定を読むときに版とパスの両方が分かるので、JSON と TOML を読み解く箇所をここにまとめました。設定を読み解けないとき、<code>whyline check</code> と <code>whyline route</code> は従来どおり標準出力を空にして終了コード 2 を返します。</p>
+<div class="mapline">
+<svg data-deps-map="" role="img" aria-label="import の追加 0 件、削除 0 件" viewBox="0 0 290 62">
+<title>import の追加も削除もありません</title>
+<rect id="plus" x="1" y="1" width="138" height="60" rx="9" fill="#e3f2ee"/>
+<rect id="minus" x="151" y="1" width="138" height="60" rx="9" fill="#edf1f6"/>
+<g fill="#103a40" text-anchor="middle" font-size="16" font-weight="700">
+<text data-explainer-shape="plus" x="70" y="38">追加 0 件</text>
+<text data-explainer-shape="minus" x="220" y="38">削除 0 件</text>
+</g></svg>
+<div><b>ファイル間の依存</b><p class="note">変更前後で <code>import</code> の増減はありません。</p></div>
+</div>
+<p class="source"><a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/src/kernel/changes.ts#L21-L34" >タスクの設定 2 つ</a> ・ <a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/src/kernel/changes.ts#L107-L121" >共通の処理とフックの設定 3 つ</a> ・ <a href="https://github.com/hyt-sasaki/whyline/commit/ed9c40a" >差分を見る</a></p>
+<aside>
+<h3>どちらの設定が出る？</h3>
+<p>基点の <code>.codex/config.toml</code> と HEAD の <code>mise.toml</code> が読めず、それ以外は正常です。<code>whyline route</code> が報告するのはどちらでしょう。</p>
+<details><summary>答えと実際の表示を見る</summary>
+<p><strong>基点の <code>.codex/config.toml</code></strong> です。<a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/src/kernel/changes.ts#L167-L168" >基点の処理を終えてから HEAD を調べる</a> ので、この例では HEAD に進みません。</p>
+<pre tabindex="0">$ whyline route
+cannot evaluate: 11954b9d03640ed54d2b1c07f73f509157d00276:.codex/config.toml Command failed: cue export toml: - --out json
+invalid character at start of key: U+007B &#x27;{&#x27;:
+    -:1:1
+$ git show 11954b9d03640ed54d2b1c07f73f509157d00276:.codex/config.toml
+{ broken</pre>
+</details>
+</aside>
+</section>
+<section>
+<p class="kicker">04　見てほしい所</p>
+<h2>確かめたこと</h2>
+<p class="revision">確かめたコミット　<a href="https://github.com/hyt-sasaki/whyline/commit/ed9c40a" ><code>ed9c40acd6ab3f7182bb674d0fee7cbe8f60155c</code></a></p>
+<details><summary>表示した版とパスで開けるか</summary>
+<dl><dt>確かめたこと</dt><dd>エラー文から「版:パス」をコピーすれば、読み解けなかったファイルを開けるか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>受け入れテストは標準エラーに含まれる版とパスを照合しますが、その文字列で <code>git show</code> を実行するところまでは確かめません。 <a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/acceptance/SPEC-8wxb.unreadable-setting.test.ts#L38-L54" >テストの照合範囲</a></dd>
+<dt>確かめ方と結果</dt><dd>この PR のコミットから作った CLI で異常 20 通りを試すと、全件で <code>git show</code> の出力が壊した設定の中身と一致しました。 設定 5 つのうち 1 つを基点か HEAD で壊し、2 コマンドを実行しました。標準エラーから取り出した 1 語を加工せずに渡しました。最初の図と基点の例が実際の出力です。通った。</dd>
+<dt>これで足りると言える理由</dt><dd>ファイル、版、コマンドの全組み合わせで、取得した中身まで比べました。ほかの設定名は出ず、追加した「版:パス」と空白を除けば標準エラーは変更前と一致しました。</dd></dl>
+</details>
+<details><summary>複数の誤りがあっても読む順は同じか</summary>
+<dl><dt>確かめたこと</dt><dd>設定を読んだ順と、最初に報告する誤りが変わらないこと。</dd>
+<dt>自動の検査で足りない理由</dt><dd>受け入れテストは一度に 1 つだけを壊します。複数の設定を一度に壊すと、読み解く順によって最初に報告されるファイルが変わります。</dd>
+<dt>確かめ方と結果</dt><dd>両方の版に誤りがある場合を含め、変更前後で CLI が各設定を読むために <code>git show</code> を呼んだ順は全 42 通りで同じでした。 Git の実行記録（<code>GIT_TRACE2_EVENT</code>）から設定のパスを含む呼び出しを取り出しました。上の問いは両方の版を壊した実例です。通った。</dd>
+<dt>これで足りると言える理由</dt><dd>設定を 1 つ壊した 20 通りと正常な 2 通りに加え、次の 10 例で 2 コマンドずつ試しました。正常時は標準出力、標準エラー、終了コードも一致しました。
+<ul><li>比較先のブランチが進んだ場合と、両方の版に誤りがある場合（2 例）</li><li>タスクの設定が空、フックの JSON が空、設定なし、設定に実行するコマンドがある場合（4 例）</li><li>HEAD の複数の設定を壊し、最初に壊れた設定を変えた場合（4 例）</li></ul></dd></dl>
+</details>
+<details><summary>従来の出力比較　34 場面で差分なし</summary>
+<dl><dt>確かめたこと</dt><dd>親 PR <a href="https://github.com/hyt-sasaki/whyline/pull/384" >#384</a> の時点から、既存の場面で変化があったか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>個々のテストが期待する値に加え、変更前と後の出力を直接比較しました。</dd>
+<dt>確かめ方と結果</dt><dd>34 場面では終了コード、標準出力、標準エラーに差がありませんでした。 通った。</dd>
+<dt>これで足りると言える理由</dt><dd>従来の出力比較で扱う 34 場面には、設定を読み解けない例が含まれません。 そのため、設定の誤りは上の 20 通りで別に確かめました。<a href="https://github.com/hyt-sasaki/whyline/blob/ed9c40a/dev/issue-pr/output-diff.ts#L28-L72" >比較した場面の一覧</a></dd></dl>
+<pre tabindex="0">$ mise run output:diff -- 90703ca22a4534f59516dd630ff41d1a551f7c43 ed9c40acd6ab3f7182bb674d0fee7cbe8f60155c
+比較できた 34 場面は違いなし</pre>
+</details>
+<details><summary>外部の情報を使う照合</summary>
+<dl><dt>確かめたこと</dt><dd>main の必須検査とワークフローが一致するか、外部スキルを同じ内容で配置できるか、Issue 本文の ID に定義があるか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>いずれも GitHub から情報を取得する必要があります。</dd>
+<dt>確かめ方と結果</dt><dd>手元では必須検査と外部スキルの照合が HTTP 403 で停止しました。同じコミットでの全検査の確認を待っています。 Issue 本文の自動照合は未検証（main の定義を取得するときに HTTP 403）。</dd>
+<dt>直接確かめた範囲</dt><dd><a href="https://github.com/hyt-sasaki/whyline/issues/356" >Issue #356</a> の本文と実装コミットの定義を照合し、<code>SPEC-8wxb</code> があることを確認しました。main の定義との自動照合は残っています。</dd></dl>
+<pre tabindex="0">$ mise run body:check 356
+本文の ID を確認できませんでした。番号と gh の認証・通信、定義ファイルを確認してください。</pre>
+</details>
+</section>
+</main></body></html>
