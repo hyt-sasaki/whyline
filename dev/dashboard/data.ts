@@ -112,10 +112,9 @@ export function dashboard(api: Api, now: number, source?: Project) {
   const { head, commands, assignments, requirements, history } = source ?? project();
   const check = mainCheck(api, head);
   const stages = roadmapData.stages.map(stage => {
-    const reqs = requirements.filter(r => r.goal === stage.id);
     const assigned = issues.filter(i => i.milestone?.number === stage.number);
     const { after = [], budget = "" } = stage.goal as { after?: string[]; budget?: string };
-    return { ...stage, after, budget, assigned, ...count(reqs) };
+    return { ...stage, after, budget, assigned, ...count(requirements, stage.id) };
   });
   const board = { ...roadmapData, stages, reqTotal: stages.reduce((sum, s) => sum + s.reqTotal, 0) };
   const open = issues.filter(i => i.state === "open" && i.number !== pinnedIssue);

@@ -4,6 +4,7 @@ cue = "0.18"
 "aqua:open-policy-agent/opa" = "1.23"
 "aqua:aubepkg/aube" = "2"
 "github:microsoft/apm" = "0.39"
+hk = "2.19.0"
 
 [settings]
 lockfile = true
@@ -25,9 +26,8 @@ description = "Check that a Decision refers to each new REQ"
 run = "node dev/check-req-decisions.ts"
 
 [tasks.setup]
-description = "Install the tools in mise.lock and the packages in package-lock.json"
-# mise run installs missing tools before any task, so only npm is left here.
-run = "npm ci --no-audit --no-fund"
+description = "Install tools, npm packages and the pre-push hook"
+run = ["npm ci --no-audit --no-fund", "hk install --mise"]
 
 [tasks."check:ledger"]
 description = "Check the ledger, rule fixtures and CLI acceptance tests"

@@ -3,7 +3,7 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "REQ-h2vc", "REQ-e3mf", "REQ-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "SPEC-8wxb", "REQ-h2vc", "REQ-e3mf", "REQ-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
 }
 
 nodes: "REQ-t6kc": {
@@ -58,7 +58,7 @@ nodes: "REQ-zs6k": {
 nodes: "REQ-s4mk": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "SPEC（要件の文だけでは決まらない場面で、どうなるかを書く仕様）を、REQ と同じに確かめる。acceptance/ と rules/ のファイル名と、実装待ちの印にある SPEC の ID を読み、REQ-f8py、REQ-8nye、実装の PR に許す印の削除を、SPEC にも同じに当てる。ただし、未決か自由の印（mark）がある SPEC と、SPEC がつながった REQ には、受け入れテストも規則ファイルも求めない。whyline query impact は SPEC も影響を受けるものとして並べ、req の欄に SPEC の ID を入れる"
+	statement: "SPEC（要件の文だけでは決まらない場面で、どうなるかを書く仕様）を、REQ と同じに確かめる。acceptance/ と rules/ のファイル名と、実装待ちの印にある SPEC の ID を読み、REQ-f8py、REQ-8nye、実装の PR に許す印の削除を、SPEC にも同じに当てる。whyline query impact は SPEC も影響を受けるものとして並べ、req の欄に SPEC の ID を入れる"
 	verify:    "test"
 	category:  "function"
 }
@@ -74,7 +74,7 @@ nodes: "REQ-nwaz": {
 nodes: "REQ-f8py": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "確かめ方が「テスト」の REQ に受け入れテストがない、「規則」の REQ に規則ファイルがないと違反になる。SPEC の扱いと、求めない場合は REQ-s4mk に従う"
+	statement: "確かめ方が「テスト」の REQ に受け入れテストがない、「規則」の REQ に規則ファイルがないと違反になる。ただし、未決か自由の印（mark）がある SPEC と、SPEC がつながった REQ には求めない"
 	verify:    "rule"
 	category:  "function"
 }
@@ -101,6 +101,14 @@ nodes: "REQ-h2vc": {
 	statement: "変更の影響を受ける要件とテストが、直す前に分かる"
 	verify:    "test"
 	category:  "function"
+}
+
+nodes: "SPEC-8wxb": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "whyline check と whyline route は、mise.toml、package.json、.claude/settings.json、.codex/hooks.json、.codex/config.toml のどれかの中身を読み解けずに評価できない（REQ-fk92 の 2）とき、そのファイルを、比べる 2 つの版のどちらかと合わせて「版:パス」の形で標準エラーに出す。版は、基点なら基点のコミットの ID、いまの変更なら HEAD とし、そのまま git show に渡せる"
+	verify:    "test"
+	category:  "interface"
 }
 
 nodes: "REQ-e3mf": {
@@ -146,6 +154,15 @@ nodes: "REQ-29tc": {
 	category:  "function"
 }
 
+nodes: "SPEC-v6tn": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "whyline test は、受け入れテストのファイルに飛ばしたテスト（Node.js の skip か todo）が 1 件でもあれば違反にし、ファイルとテストの名前を示す。describe ごと飛ばしたときは、describe の名前を示す。飛ばす理由が書いてあっても、実装待ちの印があっても違反にする。直し方には、テストを動かすことと、実装待ちなら ledger/pending に印を付けることを書く。決まった環境でしか動かないテストも飛ばさず、その環境で whyline test を実行する"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-8nye"]
+}
+
 nodes: "REQ-3xr7": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
@@ -165,7 +182,7 @@ nodes: "REQ-w6k2": {
 nodes: "GROUP-qv2f": {
 	kind:  "Group"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
+	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "SPEC-7dhv", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "SPEC-2g45", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
 }
 
 nodes: "REQ-pjre": {
@@ -235,6 +252,14 @@ nodes: "REQ-2cmn": {
 	serves:    ["REQ-8nye", "REQ-2vgv", "REQ-695g"]
 }
 
+nodes: "SPEC-3a8s": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "whyline check は、定義ファイルを読めて評価できたとき、違反の有無によらず、コミットの範囲で調べる検査（REQ-2cmn、REQ-8x8h、REQ-zvpj）が見た範囲を標準エラーに出す。範囲は、基点のコミットの ID と HEAD のコミットの ID で示し、コミットしていない変更はこの検査に入っていないことを添える。コミットしていない変更があるかどうかで、この文は変わらない"
+	verify:    "test"
+	category:  "interface"
+}
+
 nodes: "REQ-2vgv": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
@@ -278,7 +303,15 @@ nodes: "REQ-c8zs": {
 nodes: "REQ-avk3": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "Claude Code と Codex の PreToolUse フックから呼ばれる whyline guard が、ブランチが検査側か実装側（REQ-2cmn）の片方だけに触っているとき、逆の側のファイルの編集を実行の前に拒否し、パスと理由を返す。1 回の編集で両方の側に触るときも拒否する。触った側は、手元にある PR の基点からの差分と、コミットしていない変更から数え、基点を取りに行かない。パスはリンクをたどった実体で、paths.cue の分類だけから判定する。free のパス、分類のないパス、リポジトリの外、REQ-8nye で実装の PR に許す印の削除は止めない。ledger/paths.cue の編集は REQ-y9eb に従う。止めないときは何も出力しない。判定できないときは、編集を止めず、理由を標準エラーに出して終了コード 1 を返す"
+	statement: "Claude Code と Codex の PreToolUse フックから呼ばれる whyline guard が、ブランチが検査側か実装側（REQ-2cmn）の片方だけに触っているとき、逆の側のファイルの編集を実行の前に拒否し、パスと理由を返す。1 回の編集で両方の側に触るときも拒否する。触った側は、手元にある PR の基点からの差分と、コミットしていない変更から数え、基点を取りに行かない。パスはリンクをたどった実体で、paths.cue の分類だけから判定する。free のパス、分類のないパス、リポジトリの外、REQ-8nye で実装の PR に許す印の削除は止めない。ledger/paths.cue の編集は REQ-y9eb に従う。判定して止めないときは何も出力しない"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "SPEC-7dhv": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "whyline guard は、PreToolUse の呼び出しを読み解けないか、編集を止めるか（REQ-avk3）を判定できないとき、止めずに、終了コード 0 で、理由をエージェントに毎回知らせる（フックの出力の additionalContext）。許可や拒否の答えは付けない。判定が要らない編集（free のパス、分類のないパス、リポジトリの外）では、基点が手元になくても何も出力しない。標準入力が JSON でないなど PreToolUse の呼び出しと分からないときと、guard が途中で落ちたときは、理由を標準エラーに出して終了コード 1 を返す"
 	verify:    "test"
 	category:  "function"
 }
@@ -306,6 +339,15 @@ nodes: "REQ-k602": {
 	statement: "whyline guard は、シェルのコマンドを読み解き、次の項目を持つ JSON を決まりの input として渡す。項目は足すだけにし、名前か意味を変えるときは version を上げる。version：1。tool：shell。text：打たれた文字のまま。commands：実行されるコマンドの一覧。problems：読み解けなかった理由の一覧。commands の 1 件が持つ項目は、argv（前置きを除いた本体。先頭はパスを外した名前）、cwd（動く場所。前の cd を反映する）、via（前に付いたコマンド。外側から順に argv を持つ）、args_from_stdin（残りの引数が標準入力で決まるか）、dynamic（実行時に決まる語の、argv での位置）、outside（作業フォルダーの外を指す引数）、git（git のときだけ。subcommand と、その後ろの args）"
 	verify:    "test"
 	category:  "interface"
+	serves:    ["REQ-j9tf"]
+}
+
+nodes: "SPEC-2g45": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "whyline guard は、引数が作業フォルダーの外を指すか（REQ-k602 の outside）を、シンボリックリンクをたどった実体の場所で決める。途中のフォルダーがリンクなら、その先で見る。最後の要素がリンクで、末尾に / がなければ、消えるのはリンクだけなので、リンクの置き場所で見る。まだないパスは、ある所までたどって見る。作業フォルダーをリンクの名前で開いていても、実体で比べる"
+	verify:    "test"
+	category:  "function"
 	serves:    ["REQ-j9tf"]
 }
 
@@ -435,13 +477,21 @@ nodes: "REQ-bt3z": {
 nodes: "GROUP-ew8p": {
 	kind:  "Group"
 	title: "続きの計画"
-	reqs:  ["REQ-v7k2", "REQ-gw3j", "REQ-d6aq", "REQ-qprx", "REQ-7hcx", "SPEC-m8kt", "SPEC-r5ye"]
+	reqs:  ["REQ-v7k2", "REQ-7rj7", "REQ-gw3j", "REQ-d6aq", "REQ-qprx", "REQ-7hcx", "SPEC-m8kt", "SPEC-r5ye"]
 }
 
 nodes: "REQ-v7k2": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
 	statement: "後の段階は planned の GOAL として定義ファイルにあり、先行する GOAL と入口の条件を持つ。持たなければ形の違反になる"
+	verify:    "test"
+	category:  "interface"
+}
+
+nodes: "REQ-7rj7": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "GOAL の need の欄に、誰が何に困り、何を得たいかを書ける。省いても違反にしない"
 	verify:    "test"
 	category:  "interface"
 }

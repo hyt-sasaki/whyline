@@ -5,7 +5,7 @@ import { capabilities } from "./capabilities.ts";
 import { dashboard } from "./data.ts";
 import { capabilityFixture, fixture, mapFixture, now } from "./fixture.ts";
 import { html } from "./html.ts";
-import { mainCheck, project, requirements } from "./progress.ts";
+import { count, mainCheck, project, requirements } from "./progress.ts";
 
 const text = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 
@@ -106,6 +106,69 @@ test("REQ は検査ファイルが複数あっても 1 件、実装待ち・手�
   ], "", readAssignments());
   assert.deepEqual(result.map(r => r.state), ["tested", "tested", "pending", "manual", "untested"]);
   assert.deepEqual(result[0].files, ["acceptance/sub/a.two.test.ts", "rules/a.one.rq"]);
+});
+
+test("確かめ済みの要件に未確認の仕様を足すと、分母は変わらず分子だけが 1 減る", () => {
+  const f = mapFixture();
+  const req = { kind: "Req", goal: "GOAL-9bj3", statement: "要件", verify: "test" } as const;
+  const spec = { ...req, kind: "Spec", serves: ["a"] } as const;
+  const files = ["acceptance/a.test.ts", "acceptance/b.test.ts", "acceptance/c.test.ts"];
+  const before = requirements({ items: { a: req, b: req }, waiting: {} }, files, "", f.project.assignments);
+  assert.deepEqual(count(before), { counted: 2, reqTotal: 2 });
+  const items = { a: req, b: req, c: spec, d: spec };
+  f.project.requirements = requirements({ items, waiting: {} }, files, "", f.project.assignments);
+  const d = dashboard(f.api, now, f.project);
+  d.board.stages[0].due = "2026-12-27";
+  const m1 = html(d, null).match(/data-stage="M1">([^]*?)<\/article>/)![1];
+  assert.equal(d.board.reqTotal, 2);
+  assert.match(m1, /class="rm-fill" style="width:50%"/);
+  assert.match(m1, />1 \/ 2 REQ</);
+  assert.match(text(m1), /全体 2 確かめ済み 1 残り 1/);
+  assert.deepEqual(count(requirements({ items, waiting: {} }, [...files, "acceptance/d.test.ts"], "", f.project.assignments)),
+    { counted: 2, reqTotal: 2 });
+});
+
+test("別の目的にもつながる共有の仕様が未確認なら、両方の要件が未完になる", () => {
+  const f = mapFixture();
+  const a = { kind: "Req", goal: "GOAL-9bj3", statement: "要件", verify: "test" } as const;
+  const b = { ...a, goal: "GOAL-m483" };
+  const shared = { ...a, kind: "Spec", serves: ["a", "b"] } as const;
+  const items = { a, b, shared, other: { ...shared, serves: ["a"] } };
+  const files = ["a.test.ts", "b.test.ts", "shared.test.ts", "other.test.ts"];
+  for (const pending of [true, false]) {
+    f.project.requirements = requirements({ items, waiting: { shared: pending } }, files, "", f.project.assignments);
+    const stages = dashboard(f.api, now, f.project).board.stages;
+    assert.deepEqual(stages.slice(0, 2).map(s => [s.counted, s.reqTotal]), pending ? [[0, 1], [0, 1]] : [[1, 1], [1, 1]]);
+  }
+});
+
+test("仕様の確認で足りる要件でも、自身の実装待ちと手動確認は省かない", () => {
+  const assignments = readAssignments();
+  const a = { kind: "Req", goal: "M1", statement: "要件", verify: "test" } as const;
+  const spec = { ...a, kind: "Spec", verify: "rule", serves: ["a"] } as const;
+  const files = ["rules/spec.rq"];
+  const progress = (confirmed: string[], waiting = {}, paths = files) => {
+    const items = { M1: { kind: "Goal", status: "active", confirmed }, a, spec,
+      b: { ...a, verify: "manual" }, manual: { ...spec, verify: "manual", serves: ["a", "b"] } } as const;
+    return count(requirements({ items, waiting }, paths, "", assignments));
+  };
+  assert.deepEqual(progress(["b"]), { counted: 0, reqTotal: 2 });
+  assert.deepEqual(progress(["manual"]), { counted: 1, reqTotal: 2 });
+  assert.deepEqual(progress(["manual", "b"]), { counted: 2, reqTotal: 2 });
+  assert.deepEqual(progress(["manual", "b"], { a: true }, [...files, "acceptance/a.test.ts"]), { counted: 1, reqTotal: 2 });
+});
+
+test("未接続の仕様は 1 件。未決なら検査があっても未完で、自由はつながりの有無によらず数えない", () => {
+  const assignments = readAssignments();
+  const a = { kind: "Req", goal: "M1", statement: "例", verify: "test" } as const;
+  const spec = { ...a, kind: "Spec" } as const;
+  const files = ["a.test.ts", "single.test.ts", "shared.test.ts", "extra.test.ts"];
+  for (const mark of ["undecided", "may"] as const) {
+    const items = { a, single: spec, shared: { ...spec, mark, serves: ["a"] }, extra: { ...spec, mark } };
+    const reqs = requirements({ items, waiting: { shared: mark === "may" } }, files, "", assignments);
+    assert.deepEqual(count(reqs), mark === "may" ? { counted: 2, reqTotal: 2 } : { counted: 1, reqTotal: 3 });
+    assert.equal(reqs.length, 4, "地図には仕様も残す");
+  }
 });
 
 test("同じ GOAL で人が確かめた manual だけを分数、棒、地図に加える", () => {
