@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "MISE_AUTO_INSTALL=false MISE_OFFLINE=true mise run --quiet --raw whyline:session-start -- node_modules/.bin/whyline guard",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "^(Edit|Write|NotebookEdit|apply_patch)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "MISE_AUTO_INSTALL=false MISE_OFFLINE=true mise run --quiet --raw whyline:session-start -- node_modules/.bin/whyline guard",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

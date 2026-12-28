@@ -3,6 +3,7 @@ package ledger
 nodes: "GOAL-9bj3": {
 	kind:   "Goal"
 	title:  "定義ファイルと検査で開発を進められる"
+	need:   "AI に実装を任せる個人の開発者が、作った理由とコードのつながりを追えず困る。食い違いを、全部読まずに見つけたい。"
 	status: "active"
 	metric: "この GOAL の REQ がすべて合格し、空のリポジトリで立ち上げから最初の変更までを 3 つのレビューの区分すべてで流せて、不整合の週次件数が出る"
 	budget: "5 週間と L1 の実行スクリプト 300 行"
@@ -12,6 +13,7 @@ nodes: "GOAL-9bj3": {
 nodes: "GOAL-m483": {
 	kind:   "Goal"
 	title:  "状態遷移を宣言して検査できる"
+	need:   "状態を持つ機能を AI に直させる開発者が、起きてはいけない遷移が入っても気づけず困る。許した遷移だけが起きると確かめたい。"
 	status: "planned"
 	metric: "この GOAL の REQ がすべて合格し、小さな新規アプリ 1 つで状態遷移のあるモジュールを 1 つ作れた"
 	budget: "入口で決める"
@@ -22,6 +24,7 @@ nodes: "GOAL-m483": {
 nodes: "GOAL-1vh3": {
 	kind:   "Goal"
 	title:  "モジュールごとのコードの劣化を定期的に見直せる"
+	need:   "AI が変更を重ねるコードの持ち主が、どこから崩れているか分からず困る。直す価値の高い所から手を付けたい。"
 	status: "planned"
 	metric: "REQ 11 件が合格し、レビューを 1 回、Issue を閉じる所まで回した"
 	budget: "入口で決める"
@@ -32,6 +35,7 @@ nodes: "GOAL-1vh3": {
 nodes: "GOAL-ajzv": {
 	kind:   "Goal"
 	title:  "用語のずれと、仕組みに結び付かない教訓を検査できる"
+	need:   "同じことを違う言葉で書く AI と働く開発者が、読み違いと同じ失敗の繰り返しに困る。言葉のずれと、生かされていない教訓を見つけたい。"
 	status: "planned"
 	metric: "REQ 11 件が合格し、閉じた inconsistency の Issue がすべて ID を持つ"
 	budget: "入口で決める"
@@ -42,6 +46,7 @@ nodes: "GOAL-ajzv": {
 nodes: "GOAL-wcvg": {
 	kind:   "Goal"
 	title:  "既存のコードに導入できる"
+	need:   "すでに動くコードを持つ開発者が、入れた途端に昔の違反で全部止まり困る。新しい違反だけを止めて始めたい。"
 	status: "planned"
 	metric: "この GOAL の REQ がすべて合格し、decision-harness で新しい違反だけが止まる"
 	budget: "入口で決める"
@@ -52,6 +57,7 @@ nodes: "GOAL-wcvg": {
 nodes: "GOAL-hnsk": {
 	kind:   "Goal"
 	title:  "必要な所だけ検査を増やせる"
+	need:   "検査を増やすほど遅くなって困る開発者が、実際に漏れが出た所にだけ、厚い検査を足したい。"
 	status: "planned"
 	metric: "始めた項目の REQ が合格する。始めていない項目は planned のまま残る"
 	budget: "入口で決める"

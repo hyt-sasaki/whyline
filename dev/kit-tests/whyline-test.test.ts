@@ -130,23 +130,25 @@ test("a nested acceptance test counts as REQ coverage and is executed", (t) => {
   assert.match(tests.output, /"rule":"REQ-8nye","verdict":"violation","id":"REQ-0003"/);
 });
 
-test("pending acceptance is type-checked and run with a real TypeScript 5 compiler", (t) => {
+test("pending acceptance is type-checked and run with the installed TypeScript compiler", (t) => {
   const root = fixture(t);
   put(root, "ledger/pending/REQ-0003.cue", `package ledger\npending: "${req}": true\n`);
   put(root, "tsconfig.json", JSON.stringify({ include: ["unrelated/*.ts"] }));
   put(root, "unrelated/broken.ts", 'const unrelated: number = "not part of the acceptance test";');
   const modules = join(root, "node_modules");
   mkdirSync(modules);
-  symlinkSync(join(import.meta.dirname, "../../node_modules/typescript-for-deps"), join(modules, "typescript"), "dir");
+  const compiler = join(import.meta.dirname, "../../node_modules/typescript-for-deps");
+  const installed = JSON.parse(readFileSync(join(compiler, "package.json"), "utf8")).version;
+  symlinkSync(compiler, join(modules, "typescript"), "dir");
   const version = execFileSync(process.execPath, [join(modules, "typescript/bin/tsc"), "--version"], { encoding: "utf8" });
-  assert.match(version, /^Version 5\.9\.3\b/);
+  assert.equal(version.trim(), "Version " + installed);
 
   put(root, nested, failing);
   const pending = whyline(root, "test");
   assert.equal(pending.status, 0, pending.diagnostic);
   assert.match(pending.output, /"rule":"REQ-8nye","verdict":"pending","id":"REQ-0003"/);
 
-  put(root, nested, failing + '\nconst wrong: number = "caught by TypeScript 5";');
+  put(root, nested, failing + '\nconst wrong: number = "caught by TypeScript";');
   const error = whyline(root, "test");
   assert.equal(error.status, 1, error.diagnostic);
   assert.match(error.output, /"rule":"REQ-8nye","verdict":"violation","id":"REQ-0003".*TS2322/);

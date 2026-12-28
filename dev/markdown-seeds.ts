@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { exportCue } from "./external/cue.ts";
 import { parseSeed } from "./idea-seeds.ts";
 
 try {
@@ -15,8 +15,8 @@ try {
       if (!yaml) throw new Error("先頭に --- で囲んだ YAML プロパティを置いてください。");
       let json: string;
       try {
-        json = execFileSync("cue", ["export", "yaml:", "-", "--out", "json"], {
-          input: yaml, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], timeout: 10_000,
+        json = exportCue(["yaml:", "-", "--out", "json"], {
+          input: yaml, stdio: ["pipe", "pipe", "pipe"], timeout: 10_000,
         });
       } catch { throw new Error("先頭の YAML プロパティの書式を直してください。"); }
       return parseSeed(JSON.parse(json));

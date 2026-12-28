@@ -60,6 +60,7 @@ capabilityMap: {
 		{id: "REQ-c8zs", entry: "whyline check", condition: "境界・状態"},
 		{id: "REQ-y9eb", entry: "whyline check", condition: "境界・状態"},
 		{id: "REQ-fk92", entry: "whyline check", condition: "出力・終了"},
+		{id: "SPEC-8wxb", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "REQ-w6k2", entry: "whyline check", condition: "出力・終了"},
 		{id: "REQ-695g", entry: "whyline check", condition: "出力・終了"},
 		{id: "SPEC-3a8s", entry: "whyline check", condition: "出力・終了"},
@@ -72,6 +73,7 @@ capabilityMap: {
 
 		{id: "REQ-gw3j", entry: "whyline query roadmap", condition: "正常系"},
 		{id: "REQ-v7k2", entry: "whyline query roadmap", condition: "拒否・エラー"},
+		{id: "REQ-7rj7", entry: "whyline check", condition: "正常系"},
 		{id: "REQ-d6aq", entry: "whyline query roadmap", condition: "境界・状態"},
 		{id: "REQ-7hcx", entry: "whyline query roadmap", condition: "境界・状態"},
 		{id: "SPEC-m8kt", entry: "whyline query roadmap", condition: "境界・状態"},
@@ -133,6 +135,7 @@ capabilityMap: {
 		{id: "REQ-ne7m", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-nq55", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-b8mt", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
+		{id: "SPEC-2g45", entry: "Hooks / CI / 規約", condition: "境界・状態"},
 		{id: "REQ-hq6t", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-j9tf", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-p8th", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},

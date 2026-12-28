@@ -476,6 +476,15 @@ nodes: "DEC-ak7y": {
 	depends_on:    ["REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th"]
 }
 
+nodes: "DEC-5f2c": {
+	kind:          "Decision"
+	title:         "設定を読み解けないときは、どの版のどのファイルかを git show に渡せる形で出す"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "読む設定は 5 つあり、基点と HEAD の両方を読むので、候補は 10 通りになる。いまは構文の誤りだけが出て、どれを直すか分からない。基点の側が壊れていると、手元のファイルを見ても誤りが見つからない。「版:パス」なら、git show に渡して壊れた中身をそのまま見られる。何が悪いかの文は読み解く道具ごとに違うので、文は決めない"
+	depends_on:    ["SPEC-8wxb"]
+}
+
 nodes: "DEC-h7mk": {
 	kind:          "Decision"
 	title:         "検査側に数えるフックは、Claude Code と Codex がリポジトリから読む 3 つの設定に書かれたものにする"
@@ -486,6 +495,15 @@ nodes: "DEC-h7mk": {
 	depends_on:    ["REQ-2vgv", "REQ-2cmn"]
 }
 
+nodes: "DEC-d0ce": {
+	kind:          "Decision"
+	title:         "コマンドの行き先が作業フォルダーの外かは、リンクをたどった実体の場所で決める"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "パスの文字だけで見ると、中に置いたリンクを通して外のファイルを消すコマンドが通る。編集の判定はすでに実体で見ている。リンクを通る引数をすべて外とみなす案は、中どうしを結ぶリンクやリンク自身の削除まで止める。最後のリンクをたどらないのは、rm がリンクの先を消さないため"
+	depends_on:    ["SPEC-2g45"]
+}
+
 nodes: "DEC-w2gx": {
 	kind:          "Decision"
 	title:         "影響の一覧と GOAL の完了条件は、要件につながる仕様までたどる"
@@ -494,4 +512,14 @@ nodes: "DEC-w2gx": {
 	why:           "仕様を別の種類に分けると、要件だけを見る一覧と完了条件から漏れるため。未決の仕様にはテストも実装待ちの印も求めないので、完了条件で見ないと、決めないまま GOAL を done にしても違反 0 件で通る（定義ファイルの写しで確かめた）。影響は、番号を書いた文からもたどる。書いた先が変われば、書いた側の文も見直しが要るため。いまある仕様 27 件のうち、つなぐ要件が分かる 10 件だけを先につなぐ。残りは文を変えるときにつなぐ"
 	revisit_if:    "影響の一覧が長くなり、直す前に読まれなくなったとき"
 	depends_on:    ["DEC-n5tq", "REQ-h2vc", "REQ-j9tf", "SPEC-4wd7", "SPEC-m8kt", "SPEC-r5ye"]
+}
+
+nodes: "DEC-a9pd": {
+	kind:          "Decision"
+	title:         "GOAL に、誰が何に困り何を得たいかを書く欄 need を足し、省けるようにする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "GOAL の題名は「〜できる」という機能の言い方で、要件の文にない場面をどちらに決めるかを、目的から選べなかったため。題名を書き直す案は、一覧で読む短い名前がなくなるので選ばない。必須にする案は、いま使っている定義ファイルが違反になり、立ち上げのときに形だけの文を書かせるので選ばない"
+	revisit_if:    "need を読まずに仕様を決めたための手戻りが 2 回起きたとき"
+	depends_on:    ["REQ-7rj7", "GOAL-9bj3"]
 }

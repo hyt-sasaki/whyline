@@ -1,7 +1,9 @@
-import { execFile, execFileSync, spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { devNull, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { offlineCue } from "../external/cue.ts";
+import { diffFiles, extractArchive, gitOutput, offlineGit } from "../external/git.ts";
 
 const root = join(import.meta.dirname, "../..");
 const goal = 'nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}';
@@ -73,8 +75,7 @@ export const scenes: Scene[] = [
 
 function environment(dir: string) {
   return {
-    PATH: process.env.PATH, HOME: dir, TMPDIR: dir, GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: "1",
-    GIT_ALLOW_PROTOCOL: "", GIT_NO_LAZY_FETCH: "1", CUE_REGISTRY: "none",
+    PATH: process.env.PATH, HOME: dir, TMPDIR: dir, ...offlineGit, ...offlineCue,
     // Old launchers lack this switch. Node's own permission warning embeds a fresh PID.
     NODE_OPTIONS: "--disable-warning=PERM0002",
   };
@@ -86,10 +87,10 @@ function prepare(ref: string, dir: string) {
   const kit = join(dir, "kit");
   mkdirSync(kit);
   const env = environment(dir);
-  const git = (...args: string[]) => execFileSync("git", args, { cwd: root, env, maxBuffer: 32 * 1024 * 1024, stdio: "pipe" });
-  const sha = git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").toString().trim();
-  const input = git("archive", sha, "src", "rules", "ledger/schema.cue", "package.json");
-  execFileSync("tar", ["-xf", "-"], { cwd: kit, env, input });
+  const options = { cwd: root, env, stdio: "pipe" } as const;
+  const sha = gitOutput(["rev-parse", "--verify", "--end-of-options", ref + "^{commit}"],
+    { ...options, maxBuffer: 32 * 1024 * 1024 }).trim();
+  extractArchive(sha, ["src", "rules", "ledger/schema.cue", "package.json"], kit, options);
   // Node checks real paths for Wasm and for the native bindings used to scan acceptance imports.
   const pkg = (path: string) => JSON.parse(readFileSync(join(path, "package.json"), "utf8"));
   const copy = (name: string, version: string) => {
@@ -124,7 +125,7 @@ export function createRepo(cwd: string, scene: Pick<Scene, "ledger" | "base" | "
     mkdirSync(join(cwd, "ledger"));
     writeFileSync(join(cwd, "ledger/project.cue"), `package ledger\n\n${scene.ledger}\n`);
   }
-  const git = (...args: string[]) => execFileSync("git", args, { cwd, env, stdio: "pipe" });
+  const git = (...args: string[]) => gitOutput(args, { cwd, env, stdio: "pipe" });
   git("init", "-q", "-b", "main", "--template=");
   const commit = (files: Files) => {
     for (const [path, contents] of Object.entries(files)) {
@@ -169,12 +170,9 @@ async function run({ cli, dir }: ReturnType<typeof prepare>, index: number, scen
 function diff(dir: string, before: string, after: string) {
   writeFileSync(join(dir, "before.txt"), before);
   writeFileSync(join(dir, "after.txt"), after);
-  const result = spawnSync("git", [
-    "diff", "--no-index", "--no-color", "--no-ext-diff", "--no-textconv", "--text", "-U0", "--", "before.txt", "after.txt",
-  ], { cwd: dir, env: environment(dir), encoding: "utf8" });
-  if (result.status !== 1) throw result.error ?? new Error(result.stderr);
+  const output = diffFiles(dir, environment(dir), "before.txt", "after.txt");
   // Omit file names, hashes and context. Keep line order, duplicates and missing final newlines.
-  return result.stdout.slice(result.stdout.indexOf("@@")).replace(/^(@@ .*? @@).*$/gm, "$1").replace(/\n$/, "");
+  return output.slice(output.indexOf("@@")).replace(/^(@@ .*? @@).*$/gm, "$1").replace(/\n$/, "");
 }
 
 type Pair = { name: string; before: Result; after: Result };
