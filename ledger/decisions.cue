@@ -428,6 +428,16 @@ nodes: "DEC-p6zk": {
 	supersedes:    ["DEC-3cs0"]
 }
 
+nodes: "DEC-54cd": {
+	kind:          "Decision"
+	title:         "whyline check は、変更の検査がどのコミットの範囲を見たかを毎回出す"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "コミットの前に走らせると、変更を見ていないのに違反 0 と出て、通ったと読まれる。未コミットの変更も調べる案は、同じコミットで CI と結果が分かれる。変更があるときだけ知らせる案も出力が変わり、REQ-w6k2 に反する。評価できないとして止める案は、作業の途中で使えない。定義ファイルとテストは作業ツリーから読むので、見ていないと言うのは変更の検査だけにする"
+	revisit_if:    "毎回出しても、コミットの前の結果を合格と読む例が続いたとき"
+	depends_on:    ["SPEC-3a8s"]
+}
+
 nodes: "DEC-g4rp": {
 	kind:          "Decision"
 	title:         "REQ を束ねる見出しの種類を SPEC から GROUP に変え、15 件の番号を付け直す"
