@@ -542,7 +542,7 @@ nodes: "SPEC-r5ye": {
 nodes: "REQ-qprx": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "セッション開始時のフック（Claude Code と Codex）と CI のジョブ要約が、roadmap の結果を毎回出す"
+	statement: "セッション開始時のフック（Claude Code と Codex）が、roadmap の結果を毎回出す"
 	verify:    "manual"
 	category:  "interface"
 }
