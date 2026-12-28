@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { constants, deflateSync, inflateSync } from "node:zlib";
 import { sourceLines } from "../acceptance/REQ-tbfe.size-limits.test.ts";
 import { exportCue } from "./external/cue.ts";
 import { extractArchive, gitOutput, headCommand, offlineGit } from "./external/git.ts";
@@ -21,6 +22,7 @@ export type WeeklyRun = {
 
 const increase = { factor: 2, ms: 1000 };
 const marker = "whyline-weekly-durations";
+const compressionPrefix = "zlib:";
 const commentLimit = 65_536;
 
 function milliseconds(value: number): boolean {
@@ -54,11 +56,21 @@ function baseline({ version, ref, commit, startedAt, tests }: ReturnType<typeof 
   return { commit, startedAt, times };
 }
 
-function hiddenRecord({ version, ref, commit, startedAt, tests }: ReturnType<typeof compact>): string {
-  // Keep even test names containing "-->" or line separators inside one HTML comment.
-  const json = JSON.stringify({ version, ref, commit, startedAt, tests })
+function recordJson({ version, ref, commit, startedAt, tests }: ReturnType<typeof compact>): string {
+  // Keep the canonical escapes used by uncompressed reports, including #376.
+  return JSON.stringify({ version, ref, commit, startedAt, tests })
     .replace(/[<>\u2028\u2029]|-(?=-)/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
-  return `<!-- ${marker}: ${json} -->`;
+}
+
+function decodeRecord(payload: string): string {
+  if (!payload.startsWith(compressionPrefix)) return payload;
+  if (payload.length > commentLimit) throw new Error();
+  const encoded = payload.slice(compressionPrefix.length);
+  const bytes = Buffer.from(encoded, "base64");
+  // Buffer.from accepts missing padding, whitespace and even non-base64 characters.
+  if (bytes.toString("base64") !== encoded) throw new Error();
+  const json = inflateSync(bytes, { rejectGarbageAfterEnd: true });
+  return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(json);
 }
 
 export function readPrevious(file: string) {
@@ -74,9 +86,10 @@ export function readPrevious(file: string) {
   try {
     const match = body.match(new RegExp(`^<!-- ${marker}: (.+) -->$`, "m"));
     if (!match) throw new Error();
-    const data = JSON.parse(match[1]);
-    // Accept exactly the emitted format, not extra fields, duplicate keys or trailing markup.
-    if (match[0] !== hiddenRecord(data)) throw new Error();
+    const json = decodeRecord(match[1]);
+    const data = JSON.parse(json);
+    // Reject extra fields and duplicate keys without depending on a specific zlib encoder.
+    if (json !== recordJson(data)) throw new Error();
     return baseline(data);
   } catch {
     throw new Error("前回の報告書の週次点検の記録が不正です");
@@ -199,8 +212,8 @@ function weeklyReport(current: WeeklyRun, previous?: ReturnType<typeof baseline>
   return lines.join("\n");
 }
 
-export function recordWeekly(history: string, run: WeeklyRun, success: boolean, previous?: ReturnType<typeof baseline>,
-  ...sections: string[]): string {
+function weeklyResult(history: string, run: WeeklyRun, success: boolean, previous?: ReturnType<typeof baseline>,
+  ...sections: string[]): { report: string; saved: boolean; warning?: string } {
   const tests = run.tests.toSorted((a, b) => b.durationMs - a.durationMs ||
     (JSON.stringify(a.id) < JSON.stringify(b.id) ? -1 : 1));
   const current = { ...run, tests };
@@ -209,18 +222,31 @@ export function recordWeekly(history: string, run: WeeklyRun, success: boolean, 
   const records = existsSync(history) ? readFileSync(history, "utf8") : "";
   const last = records.trim().split("\n").at(-1);
   const before = previous ?? (last ? baseline(compact(JSON.parse(last))) : undefined);
-  const report = [
+  const body = [
     weeklyReport(current, before), sourceReport(dirname(history), current.commit, before?.commit), ...sections,
-    success ? hiddenRecord(record) : "検査に失敗したため、今回の記録は保存しません。",
+    success ? "" : "検査に失敗したため、今回の記録は保存しません。",
   ].filter(Boolean).join("\n\n");
-  // Include the final newline printed by console.log. Never publish or save a partial run.
-  if (report.length + 1 > commentLimit) {
-    throw new Error("週次点検の報告書が GitHub の上限 65,536 字を超えるため、表示も保存もしません");
+  // Count the final newline from console.log. Never truncate a table or a section.
+  if (body.length + 1 > commentLimit) {
+    throw new Error("週次点検の報告書の本文が GitHub の上限 65,536 字を超えるため、表示も保存もしません。本文を短くしてください。");
   }
-  if (!success) return report;
+  if (!success) return { report: body, saved: false };
+  const encoded = deflateSync(recordJson(record), { level: constants.Z_BEST_COMPRESSION }).toString("base64");
+  const report = `${body}\n\n<!-- ${marker}: ${compressionPrefix}${encoded} -->`;
+  if (report.length + 1 > commentLimit) {
+    const warning = "警告：圧縮してもテストごとの所要時間の記録が大きすぎて保存できませんでした。" +
+      "報告を 65,536 字以内に収めるため、長いテスト名を短くし、`origin/main` の更新後に点検し直してください。";
+    const warned = `${warning}\n\n${body}`;
+    // If the warning itself no longer fits, print it separately on stderr.
+    return warned.length + 1 <= commentLimit ? { report: warned, saved: false } : { report: body, saved: false, warning };
+  }
   const separator = records && !records.endsWith("\n") ? "\n" : "";
   appendFileSync(history, separator + JSON.stringify(current) + "\n");
-  return report;
+  return { report, saved: true };
+}
+
+export function recordWeekly(...args: Parameters<typeof weeklyResult>): string {
+  return weeklyResult(...args).report;
 }
 
 function audit(args: string[]): void {
@@ -251,9 +277,12 @@ function audit(args: string[]): void {
     const checkMs = end - start.getTime();
     const whylineCheckMs = JSON.parse(readFileSync(join(dir, "whyline-ms"), "utf8"));
     const tests = readFileSync(join(dir, "tests.jsonl"), "utf8").trim().split("\n").flatMap((line) => JSON.parse(line));
-    console.log(recordWeekly(history, {
+    const output = weeklyResult(history, {
       version: 1, ref: "origin/main", commit, startedAt, checkMs, whylineCheckMs, tests,
-    }, result.status === 0, previous, weeklyViewpoints(commit), weeklyModelRules(commit)));
+    }, result.status === 0, previous, weeklyViewpoints(commit), weeklyModelRules(commit));
+    if (!output.saved) process.exitCode ||= 1;
+    if (output.warning) console.error(output.warning);
+    console.log(output.report);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { deflateSync, inflateSync } from "node:zlib";
 import { readPrevious, recordWeekly, weeklyModelRules, type WeeklyRun } from "./audit-weekly.ts";
 import { weeklyEnv, type TestTime } from "./weekly-reporter.ts";
 
@@ -22,6 +24,17 @@ function run(...tests: TestTime[]): WeeklyRun {
 
 function timing(file: string, durationMs: number): TestTime {
   return { id: [file, ["same"], 1], durationMs };
+}
+
+function manyTests(count: number): TestTime[] {
+  // main 2fb83c7 の平均はファイル名 31 字、テスト名 52 字。連番だけの名前は圧縮しやす過ぎる。
+  return Array.from({ length: count }, (_, i) => {
+    const key = createHash("sha256").update(String(i)).digest("base64").slice(0, 38);
+    return {
+      id: [`dev/audit-weekly-set-${i % 100}.test.ts`, [`入力 ${key} を別の記録と区別する`], 1],
+      durationMs: (i * 104_729 % 50_000_000) / 1_000_000,
+    };
+  });
 }
 
 function sourceRepo(t: TestContext) {
@@ -221,9 +234,9 @@ test("報告書だけで全件を引き継ぎ、同名でも別の ID や手元�
   const first = run({ id, durationMs: 500 }, ...Array.from({ length: 10 }, (_, i) => timing(String(i), 3000)));
   const report = recordWeekly(join(dir, "other.jsonl"), first, true);
   const line = report.split("\n").at(-1)!;
-  const json = /^<!-- whyline-weekly-durations: (.+) -->$/.exec(line)![1];
-  assert.doesNotMatch(json, /--|[<>\r\n\u2028\u2029]/);
-  const data = JSON.parse(json);
+  const encoded = /^<!-- whyline-weekly-durations: zlib:([A-Za-z0-9+/]+=*) -->$/.exec(line)![1];
+  assert.doesNotMatch(encoded, /--|[<>\r\n\u2028\u2029]/);
+  const data = JSON.parse(inflateSync(Buffer.from(encoded, "base64")).toString("utf8"));
   assert.deepEqual(Object.keys(data), ["version", "ref", "commit", "startedAt", "tests"]);
   assert.equal(data.tests.length, 11);
   assert.deepEqual(data.tests.at(-1), [id, 500]);
@@ -238,11 +251,32 @@ test("報告書だけで全件を引き継ぎ、同名でも別の ID や手元�
   assert.match(recordWeekly(history, current, true), /共通の 2 件.*増えたテストは 0 件/);
 });
 
+test("旧形式の報告書の JSON からも全件を読み、テスト名の記号を復元して比較する", (t) => {
+  const dir = temporary(t);
+  const file = join(dir, "previous.md");
+  const { commit, startedAt } = run();
+  const id: TestTime["id"] = ["dev/a.test.ts", ["suite", "a --> b"], 2];
+  const json = JSON.stringify({ version: 1, ref: "origin/main", commit, startedAt, tests: [[id, 500], [timing("b", 1).id, 1]] })
+    .replace("-->", "\\u002d-\\u003e");
+  writeFileSync(file, `## テストの所要時間\n\n<!-- whyline-weekly-durations: ${json} -->\n\n---\n`);
+  const before = readPrevious(file);
+  assert.equal(before.commit, commit);
+  assert.equal(before.startedAt, startedAt);
+  assert.equal(before.times.size, 2);
+  const report = recordWeekly(join(dir, "history"), run({ id, durationMs: 1500 }), true, before);
+  assert.match(report, /共通の 1 件.*増えたテストは 1 件/);
+  assert.match(report, /a --&gt; b \(2\).*500\.0 \| 1500\.0 \| \+1000\.0/);
+});
+
 test("明示した前回のファイルの読取失敗・記録なし・複数・不正を区別する", (t) => {
   const dir = temporary(t);
   const file = join(dir, "previous.md");
   const report = recordWeekly(join(dir, "history"), run(timing("a", 1)), true);
   const line = report.split("\n").at(-1)!;
+  const pair = [["a", ["same"], 1], 1];
+  const data = { version: 1, ref: "origin/main", commit: "a".repeat(40), startedAt: run().startedAt, tests: [pair] };
+  const json = JSON.stringify(data);
+  const legacy = `<!-- whyline-weekly-durations: ${json} -->`;
   assert.throws(() => readPrevious(file), /読み取れません/);
   writeFileSync(file, Buffer.from([0xff]));
   assert.throws(() => readPrevious(file), /読み取れません/);
@@ -250,38 +284,121 @@ test("明示した前回のファイルの読取失敗・記録なし・複数�
     writeFileSync(file, body);
     assert.throws(() => readPrevious(file), /記録がありません/);
   }
-  for (const body of [report + "\n" + line, line + line, report + "\n<!--  whyline-weekly-durations:"]) {
+  for (const body of [report + "\n" + line, line + line, report + "\n<!--  whyline-weekly-durations:",
+    legacy + "\n" + line, line + "\n" + legacy, legacy + "\n" + legacy, legacy + "\n<!-- whyline-weekly-durations: zlib:"]) {
     writeFileSync(file, body);
     assert.throws(() => readPrevious(file), /複数/);
   }
-  const pair = [["a", ["same"], 1], 1];
-  const data = { version: 1, ref: "origin/main", commit: "a".repeat(40), startedAt: run().startedAt, tests: [pair] };
+  const packed = (bytes: Buffer) => `<!-- whyline-weekly-durations: zlib:${bytes.toString("base64")} -->`;
+  const bytes = deflateSync(json, { level: 0 });
+  writeFileSync(file, packed(bytes));
+  assert.equal(readPrevious(file).times.size, 1);
+  const corrupt = Buffer.from(bytes);
+  corrupt[corrupt.length - 1] ^= 1;
   for (const body of [
     line.slice(0, -1), "引用 " + line, line + " extra", "<!-- whyline-weekly-durations: { -->",
-    line.replace("{", '{"version":1,'), line.replace("same", "same -->"),
+    legacy.replace("{", '{"version":1,'), legacy.replace("same", "same -->"),
+    line.replace("zlib:", "zlib:!"), line.replace("zlib:", "zlib: "), line.replace("zlib:", "gzip:"),
+    line.replace(" -->", "= -->"), packed(corrupt), packed(bytes.subarray(0, -1)), packed(Buffer.concat([bytes, bytes])),
+    packed(Buffer.concat([bytes, Buffer.of(0)])), packed(Buffer.from(json)), packed(deflateSync("{")),
+    packed(deflateSync(Buffer.from(json.replace("same", "\xff"), "latin1"))),
+    packed(deflateSync(json.replace("{", '{"version":1,'))), packed(deflateSync(json.replace("same", "same -->"))),
     ...[
-      { version: 2 }, { ref: "branch" }, { commit: ["a".repeat(40)] }, { startedAt: "2026-02-30T00:00:00Z" },
+      { extra: 1 }, { version: 2 }, { ref: "branch" }, { commit: ["a".repeat(40)] }, { startedAt: "2026-02-30T00:00:00Z" },
       { tests: [] }, { tests: [pair, pair] }, { tests: [[...pair, 2]] }, { tests: [[pair[0], -1]] },
       { tests: [[pair[0], "1"]] }, { tests: [[["a", [1], 1], 1]] }, { tests: [[["a", [], 0], 1]] },
-    ].map((change) => "<!-- whyline-weekly-durations: " + JSON.stringify({ ...data, ...change }) + " -->"),
+    ].flatMap((change) => {
+      const invalid = JSON.stringify({ ...data, ...change });
+      return [`<!-- whyline-weekly-durations: ${invalid} -->`, packed(deflateSync(invalid))];
+    }),
   ]) {
     writeFileSync(file, body);
     assert.throws(() => readPrevious(file), /不正/);
   }
 });
 
-test("表と記録と末尾の改行で 65,536 字まで許し、超えたら切り詰めず履歴を保つ", (t) => {
+test("実際の名前に近い長さの 1,000 件を 65,536 字以内に収め、全件の ID と所要時間を引き継ぐ", (t) => {
+  const dir = temporary(t);
+  const tests = manyTests(1000);
+  const history = join(dir, "history");
+  const file = join(dir, "previous.md");
+  assert.ok(JSON.stringify(tests.map(({ id, durationMs }) => [id, durationMs])).length > 65_536);
+  const report = recordWeekly(history, run(...tests), true);
+  assert.ok(report.length + 1 <= 65_536);
+  writeFileSync(file, report);
+  const previous = readPrevious(file);
+  assert.deepEqual(previous.times, new Map(tests.map(({ id, durationMs }) => [JSON.stringify(id), durationMs])));
+  assert.match(recordWeekly(join(dir, "other"), run(...tests), true, previous), /共通の 1000 件.*増えたテストは 0 件/);
+  assert.deepEqual(JSON.parse(readFileSync(history, "utf8")), run(...tests.toSorted((a, b) => b.durationMs - a.durationMs)));
+});
+
+test("末尾の改行を含めて 65,536 字なら保存し、1 字超えたら記録だけを外して履歴を保つ", (t) => {
   const dir = temporary(t);
   const history = join(dir, "history");
-  const sample = (size: number) => run(...Array.from({ length: 10 }, (_, i) => timing(String(i), 3)),
-    timing("x".repeat(size), 1));
-  const size = 65_536 - recordWeekly(join(dir, "probe"), sample(1), true).length;
-  assert.throws(() => recordWeekly(history, sample(size + 1), true), /65,536/);
-  const record = recordWeekly(history, sample(size), true);
+  const current = run(timing("a", 1));
+  const file = join(dir, "previous.md");
+  writeFileSync(file, recordWeekly(join(dir, "previous"), current, true));
+  const before = readPrevious(file);
+  const sample = (path: string, size: number) => recordWeekly(path, current, true, before, "あ".repeat(size));
+  const size = 65_536 - sample(join(dir, "probe"), 1).length;
+  const record = sample(history, size);
   assert.equal(record.length + 1, 65_536);
   const saved = readFileSync(history, "utf8");
-  assert.throws(() => recordWeekly(history, sample(size), true), /65,536/);
+  const body = record.split("\n\n<!--")[0];
+  const warned = sample(history, size + 1);
+  assert.match(warned, /^警告：.*保存できませんでした.*テスト名を短く/);
+  assert.ok(warned.length + 1 <= 65_536);
+  assert.equal(warned.slice(warned.indexOf("\n\n") + 2), body + "あ");
+  const limit = size + 65_536 - body.length - 1;
+  assert.equal(sample(history, limit).length + 1, 65_536);
+  assert.throws(() => sample(history, limit + 1), /本文.*65,536/);
   assert.equal(readFileSync(history, "utf8"), saved);
+});
+
+test("圧縮した記録だけで上限を超えるときも、警告と本文を出して終了 1 にし、前回分を残す", (t) => {
+  const { cwd, history, file, write, save } = sourceRepo(t);
+  write("src/main.ts", 1);
+  writeFileSync(file, recordWeekly(history, save(), true));
+  const prior = readFileSync(history, "utf8");
+  // 検査の計測結果だけを用意し、報告と終了コードはコマンドから確認する。
+  const tests = manyTests(2000).sort((a, b) => b.durationMs - a.durationMs);
+  const pairs = tests.map(({ id, durationMs }) => [id, durationMs]);
+  assert.ok(deflateSync(JSON.stringify(pairs), { level: 9 }).toString("base64").length > 65_536);
+  writeFileSync(join(cwd, "tests.jsonl"), JSON.stringify(tests));
+  writeFileSync(join(cwd, "mise"), `#!/bin/sh
+set -eu
+git rev-parse HEAD > "$WHYLINE_WEEKLY_DIR/commit"
+echo 400 > "$WHYLINE_WEEKLY_DIR/whyline-ms"
+cp tests.jsonl "$WHYLINE_WEEKLY_DIR/tests.jsonl"
+`, { mode: 0o700 });
+  writeFileSync(join(cwd, "gh"), "#!/bin/sh\nexit 1\n", { mode: 0o700 });
+  const audit = () => spawnSync(process.execPath, [join(import.meta.dirname, "audit-weekly.ts"), "--previous", file], {
+    cwd, encoding: "utf8", env: { PATH: cwd + ":" + process.env.PATH },
+  });
+  const { status, stdout, stderr } = audit();
+  assert.equal(status, 1, stderr);
+  assert.match(stdout, /^警告：.*大きすぎて.*保存できませんでした.*テスト名を短く/);
+  assert.match(stdout, /## テストの所要時間[\s\S]*テスト 2000 件/);
+  assert.match(stdout, /## 製品のコードの行数[\s\S]*行数が変わったファイルはありません/);
+  assert.match(stdout, /## 観点の見直し[\s\S]*## 未検証のモデルがある規則/);
+  assert.doesNotMatch(stdout, /whyline-weekly-durations/);
+  assert.ok(stdout.length <= 65_536);
+  // 本文が収まっても警告が入らない場合は、本文を削らず警告を標準エラーに出す。
+  const body = stdout.slice(stdout.indexOf("## テストの所要時間"));
+  tests[0].id[1][0] += "あ".repeat(65_536 - body.length - 30);
+  writeFileSync(join(cwd, "tests.jsonl"), JSON.stringify(tests));
+  const full = audit();
+  assert.equal(full.status, 1);
+  assert.match(full.stderr, /^警告：.*テスト名を短く/);
+  assert.match(full.stdout, /^## テストの所要時間[\s\S]*## 未検証のモデルがある規則/);
+  assert.ok(full.stdout.length <= 65_536);
+  assert.doesNotMatch(full.stdout, /whyline-weekly-durations/);
+  writeFileSync(file, stdout);
+  const next = audit();
+  assert.equal(next.status, 1);
+  assert.match(next.stderr, /記録がありません/);
+  assert.equal(next.stdout, "");
+  assert.equal(readFileSync(history, "utf8"), prior);
 });
 
 test("検査失敗、計測値の欠落、履歴の破損を初回や正常な点検として扱わない", (t) => {
