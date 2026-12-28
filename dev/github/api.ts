@@ -24,7 +24,9 @@ export const github: Api = (method, path, body, timeout = 20_000) => {
     const result = request(method, endpoint, body, {
       stdio: ["pipe", "pipe", "pipe"], timeout, maxBuffer: 32 * 1024 * 1024,
     });
-    return (method === "DELETE" || method === "PUT") && !result.trim() ? undefined : JSON.parse(result);
+    // workflow_dispatch は API の版により 204（本文なし）または起動した実行を返す。
+    const dispatch = method === "POST" && /^actions\/workflows\/[\w.-]+\/dispatches$/.test(path);
+    return (method === "DELETE" || method === "PUT" || dispatch) && !result.trim() ? undefined : JSON.parse(result);
   } catch (error) {
     const denied = error instanceof Error && "stderr" in error && /\bHTTP 403\b/.test(String(error.stderr));
     throw new Error(`GitHub の ${method} ${path} に失敗しました${denied ? "（HTTP 403）" : ""}。対象と権限を確認し、再実行してください。`);
