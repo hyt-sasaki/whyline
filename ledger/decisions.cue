@@ -322,6 +322,15 @@ nodes: "DEC-v61g": {
 	depends_on:    ["REQ-c8zs", "REQ-2cmn"]
 }
 
+nodes: "DEC-t3kc": {
+	kind:          "Decision"
+	title:         "編集を判定できないときも、コマンドと同じく、理由をエージェントに知らせる"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "終了コード 1 と標準エラーはエージェントに届かない。フックに渡る欄の名前が変わると、編集の守りが働かないまま作業が進み、CI で落ちるまで気づけなかった。止めない方針（DEC-rn4d）は変えない。止めると、壊れた paths.cue を直す編集もできない。PreToolUse と分からない入力にこの形で答えると、別のフックの出力として読まれるおそれがあるので、標準エラーのままにする"
+	depends_on:    ["SPEC-7dhv"]
+}
+
 nodes: "DEC-9wq4": {
 	kind:          "Decision"
 	title:         "whyline 自身の開発でも検査側と実装側を分け、開発用の道具の dev/ は検査側に数える"

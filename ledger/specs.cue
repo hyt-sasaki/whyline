@@ -182,7 +182,7 @@ nodes: "REQ-w6k2": {
 nodes: "GROUP-qv2f": {
 	kind:  "Group"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "SPEC-2g45", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
+	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "SPEC-7dhv", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "SPEC-2g45", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
 }
 
 nodes: "REQ-pjre": {
@@ -303,7 +303,15 @@ nodes: "REQ-c8zs": {
 nodes: "REQ-avk3": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "Claude Code と Codex の PreToolUse フックから呼ばれる whyline guard が、ブランチが検査側か実装側（REQ-2cmn）の片方だけに触っているとき、逆の側のファイルの編集を実行の前に拒否し、パスと理由を返す。1 回の編集で両方の側に触るときも拒否する。触った側は、手元にある PR の基点からの差分と、コミットしていない変更から数え、基点を取りに行かない。パスはリンクをたどった実体で、paths.cue の分類だけから判定する。free のパス、分類のないパス、リポジトリの外、REQ-8nye で実装の PR に許す印の削除は止めない。ledger/paths.cue の編集は REQ-y9eb に従う。止めないときは何も出力しない。判定できないときは、編集を止めず、理由を標準エラーに出して終了コード 1 を返す"
+	statement: "Claude Code と Codex の PreToolUse フックから呼ばれる whyline guard が、ブランチが検査側か実装側（REQ-2cmn）の片方だけに触っているとき、逆の側のファイルの編集を実行の前に拒否し、パスと理由を返す。1 回の編集で両方の側に触るときも拒否する。触った側は、手元にある PR の基点からの差分と、コミットしていない変更から数え、基点を取りに行かない。パスはリンクをたどった実体で、paths.cue の分類だけから判定する。free のパス、分類のないパス、リポジトリの外、REQ-8nye で実装の PR に許す印の削除は止めない。ledger/paths.cue の編集は REQ-y9eb に従う。判定して止めないときは何も出力しない"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "SPEC-7dhv": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "whyline guard は、PreToolUse の呼び出しを読み解けないか、編集を止めるか（REQ-avk3）を判定できないとき、止めずに、終了コード 0 で、理由をエージェントに毎回知らせる（フックの出力の additionalContext）。許可や拒否の答えは付けない。判定が要らない編集（free のパス、分類のないパス、リポジトリの外）では、基点が手元になくても何も出力しない。標準入力が JSON でないなど PreToolUse の呼び出しと分からないときと、guard が途中で落ちたときは、理由を標準エラーに出して終了コード 1 を返す"
 	verify:    "test"
 	category:  "function"
 }
