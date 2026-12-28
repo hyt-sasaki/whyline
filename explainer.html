@@ -124,22 +124,22 @@ footer { border-top:1px solid var(--rule); padding-top:18px; display:flex; flex-
 </style></head><body>
 <main>
 <header id="top">
-<div class="top"><b>whyline check　<a href="https://github.com/hyt-sasaki/whyline/issues/326" >#326</a></b><span>PR の「何が変わるか」「見てほしい所」の補足</span></div>
+<div class="top"><b>whyline check　<a href="https://github.com/hyt-sasaki/whyline/issues/326" >#326</a></b><span><a href="https://github.com/hyt-sasaki/whyline/pull/390" >PR #390</a> の「何が変わるか」「見てほしい所」の補足</span></div>
 <h1>「違反 0」は、どこまでの結果？</h1>
-<p class="lead">コミット前に <code>whyline check</code> を実行した人が、手元の編集も検査済みだと思い込まないように、<strong>変更の検査が見た範囲</strong>を毎回表示します。</p>
-<p class="note"><b>未検証 0 件</b>同じ実装で全 13 タスクが通りました。<a href="#verification" >Issue #326 の本文照合で警告が 1 件</a>出ました。仕様は比較元の PR #388 と今回の実装に定義されています。</p>
+<p class="lead"><code>src/a.ts</code> だけをコミットした人が「違反 0」を見ても、手元で足した <code>acceptance/extra.txt</code> まで検査したとは限りません。<code>whyline check</code> は、<strong>変更の検査が見た範囲</strong>を標準エラーに 1 行で示すようになります。</p>
+<p class="note"><b>未検証 0 件</b>動作確認はすべて通りました。Issue #326 の本文照合では、参照先の main に仕様がまだないため<a href="#verification" >警告が 1 件</a>出ました。</p>
 </header>
 <figure id="compare">
-<figcaption><span class="index">01　出力の比較</span>同じコミットで、whyline の配布物だけを入れ替える</figcaption>
-<p><code>src/a.ts</code> をコミットして、<code>acceptance/extra.txt</code> は手元にだけ追加しました。この状態で、今回の変更を加える前と後の配布物（キット）を比べました。</p>
+<figcaption><span class="index">01　出力の比較</span>配布物を替えると何が出る？</figcaption>
+<p>手元のファイルはそのままに、whyline の配布物（キット）だけを <a href="https://github.com/hyt-sasaki/whyline/pull/388" >#388</a> から #390 に替えて比べました。HEAD は検査したリポジトリの現在のコミットです。</p>
 <div class="terminal" style="margin-top:12px">
-<div class="bar"><b>whyline check</b><span>共通の HEAD　40e7de7</span></div>
-<div class="line"><div class="label">実装前の標準エラー</div><pre>コマンドの決まり：なし</pre></div>
-<div class="line"><div class="label">実装後の標準エラー</div><div><pre>コマンドの決まり：なし</pre><pre class="new">変更の検査は基点 <strong>b289bc429fbdec889acc0b60bee97eca1e78556f</strong> から HEAD <strong>40e7de7b3b6f7f237672f84d7cc800d17c654ed5</strong> までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。</pre></div></div>
+<div class="bar"><b>whyline check</b><span>共通の HEAD　84b095b</span></div>
+<div class="line"><div class="label">#388 の標準エラー</div><pre>コマンドの決まり：なし</pre></div>
+<div class="line"><div class="label">#390 の標準エラー</div><div><pre>コマンドの決まり：なし</pre><pre class="new">変更の検査は基点 <strong>5668a451ae7c531471277adf38260d46a484976a</strong> から HEAD <strong>84b095bec55e2ccd58a6301fc72c06a38704ee52</strong> までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。</pre></div></div>
 <div class="line"><div class="label">共通の標準出力</div><pre>{"rules":9,"violations":0}</pre></div>
 <div class="line"><div class="label">共通の終了コード</div><pre>0</pre></div>
 </div>
-<p class="caption">緑の部分が追加した 1 行です。<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/tools/check.ts#L67-L83" >標準エラーに出す処理</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/kernel/check-output.ts#L20-L31" >標準出力に JSON を書く処理</a> を分けています。</p>
+<p class="caption">緑の部分が追加した 1 行です。<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/tools/check.ts#L70-L81" >標準エラーに出す処理</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/kernel/check-output.ts#L20-L31" >標準出力に JSON を書く処理</a> を分けています。</p>
 </figure>
 
 <section id="range">
@@ -147,30 +147,30 @@ footer { border-top:1px solid var(--rule); padding-top:18px; display:flex; flex-
 <h2>同じキットで、手元のファイルもコミットしたら？</h2>
 <div class="split">
 <figure>
-<svg id="timeline" viewBox="0 0 344 282" role="group" aria-label="キットを実装後のままにして、同じ基点から HEAD を一つ進めた結果。違反は 0 件から 1 件へ。">
-<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/kernel/paths.ts#L43-L46" ><title>基点と HEAD の決め方</title>
+<svg id="timeline" viewBox="0 0 344 282" role="group" aria-label="キットを #390 のままにして、同じ基点から HEAD を一つ進めた結果。違反は 0 件から 1 件へ。">
+<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/kernel/paths.ts#L39-L47" ><title>基点と HEAD の決め方</title>
 <path d="M24 30V114" stroke="#006859" stroke-width="5" fill="none"/>
 <circle cx="24" cy="26" r="8" fill="#faf9f4" stroke="#006859" stroke-width="3"/>
-<text x="49" y="31" font-size="14" font-weight="700">基点　b289bc4</text></a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/template/paths.cue#L16-L17" ><title>雛形の src/ と acceptance/ の分類</title>
+<text x="49" y="31" font-size="14" font-weight="700">基点　5668a45</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/template/paths.cue#L16-L17" ><title>雛形の src/ と acceptance/ の分類</title>
 <path d="M24 114V231" stroke="#9a4a22" stroke-width="4" stroke-dasharray="5 6" fill="none"/>
 <rect id="early" x="46" y="60" width="291" height="95" rx="8" fill="#e0f2e8" stroke="#006859" stroke-width="1.3"/>
 <circle cx="24" cy="108" r="11" fill="#006859"/>
 <path d="M18 108L22 112L30 103" stroke="#fff" fill="none" stroke-width="2.3"/>
 <path d="M35 108H46" stroke="#006859" stroke-width="2"/>
-<text data-explainer-shape="early" x="60" y="84" class="t green">HEAD 40e7de7</text>
+<text data-explainer-shape="early" x="60" y="84" class="t green">HEAD 84b095b</text>
 <text data-explainer-shape="early" x="320" y="84" text-anchor="end" font-size="14" font-weight="700" class="green">違反 0 件</text>
 <path d="M60 97h9l5 5v12H60z M69 97v6h5" fill="#fff" stroke="#006859" stroke-width="1.5" stroke-linejoin="round"/>
 <text data-explainer-shape="early" x="84" y="111" font-size="14">差分に src/a.ts</text>
 <path d="M60 123h9l5 5v12H60z M69 123v6h5" fill="none" stroke="#7f3c19" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="3 2"/>
 <text data-explainer-shape="early" x="84" y="136" class="desc">手元だけに acceptance/extra.txt</text>
 </a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/ledger/specs.cue#L229-L236" ><title>実装側と検査側が同じ差分に入った場合の規則</title>
+<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/ledger/specs.cue#L229-L236" ><title>実装側と検査側が同じ差分に入った場合の規則</title>
 <rect id="late" x="46" y="183" width="291" height="86" rx="8" fill="#fdf0d9" stroke="#943d13" stroke-width="1.3"/>
 <path d="M24 212L37 225L24 238L11 225Z" fill="#943d13"/>
 <path d="M24 219V226M24 230V231" stroke="white" stroke-width="2.3" stroke-linecap="round"/>
 <path d="M37 225H46" stroke="#943d13" stroke-width="2"/>
-<text data-explainer-shape="late" x="60" y="207" class="t warn">HEAD fc7bff9</text>
+<text data-explainer-shape="late" x="60" y="207" class="t warn">HEAD 38c46ba</text>
 <text data-explainer-shape="late" x="320" y="207" text-anchor="end" font-size="14" font-weight="700" class="warn">違反 1 件</text>
 <path d="M60 218h9l5 5v12H60z M69 218v6h5" fill="#fff" stroke="#006859" stroke-width="1.5" stroke-linejoin="round"/>
 <text data-explainer-shape="late" x="84" y="232" font-size="14">差分に src/a.ts と</text>
@@ -185,59 +185,57 @@ footer { border-top:1px solid var(--rule); padding-top:18px; display:flex; flex-
 </figure>
 <div>
 <p><code>whyline check</code> の違反は 0 件でしたが、<code>acceptance/extra.txt</code> もコミットすると 1 件になりました。実装側の <code>src/</code> と検査側の <code>acceptance/</code> の両方が、基点から HEAD までの差分に入ったためです（REQ-2cmn）。</p>
-<p>基点は比較元と現在のコミット（HEAD）の共通祖先です。</p>
+<p>たとえば <code>--base main</code> と指定した場合、基点は main と HEAD の共通祖先です。検査ごとに、どの版のファイルを使うかが違います。</p>
 <dl class="where">
-<dt>基点と HEAD の差分　<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/ledger/specs.cue#L229-L236" >REQ-2cmn</a></dt>
+<dt>基点と HEAD の差分　<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/ledger/specs.cue#L229-L236" >REQ-2cmn</a></dt>
 <dd>実装側と検査側のファイルを同じ差分で変えたか。</dd>
-<dt>HEAD のファイル一覧　<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/ledger/specs.cue#L213-L219" >REQ-8x8h</a>・<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/ledger/specs.cue#L221-L227" >REQ-zvpj</a></dt>
-<dd><a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/tools/check.ts#L42-L59" >分類の指定</a> は、たとえば <code>src/</code> なら実装側、<code>acceptance/</code> なら検査側です。存在するフォルダー内でどのファイルにも当たらない指定や、分類されていないファイルを探します。</dd>
+<dt>HEAD のファイル一覧　<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/ledger/specs.cue#L213-L219" >REQ-8x8h</a>・<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/ledger/specs.cue#L221-L227" >REQ-zvpj</a></dt>
+<dd><a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/tools/check.ts#L45-L61" >分類の指定</a> は、たとえば <code>src/</code> なら実装側、<code>acceptance/</code> なら検査側です。存在するフォルダー内でどのファイルにも当たらない指定や、分類されていないファイルを探します。</dd>
 <dt>手元の定義ファイルとテスト</dt>
-<dd>定義の参照先が存在しない場合や、雛形から実行したテストが失敗した場合は、コミット前にも違反が出ます。<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/kernel/graph.ts#L35-L41" >テストの読み込み</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/template/mise.toml#L9-L20" >雛形の実行順</a> を確認できます。</dd>
+<dd>定義に誤りがあったり、雛形から実行したテストが失敗したりすれば、コミット前にも検査に引っかかります。<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/kernel/graph.ts#L35-L41" >テストの読み込み</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/template/mise.toml#L9-L20" >雛形の実行順</a> を確認できます。</dd>
 </dl>
 </div>
 </div>
-<p class="reason">手元の編集も変更の検査に含めるには、コミット後にもう一度 <code>whyline check</code> を実行します。<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/ledger/decisions.cue#L431-L439" >毎回同じ形で伝える理由（DEC-54cd）</a></p>
+<p class="reason">手元の編集も変更の検査に含めるには、コミット後にもう一度 <code>whyline check</code> を実行します。<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/ledger/decisions.cue#L431-L439" >毎回同じ形で伝える理由（DEC-54cd）</a></p>
 </section>
 
 <section id="implementation">
 <span class="index">03　変更の地図</span>
-<h2>検査と表示で同じ ID を使う仕組み</h2>
+<h2>検査と表示は、どうやって同じ ID を使う？</h2>
 <div class="split">
 <figure>
-<svg viewBox="0 0 338 440" aria-label="編集後フックから check.ts、changes.ts、paths.ts への既存の依存と、新たに加わった二つの依存" role="group" data-deps-map id="imports">
+<svg viewBox="0 0 338 352" aria-label="編集後フックから check.ts、changes.ts、paths.ts への既存の依存と、check.ts から paths.ts への新しい依存" role="group" data-deps-map id="imports">
 <defs>
 <marker id="oldtip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#647d81"/></marker>
 <marker id="newtip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="3.7" markerHeight="3.7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#006859"/></marker>
 </defs>
-<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/edit-feedback.ts#L5-L10" ><title>編集後に check() を直接呼ぶ</title><path data-from="src/edit-feedback.ts" data-to="src/tools/check.ts" data-change="unchanged" d="M141 66V98" fill="none" stroke="#647d81" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#oldtip)"/></a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/tools/check.ts#L9" ><title>既存の変更検査を読み込む</title><path data-from="src/tools/check.ts" data-to="src/kernel/changes.ts" data-change="unchanged" d="M141 158V190" fill="none" stroke="#647d81" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#oldtip)"/></a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/kernel/changes.ts#L10-L13" ><title>差分を取得する関数を読み込む</title><path data-from="src/kernel/changes.ts" data-to="src/kernel/paths.ts" data-change="unchanged" d="M141 250V282" fill="none" stroke="#647d81" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#oldtip)"/></a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/tools/check.ts#L10" ><title>追加した onCommitRange を読み込む</title><path data-from="src/tools/check.ts" data-to="src/kernel/paths.ts" data-change="added" d="M271 129H299Q317 129 317 147V293Q317 313 299 313H272" fill="none" stroke="#006859" stroke-width="3.8" marker-end="url(#newtip)"/></a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/kernel/paths.ts#L1" ><title>Node.js 組み込みの AsyncLocalStorage を読み込む</title><path data-from="src/kernel/paths.ts" data-to="node:async_hooks" data-change="added" d="M141 342V374" fill="none" stroke="#006859" stroke-width="3.8" marker-end="url(#newtip)"/></a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/edit-feedback.ts#L5-L12" ><title>src/edit-feedback.ts を開く</title><rect class="mapbox" id="hook" x="12" y="8" width="258" height="58" rx="7"/><text data-explainer-shape="hook" class="t" x="141" y="31" text-anchor="middle">src/edit-feedback.ts</text><text data-explainer-shape="hook" x="141" y="52" class="desc" text-anchor="middle">編集後に check() を呼ぶ</text></a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/tools/check.ts#L67-L83" ><title>src/tools/check.ts を開く</title><rect class="edited" id="entry" x="12" y="100" width="258" height="58" rx="7"/><text data-explainer-shape="entry" class="t" x="141" y="123" text-anchor="middle">src/tools/check.ts</text><text data-explainer-shape="entry" x="141" y="144" class="desc" text-anchor="middle">runCheck() が範囲を表示</text></a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/kernel/changes.ts#L149-L175" ><title>src/kernel/changes.ts を開く</title><rect class="mapbox" id="middle" x="12" y="192" width="258" height="58" rx="7"/><text data-explainer-shape="middle" class="t" x="141" y="215" text-anchor="middle">src/kernel/changes.ts</text><text data-explainer-shape="middle" x="141" y="236" class="desc" text-anchor="middle">検査用の定義を組み立てる</text></a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/kernel/paths.ts#L40-L52" ><title>src/kernel/paths.ts を開く</title><rect class="edited" id="ids" x="12" y="284" width="258" height="58" rx="7"/><text data-explainer-shape="ids" class="t" x="141" y="307" text-anchor="middle">src/kernel/paths.ts</text><text data-explainer-shape="ids" x="141" y="328" class="desc" text-anchor="middle">差分に使った二つの ID を渡す</text></a>
-<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/kernel/paths.ts#L1" ><title>node:async_hooks を開く</title><rect class="mapbox" id="async" x="12" y="376" width="258" height="58" rx="7"/><text data-explainer-shape="async" class="t" x="141" y="399" text-anchor="middle">node:async_hooks</text><text data-explainer-shape="async" x="141" y="420" class="desc" text-anchor="middle">実行ごとに受け取り先を分ける</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/edit-feedback.ts#L5-L10" ><title>編集後に check() を直接呼ぶ</title><path data-from="src/edit-feedback.ts" data-to="src/tools/check.ts" data-change="unchanged" d="M141 66V98" fill="none" stroke="#647d81" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#oldtip)"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/tools/check.ts#L9" ><title>既存の変更検査を読み込む</title><path data-from="src/tools/check.ts" data-to="src/kernel/changes.ts" data-change="unchanged" d="M141 158V190" fill="none" stroke="#647d81" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#oldtip)"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/kernel/changes.ts#L10-L13" ><title>差分を取得する関数を読み込む</title><path data-from="src/kernel/changes.ts" data-to="src/kernel/paths.ts" data-change="unchanged" d="M141 250V282" fill="none" stroke="#647d81" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#oldtip)"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/tools/check.ts#L10" ><title>committedChanges を直接読み込む</title><path data-from="src/tools/check.ts" data-to="src/kernel/paths.ts" data-change="added" d="M271 129H299Q317 129 317 147V293Q317 313 299 313H272" fill="none" stroke="#006859" stroke-width="3.8" marker-end="url(#newtip)"/></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/edit-feedback.ts#L5-L12" ><title>src/edit-feedback.ts を開く</title><rect class="mapbox" id="hook" x="12" y="8" width="258" height="58" rx="7"/><text data-explainer-shape="hook" class="t" x="141" y="31" text-anchor="middle">src/edit-feedback.ts</text><text data-explainer-shape="hook" x="141" y="52" class="desc" text-anchor="middle">編集後に check() を呼ぶ</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/tools/check.ts#L28-L35" ><title>src/tools/check.ts を開く</title><rect class="edited" id="entry" x="12" y="100" width="258" height="58" rx="7"/><text data-explainer-shape="entry" class="t" x="141" y="123" text-anchor="middle">src/tools/check.ts</text><text data-explainer-shape="entry" x="141" y="144" class="desc" text-anchor="middle">範囲を受け取って検査・表示</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/kernel/changes.ts#L151-L177" ><title>src/kernel/changes.ts を開く</title><rect class="edited" id="middle" x="12" y="192" width="258" height="58" rx="7"/><text data-explainer-shape="middle" class="t" x="141" y="215" text-anchor="middle">src/kernel/changes.ts</text><text data-explainer-shape="middle" x="141" y="236" class="desc" text-anchor="middle">受け取った差分から定義を作る</text></a>
+<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/kernel/paths.ts#L39-L47" ><title>src/kernel/paths.ts を開く</title><rect class="edited" id="ids" x="12" y="284" width="258" height="58" rx="7"/><text data-explainer-shape="ids" class="t" x="141" y="307" text-anchor="middle">src/kernel/paths.ts</text><text data-explainer-shape="ids" x="141" y="328" class="desc" text-anchor="middle">ID と変更ファイルの一覧を返す</text></a>
 </svg>
-<div class="legend"><span class="add">追加した依存 2 本</span><span>既存の依存 3 本を抜粋</span></div>
-<figcaption class="caption">矢印は読み込む側から読み込まれる側へ向きます。緑の枠が変えたファイルです。枠と線からコードを開けます。</figcaption>
+<div class="legend"><span class="add">追加した依存 1 本</span><span>既存の依存 3 本を抜粋</span></div>
+<figcaption class="caption">矢印は読み込む側から読み込まれる側へ向きます。緑の枠が変更したファイルです。枠と線からコードを開けます。新たな依存は、<code>check()</code> が Git の操作を <code>paths.ts</code> に任せ、その結果を直接受け取るために加えました。</figcaption>
 </figure>
+
 <div>
-<p><code>committedChanges()</code> は差分に使った二つの ID を変更パスと一緒に返します。呼び出しの途中にある <code>changedDefinition()</code> が返すのは、検査用の定義を表す文字列だけです。</p>
-<p>そこで <code>runCheck()</code> は Node.js の <code>AsyncLocalStorage</code> を使い、その実行中だけ ID を受け取る関数を登録します。これで、表示のために Git でもう一度基点を求める必要がありません。</p>
-<p>編集後のフックは <code>check()</code> を直接呼ぶので、違反がなければ何も表示しません。<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/tools/check.ts#L19-L35" >定義を読み取れない場合</a>は変更の検査に進まないため、範囲の文も出ません。</p>
-<p class="caption"><a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/kernel/paths.ts#L43-L52" >差分を取る箇所</a> → <a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/kernel/changes.ts#L149-L153" >差分を使う箇所</a> → <a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/tools/check.ts#L67-L83" >標準エラーに出す箇所</a> の順で追えます。</p>
-<p class="caption"><a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/ledger/specs.cue#L238-L244" >仕様 SPEC-3a8s</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/acceptance/SPEC-3a8s.check-range.test.ts#L13-L41" >受け入れテスト</a> は <a href="https://github.com/hyt-sasaki/whyline/pull/388" >#388</a> にあります。今回、実装待ちの印を外しました。</p>
+<p><code>check()</code> は <code>committedChanges(base)</code> を 1 回呼び、基点と HEAD のコミット ID と、変更したファイルの一覧を受け取ります。続いて、その結果を <code>changedDefinition()</code> に渡し、二つの ID を <code>range</code> として返します。</p>
+<p><code>runCheck()</code> だけが <code>range</code> を使って検査の範囲を標準エラーに出します。定義を評価できないときは変更を検査しないので、範囲の文も出ません。編集後に自動で動く処理（フック）は <code>check()</code> を直接呼ぶため、違反がなければ何も表示しません。</p>
+<p class="caption">コードを追う順は <a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/kernel/paths.ts#L39-L47" >ID を決める</a> → <a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/tools/check.ts#L28-L35" >差分を渡す</a> → <a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/kernel/changes.ts#L151-L177" >差分から検査用の定義を作る</a> → <a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/tools/check.ts#L64-L81" >範囲を返して表示する</a> です。Git にも最初に調べた HEAD の ID を渡すので、検査の途中で HEAD が動いても比較する版は変わりません。</p>
+<p class="caption"><a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/ledger/specs.cue#L238-L244" >仕様 SPEC-3a8s</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/acceptance/SPEC-3a8s.check-range.test.ts#L13-L41" >受け入れテスト</a> は #388 で加えました。#390 で実装待ちの印を外しました。</p>
 </div>
 </div>
 <div class="hint">
 <h3>差分が空なら、ID は何個出る？</h3>
-<p>同じコミットを指定したときと、空のコミットを一つ足したとき。<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/kernel/changes.ts#L149-L153" >変更パスを調べる順序</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/kernel/paths.ts#L43-L52" >ID を渡す位置</a> から予想してみてください。</p>
+<p>基点と同じコミットで検査したときと、空のコミットを一つ足したとき。<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/tools/check.ts#L28-L35" >範囲を決める位置</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/kernel/changes.ts#L151-L154" >変更したファイルの有無を調べる位置</a> から予想してください。</p>
 <details>
 <summary>答えと理由を開く</summary>
-<p><code>whyline check</code> は定義を評価できれば、差分が空でも基点と HEAD の ID を一つずつ表示します。基点と HEAD が同じなら同じ ID が 2 回出ますが、空のコミットを一つ足すと HEAD の ID だけが変わります。</p>
-<p><code>changes()</code> が変更パスの有無を調べる前に、<code>committedChanges()</code> が二つの ID を渡すためです。<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/tools/check.ts#L67-L80" >表示の条件を読む</a></p>
+<p>どちらも 2 個です。基点と HEAD が同じなら同じ ID が 2 回出ます。空のコミットを一つ足すと、HEAD の ID だけが変わります。</p>
+<p><code>check()</code> は、変更したファイルの有無を調べる前に二つの ID を取り出しています。<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/tools/check.ts#L70-L81" >表示の条件</a> は、範囲を受け取ったかどうかです。</p>
 </details>
 </div>
 </section>
@@ -245,9 +243,13 @@ footer { border-top:1px solid var(--rule); padding-top:18px; display:flex; flex-
 <section id="verified">
 <span class="index">04　確認の記録</span>
 <h2>確かめたこと</h2>
-<p class="commit">確かめた commit　<a href="https://github.com/hyt-sasaki/whyline/commit/16fcbe5" ><code>16fcbe5f97de6c479c75535cc8deb501e1681e5c</code></a></p>
-<article class="record"><h3><span class="pass">確認済み</span>配布した雛形でも、同じ範囲が出る</h3><p>違反 0 件と 1 件のどちらでも、同じコミットで <code>whyline check</code> と <code>mise run check</code> が表示する範囲の文は一致しました。</p><details><summary>雛形を作る手順と、コミット前後の出力を開く</summary><div><dl><dt>確かめたこと</dt><dd>配布用のキットから作った雛形で、標準エラーの範囲の文が一致するか。</dd><dt>自動の検査で足りない理由</dt><dd>受け入れテストは CLI を直接呼ぶので、配布した雛形の <code>mise run check</code> でも同じ文が出るかを確かめました。<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/acceptance/SPEC-3a8s.check-range.test.ts#L17-L27" >直接呼び出す受け入れテスト</a> には、配布物をインストールする場面がありません。</dd><dt>確かめ方と結果</dt><dd><p>実装前後のキットをそれぞれ <code>npm pack</code> で固めて別々にインストールし、実装前のキットの <code>whyline init</code> で雛形を作りました。実装後の雛形ともファイルの内容が同じことを確かめました。最初の図が同じコミットで直接実行した結果です。</p><pre tabindex="0">$ ./node_modules/.bin/whyline init
-$ ./node_modules/.bin/whyline check</pre><p>実装後の雛形で、検査側のファイルをコミットする前</p><pre tabindex="0">$ mise run check
+<p class="commit">確かめた commit　<a href="https://github.com/hyt-sasaki/whyline/commit/5286ce3" ><code>5286ce3380a28719060302587cfd4f13ede128a2</code></a></p>
+<article class="record"><h3><span class="pass">確認済み</span>配布した雛形からも、同じ文が 1 回出る</h3><p>検査側のファイルをコミットする前も後も、雛形の <code>mise run check</code> と直接実行した <code>whyline check</code> で、範囲の文と終了コードが一致しました。</p>
+<details><summary>インストールから、コミットの前後の出力までを開く</summary><div><dl>
+<dt>確かめたこと</dt><dd>インストールしたキットが作る雛形でも、違反 0 件と 1 件で、その時点の基点と HEAD を表示するか。</dd>
+<dt>自動の検査で足りない理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/acceptance/SPEC-3a8s.check-range.test.ts#L13-L27" >受け入れテスト</a> は CLI を直接呼びます。キットを配布用に固めてから雛形を作り、そこから実行する条件は含みません。</dd>
+<dt>確かめ方と結果</dt><dd><p>比較するキットをそれぞれ <code>npm pack</code> で固めて別々にインストールしました。#390 のキットで雛形を作り、そのコミット履歴と手元のファイルを #388 のキット側にもコピーしました。直接実行した比較は <a href="#compare" >最初の図</a> にあります。</p><pre tabindex="0">$ npm pack --silent
+$ ./node_modules/.bin/whyline init</pre><p>検査側のファイルをコミットする前。雛形から実行しました。</p><pre tabindex="0">$ mise run check
 [stdout]
 {"rules":9,"violations":0}
 {"rules":0,"violations":0}
@@ -255,18 +257,16 @@ $ ./node_modules/.bin/whyline check</pre><p>実装後の雛形で、検査側の
 [check] $ if [ -e apm.yml ] || [ -e apm.lock.yaml ] || [ -d apm_modules ] ||
 [check] $ ./node_modules/.bin/whyline check
 コマンドの決まり：なし
-変更の検査は基点 b289bc429fbdec889acc0b60bee97eca1e78556f から HEAD 40e7de7b3b6f7f237672f84d7cc800d17c654ed5 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
+変更の検査は基点 5668a451ae7c531471277adf38260d46a484976a から HEAD 84b095bec55e2ccd58a6301fc72c06a38704ee52 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 [check] $ ./node_modules/.bin/whyline test
-[exit] 0</pre><p>同じファイルをコミットした後。先に直接実行し、続けて雛形から実行しました。</p><pre tabindex="0">$ ./node_modules/.bin/whyline check
+[exit] 0</pre><p>同じファイルをコミットした後。直接実行した後に、雛形から実行しました。</p><pre tabindex="0">$ ./node_modules/.bin/whyline check
 [stdout]
 {"rule":"REQ-2cmn","verdict":"violation","id":"acceptance/extra.txt","message":"検査側の acceptance/extra.txt と実装側の src/a.ts を同じ差分で変えている","fix":"2 回に分けて、この順で main に入れてください。1 回目：acceptance/extra.txt。2 回目：src/a.ts。"}
 {"rules":9,"violations":1}
 [stderr]
 コマンドの決まり：なし
-変更の検査は基点 b289bc429fbdec889acc0b60bee97eca1e78556f から HEAD fc7bff9a0d596962c4ede63b0fc843b78e0e6ca7 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
-[exit] 1
-
-$ mise run check
+変更の検査は基点 5668a451ae7c531471277adf38260d46a484976a から HEAD 38c46ba7045ad3d091325ad6583bd1746b29cecd までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
+[exit] 1</pre><pre tabindex="0">$ mise run check
 [stdout]
 {"rule":"REQ-2cmn","verdict":"violation","id":"acceptance/extra.txt","message":"検査側の acceptance/extra.txt と実装側の src/a.ts を同じ差分で変えている","fix":"2 回に分けて、この順で main に入れてください。1 回目：acceptance/extra.txt。2 回目：src/a.ts。"}
 {"rules":9,"violations":1}
@@ -274,71 +274,94 @@ $ mise run check
 [check] $ if [ -e apm.yml ] || [ -e apm.lock.yaml ] || [ -d apm_modules ] ||
 [check] $ ./node_modules/.bin/whyline check
 コマンドの決まり：なし
-変更の検査は基点 b289bc429fbdec889acc0b60bee97eca1e78556f から HEAD fc7bff9a0d596962c4ede63b0fc843b78e0e6ca7 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
+変更の検査は基点 5668a451ae7c531471277adf38260d46a484976a から HEAD 38c46ba7045ad3d091325ad6583bd1746b29cecd までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 [check] ERROR task failed
-[exit] 1</pre><b>違反 0 件なら終了コード 0、違反 1 件なら終了コード 1 となり、どちらも範囲が一致したため、この確認は通った。</b></dd><dt>これで足りると言える理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/template/mise.toml#L9-L20" >雛形</a> は同じキットの <code>whyline check</code> を呼びます。正常終了してテストへ進む場合も、違反で止まる場合も、範囲の文は一度だけでした。</dd></dl></div></details></article><article class="record"><h3><span class="pass">確認済み</span>定義の誤りと、読み取れない場合を区別する</h3><p>手元で参照先を誤った定義と、失敗するテストはそれぞれ違反になりました。定義の構文が壊れた場合、定義のフォルダーや比較元がない場合には、範囲の文が出ませんでした。</p><details><summary>手元の定義とテストを変えたときの出力を開く</summary><div><dl><dt>確かめたこと</dt><dd>範囲の文が出る条件と、手元の定義やテストが結果に反映されること。</dd><dt>自動の検査で足りない理由</dt><dd>受け入れテストで判定できますが、定義を読み取れない場合と読み取れた違反で範囲の文の有無を比べる例はまだありません。</dd><dt>確かめ方と結果</dt><dd><p>未コミットの定義に存在しない参照先を書いた後、定義を戻して失敗するテストを手元に置きました。</p><pre tabindex="0">$ ./node_modules/.bin/whyline check
-[stdout]
-{"rule":"REQ-nwaz","verdict":"violation","id":"REQ-0001","message":"goal が指す GOAL-0001 は定義ファイルにない","fix":"ID の書き間違いを直すか、その ID を定義ファイルに足す"}
-{"rules":9,"violations":1}
-[stderr]
-コマンドの決まり：なし
-変更の検査は基点 b289bc429fbdec889acc0b60bee97eca1e78556f から HEAD 40e7de7b3b6f7f237672f84d7cc800d17c654ed5 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
-[exit] 1
-
-$ mise run check
+[exit] 1</pre><p>終了コード 1 は、検査側と実装側の変更が同じ差分に入り、狙いどおり REQ-2cmn の違反が 1 件出た結果です。</p><p><b>通った</b></p></dd>
+<dt>これで足りると言える理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/template/mise.toml#L9-L20" >雛形</a> はインストールした CLI を呼びます。検査を通って次のテストを実行する場合と、違反が出てそこで止まる場合の両方で、同じ文を確認できました。</dd>
+</dl></div></details>
+</article>
+<article class="record"><h3><span class="pass">確認済み</span>Git が使った二つの ID が、そのまま表示される</h3><p>基点を調べる処理も差分を取る処理も 1 回ずつでした。比較元のブランチが先に進んでも、表示された基点は共通祖先でした。</p>
+<details><summary>手順と実際の出力を開く</summary><div><dl>
+<dt>確かめたこと</dt><dd>表示のためだけに差分を取り直していないか。比較元の指定が異なる複数の検査を同時に動かしても、それぞれ正しい範囲を返すか。</dd>
+<dt>自動の検査で足りない理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/dev/kit-tests/change-base.test.ts#L29-L44" >比較元が進んだ場合のテスト</a> は検査用の定義を調べます。実際の Git の引数や、同時に呼んだ <code>check()</code> の戻り値の照合まではしません。</dd>
+<dt>確かめ方と結果</dt><dd><p>最初の図の例で Git の実行記録を取りました。下はコマンド名と引数の抜粋です。表示と照らし合わせると、差分に使った HEAD と、ファイル一覧を取る <code>ls-tree</code> の HEAD は、同じコミットを指しています。</p><pre tabindex="0">$ GIT_TRACE=&lt;記録先&gt; ./node_modules/.bin/whyline check
+git rev-parse HEAD
+git merge-base 5668a451ae7c531471277adf38260d46a484976a 84b095bec55e2ccd58a6301fc72c06a38704ee52
+git diff --name-status --no-renames --ignore-submodules=none -z 5668a451ae7c531471277adf38260d46a484976a 84b095bec55e2ccd58a6301fc72c06a38704ee52 --
+git ls-tree -rz 84b095bec55e2ccd58a6301fc72c06a38704ee52 --
+git ls-tree -rz 5668a451ae7c531471277adf38260d46a484976a --</pre><p>次に、比較元の main だけに空のコミット <code>fc2d395</code> を足しました。基点は共通祖先の <code>5668a45</code> です。</p><pre tabindex="0">$ ./node_modules/.bin/whyline check --base main
 [stdout]
 {"rules":9,"violations":0}
-{"rule":"REQ-8nye","verdict":"violation","id":"extra.test.ts","message":"extra.test.ts: テスト「pending here」が失敗しました: uncommitted proof","fix":"テストの失敗を確認し、原因を直してください"}
-{"rules":0,"violations":1}
 [stderr]
-[check] $ if [ -e apm.yml ] || [ -e apm.lock.yaml ] || [ -d apm_modules ] ||
-[check] $ ./node_modules/.bin/whyline check
 コマンドの決まり：なし
-変更の検査は基点 b289bc429fbdec889acc0b60bee97eca1e78556f から HEAD 40e7de7b3b6f7f237672f84d7cc800d17c654ed5 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
-[check] $ ./node_modules/.bin/whyline test
-[check] ERROR task failed
-[exit] 1</pre><p>順に、閉じかっこのない定義、ledger/ のない状態、存在しない比較元で動かしました。</p><pre tabindex="0">$ ./node_modules/.bin/whyline check
+変更の検査は基点 5668a451ae7c531471277adf38260d46a484976a から HEAD 84b095bec55e2ccd58a6301fc72c06a38704ee52 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
+[exit] 0</pre><p>同じ雛形の中で比較元を main、HEAD、既定値にして <code>check()</code> を同時に呼び、返された 3 組の ID を照合しました。これを 3 回繰り返しました。</p><pre tabindex="0">const [a,b,c]=await Promise.all([check(['--base','main']),check(['--base','HEAD']),check([])]);
+assert.deepEqual(a.range,{fork,head});assert.deepEqual(b.range,{fork:head,head});assert.deepEqual(c.range,{fork,head});
+PASS 3 × (check --base main, check --base HEAD, check with default base)</pre><p><b>通った</b></p></dd>
+<dt>これで足りると言える理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/tools/check.ts#L28-L35" >check()</a> が呼び出しごとに範囲を保持します。表示も検査もこの結果を使うことを、引数と戻り値の両方から確認しました。</dd>
+</dl></div></details>
+</article>
+<article class="record"><h3><span class="pass">確認済み</span>差分が空でも、コミットが進めば HEAD だけが変わる</h3><p>空のコミットを足す前と後で、違反はどちらも 0 件でした。表示した二つの ID のうち HEAD だけが変わりました。</p>
+<details><summary>手順と実際の出力を開く</summary><div><dl>
+<dt>確かめたこと</dt><dd>基点と HEAD が別のコミットでも、中身に違いがなければ範囲の表示が消えてしまわないか。</dd>
+<dt>自動の検査で足りない理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/acceptance/SPEC-3a8s.check-range.test.ts#L30-L40" >受け入れテスト</a> は基点と HEAD が同じ場合を含みますが、ファイルを変えずに HEAD だけを進める場合は含みません。</dd>
+<dt>確かめ方と結果</dt><dd><p>雛形を最初にコミットした直後と、そこに空のコミットを一つ足した直後を比べました。</p><pre tabindex="0">$ ./node_modules/.bin/whyline check
+[stdout]
+{"rules":9,"violations":0}
+[stderr]
+コマンドの決まり：なし
+変更の検査は基点 5668a451ae7c531471277adf38260d46a484976a から HEAD 5668a451ae7c531471277adf38260d46a484976a までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
+[exit] 0</pre><pre tabindex="0">$ ./node_modules/.bin/whyline check
+[stdout]
+{"rules":9,"violations":0}
+[stderr]
+コマンドの決まり：なし
+変更の検査は基点 5668a451ae7c531471277adf38260d46a484976a から HEAD c501ab7103422dc08861735e6172a97d63e9c4e6 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
+[exit] 0</pre><p><b>通った</b></p></dd>
+<dt>これで足りると言える理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/kernel/changes.ts#L151-L154" >変更したファイルがなければ処理を終える箇所</a> を通っても、先に保存した範囲は残ります。同じコミットと、内容だけが同じ二つのコミットを区別できました。</dd>
+</dl></div></details>
+</article>
+<article class="record"><h3><span class="pass">確認済み</span>変更を検査できなかったときに、範囲を表示しない</h3><p>定義の誤りは違反として終了コード 1、存在しない比較元は評価不能で 2 になりました。どちらにも範囲の文はありません。</p>
+<details><summary>手順と実際の出力を開く</summary><div><dl>
+<dt>確かめたこと</dt><dd>異なる失敗の経路で、変更を検査したように見える文が残らないか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>範囲の受け入れテストは定義を評価できる場合を調べます。配布したキットで二つの失敗を起こし、それぞれの標準エラーまで突き合わせる条件はありません。</dd>
+<dt>確かめ方と結果</dt><dd><p>コミットせずに <code>ledger/project.cue</code> の閉じかっこを欠いた状態にしました。元に戻してから、存在しない比較元を指定しました。</p><pre tabindex="0">$ ./node_modules/.bin/whyline check
 [stdout]
 {"rule":"REQ-gcs4","verdict":"violation","id":"ledger","message":"expected '}', found 'EOF':\n    ./ledger/project.cue:2:10","fix":"定義ファイルをスキーマに合うように直してください。"}
 {"rules":0,"violations":1}
 [stderr]
 コマンドの決まり：なし
-[exit] 1
-
-$ ./node_modules/.bin/whyline check
-[stderr]
-cannot evaluate: ledger/ が見つかりません。定義ファイルのあるリポジトリの最上位で実行してください。
-[exit] 2
-
-$ ./node_modules/.bin/whyline check --base no-such-ref
+[exit] 1</pre><pre tabindex="0">$ ./node_modules/.bin/whyline check --base no-such-ref
+[stdout]
 [stderr]
 cannot evaluate: git base not found: no-such-ref
-[exit] 2</pre><b>違反の検出は終了コード 1、評価できずに止まる例は終了コード 2 となり、範囲の文も想定どおりだったため、この確認は通った。</b></dd><dt>これで足りると言える理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/tools/check.ts#L25-L36" >構文エラーの処理</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/tools/check.ts#L67-L83" >例外を受け取る処理</a> の両方を通しました。違反の件数や終了コードだけで表示の有無が決まるわけではありません。</dd></dl></div></details></article><article class="record"><h3><span class="pass">確認済み</span>空のコミットを識別し、同時実行でも ID を取り違えない</h3><p>基点の異なる <code>runCheck()</code> 2 件とフックが使う <code>check()</code> を同時に実行し、範囲の文が各 <code>runCheck()</code> につき 1 行だけ出ることを 3 回確かめました。</p><details><summary>差分が空の例、同時実行の方法、Git の記録を開く</summary><div><dl><dt>確かめたこと</dt><dd>差分の有無や別の検査の実行に影響されず、その回の比較に使った ID を表示するか。</dd><dt>自動の検査で足りない理由</dt><dd>実行ごとに別のプロセスを起動する受け入れテストでは、同じプロセスで別の比較元を同時に指定する場合を確かめられません。</dd><dt>確かめ方と結果</dt><dd><p>比較元と HEAD が同じ状態で実行し、その後、ファイルを変えずに空のコミットを一つ足しました。</p><pre tabindex="0">$ ./node_modules/.bin/whyline check
+[exit] 2</pre><p><b>通った</b></p></dd>
+<dt>これで足りると言える理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/tools/check.ts#L24-L35" >定義の診断を返す経路</a> では範囲が空のままです。<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/tools/check.ts#L70-L85" >例外を扱う経路</a> でも範囲を表示する行に進まないことを確かめました。</dd>
+</dl></div></details>
+</article>
+<article class="record"><h3><span class="pass">確認済み</span>手元にファイルを足しても、編集後のフックは無言のまま</h3><p>最初の図と同じ雛形で、編集後のフックを直接実行しました。標準出力と標準エラーはともに空で、終了コードは 0 でした。</p>
+<details><summary>手順と実際の出力を開く</summary><div><dl>
+<dt>確かめたこと</dt><dd>未コミットの検査側のファイルがあるときも、範囲の追加によってフックから余計な文が出ないか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>違反がないときの無出力は REQ-x7kd で検査します。ここでは、配布物で作った雛形に手元だけのファイルがある状態を使い、冒頭と同じ入力で CLI とフックの違いを確かめました。</dd>
+<dt>確かめ方と結果</dt><dd><p>図の <code>acceptance/extra.txt</code> をコミットする前に、キットのソースにあるフックを動かしました。<code>&lt;kit&gt;</code> はキットの保存先です。</p><pre tabindex="0">$ node &lt;kit&gt;/src/edit-feedback.ts
 [stdout]
-{"rules":9,"violations":0}
 [stderr]
-コマンドの決まり：なし
-変更の検査は基点 63ae9ee5c0d6ac13b751d40b3c6d672fff65ec25 から HEAD 63ae9ee5c0d6ac13b751d40b3c6d672fff65ec25 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
-[exit] 0
-
-$ ./node_modules/.bin/whyline check
-[stdout]
-{"rules":9,"violations":0}
-[stderr]
-コマンドの決まり：なし
-変更の検査は基点 63ae9ee5c0d6ac13b751d40b3c6d672fff65ec25 から HEAD b5cece3f01da263d4bc04331cd6663e8032d95dd までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
-[exit] 0</pre><p>別の例では、比較元の main だけにコミットを足し、main の先端と基点を分けました。二つの比較元とフック用の呼び出しを次のように組み合わせました。</p><pre tabindex="0">await Promise.all([runCheck(["--base","main"]),runCheck(["--base","HEAD"]),check([])])
-PASS 3 x (runCheck --base main + runCheck --base HEAD + check hook), two distinct correct ranges per process</pre><p>Git の実行記録から、基点の計算と差分の取得を抜き出しました。それぞれ 1 回で、手元の編集の有無を調べる <code>git status</code> は呼ばれませんでした。</p><pre tabindex="0">$ ./node_modules/.bin/whyline check --base main
-git merge-base 7da3551585ce49ca672edaed930dde3fd427203d fc7bff9a0d596962c4ede63b0fc843b78e0e6ca7
-git diff --name-status --no-renames --ignore-submodules=none -z b289bc429fbdec889acc0b60bee97eca1e78556f fc7bff9a0d596962c4ede63b0fc843b78e0e6ca7 --
-PASS verified exactly one comparison, no status probe</pre><b>この確認は通った。</b></dd><dt>これで足りると言える理由</dt><dd>最初の引数が <code>7da3551</code> のときも、差分と表示には共通祖先 <code>b289bc4</code> が使われました。<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/src/kernel/paths.ts#L40-L52" >表示用の ID を渡す箇所</a> では、差分の取得に使った値を取り出しています。</dd></dl></div></details></article><article class="record"><h3><span class="pass">確認済み</span>出力の差は標準エラーの 1 行だけ</h3><div class="bargraph" role="img" aria-label="全34場面のうち18場面で範囲の文を追加、16場面は同じ"><span>1 行追加　18</span><span>同じ　16</span></div><p>実装前後のキットを 34 場面で比べると、18 場面で標準エラーに範囲の文が 1 行増え、残る 16 場面は差分がありませんでした。出力比較の対象となった全場面で標準出力と終了コードは一致しました。</p><details><summary>実装前後の出力の差分を 18 場面すべて開く</summary><div><dl><dt>確かめたこと</dt><dd>ほかのメッセージ、標準出力の JSON、終了コードに影響がないか。</dd><dt>自動の検査で足りない理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/acceptance/SPEC-3a8s.check-range.test.ts#L13-L41" >範囲の受け入れテスト</a> は範囲の文を探します。ほかのコマンドを含め、実装前のキットと出力全体を比べる検査は別に必要です。</dd><dt>確かめ方と結果</dt><dd><p>以下は比較コマンドに出た差分の全件です。いずれも <a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/ledger/specs.cue#L238-L244" >SPEC-3a8s</a> による追加です。規則の判定や違反の内容には差がありません。</p><pre tabindex="0">$ mise run output:diff -- origin/claude/check-range-1798421319 HEAD
+[exit] 0</pre><p><b>通った</b></p></dd>
+<dt>これで足りると言える理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/src/edit-feedback.ts#L7-L22" >フック</a> は <code>check()</code> の戻り値から違反だけを選びます。CLI が範囲を表示する同じ状況で、フックは何も出しませんでした。</dd>
+</dl></div></details>
+</article>
+<article class="record"><h3><span class="pass">確認済み</span>34 場面で、標準出力と終了コードは変わらない</h3><p>変更前のキット #388 と比べると、変更の検査を実行した 18 場面で、標準エラーに範囲の文が 1 行ずつ増えました。すべて SPEC-3a8s による変更です。残る 16 場面の出力は同じです。範囲の渡し方を直す前後では、同じコミットを使った 34 場面すべてで出力が一致しました。</p><div class="bargraph" aria-label="標準エラーに 1 行追加した場面が 18、出力と終了コードに変化がない場面が 16"><span>1 行追加　18</span><span>変化なし　16</span></div>
+<details><summary>18 場面の差分と、修正前後を同じコミットで照合した結果を開く</summary><div><dl>
+<dt>確かめたこと</dt><dd>判定を読むための JSON や終了コード、範囲の文以外に違いがないか。範囲の渡し方を変えた今回の修正で表示が変わっていないか。</dd>
+<dt>自動の検査で足りない理由</dt><dd>特定の入力を使う受け入れテストだけでは、別のコマンドを含む 34 場面すべてで、変更前のキットから何が変わったかは分かりません。</dd>
+<dt>確かめ方と結果</dt><dd><p>変更前のキット #388 と変更後の #390 を比べた差分をすべて示します。各場面で表示される ID は、それぞれの検査用リポジトリのものです。</p><pre tabindex="0">$ mise run output:diff -- f2cea69 5286ce3
 ### 正常な定義ファイル（`whyline check`）
 
 stderr
 
 ```diff
 @@ -1,0 +2 @@
-+変更の検査は基点 12fe243b741c59163783cef55b2c17e12b9e0173 から HEAD 12fe243b741c59163783cef55b2c17e12b9e0173 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
++変更の検査は基点 dba2cb253b579485bb2ee0bc23d7e9daa85065dd から HEAD dba2cb253b579485bb2ee0bc23d7e9daa85065dd までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 ```
 
 ### 項目のない定義ファイル（`whyline check`）
@@ -347,7 +370,7 @@ stderr
 
 ```diff
 @@ -1,0 +2 @@
-+変更の検査は基点 ac0786dc7bf4a6bb4f148807833e0584a2a38d35 から HEAD ac0786dc7bf4a6bb4f148807833e0584a2a38d35 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
++変更の検査は基点 244a7d913b2beb0ff27ad416fefdce3396e6e511 から HEAD 244a7d913b2beb0ff27ad416fefdce3396e6e511 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 ```
 
 ### REQ の参照先がない（`whyline check`）
@@ -356,7 +379,7 @@ stderr
 
 ```diff
 @@ -1,0 +2 @@
-+変更の検査は基点 b24f12ebed6854bca07c7348d2148e1c0acbbe11 から HEAD b24f12ebed6854bca07c7348d2148e1c0acbbe11 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
++変更の検査は基点 d3d0fad0bae78caa04b9b9e220fb0c3e6d233897 から HEAD d3d0fad0bae78caa04b9b9e220fb0c3e6d233897 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 ```
 
 ### GROUP の参照先がない（`whyline check`）
@@ -365,7 +388,7 @@ stderr
 
 ```diff
 @@ -1,0 +2 @@
-+変更の検査は基点 125dee0765d1a48528155c7a18ec351cf447d884 から HEAD 125dee0765d1a48528155c7a18ec351cf447d884 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
++変更の検査は基点 bd9b87e5988efa094ec0b0ff765ecb012dedeb5e から HEAD bd9b87e5988efa094ec0b0ff765ecb012dedeb5e までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 ```
 
 ### 決定の参照先がない（`whyline check`）
@@ -374,7 +397,7 @@ stderr
 
 ```diff
 @@ -1,0 +2 @@
-+変更の検査は基点 b57f9594f6eb0bcdaf2eb92c665a81f30a76c835 から HEAD b57f9594f6eb0bcdaf2eb92c665a81f30a76c835 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
++変更の検査は基点 f2270a54ad434a3c1b2999a662c93f84e214cf85 から HEAD f2270a54ad434a3c1b2999a662c93f84e214cf85 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 ```
 
 ### 受け入れテストがない（`whyline check`）
@@ -383,7 +406,7 @@ stderr
 
 ```diff
 @@ -1,0 +2 @@
-+変更の検査は基点 b0e510b3d84f337bf26d0ccd3229fe05cbd9c4f8 から HEAD b0e510b3d84f337bf26d0ccd3229fe05cbd9c4f8 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
++変更の検査は基点 244984e89f2e02d0ad69350ffda6a2cd122390bd から HEAD 244984e89f2e02d0ad69350ffda6a2cd122390bd までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 ```
 
 ### 規則がない（`whyline check`）
@@ -392,7 +415,7 @@ stderr
 
 ```diff
 @@ -1,0 +2 @@
-+変更の検査は基点 b0871b5af92b1cde7cc629398b165e37e4942362 から HEAD b0871b5af92b1cde7cc629398b165e37e4942362 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
++変更の検査は基点 5995d99107ab463e46f6e3e11dbdeb68ef1ee735 から HEAD 5995d99107ab463e46f6e3e11dbdeb68ef1ee735 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 ```
 
 ### 実装待ちの印がある（`whyline check`）
@@ -401,7 +424,7 @@ stderr
 
 ```diff
 @@ -1,0 +2 @@
-+変更の検査は基点 5c0ead30992943b5c09ad9dc4eafbd6fe2d9fda4 から HEAD 5c0ead30992943b5c09ad9dc4eafbd6fe2d9fda4 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
++変更の検査は基点 319c4465cb755551e792fc14243b7bc308a0a8ce から HEAD 319c4465cb755551e792fc14243b7bc308a0a8ce までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 ```
 
 ### 完了条件のない GOAL が完了済み（`whyline check`）
@@ -410,7 +433,7 @@ stderr
 
 ```diff
 @@ -1,0 +2 @@
-+変更の検査は基点 023d714344cb8a160cd1c0e17aa576e8fd6968d8 から HEAD 023d714344cb8a160cd1c0e17aa576e8fd6968d8 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
++変更の検査は基点 609fe9f536144b0e45a6ffc59304f106231e56a6 から HEAD 609fe9f536144b0e45a6ffc59304f106231e56a6 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 ```
 
 ### 次の GOAL を始められる（`whyline check`）
@@ -419,7 +442,7 @@ stderr
 
 ```diff
 @@ -1,0 +2 @@
-+変更の検査は基点 7266dec0f1d5d6b83a2c44a1da853ac8fba523ec から HEAD 7266dec0f1d5d6b83a2c44a1da853ac8fba523ec までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
++変更の検査は基点 7a800763e2b722bc88956317be9b73ebb8681dcb から HEAD 7a800763e2b722bc88956317be9b73ebb8681dcb までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 ```
 
 ### 決定が自分自身を参照する（`whyline check`）
@@ -428,7 +451,7 @@ stderr
 
 ```diff
 @@ -1,0 +2 @@
-+変更の検査は基点 8ccd8517373cef89a563cd5c68b53daa7bcaf3c0 から HEAD 8ccd8517373cef89a563cd5c68b53daa7bcaf3c0 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
++変更の検査は基点 1ed9da306e38235ab56d1e49a3d31786bab4ffa5 から HEAD 1ed9da306e38235ab56d1e49a3d31786bab4ffa5 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 ```
 
 ### 2 つの決定が循環する（`whyline check`）
@@ -437,7 +460,7 @@ stderr
 
 ```diff
 @@ -1,0 +2 @@
-+変更の検査は基点 425eeb4774fca1e31002fdbb7d6d909612ccb4b6 から HEAD 425eeb4774fca1e31002fdbb7d6d909612ccb4b6 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
++変更の検査は基点 182061e00587896ec0b867a49060fa9ede82f37a から HEAD 182061e00587896ec0b867a49060fa9ede82f37a までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 ```
 
 ### 未合意の決定に依存する（`whyline check`）
@@ -446,7 +469,7 @@ stderr
 
 ```diff
 @@ -1,0 +2 @@
-+変更の検査は基点 0b5f9908f0b20b70acdedbf78a41555c6a64b473 から HEAD 0b5f9908f0b20b70acdedbf78a41555c6a64b473 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
++変更の検査は基点 c2e2fe652f314cef23525651eb12e706b2e8d85f から HEAD c2e2fe652f314cef23525651eb12e706b2e8d85f までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 ```
 
 ### 置き換え済みの決定に依存する（`whyline check`）
@@ -455,7 +478,7 @@ stderr
 
 ```diff
 @@ -1,0 +2 @@
-+変更の検査は基点 711909280885e18d39afcc74d049d26698b19d8d から HEAD 711909280885e18d39afcc74d049d26698b19d8d までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
++変更の検査は基点 504ab4013e1b318f66e7b7d801f29a508e9b55ac から HEAD 504ab4013e1b318f66e7b7d801f29a508e9b55ac までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 ```
 
 ### 検査側と実装側を一緒に変える（`whyline check`）
@@ -464,7 +487,7 @@ stderr
 
 ```diff
 @@ -1,0 +2 @@
-+変更の検査は基点 6a4cc2d0adc099af73ae920c041380aaa89841d9 から HEAD 7e3fa5a6da440453119ac4b01ebf31ec6ec39623 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
++変更の検査は基点 79963f292151a49419ed07e954064a72e2350220 から HEAD 0eaed0d1ce35c076564bbde26a6665c912ea6a67 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 ```
 
 ### 分類の行とその行に当たる実装を足す（`whyline check`）
@@ -473,7 +496,7 @@ stderr
 
 ```diff
 @@ -1,0 +2 @@
-+変更の検査は基点 9ecb7bc571f5c1c5446f3eb7bd6f747ebf38705e から HEAD c1d5f0016c587aa3991f10695677df2f715b6357 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
++変更の検査は基点 44e811dab224f71d5384b112f47635eb2ba3fbc8 から HEAD 33c90bd98fb32becf79587261c4508298e53cf35 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 ```
 
 ### 受け入れテストが import する実装と別の実装を変える（`whyline check`）
@@ -482,7 +505,7 @@ stderr
 
 ```diff
 @@ -1,0 +2 @@
-+変更の検査は基点 3a12871aa81881aab63c2df0b4bd60c1af01806c から HEAD 623d8c939e0de4167a55af7e6ddc74ac4b0f40a0 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
++変更の検査は基点 a3134c3de088054e24571b421675d60815c5b250 から HEAD a17be1a53ed68363633161fd7b3135dc4ef4c610 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
 ```
 
 ### どのファイルにも当たらない分類の行を足す（`whyline check`）
@@ -491,32 +514,28 @@ stderr
 
 ```diff
 @@ -1,0 +2 @@
-+変更の検査は基点 6e95b61962ca5396712b85debc59391621dd67b6 から HEAD 157ae314659e1f640eab6aa7bea516f51643ae15 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
-```</pre><b>この確認は通った。</b></dd><dt>これで足りると言える理由</dt><dd><a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/dev/issue-pr/output-diff.ts#L31-L71" >比較対象の 34 場面</a> で、<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/dev/issue-pr/output-diff.ts#L116-L118" >一時パスと経過時間をそろえた後</a> に <a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/dev/issue-pr/output-diff.ts#L206-L220" >標準出力、標準エラー、終了コードを比較</a> しました。ここでの結論はこの 34 場面に限ります。実装前は <a href="https://github.com/hyt-sasaki/whyline/commit/f2cea69" >f2cea69</a> です。</dd></dl></div></details></article>
-<article id="verification" class="record">
-<h3><span class="wait">警告 1 件</span>Issue の本文はどの定義と照合される？</h3>
-<p>Issue #326 の本文にある <code>SPEC-3a8s</code> に未定義の警告が出ました。本文の照合では、<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/dev/body-check.ts#L137-L140" >Issue では main、PR ではその HEAD を参照します</a>。確認時点の main にはこの仕様がなく、<a href="https://github.com/hyt-sasaki/whyline/pull/388" >PR #388</a> と今回の実装では <a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/ledger/specs.cue#L238-L244" >ledger/specs.cue の 238 行目</a> に定義があります。</p>
-<details><summary>本文照合の警告と、同じ実装での再検査結果を開く</summary><div>
-<dl>
-<dt>本文の照合</dt>
-<dd>対象は Issue #326 です。警告を出した箇所は <a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/dev/body-check.ts#L149-L158" >定義された ID を照合する処理</a> です。
-<pre tabindex="0">$ mise run body:check 326
-[exit] 0</pre>
-<p>警告は <code>SPEC-3a8s</code> の 1 件です。比較元と実装の両方で定義を確認しました。</p>
-</dd>
-<dt>GitHub と照合する検査</dt>
-<dd>最初の確認では GitHub への接続時に止まったため、同じ実装を別の環境で再検査しました。ワークフロー 5 件で違反は 0 件、スキルの検査も 15 項目すべてが通りました。<a href="https://github.com/hyt-sasaki/whyline/pull/375" >PR #375</a> の変更を含む <code>.github/</code> の内容は、比較元、今回の実装、確認時点の main で一致しました。<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/.github/required-checks.yml#L1-L3" >必須チェックの一覧</a> に <code>review-route</code> が含まれています。</dd>
-<dt>同じ実装での再検査</dt>
-<dd>比較元を PR #388 のコミットに固定しました。
-<pre tabindex="0">$ mise run setup
-[exit] 0
-$ CHECK_BASE=f2cea692d36a979e696a6d41a3a6ccb748cd341a mise run check
-[exit] 0</pre>
-<p>全 13 タスクが約 224 秒で完了しました。開発用テスト 362 件、フィクスチャ 18 件が通り、定義ファイルの検査は 9 規則で違反 0 件でした。<a href="https://github.com/hyt-sasaki/whyline/blob/16fcbe5/acceptance/SPEC-3a8s.check-range.test.ts#L13-L41" >SPEC-3a8s の受け入れテスト</a> は単独でも通りました。</p>
-</dd>
-</dl>
-</div></details>
++変更の検査は基点 d8908402ce297895f5900e6a51ef7cf2e52fc1b4 から HEAD f8ef0afbcc8db6ec416a99c4366bfb8089001460 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
+```</pre><p>さらに、範囲の渡し方を変える直前の版と比べたところ、1 場面で検査用の ID だけが違って見えました。<a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/dev/issue-pr/output-diff.ts#L120-L149" >比較用のリポジトリを作る処理</a> は、左右で別々にコミットを作ります。</p><pre tabindex="0">$ mise run output:diff -- 16fcbe5 5286ce3
+### 置き換え済みの決定に依存する（`whyline check`）
+
+stderr
+
+```diff
+@@ -2 +2 @@
+-変更の検査は基点 11d3a32f0ed2697a5897706b47be66c58c68fc51 から HEAD 11d3a32f0ed2697a5897706b47be66c58c68fc51 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
++変更の検査は基点 8933bd32b6068fd0a53cfb24c83d287e200c5034 から HEAD 8933bd32b6068fd0a53cfb24c83d287e200c5034 までです。コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。
+```</pre><p>そこで <a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/dev/issue-pr/output-diff.ts#L206-L219" >同じ 34 場面</a> を使い、各場面で一度だけコミットして、履歴ごと三つの版にコピーしました。各版で HEAD が同じであることも照合しました。#388 との違いは上の 18 件だけで、修正する直前の版との比較結果は次のとおりです。</p><pre tabindex="0">比較できた 34 場面は違いなし</pre><p><b>通った</b></p></dd>
+<dt>これで足りると言える理由</dt><dd>同じ入力と同じ履歴で左右を比べたので、検査用のコミット ID の違いと、キットの実装による違いを区別できました。標準出力と終了コードは 34 場面すべてで一致し、標準エラーから追加した 1 行を除くと #388 とも一致しました。</dd>
+</dl></div></details>
 </article>
+<aside class="record" id="verification"><h3><span class="wait">警告 1 件</span>Issue 本文の照合が参照する版</h3>
+<p>Issue #326 の本文照合が参照する main には、まだ SPEC-3a8s がありません。<a href="https://github.com/hyt-sasaki/whyline/blob/f2cea69/ledger/specs.cue#L238-L244" >#388 の定義</a> と <a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/ledger/specs.cue#L238-L244" >#390 の定義</a> は同じです。</p>
+<details><summary>照合先と警告の内容を開く</summary><div>
+<p><a href="https://github.com/hyt-sasaki/whyline/blob/5286ce3/dev/body-check.ts#L132-L143" >本文を照合する処理</a> は、Issue では main を、PR ではその PR の最新のコミットを参照します。</p>
+<pre tabindex="0">$ mise run body:check 326
+警告: SPEC-3a8s の定義がありません。打ち間違いは直し、例ならバッククォートで囲んでください（`SPEC-3a8s`）。
+[exit] 0</pre>
+</div></details></aside>
 </section>
-<footer><span><a href="https://github.com/hyt-sasaki/whyline/issues/326" >Issue #326</a>　／　<a href="https://github.com/hyt-sasaki/whyline/pull/388" >仕様と受け入れテスト #388</a></span><a href="#top" >最初の出力に戻る ↑</a></footer>
+<footer><span><a href="https://github.com/hyt-sasaki/whyline/issues/326" >Issue #326</a>　／　<a href="https://github.com/hyt-sasaki/whyline/pull/388" >仕様と受け入れテスト #388</a>　／　<a href="https://github.com/hyt-sasaki/whyline/pull/390" >実装 #390</a></span><a href="#top" >最初の出力に戻る ↑</a></footer>
 </main></body></html>
