@@ -45,7 +45,7 @@ export async function check(args: string[]) {
       try {
         return runRule(store, name);
       } catch (error) {
-        throw new Error(`${name}: ${error instanceof Error ? error.message : error}`);
+        throw new Error(`${name}: ${error instanceof Error ? error.message : error}`, { cause: error });
       }
     });
     for (const entry of violations) {
