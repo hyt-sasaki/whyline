@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkPolicy } from "../external/opa.ts";
@@ -37,8 +37,17 @@ export async function check(args: string[]) {
     pending = pendingRules(store);
     addVerificationEdges(store, process.cwd());
     const rulesDir = join(kit, "rules");
-    const names = readdirSync(rulesDir).filter((name) => name.endsWith(".rq")).sort();
-    violations = names.flatMap((name) => runRule(store, join(rulesDir, name)));
+    const list = (folder: string) => readdirSync(folder, { withFileTypes: true })
+      .filter((file) => file.isFile() && file.name.endsWith(".rq")).map((file) => join(folder, file.name)).sort();
+    const own = "rules";
+    const names = [...list(rulesDir), ...(existsSync(own) && realpathSync(own) !== realpathSync(rulesDir) ? list(own) : [])];
+    violations = names.flatMap((name) => {
+      try {
+        return runRule(store, name);
+      } catch (error) {
+        throw new Error(`${name}: ${error instanceof Error ? error.message : error}`);
+      }
+    });
     for (const entry of violations) {
       if (entry.rule === "REQ-2cmn" && split) entry.fix = split;
     }
