@@ -7,6 +7,7 @@ import { ledgerFiles } from "../kernel/ledger-files.ts";
 import type { Violation } from "../kernel/graph.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 import { changedDefinition, pathMismatches, trackedFiles } from "../kernel/changes.ts";
+import { onCommitRange } from "../kernel/paths.ts";
 import { reportChecks, ledgerViolations, type CheckEntry } from "../kernel/check-output.ts";
 
 export const meta = { name: "check", category: "check" } as const satisfies ToolMeta;
@@ -65,11 +66,16 @@ export async function check(args: string[]) {
 
 export async function runCheck(args: string[]): Promise<number> {
   try {
-    const { entries, rules } = await check(args);
+    let range: string | undefined;
+    const { entries, rules } = await onCommitRange.run(({ fork, head }) => {
+      range = `変更の検査は基点 ${fork} から HEAD ${head} までです。`
+        + "コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。";
+    }, check, args);
     const selected = existsSync("policy") && readdirSync("policy", { recursive: true, withFileTypes: true })
       .some((file) => file.isFile() && file.name.endsWith(".rego"));
     if (selected) await checkPolicy();
     else console.error("コマンドの決まり：なし");
+    if (range) console.error(range);
     return reportChecks(entries, rules);
   } catch (error) {
     console.error(CANNOT_EVALUATE_PREFIX, error instanceof Error ? error.message : error);
