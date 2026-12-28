@@ -5,9 +5,13 @@ set -eu
 export MISE_AUTO_INSTALL=false MISE_OFFLINE=true
 if command -v mise >/dev/null; then
   bins=$(mise bin-paths </dev/null) || exit 1
-  if [ -n "$bins" ]; then
-    PATH=$(printf '%s' "$bins" | tr '\n' ':'):$PATH
-  fi
+  prefix=
+  while IFS= read -r bin; do
+    if [ -n "$bin" ]; then prefix="$prefix$bin:"; fi
+  done <<EOF_BINS
+$bins
+EOF_BINS
+  PATH=$prefix$PATH
 fi
 
 cd -P . || exit 1
