@@ -1,0 +1,72 @@
+import { mkdirSync, mkdtempDisposableSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { gitOutput, localGit, noGitPrompt, offlineGit } from "../external/git.ts";
+import { checkCopy, copyEnvironment } from "../external/mise.ts";
+import { base, validId } from "../roadmap/roadmap.ts";
+import { order, search, type Pull } from "./search.ts";
+
+const options = { timeout: 60_000, stdio: "pipe", maxBuffer: 16 << 20 } as const;
+
+// GitHub からは固定したコミットだけを取得する。すべて手元にあればネットワークは不要。
+function prepare(store: string, main: string, pulls: Pull[]) {
+  const ids = [main, ...pulls.map(p => p.head)];
+  if (ids.some(id => !/^[0-9a-f]{40}$/.test(id)) || pulls.some(p => !validId(p.number)) ||
+      new Set(pulls.map(p => p.number)).size !== pulls.length) throw new Error("PR 番号かコミットが不正です。");
+  const env = { ...copyEnvironment(store), ...noGitPrompt };
+  const git = (...args: string[]) => gitOutput(args, { ...options, cwd: store, env: { ...env, ...offlineGit } });
+  git("init", "--bare", "--quiet", "--template=", "-b", "main");
+  let source = process.cwd();
+  try {
+    gitOutput(["rev-list", "--no-walk", ...ids], { ...options, env: { ...env, ...offlineGit } });
+  } catch {
+    source = base + ".git";
+  }
+  const refs = [main + ":refs/heads/main", ...pulls.map(p => p.head + ":refs/heads/pr-" + p.number)];
+  gitOutput(["fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", source, ...refs],
+    { ...options, cwd: store, env });
+  // 本文に書かれていない場合も、head に含まれる別の PR を外して単独とは判定できない。
+  return order(pulls.map(p => {
+    const commits = new Set(git("rev-list", p.head, "^" + main).trim().split("\n"));
+    if (!commits.has(p.head)) throw new Error(`#${p.number} は main に含まれています。PR を取り直してください。`);
+    const parents = pulls.filter(other => other !== p && commits.has(other.head)).map(other => other.number);
+    return { ...p, before: [...new Set([...p.before, ...parents])].sort((a, b) => a - b) };
+  }));
+}
+
+// 試す組ごとに独立した Git を作る。元の作業ツリー、設定、リモート、オブジェクトは共有しない。
+function trial(store: string, main: string, pulls: Pull[]) {
+  const start = Date.now();
+  using dir = mkdtempDisposableSync(join(tmpdir(), "whyline-combined-"));
+  const home = join(dir.path, "home");
+  const cwd = join(dir.path, "repo");
+  mkdirSync(home);
+  mkdirSync(cwd);
+  const env = { ...copyEnvironment(home), ...localGit, ...noGitPrompt };
+  const git = (...args: string[]) => gitOutput(args, { ...options, cwd, env });
+  git("init", "--quiet", "--template=", "-b", "main");
+  git("fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", store,
+    main + ":refs/remotes/origin/main", ...pulls.map(p => p.head));
+  git("switch", "--quiet", "--detach", main);
+  for (const pull of pulls) {
+    try {
+      git("-c", "user.name=whyline", "-c", "user.email=combined@example.invalid",
+        "merge", "--quiet", "--no-ff", "--no-edit", "--no-gpg-sign", pull.head);
+    } catch (error) {
+      if (!git("ls-files", "--unmerged")) throw error;
+      return { conflict: pull.number, mergeMs: Date.now() - start };
+    }
+  }
+  const tree = git("rev-parse", "HEAD^{tree}").trim();
+  return { tree, mergeMs: Date.now() - start, ...checkCopy(cwd, home) };
+}
+
+export function combine(main: string, pulls: Pull[]) {
+  using store = mkdtempDisposableSync(join(tmpdir(), "whyline-commits-"));
+  const { ordered, waiting } = pulls.length ? prepare(store.path, main, pulls) : { ordered: [], waiting: [] };
+  const result = search(ordered, subset => {
+    console.error("main", main, ...subset.map(p => `#${p.number} ${p.head}`));
+    return trial(store.path, main, subset);
+  });
+  return { main, ordered, waiting, ...result };
+}
