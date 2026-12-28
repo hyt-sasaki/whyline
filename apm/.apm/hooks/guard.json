@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "git -c 'alias.whyline-guard=!sh' whyline-guard ./guard.sh",
+            "command": "git -c 'alias.whyline-guard=!f() { while [ ! -f \"$1\" ] && [ \"$PWD\" != / ]; do cd .. || exit 1; done; sh \"$1\" || exit 1; }; f' whyline-guard ./guard.sh",
             "timeout": 5
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "git -c 'alias.whyline-guard=!sh' whyline-guard ./guard.sh",
+            "command": "git -c 'alias.whyline-guard=!f() { while [ ! -f \"$1\" ] && [ \"$PWD\" != / ]; do cd .. || exit 1; done; sh \"$1\" || exit 1; }; f' whyline-guard ./guard.sh",
             "timeout": 5
           }
         ]

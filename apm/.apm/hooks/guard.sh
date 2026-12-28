@@ -1,6 +1,9 @@
 #!/bin/sh
-# Git runs the alias from the project root, including in nested sessions.
 set -eu
+# The nearest Git root can be a submodule. APM puts this script in
+# .claude/hooks/apm or .codex/hooks/apm under the project to guard.
+CDPATH= cd -P "${0%/*}/../../.." || exit 1
+
 # Prefer the project's installed tools over incompatible versions on PATH.
 export MISE_AUTO_INSTALL=false MISE_OFFLINE=true
 if command -v mise >/dev/null; then
@@ -14,7 +17,6 @@ EOF_BINS
   PATH=$prefix$PATH
 fi
 
-cd -P . || exit 1
 kit=$(cd ./node_modules/@whyline/kit && pwd -P) || exit 1
 # Keep stdin for the hook. The CLI can still guard commands if CUE is unavailable.
 options=$(cue export "$kit/dist/kernel/permissions.json" --out text \
