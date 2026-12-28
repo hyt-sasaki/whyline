@@ -1,5 +1,7 @@
 amends "hk:/Config.pkl"
 
+default_branch = "origin/main"
+
 hooks {
   // 途中の作業を保全するときだけ HK_SKIP_HOOK=pre-push git push を使える。PR 前の最後の push は必ずフックを通す。
   ["pre-push"] {
