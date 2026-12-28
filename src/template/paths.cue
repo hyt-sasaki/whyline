@@ -24,6 +24,7 @@ paths: {
 	"mise.lock":     "hard"
 	"package.json":  "hard"
 	"package-lock.json": "hard"
+	"vendor/":       "hard"
 	".github/":      "hard"
 	"oxlint.config.ts":        "hard"
 	".dependency-cruiser.cjs": "hard"

@@ -10,10 +10,18 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 3. 新しいプロジェクトのルートで作業し、まだ Git リポジトリでなければ `git init -b main` を実行する。
 4. 配布元のルートで `git rev-parse HEAD` が出すコミット SHA を記録し、そのコミットで `npm ci` と `npm pack` をこの順に実行する。
    `@types/node` は配布元の `src/template/mise.toml` にある Node.js と同じメジャーバージョンを選ぶ。
-   新しいプロジェクトのルートに戻り、例えば Node.js 24 なら `npm install --save-dev "<配布物のパス>.tgz" typescript @types/node@24` で `@whyline/kit` の CLI と型検査に必要なパッケージを入れる。
-   手順 5 か 6 でも記録した SHA が指すコミットを使う。
-5. 同じコミットのスキルとフックが未導入なら、`apm install "hyt-sasaki/whyline/apm#<コミット SHA>" --target claude,codex` で入れる。
-6. 手元で試す場合は手順 5 に代えて `apm install "<同じコミットの配布元の絶対パス>/apm" --target claude,codex` を実行する。
+   新しいプロジェクトのルートに戻り、`mkdir -p vendor` を実行する。
+   `npm pack` で作ったファイルを `cp "<配布物のパス>.tgz" vendor/whyline-kit.tgz` でコピーする。
+   例えば Node.js 24 なら `npm install --save-dev "./vendor/whyline-kit.tgz" typescript @types/node@24` で `@whyline/kit` の CLI と型検査に必要なパッケージを入れる。
+   受け入れテストで `import.meta` を使えるように、インストール後に `npm pkg set type=module` を実行する。
+   `package.json` に `"type": "commonjs"` があっても、このコマンドで `"type": "module"` に書き換わる。
+   `package.json` と `package-lock.json` で `@whyline/kit` の参照先が `file:vendor/whyline-kit.tgz` になっていることを確認する。
+
+   記録した SHA のスキルとフックをまだ入れていなければ、GitHub から入れる手順 5 と、手元の配布元から入れる手順 6 のどちらか一方を選ぶ。
+   別の環境でも検査するなら手順 5 を選ぶ（手順 6 では検査時に配布元の `apm/` が同じ場所に必要になる）。
+   同じコミットのスキルとフックをすでに入れていれば、手順 7 に進む。
+5. GitHub から入れる場合は `apm install "hyt-sasaki/whyline/apm#<コミット SHA>" --target claude,codex` を実行し、手順 7 に進む。
+6. 手元の配布元で試す場合は `apm install "<同じコミットの配布元の絶対パス>/apm" --target claude,codex` を実行する。
 7. `./node_modules/.bin/whyline init` を実行し、生成された `mise.toml` の内容を確認してから `mise trust` を実行する。
    `whyline init` は質問しない。
    推奨の四つ（強制 push、`git reset --hard`、`git clean`、作業フォルダーの外の `rm -rf`）のうち、実行前に止めたいものを利用者に聞く（複数可、なしでもよい）。
@@ -41,10 +49,15 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    deny contains msg if some msg in shell.rm_rf_outside
    ```
 
-8. `.gitignore` に `node_modules/` を追加し、比較元の `origin/main` または `main` を確認する。
+8. `.gitignore` に `node_modules/` を追加する。
+   新しいプロジェクトにまだコミットがなければ、変更を検査するための比較元はなくてよい。
+   すでにコミットがあれば、比較元の `origin/main` または `main` を確認する。
    `whyline guard` は `origin/main`（なければ `main`）の `policy/` を読むので、止めたい操作を選んだ場合は `policy/shell.rego`（分類は `check`）も最初のコミットに含める。
-   まだコミットがなければ、`.gitignore` と手順 4〜7 で作ったファイル一式（`package.json`、`package-lock.json`、`apm.yml`、`apm.lock.yaml`、`.agents/`、`.claude/`、`.codex/`、`mise.toml`、`mise.lock`、`ledger/`）を `git status --short` で確認する。
-   手順 9 の `schema.cue` の `#PathClass` を参照し、`ledger/paths.cue` の `paths` でこれらを分類してから、`main` に一式を最初にコミットする。
+   複製先で `npm ci` が配布物を読めるように、`vendor/whyline-kit.tgz`、`package.json`、`package-lock.json` を一緒にコミットする。
+   `.gitignore` と手順 4〜7 で作ったファイル一式（`vendor/whyline-kit.tgz`、`package.json`、`package-lock.json`、`apm.yml`、`apm.lock.yaml`、`.agents/`、`.claude/`、`.codex/`、`mise.toml`、`mise.lock`、`ledger/`）を `git status --short --untracked-files=all` で確認する。
+   `whyline init` が作る `ledger/paths.cue` では、ここまでに導入したファイルは分類済み。
+   ほかにファイルを追加し、どの分類にも当たらない場合だけ、手順 9 の `schema.cue` の `#PathClass` を参照して `paths` に分類を書き足す。
+   まだコミットがなければ、この一式を `main` にコミットする。
 
    Claude Code と Codex の `PreToolUse` フックは、コマンドの決まりを選ばなくても、`src/` だけを変えたブランチで `policy/` を編集しようとすると止める。
    Codex ではプロジェクトを信頼して開き直し、`/hooks` で `.codex/hooks.json` の `Bash` と `apply_patch` の起動コマンドを確認してから、それぞれを信頼する。
@@ -52,9 +65,30 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    どちらのエージェントもフックの起動に失敗するとコマンドを止められず、OPA がないときや決まりを評価できないときも `whyline guard` は理由を知らせるだけで実行を止めない。
 
 9. `node_modules/@whyline/kit/ledger/schema.cue` の `#ID` に従い、種類名に `-` と 4 文字を続けて各 ID を自分で決める。
-   同じスキーマに従って `ledger/project.cue` の `nodes` に最初の目的（GOAL）、要求（REQ）とその見出し（GROUP）を書く。
-10. REQ に確認する操作と期待する結果、確かめ方を書き、`goal` で GOAL を指す。
+   `ledger/project.cue` の `nodes` に最初の目的（GOAL）、要求の見出し（GROUP）、要求（REQ）を手順 10 の例のように書く。
+10. コマンドの形やデータの保存先が決まっていなければ、REQ を書く前に利用者に確かめる。
+    REQ に確認する操作と期待する結果、確かめ方を書き、`goal` で GOAL を指す。
     GROUP の `title` に見出しを書き、`reqs` にその見出しで束ねる REQ の ID を並べる。
+    例えば、メモを保存する操作を手動で確かめるなら、`ledger/project.cue` の全文は次のようになる。
+
+    ```cue
+    package ledger
+
+    nodes: {
+        "GOAL-0001": {
+            kind: "Goal", title: "買い物メモを残す", status: "active"
+            metric: "1 回の操作で 1 件保存できる", budget: "1 時間"
+        }
+        "GROUP-0002": {kind: "Group", title: "メモの追加", reqs: ["REQ-0003"]}
+        "REQ-0003": {
+            kind: "Req", goal: "GOAL-0001", verify: "manual"
+            statement: "node src/memo.ts add 牛乳 を実行すると、memos.txt の末尾に「牛乳」を 1 行追加する"
+        }
+    }
+    ```
+
+    受け入れテストで確かめるなら `verify` を `"test"`、規則で確かめるなら `"rule"` にして手順 11 に進む。
+
 11. 自動で確かめる REQ には受け入れテストか規則を用意する。受け入れテストは `acceptance/<REQ の ID>.<確かめること>.test.ts` に `node:test` で書く。
     未実装なら [whyline-change の手順 4](../whyline-change/SKILL.md) に従って実装待ちの印を付ける。
 12. `mise run check` を実行し、`whyline check` が違反を報告したら `message` と `fix` を読んで対応し、再実行する。
