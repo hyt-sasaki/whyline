@@ -74,7 +74,7 @@ function inspect(file: string, source: string, list = partners) {
   const found = (index: number, value: string, partner?: Partner) => {
     if (partner) {
       used.add(partner);
-      if (partner.places.some(path => covers(path, file))) return;
+      if ([...partner.places, ...partner.leaving ?? []].some(path => covers(path, file))) return;
     }
     const lines = source.slice(0, index).split(/\r\n?|\n/);
     errors.push(`${file}:${lines.length}:${lines.at(-1)!.length + 1}: ${value}: ${fix(file, partner)}`);
@@ -126,7 +126,7 @@ function violations(files: string[], read: (file: string) => string, list = part
       const targets = files.filter(file => covers(place, file));
       if (targets.length && !targets.some(file => uses.get(file)!.has(partner))) {
         const order = /^(?:src|apm)\//.test(place)
-          ? "。実装と一覧は同じ PR で変えられないので、先に一覧だけの PR で、この場所を移す前と移した後のファイルをどちらも含むフォルダに替え、実装の PR のあとで絞る" : "";
+          ? "。実装と一覧は同じ PR で変えられないので、先に一覧だけの PR でこの場所を places から leaving に移し、実装の PR のあとで消す" : "";
         errors.push(`${place}: ${partner.name} を使っていません。dev/external/partners.ts の ${partner.name} の行からこの場所を除く${order}`);
       }
     }
@@ -273,10 +273,14 @@ test("既存ファイルの未使用の許可を相手ごとに示し、まだ�
   assert.equal(stale.length, 1);
   assert.match(stale[0], /^dev\/external\/git\.ts: tar を使っていません。.*partners\.ts.*除く$/);
   // 実装の PR では一覧を直せないので、先に一覧だけを変える順番も示す。
-  const moved = (places: string[]) => violations(["src/old.ts", "src/new.ts"],
-    path => path === "src/new.ts" ? 'import "marked"' : "", [{ name: "marked", imports: ["marked"], places }]);
-  assert.match(moved(["src/old.ts", "src/new.ts"]).join(), /^src\/old\.ts: .*先に一覧だけの PR で.*フォルダに替え、実装の PR のあとで絞る$/);
-  assert.deepEqual(moved(["src/"]), []);
+  const list = [{ name: "marked", imports: ["marked"], places: ["src/new.ts"], leaving: ["src/old.ts"] }];
+  const moved = (user: string, partner = list) => violations(["src/old.ts", "src/new.ts", "src/other.ts"],
+    path => path === user || path === "src/new.ts" ? 'import "marked"' : "", partner);
+  assert.match(moved("src/new.ts", [{ ...list[0], places: ["src/old.ts", "src/new.ts"] }]).join(),
+    /^src\/old\.ts: .*先に一覧だけの PR で.*leaving に移し、実装の PR のあとで消す$/);
+  assert.deepEqual(moved("src/old.ts"), []);
+  assert.deepEqual(moved("src/new.ts"), []);
+  assert.match(moved("src/other.ts").join(), /^src\/other\.ts:1:/);
   assert.deepEqual(violations(["src/new.ts"], () => "", [{ name: "未導入", places: ["src/external/missing.ts"] }]), []);
   const marked = partners.filter(p => p.name === "marked");
   assert.equal(violations(["dev/a.ts"], () => "", marked).length, 1);
