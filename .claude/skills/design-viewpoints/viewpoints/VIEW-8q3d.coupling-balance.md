@@ -18,6 +18,7 @@
 - フォルダーどうしが互いに使い合い、その本数が増えたら、1 本ずつが問題なしでも**様子見**。
 
 回数は `git log --first-parent -m --follow --since='2 weeks ago' --format=%h origin/main -- <ファイル> | sort -u | wc -l` で数える。
+先に `git rev-parse --is-shallow-repository` を動かし、`true` なら `git fetch --unshallow origin` で履歴をそろえる。浅い clone では、エラーにならずに少なく出る（`src/template/paths.cue` は 7 回が 2 回になった）。
 相手が複数のファイルなら、頼っている形を決めているファイルか、フォルダーごと（`--follow` を外す）数える。
 「数えられない」と書いてよいのは、外部のツールとリポジトリの外のものだけ。これは「よく変わる」に入れない。
 
