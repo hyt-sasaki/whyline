@@ -53,15 +53,20 @@ test("the PostToolUse hooks return the violations and their fixes after an edit,
   const cwd = join(kit, "src");
   const run = (command: string, tool: string, env: { PATH?: string } = {}) => {
     const started = performance.now();
-    const { status, stdout, stderr } = spawnSync("sh", ["-c", command], {
-      cwd, encoding: "utf8", timeout: 30_000,
+    // The last line of `times` is the user and system time of the hook and the processes it waited for.
+    const { status, stdout, stderr, output } = spawnSync("sh", ["-c", 'sh -c "$1" 3>&-; status=$?; times >&3; exit $status', "sh", command], {
+      cwd, encoding: "utf8", timeout: 30_000, stdio: ["pipe", "pipe", "pipe", "pipe"],
       env: { ...process.env, CLAUDE_PROJECT_DIR: kit, MISE_TRUSTED_CONFIG_PATHS: kit, ...env },
       input: JSON.stringify({
         session_id: "s", transcript_path: null, cwd, permission_mode: "default", hook_event_name: "PostToolUse",
         tool_name: tool, tool_use_id: "u", tool_input: toolInput[tool], tool_response: {},
       }),
     });
-    return { status, stdout, stderr, ms: performance.now() - started };
+    const ms = performance.now() - started;
+    const spent = /(\d+)m([\d.]+)s (\d+)m([\d.]+)s\n$/.exec(output[3] ?? "");
+    assert.ok(spent, stderr);
+    const [userMin, userSec, systemMin, systemSec] = spent.slice(1).map(Number);
+    return { status, stdout, stderr, ms, cpuMs: ((userMin + systemMin) * 60 + userSec + systemSec) * 1000 };
   };
   const informed = (command: string, tool: string, env?: { PATH?: string }): string => {
     const { status, stdout, stderr } = run(command, tool, env);
@@ -92,11 +97,11 @@ test("the PostToolUse hooks return the violations and their fixes after an edit,
   });
 
   // Nothing to say: no output. The best of three runs is the least disturbed by the other tests. They can still
-  // stretch every run, so a run over the limit is divided by how much they stretch a loop of known CPU time.
+  // stretch every run, so a run over the limit leaves out the time its CPU use waited for them. Any other waiting counts.
   for (const { command, tool, first } of calls) {
     const runs = (first ? [1, 2, 3] : [1]).map(() => {
       const result = run(command, tool);
-      return result.ms <= LIMIT_MS ? result : { ...result, ms: result.ms / slowdown() };
+      return result.ms <= LIMIT_MS ? result : { ...result, ms: result.ms - result.cpuMs * (slowdown() - 1) };
     });
     for (const { status, stdout, stderr } of runs) {
       assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: "", stderr: "" }, `${tool} on a clean ledger`);
