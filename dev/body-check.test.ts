@@ -33,7 +33,8 @@ test("match each entry of the two local word lists, with the original line and a
   assert.deepEqual(warnings, []);
   const rows = (file: string) => readFileSync(file, "utf8").split(/\r?\n/)
     .filter(line => line && !line.startsWith("#")).map(line => line.split("\t"));
-  const examples = ["入口", "相手", "前置き", "写しを", "実物", "見本", "置き場", "その版を", "アイデアの種", "決まり"];
+  const examples = ["入口", "相手", "前置き", "写しを", "実物", "見本", "置き場", "その版を", "アイデアの種", "決まり",
+    "製品の規則", "落ちる組", "読み解けない"];
   const literals = rows(words);
   const expressions = rows(patterns);
   assert.equal(literals.length, 22);
