@@ -6,53 +6,20 @@
 // One test on purpose: while REQ-x7kd is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { performance } from "node:perf_hooks";
 import { test } from "node:test";
-import { KIT, check, kitCopy, ledger, pathWithoutCue, violations, which } from "./run.ts";
+import { AGENTS, hooksFor, runHook } from "./edit-hook.ts";
+import { check, kitCopy, ledger, pathWithoutCue, violations, which } from "./run.ts";
 
-const AGENTS = [
-  { settings: ".claude/settings.json", edits: ["Edit", "Write", "NotebookEdit"], others: ["Bash", "Read"] },
-  { settings: ".codex/hooks.json", edits: ["apply_patch"], others: ["Bash"] },
-];
-const LIMIT_MS = 2000;
-// The other tests can stretch every run for a while, so keep trying this long for one within the limit.
-const PATIENCE_MS = 120_000;
 // Claude Code moves a longer additionalContext to a file and shows only its beginning.
 const LIMIT_CHARS = 10_000;
-
-function hooksFor(settings: string, tool: string): string[] {
-  const groups: { matcher?: string; hooks: { command: string }[] }[] =
-    JSON.parse(readFileSync(join(KIT, settings), "utf8")).hooks.PostToolUse ?? [];
-  return groups.filter(({ matcher }) => !matcher || matcher === "*" || new RegExp(`^(?:${matcher})$`).test(tool))
-    .flatMap((group) => group.hooks.map(({ command }) => command));
-}
 
 test("the PostToolUse hooks return the violations and their fixes after an edit, and never block it", (t) => {
   // The kit has pending requirements of its own, so a clean copy also shows that pending findings are not violations.
   const kit = kitCopy(t);
   const broken = join(kit, "ledger/broken.cue");
-  const toolInput = {
-    Edit: { file_path: broken, old_string: "a", new_string: "b" },
-    Write: { file_path: broken, content: "x" },
-    NotebookEdit: { notebook_path: join(kit, "n.ipynb"), new_source: "x" },
-    apply_patch: { command: "*** Begin Patch\n*** Add File: ledger/broken.cue\n+x\n*** End Patch" },
-  } as Record<string, object>;
-  // Agents may start in a subdirectory.
-  const cwd = join(kit, "src");
-  const run = (command: string, tool: string, env: { PATH?: string } = {}) => {
-    const started = performance.now();
-    const { status, stdout, stderr } = spawnSync("sh", ["-c", command], {
-      cwd, encoding: "utf8", timeout: 30_000,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: kit, MISE_TRUSTED_CONFIG_PATHS: kit, ...env },
-      input: JSON.stringify({
-        session_id: "s", transcript_path: null, cwd, permission_mode: "default", hook_event_name: "PostToolUse",
-        tool_name: tool, tool_use_id: "u", tool_input: toolInput[tool], tool_response: {},
-      }),
-    });
-    return { status, stdout, stderr, ms: performance.now() - started };
-  };
+  const run = (command: string, tool: string, env?: { PATH?: string }) => runHook(kit, command, tool, "ledger/broken.cue", env);
   const informed = (command: string, tool: string, env?: { PATH?: string }): string => {
     const { status, stdout, stderr } = run(command, tool, env);
     assert.deepEqual({ status, stderr }, { status: 0, stderr: "" }, tool);
@@ -81,16 +48,9 @@ test("the PostToolUse hooks return the violations and their fixes after an edit,
     });
   });
 
-  // Nothing to say: no output. The fastest run is the least disturbed by the other tests.
-  for (const { command, tool, first } of calls) {
-    const started = performance.now();
-    let best = Infinity;
-    do {
-      const { status, stdout, stderr, ms } = run(command, tool);
-      assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: "", stderr: "" }, `${tool} on a clean ledger`);
-      best = Math.min(best, ms);
-    } while (first && best > LIMIT_MS && performance.now() - started < PATIENCE_MS);
-    if (first) assert.ok(best <= LIMIT_MS, `${tool} took ${best.toFixed(0)} ms at best`);
+  // Nothing to say: no output. acceptance/edit-hook-time.ts measures how long this takes, away from the other tests.
+  for (const { command, tool } of calls) {
+    assert.deepEqual(run(command, tool), { status: 0, stdout: "", stderr: "" }, `${tool} on a clean ledger`);
   }
 
   // A rule violation, and a file that does not match the schema.
