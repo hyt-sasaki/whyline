@@ -5,6 +5,11 @@ whyline は、エージェント主導の開発で「なぜ作るのか（Goal�
 
 状態: 立ち上げ中（スキーマもルールもまだ変わります）
 
+## 動作環境
+
+- Node.js 24.2.0 以上
+- 対応 OS は Linux と macOS のみ（Windows は非対応）
+
 ## 新しいプロジェクトで使う
 
 [whyline-start](apm/.apm/skills/whyline-start/SKILL.md) の手順でキットを入れ、最初の目的（GOAL）、要求（REQ）とその見出し（GROUP）を書いて検査します。
