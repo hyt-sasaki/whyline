@@ -83,6 +83,10 @@ depends = ["check:ci", "check:instructions", "check:req-decisions", "check:dev-t
 description = "Run all local checks on the last fetched origin/main in a temporary worktree"
 run = "node dev/audit-weekly.ts"
 
+[tasks.combined]
+description = "Check mergeable PRs together on main and narrow down failing combinations"
+run = "node dev/combined/main.ts"
+
 [tasks.metrics]
 description = "Summarize weekly inconsistencies, gate overrides and check times (optional audit reports as arguments)"
 run = "node dev/metrics.ts"
