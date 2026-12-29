@@ -96,6 +96,13 @@ const groups: Record<string, Example[]> = {
     { path: "tools/comment.ts", check: false },
     { path: "tools/argument.ts", check: false },
   ],
+  "tasks count local wrappers as well as the scripts they run": [
+    { path: "tools/rtk", check: true },
+    { path: "tools/env", check: true },
+    { path: "dev/a.ts", check: true },
+    { path: "tools/timeout", check: true },
+    { path: "tools/timed.ts", check: true },
+  ],
   "hooks read shell bodies but keep exec arguments literal": [
     { path: "tools/nested.ts", check: true },
     { path: "tools/space ; name.ts", check: true },
@@ -138,7 +145,7 @@ function snapshot(t: TestContext, check: boolean) {
     "ledger/paths.cue": `package ledger
 paths: {"src/work.ts": "impl", "ledger/": "contract", "mise.toml": "hard", "mise.lock": "hard",
   "src/": "free", "acceptance/": "free", "data/": "free", "sample/": "free", "samples/": "free",
-  "examples/": "free", "tools/": "free", "support/": "free", ".gitignore": "free",
+  "examples/": "free", "tools/": "free", "dev/": "free", "support/": "free", ".gitignore": "free",
   "package.json": "hard", ".codex/": "check"}
 `,
     "ledger/requests.cue": "package ledger\n" + ["0002", "0003", "0004", "0005"].map(id =>
@@ -146,6 +153,7 @@ paths: {"src/work.ts": "impl", "ledger/": "contract", "mise.toml": "hard", "mise
     "src/work.ts": "\n",
     "mise.toml": '[tasks.string]\nrun = """\nnode tools/string.ts\n"""\n[tasks.array]\nrun = [\n "echo ignore",\n "node tools/array.ts",\n]\n'
       + `[tasks.commands]\nrun = ${JSON.stringify(tasks.map(task => task.run))}\n`
+      + '[tasks.local]\nrun = ["./tools/rtk test", "./tools/env node dev/a.ts", "env ./tools/timeout 5 node tools/timed.ts"]\n'
       + '[tasks.other]\nrun = "echo tools/example.ts && node tools/string.ts tools/argument.ts # node tools/comment.ts"\n',
     "package.json": JSON.stringify({ scripts: { test: "env X=1 node tools/package.ts" } }),
     ".codex/hooks.json": JSON.stringify({ hooks: { PreToolUse: [{ hooks: [

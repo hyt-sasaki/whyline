@@ -64,12 +64,12 @@ function prefix(name: string, argv: string[]): { end: number; dir?: string } {
   }
 }
 
-function unwrap(argv: string[], onPrefix?: (name: string, args: string[], dir?: string) => void) {
+function unwrap(argv: string[], onPrefix: (name: string, args: string[], dir?: string) => void) {
   for (;;) {
     const name = basename(argv[0]);
     const { end, dir } = prefix(name, argv);
     if (!end || end >= argv.length) return argv;
-    onPrefix?.(name, argv.slice(0, end), dir);
+    onPrefix(name, argv.slice(0, end), dir);
     argv = argv.slice(end);
   }
 }
@@ -135,7 +135,9 @@ export function shellPaths(text: string, source: "task" | "hook") {
     forEachChild(node, child => visit(child, expanded));
     if (node.type !== "Command" || !node.name) return;
     const words = [node.name, ...node.args];
-    const argv = unwrap(words.map(pathWord));
+    const argv = unwrap(words.map(pathWord), (_, [program]) => {
+      if (source === "task" && program.includes("/")) paths.push(program);
+    });
     const i = scriptIndex(argv);
     if (i && argv[i] !== undefined) {
       visit(parse(argv[i]), substitutions(words[words.length - argv.length + i]));
