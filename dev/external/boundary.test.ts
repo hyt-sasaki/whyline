@@ -4,7 +4,9 @@ import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { parseSync, Visitor } from "oxc-parser";
+import oxlint from "../../oxlint.config.ts";
 import { git, gitOutput } from "./git.ts";
 import { names, partners } from "./partners.ts";
 
@@ -235,7 +237,7 @@ test("例外を消すと使う場所で落ち、使わない例外は残せる",
   }
 });
 
-test("check:deps と Oxlint が外部の読み込みと再公開をファイルごとに 1 回だけ示す", () => {
+test("check:deps と Oxlint が外部の読み込みと再公開をファイルごとに 1 回だけ示す", async () => {
   const direct = "src/ なら src/external/、dev/ なら dev/external/ の関数を使う。なければ足す";
   const declare = "先に package.json に加える PR を出す";
   const reexport = "そのまま再公開するのをやめ";
@@ -259,6 +261,8 @@ test("check:deps と Oxlint が外部の読み込みと再公開をファイル�
     ["new/tools/check.mjs", 'import "unbash"', direct],
     ["new/external/other.mjs", 'import "typescript"', direct],
     ["src/external/public.ts", 'export * from "unbash"', reexport],
+    ["src/external/mixed.ts", 'import { parse } from "unbash"; export * from "unbash"; parse("ls")', reexport],
+    ["dev/external/named.ts", 'import { parse } from "unbash"; export { parse } from "unbash"; parse("ls")', reexport],
     ["dev/external/types.ts", 'export type { SyntaxNode } from "unbash"', reexport],
     ["dev/external/process.ts", 'export { exec } from "node:child_process"', reexport],
     ["src/external/missing.ts", 'import { run } from "execa"', declare],
@@ -280,8 +284,10 @@ test("check:deps と Oxlint が外部の読み込みと再公開をファイル�
     writeFileSync(join(cwd, file), source);
   };
   for (const [file, source] of bad) put(file, source);
-  const indirect = ["src/external/again.ts", "dev/external/nested/again.ts"];
+  const indirect = ["src/external/again.ts", "dev/external/nested/again.ts", "dev/external/again.mjs"];
   for (const file of indirect) put(file, 'import { parse } from "unbash"; export { parse };');
+  put("src/external/type.ts", 'import type { SyntaxNode } from "unbash"; export type { SyntaxNode };');
+  indirect.push("src/external/type.ts");
   put("src/external/use.ts", 'import { parse } from "unbash"; export function read(s: string) { return parse(s); }');
   put("dev/external/use.ts", 'import "typescript"; import "node:module"; import "node:child_process";');
   put("src/local.ts", 'import { join } from "node:path"; export { join };');
@@ -298,31 +304,44 @@ test("check:deps と Oxlint が外部の読み込みと再公開をファイル�
   put("package.json", JSON.stringify({
     type: "module", dependencies: { unbash: "*", oxigraph: "*" }, devDependencies: { marked: "*", typescript: "*" },
   }));
-  for (const file of ["tsconfig.json", "oxlint.config.ts"]) copyFileSync(join(kit, file), join(cwd, file));
+  for (const file of ["tsconfig.json", "config/tsconfig.json"]) {
+    mkdirSync(dirname(join(cwd, file)), { recursive: true });
+    copyFileSync(join(kit, file), join(cwd, file));
+  }
   symlinkSync(join(kit, "node_modules"), join(cwd, "node_modules"), "junction");
 
-  function run(status: number, ...args: string[]) {
-    const result = spawnSync(process.execPath, args, { cwd, encoding: "utf8", timeout: 30_000 });
-    assert.ifError(result.error);
-    assert.equal(result.status, status, result.stderr + result.stdout);
-    return result.stdout;
+  // 違反側と通る側で、解析ツールの読み込みは 1 回にする。
+  const original = process.cwd();
+  try {
+    process.chdir(cwd);
+    const { check }: { check: () => Promise<{ output: string; exitCode: number }> } =
+      await import(pathToFileURL(join(kit, ".dependency-cruiser.mjs")).href);
+    const { output, exitCode } = await check();
+    assert.notEqual(exitCode, 0, output);
+    const reports = output.split(/^  error /m).slice(1);
+    assert.equal(reports.length, bad.length, output);
+    for (const [file, , advice] of bad) {
+      const report = reports.filter(line => line.includes(`: ${file} → `));
+      assert.equal(report.length, 1, file + "\n" + output);
+      assert.ok(report[0].includes(advice), report[0]);
+      put(file, "");
+    }
+    // #494 で移したあとも、使わなくなった許可が検査を止めない。
+    put("src/kernel/changes.ts", 'import { read } from "../external/use.ts";');
+    const fixed = await check();
+    assert.equal(fixed.exitCode, 0, fixed.output);
+    assert.match(fixed.output, /no dependency violations/);
+  } finally {
+    process.chdir(original);
   }
-  const check = join(kit, ".dependency-cruiser.mjs");
-  const output = run(1, check);
-  const reports = output.split(/^  error /m).slice(1);
-  assert.equal(reports.length, bad.length, output);
-  for (const [file, , advice] of bad) {
-    const report = reports.filter(line => line.includes(`: ${file} → `));
-    assert.equal(report.length, 1, file + "\n" + output);
-    assert.ok(report[0].includes(advice), report[0]);
-    put(file, "");
-  }
-  // #494 で移したあとも、使わなくなった許可が検査を止めない。
-  put("src/kernel/changes.ts", 'import { read } from "../external/use.ts";');
-  assert.match(run(0, check), /no dependency violations/);
-
-  const lint = run(1, "node_modules/oxlint/bin/oxlint", "--format=json", ...indirect, "src/external/use.ts", "src/local.ts");
-  const { diagnostics }: { diagnostics: { filename: string; code: string; severity: string }[] } = JSON.parse(lint);
-  assert.deepEqual(diagnostics.map(d => [d.filename, d.code, d.severity]).sort(),
-    indirect.map(file => [file, "unicorn(prefer-export-from)", "error"]).sort());
+  // 再公開の判定に型は要らない。対象とフォルダー別の規則をそのまま一時リポジトリで使う。
+  put(".oxlintrc.json", JSON.stringify({ ignorePatterns: oxlint.ignorePatterns, overrides: oxlint.overrides }));
+  const lint = spawnSync(process.execPath, [
+    "node_modules/oxlint/bin/oxlint", "--format=json", "--threads=1", ...indirect, "src/external/use.ts", "src/local.ts",
+  ], { cwd, encoding: "utf8", timeout: 30_000 });
+  assert.ifError(lint.error);
+  assert.equal(lint.status, 1, lint.stderr + lint.stdout);
+  const { diagnostics }: { diagnostics: { filename: string; code: string; severity: string }[] } = JSON.parse(lint.stdout);
+  assert.deepEqual(diagnostics.map(d => `${d.filename} ${d.code} ${d.severity}`).sort(),
+    indirect.map(file => `${file} unicorn(prefer-export-from) error`).sort());
 });
