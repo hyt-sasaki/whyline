@@ -67,13 +67,20 @@ run = "node node_modules/oxlint/bin/oxlint --format=default"
 description = "Reject comments that disable linting or type checking"
 run = "node dev/check-lint-comments.ts"
 
+[tasks."check:lint-suppressions"]
+description = "Reject increases in the total number of Oxlint suppressions"
+run = "node dev/check-lint-suppressions.ts"
+
 [tasks."check:deps"]
 description = "Check imports between the CLI, tools and kernel and reject cycles"
 run = "node .dependency-cruiser.mjs"
 
 [tasks."check:ci"]
 description = "Checks that block merging a pull request"
-depends = ["check:skill-links", "check:ledger", "check:goal-completion", "check:types", "check:deps", "scenarios", "check:skills", "check:workflows"]
+depends = ["check:skill-links", "check:ledger", "check:goal-completion", "check:types", "check:deps", "check:lint-suppressions", "scenarios", "check:skills", "check:workflows"]
+# Measure the edit hook alone: this runs after depends and, in `mise run check`, after the other checks too.
+wait_for = ["check:*"]
+run = "node --test acceptance/edit-hook-time.ts"
 
 [tasks.check]
 description = "All checks; must pass before pushing"
@@ -82,6 +89,10 @@ depends = ["check:ci", "check:instructions", "check:req-decisions", "check:dev-t
 [tasks."audit:weekly"]
 description = "Run all local checks on the last fetched origin/main in a temporary worktree"
 run = "node dev/audit-weekly.ts"
+
+[tasks.combined]
+description = "Check mergeable PRs together on main and narrow down failing combinations"
+run = "node dev/combined/main.ts"
 
 [tasks.metrics]
 description = "Summarize weekly inconsistencies, gate overrides and check times (optional audit reports as arguments)"
