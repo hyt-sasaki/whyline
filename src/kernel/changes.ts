@@ -18,10 +18,10 @@ export { pathMismatches } from "./paths.ts";
 
 // Inspect literal run strings and arrays of strings, never executing repository tasks.
 // Shell expansion, inline code and arbitrary interpreter options are not resolved.
-function taskPaths(mise: string, manifest: string): string[] {
+function taskPaths(mise: string, manifest: string, parse: (path: string, text: string) => unknown): string[] {
   const commands: string[] = [];
   if (mise) {
-    const config = readToml(mise) as { tasks?: Record<string, { run?: unknown }> };
+    const config = parse("mise.toml", mise) as { tasks?: Record<string, { run?: unknown }> };
     for (const task of Object.values(config.tasks ?? {})) {
       const run = task?.run;
       if (typeof run === "string") commands.push(run);
@@ -29,7 +29,7 @@ function taskPaths(mise: string, manifest: string): string[] {
     }
   }
   if (manifest) {
-    const pkg = JSON.parse(manifest) as { scripts?: Record<string, unknown> };
+    const pkg = parse("package.json", manifest) as { scripts?: Record<string, unknown> };
     commands.push(...Object.values(pkg.scripts ?? {}).filter((item): item is string => typeof item === "string"));
   }
   return commands.flatMap((command) => {
@@ -104,12 +104,20 @@ export function trackedFiles(ref: string) {
   return { regular, paths, gitlinks };
 }
 
-function inspectSnapshot(ref: string, files: Set<string>, eitherRef: Set<string>, needTable: boolean) {
+function inspectSnapshot(ref: string, files: Set<string>, eitherRef: Set<string>, needTable: boolean, label = ref) {
   const read = (path: string) => files.has(path) ? git("show", `${ref}:${path}`) : "";
-  const check = new Set(taskPaths(read("mise.toml"), read("package.json")).filter((path) => files.has(path)));
+  const parse = (path: string, text: string): unknown => {
+    try {
+      return path.endsWith(".toml") ? readToml(text) : JSON.parse(text);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`${label}:${path} ${reason}`, { cause: error });
+    }
+  };
+  const check = new Set(taskPaths(read("mise.toml"), read("package.json"), parse).filter((path) => files.has(path)));
   for (const path of [".claude/settings.json", ".codex/hooks.json", ".codex/config.toml"]) {
     if (!files.has(path)) continue;
-    const settings = path.endsWith(".toml") ? readToml(read(path)) : JSON.parse(read(path));
+    const settings = parse(path, read(path));
     for (const file of hookPaths(settings)) if (files.has(file)) check.add(file);
   }
   const tests = [...files].filter((path) => path.startsWith("acceptance/") && path.endsWith(".test.ts"))
@@ -159,7 +167,7 @@ function changes(committed: CommittedChanges, after: ReturnType<typeof trackedFi
   const eitherRef = new Set([...before.regular, ...after.regular]);
   const changedTable = paths.includes(PATH_TABLE);
   const from = inspectSnapshot(fork, before.regular, eitherRef, review || changedTable || deleted);
-  const to = inspectSnapshot(head, after.regular, eitherRef, review || changedTable);
+  const to = inspectSnapshot(head, after.regular, eitherRef, review || changedTable, "HEAD");
   const check = new Set([...from.check, ...to.check]);
   const gitlinks = new Set([...before.gitlinks, ...after.gitlinks]);
   const baseSnapshot = { table: from.table, files: new Set(before.paths) };
