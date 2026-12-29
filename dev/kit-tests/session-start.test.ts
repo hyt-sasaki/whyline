@@ -54,7 +54,7 @@ test("the installed SessionStart commands pass the roadmap or a single explanati
   query("exit 0");
   check(context("whyline の残りの計画はありません。"));
   query("echo partial; echo 'invalid ledger' >&2; exit 2");
-  check(context(retry));
+  check(retry);
   const rows = '{"next":"start","id":"GOAL-0001"}\n{"next":"revisit","id":"DEC-0001"}\n';
   query(`printf '%s' '${rows}'`);
   check(context("whyline の残りの計画（whyline query roadmap の出力。1 行に 1 件）:\n" + rows));
@@ -67,5 +67,5 @@ test("the installed SessionStart commands pass the roadmap or a single explanati
   }
   check(retry, { PATH: bin, MISE_DATA_DIR: join(root, "empty"), MISE_INSTALLS_DIR: join(root, "empty/installs") });
   unlinkSync(cli);
-  check(context(retry));
+  check(retry);
 });
