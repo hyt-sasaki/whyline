@@ -22,7 +22,30 @@ export function copyEnvironment(home: string) {
   return env;
 }
 
-export function checkCopy(cwd: string, home: string) {
+function runCheck(cwd: string, env: NodeJS.ProcessEnv, report: string, task?: string) {
+  // レポートから渡す名前がオプションや複数のタスクを選ぶパターンにならないようにする。
+  if (task !== undefined && !/^\w[\w:.-]*$/.test(task)) throw new Error("検査名を 1 つに特定できません。");
+  // check:ci などは依存タスクを持つ。再試行と絞り込みではその検査自体だけを動かす。
+  const target = task === undefined ? ["check"] : ["--skip-deps", task];
+  const check = spawnSync("mise", ["run", "--continue-on-error", "--report-file", report, ...target],
+    { cwd, env, stdio: ["ignore", 2, 2] });
+  try {
+    const { version, tasks, status } = JSON.parse(readFileSync(report, "utf8")) as {
+      version: number; tasks: { name: string; status: string }[]; status: string;
+    };
+    if (version !== 1 || check.status === null || !tasks.some(t => t.name === (task ?? "check")) ||
+      (task !== undefined && tasks.some(t => t.name !== task)) ||
+      tasks.some(t => !["passed", "failed"].includes(t.status) || !t.name || typeof t.name !== "string")) throw new Error();
+    const failed = [...new Set(tasks.filter(t => t.status === "failed").map(t => t.name))].sort();
+    const passed = failed.length === 0;
+    if (status !== (passed ? "passed" : "failed") || passed !== (check.status === 0)) throw new Error();
+    return failed;
+  } catch {
+    throw new Error("検査の結果を確認できません。mise run の --report-file 対応と中断の有無を確認してください。");
+  }
+}
+
+export function checkCopy(cwd: string, home: string, task?: string) {
   const env = {
     ...copyEnvironment(home), MISE_TRUSTED_CONFIG_PATHS: cwd, MISE_CEILING_PATHS: dirname(cwd),
     MISE_SYSTEM_CONFIG_DIR: devNull,
@@ -31,20 +54,14 @@ export function checkCopy(cwd: string, home: string) {
   const setup = spawnSync("mise", ["run", "setup"], { cwd, env, stdio: ["ignore", 2, 2] });
   if (setup.status !== 0) throw new Error("mise run setup に失敗しました。依存の取得とツールの版を確認してください。");
   const ready = Date.now();
-  const report = join(home, "report.json");
-  const check = spawnSync("mise", ["run", "--continue-on-error", "--report-file", report, "check"],
-    { cwd, env, stdio: ["ignore", 2, 2] });
-  try {
-    const { version, tasks, status } = JSON.parse(readFileSync(report, "utf8")) as {
-      version: number; tasks: { name: string; status: string }[]; status: string;
-    };
-    if (version !== 1 || check.status === null || !tasks.some(t => t.name === "check") ||
-      tasks.some(t => !["passed", "failed"].includes(t.status) || !t.name || typeof t.name !== "string")) throw new Error();
-    const failed = tasks.filter(t => t.status === "failed").map(t => t.name).sort();
-    const passed = failed.length === 0;
-    if (status !== (passed ? "passed" : "failed") || passed !== (check.status === 0)) throw new Error();
-    return { failed, setupMs: ready - start, checkMs: Date.now() - ready };
-  } catch {
-    throw new Error("検査の結果を確認できません。mise run の --report-file 対応と中断の有無を確認してください。");
+  // 毎回別のファイルに書かせ、中断したときに前の検査の結果を読まない。
+  let attempt = 0;
+  const run = (name?: string) => runCheck(cwd, env, join(home, `report-${attempt++}.json`), name);
+  const failed = [];
+  const unstable = [];
+  for (const name of run(task)) {
+    if (run(name).length) failed.push(name);
+    else unstable.push(name);
   }
+  return { failed, ...(unstable.length ? { unstable } : {}), setupMs: ready - start, checkMs: Date.now() - ready };
 }

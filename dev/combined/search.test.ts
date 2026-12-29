@@ -29,14 +29,36 @@ test("対象なしなら走らせず、全体が通れば main も個々の PR �
 });
 
 test("同時に落ちた検査は別々に絞る。単独の失敗を組み合わせの失敗として示さない", () => {
-  const r = search(batch(1, 2, 3), pulls => {
-    if (includes(pulls, 1, 2)) return check("tools", "types");
-    return includes(pulls, 1) ? check("types") : check();
+  const tasks: (string | undefined)[] = [];
+  const r = search(batch(1, 2, 3), (pulls, task) => {
+    tasks.push(task);
+    const failed = [];
+    if (includes(pulls, 1, 2)) failed.push("tools");
+    if (includes(pulls, 1)) failed.push("types");
+    return check(...failed.filter(name => !task || name === task));
   });
   assert.deepEqual(r.groups.map(g => [g.pulls, "failed" in g && g.failed]), [
     [[1, 2], ["tools"]], [[1], ["types"]],
   ]);
   assert.deepEqual(r.remaining, [3]);
+  assert.deepEqual(r.trials.map(t => t.task), tasks);
+  assert.deepEqual(r.trials.filter(t => !("task" in t)).map(t => t.pulls), [[1, 2, 3], [], [3]]);
+  for (const task of ["tools", "types"]) {
+    assert.deepEqual(r.trials.filter(t => t.task === task).map(t => t.pulls), [[3], [1, 2], [2], [1]]);
+  }
+});
+
+test("絞り込みで通った組も全検査で確かめ、別の失敗を見つける", () => {
+  const r = search(batch(1, 2), (pulls, task) => {
+    if (includes(pulls, 1)) return check("types");
+    if (includes(pulls, 2) && !task) return check("tools");
+    return check();
+  });
+  assert.deepEqual(r.trials.map(t => [t.pulls, t.task]), [
+    [[1, 2], undefined], [[], undefined], [[2], "types"], [[1], "types"], [[2], undefined],
+  ]);
+  assert.deepEqual(r.groups.map(g => [g.pulls, "failed" in g && g.failed]), [[[1], ["types"]], [[2], ["tools"]]]);
+  assert.deepEqual(r.remaining, []);
 });
 
 test("両半分をまたぐ 2 本を絞り、残った組を確かめる。同じ組は一度だけ試す", () => {

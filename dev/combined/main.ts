@@ -14,6 +14,9 @@ setup と check は使い捨ての作業コピーで動きます。OS は共有�
 mise run の --report-file が必要です。標準出力の JSON には対象と順序（ordered）、対象外（skipped）、
 先行 PR 待ち（waiting）、試した組（trials）、絞った組（groups）と残り（remaining）が出ます。
 groups の required は前提、excluded は一緒に外した PR、deferred はその後続です。
+落ちた検査だけを同じ作業コピーでもう 1 度動かし、通れば trials の unstable に、再び落ちれば failed に名前を残します。
+失敗の原因を絞るときは対象の検査だけを動かし、trials の task に名前を記録します。
+残った組と main の確認ではすべての検査を動かし、task は付けません。
 同じ検査名の失敗を追います。同じ原因か、別の順でも再現するか、ほかにも組があるかは分かりません。
 main でも落ちる検査（baseline）があれば、残りを合格とは判定しません。
 進捗と個々の検査の出力は標準エラーです。

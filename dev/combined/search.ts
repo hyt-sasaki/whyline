@@ -3,7 +3,7 @@ import { mergeOrder } from "../dashboard/graph.ts";
 export type Pull = { number: number; head: string; before: number[] };
 export type Trial =
   | { conflict: number; mergeMs: number }
-  | { failed: string[]; tree: string; mergeMs: number; setupMs: number; checkMs: number };
+  | { failed: string[]; unstable?: string[]; tree: string; mergeMs: number; setupMs: number; checkMs: number };
 
 export function order(pulls: Pull[]) {
   const ready = new Set<number>();
@@ -53,14 +53,16 @@ function narrow(pulls: Pull[], fails: (subset: Pull[]) => boolean) {
   return group;
 }
 
-export function search(ordered: Pull[], run: (pulls: Pull[]) => Trial) {
-  const trials = new Map<string, Trial & { pulls: number[] }>();
-  function test(pulls: Pull[]) {
+export function search(ordered: Pull[], run: (pulls: Pull[], task?: string) => Trial) {
+  const trials = new Map<string, Trial & { pulls: number[]; task?: string }>();
+  function test(pulls: Pull[], task?: string) {
     const ids = numbers(pulls);
-    const key = ids.join(",");
+    // 残った組の全検査に、絞り込みで 1 つだけ動かした結果を使わない。
+    const key = JSON.stringify([ids, task]);
     const known = trials.get(key);
     if (known) return known;
-    const result = { pulls: ids, ...run(pulls) };
+    const trial = run(pulls, task);
+    const result = { pulls: ids, ...trial, ...(task !== undefined && "failed" in trial ? { task } : {}) };
     trials.set(key, result);
     return result;
   }
@@ -87,7 +89,7 @@ export function search(ordered: Pull[], run: (pulls: Pull[]) => Trial) {
       for (const task of result.failed) {
         if (baseline.includes(task)) continue;
         const group = narrow(remaining, subset => {
-          const smaller = test(subset);
+          const smaller = test(subset, task);
           return "failed" in smaller && smaller.failed.includes(task);
         });
         findings.push({ group, cause: { failed: [task] } });

@@ -36,11 +36,15 @@ function fixture(t: TestContext) {
   writeFileSync(join(cwd, "mise.toml"), `
 [tasks.setup]
 run = "node test.mjs setup"
+[tasks.ready]
+run = "mkdir ready"
 [tasks.check]
+depends = ["ready"]
 run = "node test.mjs check"
 `);
+  const attempts = join(dir, "attempts");
   writeFileSync(join(cwd, "test.mjs"), `
-import { existsSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 for (const key of ["GH_TOKEN", "GITHUB_TOKEN", "SSH_AUTH_SOCK", "NPM_TOKEN", "OTHER_SECRET"]) {
@@ -53,8 +57,10 @@ const [base, head] = execFileSync("git", ["rev-parse", "refs/remotes/origin/main
 assert.equal(base, head);
 const setup = process.argv[2] === "setup";
 assert.equal(existsSync("prepared"), !setup);
-writeFileSync(setup ? "prepared" : "checked", "", { flag: "wx" });
-if (setup ? existsSync("bad-setup") : existsSync("left") && existsSync("right")) process.exitCode = 1;
+const pair = !setup && existsSync("left") && existsSync("right");
+if (!setup) appendFileSync(${JSON.stringify(attempts)}, JSON.stringify([process.cwd(), existsSync("ready")]) + "\\n");
+writeFileSync(setup ? "prepared" : pair && existsSync("checked") ? "retried" : "checked", "", { flag: "wx" });
+if (setup ? existsSync("bad-setup") : pair) process.exitCode = 1;
 `);
   git("add", "mise.toml", "test.mjs");
   git("commit", "-qm", "main");
@@ -66,7 +72,7 @@ if (setup ? existsSync("bad-setup") : existsSync("left") && existsSync("right"))
     git("commit", "-qm", text);
     return git("rev-parse", "HEAD");
   }
-  function run(first: string, second: string, missingParent?: string) {
+  function run(first: string, second: string, { missingParent, file }: { missingParent?: string; file?: boolean } = {}) {
     git("switch", "-q", "main");
     if (missingParent) {
       const full = cwd;
@@ -91,7 +97,14 @@ process.exitCode = require("node:child_process").spawnSync("git", args, { stdio:
     writeFileSync(join(cwd, "mise.toml"), task);
     symlinkSync(join(root, "dev"), join(cwd, "dev"), "dir");
     writeFileSync(join(home, "private"), "呼び出し元の設定");
-    writeFileSync(join(cwd, "gh"), `#!/usr/bin/env node
+    const args = ["run", "combined"];
+    if (file) {
+      writeFileSync(join(cwd, "prs.json"), JSON.stringify({ main, pulls: [
+        { number: 101, head: first, before: [] }, { number: 102, head: second, before: [] },
+      ] }));
+      args.push("prs.json");
+    }
+    writeFileSync(join(cwd, "gh"), file ? "#!/bin/sh\ntouch github-called\nexit 1\n" : `#!/usr/bin/env node
 const { fixture } = require(${JSON.stringify(join(root, "dev/dashboard/fixture.ts"))});
 const f = fixture();
 const ids = ["${first}", "${second}"];
@@ -112,7 +125,7 @@ console.log(JSON.stringify(path === "git/ref/heads/main" ? ref : f.api(method, p
     const before = git("status", "--porcelain");
     const refs = git("show-ref");
     const remotes = git("remote", "-v");
-    const output = spawnSync("mise", ["run", "combined"], { cwd, encoding: "utf8", timeout: 60_000, env: {
+    const output = spawnSync("mise", args, { cwd, encoding: "utf8", timeout: 60_000, env: {
       PATH: [cwd, process.env.PATH].join(delimiter), HOME: home, TMPDIR: dir, MISE_TRUSTED_CONFIG_PATHS: cwd,
       GH_TOKEN: "dummy", GITHUB_TOKEN: "dummy", SSH_AUTH_SOCK: "dummy", NPM_TOKEN: "dummy", OTHER_SECRET: "dummy",
     } });
@@ -123,7 +136,7 @@ console.log(JSON.stringify(path === "git/ref/heads/main" ? ref : f.api(method, p
     assert.ok(!readdirSync(dir).some(file => file.startsWith("whyline-")));
     return output;
   }
-  return { head, run };
+  return { head, run, attempts };
 }
 
 test("2 本の head の親子関係を補い、秘密を渡さずに 1 回だけ検査する", t => {
@@ -135,27 +148,63 @@ test("2 本の head の親子関係を補い、秘密を渡さずに 1 回だけ
   assert.equal(result.status, "passed");
   assert.deepEqual(result.ordered[1].before, [102]);
   assert.deepEqual(result.trials.map((r: { pulls: number[] }) => r.pulls), [[102, 101]]);
+  assert.ok(!("task" in result.trials[0]));
+  assert.ok(!("unstable" in result.trials[0]));
+});
+
+test("ファイル指定で 2 件が初回だけ落ちても、準備と通った検査は繰り返さず、両方の PR を残す", t => {
+  const { head, run } = fixture(t);
+  const parent = head("first", "parent");
+  const child = head("mise.toml", `
+[tasks.setup]
+run = "mkdir prepared"
+[tasks.ready]
+run = "mkdir prepared/ready"
+[tasks."check:one"]
+depends = ["ready"]
+run = "if test ! -e prepared/ready/one; then touch prepared/ready/one; exit 1; fi"
+[tasks."check:two"]
+run = "if test ! -e prepared/two; then touch prepared/two; exit 1; fi"
+[tasks.check]
+depends = ["check:one", "check:two"]
+`, parent);
+  const output = run(child, parent, { file: true });
+  assert.equal(output.status, 0, output.stderr);
+  const result = JSON.parse(output.stdout);
+  assert.equal(result.status, "passed");
+  assert.deepEqual(result.ordered[1].before, [102]);
+  assert.deepEqual(result.remaining, [102, 101]);
+  assert.deepEqual(result.groups, []);
+  assert.equal(result.trials.length, 1);
+  assert.deepEqual(result.trials[0].failed, []);
+  assert.deepEqual(result.trials[0].unstable, ["check:one", "check:two"]);
+  assert.ok(!("task" in result.trials[0]));
 });
 
 test("浅い clone に全 head があっても、欠けている親を含む履歴を取得してから重ねる", t => {
   const { head, run } = fixture(t);
   const middle = head("middle", "missing");
   const first = head("first", "parent", middle);
-  const output = run(head("second", "child", first), first, middle);
+  const output = run(head("second", "child", first), first, { missingParent: middle });
   assert.equal(output.status, 0, output.stderr);
   const result = JSON.parse(output.stdout);
   assert.equal(result.checks, 1);
   assert.deepEqual(result.ordered[1].before, [102]);
 });
 
-test("行の競合がなくても重ねると落ちる 2 本を示す", t => {
-  const { head, run } = fixture(t);
+test("重ねると落ちる 2 本は同じコピーで 1 回だけ再試行し、失敗した検査だけを絞る", t => {
+  const { head, run, attempts } = fixture(t);
   const output = run(head("left", "a"), head("right", "b"));
   assert.equal(output.status, 1, output.stderr);
   const result = JSON.parse(output.stdout);
   assert.deepEqual(result.groups[0].excluded, [101, 102]);
   assert.deepEqual(result.groups[0].failed, ["check"]);
   assert.equal(result.trials.length, 4);
+  const runs = readFileSync(attempts, "utf8").trim().split("\n").map(line => JSON.parse(line) as [string, boolean]);
+  // 2 本を合わせた検査とその再試行、main、絞り込みの 2 回。最後の 2 回は ready なし。
+  assert.deepEqual(runs.map(([, ready]) => ready), [true, true, true, false, false]);
+  assert.equal(runs[0][0], runs[1][0]);
+  assert.deepEqual(result.trials.map((r: { task?: string }) => r.task), [undefined, undefined, "check", "check"]);
 });
 
 test("Git の競合は検査の失敗と区別する", t => {

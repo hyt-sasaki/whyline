@@ -41,7 +41,7 @@ function prepare(store: string, main: string, pulls: Pull[]) {
 }
 
 // 試す組ごとに独立した Git を作る。元の作業ツリー、設定、リモート、オブジェクトは共有しない。
-function trial(store: string, main: string, pulls: Pull[]) {
+function trial(store: string, main: string, pulls: Pull[], task?: string) {
   const start = Date.now();
   using dir = mkdtempDisposableSync(join(tmpdir(), "whyline-combined-"));
   const home = join(dir.path, "home");
@@ -66,7 +66,7 @@ function trial(store: string, main: string, pulls: Pull[]) {
   // 1 本の差分に対する規則は各 PR の CI で確認済み。ここではマージ後の main として検査する。
   git("update-ref", "refs/remotes/origin/main", "HEAD");
   const tree = git("rev-parse", "HEAD^{tree}").trim();
-  return { tree, mergeMs: Date.now() - start, ...checkCopy(cwd, home) };
+  return { tree, mergeMs: Date.now() - start, ...checkCopy(cwd, home, task) };
 }
 
 export function combine(main: string, pulls: Pull[]) {
@@ -84,9 +84,9 @@ export function combine(main: string, pulls: Pull[]) {
   }
   using store = mkdtempDisposableSync(join(tmpdir(), "whyline-commits-"));
   const { ordered, waiting } = pulls.length ? prepare(store.path, main, pulls) : { ordered: [], waiting: [] };
-  const result = search(ordered, subset => {
+  const result = search(ordered, (subset, task) => {
     console.error("main", main, ...subset.map(p => `#${p.number} ${p.head}`));
-    return trial(store.path, main, subset);
+    return trial(store.path, main, subset, task);
   });
   return { main, ordered, waiting, ...result };
 }
