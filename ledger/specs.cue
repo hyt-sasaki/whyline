@@ -423,7 +423,7 @@ nodes: "REQ-vvf7": {
 nodes: "GROUP-m6nf": {
 	kind:  "Group"
 	title: "雛形とスキル"
-	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-pap6", "REQ-w9qt", "REQ-tv22", "REQ-bt3z"]
+	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-pap6", "REQ-w9qt", "SPEC-5wnr", "REQ-tv22", "REQ-bt3z"]
 }
 
 nodes: "REQ-mvyg": {
@@ -445,7 +445,7 @@ nodes: "REQ-csb2": {
 nodes: "REQ-pap6": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "whyline init を再実行しても、人が書いたファイル（定義ファイルの中身、paths.cue、src）を上書きしない"
+	statement: "whyline init を再実行すると、init が置くファイルのうち、なくなったものだけを、init が置く中身で戻す。残っているファイルは、人が書いたもの（定義ファイルの中身、paths.cue、src）も含めて変えない"
 	verify:    "test"
 	category:  "function"
 }
@@ -456,6 +456,15 @@ nodes: "REQ-w9qt": {
 	statement: "キットが配る lint・依存・型の設定は、製品にコピーせず、npm パッケージの設定を読み込む薄いファイルで使う。どれを使うかは製品が選ぶ。キットの版を上げると、選んだ設定の規則が更新される"
 	verify:    "test"
 	category:  "constraint"
+}
+
+nodes: "SPEC-5wnr": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "キットの 3 層の見本を使う製品で、lint か依存の設定に指定したフォルダーが 1 つでも見つからなければ、その検査は失敗し、見つからないフォルダーの名前を出す"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-w9qt"]
 }
 
 nodes: "REQ-tv22": {

@@ -447,6 +447,15 @@ nodes: "DEC-p6zk": {
 	supersedes:    ["DEC-3cs0"]
 }
 
+nodes: "DEC-7qhm": {
+	kind:          "Decision"
+	title:         "3 層の見本に指定したフォルダーがないときは、対象なしで通さず、検査を失敗させる"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "フォルダーの名前を変えたり書き間違えたりすると、検査の対象が 0 件になり、違反があっても通る。製品はそれに気づけない。警告だけ出して通す案は、終了コードしか見ない CI で見落とすので選ばない"
+	depends_on:    ["SPEC-5wnr"]
+}
+
 nodes: "DEC-54cd": {
 	kind:          "Decision"
 	title:         "whyline check は、変更の検査がどのコミットの範囲を見たかを毎回出す"

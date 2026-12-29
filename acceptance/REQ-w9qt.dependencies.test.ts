@@ -63,11 +63,6 @@ test("dependencies against the 3 layers are rejected in the folders the product 
   assert.ok(found.length > 0, "the cycle was not found");
   for (const edge of found) assert.ok(edge.split(" -> ").every((file) => circle.includes(file)), edge);
 
-  // A folder that was renamed or mistyped must not turn the check off.
-  const gone = cruise(product(t, loaders("src/order", "src/gone")));
-  assert.notEqual(gone.status, 0, "a folder that does not exist was accepted");
-  assert.match(gone.all, /src\/gone/);
-
   // dependency-cruiser exits 0 when it has no parser for TypeScript and so analyses nothing.
   // The kit's settings must not let that look like a pass.
   const blind = product(t, { ...files, "node_modules/typescript": null, "node_modules/@swc": null });
