@@ -125,7 +125,9 @@ function violations(files: string[], read: (file: string) => string, list = part
     for (const place of partner.places) {
       const targets = files.filter(file => covers(place, file));
       if (targets.length && !targets.some(file => uses.get(file)!.has(partner))) {
-        errors.push(`${place}: ${partner.name} を使っていません。dev/external/partners.ts の ${partner.name} の行からこの場所を除く`);
+        const order = /^(?:src|apm)\//.test(place)
+          ? "。実装と一覧は同じ PR で変えられないので、先に一覧だけの PR で、この場所を移す前と移した後のファイルをどちらも含むフォルダに替え、実装の PR のあとで絞る" : "";
+        errors.push(`${place}: ${partner.name} を使っていません。dev/external/partners.ts の ${partner.name} の行からこの場所を除く${order}`);
       }
     }
   }
@@ -269,7 +271,12 @@ test("既存ファイルの未使用の許可を相手ごとに示し、まだ�
   const stale = violations([file], () => 'spawnSync("git", args); // execFileSync("tar", args)',
     partners.filter(p => p.name === "git" || p.name === "tar"));
   assert.equal(stale.length, 1);
-  assert.match(stale[0], /^dev\/external\/git\.ts: tar を使っていません。.*partners\.ts.*除く/);
+  assert.match(stale[0], /^dev\/external\/git\.ts: tar を使っていません。.*partners\.ts.*除く$/);
+  // 実装の PR では一覧を直せないので、先に一覧だけを変える順番も示す。
+  const moved = (places: string[]) => violations(["src/old.ts", "src/new.ts"],
+    path => path === "src/new.ts" ? 'import "marked"' : "", [{ name: "marked", imports: ["marked"], places }]);
+  assert.match(moved(["src/old.ts", "src/new.ts"]).join(), /^src\/old\.ts: .*先に一覧だけの PR で.*フォルダに替え、実装の PR のあとで絞る$/);
+  assert.deepEqual(moved(["src/"]), []);
   assert.deepEqual(violations(["src/new.ts"], () => "", [{ name: "未導入", places: ["src/external/missing.ts"] }]), []);
   const marked = partners.filter(p => p.name === "marked");
   assert.equal(violations(["dev/a.ts"], () => "", marked).length, 1);
