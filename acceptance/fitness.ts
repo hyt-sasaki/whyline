@@ -5,6 +5,7 @@ type Measurement = {
   name: string;
   for: `${"REQ" | "SPEC" | "CHAR"}-${string}`;
   measured: { env: string; when: string; state: string };
+  // 測り直し方ではなく、何を変えれば値が下がるかを書く
   whenExceeded: string;
   retireWhen: string;
   value: number;

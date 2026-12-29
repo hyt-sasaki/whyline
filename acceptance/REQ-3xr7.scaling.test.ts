@@ -77,7 +77,7 @@ test("doubling the number of REQs between 2, 4 and 8 copies takes at most 2.5 ti
       when: "受け入れテストのたび",
       state: "現在の REQ 件数の 2 倍、4 倍、8 倍を順に 3 回ずつ測り、CPU 時間の中央値を隣り合う件数で比べる",
     },
-    whenExceeded: "node --test acceptance/REQ-3xr7.scaling.test.ts を実行し、ratios で上限を超えた区間を確認してください。",
+    whenExceeded: "src/ と rules/ の変更から、REQ どうしを総当たりで比べる処理を探し、件数に比例する時間で済むように直してください。超えた区間は ratios にあります。",
     retireWhen: "whyline check が REQ を全件検査しなくなったとき",
     value: Math.max(...ratios),
     limit: 2.5,
