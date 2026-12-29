@@ -7,8 +7,8 @@ whyline は、エージェント主導の開発で「なぜ作るのか（Goal�
 
 ## 動作環境
 
-- Node.js 24.2.0 以上
-- 対応 OS は Linux と macOS のみ（Windows は非対応）
+- Node.js `>=24.2.0`
+- 対応 OS は `linux` と `darwin`（macOS）のみ。Windows は非対応
 
 ## 新しいプロジェクトで使う
 
