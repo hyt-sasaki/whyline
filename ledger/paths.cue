@@ -35,6 +35,7 @@ paths: {
 	"package-lock.json":       "hard"
 	"tsconfig.json":           "hard"
 	"oxlint.config.ts":        "hard"
+	"oxlint-suppressions.json": "hard"
 	".dependency-cruiser.mjs": "hard"
 
 	"docs/":      "free"

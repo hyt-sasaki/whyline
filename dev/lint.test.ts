@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { git } from "./external/git.ts";
 
 const root = join(import.meta.dirname, "..");
 const oxlint = "node_modules/oxlint/bin/oxlint";
@@ -31,7 +32,7 @@ function project(t: TestContext, withTsgolint = true) {
     assert.ifError(result.error);
     return result;
   }
-  return { put, run };
+  return { cwd, put, run };
 }
 
 test("型を使う 4 規則と correctness は見本ごとに指定の規則で落ち、直すと通る", (t) => {
@@ -81,15 +82,16 @@ test("一覧の外からの GitHub API の import は型、再 export、動的 i
   const { put, run } = project(t);
   put("dev/github/api.ts", "export type Api = string; export const github = 1;");
   put("dev/github/issues.ts", 'export { github as listIssues } from "../github/api.ts";');
-  const allowed = [
-    "dev/dashboard/data.ts", "dev/roadmap/issue.ts", "dev/weekly-viewpoints.ts", "dev/metrics.ts",
-    "dev/artifacts-put.ts", "dev/autolinks-apply.ts", "dev/body-check.ts", "dev/run.test.ts", "dev/nested/run.test.ts",
-  ];
+  const allowed = ["dev/run.test.ts", "dev/nested/run.test.ts"];
   for (const file of allowed) {
     const dir = dirname(file) === "dev" ? "." : "..";
     put(file, `export { github } from "${dir}/github/api.ts";`);
   }
   const cases = [
+    ["dev/dashboard/data.ts", 'export { github } from "../github/api.ts";'],
+    ["dev/roadmap/issue.ts", 'export { github } from "../github/api.ts";'],
+    ...["weekly-viewpoints", "metrics", "artifacts-put", "autolinks-apply", "body-check"]
+      .map(name => [`dev/${name}.ts`, 'export { github } from "./github/api.ts";']),
     ["dev/other.ts", 'import { github } from "./github/api.ts"; export { github };'],
     ["dev/nested/type.ts", 'import type { Api } from "../github/api.ts"; export type { Api };'],
     ["src/reexport.ts", 'export * from "../dev/github/api.ts";'],
@@ -103,16 +105,102 @@ test("一覧の外からの GitHub API の import は型、再 export、動的 i
   for (const d of diagnostics) {
     assert.equal(d.code, "eslint(no-restricted-imports)");
     assert.equal(d.severity, "error");
-    assert.equal(d.help, "dev/github/ に用途の名前の関数を足し、それを import する");
+    assert.equal(d.help, "dev/github/ に用途の名前の関数を足し、それを import する。--suppress-all は使わない");
   }
 
   for (const [file] of cases) {
-    const dir = file === "dev/other.ts" ? "." : file.startsWith("dev/") ? ".." : "../dev";
+    const dir = dirname(file) === "dev" ? "." : file.startsWith("dev/") ? ".." : "../dev";
     put(file, `export { listIssues } from "${dir}/github/issues.ts";`);
   }
   const fixed = run(oxlint, "--format=json");
   assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
   assert.equal(JSON.parse(fixed.stdout).number_of_files, allowed.length + cases.length + 2);
+});
+
+const suppressions = "oxlint-suppressions.json";
+
+function compareSuppressions(cwd: string, base?: string) {
+  const result = spawnSync(process.execPath, [join(import.meta.dirname, "check-lint-suppressions.ts")], {
+    cwd, encoding: "utf8", timeout: 30_000, env: { ...process.env, CHECK_BASE: base },
+  });
+  assert.ifError(result.error);
+  return result;
+}
+
+function saveList(cwd: string) {
+  git(cwd, "init", "-q", "-b", "main", "--template=");
+  const commit = (...args: string[]) => git(cwd, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", ...args);
+  commit("-qm", "without list", "--allow-empty");
+  git(cwd, "add", suppressions);
+  commit("-qm", "base");
+}
+
+test("既存の直接 import だけを許し、新規・2 つ目・削除を検出する。一覧と一緒の改名は通る", t => {
+  const { cwd, put, run } = project(t);
+  const file = "dev/dashboard/data.ts";
+  const source = 'import { github } from "../github/api.ts"; export { github };';
+  put("dev/github/api.ts", "export const github = 1; export type Api = string;");
+  put(file, source);
+  function lint(status: number, ...args: string[]) {
+    const result = run(oxlint, "--format=default", ...args);
+    const output = result.stdout + result.stderr;
+    assert.equal(result.status, status, output);
+    return output;
+  }
+  lint(0, "--suppress-all");
+  const original = readFileSync(join(cwd, suppressions), "utf8");
+  saveList(cwd);
+  lint(0);
+
+  const extra = "dev/roadmap/extra.ts";
+  put(extra, source);
+  const added = lint(1);
+  assert.ok(added.includes(extra));
+  assert.match(added, /dev\/github\/ に用途の名前の関数を足し、それを import する/);
+  rmSync(join(cwd, extra));
+
+  put(file, source + '\nimport type { Api } from "../github/api.ts"; export type { Api };');
+  assert.match(lint(1), /no-restricted-imports/);
+  lint(0, "--suppress-all");
+  lint(0);
+  const increased = compareSuppressions(cwd);
+  assert.equal(increased.status, 1, increased.stderr);
+  assert.match(increased.stderr, /1 件から 2 件/);
+  assert.match(increased.stderr, /--suppress-all は使わず/);
+  assert.match(increased.stderr, /dev\/github\/ に用途の名前の関数を足し、それを import/);
+
+  put(suppressions, original);
+  put(file, "export const ok = 1;");
+  assert.match(lint(1), /--prune-suppressions/);
+  lint(0, "--prune-suppressions");
+  lint(0);
+  assert.equal(compareSuppressions(cwd).status, 0);
+
+  put(file, source);
+  const renamed = "dev/dashboard/renamed.ts";
+  renameSync(join(cwd, file), join(cwd, renamed));
+  put(suppressions, original.replace(file, renamed));
+  lint(0);
+  assert.equal(compareSuppressions(cwd).status, 0);
+});
+
+test("全ファイル・全規則の合計だけを比べ、比較元に一覧がなければ比べない", t => {
+  const { cwd, put } = project(t);
+  const list = (a: number, b: number) => JSON.stringify({
+    "a.ts": { one: { count: a }, two: { count: b } }, "b.ts": { one: { count: 1 } },
+  });
+  put(suppressions, list(2, 1));
+  saveList(cwd);
+  put(suppressions, list(1, 3));
+  assert.equal(compareSuppressions(cwd, "HEAD^").status, 0);
+  const increased = compareSuppressions(cwd);
+  assert.equal(increased.status, 1, increased.stderr);
+  assert.match(increased.stderr, /4 件から 5 件/);
+  put(suppressions, list(1, 2));
+  assert.equal(compareSuppressions(cwd).status, 0);
+  assert.equal(compareSuppressions(cwd, "missing").status, 2);
+  put(suppressions, list(3, -1));
+  assert.equal(compareSuppressions(cwd).status, 2);
 });
 
 test("tsconfig の対象外にしかファイルがなければ合格にしない", (t) => {
