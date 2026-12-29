@@ -1,7 +1,9 @@
 // REQ-gcs4: an undefined field, a wrong type, or an ID out of format in the ledger is a violation.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
 import { test } from "node:test";
-import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, spec, violations } from "./run.ts";
+import { GOAL, REQ, GROUP, KIT, assertClean, check, ledger, makeRepo, spec, violations } from "./run.ts";
 
 function run(...lines: string[]) {
   return check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, ...lines) }));
@@ -43,8 +45,10 @@ test("a prefix that git never prints is reported for each field and path", () =>
   const cases = Object.entries({ paths: "impl", kinds: "product" }).flatMap(([field, value]) =>
     prefixes.map((prefix) => ({ field, key: JSON.stringify(prefix), value })));
   const result = run(...cases.map(({ field, key, value }) => `${field}: ${key}: "${value}"`));
+  // The hint's wording lives in the schema only.
+  const hint = execFileSync("cue", ["export", join(KIT, "ledger/schema.cue"), "-e", "#PrefixHint", "--out", "text"], { encoding: "utf8" }).trim();
   const hits = violations(result).filter(({ rule, verdict, message }) =>
-    rule === "REQ-gcs4" && verdict === "violation" && message.includes("パスの先頭"));
+    rule === "REQ-gcs4" && verdict === "violation" && message.includes(hint));
   for (const { field, key } of cases) {
     const path = `${field}.${key}:`;
     assert.ok(hits.some(({ message }) => message.startsWith(path)), `missing prefix diagnostic for ${path}\n${result.lines.join("\n")}`);
