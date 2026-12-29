@@ -9,7 +9,7 @@ export default defineConfig({
     "no-restricted-imports": ["error", {
       patterns: [{
         regex: "(?:^|/)github/api(?:\\.[jt]s)?(?:[?#].*)?$",
-        message: "dev/github/ に用途の名前の関数を足し、それを import する",
+        message: "dev/github/ に用途の名前の関数を足し、それを import する。--suppress-all は使わない",
       }],
     }],
     "typescript/no-floating-promises": ["error", {
@@ -26,11 +26,7 @@ export default defineConfig({
     "require-yield": "off",
   },
   overrides: [{
-    files: [
-      "dev/github/**", "dev/dashboard/**", "dev/roadmap/**",
-      "dev/weekly-viewpoints.ts", "dev/metrics.ts", "dev/artifacts-put.ts",
-      "dev/autolinks-apply.ts", "dev/body-check.ts", "dev/**/*.test.ts",
-    ],
+    files: ["dev/github/**", "dev/**/*.test.ts"],
     rules: { "no-restricted-imports": "off" },
   }],
 });
