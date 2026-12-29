@@ -50,7 +50,8 @@ for (const file of [".claude/settings.json", ".codex/hooks.json"]) {
     }
 
     check("", "whyline の残りの計画はありません。");
-    check('console.log("partial"); console.error("invalid ledger"); process.exitCode = 2;', retry);
+    writeFileSync(join(root, "src/main.ts"), 'console.log("partial"); console.error("invalid ledger"); process.exitCode = 2;');
+    assert.equal(run(), retry + "\n");
     const rows = '{"next":"start","id":"GOAL-0001"}\n{"next":"revisit","id":"DEC-0001"}\n';
     check(`process.stdout.write(${JSON.stringify(rows)});`, "whyline の残りの計画（whyline query roadmap の出力。1 行に 1 件）:\n" + rows);
 
