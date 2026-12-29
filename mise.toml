@@ -114,6 +114,11 @@ run = "node dev/deps-diff.ts"
 description = "Compare whyline output for two trusted local commits"
 run = "node dev/issue-pr/output-diff.ts"
 
+[tasks."tests:time"]
+# By default use CHECK_BASE or the common ancestor with origin/main, and include local edits.
+description = "Compare CPU time of changed tests in trusted local copies [base [head]]"
+run = "node dev/tests-time.ts"
+
 [tasks."check:workflows"]
 description = "Check PR workflows against required checks on main (network)"
 run = "node .github/workflows/check-workflows.ts"
