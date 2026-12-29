@@ -17,6 +17,7 @@ export type Partner = {
   commands?: string[];
   imports?: string[];
   places: string[];
+  leaving?: string[]; // 使うのをやめる途中の場所。使っても、使わなくなっても通す。やめたら消す。
 };
 
 const workflows = ".github/workflows/";
@@ -35,8 +36,7 @@ export const partners: Partner[] = [
   ] },
   { name: "フック", places: ["src/external/agent-hook.ts", "dev/session-start.ts", "apm/.apm/hooks/"] },
   { name: "OPA", commands: ["opa"], places: ["src/external/opa.ts", policy] },
-  // src/kernel/changes.ts の読み込みを src/external/shell.ts に移すまで、src/ も許す。移したら消す。
-  { name: "unbash", imports: ["unbash"], places: ["src/external/shell.ts", "src/"] },
+  { name: "unbash", imports: ["unbash"], places: ["src/external/shell.ts"], leaving: ["src/kernel/changes.ts"] },
   { name: "mise", commands: ["mise"], places: [
     "dev/skill-commands.ts", "dev/artifacts-put.ts", "dev/audit-weekly.ts", "src/kernel/guard-env.sh", "src/external/opa.ts",
     "apm/.apm/hooks/", ".codex/", ".github/",
