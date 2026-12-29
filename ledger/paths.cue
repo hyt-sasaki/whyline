@@ -16,6 +16,7 @@ paths: {
 	"ledger/schema.cue": "check"
 	"ledger/paths.cue":  "check"
 	"AGENTS.md":         "check"
+	".yomiyasu-words/":  "check"
 	".apm/":             "check"
 	".agents/":          "check"
 	".claude/":          "check"

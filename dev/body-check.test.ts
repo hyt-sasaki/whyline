@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { matchesPrefix, prefixesOf, readTable } from "../src/kernel/paths.ts";
-import { bodyIds, definedIds, pullMessages } from "./body-check.ts";
+import { bodyIds, definedIds, pullMessages, readWordRules, wordMatches } from "./body-check.ts";
 import { createRepo } from "./issue-pr/output-diff.ts";
 import { distribution } from "./kit/distribution.ts";
 
@@ -24,6 +24,99 @@ test("skip fenced, indented and inline code including nested backticks in lists 
   ].join("\r\n"));
   assert.deepEqual([...ids], ["REQ-0003", "REQ-0007"]);
   assert.deepEqual([...await bodyIds("閉じていない `REQ-0011")], ["REQ-0011"]);
+});
+
+const words = ".yomiyasu-words/flag.txt";
+const patterns = ".yomiyasu-words/flag-patterns.txt";
+
+test("match each entry of the two local word lists, with the original line and advice", async () => {
+  const { rules, warnings } = readWordRules();
+  assert.deepEqual(warnings, []);
+  const rows = (file: string) => readFileSync(file, "utf8").split(/\r?\n/)
+    .filter(line => line && !line.startsWith("#")).map(line => line.split("\t"));
+  const examples = ["入口", "相手", "前置き", "写しを", "実物", "見本", "置き場", "その版を", "アイデアの種", "決まり",
+    "製品の規則", "落ちる組", "読み解けない", "欄の名前", "上の表", "規則を足す"];
+  const literals = rows(words);
+  const expressions = rows(patterns);
+  assert.equal(literals.length, 23);
+  assert.equal(expressions.length, examples.length);
+  for (const [word, advice] of literals) {
+    const hits = await wordMatches(`\n${word}\n`, rules);
+    assert.ok(hits.some(hit => hit.line === 2 && hit.word === word && hit.advice === advice && hit.literal), word);
+  }
+  for (const [i, [advice]] of expressions.entries()) {
+    const hits = await wordMatches(examples[i], rules);
+    assert.ok(hits.some(hit => hit.line === 1 && hit.advice === advice && !hit.literal), advice);
+  }
+});
+
+test("report the exact row when any one of the local list separators is lost", t => {
+  const dir = mkdtempSync(join(tmpdir(), "whyline-words-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const lists = ["flag.txt", "flag-patterns.txt"];
+  for (const name of lists) writeFileSync(join(dir, name), readFileSync(join(".yomiyasu-words", name)));
+  const original = readWordRules(dir);
+  assert.deepEqual(original.warnings, []);
+  for (const name of lists) {
+    const file = join(dir, name);
+    const lines = readFileSync(file, "utf8").split("\n");
+    for (const [index, line] of lines.entries()) {
+      if (!line.includes("\t")) continue;
+      writeFileSync(file, lines.with(index, line.replace("\t", " ")).join("\n"));
+      const { rules, warnings } = readWordRules(dir);
+      assert.equal(rules.length, original.rules.length - 1);
+      assert.equal(warnings.length, 1);
+      assert.ok(warnings[0].startsWith(`${file}:${index + 1}:`), warnings[0]);
+      assert.match(warnings[0], /タブ/);
+    }
+    writeFileSync(file, lines.join("\n"));
+  }
+});
+
+test("apply regex boundaries to whole source lines, including CRLF and the last line without a newline", async () => {
+  const { rules } = readWordRules();
+  const text = ["受け入れテストが決まりました。出入口、取り決め、最初の段落。", "相手側、置き場所、書き写し、出版の予定。",
+    "確かめる。決まり**ました**。決まり`値`。", "決まり", "決まり：決まり2 決まり「引用」", "決まり"].join("\r\n");
+  const hits = await wordMatches(text, rules);
+  assert.deepEqual(hits.map(hit => [hit.line, hit.word]), [[4, "決まり"], [5, "決まり"], [5, "決まり"], [5, "決まり"], [6, "決まり"]]);
+});
+
+test("skip code, URLs and balanced Japanese quotes without losing visible text or shifting its line", async () => {
+  const { rules } = readWordRules();
+  const text = [
+    "「読む範囲」という言葉をやめる。「**入口**と「実物」", "見本」 `道具` 道具", "",
+    "> ~~~md", "> 読む範囲", "> ~~~", "", "    読む範囲", "",
+    "- ``道具 `実物` 入口``、`読む範囲", "道具` と **読む範囲**", "",
+    "https://example.org/道具 <https://example.org/見本> [入口](https://example.org/読む範囲)",
+    "https://example.org/道具。実物", "`「` 道具 `」`", "「閉じていない 見本",
+    "（https://example.org/道具）で入口を確認", "<code>入口</code> と <pre>**実物**</pre>、写しを確認",
+    "(https://example.org/a_(b)/道具)見本", "道具\0" + "0\0",
+    "```", "入口",
+  ].join("\r\n");
+  const hits = await wordMatches(text, rules);
+  assert.deepEqual(hits.map(hit => [hit.line, hit.word]), [
+    [2, "道具"], [11, "読む範囲"], [13, "入口"], [14, "実物"], [15, "道具"], [16, "見本"],
+    [17, "入口"], [18, "写し"], [19, "見本"], [20, "道具"],
+  ]);
+});
+
+test("skip relative and nested URLs but keep link labels and the words following a URL", async () => {
+  const { rules } = readWordRules();
+  const text = [
+    "[説明](../読む範囲.md) [入口](./docs/道具#見本)",
+    '![見本](/docs/入口.png "実物") と [説明](#道具)',
+    "<https://example.org/入口、見本> と 道具",
+    "(https://example.org/a_(b(c))/入口)見本",
+    "実物\uE0000\uE000 &#xE000;42&#xE000;",
+    "[見本][入口] と [道具][入口]",
+    "((https://example.org/道具)https://example.org/見本)入口",
+    "", "[入口]: ../読む範囲.md",
+  ].join("\n");
+  const hits = await wordMatches(text, rules);
+  assert.deepEqual(hits.map(hit => [hit.line, hit.word]), [
+    [1, "入口"], [2, "見本"], [3, "道具"], [4, "見本"], [5, "実物"],
+    [6, "見本"], [6, "道具"], [7, "入口"],
+  ]);
 });
 
 const ledger = { entries: [
@@ -50,6 +143,8 @@ function checker(t: TestContext) {
   const cwd = join(dir, "repo");
   // Only origin/main has this CLI. The test commits carry route responses in their subjects.
   createRepo(cwd, { base: {
+    [words]: readFileSync(words, "utf8"),
+    [patterns]: readFileSync(patterns, "utf8"),
     "ledger/schema.cue": readFileSync("ledger/schema.cue", "utf8"),
     "package.json": '{"type":"module"}',
     "src/main.ts": `import { execFileSync } from "node:child_process";
@@ -70,23 +165,54 @@ console.log(git("show", "-s", "--format=%s", "HEAD"));`,
 const fs = require("node:fs");
 const { query, variables } = JSON.parse(fs.readFileSync(0, "utf8"));
 if (!query.startsWith("query(")) process.exit(1);
+if (query.includes("issueOrPullRequest") && !["Issue", "PullRequest"].every(type =>
+  new RegExp("on " + type + " *[{][^}]*title").test(query))) process.exit(1);
 if (query.includes("issueOrPullRequest") && (!query.includes("baseRefOid") || !query.includes("headRefOid"))) process.exit(1);
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(variables) + "\\n");
 const responses = JSON.parse(process.env.RESPONSES);
 const repository = query.includes("issueOrPullRequest") ? responses.item : responses.files;
 console.log(JSON.stringify({ data: { repository } }));`, { mode: 0o755 });
-  const run = (args: string[], item: unknown) => {
+  const run = (args: string[], item: object | null) => {
     writeFileSync(log, "");
     const result = spawnSync(process.execPath, [join(import.meta.dirname, "body-check.ts"), ...args], { cwd, encoding: "utf8",
       env: { ...process.env, PATH: [dir, dirname(process.execPath), process.env.PATH].join(delimiter),
-        RESPONSES: JSON.stringify({ item: { issueOrPullRequest: item }, files: { ledger, views } }) },
+        RESPONSES: JSON.stringify({ item: { issueOrPullRequest: item && { title: "", ...item } }, files: { ledger, views } }) },
     });
     assert.equal(result.status, 0, result.stderr);
     const calls = readFileSync(log, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
     return { calls, output: result.stdout, warning: result.stderr };
   };
-  return { run, pull };
+  return { run, pull, cwd };
 }
+
+test("warn for the former PR #386 text and both titles, even without IDs, while keeping ID warnings", (t) => {
+  const { run, pull } = checker(t);
+  const body = "\n違反を決めるコードを変えるときは、まず検査ごとに実物を使うテストを書きます";
+  const pr = run(["386"], { ...pull(["product"], body), title: "読む範囲" });
+  assert.deepEqual(pr.calls, [{ number: 386 }]);
+  assert.equal(pr.output, "変更の種類: 製品\n");
+  assert.match(pr.warning, /タイトル.*1 行目.*読む範囲.*レビュー範囲/);
+  assert.match(pr.warning, /本文.*2 行目.*違反を決めるコード.*検査の判定ロジック/);
+  assert.match(pr.warning, /本文.*2 行目.*実物（実際のファイル）/);
+  const issue = run(["42"], { __typename: "Issue", title: "入口", body: "道具と「REQ-2q76」" });
+  assert.match(issue.warning, /タイトル.*1 行目.*入口（開始条件、公開 API・コマンド）/);
+  assert.match(issue.warning, /本文.*1 行目.*道具.*ツール、スクリプト/);
+  assert.match(issue.warning, /警告.*REQ-2q76.*定義/);
+});
+
+test("explain bad word list rows without losing other rows, literal punctuation or missing IDs", (t) => {
+  const { run, cwd } = checker(t);
+  writeFileSync(join(cwd, words), "# comment\r\n\r\n道具 ツール\r\na.b\t置換\r\n");
+  writeFileSync(join(cwd, patterns), "見本 → 例\n例外\t[\n入口（開始条件）\t(?<!出)入口\n");
+  const { warning } = run(["1"], { __typename: "Issue", title: "axb", body: "a.b 入口 REQ-2q76" });
+  assert.match(warning, /flag\.txt:3.*タブ/);
+  assert.match(warning, /flag-patterns\.txt:1.*タブ/);
+  assert.match(warning, /flag-patterns\.txt:2.*正規表現/);
+  assert.match(warning, /本文.*a\.b.*置換/);
+  assert.doesNotMatch(warning, /タイトル/);
+  assert.match(warning, /入口（開始条件）/);
+  assert.match(warning, /警告.*REQ-2q76.*定義/);
+});
 
 test("the command reads the exact PR head or main for issues, and only warns even on errors", (t) => {
   const { run, pull: request } = checker(t);
