@@ -23,8 +23,6 @@ function hasHistory(ids: string[], env: NodeJS.ProcessEnv) {
 // 手元で履歴をそろえられない場合だけ、固定したコミットを GitHub から取得する。
 function prepare(store: string, main: string, pulls: Pull[]) {
   const ids = [main, ...pulls.map(p => p.head)];
-  if (ids.some(id => typeof id !== "string" || !/^[0-9a-f]{40}$/.test(id)) || pulls.some(p => !validId(p.number)) ||
-      new Set(pulls.map(p => p.number)).size !== pulls.length) throw new Error("PR 番号かコミットが不正です。");
   const env = { ...copyEnvironment(store), ...noGitPrompt };
   const git = (...args: string[]) => gitOutput(args, { ...options, cwd: store, env: { ...env, ...offlineGit } });
   git("init", "--bare", "--quiet", "--template=", "-b", "main");
@@ -37,7 +35,8 @@ function prepare(store: string, main: string, pulls: Pull[]) {
     const commits = new Set(git("rev-list", p.head, "^" + main).trim().split("\n"));
     if (!commits.has(p.head)) throw new Error(`#${p.number} は main に含まれています。PR を取り直してください。`);
     const parents = pulls.filter(other => other !== p && commits.has(other.head)).map(other => other.number);
-    return { ...p, before: [...new Set([...p.before, ...parents])].sort((a, b) => a - b) };
+    const before = [...new Set([...p.before, ...parents])].sort((a, b) => a - b);
+    return { number: p.number, head: p.head, before };
   }));
 }
 
@@ -71,6 +70,18 @@ function trial(store: string, main: string, pulls: Pull[]) {
 }
 
 export function combine(main: string, pulls: Pull[]) {
+  const validCommit = (id: unknown) => typeof id === "string" && /^[0-9a-f]{40}$/.test(id);
+  if (!validCommit(main)) throw new Error("main にコミットの SHA（小文字の 16 進数 40 桁）を指定してください。");
+  if (!Array.isArray(pulls)) throw new Error("pulls に PR の配列を指定してください。");
+  const seen = new Set<number>();
+  for (const p of pulls) {
+    if (!validId(p?.number) || seen.has(p.number)) throw new Error("PR の番号が不正か重複しています。");
+    seen.add(p.number);
+    if (!validCommit(p.head)) throw new Error(`#${p.number} の head にコミットの SHA を指定してください。`);
+    if (!Array.isArray(p.before) || !p.before.every(validId)) {
+      throw new Error(`#${p.number} の before に先に入れる PR の番号を配列で指定してください。`);
+    }
+  }
   using store = mkdtempDisposableSync(join(tmpdir(), "whyline-commits-"));
   const { ordered, waiting } = pulls.length ? prepare(store.path, main, pulls) : { ordered: [], waiting: [] };
   const result = search(ordered, subset => {

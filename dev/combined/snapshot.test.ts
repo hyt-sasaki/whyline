@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import { mkdtempDisposableSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { mapFixture } from "../dashboard/fixture.ts";
 import { repo, type Api } from "../github/api.ts";
 import { snapshot } from "../github/combined.ts";
+import { run } from "./main.ts";
 
 function fixture() {
   const f = mapFixture();
@@ -55,7 +59,7 @@ test("検査待ち、レビュー待ち、競合中の PR を含めない", () =
   assert.deepEqual(result.pulls.map(p => p.number), [101]);
 });
 
-test("取得中に動いた main や head、壊れた SHA、PR の重複を見逃さない", () => {
+test("取得中の main や head の変更、GitHub とファイルの不正な番号や SHA を見逃さない", () => {
   const f = fixture();
   let count = 0;
   assert.throws(() => snapshot((method, path, body) => {
@@ -71,4 +75,31 @@ test("取得中に動いた main や head、壊れた SHA、PR の重複を見�
   const duplicates = fixture();
   duplicates.pulls.push(duplicates.pulls[0]);
   assert.throws(() => snapshot(duplicates.api), /重複/);
+
+  using dir = mkdtempDisposableSync(join(tmpdir(), "whyline-input-"));
+  const file = join(dir.path, "pulls.json");
+  assert.throws(() => run(file), /ENOENT/);
+  writeFileSync(file, "{");
+  assert.throws(() => run(file), /JSON/);
+  const main = f.project.head;
+  const pull = { number: 101, head: "a".repeat(40), before: [] };
+  const read = (input: unknown) => {
+    writeFileSync(file, JSON.stringify(input));
+    return run(file);
+  };
+  const empty = read({ main, pulls: [] });
+  assert.equal(empty.status, "empty");
+  assert.equal(empty.main, main);
+  assert.deepEqual(empty.skipped, []);
+  assert.throws(() => read({ main: "HEAD", pulls: [] }), /main/);
+  assert.throws(() => read({ main, pulls: {} }), /pulls/);
+  assert.throws(() => read({ main, pulls: [pull, pull] }), /重複/);
+  assert.throws(() => read({ main, pulls: [{ ...pull, head: "--help" }] }), /head/);
+  for (const n of [0, -1, 1.5, "1", 2 ** 53]) {
+    assert.throws(() => read({ main, pulls: [{ ...pull, number: n }] }), /番号/);
+    assert.throws(() => read({ main, pulls: [{ ...pull, before: [n] }] }), /before/);
+  }
+  for (const before of [undefined, null, "102", 102]) {
+    assert.throws(() => read({ main, pulls: [{ ...pull, before }] }), /before/);
+  }
 });
