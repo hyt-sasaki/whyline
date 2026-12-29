@@ -16,6 +16,7 @@ paths: {
 	"ledger/schema.cue": "check"
 	"ledger/paths.cue":  "check"
 	"AGENTS.md":         "check"
+	".yomiyasu-words/":  "check"
 	".apm/":             "check"
 	".agents/":          "check"
 	".claude/":          "check"
@@ -34,6 +35,7 @@ paths: {
 	"package-lock.json":       "hard"
 	"tsconfig.json":           "hard"
 	"oxlint.config.ts":        "hard"
+	"oxlint-suppressions.json": "hard"
 	".dependency-cruiser.mjs": "hard"
 
 	"docs/":      "free"
