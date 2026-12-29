@@ -98,10 +98,11 @@ test("the PostToolUse hooks return the violations and their fixes after an edit,
 
   // Nothing to say: no output. The best of three runs is the least disturbed by the other tests. They can still
   // stretch every run, so a run over the limit leaves out the time its CPU use waited for them. Any other waiting counts.
+  // The hook runs two commands at once, so half of its CPU time is the least that its own elapsed time contains.
   for (const { command, tool, first } of calls) {
     const runs = (first ? [1, 2, 3] : [1]).map(() => {
       const result = run(command, tool);
-      return result.ms <= LIMIT_MS ? result : { ...result, ms: result.ms - result.cpuMs * (slowdown() - 1) };
+      return result.ms <= LIMIT_MS ? result : { ...result, ms: result.ms - result.cpuMs / 2 * (slowdown() - 1) };
     });
     for (const { status, stdout, stderr } of runs) {
       assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: "", stderr: "" }, `${tool} on a clean ledger`);
