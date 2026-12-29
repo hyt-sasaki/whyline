@@ -133,7 +133,10 @@ async function test(args: string[]): Promise<number> {
       } else if (outcome.result === "fail" && waiting && typeError === undefined) {
         row(`実装待ちのテスト「${outcome.name}」が失敗しました: ${outcome.detail}`, "実装でテストを通し、実装待ちの印を外してください", "pending");
       } else if (outcome.result === "error" || !waiting) {
-        row(`テスト「${outcome.name}」が失敗しました: ${outcome.detail}`, "テストの失敗を確認し、原因を直してください");
+        const fix = outcome.result === "fail" && req !== undefined
+          ? `${req} の振る舞いをまだ実装していなければ、ledger/pending/${req}.cue に「package ledger」と「pending: "${req}": true」の 2 行を書き、実装待ちにしてください。実装済みなら印は置かず、失敗の原因を直してください`
+          : "テストの失敗を確認し、原因を直してください";
+        row(`テスト「${outcome.name}」が失敗しました: ${outcome.detail}`, fix);
       }
     }
     return entries;
