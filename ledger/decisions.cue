@@ -495,6 +495,15 @@ nodes: "DEC-ak7y": {
 	depends_on:    ["REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th"]
 }
 
+nodes: "DEC-k4pd": {
+	kind:          "Decision"
+	title:         "製品が自分の rules/ に書いた規則も、whyline check が実行する"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "いまは規則のファイルの名前だけを見て、要件を確かめ済みにしている。読めない規則でも、必ず違反を返す規則でも、違反 0 件で通った。製品では規則を使えないと決める案は、設計の約束と、規則をすすめる 3 つのスキルを変えることになる。規則は定義ファイルのつながりを読むだけで、書き込みも通信もしない。合格と違反の見本を製品の規則にも求めるかは、使われてから決める"
+	depends_on:    ["SPEC-r7nq", "REQ-f8py"]
+}
+
 nodes: "DEC-5f2c": {
 	kind:          "Decision"
 	title:         "設定を読み解けないときは、どの版のどのファイルかを git show に渡せる形で出す"
