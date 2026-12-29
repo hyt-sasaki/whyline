@@ -8,7 +8,7 @@ const primitives = `
   --slate-600: #394457; --slate-650: #28303e; --slate-700: #272f3d; --slate-750: #202632;
   --slate-800: #1d222c; --slate-850: #151921; --slate-950: #0f1217;
   --blue-50: #eaf0fd; --blue-300: #82a7ff; --blue-600: #2451c7; --blue-950: #1c2944;
-  --green-50: #e7f4ed; --green-300: #70e2aa; --green-700: #17613c; --green-950: #142a21;
+  --green-50: #e7f4ed; --green-300: #80efb7; --green-700: #17613c; --green-950: #142a21;
   --amber-50: #fdf1d9; --amber-300: #f5c669; --amber-700: #804b00; --amber-950: #2c2210;
   --red-50: #fceae8; --red-200: #ff9a91; --red-300: #ff8672; --red-600: #b93420;
   --red-700: #9e1b12; --red-950: #311a1a;
