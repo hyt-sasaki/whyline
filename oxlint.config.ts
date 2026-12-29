@@ -2,14 +2,15 @@ import { defineConfig } from "oxlint";
 import tsconfig from "./tsconfig.json" with { type: "json" };
 
 export default defineConfig({
-  ignorePatterns: ["**/*", ...tsconfig.include.map((dir) => `!/${dir}/**/*.{ts,tsx,cts,mts}`)],
+  ignorePatterns: ["**/*", ...tsconfig.include.map((dir) => `!/${dir}/**/*.{ts,tsx,cts,mts}`),
+    "!/{src,dev}/external/**/*.{js,jsx,cjs,mjs}"],
   options: { typeAware: true, respectEslintDisableDirectives: false },
   categories: { correctness: "error" },
   rules: {
     "no-restricted-imports": ["error", {
       patterns: [{
         regex: "(?:^|/)github/api(?:\\.[jt]s)?(?:[?#].*)?$",
-        message: "dev/github/ に用途の名前の関数を足し、それを import する",
+        message: "dev/github/ に用途の名前の関数を足し、それを import する。--suppress-all は使わない",
       }],
     }],
     "typescript/no-floating-promises": ["error", {
@@ -26,11 +27,11 @@ export default defineConfig({
     "require-yield": "off",
   },
   overrides: [{
-    files: [
-      "dev/github/**", "dev/dashboard/**", "dev/roadmap/**",
-      "dev/weekly-viewpoints.ts", "dev/metrics.ts", "dev/artifacts-put.ts",
-      "dev/autolinks-apply.ts", "dev/body-check.ts", "dev/**/*.test.ts",
-    ],
+    files: ["dev/github/**", "dev/**/*.test.ts"],
     rules: { "no-restricted-imports": "off" },
+  }, {
+    // import した名前の再公開を止める。export … from は check:deps が検出する。
+    files: ["src/external/**", "dev/external/**"],
+    rules: { "unicorn/prefer-export-from": "error" },
   }],
 });

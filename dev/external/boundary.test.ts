@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { isBuiltin } from "node:module";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { parseSync, Visitor } from "oxc-parser";
-import { gitOutput } from "./git.ts";
-import { names, partners, type Partner } from "./partners.ts";
+import oxlint from "../../oxlint.config.ts";
+import { git, gitOutput } from "./git.ts";
+import { names, partners } from "./partners.ts";
 
 function targets(paths: string[]): string[] {
   const files = paths.filter(file => file &&
@@ -18,21 +22,14 @@ function targets(paths: string[]): string[] {
 const workflow = "workflow の env で一般の名前に移して渡す（例：CHECK_BASE）";
 const dev = "dev/github/ の関数を使う。なければ足す";
 const product = "製品は GitHub を直接知らない。読み出し先は差し替えられる形にする（DEC-m3kv）";
-const unknown = "一覧にない相手です。まず既存の窓口で足りないかを見る。足りなければ src/external/ か dev/external/ に 1 ファイル作り、dev/external/partners.ts の一覧に 1 行足す";
+const network = "ここでの通信をやめ、先に通信する場所を決める PR を出す。";
 
-function fix(file: string, partner?: Partner) {
-  if (!partner) return unknown;
-  if (partner.name === "GitHub") return file === "mise.toml" ? workflow : file.startsWith("dev/") ? dev : product;
+function fix(file: string, name?: string) {
+  if (name === "GitHub") return file === "mise.toml" ? workflow : file.startsWith("dev/") ? dev : product;
+  if (name === "GitHub Pages") return network;
   const side = file.match(/^(src|dev)\//)?.[0];
-  if (partner.name === "Node.js") {
-    const dir = side ? side + "external/" : "src/external/ か dev/external/";
-    return "child_process の import を外し、起動する相手に応じて " + dir + " の窓口を使う。自分の Node.js の起動は dev/external/partners.ts の Node.js の行を確認する";
-  }
-  const gateway = side && partner.places.find(path => path.startsWith(side + "external/"));
-  if (gateway) return partner.name + " をここで直接扱うのをやめ、" + gateway + " の窓口を使う";
-  const places = partner.places.filter(path => !path.startsWith(".github/") && !/\.(?:test\.ts|patch)$/.test(path));
-  const choices = places.length ? places : partner.places;
-  return partner.name + " をここで直接扱うのをやめ、" + choices.join(" または ") + " の窓口を使う";
+  const gateway = side ? side + "external/" : "src/ なら src/external/、dev/ なら dev/external/";
+  return `このファイルで直接使うのをやめ、${gateway} の関数を使う。なければ足す。`;
 }
 
 // コメントと正規表現内の見本を除く。位置は元の文字列のままにする。
@@ -54,13 +51,10 @@ function code(file: string, source: string) {
   return text + source.slice(at);
 }
 
-// import の形式に依らずパッケージ名を、起動では先頭のコマンド名を調べる。
-// 変数や連結で作った名前はレビューで見る。src/ では起動の import 自体も絞る。
-const packages = /\b(?:from\s*|import\s*(?:\(\s*)?|require\s*\(\s*)(["'`])([^"'`\s]+)\1/g;
+// 起動するコマンドの先頭の名前を調べる。変数や連結で作った名前はレビューで見る。
 const commands = /(?:\b(promisify\s*\(\s*execFile\s*\)|[\w$]+)\s*\(|(?<![=!<>])=)\s*(["'`])([./]*[\w+-][\w+./-]*)(?=\2|\s)/g;
 const launcher = /^(?:(?:exec(?:File)?|spawn)(?:Sync)?|run|promisify\s*\(\s*execFile\s*\))$/;
 const aliases = /\b(?:exec(?:File)?|spawn)(?:Sync)?\s*(?:\bas\s+|:\s*)([\w$]+)/g;
-const network = /^(?:http2?|https|tls|net|dgram|dns|quic)(?:\/|$)/;
 const requests = /\b(?:fetch|WebSocket|EventSource|XMLHttpRequest)\s*\(/g;
 
 function covers(place: string, file: string) {
@@ -70,32 +64,28 @@ function covers(place: string, file: string) {
 function inspect(file: string, source: string, list = partners) {
   const text = code(file, source);
   const errors: string[] = [];
-  const used = new Set<Partner>();
-  const found = (index: number, value: string, partner?: Partner) => {
-    if (partner) {
-      used.add(partner);
-      if ([...partner.places, ...partner.leaving ?? []].some(path => covers(path, file))) return;
-    }
+  const found = (index: number, value: string, advice: string) => {
     const lines = source.slice(0, index).split(/\r\n?|\n/);
-    errors.push(`${file}:${lines.length}:${lines.at(-1)!.length + 1}: ${value}: ${fix(file, partner)}`);
+    errors.push(`${file}:${lines.length}:${lines.at(-1)!.length + 1}: ${value}: ${advice}`);
   };
   const acceptance = file.startsWith("acceptance/");
+  const external = /^(?:src|dev)\/external\//.test(file);
   for (const [name, pattern] of Object.entries(names)) {
     if (acceptance && name !== "GitHub") continue;
+    if (external && name !== "GitHub" && name !== "GitHub Pages") continue;
+    if (list.find(p => p.name === name)?.places.some(path => covers(path, file))) continue;
     // GitHub 専用の名前は従来どおり元の文面を調べる。
     const input = name === "GitHub" ? source : text;
-    for (const match of input.matchAll(pattern)) found(match.index, match[0], list.find(p => p.name === name));
+    for (const match of input.matchAll(pattern)) found(match.index, match[0], fix(file, name));
   }
-  if (acceptance) return { errors, used };
-  for (const match of text.matchAll(packages)) {
-    const id = match[2];
-    // CUE の import は npm パッケージを参照しない。
-    if (file.endsWith(".cue") || /^(?:\.{1,2}\/|\/|#|@(?:octokit|actions)\/)/.test(id)) continue;
-    const name = id.replace(/^node:/, "");
-    if (isBuiltin(id) && name !== "child_process" && !network.test(name)) continue;
-    const partner = list.find(p => p.imports?.some(pkg => name === pkg || name.startsWith(pkg + "/")));
-    found(match.index + match[0].lastIndexOf(id), id, partner);
+  if (acceptance) return errors;
+  for (const match of text.matchAll(requests)) {
+    const arg = text.slice(match.index + match[0].length).trimStart();
+    // API の URL は上の GitHub の判定で扱う。
+    if (/^["'`]https:\/\/api\.github\.com\//.test(arg)) continue;
+    found(match.index, match[0].split(/[\s(]/)[0], network);
   }
+  if (external) return errors;
   const launchers = new Set([...text.matchAll(aliases)].map(match => match[1]));
   for (const match of text.matchAll(commands)) {
     const [, call = "", quote, command] = match;
@@ -103,41 +93,16 @@ function inspect(file: string, source: string, list = partners) {
     const partner = list.find(p => p.commands?.includes(command));
     // 起動だと断定できないときは一覧にある名前を文字列全体と照合し、説明文と区別する。
     if (!launcher.test(call) && !launchers.has(call) && (!partner || text[match.index + match[0].length] !== quote)) continue;
-    found(match.index + match[0].lastIndexOf(command), command, partner);
-  }
-  for (const match of text.matchAll(requests)) {
-    const arg = text.slice(match.index + match[0].length).trimStart();
-    if (/^["'`]https:\/\/api\.github\.com\//.test(arg)) continue;
-    found(match.index, match[0].split(/[\s(]/)[0]);
-  }
-  return { errors, used };
-}
-
-function violations(files: string[], read: (file: string) => string, list = partners) {
-  const errors: string[] = [];
-  const uses = new Map<string, Set<Partner>>();
-  for (const file of files) {
-    const result = inspect(file, read(file), list);
-    errors.push(...result.errors);
-    uses.set(file, result.used);
-  }
-  for (const partner of list) {
-    for (const place of partner.places) {
-      const targets = files.filter(file => covers(place, file));
-      if (targets.length && !targets.some(file => uses.get(file)!.has(partner))) {
-        const order = /^(?:src|apm)\//.test(place)
-          ? "。実装と一覧は同じ PR で変えられないので、先に一覧だけの PR でこの場所を places から leaving に移し、実装の PR のあとで消す" : "";
-        errors.push(`${place}: ${partner.name} を使っていません。dev/external/partners.ts の ${partner.name} の行からこの場所を除く${order}`);
-      }
-    }
+    if (partner?.places.some(path => covers(path, file))) continue;
+    found(match.index + match[0].lastIndexOf(command), command, fix(file));
   }
   return errors;
 }
 
-test("外部の相手を一覧にある場所だけで扱い、使わなくなった許可を残さない", () => {
+test("外部の相手を external/ と例外の場所だけで扱い、GitHub と通信は別に調べる", () => {
   const tracked = gitOutput(["ls-files", "-z"], { timeout: 15_000 });
   const files = targets(tracked.split("\0"));
-  const errors = violations(files, file => readFileSync(file, "utf8"));
+  const errors = files.flatMap(file => inspect(file, readFileSync(file, "utf8")));
   if (errors.length) assert.fail(errors.join("\n"));
 });
 
@@ -152,12 +117,17 @@ test("変数、コマンド、API とパッケージを場所と直し方つき�
     ["apm/.apm/hooks/session-start.cjs", 'execSync("gh pr view")', "gh pr", product],
     ["src/template/mise.toml", 'run = "gh issue list"', "gh issue", product],
     ["acceptance/run.test.ts", '"gh"', '"gh"', product],
+    ["src/external/new.ts", "process.env.GITHUB_TOKEN", "GITHUB_TOKEN", product],
+    ["dev/external/new.ts", 'fetch("https://api.github.com/repos/a/b")', "api.github.com", dev],
+    ["src/template/example.yml", "GITHUB_TOKEN", "GITHUB_TOKEN", product],
     ["dev/new.ts", "process.env.GH_TOKEN", "GH_TOKEN", dev],
     ["dev/new.ts", "// GH_TOKEN", "GH_TOKEN", dev],
     ["dev/new.ts", 'import core from "@actions/core"', "@actions/core", dev],
   ]) {
     assert.deepEqual(targets([file]), [file]);
-    assert.equal(inspect(file, "\n" + source).errors[0], `${file}:2:${source.indexOf(found) + 1}: ${found}: ${fix}`);
+    const matches = [...source.matchAll(new RegExp(RegExp.escape(found), "g"))];
+    assert.ok(matches.length);
+    assert.deepEqual(inspect(file, "\n" + source), matches.map(({ index }) => `${file}:2:${index + 1}: ${found}: ${fix}`));
   }
 });
 
@@ -172,7 +142,7 @@ test("workflow のトークン、代役、説明やリンクは通し、新し�
   ]);
   const files = targets([...examples.keys()]);
   assert.deepEqual(files, [".github/workflows/check.yml", "dev/github/api.ts", "mise.toml", "src/template/mise.toml", "src/links.ts", "dev/dashboard/turn.ts", "new/tools/check.sh"]);
-  for (const file of files) assert.deepEqual(inspect(file, examples.get(file)!).errors, []);
+  for (const file of files) assert.deepEqual(inspect(file, examples.get(file)!), []);
 });
 
 test("追跡ファイルがない場合も、すべて除外される場合も合格にしない", () => {
@@ -181,55 +151,52 @@ test("追跡ファイルがない場合も、すべて除外される場合も�
   }
 });
 
-test("一覧の外での起動、環境変数、フックの形式、import には場所と窓口を示す", () => {
-  for (const [file, source, value, place] of [
-    ["dev/scan.ts", 'execFileSync("cue", args)', "cue", "dev/external/cue.ts"],
-    ["src/run.ts", "run('cue', args)", "cue", "src/external/cue.ts"],
-    ["src/run.ts", 'launch("cue", args)', "cue", "src/external/cue.ts"],
-    ["src/run.ts", 'const command = "git"', "git", "src/external/git.ts"],
-    ["src/read.ts", 'spawnSync("git", args)', "git", "src/external/git.ts"],
-    ["src/read.ts", "process.env.GOGC", "GOGC", "src/external/cue.ts"],
-    ["src/read.ts", "process.env.GOMAXPROCS", "GOMAXPROCS", "src/external/cue.ts"],
-    ["src/read.ts", "const { GIT_DIR } = process.env", "GIT_DIR", "src/external/git.ts"],
-    ["src/read.ts", "return { hookSpecificOutput: output }", "hookSpecificOutput", "src/external/agent-hook.ts"],
-    ["src/read.ts", "hook.tool_input", "tool_input", "src/external/agent-hook.ts"],
-    ["src/read.ts", "return { additionalContext: summary }", "additionalContext", "src/external/agent-hook.ts"],
-    ["src/read.ts", 'import { Store } from "oxigraph"', "oxigraph", "src/kernel/graph.ts"],
-    ["apm/.apm/hooks/new.cjs", 'spawnSync("git", args)', "git", "dev/external/git.ts"],
-    ["new/tools/check.mjs", 'import "unbash"', "unbash", "src/external/shell.ts"],
-    ["dev/github/new.ts", 'execFile("cue", args)', "cue", "dev/external/cue.ts"],
-    [".github/workflows/new.ts", 'process.env.OPA_URL', "OPA_URL", "src/external/opa.ts"],
-    ["src/tools/test-extra.ts", 'import { spawn } from "node:child_process"', "node:child_process", "src/external/"],
-    ["src/read.cjs", 'const run = require("child_process")', "child_process", "src/external/"],
-    ["src/read.ts", 'await import("node:child_process")', "node:child_process", "src/external/"],
+test("起動、環境変数、フックの項目名には場所と使うべき関数の置き場を示す", () => {
+  for (const [file, source, value] of [
+    ["dev/scan.ts", 'execFileSync("cue", args)', "cue"],
+    ["src/run.ts", "run('cue', args)", "cue"],
+    ["src/run.ts", 'launch("cue", args)', "cue"],
+    ["src/run.ts", 'const command = "git"', "git"],
+    ["src/read.ts", 'spawnSync("git", args)', "git"],
+    ["src/read.ts", "process.env.GOGC", "GOGC"],
+    ["src/read.ts", "process.env.GOMAXPROCS", "GOMAXPROCS"],
+    ["src/read.ts", "const { GIT_DIR } = process.env", "GIT_DIR"],
+    ["src/read.ts", "return { hookSpecificOutput: output }", "hookSpecificOutput"],
+    ["src/read.ts", "hook.tool_input", "tool_input"],
+    ["src/read.ts", "return { additionalContext: summary }", "additionalContext"],
+    ["apm/.apm/hooks/new.cjs", 'spawnSync("git", args)', "git"],
+    ["dev/github/new.ts", 'execFile("cue", args)', "cue"],
+    [".github/workflows/new.ts", 'process.env.OPA_URL', "OPA_URL"],
+    ["src/other/external/new.ts", 'launch("readlink", args)', "readlink"],
+    ["src/run.ts", 'execFileSync("jq", args)', "jq"],
+    ["dev/new.ts", 'import { execFileSync as launch } from "node:child_process"; launch("jq", args)', "jq"],
+    ["dev/new.ts", 'const { spawn: launch } = require("child_process"); launch("jq", args)', "jq"],
+    ["dev/new.ts", 'spawn("jq", args)', "jq"],
+    ["dev/new.ts", 'execSync("jq --version")', "jq"],
   ]) {
     assert.deepEqual(targets([file]), [file]);
-    const [error] = inspect(file, "\n" + source).errors;
-    assert.ok(error?.startsWith(`${file}:2:${source.indexOf(value) + 1}: ${value}: `), error ?? source);
-    assert.ok(error.includes(place) && error.includes("窓口を使う"), error);
-    if (file.startsWith("dev/") && value === "cue") assert.ok(!error.includes("src/external/"), error);
-    if (file.startsWith("src/") && value === "git") assert.ok(!error.includes("dev/external/"), error);
+    const errors = inspect(file, "\n" + source);
+    assert.equal(errors.length, 1, source);
+    const [error] = errors;
+    assert.ok(error.startsWith(`${file}:2:${source.indexOf(value) + 1}: ${value}: `), error);
+    assert.ok(error.includes("external/ の関数を使う。なければ足す"), error);
+    if (file.startsWith("dev/")) assert.ok(!error.includes("src/external/"), error);
+    if (file.startsWith("src/")) assert.ok(!error.includes("dev/external/"), error);
   }
 });
 
-test("一覧にないパッケージ、コマンド、通信には先に既存の窓口を案内する", () => {
+test("通信は external/ でも止め、先に通信する場所を決めるように伝える", () => {
   for (const [source, value] of [
-    ['import { run } from "execa"', "execa"],
-    ['export * from "@vendor/tool/api"', "@vendor/tool/api"],
-    ['require("execa")', "execa"],
-    ['await import("execa")', "execa"],
-    ['execFileSync("jq", args)', "jq"],
-    ['import { execFileSync as launch } from "node:child_process"; launch("jq", args)', "jq"],
-    ['const { spawn: launch } = require("child_process"); launch("jq", args)', "jq"],
-    ['spawn("jq", args)', "jq"],
-    ['execSync("jq --version")', "jq"],
     ['fetch("https://example.org")', "fetch"],
-    ['import "node:https"', "node:https"],
-    ['require("http")', "http"],
-    ['import("node:net")', "node:net"],
+    ['new WebSocket("wss://example.org")', "WebSocket"],
+    ["new EventSource(url)", "EventSource"],
+    ["new XMLHttpRequest()", "XMLHttpRequest"],
+    ["const request = fetch;", "request = fetch"],
+    ["const request = fetch(url);", "fetch"],
   ]) {
-    const file = "dev/external/new.ts";
-    assert.deepEqual(inspect(file, source).errors, [`${file}:1:${source.indexOf(value) + 1}: ${value}: ${unknown}`]);
+    for (const file of ["dev/external/new.ts", "src/external/new.ts", "dev/new.ts"]) {
+      assert.deepEqual(inspect(file, source), [`${file}:1:${source.indexOf(value) + 1}: ${value}: ${network}`]);
+    }
   }
 });
 
@@ -237,6 +204,10 @@ test("窓口の中の起動、Node.js 自身、説明、雛形、受け入れテ
   for (const [file, source] of [
     ["dev/external/cue.ts", 'execFileSync("cue", args)'],
     ["src/external/git.ts", 'spawnSync("git", args)'],
+    ["src/external/new.ts", 'execFileSync("jq", args); spawnSync("readlink", args)'],
+    ["dev/external/new.ts", 'spawnSync("mise", args); process.env.GOGC; hook.tool_input'],
+    ["dev/dashboard/state.ts", "function previous(request = fetch) {}"],
+    ["scenarios/example.patch", '+import "execa";'],
     ["src/main.ts", 'import { spawnSync } from "node:child_process"; spawnSync(process.execPath, args)'],
     ["src/read.ts", '// execFileSync("cue", args)\n/* spawnSync("git", args) */'],
     ["new/read.mjs", '/* import "execa";\nfetch("https://example.org"); */'],
@@ -247,42 +218,130 @@ test("窓口の中の起動、Node.js 自身、説明、雛形、受け入れテ
     ["acceptance/git.test.ts", 'import { spawnSync } from "node:child_process"; spawnSync("git", args)'],
     ["src/kernel/source-paths.ts", 'conditionNames: ["node", "require"]'],
     ["dev/check.ts", 'import { readFile } from "node:fs/promises"; require("./local.cjs")'],
-  ]) assert.deepEqual(inspect(file, source).errors, [], source);
+  ]) assert.deepEqual(inspect(file, source), [], source);
 });
 
-test("許可を 1 行消しても、使う場所で一覧にない相手として落ちる", () => {
+test("例外を消すと使う場所で落ち、使わない例外は残せる", () => {
   for (const [name, file, source] of [
-    ["CUE", "dev/external/cue.ts", 'execFileSync("cue", args)'],
-    ["git", "src/external/git.ts", "process.env.GIT_NO_LAZY_FETCH"],
-    ["フック", "src/external/agent-hook.ts", "hook.tool_input"],
+    ["CUE", ".github/workflows/required-checks.ts", 'execFileSync("cue", args)'],
+    ["git", "fixtures/policy.test.ts", "process.env.GIT_NO_LAZY_FETCH"],
+    ["フック", "dev/session-start.ts", "hook.tool_input"],
     ["GitHub", "dev/github/api.ts", 'execFileSync("gh", args)'],
-    ["Oxigraph", "src/tools/query.ts", 'import("oxigraph")'],
-    ["Node.js", "src/main.ts", 'require("node:child_process")'],
   ]) {
-    assert.deepEqual(inspect(file, source).errors, []);
+    assert.deepEqual(inspect(file, source), []);
+    assert.deepEqual(inspect(file, "export {};"), []);
     const list = partners.filter(p => p.name !== name);
-    const [error] = inspect(file, source, list).errors;
-    assert.ok(error?.startsWith(file + ":1:") && error.endsWith(unknown), error ?? source);
+    const errors = inspect(file, source, list);
+    assert.equal(errors.length, 1, source);
+    assert.ok(errors[0].startsWith(file + ":1:"), errors[0]);
   }
 });
 
-test("既存ファイルの未使用の許可を相手ごとに示し、まだないファイルには求めない", () => {
-  const file = "dev/external/git.ts";
-  const stale = violations([file], () => 'spawnSync("git", args); // execFileSync("tar", args)',
-    partners.filter(p => p.name === "git" || p.name === "tar"));
-  assert.equal(stale.length, 1);
-  assert.match(stale[0], /^dev\/external\/git\.ts: tar を使っていません。.*partners\.ts.*除く$/);
-  // 実装の PR では一覧を直せないので、先に一覧だけを変える順番も示す。
-  const list = [{ name: "marked", imports: ["marked"], places: ["src/new.ts"], leaving: ["src/old.ts"] }];
-  const moved = (user: string, partner = list) => violations(["src/old.ts", "src/new.ts", "src/other.ts"],
-    path => path === user || path === "src/new.ts" ? 'import "marked"' : "", partner);
-  assert.match(moved("src/new.ts", [{ ...list[0], places: ["src/old.ts", "src/new.ts"] }]).join(),
-    /^src\/old\.ts: .*先に一覧だけの PR で.*leaving に移し、実装の PR のあとで消す$/);
-  assert.deepEqual(moved("src/old.ts"), []);
-  assert.deepEqual(moved("src/new.ts"), []);
-  assert.match(moved("src/other.ts").join(), /^src\/other\.ts:1:/);
-  assert.deepEqual(violations(["src/new.ts"], () => "", [{ name: "未導入", places: ["src/external/missing.ts"] }]), []);
-  const marked = partners.filter(p => p.name === "marked");
-  assert.equal(violations(["dev/a.ts"], () => "", marked).length, 1);
-  assert.deepEqual(violations(["dev/a.ts", "dev/b.ts"], path => path === "dev/a.ts" ? "" : 'import "marked"', marked), []);
+test("check:deps と Oxlint が外部の読み込みと再公開をファイルごとに 1 回だけ示す", async () => {
+  const direct = "src/ なら src/external/、dev/ なら dev/external/ の関数を使う。なければ足す";
+  const declare = "先に package.json に加える PR を出す";
+  const reexport = "そのまま再公開するのをやめ";
+  const bad = [
+    ["src/kernel/read.ts", 'import { parse } from "unbash"', direct],
+    ["src/kernel/type.ts", 'import type { SyntaxNode } from "unbash"', direct],
+    ["src/kernel/require.ts", 'require("unbash")', direct],
+    ["src/kernel/typeof.ts", 'type T = typeof import("unbash")', direct],
+    ["src/kernel/node.ts", 'type T = import("unbash").SyntaxNode', direct],
+    ["src/kernel/dynamic.ts", 'await import("unbash")', direct],
+    ["src/kernel/template.ts", "await import(`unbash`)", direct],
+    ["src/kernel/alias.ts", 'import { createRequire as make } from "node:module"; make(import.meta.url)("unbash")', direct],
+    ["src/kernel/export.ts", 'export { parse } from "unbash"', reexport],
+    ["src/read.ts", 'import { Store } from "oxigraph"', direct],
+    ["src/tools/test-extra.ts", 'import { spawn } from "node:child_process"', direct],
+    ["src/read.cjs", 'require("child_process")', direct],
+    ["src/start.ts", 'await import("node:child_process")', direct],
+    ["src/main.ts", 'import "unbash"', direct],
+    ["dev/read.ts", 'import "module"', direct],
+    [".github/workflows/new.ts", 'import "node:child_process"', direct],
+    ["new/tools/check.mjs", 'import "unbash"', direct],
+    ["new/external/other.mjs", 'import "typescript"', direct],
+    ["src/external/public.ts", 'export * from "unbash"', reexport],
+    ["src/external/mixed.ts", 'import { parse } from "unbash"; export * from "unbash"; parse("ls")', reexport],
+    ["dev/external/named.ts", 'import { parse } from "unbash"; export { parse } from "unbash"; parse("ls")', reexport],
+    ["dev/external/types.ts", 'export type { SyntaxNode } from "unbash"', reexport],
+    ["dev/external/process.ts", 'export { exec } from "node:child_process"', reexport],
+    ["src/external/missing.ts", 'import { run } from "execa"', declare],
+    ["dev/external/scoped.ts", 'export * from "@vendor/tool/api"', declare],
+    ["dev/external/load.ts", 'require("execa")', declare],
+    ["dev/external/async.ts", 'await import("execa")', declare],
+    ["src/external/installed.ts", 'import "oxc-parser"', declare],
+    ["dev/outside.ts", 'import "oxc-parser"', declare],
+    ["src/external/https.ts", 'import "node:https"', network],
+    ["dev/external/http.ts", 'require("http")', network],
+    ["dev/external/net.ts", 'import("node:net")', network],
+    ["src/kernel/dns.ts", 'import "node:dns/promises"', network],
+  ];
+  using dir = mkdtempDisposableSync(join(tmpdir(), "whyline-external-"));
+  const cwd = dir.path;
+  const kit = join(import.meta.dirname, "../..");
+  const put = (file: string, source: string) => {
+    mkdirSync(dirname(join(cwd, file)), { recursive: true });
+    writeFileSync(join(cwd, file), source);
+  };
+  for (const [file, source] of bad) put(file, source);
+  const indirect = ["src/external/again.ts", "dev/external/nested/again.ts", "dev/external/again.mjs"];
+  for (const file of indirect) put(file, 'import { parse } from "unbash"; export { parse };');
+  put("src/external/type.ts", 'import type { SyntaxNode } from "unbash"; export type { SyntaxNode };');
+  indirect.push("src/external/type.ts");
+  put("src/external/use.ts", 'import { parse } from "unbash"; export function read(s: string) { return parse(s); }');
+  put("dev/external/use.ts", 'import "typescript"; import "node:module"; import "node:child_process";');
+  put("src/local.ts", 'import { join } from "node:path"; export { join };');
+  put("src/kernel/changes.ts", 'import "node:module"; const parser: typeof import("unbash") = require("unbash");');
+  put("src/kernel/graph.ts", 'import "oxigraph"');
+  put("dev/tool.ts", 'import "marked"; import "child_process"; import "./ignored.test.ts";');
+  put("apm/.apm/hooks/new.cjs", 'require("node:child_process")');
+  for (const file of ["acceptance/run.ts", ".agents/hook.mjs", ".claude/hook.cjs", "dev/ignored.test.ts"]) {
+    put(file, 'import "node:https"');
+  }
+  git(cwd, "init", "-q", "--template=");
+  git(cwd, "add", "-f", ".");
+  put("untracked.mjs", 'import "node:https"');
+  put("package.json", JSON.stringify({
+    type: "module", dependencies: { unbash: "*", oxigraph: "*" }, devDependencies: { marked: "*", typescript: "*" },
+  }));
+  for (const file of ["tsconfig.json", "config/tsconfig.json"]) {
+    mkdirSync(dirname(join(cwd, file)), { recursive: true });
+    copyFileSync(join(kit, file), join(cwd, file));
+  }
+  symlinkSync(join(kit, "node_modules"), join(cwd, "node_modules"), "junction");
+
+  // 違反側と通る側で、解析ツールの読み込みは 1 回にする。
+  const original = process.cwd();
+  try {
+    process.chdir(cwd);
+    const { check }: { check: () => Promise<{ output: string; exitCode: number }> } =
+      await import(pathToFileURL(join(kit, ".dependency-cruiser.mjs")).href);
+    const { output, exitCode } = await check();
+    assert.notEqual(exitCode, 0, output);
+    const reports = output.split(/^  error /m).slice(1);
+    assert.equal(reports.length, bad.length, output);
+    for (const [file, , advice] of bad) {
+      const report = reports.filter(line => line.includes(`: ${file} → `));
+      assert.equal(report.length, 1, file + "\n" + output);
+      assert.ok(report[0].includes(advice), report[0]);
+      put(file, "");
+    }
+    // #494 で移したあとも、使わなくなった許可が検査を止めない。
+    put("src/kernel/changes.ts", 'import { read } from "../external/use.ts";');
+    const fixed = await check();
+    assert.equal(fixed.exitCode, 0, fixed.output);
+    assert.match(fixed.output, /no dependency violations/);
+  } finally {
+    process.chdir(original);
+  }
+  // 再公開の判定に型は要らない。対象とフォルダー別の規則をそのまま一時リポジトリで使う。
+  put(".oxlintrc.json", JSON.stringify({ ignorePatterns: oxlint.ignorePatterns, overrides: oxlint.overrides }));
+  const lint = spawnSync(process.execPath, [
+    "node_modules/oxlint/bin/oxlint", "--format=json", "--threads=1", ...indirect, "src/external/use.ts", "src/local.ts",
+  ], { cwd, encoding: "utf8", timeout: 30_000 });
+  assert.ifError(lint.error);
+  assert.equal(lint.status, 1, lint.stderr + lint.stdout);
+  const { diagnostics }: { diagnostics: { filename: string; code: string; severity: string }[] } = JSON.parse(lint.stdout);
+  assert.deepEqual(diagnostics.map(d => `${d.filename} ${d.code} ${d.severity}`).sort(),
+    indirect.map(file => `${file} unicorn(prefer-export-from) error`).sort());
 });
