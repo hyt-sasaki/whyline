@@ -172,6 +172,22 @@ test("compares committed type imports, colors both diagrams, and stops at one ho
   assert.deepEqual(["status --porcelain", "diff", "diff --cached", "rev-parse HEAD"].map((s) => git(dir, ...s.split(" "))), before);
 });
 
+test("配布設定がない旧コミットと配布設定を継承するコミットを、手元の設定に頼らず比べる", t => {
+  const dir = makeRepo(files);
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "config"));
+  const shared = join(dir, "config/tsconfig.json");
+  writeFileSync(shared, "{}");
+  writeFileSync(join(dir, "tsconfig.json"), '{"extends":"./config/tsconfig.json"}');
+  git(dir, "add", ".");
+  git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "extend");
+  writeFileSync(shared, '{"extends":"./missing.json"}');
+
+  const result = diff(dir, "HEAD^", "HEAD");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), "依存の変化なし");
+});
+
 test("identical dependency lists give only the no-change line or an empty graph", () => {
   const edges: Edge[] = [["src/source.ts", "src/old.ts"], ["src/neighbor.ts", "src/old.ts"]];
   assert.equal(formatDiff(edges, [...edges]), "依存の変化なし");

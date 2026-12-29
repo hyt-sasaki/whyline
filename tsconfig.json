@@ -1,14 +1,9 @@
 {
+  "extends": "./config/tsconfig.json",
   "compilerOptions": {
-    "target": "esnext",
-    "module": "nodenext",
-    "noEmit": true,
-    "strict": true,
-    "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
-    "skipLibCheck": true,
-    "types": ["node"]
+    "skipLibCheck": true
   },
   "include": ["src", "dev", "fixtures", "acceptance", ".github/workflows"]
 }
