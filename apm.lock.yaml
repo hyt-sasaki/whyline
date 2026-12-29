@@ -378,7 +378,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:84956a3bd38f9bd8d3be75c946fd2ccb601890c40750a3798ccdb1150ea48fae
+  content_hash: sha256:c0169c9d56c951c61972d1e22f132c05349f1fa585df2df2538dd97f99ebaddc
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/design-viewpoints/viewpoints/VIEW-e6xz.actionable-fix.md
@@ -414,7 +414,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:aee2a01de18aa2e75ec8ebdd7b480e8c042cd466424bbdd5f67756c53ee3cfb7
+  content_hash: sha256:a0c524d24d2c6d8912a352e4dee7b676baa76011b1baccc616d853f79275847c
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/naruhodo
@@ -1107,7 +1107,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:84956a3bd38f9bd8d3be75c946fd2ccb601890c40750a3798ccdb1150ea48fae
+  content_hash: sha256:c0169c9d56c951c61972d1e22f132c05349f1fa585df2df2538dd97f99ebaddc
 - kind: project-relative
   target: claude
   value: .claude/skills/design-viewpoints/viewpoints/VIEW-e6xz.actionable-fix.md
@@ -1143,7 +1143,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:aee2a01de18aa2e75ec8ebdd7b480e8c042cd466424bbdd5f67756c53ee3cfb7
+  content_hash: sha256:a0c524d24d2c6d8912a352e4dee7b676baa76011b1baccc616d853f79275847c
 - kind: project-relative
   target: claude
   value: .claude/skills/naruhodo
@@ -1825,15 +1825,15 @@ local_deployed_files:
 local_deployed_file_hashes:
   .agents/skills/design-viewpoints/SKILL.md: sha256:46bc624171d360f3611c03a0e7446e8bfa906ae6483d17bbf2cac84ab218ccc8
   .agents/skills/design-viewpoints/milestone-review.md: sha256:17d9addea6dde020e6c8e3c23ffdbd329ec3accd24873cefbf56bc2a45feb828
-  .agents/skills/design-viewpoints/viewpoints/VIEW-8q3d.coupling-balance.md: sha256:84956a3bd38f9bd8d3be75c946fd2ccb601890c40750a3798ccdb1150ea48fae
+  .agents/skills/design-viewpoints/viewpoints/VIEW-8q3d.coupling-balance.md: sha256:c0169c9d56c951c61972d1e22f132c05349f1fa585df2df2538dd97f99ebaddc
   .agents/skills/design-viewpoints/viewpoints/VIEW-e6xz.actionable-fix.md: sha256:912a2b2ff763b0c6d60f4faffb7230132d76ee94f4eda88a6dda90b4fa830bbb
   .agents/skills/design-viewpoints/viewpoints/VIEW-p4k7.functional-independence.md: sha256:8c2a12e81907b751ef1dbd2f366c10de0fda56dcf33221b9b1950927db75edec
-  .agents/skills/issue-pr-artifacts/SKILL.md: sha256:aee2a01de18aa2e75ec8ebdd7b480e8c042cd466424bbdd5f67756c53ee3cfb7
+  .agents/skills/issue-pr-artifacts/SKILL.md: sha256:a0c524d24d2c6d8912a352e4dee7b676baa76011b1baccc616d853f79275847c
   .agents/skills/pr-writing/SKILL.md: sha256:883df5fa2df3fdd162676936bba83fc129f8cef3a6afb5542eb72fbe359e4bb9
   .claude/skills/design-viewpoints/SKILL.md: sha256:46bc624171d360f3611c03a0e7446e8bfa906ae6483d17bbf2cac84ab218ccc8
   .claude/skills/design-viewpoints/milestone-review.md: sha256:17d9addea6dde020e6c8e3c23ffdbd329ec3accd24873cefbf56bc2a45feb828
-  .claude/skills/design-viewpoints/viewpoints/VIEW-8q3d.coupling-balance.md: sha256:84956a3bd38f9bd8d3be75c946fd2ccb601890c40750a3798ccdb1150ea48fae
+  .claude/skills/design-viewpoints/viewpoints/VIEW-8q3d.coupling-balance.md: sha256:c0169c9d56c951c61972d1e22f132c05349f1fa585df2df2538dd97f99ebaddc
   .claude/skills/design-viewpoints/viewpoints/VIEW-e6xz.actionable-fix.md: sha256:912a2b2ff763b0c6d60f4faffb7230132d76ee94f4eda88a6dda90b4fa830bbb
   .claude/skills/design-viewpoints/viewpoints/VIEW-p4k7.functional-independence.md: sha256:8c2a12e81907b751ef1dbd2f366c10de0fda56dcf33221b9b1950927db75edec
-  .claude/skills/issue-pr-artifacts/SKILL.md: sha256:aee2a01de18aa2e75ec8ebdd7b480e8c042cd466424bbdd5f67756c53ee3cfb7
+  .claude/skills/issue-pr-artifacts/SKILL.md: sha256:a0c524d24d2c6d8912a352e4dee7b676baa76011b1baccc616d853f79275847c
   .claude/skills/pr-writing/SKILL.md: sha256:883df5fa2df3fdd162676936bba83fc129f8cef3a6afb5542eb72fbe359e4bb9
