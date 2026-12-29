@@ -45,9 +45,10 @@ test("doubling the number of REQs between 2, 4 and 8 copies takes at most 2.5 ti
     for (const { rows, trialsMs } of sizes) {
       writeFileSync(join(root, "ledger/scale.cue"), rows);
       // The last line of `times` is the user and system time of whyline and the processes it waited for.
+      // The timeout only stops a hang. Slow environments under load need more than 30 seconds for the largest size.
       const result = spawnSync("sh", ["-c", '"$@"; status=$?; times >&2; exit $status', "sh",
         process.execPath, join(KIT, "src/main.ts"), "check", "--base", "HEAD"], {
-        cwd: root, encoding: "utf8", timeout: 30_000, maxBuffer: 8 * 1024 * 1024,
+        cwd: root, encoding: "utf8", timeout: 120_000, maxBuffer: 8 * 1024 * 1024,
       });
       assert.ifError(result.error);
       assert.equal(result.status, 0, result.stderr + result.stdout.slice(0, 1000));
