@@ -1,12 +1,13 @@
 import { strict as assert } from "node:assert";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { matchesPrefix, prefixesOf, readTable } from "../src/kernel/paths.ts";
 import { bodyIds, definedIds, pullMessages, readWordRules, wordMatches } from "./body-check.ts";
 import { createRepo } from "./issue-pr/output-diff.ts";
+import { distribution } from "./kit/distribution.ts";
 
 test("ID words follow #ID even next to Japanese, without partial or duplicate matches", async () => {
   const ids = await bodyIds("（REQ-t6kc）とREQ-t6kcの件。**DEC-y6f8**、[GROUP-0001](https://example.org)\n" +
@@ -34,10 +35,10 @@ test("match each entry of the two local word lists, with the original line and a
   const rows = (file: string) => readFileSync(file, "utf8").split(/\r?\n/)
     .filter(line => line && !line.startsWith("#")).map(line => line.split("\t"));
   const examples = ["入口", "相手", "前置き", "写しを", "実物", "見本", "置き場", "その版を", "アイデアの種", "決まり",
-    "製品の規則", "落ちる組", "読み解けない"];
+    "製品の規則", "落ちる組", "読み解けない", "欄の名前", "上の表", "規則を足す"];
   const literals = rows(words);
   const expressions = rows(patterns);
-  assert.equal(literals.length, 22);
+  assert.equal(literals.length, 23);
   assert.equal(expressions.length, examples.length);
   for (const [word, advice] of literals) {
     const hits = await wordMatches(`\n${word}\n`, rules);
@@ -251,17 +252,18 @@ test("the schema has its own product entry and local skills keep the development
 
 test("product rows match package.json files and the separately distributed apm/ skills", () => {
   const { kinds, kindOf } = repositoryKinds();
-  const files: string[] = JSON.parse(readFileSync("package.json", "utf8")).files;
-  const shipped = new Set(["apm/"]);
-  for (const file of files) {
-    const path = file === "dist" ? "src" : file;
-    shipped.add(statSync(path).isDirectory() ? path + "/" : path);
-  }
+  const { sources: shipped } = distribution();
   // A shipped directory can already be covered by a parent, as src/template is by src/.
   for (const path of shipped) assert.equal(kindOf(path), "product", path);
   for (const [path, kind] of Object.entries(kinds)) {
     if (kind === "product") assert.ok(shipped.has(path), `unexpected product row: ${path}`);
   }
+});
+
+test("packed JavaScript and JSON map back to their sources", () => {
+  const { sources } = distribution([{ path: "dist/main.js" }, { path: "dist/kernel/permissions.json" }]);
+  assert.ok(sources.has("src/main.ts"));
+  assert.ok(sources.has("src/kernel/permissions.json"));
 });
 
 test("a change to config/instruction-rules.cue alone still needs a decision", async () => {
