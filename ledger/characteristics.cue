@@ -9,7 +9,7 @@ nodes: "CHAR-98yf": {
 	status:     "top"
 	rank:       1
 	concerns:   ["GOAL-9bj3"]
-	checked_by: ["REQ-3xr7"]
+	checked_by: ["REQ-3xr7", "REQ-x7kd"]
 }
 
 nodes: "CHAR-anf3": {
