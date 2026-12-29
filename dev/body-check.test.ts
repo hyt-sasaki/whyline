@@ -134,6 +134,12 @@ test("product rows match package.json files and the separately distributed apm/ 
   }
 });
 
+test("packed JavaScript and JSON map back to their sources", () => {
+  const { sources } = distribution([{ path: "dist/main.js" }, { path: "dist/kernel/permissions.json" }]);
+  assert.ok(sources.has("src/main.ts"));
+  assert.ok(sources.has("src/kernel/permissions.json"));
+});
+
 test("a change to config/instruction-rules.cue alone still needs a decision", async () => {
   const { kindOf } = repositoryKinds();
   const kind = kindOf("config/instruction-rules.cue");

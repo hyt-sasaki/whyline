@@ -13,7 +13,9 @@ export function distribution(packed?: { path: string }[]) {
   const npm: string[] = packed?.map(file => file.path) ?? JSON.parse(readFileSync("package.json", "utf8")).files;
   const apm = packed ? filesUnder("apm/.apm") : ["apm/"];
   const sources = new Set([...npm, ...apm].map(file => {
-    const path = file === "dist" ? "src" : file.replace(/^dist\/(.+)\.js$/, "src/$1.ts");
+    const path = file === "dist" ? "src" : file
+      .replace(/^dist\/(.+)\.js$/, "src/$1.ts")
+      .replace(/^dist\/(.+\.json)$/, "src/$1");
     return !packed && !path.endsWith("/") && statSync(path).isDirectory() ? path + "/" : path;
   }));
   return { npm, apm, sources };
