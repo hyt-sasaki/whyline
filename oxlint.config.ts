@@ -28,5 +28,9 @@ export default defineConfig({
   overrides: [{
     files: ["dev/github/**", "dev/**/*.test.ts"],
     rules: { "no-restricted-imports": "off" },
+  }, {
+    // import した名前の再公開を止める。export … from は check:deps が検出する。
+    files: ["src/external/**", "dev/external/**"],
+    rules: { "unicorn/prefer-export-from": "error" },
   }],
 });

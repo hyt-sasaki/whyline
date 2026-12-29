@@ -1,8 +1,53 @@
 import { cruise, format } from "dependency-cruiser";
 import extractTSConfig from "dependency-cruiser/config-utl/extract-ts-config";
 import shared from "./config/dependency-cruiser.cjs";
+import { gitOutput } from "./dev/external/git.ts";
 
-const { options } = await shared;
+const { options: sharedOptions } = await shared;
+const excluded = /^(?:acceptance\/|\.agents\/|\.claude\/|dev\/.*\.test\.ts$)/;
+const options = {
+  ...sharedOptions,
+  exclude: { path: excluded.source },
+  // unbash など exports だけを持つパッケージも解決し、再公開と import を区別する。
+  enhancedResolveOptions: { exportsFields: ["exports"], conditionNames: ["node", "import", "require", "default"] },
+};
+
+// 外部を呼ぶ処理を集める途中も、例外は相手ごとに限る（#131）。末尾が / の場所だけ配下も含む。
+const workflows = ".github/workflows/";
+const exceptions = {
+  "node:child_process": [
+    "src/main.ts", "src/kernel/changes.ts", "src/tools/test.ts", "dev/", "apm/.apm/hooks/", "config/layers/",
+    "fixtures/policy.test.ts", workflows + "required-checks.ts", workflows + "ruleset-apply.ts",
+    workflows + "check-workflows.test.ts", workflows + "ruleset-apply.test.ts", workflows + "merge-route.ts",
+  ],
+  "node:module": ["src/kernel/changes.ts", "dev/deps-diff.ts"],
+  unbash: ["src/kernel/changes.ts"],
+  oxigraph: ["src/kernel/graph.ts", "src/tools/query.ts"],
+  "oxc-parser": ["src/kernel/source-paths.ts", "dev/check-lint-comments.ts"],
+  "oxc-resolver": ["src/kernel/source-paths.ts"],
+  marked: ["dev/"],
+  "playwright-core": ["dev/check-browser.ts", "dev/dashboard/"],
+  oxlint: ["oxlint.config.ts", "config/layers/oxlint.mjs"],
+  "dependency-cruiser": [".dependency-cruiser.mjs", "config/dependency-cruiser.cjs"],
+};
+const external = "^(?:src|dev)/external/";
+const packages = "(?:^|/)node_modules/";
+const network = "^(?:node:)?(?:http2?|https|tls|net|dgram|dns|quic)(?:/|$)";
+const undeclared = ["npm-no-pkg", "npm-unknown"];
+const notImport = [...undeclared, "unknown", "export"];
+const declare = "この読み込みを外し、新しいライブラリが必要なら先に package.json に加える PR を出す。";
+const fix = "このファイルで直接使うのをやめ、src/ なら src/external/、dev/ なら dev/external/ の関数を使う。なければ足す。";
+// 未宣言の依存と再公開は、場所によらず専用の規則だけで報告する。
+const imports = Object.entries(exceptions).map(([name, places]) => ({
+  name: "external-" + name.replace("node:", ""),
+  severity: "error",
+  comment: fix,
+  from: { pathNot: [external, ...places.map(place => "^" + RegExp.escape(place) + (place.endsWith("/") ? "" : "$"))] },
+  to: {
+    path: name.startsWith("node:") ? "^(?:node:)?" + name.slice(5) + "$" : packages + RegExp.escape(name) + "/",
+    dependencyTypesNot: notImport,
+  },
+}));
 const ruleSet = {
   options,
   forbidden: [
@@ -36,16 +81,57 @@ const ruleSet = {
       from: { path: "^dev/" },
       to: { path: "^dev/", circular: true },
     },
+    ...imports,
+    {
+      name: "other-packages",
+      severity: "error",
+      comment: fix,
+      from: { pathNot: external },
+      to: { path: packages, pathNot: imports.map(rule => rule.to.path), dependencyTypesNot: notImport },
+    },
+    {
+      name: "no-external-reexport",
+      severity: "error",
+      comment: "そのまま再公開するのをやめ、src/ なら src/external/、dev/ なら dev/external/ に用途に合った関数を作って公開する。",
+      from: {},
+      to: { path: [packages, "^(?:node:)?(?:child_process|module)$"], dependencyTypes: ["export"], dependencyTypesNot: undeclared },
+    },
+    {
+      name: "no-undeclared-package",
+      severity: "error",
+      comment: declare,
+      from: {},
+      to: { dependencyTypes: undeclared },
+    },
+    {
+      // 解決できたパッケージのパスはリンク先の ../ で始まることもある。相対パスを除くのは未解決のときだけ。
+      name: "no-unresolved-package",
+      severity: "error",
+      comment: declare,
+      from: {},
+      to: { dependencyTypes: ["unknown"], pathNot: ["^(?:\\.{1,2}/|/|#)", network] },
+    },
+    {
+      name: "no-network",
+      severity: "error",
+      comment: "ここでの通信をやめ、先に通信する場所を決める PR を出す。",
+      from: {},
+      to: { path: network },
+    },
   ],
 };
 
 export default ruleSet;
 
 if (import.meta.main) {
+  // ファイルを直接渡すと、解析の起点には exclude と doNotFollow が適用されない。
+  const skip = new RegExp(options.doNotFollow.path);
+  const files = gitOutput(["ls-files", "-z"], { timeout: 15_000 }).split("\0")
+    .filter(file => /\.[cm]?[jt]sx?$/.test(file) && !excluded.test(file) && !skip.test(file));
+  if (!files.length) throw new Error("解析したモジュールが 0 件です。git ls-files と除外条件を確認してください。");
   const tsConfig = extractTSConfig(options.tsConfig.fileName);
-  const roots = ["src", "dev"];
-  const { output } = await cruise(roots, { ruleSet, validate: true }, {}, { tsConfig });
-  for (const root of roots) {
+  const { output } = await cruise(files, { ruleSet, validate: true }, {}, { tsConfig });
+  for (const root of ["src", "dev"]) {
     // import 先として名前だけ載ったファイルは解析件数に含めない。
     if (!output.modules.some(({ source, followable }) => followable !== false && source.startsWith(`${root}/`))) {
       throw new Error(`解析したモジュールが 0 件です。${root}/ と解析の設定を確認してください。`);
