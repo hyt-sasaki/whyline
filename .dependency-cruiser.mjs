@@ -27,6 +27,15 @@ const ruleSet = {
       from: { path: "^src/" },
       to: { path: "^src/", circular: true },
     },
+    // 保守性（CHAR-2dda）を守る。循環があれば共通部分を別のファイルに分け、例外は足さない。
+    // dev/ のツールを別のパッケージに分け、パッケージ間で循環を作れなくなったら、この規則を外す。
+    {
+      name: "no-dev-cycles",
+      severity: "error",
+      comment: "循環を作る import を外し、共通部分を dev/ の別のファイルに分けてください。規則に例外を足さないでください。",
+      from: { path: "^dev/" },
+      to: { path: "^dev/", circular: true },
+    },
   ],
 };
 
@@ -34,9 +43,13 @@ export default ruleSet;
 
 if (import.meta.main) {
   const tsConfig = extractTSConfig(options.tsConfig.fileName);
-  const { output } = await cruise(["src"], { ruleSet, validate: true }, {}, { tsConfig });
-  if (!output.modules.some(({ source }) => source.startsWith("src/"))) {
-    throw new Error("解析したモジュールが 0 件です。src/ と解析の設定を確認してください。");
+  const roots = ["src", "dev"];
+  const { output } = await cruise(roots, { ruleSet, validate: true }, {}, { tsConfig });
+  for (const root of roots) {
+    // import 先として名前だけ載ったファイルは解析件数に含めない。
+    if (!output.modules.some(({ source, followable }) => followable !== false && source.startsWith(`${root}/`))) {
+      throw new Error(`解析したモジュールが 0 件です。${root}/ と解析の設定を確認してください。`);
+    }
   }
   process.stdout.write((await format(output, { outputType: "err-long" })).output);
   // CLI の終了コードは違反数なので、256 件で 0 に戻る。
