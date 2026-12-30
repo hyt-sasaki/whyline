@@ -21,11 +21,18 @@ fi
 kit=$(cd ./node_modules/@whyline/kit && pwd -P) || exit 1
 # Keep stdin for the hook. The CLI can still guard commands if CUE is unavailable.
 options=$(cue export "$kit/dist/kernel/permissions.json" --out text \
-  -e '"\(guard.permission) \(guard.readRoot) \(guard.child) \(guard.quiet)"' </dev/null 2>/dev/null) ||
+  -e 'strings.Join(guard, "\n")' </dev/null 2>/dev/null) ||
   exec node node_modules/.bin/whyline guard
-read -r permission readRoot child quiet <<EOF_OPTIONS
+set --
+while IFS= read -r option; do
+  case "$option" in
+    *'{project}') option=${option%'{project}'}$PWD ;;
+    *'{kit}') option=${option%'{kit}'}$kit ;;
+  esac
+  set -- "$@" "$option"
+done <<EOF_OPTIONS
 $options
 EOF_OPTIONS
 
 # The calling alias maps failures to 1. Exit 2 would block repairs.
-exec node "$permission" "$readRoot$PWD" "$readRoot$kit" "$child" "$quiet" "$kit/dist/tools/guard.js"
+exec node "$@" "$kit/dist/tools/guard.js"
