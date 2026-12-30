@@ -1,7 +1,7 @@
 import { gitOutput, noGitPrompt } from "./external/git.ts";
 
 const usage = "使い方: mise run start -- <Issue の番号> [--base <ブランチ>] [--name <ブランチ名>]\n" +
-  "Issue の番号は正の整数で指定してください。既定では origin/main から dot/whyline-<番号> を作ります。";
+  "Issue の番号は正の整数で指定してください。既定では origin/main から issue/<番号> を作ります。";
 
 function options([issue, ...args]: string[]) {
   if (!/^[1-9]\d*$/.test(issue) || !Number.isSafeInteger(Number(issue))) throw new Error(usage);
@@ -14,7 +14,7 @@ function options([issue, ...args]: string[]) {
     else throw new Error(usage);
   }
   base ??= "origin/main";
-  name ??= `dot/whyline-${issue}`;
+  name ??= `issue/${issue}`;
   return { base, branch: base.replace(/^origin\//, ""), name };
 }
 

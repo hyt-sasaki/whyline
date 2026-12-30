@@ -69,10 +69,10 @@ test("既定と指定した比較元から同じ SHA で作成し、初回の pu
   git("tag", "-a", "local-tag", "-m", "local tag", main);
   const trace = start(["512"], undefined, { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "push.followTags", GIT_CONFIG_VALUE_0: "true" });
   assert.match(trace, /git push /);
-  assert.equal(git("branch", "--show-current"), "dot/whyline-512");
-  assert.equal(git("rev-parse", "--abbrev-ref", "@{upstream}"), "origin/dot/whyline-512");
+  assert.equal(git("branch", "--show-current"), "issue/512");
+  assert.equal(git("rev-parse", "--abbrev-ref", "@{upstream}"), "origin/issue/512");
   assert.equal(git("rev-parse", "HEAD"), main);
-  assert.equal(origin("rev-parse", "refs/heads/dot/whyline-512"), main);
+  assert.equal(origin("rev-parse", "refs/heads/issue/512"), main);
   assert.equal(origin("tag"), "");
   start(["513", "--base", "origin/parent", "--name", "topic/stack"]);
   assert.equal(git("branch", "--show-current"), "topic/stack");
@@ -94,7 +94,8 @@ test("引数の誤り、同名、未送信の比較元、通信失敗、未コ�
   function reject(args: string[], error: RegExp, env?: NodeJS.ProcessEnv) {
     assert.doesNotMatch(start(args, error, env), /git (?:switch|push) /);
   }
-  for (const args of [[], ["0"], ["1.5"], ["512", "--name"], ["512", "--extra", "a"]]) reject(args, /使い方.*Issue/);
+  reject([], /使い方.*Issue[\s\S]*issue\/<番号>/);
+  for (const args of [["0"], ["1.5"], ["512", "--name"], ["512", "--extra", "a"]]) reject(args, /使い方.*Issue/);
   reject(["512", "--name", "bad..name"], /--name には有効な/);
   reject(["512", "--base", "main~1"], /--base には有効な/);
   reject(["512", "--base", "missing"], /git fetch origin/);
