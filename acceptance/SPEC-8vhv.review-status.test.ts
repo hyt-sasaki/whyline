@@ -1,4 +1,4 @@
-// REQ-w3ny: every commit of a PR gets the review class and its reason as a commit status, and the PR gets a label.
+// SPEC-8vhv (REQ-w3ny on GitHub): every commit of a PR gets the review class and its reason as a commit status, and the PR gets a label.
 // The command is `node dev/github/review-route.ts <PR number> <commit> <file with the output of whyline route>`.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
