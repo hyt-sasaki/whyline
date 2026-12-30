@@ -22,6 +22,9 @@ mise run setup      # mise.lock のツールと package-lock.json の依存を�
 mise run check      # cue vet、ルール検査、fixture テスト、型検査
 ```
 
+開発中の whyline を試すには、whyline 自身のリポジトリのルートで `mise run sandbox --keep` を実行します。
+表示されたパスに、手元の CLI を入れて `whyline init` を実行した一時リポジトリが残ります。
+
 whyline 自身のコードは MIT ライセンスです。全文は [`LICENSE`](LICENSE) にあります。
 
 ## 開発用のスキル
