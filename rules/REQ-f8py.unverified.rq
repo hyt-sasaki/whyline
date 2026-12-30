@@ -1,20 +1,14 @@
 PREFIX : <urn:harness:>
-# active か done の GOAL に属する REQ と SPEC のうち、確かめ方が test なのに acceptance/ に受け入れテストがないもの、
-# rule なのに rules/ に規則ファイルがないものを 1 件 1 行で返す。ファイルとの辺はファイル名の ID から作る。
-# 未決か自由の印（mark）がある SPEC と、SPEC がつながった REQ には求めない。
+# active か done の GOAL に属する REQ と SPEC のうち、確認の方法が test なのに受け入れテストがないものを 1 件 1 行で返す。
+# テストとのつながりはファイル名の ID から作る。未決か自由の印（mark）がある SPEC と、SPEC がつながった REQ には求めない。
 SELECT ?id ?message ?fix WHERE {
   VALUES ?kind { :Req :Spec }
-  ?req a ?kind ; :id ?id ; :verify ?verify ; :goal ?goal .
+  ?req a ?kind ; :id ?id ; :verify "test" ; :goal ?goal .
   ?goal :status ?status .
-  FILTER(?status IN ("active", "done") && ?verify IN ("test", "rule"))
+  FILTER(?status IN ("active", "done"))
   FILTER NOT EXISTS { ?req :mark ?mark }
   FILTER NOT EXISTS { ?spec a :Spec ; :serves ?req }
-  BIND(IF(?verify = "test", "urn:harness:acceptance/", "urn:harness:rules/") AS ?folder)
-  FILTER NOT EXISTS { ?file :verifies ?req . FILTER(STRSTARTS(STR(?file), ?folder)) }
-  BIND(IF(?verify = "test",
-    CONCAT(?id, " は確かめ方が test だが、acceptance/ に受け入れテストがない"),
-    CONCAT(?id, " は確認の方法（verify）が rule だが、それを確認する whyline のルールがない")) AS ?message)
-  BIND(IF(?verify = "test",
-    CONCAT("acceptance/", ?id, ".<確かめること>.test.ts を置く"),
-    CONCAT("verify を test に変えて acceptance/", ?id, ".<確かめること>.test.ts を置くか、manual に変えて人が確認してください。rule を使えるのは whyline 自身のリポジトリだけです")) AS ?fix)
+  FILTER NOT EXISTS { ?file :verifies ?req . FILTER(STRSTARTS(STR(?file), "urn:harness:acceptance/")) }
+  BIND(CONCAT(?id, " は確かめ方が test だが、acceptance/ に受け入れテストがない") AS ?message)
+  BIND(CONCAT("acceptance/", ?id, ".<確かめること>.test.ts を置く") AS ?fix)
 }

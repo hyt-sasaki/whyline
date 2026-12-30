@@ -41,7 +41,7 @@ import (
 	id:        #ReqID
 	goal:      #GoalID
 	statement: string
-	verify:    or(verify_methods) | error("verify は test か manual にしてください。")
+	verify:    "test" | "manual" | error("verify は test か manual にしてください。")
 	// function：入力や操作に対する振る舞い。whyline が違反を検出する振る舞いも含む。
 	// interface：終了コード、出力やファイルの形など、使う側との取り決め。
 	// quality：検査時間や出力の安定性など、振る舞いの良さ。
@@ -55,7 +55,7 @@ import (
 	id:        #SpecID | or(legacy_spec_ids)
 	goal:      #GoalID
 	statement: string
-	verify:    or(verify_methods) | error("verify は test か manual にしてください。")
+	verify:    "test" | "manual" | error("verify は test か manual にしてください。")
 	category?: "function" | "interface" | "quality" | "constraint"
 	// どの要件のためのものか。要件がまだ書かれていなければ省き、GROUP の reqs に並べる。
 	serves?: [#ReqID, ...#ReqID]
@@ -64,9 +64,6 @@ import (
 	issue?: int & >0
 	if mark != _|_ if mark == "undecided" {issue!: int}
 }
-
-// 選べる確認の方法（verify）。利用者は test と manual だけ。rule は whyline 自身の定義ファイルでだけ足す（SPEC-xwdv）。
-verify_methods: [...("test" | "manual" | "rule")] | *["test", "manual"]
 
 // 番号を REQ- のまま SPEC に変えたもの。新しい仕様の番号は SPEC- にする。
 legacy_spec_ids: [...#ReqID] | *[]
