@@ -21,7 +21,11 @@ const increase = { factor: 2, ms: 1000 };
 
 type Section = { summary: string[]; details: string };
 type Header = Pick<WeeklyRun, "ref" | "commit" | "startedAt">;
-type Previous = Pick<Header, "commit" | "startedAt"> & { times: Map<string, number>; checkMs?: number };
+type Previous = Pick<Header, "commit" | "startedAt"> & {
+  times: Map<string, number>;
+  checkMs?: number;
+  whylineCheckMs?: number;
+};
 
 function milliseconds(value: number): boolean {
   return Number.isFinite(value) && value >= 0;
@@ -87,10 +91,11 @@ function readLegacy(body: string): Previous {
     if (!Array.isArray(pair) || pair.length !== 2) throw new Error();
     return { id: pair[0], durationMs: pair[1] };
   }));
-  const [row, extra] = body.matchAll(/^main `([0-9a-f]{40})`（([^）\r\n]+)）\r?\n`mise run check` 全体 (\d+) ms（テスト (\d+) 件）、うち `whyline check` \d+ ms$/gm);
+  const [row, extra] = body.matchAll(/^main `([0-9a-f]{40})`（([^）\r\n]+)）\r?\n`mise run check` 全体 (\d+) ms（テスト (\d+) 件）、うち `whyline check` (\d+) ms$/gm);
   if (row && !extra && row[1] === commit && row[2] === startedAt && Number(row[4]) === previous.times.size &&
       milliseconds(Number(row[3]))) {
     previous.checkMs = Number(row[3]);
+    previous.whylineCheckMs = Number(row[5]);
   }
   return previous;
 }

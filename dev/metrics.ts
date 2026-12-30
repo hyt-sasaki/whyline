@@ -91,21 +91,17 @@ function* timings(files: string[]): Generator<Timing> {
 }
 
 function fromReport(file: string): Timing {
-  // #176 の隠しコメントが持つ時間はテスト別の値だけ。成功した点検を特定して本文の時間と結ぶ。
   let record: ReturnType<typeof readPrevious>;
   try {
     record = readPrevious(file);
   } catch {
     throw new Error(`${file} から点検記録を読み取れません。成功した点検の報告書を隠しコメントごと 1 件ずつ渡してください。`);
   }
-  const { commit, startedAt, times } = record;
-  const body = readFileSync(file, "utf8").replaceAll("\r\n", "\n");
-  const summary = /^main `([0-9a-f]{40})`（([^）\n]+)）\n`mise run check` 全体 (\d+) ms（テスト (\d+) 件）、うち `whyline check` (\d+) ms$/gm;
-  const [row, extra] = body.matchAll(summary);
-  if (!row || extra || row[1] !== commit || row[2] !== startedAt || Number(row[4]) !== times.size) {
+  const { commit, startedAt, checkMs, whylineCheckMs } = record;
+  if (checkMs === undefined || whylineCheckMs === undefined) {
     throw new Error(`${file} の点検記録に対応する所要時間を 1 件に特定できません。`);
   }
-  return { commit, startedAt, checkMs: Number(row[3]), whylineCheckMs: Number(row[5]) };
+  return { commit, startedAt, checkMs, whylineCheckMs };
 }
 
 function durations(files: string[]) {
