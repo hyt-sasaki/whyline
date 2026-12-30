@@ -3,7 +3,7 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "SPEC-8wxb", "REQ-h2vc", "REQ-e3mf", "REQ-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "SPEC-r7nq", "REQ-zdez", "REQ-fk92", "SPEC-8wxb", "REQ-h2vc", "REQ-e3mf", "REQ-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
 }
 
 nodes: "REQ-t6kc": {
@@ -101,6 +101,15 @@ nodes: "REQ-h2vc": {
 	statement: "変更の影響を受ける要件とテストが、直す前に分かる"
 	verify:    "test"
 	category:  "function"
+}
+
+nodes: "SPEC-r7nq": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "whyline check は、製品の rules/ の直下にあって名前が REQ か SPEC の ID で始まる規則（.rq）も、キットの規則と同じに実行し、見つけた違反を出して、最後の 1 行の rules に数える。製品の規則が規則として読めないか、id・message・fix のいずれかを返さなければ、そのファイルのパスを標準エラーに出し、評価できない（REQ-fk92 の 2）を返す。キットのリポジトリでは、同じ規則を 2 度は実行しない"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-f8py"]
 }
 
 nodes: "SPEC-8wxb": {
@@ -432,7 +441,7 @@ nodes: "REQ-vvf7": {
 nodes: "GROUP-m6nf": {
 	kind:  "Group"
 	title: "雛形とスキル"
-	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-n6vc", "REQ-pap6", "REQ-w9qt", "REQ-tv22", "REQ-bt3z"]
+	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-n6vc", "REQ-pap6", "REQ-w9qt", "SPEC-5wnr", "REQ-tv22", "REQ-bt3z"]
 }
 
 nodes: "REQ-mvyg": {
@@ -489,7 +498,7 @@ nodes: "SPEC-n6vc": {
 nodes: "REQ-pap6": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "whyline init を再実行しても、人が書いたファイル（定義ファイルの中身、paths.cue、src）を上書きしない"
+	statement: "whyline init を再実行すると、init が置くファイルのうち、なくなったものだけを、init が置く中身で戻す。残っているファイルは、人が書いたもの（定義ファイルの中身、paths.cue、src）も含めて変えない"
 	verify:    "test"
 	category:  "function"
 }
@@ -500,6 +509,15 @@ nodes: "REQ-w9qt": {
 	statement: "キットが配る lint・依存・型の設定は、製品にコピーせず、npm パッケージの設定を読み込む薄いファイルで使う。どれを使うかは製品が選ぶ。キットの版を上げると、選んだ設定の規則が更新される"
 	verify:    "test"
 	category:  "constraint"
+}
+
+nodes: "SPEC-5wnr": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "キットの 3 層の見本を使う製品で、lint か依存の設定に指定したフォルダーが 1 つでも見つからなければ、その検査は失敗し、見つからないフォルダーの名前を出す"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-w9qt"]
 }
 
 nodes: "REQ-tv22": {
