@@ -7,11 +7,11 @@
 // One test on purpose: while REQ-2cmn is pending, every pending test must fail, and the
 // "no violation" cases alone already pass today.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
-import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, violations, type Run } from "./run.ts";
+import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
 
 const PATHS = ledger(
   `paths: "rules/": "check"`,
@@ -40,43 +40,46 @@ const BASE = {
   "docs/note.md": "\n",
 };
 
-/** Commit edits to the given files on top of the base commit (origin/main), then run whyline check. */
-function changed(paths: string[]): Run {
-  const dir = makeRepo(BASE);
-  try {
-    for (const path of paths) {
-      mkdirSync(dirname(join(dir, path)), { recursive: true });
-      writeFileSync(join(dir, path), "// changed\n");
-    }
-    for (const args of [["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "change"]]) {
-      const r = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
-      assert.equal(r.status, 0, r.stderr);
-    }
-    return check(dir);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-const mixed = (run: Run) => violations(run).filter((v) => v.rule === "REQ-2cmn");
-
 test("a diff that touches both the check side and the implementation side is a violation", () => {
-  // Mixed diffs: a rule, a contract path (longer than src/), a file a mise task or a
-  // package.json script runs, a file an acceptance test imports, and a file it reads, each with src/a.ts.
-  for (const checkSide of ["rules/x.rq", "src/contract/api.ts", "tools/lint.ts", "scripts/fmt.ts", "support/helper.ts", "data/expected.json"]) {
-    const run = changed([checkSide, "src/a.ts"]);
-    assert.equal(run.status, 1, `${checkSide}: ${run.stderr}\n${run.lines.join("\n")}`);
-    const hits = mixed(run);
-    assert.equal(hits.length, 1, `${checkSide}: ${run.lines.join("\n")}`);
-    assert.ok(hits[0].message.includes(checkSide) && hits[0].message.includes("src/a.ts"), hits[0].message);
+  const dir = makeRepo(BASE);
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
+  function changed(paths: string[]) {
+    // Start every diff at the same commit, including after the example that adds README.md.
+    git("switch", "-qC", "work", "origin/main");
+    for (const path of paths) writeFileSync(join(dir, path), "// changed\n");
+    git("add", "-A");
+    git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "change");
+    assert.deepEqual(git("diff", "--name-only", "origin/main", "HEAD").trim().split("\n").sort(), paths.toSorted());
+    return check(dir);
   }
 
-  // Implementation files that a test imports or a script runs still count as implementation, on either side of the mix.
-  assertClean(changed(["src/used.ts", "src/start.ts", "src/a.ts"]), "implementation files only");
-  assert.equal(mixed(changed(["rules/x.rq", "src/used.ts"])).length, 1);
-  assert.equal(mixed(changed(["rules/x.rq", "src/start.ts"])).length, 1);
+  // The message names only the first path on each side. Keep each pair visible, including
+  // implementation files that a test imports or a script runs.
+  const checkSide = ["rules/x.rq", "src/contract/api.ts", "tools/lint.ts", "scripts/fmt.ts", "support/helper.ts", "data/expected.json"];
+  const pairs = [...checkSide.map((path) => [path, "src/a.ts"]), ["rules/x.rq", "src/used.ts"], ["rules/x.rq", "src/start.ts"]];
+  for (const paths of pairs) {
+    const run = changed(paths);
+    const label = [paths.join(" + "), run.stderr, ...run.lines].join("\n");
+    assert.equal(run.status, 1, label);
+    const hits = violations(run).filter(({ rule, verdict }) => rule === "REQ-2cmn" && verdict === "violation");
+    assert.equal(hits.length, 1, label);
+    for (const path of paths) assert.ok(hits[0].message.includes(path), label);
+  }
 
-  // One side only, or free paths next to one side, passes the check (exit 0).
-  for (const paths of [["src/a.ts"], ["rules/x.rq", "acceptance/REQ-0001.flow.test.ts"], ["src/a.ts", "docs/note.md"], ["rules/x.rq", "README.md"]]) {
-    assertClean(changed(paths), paths.join(", "));
+  assertClean(changed(["src/a.ts"]), "src/a.ts alone");
+  // Each group stays on one side. If a combined check fails, identify the original
+  // example, and still fail if only the combination triggers the error.
+  for (const examples of [
+    [["src/used.ts", "src/start.ts", "src/a.ts"], ["src/a.ts", "docs/note.md"]],
+    [["rules/x.rq", "acceptance/REQ-0001.flow.test.ts"], ["rules/x.rq", "README.md"]],
+  ]) {
+    const paths = [...new Set(examples.flat())];
+    const run = changed(paths);
+    try {
+      assertClean(run, paths.join(" + "));
+    } catch (error) {
+      for (const example of examples) assertClean(changed(example), example.join(" + "));
+      throw error;
+    }
   }
 });

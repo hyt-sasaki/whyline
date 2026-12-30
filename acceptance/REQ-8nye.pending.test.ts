@@ -9,9 +9,9 @@ import { GOAL, REQ, GROUP, check, ledger, makeRepo, pendingMarker, runTests, vio
 
 // A violation needs a REQ whose rule exists in the kit. REQ-nwaz (dangling references) is used:
 // the product ledger names it, and a Group points to a missing REQ so that the rule fires.
-// Its GOAL is planned, so the REQ itself needs no rule file in the product repository.
+// Its GOAL is planned, so the REQ itself needs no test in the user's repository.
 const PLANNED = `nodes: "GOAL-0002": {kind: "Goal", title: "g2", status: "planned", metric: "m", budget: "b", after: ["GOAL-0001"], entry: "e"}`;
-const NWAZ = `nodes: "REQ-nwaz": {kind: "Req", goal: "GOAL-0002", statement: "s", verify: "rule"}`;
+const NWAZ = `nodes: "REQ-nwaz": {kind: "Req", goal: "GOAL-0002", statement: "s", verify: "test"}`;
 const DANGLING = `nodes: "GROUP-0002": {kind: "Group", title: "s", reqs: ["REQ-zzzz"]}`;
 const base = ledger(GOAL, PLANNED, REQ, NWAZ, GROUP, DANGLING);
 

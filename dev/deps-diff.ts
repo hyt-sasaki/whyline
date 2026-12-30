@@ -21,7 +21,11 @@ function inspect(ref: string): Edge[] {
   const commit = gitOutput(["rev-parse", "--verify", "--end-of-options", ref + "^{commit}"]).trim();
   const dir = mkdtempSync(join(tmpdir(), "whyline-deps-"));
   try {
-    extractArchive(commit, ["src", "tsconfig.json", "package.json"], dir);
+    const paths = ["src", "tsconfig.json", "package.json"];
+    // 配布設定がなかったコミットも比較できるようにする。
+    const shared = "config/tsconfig.json";
+    if (gitOutput(["ls-tree", "--name-only", commit, "--", shared]).trim()) paths.push(shared);
+    extractArchive(commit, paths, dir);
     symlinkSync(join(kit, "node_modules"), join(dir, "node_modules"), "dir");
     const result = JSON.parse(execFileSync(process.execPath,
       [cli, "--config", config, "--output-type", "json", "src"], {
