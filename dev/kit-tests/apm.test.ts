@@ -55,6 +55,74 @@ test("apm/ installs only whyline and its five skills for Claude Code and Codex",
   }
 });
 
+test("whyline-start switches CommonJS to ESM, checks the example and runs a pending import.meta test", (t) => {
+  const cwd = consumer(t);
+  execFileSync("git", ["branch", "-m", "main"], { cwd });
+  const dir = dirname(cwd);
+  writeFileSync(join(cwd, "package.json"), '{"type":"commonjs"}\n');
+  const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: kit, encoding: "utf8" });
+  const tarball = join(dir, packed.trim());
+  const skill = readFileSync(join(source, ".apm/skills/whyline-start/SKILL.md"), "utf8");
+  const step = (n: number) => skill.split(`\n${n}. `)[1]?.split(`\n${n + 1}. `)[0] ?? assert.fail(`missing step ${n}`);
+
+  // Follow the example without evaluating Markdown as shell code.
+  const setup = step(4);
+  const [install, types] = setup.match(/`npm install --save-dev "<配布物のパス>\.tgz" typescript (@types\/node@\d+)`/)
+    ?? assert.fail("missing npm install example in step 4");
+  execFileSync("npm", ["install", "--save-dev", tarball, "typescript", types, "--no-audit", "--no-fund"], {
+    cwd, timeout: 90_000, stdio: "pipe",
+  });
+  if (setup.indexOf("`npm pkg set type=module`") > setup.indexOf(install)) {
+    execFileSync("npm", ["pkg", "set", "type=module"], { cwd });
+  }
+  assert.equal(JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")).type, "module");
+
+  installSkills(cwd);
+  execFileSync("./node_modules/.bin/whyline", ["init"], { cwd });
+  appendFileSync(join(cwd, ".gitignore"), "\nnode_modules/\n");
+  execFileSync("git", ["add", "-A"], { cwd });
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid",
+    "-c", "commit.gpgsign=false", "commit", "-qm", "fixture"], { cwd });
+
+  const example = step(10).match(/```cue\n([\s\S]+?)```/)?.[1] ?? assert.fail("missing CUE example in step 10");
+  const project = join(cwd, "ledger/project.cue");
+  writeFileSync(project, example);
+  const report = spawnSync("./node_modules/.bin/whyline", ["check"], { cwd, encoding: "utf8" });
+  assert.ifError(report.error);
+  assert.equal(report.status, 0, report.stdout + report.stderr);
+  assert.equal(JSON.parse(report.stdout).violations, 0);
+  const nodes: Record<string, { kind: string; verify?: string }> = JSON.parse(
+    execFileSync("cue", ["export", "ledger/project.cue", "-e", "nodes"], { cwd, encoding: "utf8" }),
+  );
+  assert.deepEqual(Object.values(nodes).map((node) => node.kind).sort(), ["Goal", "Group", "Req"]);
+
+  // Switch the example from manual verification to the acceptance test in step 11.
+  const [req, node] = Object.entries(nodes).find(([, n]) => n.kind === "Req") ?? assert.fail("missing REQ");
+  assert.equal(node.verify, "manual");
+  node.verify = "test";
+  writeFileSync(project, `package ledger\nnodes: ${JSON.stringify(nodes)}\n`);
+  mkdirSync(join(cwd, "ledger/pending"));
+  writeFileSync(join(cwd, `ledger/pending/${req}.cue`), `package ledger\npending: "${req}": true\n`);
+  mkdirSync(join(cwd, "acceptance"));
+  writeFileSync(join(cwd, `acceptance/${req}.memo.test.ts`), `import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+test("add a memo", () => {
+  const cli = fileURLToPath(new URL("../src/memo.ts", import.meta.url));
+  assert.equal(spawnSync(process.execPath, [cli, "add", "牛乳"]).status, 0);
+  assert.equal(readFileSync(new URL("../memos.txt", import.meta.url), "utf8"), "牛乳\\n");
+});
+`);
+  const check = spawnSync("mise", ["run", "check"], {
+    cwd, env: { ...process.env, MISE_TRUSTED_CONFIG_PATHS: cwd }, timeout: 60_000, encoding: "utf8",
+  });
+  assert.ifError(check.error);
+  assert.equal(check.status, 0, check.stdout + check.stderr);
+  assert.match(check.stdout, new RegExp(`"verdict":"pending","id":"${req}".*add a memo`));
+});
+
 test("the packed kit guards edits before opt-in and only the chosen commands after opt-in", () => {
   sandbox((root) => {
     installSkills(root, join(root, ".git"));
