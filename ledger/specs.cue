@@ -106,7 +106,7 @@ nodes: "REQ-h2vc": {
 nodes: "SPEC-xwdv": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "whyline check は、利用者のリポジトリの rules/ にあるルール（.rq）を、ファイル名も中身も読まない。ファイルがあっても、確認の方法（verify）を rule にした要件と仕様は、ルールがないものとして REQ-f8py に従って違反にし、test か manual に変えるよう直し方で案内する。rule を使えるのは、標準ルールを持つ whyline 自身のリポジトリだけとする"
+	statement: "利用者が確認の方法（verify）に選べるのは、test と manual だけとする。whyline check は、利用者の定義ファイルに rule と書かれていれば、REQ-gcs4 に従って違反にし、test か manual に変えるよう直し方で案内する。利用者のリポジトリの rules/ にあるルール（.rq）は、ファイル名も中身も読まない。rule を選べるのは、標準ルールを持つ whyline 自身のリポジトリだけとする"
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-f8py"]
@@ -1038,6 +1038,9 @@ nodes: "REQ-rym2": {
 	verify:    "test"
 	category:  "function"
 }
+
+// 標準ルールで確認する要件と仕様があるのは、このリポジトリだけ（SPEC-xwdv）。
+verify_methods: ["test", "manual", "rule"]
 
 // 番号を変えずに種類だけを SPEC に変える 27 件（DEC-n5tq）。増やさない。新しい仕様は SPEC- の番号で書く。
 legacy_spec_ids: [

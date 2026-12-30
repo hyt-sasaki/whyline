@@ -21,7 +21,7 @@ const DEC = `nodes: "DEC-0001": {kind: "Decision", title: "d", status: "agreed",
 const inLedger: Record<string, { missing: string; lines: string[]; pending?: string }> = {
   "Req goal": {
     missing: "GOAL-zzzz",
-    lines: [GOAL, REQ, GROUP, `nodes: "REQ-0002": {kind: "Req", goal: "GOAL-zzzz", statement: "s", verify: "rule"}`],
+    lines: [GOAL, REQ, GROUP, `nodes: "REQ-0002": {kind: "Req", goal: "GOAL-zzzz", statement: "s", verify: "manual"}`],
   },
   "Group reqs": {
     missing: "REQ-zzzz",
