@@ -1,5 +1,4 @@
 // SPEC-4wd7: the impact list goes on from the nodes REQ-e3mf reaches, through `serves` and through the IDs a SPEC's text names.
-// One test on purpose: while SPEC-4wd7 is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { query, reqs } from "./query.ts";

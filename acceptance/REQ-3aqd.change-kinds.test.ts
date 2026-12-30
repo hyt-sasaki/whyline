@@ -1,5 +1,4 @@
 // REQ-3aqd: `whyline route` also prints which kinds of change the diff touches, read from `kinds` in ledger/paths.cue.
-// One test on purpose: while REQ-3aqd is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { TABLE, repo, table, type Rows } from "./path-rows.ts";

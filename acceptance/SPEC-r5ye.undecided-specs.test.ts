@@ -1,5 +1,4 @@
 // SPEC-r5ye: a GOAL with an undecided SPEC left is not finished. Nothing else reports one: it needs no test and no pending marker.
-// One test on purpose: while SPEC-r5ye is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FINISHED, UNFINISHED, completion } from "./completion.ts";

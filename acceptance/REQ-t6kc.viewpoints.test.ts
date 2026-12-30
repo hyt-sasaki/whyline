@@ -1,8 +1,6 @@
 // REQ-t6kc: a viewpoint file named VIEW-xxxx.<name>.md under .apm/skills/design-viewpoints/viewpoints/
 // becomes a node from its filename alone, so a reference to it is not dangling (REQ-nwaz).
 // Without the file, the same reference is a REQ-nwaz violation.
-// One test on purpose: while REQ-t6kc is pending, every pending test must fail, and the
-// "missing file" cases alone already fail today because no VIEW node is ever extracted.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, violations, type Run } from "./run.ts";
