@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { offlineCue } from "./external/cue.ts";
@@ -11,8 +11,8 @@ const bodyQuery = `query($number: Int!) {
   repository(owner: "hyt-sasaki", name: "whyline") {
     issueOrPullRequest(number: $number) {
       __typename
-      ... on Issue { body }
-      ... on PullRequest { body baseRefOid headRefOid }
+      ... on Issue { title body }
+      ... on PullRequest { title body baseRefOid headRefOid }
     }
   }
 }`;
@@ -47,6 +47,114 @@ export async function bodyIds(body: string): Promise<Set<string>> {
   return ids;
 }
 
+type WordRule = { pattern: RegExp; advice: string; literal: boolean };
+type WordMatch = { line: number; word: string; advice: string; literal: boolean };
+
+// Read only local lists. A PR's title and body are data, never patterns.
+export function readWordRules(directory = ".yomiyasu-words") {
+  const rules: WordRule[] = [];
+  const warnings: string[] = [];
+  for (const name of ["flag.txt", "flag-patterns.txt"]) {
+    const file = join(directory, name);
+    let source: string;
+    try {
+      source = readFileSync(file, "utf8");
+    } catch {
+      warnings.push(`${file} を読み取れません。ファイルを確認してください。`);
+      continue;
+    }
+    const literal = name === "flag.txt";
+    for (const [i, line] of source.split(/\r\n?|\n/).entries()) {
+      if (!line.trim() || line.trimStart().startsWith("#")) continue;
+      const [left, right, extra] = line.split("\t");
+      if (!left.trim() || !right?.trim() || extra !== undefined) {
+        warnings.push(`${file}:${i + 1}: 2 つの項目をタブ 1 つで区切ってください。`);
+        continue;
+      }
+      try {
+        const pattern = new RegExp(literal ? RegExp.escape(left) : right, "gu");
+        rules.push({ pattern, advice: literal ? right : left, literal });
+      } catch {
+        warnings.push(`${file}:${i + 1}: 正規表現を確認してください。`);
+      }
+    }
+  }
+  return { rules, warnings };
+}
+
+function withoutUrls(text: string): string {
+  // A bare URL can contain nested parentheses. A closing delimiter outside it starts prose again.
+  const url = /https?:\/\/|ftp:\/\/|www\./giu;
+  let prose = "";
+  let start = 0;
+  for (let match; (match = url.exec(text));) {
+    prose += text.slice(start, match.index) + " ";
+    let depth = 0;
+    for (start = url.lastIndex; start < text.length; start++) {
+      const ch = text[start];
+      if (/[\s<>「」、。（）]/u.test(ch)) break;
+      if (ch === "(") depth++;
+      if (ch === ")" && --depth < 0) break;
+    }
+    url.lastIndex = start;
+  }
+  return prose + text.slice(start);
+}
+
+export async function wordMatches(markdown: string, rules: readonly WordRule[]): Promise<WordMatch[]> {
+  const { marked } = await import("marked");
+  // Match on the original lines so $ never sees a Markdown token boundary.
+  // Like skill-commands, tag occurrences before parsing: marked has no source positions.
+  const candidates: WordMatch[] = [];
+  // Use a private-use character: control characters invalidate Markdown link destinations.
+  const source = markdown.replaceAll("\uE000", "\uFFFD").split(/\r\n?|\n/).map((line, i) => {
+    const tags: { end: number; id: number }[] = [];
+    for (const { pattern, advice, literal } of rules) {
+      for (const match of line.matchAll(pattern)) {
+        // A pattern may consume a leading separator (e.g. 「、写し」).
+        const word = literal ? match[0] : match[0].replace(/^[^\p{L}\p{N}](?=\p{L})/u, "");
+        if (!word) continue;
+        tags.push({ end: match.index + match[0].length, id: candidates.length });
+        candidates.push({ line: i + 1, word, advice, literal });
+      }
+    }
+    let tagged = "";
+    let start = 0;
+    for (const { end, id } of tags.sort((a, b) => a.end - b.end)) {
+      tagged += line.slice(start, end) + `\uE000${id}\uE000`;
+      start = end;
+    }
+    return tagged + line.slice(start);
+  }).join("\n");
+
+  if (!candidates.length) return [];
+  const hits: WordMatch[] = [];
+  const quotes: number[] = [];
+  const lexer = new marked.Lexer();
+  // Reference names must still resolve even when their occurrences have different tags.
+  if (source.includes("][")) {
+    const links = marked.lexer(markdown).links;
+    for (const [, name] of source.matchAll(/\]\[([^[\]]+)\]/gu)) {
+      const key = name.trim().replace(/\s+/gu, " ").toLowerCase();
+      const link = links[key.replace(/\uE000\d+\uE000/gu, "")];
+      if (link) lexer.tokens.links[key] = link;
+    }
+  }
+  void marked.walkTokens(lexer.lex(source), token => {
+    // The whole label of an angle-bracket autolink is the URL, including Japanese punctuation.
+    if (token.type === "link" && token.autolink && token.raw.startsWith("<")) token.tokens = [];
+    // Inline HTML code and preformatted text are marked as escaped.
+    if (token.type !== "text" || token.tokens || token.escaped) return;
+    // The decoded text could contain a tag supplied as HTML character references.
+    for (const [part, id] of withoutUrls(token.raw).matchAll(/「|」|\uE000(\d+)\uE000/gu)) {
+      if (id) hits.push(candidates[Number(id)]);
+      if (part === "「") quotes.push(hits.length);
+      if (part === "」") hits.length = quotes.pop() ?? hits.length;
+    }
+  });
+  return hits;
+}
+
 type Entry = { name: string; mode: number };
 type Definitions = {
   ledger: { entries: (Entry & { object: { text: string | null; isTruncated: boolean } })[] };
@@ -74,8 +182,8 @@ export function definedIds({ ledger, views }: Definitions): Set<string> {
   return ids;
 }
 
-type Pull = { __typename: "PullRequest"; body: string; baseRefOid: string; headRefOid: string };
-type Item = { __typename: "Issue"; body: string } | Pull;
+type Pull = { __typename: "PullRequest"; title: string; body: string; baseRefOid: string; headRefOid: string };
+type Item = { __typename: "Issue"; title: string; body: string } | Pull;
 const sha = /^[0-9a-f]{40}$/;
 const kindNames = new Map([["product", "製品"], ["spec", "仕様"], ["development", "開発"]]);
 
@@ -145,6 +253,14 @@ async function check([number, ...extra]: string[]): Promise<void> {
       if (warning) console.warn(warning);
     } catch {
       console.warn("変更の種類を確認できませんでした。git fetch origin main で手元を更新し、PR の両コミットと whyline route の出力を確認してください。");
+    }
+  }
+  const { rules, warnings } = readWordRules();
+  for (const warning of warnings) console.warn(`警告: ${warning}`);
+  for (const [field, text] of [["タイトル", item.title], ["本文", item.body]]) {
+    for (const { line, word, advice, literal } of await wordMatches(text, rules)) {
+      const message = literal ? `「${word}」 → 「${advice}」` : advice.startsWith(word) ? advice : `「${word}」: ${advice}`;
+      console.warn(`警告: ${field} ${line} 行目: ${message}`);
     }
   }
   const ids = await bodyIds(item.body);

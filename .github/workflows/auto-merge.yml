@@ -70,6 +70,7 @@ jobs:
     permissions:
       contents: write # 確認した head をマージする
       actions: write # マージ後に main の 3 つの workflow を起動する
+      issues: write # 本文の Closes で Issue が閉じるかを試す（#30）
       pull-requests: read
       statuses: read
       checks: read
