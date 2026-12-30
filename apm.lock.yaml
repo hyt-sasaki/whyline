@@ -378,7 +378,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:84956a3bd38f9bd8d3be75c946fd2ccb601890c40750a3798ccdb1150ea48fae
+  content_hash: sha256:6e6be5dd38fd87f1aa095fbc18275594cb1162ee5d388623d8852ab161b6170a
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/design-viewpoints/viewpoints/VIEW-e6xz.actionable-fix.md
@@ -414,7 +414,16 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:aee2a01de18aa2e75ec8ebdd7b480e8c042cd466424bbdd5f67756c53ee3cfb7
+  content_hash: sha256:8d1a3a5f90f4615d6730b3e89b3465ffb974bf998e081cf9a4ab34c429ec2621
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/issue-pr-artifacts/references/explainer.html
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:51d238f1633a676a00594c8afc5c968f6b027ee740ebfed989449ff87a327fcd
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/naruhodo
@@ -486,7 +495,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:883df5fa2df3fdd162676936bba83fc129f8cef3a6afb5542eb72fbe359e4bb9
+  content_hash: sha256:5aadec65b39d7b2d63e205aa6bb1d2de9a319406822037d0ea8f51f2a6e5f2e7
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/tsuzuri
@@ -1107,7 +1116,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:84956a3bd38f9bd8d3be75c946fd2ccb601890c40750a3798ccdb1150ea48fae
+  content_hash: sha256:6e6be5dd38fd87f1aa095fbc18275594cb1162ee5d388623d8852ab161b6170a
 - kind: project-relative
   target: claude
   value: .claude/skills/design-viewpoints/viewpoints/VIEW-e6xz.actionable-fix.md
@@ -1143,7 +1152,16 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:aee2a01de18aa2e75ec8ebdd7b480e8c042cd466424bbdd5f67756c53ee3cfb7
+  content_hash: sha256:8d1a3a5f90f4615d6730b3e89b3465ffb974bf998e081cf9a4ab34c429ec2621
+- kind: project-relative
+  target: claude
+  value: .claude/skills/issue-pr-artifacts/references/explainer.html
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:51d238f1633a676a00594c8afc5c968f6b027ee740ebfed989449ff87a327fcd
 - kind: project-relative
   target: claude
   value: .claude/skills/naruhodo
@@ -1215,7 +1233,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:883df5fa2df3fdd162676936bba83fc129f8cef3a6afb5542eb72fbe359e4bb9
+  content_hash: sha256:5aadec65b39d7b2d63e205aa6bb1d2de9a319406822037d0ea8f51f2a6e5f2e7
 - kind: project-relative
   target: claude
   value: .claude/skills/tsuzuri
@@ -1810,6 +1828,7 @@ local_deployed_files:
 - .agents/skills/design-viewpoints/viewpoints/VIEW-p4k7.functional-independence.md
 - .agents/skills/issue-pr-artifacts
 - .agents/skills/issue-pr-artifacts/SKILL.md
+- .agents/skills/issue-pr-artifacts/references/explainer.html
 - .agents/skills/pr-writing
 - .agents/skills/pr-writing/SKILL.md
 - .claude/skills/design-viewpoints
@@ -1820,20 +1839,23 @@ local_deployed_files:
 - .claude/skills/design-viewpoints/viewpoints/VIEW-p4k7.functional-independence.md
 - .claude/skills/issue-pr-artifacts
 - .claude/skills/issue-pr-artifacts/SKILL.md
+- .claude/skills/issue-pr-artifacts/references/explainer.html
 - .claude/skills/pr-writing
 - .claude/skills/pr-writing/SKILL.md
 local_deployed_file_hashes:
   .agents/skills/design-viewpoints/SKILL.md: sha256:46bc624171d360f3611c03a0e7446e8bfa906ae6483d17bbf2cac84ab218ccc8
   .agents/skills/design-viewpoints/milestone-review.md: sha256:17d9addea6dde020e6c8e3c23ffdbd329ec3accd24873cefbf56bc2a45feb828
-  .agents/skills/design-viewpoints/viewpoints/VIEW-8q3d.coupling-balance.md: sha256:84956a3bd38f9bd8d3be75c946fd2ccb601890c40750a3798ccdb1150ea48fae
+  .agents/skills/design-viewpoints/viewpoints/VIEW-8q3d.coupling-balance.md: sha256:6e6be5dd38fd87f1aa095fbc18275594cb1162ee5d388623d8852ab161b6170a
   .agents/skills/design-viewpoints/viewpoints/VIEW-e6xz.actionable-fix.md: sha256:912a2b2ff763b0c6d60f4faffb7230132d76ee94f4eda88a6dda90b4fa830bbb
   .agents/skills/design-viewpoints/viewpoints/VIEW-p4k7.functional-independence.md: sha256:8c2a12e81907b751ef1dbd2f366c10de0fda56dcf33221b9b1950927db75edec
-  .agents/skills/issue-pr-artifacts/SKILL.md: sha256:aee2a01de18aa2e75ec8ebdd7b480e8c042cd466424bbdd5f67756c53ee3cfb7
-  .agents/skills/pr-writing/SKILL.md: sha256:883df5fa2df3fdd162676936bba83fc129f8cef3a6afb5542eb72fbe359e4bb9
+  .agents/skills/issue-pr-artifacts/SKILL.md: sha256:8d1a3a5f90f4615d6730b3e89b3465ffb974bf998e081cf9a4ab34c429ec2621
+  .agents/skills/issue-pr-artifacts/references/explainer.html: sha256:51d238f1633a676a00594c8afc5c968f6b027ee740ebfed989449ff87a327fcd
+  .agents/skills/pr-writing/SKILL.md: sha256:5aadec65b39d7b2d63e205aa6bb1d2de9a319406822037d0ea8f51f2a6e5f2e7
   .claude/skills/design-viewpoints/SKILL.md: sha256:46bc624171d360f3611c03a0e7446e8bfa906ae6483d17bbf2cac84ab218ccc8
   .claude/skills/design-viewpoints/milestone-review.md: sha256:17d9addea6dde020e6c8e3c23ffdbd329ec3accd24873cefbf56bc2a45feb828
-  .claude/skills/design-viewpoints/viewpoints/VIEW-8q3d.coupling-balance.md: sha256:84956a3bd38f9bd8d3be75c946fd2ccb601890c40750a3798ccdb1150ea48fae
+  .claude/skills/design-viewpoints/viewpoints/VIEW-8q3d.coupling-balance.md: sha256:6e6be5dd38fd87f1aa095fbc18275594cb1162ee5d388623d8852ab161b6170a
   .claude/skills/design-viewpoints/viewpoints/VIEW-e6xz.actionable-fix.md: sha256:912a2b2ff763b0c6d60f4faffb7230132d76ee94f4eda88a6dda90b4fa830bbb
   .claude/skills/design-viewpoints/viewpoints/VIEW-p4k7.functional-independence.md: sha256:8c2a12e81907b751ef1dbd2f366c10de0fda56dcf33221b9b1950927db75edec
-  .claude/skills/issue-pr-artifacts/SKILL.md: sha256:aee2a01de18aa2e75ec8ebdd7b480e8c042cd466424bbdd5f67756c53ee3cfb7
-  .claude/skills/pr-writing/SKILL.md: sha256:883df5fa2df3fdd162676936bba83fc129f8cef3a6afb5542eb72fbe359e4bb9
+  .claude/skills/issue-pr-artifacts/SKILL.md: sha256:8d1a3a5f90f4615d6730b3e89b3465ffb974bf998e081cf9a4ab34c429ec2621
+  .claude/skills/issue-pr-artifacts/references/explainer.html: sha256:51d238f1633a676a00594c8afc5c968f6b027ee740ebfed989449ff87a327fcd
+  .claude/skills/pr-writing/SKILL.md: sha256:5aadec65b39d7b2d63e205aa6bb1d2de9a319406822037d0ea8f51f2a6e5f2e7
