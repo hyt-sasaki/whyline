@@ -3,6 +3,7 @@ package ledger
 // 確かめ方が test か rule の REQ は、planned の GOAL にしかない（テストも規則もまだ要らない）。
 // active の GOAL の REQ は確かめ方が manual。規則の判定にファイル名からの辺は要らない。
 // REQ-0004 は SPEC-0001 がつながっているので、テストは SPEC の側に付ける。SPEC-0002 は未決、SPEC-0003 は自由。
+verify_methods: ["test", "manual", "rule"]
 nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}
 nodes: "GOAL-0002": {kind: "Goal", title: "g2", status: "planned", metric: "m", budget: "b", after: ["GOAL-0001"], entry: "e"}
 nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}

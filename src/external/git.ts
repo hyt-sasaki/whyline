@@ -10,6 +10,47 @@ export function disableLazyFetch() {
 export const git = (...args: string[]) => execFileSync("git", args, {
   ...output, stdio: ["ignore", "pipe", "pipe"],
 });
+
+// Use only ls-tree's object IDs on stdin. Paths and blob contents can both contain newlines.
+git.readBlobs = (ref: string, files: [path: string, oid: string][]) => {
+  const blobs = new Map<string, Buffer>();
+  function read(batch: typeof files) {
+    const ids = batch.map(([, oid]) => oid);
+    if (ids.some(id => !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(id))) {
+      throw new Error(`git ls-tree: ${ref} のオブジェクト ID が正しくありません。`);
+    }
+    // Keep the old per-file limit, including room for the header and final LF.
+    const maxBuffer = output.maxBuffer + `${ids[0]} blob ${output.maxBuffer}\n\n`.length;
+    const { stdout, stderr, status, signal, error } = spawnSync("git", ["cat-file", "--batch"], {
+      input: ids.join("\n") + "\n", maxBuffer,
+    });
+    if (error) {
+      if (batch.length === 1 || !("code" in error) || error.code !== "ENOBUFS") throw error;
+      const half = Math.floor(batch.length / 2);
+      read(batch.slice(0, half));
+      read(batch.slice(half));
+      return;
+    }
+    if (status !== 0) throw new Error(stderr.toString().trim() || `git cat-file --batch: ${signal ?? status}`);
+
+    let offset = 0;
+    for (const [path, oid] of batch) {
+      const lf = stdout.indexOf("\n", offset);
+      const header = /^([0-9a-f]+) blob (0|[1-9]\d*)$/.exec(stdout.toString("utf8", offset, lf));
+      const size = Number(header?.[2]);
+      const end = lf + 1 + size;
+      if (!header || header[1] !== oid || size > output.maxBuffer || stdout[end] !== 0x0a) {
+        throw new Error(`git cat-file --batch: ${ref}:${path} の内容を取得できません。`);
+      }
+      blobs.set(path, stdout.subarray(lf + 1, end));
+      offset = end + 1;
+    }
+    if (offset !== stdout.length) throw new Error(`git cat-file --batch: ${ref} の応答が余分です。`);
+  }
+  if (files.length) read(files);
+  return blobs;
+};
+
 export const nulList = (value: string) => value.split("\0").filter(Boolean);
 
 export function requireBase(refs = ["refs/remotes/origin/main", "refs/heads/main"]) {
@@ -22,7 +63,17 @@ export function requireBase(refs = ["refs/remotes/origin/main", "refs/heads/main
   throw new Error(`git base not found: ${refs.join(", ")}`);
 }
 
+// The installed hook enters its own project before starting either the guard
+// or the CLI. A Git alias in a submodule can still point Git at the submodule.
+export function useHookProject() {
+  if (process.env.WHYLINE_GUARD_PROJECT !== process.cwd()) return;
+  delete process.env.WHYLINE_GUARD_PROJECT;
+  delete process.env.GIT_DIR;
+  delete process.env.GIT_WORK_TREE;
+}
+
 export function repositoryRoot() {
+  useHookProject();
   const root = spawnSync("git", ["rev-parse", "--show-toplevel"], output);
   return root.status === 0 ? root.stdout.replace(/\n$/, "") : process.cwd();
 }

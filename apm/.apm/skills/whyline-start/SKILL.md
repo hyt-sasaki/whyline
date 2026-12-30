@@ -22,11 +22,11 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    同じコミットのスキルとフックをすでに入れていれば、手順 7 に進む。
 5. GitHub から入れる場合は `apm install "hyt-sasaki/whyline/apm#<コミット SHA>" --target claude,codex` を実行し、手順 7 に進む。
 6. 手元の配布元で試す場合は `apm install "<同じコミットの配布元の絶対パス>/apm" --target claude,codex` を実行する。
-7. GitHub を使う場合は `./node_modules/.bin/whyline init` を、使わない場合は `./node_modules/.bin/whyline init --ci none` を実行する。
+7. GitHub Actions 用の設定を作る場合は `./node_modules/.bin/whyline init` を、作らない場合は `./node_modules/.bin/whyline init --ci none` を実行する。
    `whyline init` は質問しない。生成された `mise.toml` の内容を確認してから `mise trust` を実行する。
 
    `--ci` を省くか `--ci github` を指定すると、`.github/workflows/check.yml` がなければ作成する。作成したファイルには、GitHub Actions で PR ごとに `mise run ci` を実行する設定が入っている。
-   `--ci none` ならこのファイルは作らないので、手順 8 の対象から外し、自分の CI から `mise run ci` を呼ぶ。
+   `--ci none` ではこのファイルを作成せず、すでにあればそのまま残す。自分の CI から `mise run ci` を呼ぶ。
    `mise run ci` は `mise run check` が通ったときだけレビューの区分と理由を出力する。生成した GitHub Actions の設定では、この出力が実行結果の要約に載る。
 
    推奨の四つ（強制 push、`git reset --hard`、`git clean`、作業フォルダーの外の `rm -rf`）のうち、実行前に止めたいものを利用者に聞く（複数可、なしでもよい）。
@@ -58,11 +58,17 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    新しいプロジェクトにまだコミットがなければ、変更を検査するための比較元はなくてよい。
    すでにコミットがあれば、比較元の `origin/main` または `main` を確認する。
    `whyline guard` は `origin/main`（なければ `main`）の `policy/` を読むので、止めたい操作を選んだ場合は `policy/shell.rego`（分類は `check`）も最初のコミットに含める。
-   複製先で `npm ci` が配布物を読めるように、`vendor/whyline-kit.tgz`、`package.json`、`package-lock.json` を一緒にコミットする。
-   `.gitignore` と手順 4〜7 で作ったファイル一式（`vendor/whyline-kit.tgz`、`package.json`、`package-lock.json`、`apm.yml`、`apm.lock.yaml`、`.agents/`、`.claude/`、`.codex/`、`mise.toml`、`mise.lock`、`ledger/`、`.github/workflows/check.yml`）を `git status --short --untracked-files=all` で確認する。
-   `whyline init` が作る `ledger/paths.cue` では、ここまでに導入したファイルは分類済み。
-   ほかにファイルを追加し、どの分類にも当たらない場合だけ、手順 9 の `schema.cue` の `#PathClass` を参照して `paths` に分類を書き足す。
-   まだコミットがなければ、`.gitignore` と手順 4〜7 で作ったファイル（`.github/workflows/check.yml` を含む）を `main` にコミットする。
+   `ledger/paths.cue` の末尾に次の 1 行を追加し、手順 4 でコピーした配布物を `package.json` と同じ分類にする。
+
+   ```cue
+   paths: "vendor/": "hard"
+   ```
+
+   最初のコミットを作る前に、`git status --short --untracked-files=all` でファイルの一覧を確認する。
+   配布物が一覧になければ、複製先で `npm ci` が失敗するので、`.gitignore` を直してもう一度確認する。
+   手順 7 で作成した `.github/workflows/check.yml` が一覧になければ、同様に `.gitignore` を確認する。
+   一覧に出たすべてのファイルを `main` の最初のコミットに含める。
+   コミットしたら `./node_modules/.bin/whyline check` を実行し、分類のないファイルが報告されたら `fix` に従って `ledger/paths.cue` を直す。
 
    Claude Code と Codex の `PreToolUse` フックは、コマンドの決まりを選ばなくても、`src/` だけを変えたブランチで `policy/` を編集しようとすると止める。
    Codex ではプロジェクトを信頼して開き直し、`/hooks` で `.codex/hooks.json` の `Bash` と `apply_patch` の起動コマンドを確認してから、それぞれを信頼する。
@@ -92,9 +98,9 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
     }
     ```
 
-    受け入れテストで確かめるなら `verify` を `"test"`、規則で確かめるなら `"rule"` にして手順 11 に進む。
+    受け入れテストで確かめるなら `verify` を `"test"` にして手順 11 に進む。
 
-11. 自動で確かめる REQ には受け入れテストか規則を用意する。受け入れテストは `acceptance/<REQ の ID>.<確かめること>.test.ts` に `node:test` で書く。
+11. 自動で確かめる REQ には受け入れテストを用意する。受け入れテストは `acceptance/<REQ の ID>.<確かめること>.test.ts` に `node:test` で書く。
     未実装なら [whyline-change の手順 4](../whyline-change/SKILL.md) に従って実装待ちの印を付ける。
 12. `mise run check` を実行し、`whyline check` が違反を報告したら `message` と `fix` を読んで対応し、再実行する。
     実装待ちのテストで `pending` と失敗の内容が表示されても、ほかの検査が通れば `mise run check` の終了コードは 0 になる。

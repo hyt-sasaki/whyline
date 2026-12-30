@@ -16,9 +16,9 @@ const characteristic = (id: string, fields: string) =>
 
 test("each malformed node is reported under its own ID", async (t) => {
   const cases: [name: string, id: string, node: (id: string) => string][] = [
-    ["an undefined field", "REQ-0002", (id) => `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "rule", owner: "x"}`],
-    ["a wrong type", "REQ-0003", (id) => `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: 1, verify: "rule"}`],
-    ["a letter outside the ID alphabet", "REQ-000i", (id) => `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "rule"}`],
+    ["an undefined field", "REQ-0002", (id) => `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual", owner: "x"}`],
+    ["a wrong type", "REQ-0003", (id) => `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: 1, verify: "manual"}`],
+    ["a letter outside the ID alphabet", "REQ-000i", (id) => `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}`],
     ["a short ID", "REQ-1", (id) => REQ.replace("REQ-0001", id)],
     ["an unknown category", "REQ-0004", (id) => categorized(id, "other")],
     ["an undecided Spec without an Issue", "SPEC-0001", (id) => spec(id, 'mark: "undecided"')],
@@ -38,6 +38,16 @@ test("each malformed node is reported under its own ID", async (t) => {
     await t.test(name, () => assert.ok(ids.has(id), `${name}: missing ${id}\n${node(id)}\n${result.stderr}`));
   }
   assert.equal(result.status, 1, result.stderr);
+});
+
+test("a way to verify that the user cannot choose is reported with the ways that can be chosen", () => {
+  const bad = { "REQ-0002": REQ.replace("REQ-0001", "REQ-0002"), "SPEC-0001": spec("SPEC-0001", 'mark: "may"') };
+  const lines = Object.values(bad).map((node) => node.replace(/verify: "\w+"/, 'verify: "rule"'));
+  const result = run(...lines);
+  for (const id of Object.keys(bad)) {
+    assert.ok(violations(result).some((row) => row.rule === "REQ-gcs4" && row.id === id && /verify は test か manual/.test(row.message)),
+      `${id}\n${result.lines.join("\n")}`);
+  }
 });
 
 test("a prefix that git never prints is reported for each field and path", () => {
