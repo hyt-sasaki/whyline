@@ -14,7 +14,9 @@ test("main の CLI で 3 区分を出し直す。小さな変更でも src/、ap
   for (const file of ["src", "ledger/schema.cue", "ledger/paths.cue"]) {
     cpSync(join(KIT, file), join(root, file), { recursive: true });
   }
-  commit(root, { "package.json": '{"type":"module"}' });
+  // workflow は判定の前に npm ci で依存を入れる。
+  cpSync(join(KIT, "node_modules/unbash"), join(root, "node_modules/unbash"), { recursive: true });
+  commit(root, { "package.json": '{"type":"module"}', ".gitignore": "/node_modules/\n" });
   const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: "pipe" }).trim();
   const base = git("rev-parse", "HEAD");
   const change = (edits: Edits) => {
