@@ -30,6 +30,8 @@ export async function select(api: Api, event: Completion, wait = () => setTimeou
 }
 
 function samePull(pr: Pull, target: Target) {
+  // 一番下の PR も base は main。Stacked PR は管理者が一番上からまとめてマージする。
+  if (pr.stack !== undefined && pr.stack !== null) return false;
   return pr.number === target.number && pr.state === "open" && pr.head.repo?.full_name === repo &&
     validId(pr.base.repo.id) && pr.head.repo.id === pr.base.repo.id &&
     pr.base.repo.full_name === repo && pr.base.ref === "main" && pr.head.sha === target.head &&

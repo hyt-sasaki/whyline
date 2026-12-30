@@ -110,7 +110,11 @@ export function turn(api: Api, pr: GitHubPull, required: ReturnType<typeof requi
   if (!active) return unknown("PR の状態または下書きの区別が不明");
   if (!pr.base?.ref || !sha.test(pr.base.sha) || !sha.test(pr.head?.sha)) return unknown("base または head が不明");
   if (pr.body !== null && typeof pr.body !== "string") return unknown("PR の本文が不明");
-  if (pr.base.ref !== "main") return { kind: "author", active, label: "base が main 以外" };
+  // Stacked PR の 2 本目以降は、一つ下のブランチと比べ、まとめて stack.base に入る。
+  const stack = pr.stack ?? null;
+  if (stack !== null && (!stack.base?.ref || !Number.isSafeInteger(stack.position) || !Number.isSafeInteger(stack.size) ||
+      stack.position < 1 || stack.position > stack.size)) return unknown("Stacked PR の行き先または位置が不明");
+  if ((stack ?? pr).base.ref !== "main") return { kind: "author", active, label: "base が main 以外" };
 
   const head = pr.head.sha;
   const path = `pulls/${pr.number}`;
@@ -191,18 +195,23 @@ export function turn(api: Api, pr: GitHubPull, required: ReturnType<typeof requi
       if (absent.length) return { kind: "author", active, label: `現 head に ${absent.join("、")} が不足` };
     }
 
-    // ファイルと資料を読み終えた時点でも、一覧と同じ PR・head・本文であることを確かめる。
+    // ファイルと資料を読み終えた時点で、比較先のブランチと Stack の行き先・位置も再確認する。
     source = "PR のマージ可否";
     const current = api("GET", path) as GitHubPull & { changed_files: number; mergeable: boolean | null; mergeable_state: string };
+    const currentStack = current.stack ?? null;
+    const sameStack = stack === null ? currentStack === null :
+      currentStack?.base?.ref === stack.base.ref && currentStack.position === stack.position && currentStack.size === stack.size;
     if (current.number !== pr.number || current.state !== "open" || current.draft !== false ||
-        current.head.sha !== head || current.base.ref !== "main" || current.base.sha !== pr.base.sha || current.body !== pr.body) {
+        current.head.sha !== head || current.base.ref !== pr.base.ref || current.base.sha !== pr.base.sha ||
+        !sameStack || current.body !== pr.body) {
       return { ...unknown("取得中に PR が変更された"), active: current.state === "open" && current.draft === false };
     }
     if (current.changed_files !== files.length) return unknown("変更ファイルの件数が合わない");
     if (current.mergeable === false) return { kind: "author", active, label: "競合の解消待ち" };
     if (current.mergeable !== true || !current.mergeable_state || current.mergeable_state === "unknown") return unknown("マージ可否が不明");
     if (current.mergeable_state !== "clean") return { kind: "author", active, label: "マージできない状態" };
-    return { kind: "manager", active, label: "管理者のマージ待ち" };
+    const position = stack ? `（Stacked PR の ${stack.position}/${stack.size}。一番上からまとめてマージ）` : "";
+    return { kind: "manager", active, label: `管理者のマージ待ち${position}` };
   } catch (error) {
     // gh のエラー本文や応答の値を公開ページに載せない。
     const status = error instanceof Error && /\bHTTP 403\b/.test(error.message) ? "、HTTP 403" : "";
