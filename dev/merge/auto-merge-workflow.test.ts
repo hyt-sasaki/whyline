@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { readYaml } from "../../.github/workflows/required-checks.ts";
-import { repo } from "./api.ts";
-import { checkDashboardSource, checkRoadmapSource } from "./ci.ts";
+import { repo } from "../github/api.ts";
+import { checkDashboardSource, checkRoadmapSource } from "../github/ci.ts";
 
 type Step = { id?: string; uses?: string; with?: Record<string, unknown>; run?: string; env?: object };
 type Job = { permissions: object; steps: Step[]; needs?: string; outputs?: object; concurrency?: object };
@@ -43,13 +43,13 @@ test("check と相互レビューの完了だけを受け、main で動く 2 つ
   assert.equal(refresh.uses, route.steps[0].uses);
   assert.deepEqual(refresh.with, { ref: "refs/heads/main", "fetch-depth": 0, "persist-credentials": false });
   assert.deepEqual(route.steps.filter(step => step.run).map(step => step.run), [
-    "node dev/github/auto-merge.ts select", "npm ci --omit=dev --ignore-scripts --no-audit --no-fund",
-    "node .github/workflows/merge-route.ts",
+    "node dev/merge/auto-merge.ts select", "npm ci --omit=dev --ignore-scripts --no-audit --no-fund",
+    "node dev/merge/merge-route.ts",
   ]);
   assert.deepEqual(route.steps.find(step => step.id === "route")?.env, { TARGET: "${{ steps.target.outputs.target }}" });
   assert.deepEqual(route.outputs, { candidate: "${{ steps.route.outputs.candidate }}" });
   assert.deepEqual(merge.steps.filter(step => step.run), [{
-    run: "node dev/github/auto-merge.ts merge",
+    run: "node dev/merge/auto-merge.ts merge",
     env: { GH_TOKEN: "${{ github.token }}", CANDIDATE: "${{ needs.route.outputs.candidate }}" },
   }]);
   assert.doesNotMatch(readFileSync(join(dir, file), "utf8"), /secrets\.|download-artifact|head_sha|head_ref|working-directory|continue-on-error/);

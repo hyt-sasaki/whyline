@@ -1,4 +1,4 @@
-import { git } from "./external/git.ts";
+import { git } from "./git.ts";
 
 export function baseCommit(cwd: string): string {
   const base = process.env.CHECK_BASE;

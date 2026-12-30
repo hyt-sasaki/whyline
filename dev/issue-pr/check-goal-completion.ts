@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { marked } from "marked";
 import { exportExpression } from "../../src/external/cue.ts";
 import { disableLazyFetch, git } from "../../src/external/git.ts";
-import { baseCommit } from "../check-base.ts";
+import { baseCommit } from "../external/check-base.ts";
 import { openGoalIssues } from "../github/goal-issues.ts";
 
 const file = "ledger/goals.cue";
