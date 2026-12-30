@@ -1,6 +1,6 @@
 // SPEC-n6vc: `whyline init --ci` chooses the CI service whose settings are placed.
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { CANNOT_EVALUATE } from "../src/kernel/evaluability.ts";
@@ -30,7 +30,7 @@ test("--ci で CI の設定を選べ、省くと github、none なら置かず�
   for (const word of ["gitlab", "github", "none"]) assert.ok(refused.stderr.includes(word), refused.stderr);
   assert.deepEqual(files(wrong), before);
 
-  writeFileSync(join(plain, WORKFLOW), "edited\n");
-  assert.equal((await whyline(plain, "init", "--ci", "none")).status, 0);
-  assert.equal(readFileSync(join(plain, WORKFLOW), "utf8"), "edited\n");
+  // The choice is not kept: each run follows its own --ci.
+  assert.equal((await whyline(none, "init")).status, 0);
+  assert.deepEqual(files(none), files(github));
 });

@@ -26,10 +26,15 @@ test("mise run ci は検査を動かし、通ったときだけレビューの�
   const route = await whyline(dir, "route", "--text");
   assert.deepEqual(passed.stdout.split("\n").filter((line) => line.trim() !== ""), route.lines);
 
-  // Only the acceptance test fails, so running a part of `mise run check` is not enough.
-  commit(dir, acceptance(3));
-  const failed = ci();
-  assert.notEqual(failed.status, 0);
-  assert.equal(failed.stdout, "", "a change that failed the check should not get a review class");
-  assert.match(failed.stderr, /REQ-0001\.sum\.test\.ts/, "the reason should stay in the log");
+  // In each change only one part fails, so running a part of `mise run check` is not enough.
+  for (const [files, reason] of [
+    [acceptance(3), "REQ-0001.sum.test.ts"],
+    [{ ...acceptance(2), "ledger/other.cue": ledger(REQ.replace("0001", "0009").replace("manual", "test")) }, "REQ-0009"],
+  ] as [Record<string, string>, string][]) {
+    commit(dir, files);
+    const failed = ci();
+    assert.notEqual(failed.status, 0, reason);
+    assert.equal(failed.stdout, "", "a change that failed the check should not get a review class");
+    assert.ok(failed.stderr.includes(reason), "the reason should stay in the log");
+  }
 });
