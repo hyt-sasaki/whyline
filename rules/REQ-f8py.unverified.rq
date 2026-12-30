@@ -13,8 +13,8 @@ SELECT ?id ?message ?fix WHERE {
   FILTER NOT EXISTS { ?file :verifies ?req . FILTER(STRSTARTS(STR(?file), ?folder)) }
   BIND(IF(?verify = "test",
     CONCAT(?id, " は確かめ方が test だが、acceptance/ に受け入れテストがない"),
-    CONCAT(?id, " は確かめ方が rule だが、rules/ に規則ファイルがない")) AS ?message)
+    CONCAT(?id, " は確認の方法（verify）が rule だが、それを確認する whyline のルールがない")) AS ?message)
   BIND(IF(?verify = "test",
     CONCAT("acceptance/", ?id, ".<確かめること>.test.ts を置く"),
-    CONCAT("rules/", ?id, ".<確かめること>.rq とフィクスチャを置く")) AS ?fix)
+    CONCAT("verify を test に変えて acceptance/", ?id, ".<確かめること>.test.ts を置くか、manual に変えて人が確認してください。rule を使えるのは whyline 自身のリポジトリだけです")) AS ?fix)
 }

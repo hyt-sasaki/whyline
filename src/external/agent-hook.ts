@@ -3,14 +3,19 @@ import { readFileSync } from "node:fs";
 type Edit = { path: string; deletion?: boolean };
 type Hook = { cwd: string; hook_event_name: string; tool_name: string; tool_input: Record<string, string> };
 
-function edits({ hook_event_name, tool_name, tool_input }: Hook): Edit[] {
-  if (!hook_event_name || !tool_name) throw new Error("missing hook event or tool name");
-  if (hook_event_name !== "PreToolUse") return [];
-  if (tool_name === "Edit" || tool_name === "Write") return [{ path: tool_input.file_path }];
-  if (tool_name === "NotebookEdit") return [{ path: tool_input.notebook_path }];
+function inputString({ tool_input }: Hook, name: string) {
+  const value = tool_input?.[name];
+  if (typeof value !== "string") throw new Error(`tool_input.${name} に文字列が必要です。`);
+  return value;
+}
+
+function edits(call: Hook): Edit[] {
+  const { tool_name } = call;
+  if (tool_name === "Edit" || tool_name === "Write") return [{ path: inputString(call, "file_path") }];
+  if (tool_name === "NotebookEdit") return [{ path: inputString(call, "notebook_path") }];
   if (tool_name !== "apply_patch") return [];
 
-  const lines = tool_input.command.trim().split(/\r?\n/);
+  const lines = inputString(call, "command").trim().split(/\r?\n/);
   const targets: Edit[] = [];
   if (lines[0].trimEnd() !== "*** Begin Patch" || lines.at(-1)?.trimStart() !== "*** End Patch") throw new Error("invalid patch");
   let update = false;
@@ -29,14 +34,20 @@ function edits({ hook_event_name, tool_name, tool_input }: Hook): Edit[] {
   return targets;
 }
 
-export function readHook() {
+export function readPreToolUse() {
   const call: Hook = JSON.parse(readFileSync(0, "utf8"));
-  const { cwd, hook_event_name, tool_name, tool_input } = call;
-  if (hook_event_name === "PreToolUse" && tool_name === "Bash") {
-    if (typeof tool_input?.command !== "string") throw new Error("missing shell command");
-    return { cwd, command: tool_input.command };
-  }
-  return { cwd, edits: edits(call) };
+  if (!call?.hook_event_name) throw new Error("missing hook event or tool name");
+  if (call.hook_event_name !== "PreToolUse") throw new Error("expected PreToolUse");
+  return call;
+}
+
+export function parseHook(call: Hook) {
+  const { cwd, tool_name } = call;
+  if (typeof tool_name !== "string" || !tool_name) throw new Error("tool_name がありません。");
+  if (tool_name === "Bash") return { cwd, command: inputString(call, "command") };
+  const targets = edits(call);
+  if (targets.length && typeof cwd !== "string") throw new Error("cwd がありません。");
+  return { cwd, edits: targets };
 }
 
 export function deny(permissionDecisionReason: string) {

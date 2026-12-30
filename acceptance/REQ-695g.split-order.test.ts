@@ -7,7 +7,7 @@
 //   A changed file that no step names may go into any of them; the test puts it last.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { violations } from "./run.ts";
+import { assertClean, violations } from "./run.ts";
 import { ROWS, TABLE, repo, table } from "./path-rows.ts";
 
 const src = { "src/a.ts": "2\n" };
@@ -52,51 +52,74 @@ const CASES: Case[] = [
 ];
 
 test("following the fix of a mixed diff passes at every step and ends at the same diff", async (t) => {
-  await Promise.all(CASES.map(async ([name, base, rows, files]) => {
+  async function follow(r: ReturnType<typeof repo>, [, base, rows, files]: Case) {
     const from: Rows = { ...ROWS, ...base.rows };
     const to: Rows = { ...from, ...rows };
-    const r = repo(t, { [TABLE]: table(from), ...base.files });
+    if (base.rows || base.files) r.commit({ [TABLE]: table(from), ...base.files });
+    r.land();
     r.commit({ ...files, ...(Object.keys(rows).length ? { [TABLE]: table(to) } : {}) });
-    const fix = violations(await r.check()).find(({ rule }) => rule === "REQ-2cmn")?.fix;
-    assert.ok(fix, `${name}: no violation`);
+    const mixed = await r.check();
+    assert.equal(mixed.status, 1, `${mixed.stderr}\n${mixed.lines.join("\n")}`);
+    const fix = violations(mixed).find(({ rule }) => rule === "REQ-2cmn")?.fix;
+    assert.ok(fix, `no REQ-2cmn fix: ${mixed.lines.join("\n")}`);
     assert.ok(/main.*に入れ/.test(fix) && !/PR|プルリク/.test(fix), fix);
     const steps = [...fix.matchAll(/(\d+) 回目：(.*?)。/g)].map(([, n, items], i) => {
       assert.equal(Number(n), i + 1, fix);
       return items.split("、");
     });
-    assert.ok(steps.length > 1, `${name}: ${fix}`);
+    assert.ok(steps.length > 1, fix);
 
+    // reset saves the original mixed commit in ORIG_HEAD. Keep its row order when replaying the fix.
     r.git("reset", "-q", "--hard", "origin/main");
     const now: Rows = { ...from };
+    const currentTable = () => table(Object.fromEntries(Object.keys(to).map((prefix) => [prefix, now[prefix] ?? null])));
     const left = new Set(Object.keys(files));
     const named = new Set(steps.flat().flatMap((item) => item.match(/^ledger\/paths\.cue の「(.+)」の行$/)?.[1] ?? []));
     for (const [i, items] of steps.entries()) {
+      const step: string = `step ${i + 1}: ${fix}`;
+      const previous = currentTable();
       const taken = new Set<string>();
       for (const item of items) {
         const row = item.match(/^ledger\/paths\.cue の「(.+)」の行$/)?.[1];
         const under = item.match(/^(\S+\/) の下の (\d+) 件$/);
         if (row) {
-          assert.ok(row in rows && (rows[row] === null || !(row in from)), `${name}: 「${row}」 is not a row that is added or removed: ${fix}`);
+          assert.ok(row in rows && (rows[row] === null || !(row in from)), `「${row}」 is not a row that is added or removed: ${step}`);
           now[row] = rows[row];
         } else if (item === "ledger/paths.cue のほかの変更") {
           for (const [prefix, value] of Object.entries(rows)) if (prefix in from && !named.has(prefix)) now[prefix] = value;
         } else if (under) {
           const inside = [...left].filter((path) => path.startsWith(under[1]));
-          assert.equal(inside.length, Number(under[2]), `${name}: ${fix}`);
+          assert.equal(inside.length, Number(under[2]), step);
           for (const path of inside) taken.add(path);
         } else {
-          assert.ok(left.has(item), `${name}: ${item} is not left to add: ${fix}`);
+          assert.ok(left.has(item), `${item} is not left to add: ${step}`);
           taken.add(item);
         }
         for (const path of taken) left.delete(path);
       }
       if (i === steps.length - 1) for (const path of left) taken.add(path);
-      r.commit({ ...Object.fromEntries([...taken].map((path) => [path, files[path]])), [TABLE]: table(now) });
-      const run = await r.check();
-      assert.equal(run.status, 0, `${name}, step ${i + 1}: ${run.lines.join("\n")}\n${fix}`);
+      assert.ok(taken.size || currentTable() !== previous, `empty ${step}`);
+      r.commit({ ...Object.fromEntries([...taken].map((path) => [path, files[path]])), [TABLE]: currentTable() });
+      assertClean(await r.check(), step);
       r.land();
     }
-    // Written in the same order, the tables are equal only when every row arrived.
-    assert.equal(table(Object.fromEntries(Object.keys(to).map((prefix) => [prefix, now[prefix] ?? null]))), table(to), `${name}: ${fix}`);
+    assert.equal(currentTable(), table(to), fix);
+    const difference = r.git("diff", "--name-status", "ORIG_HEAD", "HEAD", "--");
+    assert.equal(difference, "", `different final tree: ${difference}\n${fix}`);
+  }
+
+  const cases = CASES.values();
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    // Reuse the initial commit. No case defines a task, so leave mise.toml empty on both sides.
+    const r = repo(t, { "mise.toml": "" });
+    const start = r.git("rev-parse", "HEAD").trim();
+    for (const item of cases) {
+      try {
+        await follow(r, item);
+      } catch (error) {
+        throw new Error(`${item[0]}: ${String(error)}`, { cause: error });
+      }
+      r.git("reset", "-q", "--hard", start);
+    }
   }));
 });
