@@ -26,7 +26,7 @@ const layers = "scenarios/UC-16.keep-a-chosen-structure-rule/01-choose-rule.patc
 // 末尾の / はその配下を許す。
 export const partners: Partner[] = [
   { name: "GitHub", places: [
-    "dev/github/", ".github/", "src/template/check.yml", "acceptance/REQ-d5fk.pull-request-check.test.ts",
+    "dev/github/", ".github/", "src/template/ci/github.yml", "acceptance/SPEC-80xn.github-workflow.test.ts",
   ] },
   { name: "GitHub Pages", places: ["dev/dashboard/state.ts"] },
   { name: "CUE", commands: ["cue"], places: [

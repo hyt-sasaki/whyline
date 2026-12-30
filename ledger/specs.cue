@@ -432,7 +432,7 @@ nodes: "REQ-vvf7": {
 nodes: "GROUP-m6nf": {
 	kind:  "Group"
 	title: "雛形とスキル"
-	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-d5fk", "SPEC-80xn", "REQ-pap6", "REQ-w9qt", "REQ-tv22", "REQ-bt3z"]
+	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-n6vc", "REQ-pap6", "REQ-w9qt", "REQ-tv22", "REQ-bt3z"]
 }
 
 nodes: "REQ-mvyg": {
@@ -454,15 +454,33 @@ nodes: "REQ-csb2": {
 nodes: "REQ-d5fk": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "whyline init を実行したリポジトリでは、PR を出すたびに、手元と同じ mise run check が GitHub Actions で動き、結果が PR に出る。検査が通った PR には、レビューの区分とその理由も出す。検査が落ちた PR には区分を出さない"
+	statement: "whyline init を実行したリポジトリでは、手元と同じ検査と、検査が通った変更のレビューの区分の表示を、コードを置くサービスの種類に頼らず、どの CI でも手元でも同じに動かせる。検査が落ちた変更には区分を出さない"
 	verify:    "test"
 	category:  "function"
+}
+
+nodes: "SPEC-c7ht": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "whyline init を実行したリポジトリの mise run ci は、手元と同じ mise run check を動かし、通ったときだけ、レビューの区分とその理由を標準出力に出す。検査が落ちたら、標準出力には何も出さず、失敗で終わる。検査の出力は標準エラーに出す。コードを置くサービスの種類には頼らず、どの CI でも手元でも同じに動く"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-d5fk"]
 }
 
 nodes: "SPEC-80xn": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "whyline init は、REQ-d5fk を満たす .github/workflows/check.yml を置く。動くきっかけは pull_request だけ、権限は contents の読み取りだけにする。使う action はどれもコミットの SHA で固定する。履歴をすべて取り出し、npm ci のあとに mise run check を 1 回動かす。それが通ったときだけ、whyline route --text（SPEC-92k8）の出力を実行結果の要約に足す"
+	statement: "whyline init が GitHub 用に置く .github/workflows/check.yml は、PR を出すたびに mise run ci（SPEC-c7ht）を動かし、合否を PR に出す。標準出力に出た区分と理由は、実行結果の要約に足す。動くきっかけは pull_request だけ、権限は contents の読み取りだけにする。使う action はどれもコミットの SHA で固定する。履歴をすべて取り出し、npm ci のあとに mise run ci を 1 回動かす。検査と区分の処理は、このファイルに書かない"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-d5fk"]
+}
+
+nodes: "SPEC-n6vc": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "whyline init は、--ci で選んだサービスの CI の設定を置く。使える値は github と none で、付けなければ github と同じにする。none なら CI の設定だけを置かない。ほかの値なら、使える値を標準エラーに出し、何も置かずに終了コード 2 で終わる。選んだ値は残さず、再実行のときも、そのとき付けた --ci で決める"
 	verify:    "test"
 	category:  "interface"
 	serves:    ["REQ-d5fk"]
