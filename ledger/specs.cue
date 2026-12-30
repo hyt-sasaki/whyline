@@ -19,7 +19,7 @@ nodes: "REQ-eqx7": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "status が top のアーキテクチャ特性どうしで rank が重なると、重なった特性がそれぞれ違反になる"
-	verify:    "rule"
+	verify:    "test"
 	category:  "function"
 }
 
@@ -27,7 +27,7 @@ nodes: "REQ-v8wg": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "status が given_up のアーキテクチャ特性は、その特性を depends_on で直接指し、見直す条件（revisit_if）を持つ Decision がなければ違反になる。superseded の Decision は数えない"
-	verify:    "rule"
+	verify:    "test"
 	category:  "function"
 }
 
@@ -43,7 +43,7 @@ nodes: "REQ-mmw4": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
 	statement: "決定の depends_on が循環していると違反になる"
-	verify:    "rule"
+	verify:    "test"
 	category:  "function"
 }
 
@@ -51,7 +51,7 @@ nodes: "REQ-zs6k": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "agreed の決定から depends_on だけを辿り、agreed 以外の決定（superseded の決定も含む）に届くと違反になる。supersedes は辿らない"
-	verify:    "rule"
+	verify:    "test"
 	category:  "function"
 }
 
@@ -67,7 +67,7 @@ nodes: "REQ-nwaz": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
 	statement: "存在しない ID への参照は違反になる（定義ファイルの中と、テストや規則のファイル名からの参照）"
-	verify:    "rule"
+	verify:    "test"
 	category:  "function"
 }
 
@@ -75,7 +75,7 @@ nodes: "REQ-f8py": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
 	statement: "確かめ方が「テスト」の REQ に受け入れテストがない、「規則」の REQ に規則ファイルがないと違反になる。ただし、未決か自由の印（mark）がある SPEC と、SPEC がつながった REQ には求めない"
-	verify:    "rule"
+	verify:    "test"
 	category:  "function"
 }
 
@@ -265,7 +265,7 @@ nodes: "REQ-2cmn": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "検査側のパスと実装側のパスを同じ差分で触ると違反になる。検査側は paths.cue の check・hard・contract に当たるパスで、「全部読む」と「要求とテストの差分だけ読む」の両方のレビューの区分を含む。mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルも検査側に数える。ただし、paths.cue で impl に当たるファイルは、そこから使われても実装側のまま数える。どちらの側にも数えないものは REQ-y9eb と REQ-c8zs に書く。フックの設定から呼ばれるファイルは REQ-2vgv で数える。ワークフローの run: 行から呼ばれるファイルは保留"
-	verify:    "rule"
+	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-8nye", "REQ-2vgv", "REQ-695g"]
 }
@@ -571,7 +571,7 @@ nodes: "REQ-d6aq": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "active の GOAL が 1 つもなく、先行がすべて done の planned の GOAL が残っているとき、その GOAL に見送りの決定（DEC）がなければ違反になる。見送りの決定が superseded なら、見送りの記録がないものとして扱う"
-	verify:    "rule"
+	verify:    "test"
 	category:  "function"
 }
 
@@ -579,7 +579,7 @@ nodes: "REQ-7hcx": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "status が done の GOAL が完了条件（REQ-gw3j）を満たさなければ、その GOAL の違反になる。dropped の GOAL と、完了条件を満たした active の GOAL は違反にしない"
-	verify:    "rule"
+	verify:    "test"
 	category:  "function"
 }
 
@@ -697,7 +697,7 @@ nodes: "REQ-3rch": {
 	kind:      "Req"
 	goal:      "GOAL-m483"
 	statement: "初期状態から辿り着けない状態、終了状態へ辿り着けない状態は違反になる"
-	verify:    "rule"
+	verify:    "test"
 	category:  "function"
 }
 
@@ -797,7 +797,7 @@ nodes: "REQ-9rsr": {
 	kind:      "Req"
 	goal:      "GOAL-1vh3"
 	statement: "重みの式と件数（20 件、上位 3 件）は設定 1 か所にあり、見直し条件を持つ DEC に結び付く"
-	verify:    "rule"
+	verify:    "test"
 	category:  "constraint"
 }
 
@@ -881,7 +881,7 @@ nodes: "REQ-ezm9": {
 	kind:      "Req"
 	goal:      "GOAL-ajzv"
 	statement: "必須の規則には、エージェント向けの案内と検査が対である。片方だけだと違反になる"
-	verify:    "rule"
+	verify:    "test"
 	category:  "function"
 }
 
@@ -903,7 +903,7 @@ nodes: "REQ-gkbh": {
 	kind:      "Req"
 	goal:      "GOAL-ajzv"
 	statement: "教訓（#Lesson）は、規則・テスト・スキルのどれかに結び付く。結び付かない教訓は違反になる"
-	verify:    "rule"
+	verify:    "test"
 	category:  "function"
 }
 
@@ -927,7 +927,7 @@ nodes: "REQ-j8mc": {
 	kind:      "Req"
 	goal:      "GOAL-ajzv"
 	statement: "GOAL は前提（#Assumption）に結び付けられる。refuted の前提に頼る active の GOAL は、扱いの DEC がなければ違反になる"
-	verify:    "rule"
+	verify:    "test"
 	category:  "function"
 }
 
@@ -979,7 +979,7 @@ nodes: "REQ-ne7m": {
 	kind:      "Req"
 	goal:      "GOAL-hnsk"
 	statement: "REQ に検証の厚さ（例・性質・モデル）を宣言できる。「性質」に性質ベースのテストがない、「モデル」に TLA+ の仕様がないと違反になる"
-	verify:    "rule"
+	verify:    "test"
 	category:  "function"
 }
 
