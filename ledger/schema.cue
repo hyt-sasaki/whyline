@@ -5,6 +5,7 @@ import (
 	"strings"
 )
 
+// ID は、一度付けたら変えない。使わなくなっても、別のものに使い回さない。古い Issue やコミットに書かれた ID から、同じものをたどれるようにするため。
 #ID:      =~"^(GOAL|GROUP|REQ|SPEC|DEC|VIEW|CHAR)-[0-9a-hjkmnp-tv-z]{4}$"
 #GoalID:  #ID & =~"^GOAL-"
 #GroupID: #ID & =~"^GROUP-"

@@ -1,6 +1,6 @@
 // REQ-ndrt: every tool declares exactly one category in `meta`, the runtime permissions come from
 // that category, and a tool that imports another tool fails this test.
-// The seven categories and what the read-only ones may do are in docs/spec/design-first.md.
+// The seven categories and what each may do are in SPEC-q7vt.
 // One test on purpose: while REQ-ndrt is pending, every pending test must fail, and the import scan
 // alone passes today because no tool imports another yet.
 import assert from "node:assert/strict";
