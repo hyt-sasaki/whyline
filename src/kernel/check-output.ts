@@ -7,13 +7,19 @@ function ledgerItem(message: string): string {
   return field?.[1]?.replace(/\\(["\\])/g, "$1") ?? field?.[2] ?? "ledger";
 }
 
+function ledgerFix(message: string): string {
+  // Look for a schema hint in the first line, excluding quoted values and source locations.
+  const description = /^.+: ([^":\n]+):(?:\n|$)/.exec(message)?.[1];
+  return description?.includes("してください") ? description : "定義ファイルをスキーマに合うように直してください。";
+}
+
 export function ledgerViolations(diagnostic: string): CheckEntry[] {
   return diagnostic.split(/\n(?=\S)/).map((message) => ({
     rule: "REQ-gcs4",
     verdict: "violation",
     id: ledgerItem(message),
     message,
-    fix: "定義ファイルをスキーマに合うように直してください。",
+    fix: ledgerFix(message),
   }));
 }
 
