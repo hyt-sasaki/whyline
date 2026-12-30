@@ -19,8 +19,13 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    同じコミットのスキルとフックをすでに入れていれば、手順 7 に進む。
 5. GitHub から入れる場合は `apm install "hyt-sasaki/whyline/apm#<コミット SHA>" --target claude,codex` を実行し、手順 7 に進む。
 6. 手元の配布元で試す場合は `apm install "<同じコミットの配布元の絶対パス>/apm" --target claude,codex` を実行する。
-7. `./node_modules/.bin/whyline init` を実行し、生成された `mise.toml` の内容を確認してから `mise trust` を実行する。
-   `whyline init` は質問しない。
+7. GitHub Actions 用の設定を作る場合は `./node_modules/.bin/whyline init` を、作らない場合は `./node_modules/.bin/whyline init --ci none` を実行する。
+   `whyline init` は質問しない。生成された `mise.toml` の内容を確認してから `mise trust` を実行する。
+
+   `--ci` を省くか `--ci github` を指定すると、`.github/workflows/check.yml` がなければ作成する。作成したファイルには、GitHub Actions で PR ごとに `mise run ci` を実行する設定が入っている。
+   `--ci none` ではこのファイルを作成せず、すでにあればそのまま残す。自分の CI から `mise run ci` を呼ぶ。
+   `mise run ci` は `mise run check` が通ったときだけレビューの区分と理由を出力する。生成した GitHub Actions の設定では、この出力が実行結果の要約に載る。
+
    推奨の四つ（強制 push、`git reset --hard`、`git clean`、作業フォルダーの外の `rm -rf`）のうち、実行前に止めたいものを利用者に聞く（複数可、なしでもよい）。
    `git push --force-with-lease` と `git clean -n` は許すが、最後の決まりを選ぶと作業フォルダーの外にある `/tmp` のファイルを消す `rm -rf` も止める。
    何も選ばなければ `policy/` を作らず、決まりを評価する OPA も追加しない。
@@ -51,6 +56,7 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    すでにコミットがあれば、比較元の `origin/main` または `main` を確認する。
    `whyline guard` は `origin/main`（なければ `main`）の `policy/` を読むので、止めたい操作を選んだ場合は `policy/shell.rego`（分類は `check`）も最初のコミットに含める。
    最初のコミットを作る前に、`git status --short --untracked-files=all` でファイルの一覧を確認する。
+   手順 7 で `.github/workflows/check.yml` を作成した場合は、このファイルが一覧にあることを確認する。コミットに含めないと、GitHub Actions で PR ごとの検査が実行されない。
    一覧に出たすべてのファイルを `main` の最初のコミットに含める。
    コミットしたら `./node_modules/.bin/whyline check` を実行し、分類のないファイルが報告されたら `fix` に従って `ledger/paths.cue` を直す。
 
