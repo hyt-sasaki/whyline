@@ -1,6 +1,4 @@
 // REQ-2vgv: a file that an agent hook runs is on the check side of REQ-2cmn, wherever it is placed.
-// One test on purpose: while REQ-2vgv is pending, every pending test must fail, and the
-// "no violation" cases alone already pass today.
 import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { test } from "node:test";

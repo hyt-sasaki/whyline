@@ -4,7 +4,6 @@
 // the patch text in tool_input.command, and its paths are relative to cwd.
 // Output: a denial is JSON with exit 0. Everything else prints nothing on stdout: an explicit "allow" would skip
 // the user's own permission prompt. An edit that cannot be judged is SPEC-7dhv's.
-// One test on purpose: while REQ-avk3 is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -23,6 +22,7 @@ const BASE = {
   "ledger/more.cue": ledger(`paths: "src/auth/": "hard"`),
   "ledger/pending/REQ-0001.cue": pendingMarker("REQ-0001"),
   "rules/a.rq": "\n",
+  "rules/other.rq": "\n",
   "src/a.ts": "\n",
   "src/auth/b.ts": "\n",
   "docs/a.md": "\n",
@@ -63,7 +63,7 @@ function guard(cwd: string, call: Call) {
 }
 
 function denied(cwd: string, call: Call, ...paths: string[]) {
-  const label = JSON.stringify(call.tool_input);
+  const label = `${call.tool_name} ${JSON.stringify(call.tool_input)}`;
   const r = guard(cwd, call);
   assert.equal(r.status, 0, `${label}\n${r.stderr}`);
   assert.notEqual(r.stdout, "", `${label} should be denied`);
@@ -75,18 +75,18 @@ function denied(cwd: string, call: Call, ...paths: string[]) {
 }
 function passed(cwd: string, call: Call) {
   const r = guard(cwd, call);
-  assert.deepEqual({ status: r.status, stdout: r.stdout }, { status: 0, stdout: "" }, `${JSON.stringify(call.tool_input)}\n${r.stderr}`);
+  assert.deepEqual({ status: r.status, stdout: r.stdout }, { status: 0, stdout: "" }, `${call.tool_name} ${JSON.stringify(call.tool_input)}\n${r.stdout}${r.stderr}`);
 }
 
 test("whyline guard denies the opposite side of a one-sided branch and stays silent otherwise", (t) => {
   // A branch that has touched neither side may start on either one, but one edit may not start on both.
-  const fresh = repo(t);
-  const at = (path: string) => join(fresh.dir, path);
-  for (const path of ["src/a.ts", "rules/a.rq", "acceptance/new.test.ts"]) passed(fresh.dir, edit(at(path)));
-  denied(fresh.dir, patch("*** Update File: src/a.ts", "@@", "-", "+x", "*** Update File: rules/a.rq", "@@", "-", "+x"), "src/a.ts", "rules/a.rq");
+  const branch = repo(t);
+  const at = (path: string) => join(branch.dir, path);
+  for (const path of ["src/a.ts", "rules/a.rq", "acceptance/new.test.ts"]) passed(branch.dir, edit(at(path)));
+  denied(branch.dir, patch("*** Update File: src/a.ts", "@@", "-", "+x", "*** Update File: rules/a.rq", "@@", "-", "+x"), "src/a.ts", "rules/a.rq");
   // A free path does not put the branch on a side, even when it is changed.
-  fresh.commit("docs/a.md");
-  passed(fresh.dir, edit(at("src/a.ts")));
+  branch.commit("docs/a.md");
+  passed(branch.dir, edit(at("src/a.ts")));
 
   // An implementation branch: committed work.
   const impl = repo(t);
@@ -111,7 +111,7 @@ test("whyline guard denies the opposite side of a one-sided branch and stays sil
   denied(impl.dir, edit(inImpl("docs/links/r/a.rq")), "rules/a.rq");
   denied(impl.dir, write(inImpl("docs/links/r/new.rq")), "rules/new.rq");
   denied(impl.dir, edit(inImpl("src/link.rq")), "rules/a.rq");
-  denied(impl.dir, edit(inImpl("src/../rules/a.rq")), "rules/a.rq");
+  denied(impl.dir, edit(impl.dir + "/src/../rules/a.rq"), "rules/a.rq");
   // The agent may have opened the repository itself through a link.
   const opened = `${impl.dir}-link`;
   symlinkSync(impl.dir, opened);
@@ -121,48 +121,54 @@ test("whyline guard denies the opposite side of a one-sided branch and stays sil
   denied(opened, patch("*** Update File: rules/a.rq", "@@", "-", "+x"), "rules/a.rq");
   // The hook may run in a subdirectory: Codex resolves the patch paths from cwd.
   denied(inImpl("src"), patch("*** Update File: ../rules/a.rq", "@@", "-", "+x"), "rules/a.rq");
-  denied(impl.dir, patch("*** Add File: rules/b.rq", "+x"), "rules/b.rq");
-  denied(impl.dir, patch("*** Delete File: rules/a.rq"), "rules/a.rq");
+  // A move across sides is itself mixed. Keep it separate from the check-only edits.
   denied(impl.dir, patch("*** Update File: src/a.ts", "*** Move to: rules/moved.ts", "@@", "-", "+x"), "rules/moved.ts");
-  denied(impl.dir, patch("*** Update File: docs/a.md", "@@", "-", "+x", "*** Update File: rules/a.rq", "@@", "-", "+x"), "rules/a.rq");
-  // REQ-8nye: the implementation may remove a pending marker, but not edit it.
-  passed(impl.dir, patch("*** Delete File: ledger/pending/REQ-0001.cue"));
-  denied(impl.dir, patch("*** Update File: ledger/pending/REQ-0001.cue", "@@", "-", "+x"), "ledger/pending/REQ-0001.cue");
-  // Text inside a patch is not a file header.
-  passed(impl.dir, patch("*** Update File: src/a.ts", "@@", "-", "+*** Update File: rules/a.rq"));
+  // A free path must not hide the next edit. Give each denied operation its own path.
+  denied(impl.dir, patch(
+    "*** Update File: docs/a.md", "@@", "-", "+x",
+    "*** Update File: rules/other.rq", "@@", "-", "+x",
+    "*** Add File: rules/b.rq", "+x",
+    "*** Delete File: rules/a.rq",
+    "*** Update File: ledger/pending/REQ-0001.cue", "@@", "-", "+x",
+  ), "rules/other.rq", "rules/b.rq", "rules/a.rq", "ledger/pending/REQ-0001.cue");
+  // REQ-8nye permits deleting a pending marker. Text inside an update is not a file header.
+  passed(impl.dir, patch(
+    "*** Delete File: ledger/pending/REQ-0001.cue",
+    "*** Update File: src/a.ts", "@@", "-", "+*** Update File: rules/a.rq",
+  ));
   for (const path of ["src/a.ts", "src/new.ts", "docs/a.md", "unclassified.txt"]) passed(impl.dir, edit(inImpl(path)));
   passed(impl.dir, write(join(tmpdir(), "outside.txt")));
   passed(impl.dir, { tool_name: "Bash", tool_input: { command: "cat rules/a.rq" } });
   passed(impl.dir, { tool_name: "Read", tool_input: { file_path: inImpl("rules/a.rq") } });
 
-  // A check-side branch: the other direction, and work that is not committed (tracked, then untracked).
-  const checks = repo(t);
-  checks.put("rules/a.rq");
-  denied(checks.dir, edit(join(checks.dir, "src/a.ts")), "src/a.ts");
-  passed(checks.dir, edit(join(checks.dir, "acceptance/new.test.ts")));
-  checks.git("checkout", "-q", "--", ".");
-  passed(checks.dir, edit(join(checks.dir, "src/a.ts")));
-  checks.put("acceptance/new.test.ts");
-  denied(checks.dir, edit(join(checks.dir, "src/a.ts")), "src/a.ts");
+  // Start each branch at the original commit. Leave untracked files to the last branch.
+  branch.git("switch", "-qc", "marker", "origin/main");
+  rmSync(at("ledger/pending/REQ-0001.cue"));
+  branch.commit("src/a.ts");
+  denied(branch.dir, edit(at("rules/a.rq")), "rules/a.rq");
 
-  // Removing a marker keeps the branch on the implementation side.
-  const marker = repo(t);
-  rmSync(join(marker.dir, "ledger/pending/REQ-0001.cue"));
-  marker.commit("src/a.ts");
-  denied(marker.dir, edit(join(marker.dir, "rules/a.rq")), "rules/a.rq");
-
-  // A branch that is already mixed must be able to undo either side. whyline check reports it.
-  const mixed = repo(t);
-  mixed.commit("src/a.ts", "rules/a.rq");
-  passed(mixed.dir, edit(join(mixed.dir, "src/a.ts")));
-  passed(mixed.dir, edit(join(mixed.dir, "rules/a.rq")));
+  // A mixed branch must be able to undo either side. whyline check reports it.
+  branch.git("switch", "-qc", "mixed", "origin/main");
+  branch.commit("src/a.ts", "rules/a.rq");
+  passed(branch.dir, edit(at("src/a.ts")));
+  passed(branch.dir, edit(at("rules/a.rq")));
 
   // Without any class there are no sides.
-  const bare = repo(t);
-  bare.put("ledger/paths.cue", ledger());
-  bare.put("ledger/more.cue", ledger());
-  bare.commit("src/a.ts");
-  passed(bare.dir, edit(join(bare.dir, "rules/a.rq")));
+  branch.git("switch", "-qc", "bare", "origin/main");
+  branch.put("ledger/paths.cue", ledger());
+  branch.put("ledger/more.cue", ledger());
+  branch.commit("src/a.ts");
+  passed(branch.dir, edit(at("rules/a.rq")));
+
+  // A check-side branch: the other direction, and work that is not committed (tracked, then untracked).
+  branch.git("switch", "-qc", "checks", "origin/main");
+  branch.put("rules/a.rq");
+  denied(branch.dir, edit(at("src/a.ts")), "src/a.ts");
+  passed(branch.dir, edit(at("acceptance/new.test.ts")));
+  branch.git("checkout", "-q", "--", ".");
+  passed(branch.dir, edit(at("src/a.ts")));
+  branch.put("acceptance/new.test.ts");
+  denied(branch.dir, edit(at("src/a.ts")), "src/a.ts");
 
   // The kit's own repository calls the guard from both agents. Run its real hook commands in a copy that has
   // classes and an implementation change: the call must reach the guard, and the denial must reach the agent.

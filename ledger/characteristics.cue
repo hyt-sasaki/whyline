@@ -9,7 +9,7 @@ nodes: "CHAR-98yf": {
 	status:     "top"
 	rank:       1
 	concerns:   ["GOAL-9bj3"]
-	checked_by: ["REQ-3xr7"]
+	checked_by: ["REQ-3xr7", "REQ-x7kd"]
 }
 
 nodes: "CHAR-anf3": {
@@ -27,7 +27,7 @@ nodes: "CHAR-anf3": {
 nodes: "CHAR-2dda": {
 	kind:       "Characteristic"
 	name:       "保守性"
-	scenario:   "規則を 1 つ足す → 検査のスクリプトは 300 行以内のままで、読み通せる"
+	scenario:   "規則を 1 つ足す → 入口と check・guard のツール本体を合計 300 行以内に保ち、上限のない部分も含めて src/ の行数を週次の点検で場所ごとに比べる"
 	importance: "medium"
 	difficulty: "high"
 	status:     "top"

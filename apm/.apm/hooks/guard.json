@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "MISE_AUTO_INSTALL=false MISE_OFFLINE=true mise run --quiet --raw whyline:session-start -- node_modules/.bin/whyline guard",
+            "command": "git -c 'alias.whyline-guard=!f() { while [ ! -f \"$1\" ]; do parent=$(dirname \"$PWD\") && [ \"$PWD\" != \"$parent\" ] && cd \"$parent\" || break; done; sh \"$1\" || exit 1; }; f' whyline-guard ./guard.sh",
             "timeout": 5
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "MISE_AUTO_INSTALL=false MISE_OFFLINE=true mise run --quiet --raw whyline:session-start -- node_modules/.bin/whyline guard",
+            "command": "git -c 'alias.whyline-guard=!f() { while [ ! -f \"$1\" ]; do parent=$(dirname \"$PWD\") && [ \"$PWD\" != \"$parent\" ] && cd \"$parent\" || break; done; sh \"$1\" || exit 1; }; f' whyline-guard ./guard.sh",
             "timeout": 5
           }
         ]

@@ -1,6 +1,6 @@
 // REQ-b8mt: the kit ships four recommended rules, and a project chooses each one with a line in policy/.
 // The guard reads the rules' bodies from the kit. fixtures/policy checks the rules on their own; here each shell form
-// goes through whyline guard. One test on purpose: while REQ-b8mt is pending, every pending test must fail.
+// goes through whyline guard.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chosen, each, guard, product, reason } from "./shell.ts";
@@ -37,25 +37,52 @@ const allowed = [
   "env -C .. ls; rm -rf inside",
   // A quoted ~ is a name like any other.
   "rm -rf '~/inside'",
-  // Only a part can be read, and that part is safe.
-  "if true; then git status",
 ];
 
-test("推奨の 4 つは、選んだものだけが効き、前置きや入れ子の中のコマンドも止める", async (t) => {
-  const names = Object.keys(denied);
-  const all = product(t, { "shell.rego": chosen(...names) });
-  await each(Object.values(denied).flat(), async (command) => {
-    assert.notEqual(reason(await guard(all, command), command), undefined, `should be denied: ${command}`);
-  });
-  await each(allowed, async (command) => {
-    assert.equal(reason(await guard(all, command), command), undefined, `should pass: ${command}`);
-  });
-  // Each name denies its own command, and only that one.
-  await each(names, async (name) => {
+async function expectAllowed(dir: string, policy: string, commands: string[]) {
+  const script = commands.join("\n");
+  try {
+    const said = reason(await guard(dir, script), `${policy}: ${script}`);
+    assert.equal(said, undefined, `${policy}: denied together: ${script}\n${said}`);
+  } catch (error) {
+    // A denial need not name the command. Locate it without losing a failure unique to the script.
+    for (const command of commands) {
+      const label = `${policy}: ${command}`;
+      const said = reason(await guard(dir, command), label);
+      assert.equal(said, undefined, `should pass: ${label}\n${said}`);
+    }
+    throw error;
+  }
+}
+
+test("推奨の4つのルールは選んだものだけが働き、env や bash -c 経由でも対象のコマンドを止める", async (t) => {
+  const rules = Object.entries(denied);
+  const all = product(t, { "shell.rego": chosen(...Object.keys(denied)) });
+  // Learn each rule's message from the CLI with just that rule enabled.
+  const selected = await Promise.all(rules.map(async ([name, commands]) => {
     const one = product(t, { "shell.rego": chosen(name) });
-    for (const [other, [command]] of Object.entries(denied)) {
-      const said = reason(await guard(one, command), `${name}: ${command}`);
-      assert.equal(said !== undefined, other === name, `${name}: ${command}: ${said}`);
+    const label = `${name}: ${commands[0]}`;
+    const message = reason(await guard(one, commands[0]), label);
+    assert.ok(message, `should be denied: ${label}`);
+    await expectAllowed(one, name, rules.filter(([other]) => other !== name).map(([, [command]]) => command));
+    return { name, commands, message };
+  }));
+
+  // OPA returns a set. Use each distinct reason at most once per script, with cd cases last.
+  assert.equal(new Set(selected.map(({ message }) => message)).size, rules.length,
+    selected.map(({ name, message }) => `${name}: ${message}`).join("\n"));
+  const rounds = Math.max(...selected.map(({ commands }) => commands.length));
+  await each(Array.from({ length: rounds }, (_, i) => i), async (i) => {
+    const batch = selected.filter(({ commands }) => i < commands.length);
+    const script = batch.map(({ commands }) => commands[i]).join("\n");
+    const reasons = reason(await guard(all, script), script)?.split("\n");
+    for (const { name, commands, message } of batch) {
+      assert.ok(reasons?.includes(message), `missing ${name} for ${commands[i]}: ${reasons?.join("\n")}`);
     }
   });
+
+  await expectAllowed(all, "all rules", allowed);
+  // Keep the incomplete command alone so another line cannot complete it.
+  const partial = "if true; then git status";
+  assert.equal(reason(await guard(all, partial), partial), undefined, `should pass: ${partial}`);
 });

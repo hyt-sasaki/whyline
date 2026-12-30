@@ -21,13 +21,15 @@ SELECT ?id ?message ?fix WHERE {
 `;
 const goal = (title: string) =>
   ledger(`nodes: "GOAL-0001": {kind: "Goal", title: "${title}", status: "active", metric: "m", budget: "b"}`);
+// whyline check finds acceptance tests in subfolders too, and only files that end in .test.ts.
+const TEST = { "acceptance/goal/REQ-zzzz.bad-goal.test.ts": "" };
 const PASS = goal("good");
 const FAIL = goal("bad");
 
 /** Copy the kit, add files, and run the fixture tests. Returns the exit code and output. */
 function fixtureTests(extra: Record<string, string> = {}) {
   const dir = tempDir("kit");
-  for (const name of ["src", "rules", "fixtures", "ledger", "package.json"]) {
+  for (const name of ["src", "rules", "fixtures", "acceptance", "ledger", "package.json"]) {
     cpSync(join(KIT, name), join(dir, name), { recursive: true });
   }
   symlinkSync(join(KIT, "node_modules"), join(dir, "node_modules"));
@@ -53,6 +55,7 @@ test("the kit's own rules and fixtures pass", () => {
 
 test("a new rule with both fixtures passes without adding test code", () => {
   const r = fixtureTests({
+    ...TEST,
     "rules/REQ-zzzz.bad-goal.rq": RULE,
     "fixtures/REQ-zzzz/pass.cue": PASS,
     "fixtures/REQ-zzzz/fail.cue": FAIL,
@@ -61,15 +64,21 @@ test("a new rule with both fixtures passes without adding test code", () => {
 });
 
 const broken: Record<string, Record<string, string>> = {
-  "a rule with no fixtures": { "rules/REQ-zzzz.bad-goal.rq": RULE },
-  "a rule without fail.cue": { "rules/REQ-zzzz.bad-goal.rq": RULE, "fixtures/REQ-zzzz/pass.cue": PASS },
-  "a rule without pass.cue": { "rules/REQ-zzzz.bad-goal.rq": RULE, "fixtures/REQ-zzzz/fail.cue": FAIL },
+  "a rule without an acceptance test": {
+    "acceptance/REQ-zzzz.notes.md": "",
+    "rules/REQ-zzzz.bad-goal.rq": RULE, "fixtures/REQ-zzzz/pass.cue": PASS, "fixtures/REQ-zzzz/fail.cue": FAIL,
+  },
+  "a rule with no fixtures": { ...TEST, "rules/REQ-zzzz.bad-goal.rq": RULE },
+  "a rule without fail.cue": { ...TEST, "rules/REQ-zzzz.bad-goal.rq": RULE, "fixtures/REQ-zzzz/pass.cue": PASS },
+  "a rule without pass.cue": { ...TEST, "rules/REQ-zzzz.bad-goal.rq": RULE, "fixtures/REQ-zzzz/fail.cue": FAIL },
   "a rule that reports nothing on fail.cue": {
+    ...TEST,
     "rules/REQ-zzzz.bad-goal.rq": RULE,
     "fixtures/REQ-zzzz/pass.cue": PASS,
     "fixtures/REQ-zzzz/fail.cue": PASS,
   },
   "a rule that reports a violation on pass.cue": {
+    ...TEST,
     "rules/REQ-zzzz.bad-goal.rq": RULE,
     "fixtures/REQ-zzzz/pass.cue": FAIL,
     "fixtures/REQ-zzzz/fail.cue": FAIL,

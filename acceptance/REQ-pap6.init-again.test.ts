@@ -1,5 +1,4 @@
-// REQ-pap6: running `whyline init` again never overwrites what a person wrote. It only adds the files that are missing.
-// One test on purpose: while REQ-pap6 is pending, every pending test must fail.
+// REQ-pap6: running `whyline init` again puts back the files that are missing, and changes no other file.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -20,7 +19,8 @@ test("whyline init again adds only what is missing", (t) => {
 
   const before = files();
   init();
-  const template = Object.keys(files()).filter((path) => !(path in before)).sort();
+  const initial = files();
+  const template = Object.keys(initial).filter((path) => !(path in before)).sort();
   assert.ok(template.includes("ledger/paths.cue"), template.join("\n"));
 
   // A person has edited every file and written some of their own.
@@ -38,7 +38,7 @@ test("whyline init again adds only what is missing", (t) => {
     init();
     const { [path]: restored, ...rest } = files();
     const { [path]: _, ...others } = edited;
-    assert.ok(restored !== undefined && restored !== edited[path], `${path} should come back from the template`);
+    assert.equal(restored, initial[path], `${path} should come back as init first wrote it`);
     assert.deepEqual(rest, others, `only ${path} should change`);
     writeFileSync(join(repo, path), edited[path]);
   }

@@ -5,6 +5,7 @@ import (
 	"strings"
 )
 
+// ID は、一度付けたら変えない。使わなくなっても、別のものに使い回さない。古い Issue やコミットに書かれた ID から、同じものをたどれるようにするため。
 #ID:      =~"^(GOAL|GROUP|REQ|SPEC|DEC|VIEW|CHAR)-[0-9a-hjkmnp-tv-z]{4}$"
 #GoalID:  #ID & =~"^GOAL-"
 #GroupID: #ID & =~"^GROUP-"
@@ -41,7 +42,7 @@ import (
 	id:        #ReqID
 	goal:      #GoalID
 	statement: string
-	verify:    "test" | "rule" | "manual"
+	verify:    "test" | "manual" | error("verify は test か manual にしてください。")
 	// function：入力や操作に対する振る舞い。whyline が違反を検出する振る舞いも含む。
 	// interface：終了コード、出力やファイルの形など、使う側との取り決め。
 	// quality：検査時間や出力の安定性など、振る舞いの良さ。
@@ -55,7 +56,7 @@ import (
 	id:        #SpecID | or(legacy_spec_ids)
 	goal:      #GoalID
 	statement: string
-	verify:    "test" | "rule" | "manual"
+	verify:    "test" | "manual" | error("verify は test か manual にしてください。")
 	category?: "function" | "interface" | "quality" | "constraint"
 	// どの要件のためのものか。要件がまだ書かれていなければ省き、GROUP の reqs に並べる。
 	serves?: [#ReqID, ...#ReqID]

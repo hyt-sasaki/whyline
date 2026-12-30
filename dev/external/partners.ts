@@ -24,7 +24,9 @@ const layers = "scenarios/UC-16.keep-a-chosen-structure-rule/01-choose-rule.patc
 // src/external/ と dev/external/ の外で使う場所。末尾の / はその配下を許す。
 // GitHub と通信は external/ の中でもここにある場所に限る。
 export const partners: Partner[] = [
-  { name: "GitHub", places: ["dev/github/", ".github/"] },
+  { name: "GitHub", places: [
+    "dev/github/", ".github/", "src/template/ci/github.yml", "acceptance/SPEC-80xn.github-workflow.test.ts",
+  ] },
   { name: "GitHub Pages", places: ["dev/dashboard/state.ts"] },
   { name: "CUE", commands: ["cue"], places: [
     workflows + "required-checks.ts", workflows + "review-route.yml",

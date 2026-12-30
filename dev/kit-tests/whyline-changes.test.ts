@@ -10,6 +10,8 @@ import { committedChanges } from "../../src/kernel/paths.ts";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 
 const cli = join(import.meta.dirname, "../../src/main.ts");
+const pathRulePrefix = existsSync(join(import.meta.dirname, "../../rules/SPEC-2cmn.mixed-change.rq")) ? "SPEC" : "REQ";
+const mixedRule = `${pathRulePrefix}-2cmn`;
 
 function project(t: TestContext, files: Record<string, string>) {
   const cwd = mkdtempSync(join(tmpdir(), "whyline-changes-"));
@@ -39,6 +41,11 @@ function project(t: TestContext, files: Record<string, string>) {
   return { cwd, git, write, commit, check };
 }
 
+function violations(stdout: string) {
+  return stdout.trim().split("\n").map((line) => JSON.parse(line))
+    .filter(({ verdict }) => verdict === "violation");
+}
+
 test("whyline init classifies optional layer settings as hard before the files exist", (t) => {
   const { cwd, check } = project(t, {});
   // Both a missing classification and "hard" give the same read-all route.
@@ -49,6 +56,19 @@ test("whyline init classifies optional layer settings as hard before the files e
   }
   const result = check();
   assert.equal(result.status, 0, result.stderr + result.stdout);
+});
+
+test("unmatched and unclassified paths follow the kit's mixed-change rule prefix", (t) => {
+  const repo = project(t, {
+    "ledger/more.cue": 'package ledger\npaths: "pkg/missing/": "impl"\n',
+    "pkg/a.ts": "\n",
+  });
+  const result = repo.check();
+  assert.equal(result.status, 1, result.stderr + result.stdout);
+  assert.deepEqual(violations(result.stdout).map(({ rule, id }) => [rule, id]), [
+    [`${pathRulePrefix}-8x8h`, "pkg/missing/"],
+    [`${pathRulePrefix}-zvpj`, "pkg/"],
+  ]);
 });
 
 type Example = {
@@ -207,9 +227,9 @@ paths: {"src/work.ts": "impl", "ledger/": "contract", "mise.toml": "hard", "mise
 
   const result = repo.check();
   assert.equal(result.status, check ? 1 : 0, result.stderr + result.stdout);
-  if (check) assert.match(result.stdout, /"rule":"REQ-2cmn".*"verdict":"violation"/);
+  if (check) assert.ok(violations(result.stdout).some(({ rule }) => rule === mixedRule), result.stdout);
 
-  // REQ-2cmn reports only the first path. Compare the full input to the rule so that no example masks another.
+  // The mixed-change rule reports only the first path. Compare the full input so that no example masks another.
   const original = process.cwd();
   try {
     process.chdir(repo.cwd);
@@ -265,8 +285,7 @@ const tableFile = "ledger/paths.cue";
 function mixedFix(repo: ReturnType<typeof project>): string {
   const result = repo.check();
   assert.equal(result.status, 1, result.stderr + result.stdout);
-  const hits = result.stdout.trim().split("\n").map((line) => JSON.parse(line))
-    .filter(({ rule }) => rule === "REQ-2cmn");
+  const hits = violations(result.stdout).filter(({ rule }) => rule === mixedRule);
   assert.equal(hits.length, 1, result.stdout);
   return hits[0].fix;
 }

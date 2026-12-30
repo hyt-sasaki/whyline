@@ -1,5 +1,4 @@
 // SPEC-3a8s: a check that looks only at commits says which commits, so "0 violations" is not read as "everything was checked".
-// One test on purpose: while SPEC-3a8s is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";

@@ -1,5 +1,4 @@
 // SPEC-8wxb: when whyline cannot read a setting, it says which file, and in which of the two versions it compares.
-// One test on purpose: while SPEC-8wxb is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { rmSync } from "node:fs";

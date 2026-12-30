@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { deny, notifyBeforeTool, readHook } from "../external/agent-hook.ts";
+import { deny, notifyBeforeTool, parseHook, readPreToolUse } from "../external/agent-hook.ts";
 import { disableLazyFetch, git, nulList, requireBase } from "../external/git.ts";
 import { basePolicy } from "../external/opa.ts";
 import { physicalPath } from "../external/symlinks.ts";
@@ -45,8 +45,7 @@ async function guardCommand(cwd: string, command: string) {
   }
 }
 
-async function guard() {
-  const { cwd, edits, command } = readHook();
+async function guard({ cwd, edits, command }: ReturnType<typeof parseHook>) {
   if (command !== undefined) return guardCommand(cwd, command);
   // Only check can decide which rows changed. Resolve aliases before excluding the table.
   const targets = edits.map(({ path, deletion }) => ({ path: localPath(cwd, path), deletion }))
@@ -75,14 +74,25 @@ async function guard() {
 }
 
 export async function runGuard() {
+  let call;
   try {
     if (process.argv.length !== 2) throw new Error("Usage: whyline guard");
     disableLazyFetch();
-    const reason = await guard();
-    if (reason) console.log(deny(reason));
+    call = readPreToolUse();
   } catch (error) {
     console.error("whyline guard:", error instanceof Error ? error.message : error);
     process.exitCode = 1; // Exit 2 would block the edit needed to fix the ledger.
+    return;
+  }
+
+  try {
+    const reason = await guard(parseHook(call));
+    if (reason) console.log(deny(reason));
+  } catch (error) {
+    // Prefer the diagnostic over the full command line listing every ledger file.
+    const diagnostic = error instanceof Error && "stderr" in error && typeof error.stderr === "string" ? error.stderr.trim() : "";
+    const reason = diagnostic || (error instanceof Error ? error.message : String(error));
+    console.log(notifyBeforeTool(`whyline guard で判定できなかったため、この操作は止めません。\n${reason}`));
   }
 }
 

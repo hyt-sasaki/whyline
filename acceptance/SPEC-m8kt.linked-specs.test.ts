@@ -1,5 +1,4 @@
 // SPEC-m8kt: a GOAL is finished only when the SPECs that serve its done_when are verified too.
-// One test on purpose: while SPEC-m8kt is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FINISHED, UNFINISHED, completion } from "./completion.ts";

@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { pathToFileURL } from "node:url";
+import { nodePermissions } from "../../src/kernel/permissions.ts";
+import { meta as guard } from "../../src/tools/guard.ts";
 import { sandbox } from "../sandbox.ts";
 
 const kit = join(import.meta.dirname, "../..");
@@ -52,6 +55,74 @@ test("apm/ installs only whyline and its five skills for Claude Code and Codex",
   }
 });
 
+test("whyline-start switches CommonJS to ESM, checks the example and runs a pending import.meta test", (t) => {
+  const cwd = consumer(t);
+  execFileSync("git", ["branch", "-m", "main"], { cwd });
+  const dir = dirname(cwd);
+  writeFileSync(join(cwd, "package.json"), '{"type":"commonjs"}\n');
+  const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: kit, encoding: "utf8" });
+  const tarball = join(dir, packed.trim());
+  const skill = readFileSync(join(source, ".apm/skills/whyline-start/SKILL.md"), "utf8");
+  const step = (n: number) => skill.split(`\n${n}. `)[1]?.split(`\n${n + 1}. `)[0] ?? assert.fail(`missing step ${n}`);
+
+  // Follow the example without evaluating Markdown as shell code.
+  const setup = step(4);
+  const [install, types] = setup.match(/`npm install --save-dev "<配布物のパス>\.tgz" typescript (@types\/node@\d+)`/)
+    ?? assert.fail("missing npm install example in step 4");
+  execFileSync("npm", ["install", "--save-dev", tarball, "typescript", types, "--no-audit", "--no-fund"], {
+    cwd, timeout: 90_000, stdio: "pipe",
+  });
+  if (setup.indexOf("`npm pkg set type=module`") > setup.indexOf(install)) {
+    execFileSync("npm", ["pkg", "set", "type=module"], { cwd });
+  }
+  assert.equal(JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")).type, "module");
+
+  installSkills(cwd);
+  execFileSync("./node_modules/.bin/whyline", ["init"], { cwd });
+  appendFileSync(join(cwd, ".gitignore"), "\nnode_modules/\n");
+  execFileSync("git", ["add", "-A"], { cwd });
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid",
+    "-c", "commit.gpgsign=false", "commit", "-qm", "fixture"], { cwd });
+
+  const example = step(10).match(/```cue\n([\s\S]+?)```/)?.[1] ?? assert.fail("missing CUE example in step 10");
+  const project = join(cwd, "ledger/project.cue");
+  writeFileSync(project, example);
+  const report = spawnSync("./node_modules/.bin/whyline", ["check"], { cwd, encoding: "utf8" });
+  assert.ifError(report.error);
+  assert.equal(report.status, 0, report.stdout + report.stderr);
+  assert.equal(JSON.parse(report.stdout).violations, 0);
+  const nodes: Record<string, { kind: string; verify?: string }> = JSON.parse(
+    execFileSync("cue", ["export", "ledger/project.cue", "-e", "nodes"], { cwd, encoding: "utf8" }),
+  );
+  assert.deepEqual(Object.values(nodes).map((node) => node.kind).sort(), ["Goal", "Group", "Req"]);
+
+  // Switch the example from manual verification to the acceptance test in step 11.
+  const [req, node] = Object.entries(nodes).find(([, n]) => n.kind === "Req") ?? assert.fail("missing REQ");
+  assert.equal(node.verify, "manual");
+  node.verify = "test";
+  writeFileSync(project, `package ledger\nnodes: ${JSON.stringify(nodes)}\n`);
+  mkdirSync(join(cwd, "ledger/pending"));
+  writeFileSync(join(cwd, `ledger/pending/${req}.cue`), `package ledger\npending: "${req}": true\n`);
+  mkdirSync(join(cwd, "acceptance"));
+  writeFileSync(join(cwd, `acceptance/${req}.memo.test.ts`), `import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+test("add a memo", () => {
+  const cli = fileURLToPath(new URL("../src/memo.ts", import.meta.url));
+  assert.equal(spawnSync(process.execPath, [cli, "add", "牛乳"]).status, 0);
+  assert.equal(readFileSync(new URL("../memos.txt", import.meta.url), "utf8"), "牛乳\\n");
+});
+`);
+  const check = spawnSync("mise", ["run", "check"], {
+    cwd, env: { ...process.env, MISE_TRUSTED_CONFIG_PATHS: cwd }, timeout: 60_000, encoding: "utf8",
+  });
+  assert.ifError(check.error);
+  assert.equal(check.status, 0, check.stdout + check.stderr);
+  assert.match(check.stdout, new RegExp(`"verdict":"pending","id":"${req}".*add a memo`));
+});
+
 test("the packed kit guards edits before opt-in and only the chosen commands after opt-in", () => {
   sandbox((root) => {
     installSkills(root, join(root, ".git"));
@@ -61,7 +132,7 @@ test("the packed kit guards edits before opt-in and only the chosen commands aft
     git("add", "-A");
     commit();
     const read = (file: string) => readFileSync(join(root, file), "utf8");
-    const env = { ...process.env, MISE_TRUSTED_CONFIG_PATHS: root, CLAUDE_PROJECT_DIR: root };
+    const env = { ...process.env, MISE_TRUSTED_CONFIG_PATHS: root };
     assert.equal(existsSync(join(root, "policy")), false);
     for (const file of ["mise.toml", "mise.lock"]) assert.doesNotMatch(read(file), /open-policy-agent/);
     function check() {
@@ -76,19 +147,60 @@ test("the packed kit guards edits before opt-in and only the chosen commands aft
     const cwd = join(root, "src");
     mkdirSync(cwd);
     writeFileSync(join(cwd, "work.ts"), "// implementation\n");
+    // Each Node process reports once. The installed hooks must start just the restricted guard.
+    const spy = join(root, ".git", "guard-argv.mjs");
+    writeFileSync(spy, "console.error(JSON.stringify(process.execArgv));\n");
+    const flags = nodePermissions(guard.category, [realpathSync(root), realpathSync(join(root, "node_modules/@whyline/kit"))]);
+    const report = JSON.stringify(flags) + "\n";
+    const NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ""} --import=${pathToFileURL(spy).href}`;
+    // A system Node earlier on PATH may not understand the project's permission flags.
+    const system = join(root, ".git", "bin");
+    mkdirSync(system);
+    writeFileSync(join(system, "node"), `#!/bin/sh
+for arg do [ "$arg" != --permission ] || exit 9; done
+exec "$REAL_NODE" "$@"
+`, { mode: 0o755 });
+    const PATH = [system, process.env.PATH].join(delimiter);
+    const patch = (file: string) => ({ command: `*** Begin Patch\n*** Add File: ${file}\n+x\n*** End Patch` });
     function hook(file: string) {
+      const script = join(root, dirname(file), "hooks/apm/guard.sh");
+      const CLAUDE_PROJECT_DIR = file.startsWith(".claude/") ? root : undefined;
+      // Copying the flags would also pass the runtime check until a category changes.
+      assert.doesNotMatch(read(file) + readFileSync(script, "utf8"), /--permission|--allow-/);
       const { hooks } = JSON.parse(read(file));
       assert.equal(hooks.SessionStart.length, 1, file);
       const groups: { matcher: string; hooks: { command: string }[] }[] = hooks.PreToolUse;
-      return (tool_name: string, tool_input: Record<string, string>) => {
+      function run(tool_name: string, tool_input: Record<string, string> | string, from = cwd) {
         const matches = groups.filter(({ matcher }) => new RegExp(matcher).test(tool_name));
         const commands = matches.flatMap((group) => group.hooks);
         assert.equal(commands.length, 1, file + " " + tool_name);
         if (tool_name === "Bash") assert.equal(matches[0].matcher, "^Bash$");
-        const stdout = execFileSync("sh", ["-c", commands[0].command], {
-          cwd, env, encoding: "utf8", timeout: 10_000,
-          input: JSON.stringify({ cwd, hook_event_name: "PreToolUse", tool_name, tool_input }),
+        const input = typeof tool_input === "string" ? tool_input
+          : JSON.stringify({ cwd: from, hook_event_name: "PreToolUse", tool_name, tool_input });
+        const { stdout, stderr, status, error } = spawnSync("sh", ["-c", commands[0].command], {
+          cwd: from, env: { ...env, CLAUDE_PROJECT_DIR, NODE_OPTIONS, PATH, REAL_NODE: process.execPath },
+          encoding: "utf8", timeout: 10_000, input,
         });
+        assert.ifError(error);
+        return { stdout, status, stderr };
+      }
+      // Switching to a branch without the script must not block every edit.
+      renameSync(script, script + ".saved");
+      const missing = CLAUDE_PROJECT_DIR ? run("Edit", { file_path: "more.ts" }) : run("apply_patch", patch("more.ts"));
+      renameSync(script + ".saved", script);
+      assert.equal(missing.status, 1, missing.stderr);
+      assert.equal(missing.stdout, "");
+      assert.match(missing.stderr, /guard\.sh/);
+      // Unreadable input must leave the user free to fix the project (exit 2 would block).
+      const invalid = run("Bash", "not JSON");
+      assert.equal(invalid.status, 1, invalid.stderr);
+      assert.equal(invalid.stdout, "");
+      assert.ok(invalid.stderr.startsWith(report), invalid.stderr);
+      assert.match(invalid.stderr.slice(report.length), /^whyline guard: .+\n$/);
+      return (tool_name: string, tool_input: Record<string, string>, from = cwd) => {
+        const { stdout, status, stderr } = run(tool_name, tool_input, from);
+        assert.equal(status, 0, stderr);
+        assert.equal(stderr, report, file + " " + tool_name);
         if (!stdout) return;
         const output = JSON.parse(stdout).hookSpecificOutput;
         assert.equal(output.hookEventName, "PreToolUse", stdout);
@@ -102,7 +214,7 @@ test("the packed kit guards edits before opt-in and only the chosen commands aft
     assert.equal(claude("Write", { file_path: "more.ts" }), undefined);
     for (const name of ["Edit", "Write"]) assert.match(claude(name, { file_path: path }), /policy\/shell.rego/);
     assert.match(claude("NotebookEdit", { notebook_path: path }), /policy\/shell.rego/);
-    assert.match(codex("apply_patch", { command: `*** Begin Patch\n*** Add File: ${path}\n+x\n*** End Patch` }), /policy\/shell.rego/);
+    assert.match(codex("apply_patch", patch(path)), /policy\/shell.rego/);
     const reset = { command: "git reset --hard HEAD~1" };
     for (const run of [claude, codex]) assert.equal(run("Bash", reset), undefined);
 
@@ -123,9 +235,19 @@ test("the packed kit guards edits before opt-in and only the chosen commands aft
     git("add", "policy", "mise.toml", "mise.lock");
     commit();
     assert.doesNotMatch(check(), /コマンドの決まり：なし/);
+    // Like a submodule, the nested repository has a .git file. Git passes
+    // its separate GIT_DIR to the alias, but the hook belongs to the parent.
+    const nested = join(root, "vendor");
+    git("init", "-q", "--separate-git-dir", join(root, ".git", "vendor"), nested);
+    assert.match(claude("Edit", { file_path: "../rules/example.rego" }, nested), /rules\/example.rego/);
+    assert.match(codex("apply_patch", patch("../rules/example.rego"), nested), /rules\/example.rego/);
+    assert.equal(claude("Edit", { file_path: "../src/more.ts" }, nested), undefined);
+    assert.equal(codex("apply_patch", patch("../src/more.ts"), nested), undefined);
     for (const run of [claude, codex]) {
-      assert.match(run("Bash", reset), /git reset --hard/);
-      assert.equal(run("Bash", { command: "git clean -fd" }), undefined);
+      for (const from of [cwd, nested]) {
+        assert.match(run("Bash", reset, from), /git reset --hard/);
+        assert.equal(run("Bash", { command: "git clean -fd" }, from), undefined);
+      }
     }
   });
 });

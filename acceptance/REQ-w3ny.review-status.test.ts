@@ -1,6 +1,5 @@
 // REQ-w3ny: every commit of a PR gets the review class and its reason as a commit status, and the PR gets a label.
 // The command is `node dev/github/review-route.ts <PR number> <commit> <file with the output of whyline route>`.
-// One test on purpose: while REQ-w3ny is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";

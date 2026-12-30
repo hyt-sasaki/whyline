@@ -1,5 +1,4 @@
 // SPEC-v6tn: a skipped acceptance test is a violation. It checks nothing, yet its REQ counted as verified.
-// One test on purpose: while SPEC-v6tn is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { test } from "node:test";

@@ -63,7 +63,6 @@ whyline/
 | --- | --- | --- |
 | Goal・Group・Req・Decision | 定義ファイルの `cue export -e jsonld` | Group `reqs` Req、Req `goal` Goal、Goal `after` Goal、Goal `deferred_by` Decision、Decision `depends_on` 任意のノード |
 | Test | `acceptance/` のファイル名 | Test `verifies` Req |
-| Rule | `rules/` のファイル名 | Rule `verifies` Req |
 | Change | `git diff --name-only <基準>` と paths.cue | Change `touches` パス。パスごとに側（検査・実装）と行数を持つ |
 
 - **`id` は短い ID の文字列として残します。** 規則は `?id` を返すだけで、出力用に IRI を切り詰める処理が要りません。
@@ -80,7 +79,7 @@ whyline/
 | cycle | REQ-mmw4 | 循環する決定 | `?d :depends_on+ ?d` |
 | unsettled-dep | REQ-zs6k | agreed 以外に依存する agreed の決定 | `:depends_on+` の先の `:status` |
 | dangling | REQ-nwaz | 存在しない ID への参照 | IRI を指す辺の先に型がない |
-| unverified | REQ-f8py | active か done の GOAL に属する、テストも規則もない REQ | `verify` に応じた `:verifies` がない |
+| unverified | REQ-f8py | active か done の GOAL に属し、`verify` が `test` なのに受け入れテストがない REQ と SPEC | `acceptance/` からの `:verifies` がない |
 | mixed-change | REQ-2cmn | 検査側と実装側の両方に触れる差分 | Change の `touches` に両方の側がある |
 | handoff | REQ-d6aq | active の GOAL がないのに、見送りの決定もなく残っている着手可能な planned の GOAL | `:after` の先がすべて done で `:deferred_by` がない |
 
@@ -88,9 +87,9 @@ whyline/
 
 GOAL の完了条件と DEC の見直し条件は、自然文のほかに、通るべき REQ の一覧と日付を持つ欄に書きます。`roadmap` はこの欄を使って、完了条件を満たした GOAL と見直しの時期に来た決定を判定します。期限を過ぎたものは知らせるだけで、検査は落としません。
 
-同梱の規則は製品でも実行しますが、その合格は製品の REQ の検証として数えません。製品の REQ を検証するのは、製品の rules/ と受け入れテストだけです。
+標準ルール（whyline 本体に入っているルール）は利用者のリポジトリでも実行しますが、合格しても、要件を確認したことにはなりません。確認の方法（`verify`）に選べるのは、受け入れテストで確かめる `test` と、人が確かめる `manual` だけです。whyline 自身のリポジトリでも同じで、標準ルールの要件にも受け入れテストを置きます。利用者のリポジトリの `rules/` は読みません（[SPEC-xwdv](../../ledger/specs.cue)）。定義ファイルに独自の検査を足したいときは、CUE の制約か受け入れテストで書きます。
 
-- **テストはフィクスチャだけです。** `fixtures/<REQ>/pass.cue` と `fail.cue` を置き、node:test の 1 本が全規則を流して、pass は 0 行、fail は 1 行以上を確かめます。規則を足してもテストのコードは増えません。
+- **規則ごとに、フィクスチャと受け入れテストを置きます。** `fixtures/<REQ>/` に `pass.cue` と `fail.cue` を置き、node:test の 1 本が全規則を流して、pass は 0 行、fail は 1 行以上を確かめます。同じ 1 本が、同じ ID の受け入れテストがあることも確かめます。受け入れテストは `fail.cue` を置いたリポジトリで `whyline check` を動かすので、規則が呼ばれなくなったことにも気づけます。
 - **新しい規則には実例が要ります。** 規則の PR は「全部読む」の区分なので、不整合の実例（inconsistency の Issue 番号）が本文にあるかを人間が確かめます。最初の 7 本は実例がまだないので、採用の決定（DEC）を根拠にします。
 
 ## レビューの区分の導出と `whyline guard`
@@ -136,7 +135,7 @@ auto_max_lines: 400
 | `ledger/` | package 宣言だけの骨組み。型はキットの `schema.cue` を使う |
 | `paths.cue` | 既定の分類（検査側・契約・自由） |
 | `mise.toml` | キットのレシピを `import` する 1 行と、製品固有のレシピを書く場所 |
-| `.github/workflows/check.yml` | キットの再利用可能ワークフローを、コミットを固定して呼ぶ |
+| `.github/workflows/check.yml` | GitHub 用。PR ごとに `mise run ci` を動かし、その出力を実行結果の要約に足す |
 | `.github/ISSUE_TEMPLATE/inconsistency.yml` | 必須項目つきのテンプレート |
 | `apm.yml` | キットの APM パッケージへの依存 |
 
@@ -192,7 +191,7 @@ auto_max_lines: 400
 
 | パッケージ | 中身 | 製品側での固定 |
 | --- | --- | --- |
-| npm | CLI（`whyline`）、`ledger/schema.cue`、`rules/`、`queries/`、`config/`、`templates/` | package.json に git のコミットを指定し、package-lock.json で固定 |
+| npm | CLI（`whyline`）、`ledger/schema.cue`、`rules/`、`queries/`、`config/`、`templates/` | package.json に GitHub Release の配布ファイルの URL を指定し、package-lock.json で固定（DEC-r7wk） |
 | APM | `apm/` 以下のスキル、フック、エージェント向けの指示 | apm.yml と apm.lock.yaml。`apm audit --ci` を `mise run check` に入れる |
 
 - **npm の配布形式と理由**は[決定の定義](../../ledger/decisions.cue)の DEC-2236、実際の組み立て方は[`package.json`](../../package.json)の `prepack` を参照してください（[#20](https://github.com/hyt-sasaki/whyline/issues/20)）。

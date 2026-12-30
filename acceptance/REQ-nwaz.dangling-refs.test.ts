@@ -1,6 +1,5 @@
 // REQ-nwaz: a reference to an ID that is not in the ledger is a violation,
-// both inside the ledger and from the filenames of tests and rules.
-// Filenames are read from the product repository's acceptance/ and rules/ (the working directory).
+// both inside the ledger and from the filenames of acceptance tests.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, spec, violations, type Run } from "./run.ts";
@@ -18,7 +17,7 @@ const DEC = `nodes: "DEC-0001": {kind: "Decision", title: "d", status: "agreed",
 const inLedger: Record<string, { missing: string; lines: string[]; pending?: string }> = {
   "Req goal": {
     missing: "GOAL-zzzz",
-    lines: [GOAL, REQ, GROUP, `nodes: "REQ-0002": {kind: "Req", goal: "GOAL-zzzz", statement: "s", verify: "rule"}`],
+    lines: [GOAL, REQ, GROUP, `nodes: "REQ-0002": {kind: "Req", goal: "GOAL-zzzz", statement: "s", verify: "test"}`],
   },
   "Group reqs": {
     missing: "REQ-zzzz",
@@ -87,15 +86,6 @@ test("an acceptance test file named for a missing REQ is reported", () => {
   const repo = makeRepo({
     "ledger/ledger.cue": ledger(GOAL, REQ, GROUP),
     "acceptance/REQ-zzzz.something.test.ts": "",
-  });
-  reportsMissing(check(repo), "REQ-zzzz");
-});
-
-test("a rule file named for a missing REQ is reported", () => {
-  const repo = makeRepo({
-    "ledger/ledger.cue": ledger(GOAL, REQ, GROUP),
-    // A valid rule that finds nothing, in case the product's rules are also run.
-    "rules/REQ-zzzz.something.rq": "PREFIX : <urn:harness:>\nSELECT ?id ?message ?fix WHERE { FILTER(false) }\n",
   });
   reportsMissing(check(repo), "REQ-zzzz");
 });

@@ -50,23 +50,39 @@ function hookPaths(settings: unknown): string[] {
   return paths;
 }
 
+const hookFiles = [".claude/settings.json", ".codex/hooks.json", ".codex/config.toml"];
+const settingFiles = new Set(["mise.toml", "package.json", ...hookFiles]);
+const isAcceptanceTest = (path: string) => path.startsWith("acceptance/") && path.endsWith(".test.ts");
+
 export function trackedFiles(ref: string) {
   const regular = new Set<string>();
   const gitlinks = new Set<string>();
   const paths: string[] = [];
+  const sources: [path: string, oid: string][] = [];
   // Custom %(path) can quote non-ASCII names even with -z. The default format preserves them.
   for (const entry of nulList(git("ls-tree", "-rz", ref, "--"))) {
-    const path = entry.slice(entry.indexOf("\t") + 1);
+    const tab = entry.indexOf("\t");
+    const path = entry.slice(tab + 1);
     // Match every name in the tree, but read only regular files.
     paths.push(path);
-    if (entry.startsWith("100644 ") || entry.startsWith("100755 ")) regular.add(path);
+    if (entry.startsWith("100644 ") || entry.startsWith("100755 ")) {
+      regular.add(path);
+      if (settingFiles.has(path) || isAcceptanceTest(path)) {
+        const [, , oid] = entry.slice(0, tab).split(" ");
+        sources.push([path, oid]);
+      }
+    }
     if (entry.startsWith("160000 ")) gitlinks.add(path);
   }
-  return { regular, paths, gitlinks };
+  return { regular, paths, gitlinks, sources };
 }
 
-function inspectSnapshot(ref: string, files: Set<string>, eitherRef: Set<string>, needTable: boolean, label = ref) {
-  const read = (path: string) => files.has(path) ? git("show", `${ref}:${path}`) : "";
+function inspectSnapshot(
+  ref: string, { regular: files, sources }: ReturnType<typeof trackedFiles>,
+  eitherRef: Set<string>, needTable: boolean, label = ref,
+) {
+  const blobs = git.readBlobs(label, sources);
+  const read = (path: string) => blobs.get(path)?.toString("utf8") ?? "";
   const parse = (path: string, text: string): unknown => {
     try {
       return path.endsWith(".toml") ? readToml(text) : JSON.parse(text);
@@ -76,13 +92,12 @@ function inspectSnapshot(ref: string, files: Set<string>, eitherRef: Set<string>
     }
   };
   const check = new Set(taskPaths(read("mise.toml"), read("package.json"), parse).filter((path) => files.has(path)));
-  for (const path of [".claude/settings.json", ".codex/hooks.json", ".codex/config.toml"]) {
+  for (const path of hookFiles) {
     if (!files.has(path)) continue;
     const settings = parse(path, read(path));
     for (const file of hookPaths(settings)) if (files.has(file)) check.add(file);
   }
-  const tests = [...files].filter((path) => path.startsWith("acceptance/") && path.endsWith(".test.ts"))
-    .map((path) => [path, read(path)]);
+  const tests = [...blobs.keys()].filter(isAcceptanceTest).map((path) => [path, read(path)]);
   const empty: PathTable = { paths: {}, kinds: {} };
   if (!tests.length && !needTable) return { check, table: empty };
 
@@ -127,8 +142,8 @@ function changes(committed: CommittedChanges, after: ReturnType<typeof trackedFi
   const before = trackedFiles(fork);
   const eitherRef = new Set([...before.regular, ...after.regular]);
   const changedTable = paths.includes(PATH_TABLE);
-  const from = inspectSnapshot(fork, before.regular, eitherRef, review || changedTable || deleted);
-  const to = inspectSnapshot(head, after.regular, eitherRef, review || changedTable, "HEAD");
+  const from = inspectSnapshot(fork, before, eitherRef, review || changedTable || deleted);
+  const to = inspectSnapshot(head, after, eitherRef, review || changedTable, "HEAD");
   const check = new Set([...from.check, ...to.check]);
   const gitlinks = new Set([...before.gitlinks, ...after.gitlinks]);
   const baseSnapshot = { table: from.table, files: new Set(before.paths) };
