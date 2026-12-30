@@ -8,17 +8,15 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 1. 誰のために何を実現したいか、達成の目安、予算（かけてよい時間や費用）、制約と譲れない点を利用者に聞く。最初に確かめる振る舞いを決める。
 2. 公開する場合は[公開リポジトリで使うときの手引き](https://github.com/hyt-sasaki/whyline/blob/9516b328ef05309c8aae3730ba9d509d5493cfd6/docs/public-repositories.md)を利用者と確認する。
 3. 新しいプロジェクトのルートで作業し、まだ Git リポジトリでなければ `git init -b main` を実行する。
-4. 配布元のルートで `git rev-parse HEAD` が出すコミット SHA を記録し、そのコミットで `npm ci` と `npm pack` をこの順に実行する。
-   `@types/node` は配布元の `src/template/mise.toml` にある Node.js と同じメジャーバージョンを選ぶ。
-   新しいプロジェクトのルートに戻り、例えば Node.js 24 なら `npm install --save-dev "<配布物のパス>.tgz" typescript @types/node@24` で `@whyline/kit` の CLI と型検査に必要なパッケージを入れる。
-   受け入れテストで `import.meta` を使えるように、インストール後に `npm pkg set type=module` を実行する。
+4. 新しいプロジェクトの `apm.yml` に `hyt-sasaki/whyline/apm#<タグ>` があり、そのタグのスキルとフックをすでに入れていれば、手順 5 に進む。
+   まだなら、whyline の GitHub Release から使うタグを選び、`<タグ>` を先頭の `v` を含むタグ名に置き換えて `apm install "hyt-sasaki/whyline/apm#<タグ>" --target claude,codex` を実行する。
+5. CLI を入れる前に `npm config set allow-remote=root --location=project` を実行する。
+   このプロジェクトの `.npmrc` に `allow-remote=root` が入り、npm 12 でも `package.json` に直接指定した URL から取得できる。
+   URL の `<タグ>` には、新しいプロジェクトの `apm.yml` で `hyt-sasaki/whyline/apm#` の後にあるタグ名をそのまま使う。
+   GitHub で `hyt-sasaki/whyline` の同じタグを開き、`src/template/mise.toml` にある Node.js と同じメジャーバージョンの `@types/node` を選ぶ。
+   例えば Node.js 24 なら、`npm install --save-dev "https://github.com/hyt-sasaki/whyline/releases/download/<タグ>/whyline-kit.tgz" typescript @types/node@24` で `@whyline/kit` の CLI と型検査に必要なパッケージを入れる。
+6. 受け入れテストで `import.meta` を使えるように、インストール後に `npm pkg set type=module` を実行する。
    `package.json` に `"type": "commonjs"` があっても、このコマンドで `"type": "module"` に書き換わる。
-
-   記録した SHA のスキルとフックをまだ入れていなければ、GitHub から入れる手順 5 と、手元の配布元から入れる手順 6 のどちらか一方を選ぶ。
-   別の環境でも検査するなら手順 5 を選ぶ（手順 6 では検査時に配布元の `apm/` が同じ場所に必要になる）。
-   同じコミットのスキルとフックをすでに入れていれば、手順 7 に進む。
-5. GitHub から入れる場合は `apm install "hyt-sasaki/whyline/apm#<コミット SHA>" --target claude,codex` を実行し、手順 7 に進む。
-6. 手元の配布元で試す場合は `apm install "<同じコミットの配布元の絶対パス>/apm" --target claude,codex` を実行する。
 7. GitHub Actions 用の設定を作る場合は `./node_modules/.bin/whyline init` を、作らない場合は `./node_modules/.bin/whyline init --ci none` を実行する。
    `whyline init` は質問しない。生成された `mise.toml` の内容を確認してから `mise trust` を実行する。
 
@@ -56,6 +54,9 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    すでにコミットがあれば、比較元の `origin/main` または `main` を確認する。
    `whyline guard` は `origin/main`（なければ `main`）の `policy/` を読むので、止めたい操作を選んだ場合は `policy/shell.rego`（分類は `check`）も最初のコミットに含める。
    最初のコミットを作る前に、`git status --short --untracked-files=all` でファイルの一覧を確認する。
+   `apm.yml`、`apm.lock.yaml`、`.npmrc`、`package.json`、`package-lock.json` が一覧にあることを確認する。
+   `.npmrc` は `allow-remote=root` があり、認証情報が入っていないことを確かめて、最初のコミットに含める。
+   この設定がないと、複製先で npm 12 の `npm ci` が `EALLOWREMOTE` で止まる。
    手順 7 で `.github/workflows/check.yml` を作成した場合は、このファイルが一覧にあることを確認する。コミットに含めないと、GitHub Actions で PR ごとの検査が実行されない。
    一覧に出たすべてのファイルを `main` の最初のコミットに含める。
    コミットしたら `./node_modules/.bin/whyline check` を実行し、分類のないファイルが報告されたら `fix` に従って `ledger/paths.cue` を直す。
