@@ -47,6 +47,14 @@ run = "node node_modules/typescript/bin/tsc -p ."
 description = "Skills in .claude/ and .agents/ match apm.lock.yaml (network)"
 run = "apm audit --ci"
 
+[tasks."hooks:write"]
+description = "Write the hooks from dev/agents/hooks.cue to the Claude Code and Codex settings"
+run = "node dev/agents/hooks.ts"
+
+[tasks."check:hooks"]
+description = "Check that the Claude Code and Codex hooks match dev/agents/hooks.cue"
+run = "node dev/agents/hooks.ts --check"
+
 [tasks."check:skill-links"]
 description = "Check skill links and read the shared skills through both agent directories"
 run = "node dev/agents/check-skill-links.ts"
@@ -84,7 +92,7 @@ run = "node --test acceptance/edit-hook-time.ts"
 
 [tasks.check]
 description = "All checks; must pass before pushing"
-depends = ["check:ci", "check:instructions", "check:req-decisions", "check:dev-tools", "check:skill-commands", "check:lint", "check:lint-comments"]
+depends = ["check:ci", "check:instructions", "check:req-decisions", "check:dev-tools", "check:hooks", "check:skill-commands", "check:lint", "check:lint-comments"]
 
 [tasks."audit:weekly"]
 description = "Run all local checks on the last fetched origin/main in a temporary worktree"
