@@ -155,6 +155,16 @@ type Step = { if?: string; with?: unknown; run?: string; uses?: string };
 type Job = { if: string; permissions?: unknown; needs?: string; steps: Step[] };
 const main = { repository: "hyt-sasaki/whyline", ref: "refs/heads/main" };
 
+function checkFailureHandling(jobs: Record<string, Job>) {
+  for (const [id, job] of Object.entries(jobs)) {
+    for (const [index, item] of [job, ...job.steps].entries()) {
+      const where = index === 0 ? id : `${id} step ${index}`;
+      assert.ok(!Object.hasOwn(item, "continue-on-error"), `${where}: continue-on-error`);
+      assert.doesNotMatch(String(item.if ?? ""), /\b(?:always|failure|cancelled)\s*\(\s*\)/i, `${where}: if: ${item.if}`);
+    }
+  }
+}
+
 function checkBuild(steps: Step[], script: string, checkout: object) {
   const actions = steps.filter(s => s.uses?.startsWith("actions/checkout@"));
   assert.deepEqual(actions.map(s => s.with), [{ ref: main.ref, "persist-credentials": false, ...checkout }]);
@@ -194,6 +204,9 @@ test("公開は相互レビュー後、main の check 完了後、Issue、main �
   const jobs = workflow.jobs as Record<string, Job>;
   assert.deepEqual(Object.keys(jobs).sort(), ["build", "deploy", "source"]);
   const { source, build, deploy } = jobs;
+  assert.ok(!Object.hasOwn(build, "if"));
+  assert.ok(!Object.hasOwn(deploy, "if"));
+  checkFailureHandling(jobs);
   assert.equal(source.permissions, undefined);
   const concurrency = workflow.concurrency as { group: string; "cancel-in-progress": boolean };
   assert.equal(concurrency["cancel-in-progress"], false);
@@ -274,6 +287,7 @@ test("main pushes, dispatches and the daily schedule can run the roadmap without
   assert.deepEqual(workflow.permissions, {});
   const jobs = workflow.jobs as Record<string, Job>;
   assert.deepEqual(Object.keys(jobs), ["update-issue"]);
+  checkFailureHandling(jobs);
   const job = jobs["update-issue"];
   const starts = condition(job.if);
   assert.equal(starts(main), true);
