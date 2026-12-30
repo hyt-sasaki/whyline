@@ -419,7 +419,7 @@ nodes: "REQ-tbfe": {
 nodes: "REQ-amv5": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "別のリポジトリに版を固定して入れると whyline check が動く。スキルとフックは APM の lockfile と一致しなければ落ちる"
+	statement: "別のリポジトリにバージョンを固定して入れると whyline check が動く。そのリポジトリを別の端末や CI に複製しても、npm ci で同じバージョンの whyline が入る。スキルとフックは APM の lockfile と一致しなければ落ちる"
 	verify:    "manual"
 	category:  "function"
 }

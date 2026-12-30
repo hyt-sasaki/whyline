@@ -591,3 +591,13 @@ nodes: "DEC-gdf6": {
 	revisit_if:    "GitHub 以外のサービスの設定を配るとき、または、置いたファイルをキットの更新のたびに直すことになったとき"
 	depends_on:    ["REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-n6vc", "SPEC-92k8", "DEC-m3kv"]
 }
+
+nodes: "DEC-r7wk": {
+	kind:          "Decision"
+	title:         "whyline の CLI は、GitHub Release に付けた配布ファイルを URL で指定して入れる。スキルとフックも同じタグで入れ、npm には公開しない"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "配布元で作ったファイルのパスを指定すると、複製した先で npm ci が止まる。配布ファイルを利用者のリポジトリにコミットする案は、更新のたびに古いファイルが履歴に残り、利用者が whyline をビルドする手間もなくならないので選ばない。Git から直接入れる案は、利用者の手元でビルドが走るので選ばない。npm への公開は、公開用のアカウントと権限の管理が増えるので、今は選ばない。npm 12 は URL からの導入を初めの設定で断るので、利用者の .npmrc で許可する。CLI とスキルのタグをそろえると、利用者が選ぶバージョンは 1 つで済む"
+	revisit_if:    "npm が URL からの導入を設定でも許可できなくしたとき、または GitHub から取得できない環境で使いたい利用者が出たとき"
+	depends_on:    ["REQ-amv5"]
+}
