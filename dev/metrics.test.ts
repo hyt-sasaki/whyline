@@ -33,6 +33,11 @@ function legacyReport({ commit, startedAt, checkMs, whylineCheckMs }: WeeklyRun)
   ].join("\n");
 }
 
+// 履歴と GitHub の応答はテストごとに分け、子プロセスには mise が用意したコンパイルキャッシュだけを引き継ぐ。
+function cliEnv(dir: string, timezone: string) {
+  return { PATH: dir + ":" + process.env.PATH, TZ: timezone, NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE };
+}
+
 function fixture(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), "whyline-metrics-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -60,7 +65,7 @@ cat "$page"
   page("prs-1", []);
   const run = (status: 0 | 1, ...args: string[]) => {
     const result = spawnSync(process.execPath, ["--import", "./clock.mjs", cli, ...args], {
-      cwd: dir, encoding: "utf8", env: { PATH: dir + ":" + process.env.PATH, TZ: "America/Los_Angeles" },
+      cwd: dir, encoding: "utf8", env: cliEnv(dir, "America/Los_Angeles"),
     });
     assert.equal(result.status, status, result.stderr);
     if (!status) return result.stdout;
@@ -199,7 +204,7 @@ echo '${current.whylineCheckMs}' > "$WHYLINE_WEEKLY_DIR/whyline-ms"
 echo '${JSON.stringify(current.tests)}' > "$WHYLINE_WEEKLY_DIR/tests.jsonl"
 `, { mode: 0o700 });
   execFileSync(process.execPath, ["--import", "./clock.mjs", join(import.meta.dirname, "audit-weekly.ts")], {
-    cwd: source.dir, stdio: "pipe", env: { PATH: source.dir + ":" + process.env.PATH, TZ: "UTC" },
+    cwd: source.dir, stdio: "pipe", env: cliEnv(source.dir, "UTC"),
   });
   assert.deepEqual(JSON.parse(readFileSync(source.history, "utf8")), current);
   const file = join(dir, "durations.jsonl");
