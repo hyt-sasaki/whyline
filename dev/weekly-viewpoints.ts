@@ -25,7 +25,7 @@ function latestMerges(api: Api) {
   return [...merged].sort(([a, x], [b, y]) => y - x || b - a).slice(0, 20).map(([number]) => number);
 }
 
-function candidates(commit: string, api: Api): string {
+function candidates(commit: string, api: Api) {
   if (!/^[a-f0-9]{40}$/.test(commit)) throw new Error();
   const snapshot = api("GET", `git/trees/${commit}?recursive=1`) as Tree;
   if (snapshot.truncated !== false || !Array.isArray(snapshot.tree)) throw new Error();
@@ -102,18 +102,26 @@ function candidates(commit: string, api: Api): string {
     if (total && checks === total) suggestions.push(`検査に上げる候補　${id} の ${total} 件すべてに「検査にする」と記載`);
   }
   if (views.size > 8) suggestions.push(`まとめ直す候補　観点が ${views.size} 個あるため、group と目次を検討`);
-  if (suggestions.length) lines.push("", "次の候補を 1 件の Issue にまとめるか検討してください。", "",
+  if (suggestions.length) lines.push("", "次の候補をまとめて検討してください。", "",
     ...suggestions.map(item => "- " + item));
   else if (counted) lines.push("候補はありません。");
-  return lines.join("\n");
+  const summary: string[] = [];
+  if (incomplete.length) summary.push(`レビューの欄の抜け ${incomplete.length} 件`);
+  if (suggestions.length) summary.push(`観点の見直しの候補 ${suggestions.length} 件`);
+  if (!counted) summary.push("未集計　レビューの指摘件数に基づく観点の見直し");
+  return { summary, details: lines.join("\n") };
 }
 
-export function weeklyViewpoints(commit: string, api: Api = github): string {
+export function weeklyViewpoints(commit: string, api: Api = github) {
   const heading = "## 観点の見直し\n\n";
   try {
-    return heading + candidates(commit, api);
+    const checked = candidates(commit, api);
+    return { summary: checked.summary, details: heading + checked.details };
   } catch {
     // 途中まで読んだ件数を表示せず、点検時間の記録は残す。
-    return heading + "観点かレビューの一覧を取得できなかったため未集計です。対象の commit と gh の認証・通信を確認してください。";
+    return {
+      summary: ["未集計　レビューの欄の抜けと観点の見直し"],
+      details: heading + "観点かレビューの一覧を取得できなかったため未集計です。対象の commit と gh の認証・通信を確認してください。",
+    };
   }
 }
