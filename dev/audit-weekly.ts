@@ -3,9 +3,9 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { constants, deflateSync, inflateSync } from "node:zlib";
-import { sourceLines } from "../acceptance/REQ-tbfe.size-limits.test.ts";
 import { exportCue } from "./external/cue.ts";
 import { extractArchive, gitOutput, headCommand, offlineGit } from "./external/git.ts";
+import { sourceLines } from "./external/source-lines.ts";
 import { weeklyEnv, type TestTime } from "./weekly-reporter.ts";
 import { weeklyViewpoints } from "./weekly-viewpoints.ts";
 
