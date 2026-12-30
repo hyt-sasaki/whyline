@@ -1,12 +1,8 @@
 // REQ-nwaz: a reference to an ID that is not in the ledger is a violation,
-// both inside the ledger and from the filenames of tests and rules.
-// Test filenames are read from the user's acceptance/, rule filenames only from the kit's own rules/ (SPEC-xwdv).
+// both inside the ledger and from the filenames of acceptance tests.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
-import { GOAL, REQ, GROUP, assertClean, check, kitCopy, ledger, makeRepo, spec, violations, type Run } from "./run.ts";
+import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, spec, violations, type Run } from "./run.ts";
 
 /** The run has a REQ-nwaz violation that names the missing ID. */
 function reportsMissing(run: Run, missing: string) {
@@ -21,7 +17,7 @@ const DEC = `nodes: "DEC-0001": {kind: "Decision", title: "d", status: "agreed",
 const inLedger: Record<string, { missing: string; lines: string[]; pending?: string }> = {
   "Req goal": {
     missing: "GOAL-zzzz",
-    lines: [GOAL, REQ, GROUP, `nodes: "REQ-0002": {kind: "Req", goal: "GOAL-zzzz", statement: "s", verify: "manual"}`],
+    lines: [GOAL, REQ, GROUP, `nodes: "REQ-0002": {kind: "Req", goal: "GOAL-zzzz", statement: "s", verify: "test"}`],
   },
   "Group reqs": {
     missing: "REQ-zzzz",
@@ -92,16 +88,6 @@ test("an acceptance test file named for a missing REQ is reported", () => {
     "acceptance/REQ-zzzz.something.test.ts": "",
   });
   reportsMissing(check(repo), "REQ-zzzz");
-});
-
-test("in the kit's own repository, only rule files named for a missing REQ or SPEC are reported", (t) => {
-  const kit = kitCopy(t);
-  const missing = ["REQ-zzzz", "SPEC-zzzz"];
-  for (const id of missing) writeFileSync(join(kit, `rules/${id}.something.rq`), "SELECT ?id ?message ?fix WHERE { FILTER(false) }\n");
-  const run = spawnSync(process.execPath, ["src/main.ts", "check"], { cwd: kit, encoding: "utf8" });
-  const found = run.stdout.trim().split("\n").slice(0, -1).map((line) => JSON.parse(line));
-  assert.deepEqual(found.map(({ rule }) => rule), ["REQ-nwaz", "REQ-nwaz"], run.stderr);
-  for (const id of missing) assert.ok(found.some(({ message }) => message.includes(id)), id);
 });
 
 test("references to IDs that exist pass, and files not named for a REQ are ignored", () => {

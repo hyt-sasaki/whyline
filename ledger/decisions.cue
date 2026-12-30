@@ -21,7 +21,7 @@ nodes: "DEC-51z1": {
 	title:         "規則と受け入れテストはファイル名の先頭に REQ の ID を持ち、抽出は中身を解析しない"
 	status:        "provisional"
 	reversibility: "costly"
-	why:           "テストと規則はコードが正本で、グラフには毎回ファイル名から抽出して加える。中身を解析しなければ抽出が単純で速い。戻すとファイル名の付け方がすべて変わる"
+	why:           "テストと規則はコードが正本で、グラフには受け入れテストだけを、毎回ファイル名から抽出して加える。中身を解析しなければ抽出が単純で速い。戻すとファイル名の付け方がすべて変わる"
 }
 
 nodes: "DEC-d2a0": {
@@ -522,6 +522,15 @@ nodes: "DEC-9jxj": {
 	revisit_if:    "CUE の制約でも受け入れテストでも書けない検査を、利用者が実際に必要としたとき。または、アプリの状態がグラフに入ったとき（GOAL-m483）"
 	depends_on:    ["SPEC-xwdv", "REQ-f8py"]
 	supersedes:    ["DEC-k4pd"]
+}
+
+nodes: "DEC-7vqx": {
+	kind:          "Decision"
+	title:         "確認の方法は test と manual だけにし、標準ルールの要件も受け入れテストで確認する"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "利用者のルールは使えないので（DEC-9jxj）、rule を選ぶのは whyline の 9 件だけになり、そのためだけに、ルールのファイルを確認済みの根拠に数える処理が残っていた。ルールのテストはルールだけを動かすので、whyline check がルールを呼ばなくなっても、9 件のうち 4 件は気づけなかった。受け入れテストなら、例を書き写さずに、利用者と同じコマンドで確認できる。fixtures/ のテストを数える案は計算時間が増えないが、whyline だけの特別扱いと、この見逃しが残るので選ばない"
+	depends_on:    ["SPEC-xwdv", "REQ-f8py", "REQ-wfs3", "REQ-nwaz"]
 }
 
 nodes: "DEC-5f2c": {

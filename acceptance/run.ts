@@ -13,7 +13,7 @@ process.env.GIT_CONFIG_NOSYSTEM = "1";
 export const KIT = join(import.meta.dirname, "..");
 
 export const GOAL = `nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}`;
-// verify is "manual": with "rule" or "test" and no rule file or acceptance test, REQ-0001 would be a REQ-f8py violation.
+// verify is "manual": with "test" and no acceptance test, REQ-0001 would be a REQ-f8py violation.
 export const REQ = `nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}`;
 export const GROUP = `nodes: "GROUP-0001": {kind: "Group", title: "s", reqs: ["REQ-0001"]}`;
 
