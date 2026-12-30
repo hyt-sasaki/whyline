@@ -39,9 +39,14 @@ capabilityMap: {
 	places: [
 		{id: "REQ-mvyg", entry: "whyline init", condition: "正常系"},
 		{id: "REQ-csb2", entry: "whyline init", condition: "正常系"},
+		{id: "REQ-d5fk", entry: "whyline init", condition: "正常系"},
+		{id: "SPEC-c7ht", entry: "whyline init", condition: "正常系"},
+		{id: "SPEC-80xn", entry: "whyline init", condition: "正常系"},
+		{id: "SPEC-n6vc", entry: "whyline init", condition: "正常系"},
 		{id: "REQ-pap6", entry: "whyline init", condition: "拒否・エラー"},
 		{id: "REQ-bt3z", entry: "whyline init", condition: "境界・状態"},
 		{id: "REQ-w9qt", entry: "whyline init", condition: "性能・制約"},
+		{id: "SPEC-5wnr", entry: "whyline init", condition: "拒否・エラー"},
 
 		{id: "REQ-t6kc", entry: "whyline check", condition: "正常系"},
 		{id: "REQ-gcs4", entry: "whyline check", condition: "正常系"},
@@ -60,6 +65,7 @@ capabilityMap: {
 		{id: "REQ-c8zs", entry: "whyline check", condition: "境界・状態"},
 		{id: "REQ-y9eb", entry: "whyline check", condition: "境界・状態"},
 		{id: "REQ-fk92", entry: "whyline check", condition: "出力・終了"},
+		{id: "SPEC-xwdv", entry: "whyline check", condition: "境界・状態"},
 		{id: "SPEC-8wxb", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "REQ-w6k2", entry: "whyline check", condition: "出力・終了"},
 		{id: "REQ-695g", entry: "whyline check", condition: "出力・終了"},
@@ -89,6 +95,7 @@ capabilityMap: {
 		{id: "REQ-pjre", entry: "whyline route", condition: "正常系"},
 		{id: "REQ-3aqd", entry: "whyline route", condition: "出力・終了"},
 		{id: "REQ-6edn", entry: "whyline route", condition: "出力・終了"},
+		{id: "SPEC-92k8", entry: "whyline route", condition: "出力・終了"},
 
 		{id: "REQ-2htc", entry: "domain / 状態遷移", condition: "拒否・エラー"},
 		{id: "REQ-2sa6", entry: "domain / 状態遷移", condition: "拒否・エラー"},

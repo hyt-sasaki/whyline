@@ -1,7 +1,7 @@
 // Helpers for the acceptance tests: build a throwaway product repository and run `whyline check` in it.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { devNull, tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import type { TestContext } from "node:test";
@@ -163,4 +163,13 @@ export const spec = (id: string, fields = "", statement = "s") =>
 /** Every line but the last is a violation; the last line is the summary. */
 export function violations(run: Run): Violation[] {
   return run.lines.slice(0, -1).map((l) => JSON.parse(l) as Violation);
+}
+
+/** The IDs that one rule reports when `whyline check` runs on its own example, fixtures/<rule>/<name>.cue. */
+export function reported(rule: string, name: string): string[] {
+  const example = readFileSync(join(KIT, "fixtures", rule, `${name}.cue`), "utf8");
+  const run = check(makeRepo({ "ledger/ledger.cue": example }));
+  // No rule runs on a ledger with a broken shape, so "nothing reported" would mean nothing.
+  assert.ok(JSON.parse(run.lines.at(-1) ?? "{}").rules > 0, [run.stderr, ...run.lines].join("\n"));
+  return violations(run).filter((v) => v.rule === rule).map((v) => v.id).sort();
 }

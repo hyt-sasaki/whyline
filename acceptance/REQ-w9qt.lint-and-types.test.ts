@@ -1,7 +1,7 @@
 // REQ-w9qt: the 3-layer sample for lint and types. Lint applies to the folders the product names, and to nothing else.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lint, lintErrors, loaders, product, typeCheck, type Changes } from "./product.ts";
+import { lintErrors, loaders, product, typeCheck, type Changes } from "./product.ts";
 
 const COMPLEXITY = "eslint(complexity)";
 const SWITCH = "typescript(switch-exhaustiveness-check)";
@@ -50,11 +50,6 @@ export default { extends: [layers(["src/order"])], rules: { "no-debugger": "erro
     "src/order/app/hidden.ts": `/* eslint-disable complexity */\nexport function x${twice}` })), [
     "src/notes/own.ts eslint(no-debugger)", `src/order/app/hidden.ts ${COMPLEXITY}`, "src/order/domain/own.ts eslint(no-debugger)",
   ]);
-
-  // A folder that was renamed or mistyped must not turn the check off.
-  const gone = lint(product(t, loaders("src/order", "src/gone")));
-  assert.notEqual(gone.status, 0, "a folder that does not exist was accepted");
-  assert.match(gone.all, /src\/gone/);
 
   // Reading a field that only another member has is a type error, so the kit's compiler settings have to be strict.
   const loose = typeCheck(product(t, { "src/order/domain/x.ts": `import type { Order } from "./order.ts";

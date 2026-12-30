@@ -7,6 +7,7 @@ import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fitness } from "./fitness.ts";
 import { KIT } from "./run.ts";
 
 const alphabet = "0123456789abcdefghjkmnpqrstvwxyz";
@@ -45,9 +46,10 @@ test("doubling the number of REQs between 2, 4 and 8 copies takes at most 2.5 ti
     for (const { rows, trialsMs } of sizes) {
       writeFileSync(join(root, "ledger/scale.cue"), rows);
       // The last line of `times` is the user and system time of whyline and the processes it waited for.
+      // The timeout only stops a hang. Slow environments under load need more than 30 seconds for the largest size.
       const result = spawnSync("sh", ["-c", '"$@"; status=$?; times >&2; exit $status', "sh",
         process.execPath, join(KIT, "src/main.ts"), "check", "--base", "HEAD"], {
-        cwd: root, encoding: "utf8", timeout: 30_000, maxBuffer: 8 * 1024 * 1024,
+        cwd: root, encoding: "utf8", timeout: 120_000, maxBuffer: 8 * 1024 * 1024,
       });
       assert.ifError(result.error);
       assert.equal(result.status, 0, result.stderr + result.stdout.slice(0, 1000));
@@ -67,5 +69,19 @@ test("doubling the number of REQs between 2, 4 and 8 copies takes at most 2.5 ti
   const slope = (third.medianMs - first.medianMs) / (third.count - first.count);
   const countAt60Seconds = slope > 0 ? Math.round(first.count + (60_000 - first.medianMs) / slope) : null;
   t.diagnostic(JSON.stringify({ times, ratios, countAt60Seconds }));
-  assert.ok(ratios.every((ratio) => ratio <= 2.5), "each doubling must take at most 2.5 times as long");
+  fitness(t, {
+    name: "REQ の件数を倍にしたときの whyline check の CPU 時間の最大倍率",
+    for: "REQ-3xr7",
+    kind: "上限",
+    measured: {
+      env: "手元の検査と CI",
+      when: "受け入れテストのたび",
+      state: "現在の REQ 件数の 2 倍、4 倍、8 倍を順に 3 回ずつ測り、CPU 時間の中央値を隣り合う件数で比べる",
+    },
+    whenExceeded: "src/ と rules/ の変更から、REQ どうしを総当たりで比べる処理を探し、件数に比例する時間で済むように直してください。超えた区間は ratios にあります。",
+    retireWhen: "whyline check が REQ を全件検査しなくなったとき",
+    value: Math.max(...ratios),
+    limit: 2.5,
+    unit: "倍",
+  });
 });

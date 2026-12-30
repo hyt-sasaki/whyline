@@ -19,25 +19,34 @@ EOF_BINS
 fi
 
 kit=$(cd ./node_modules/@whyline/kit && pwd -P) || exit 1
-# Keep stdin for the hook. Both checks use the CLI's read-only permissions.
-permission_flags() {
+# Keep stdin for the hook. Both checks use the CLI's read-only options.
+read_options() {
   cue export "$kit/dist/kernel/permissions.json" --out text \
-    -e '"\(guard.permission) \(guard.readRoot) \(guard.child) \(guard.quiet)"' </dev/null
+    -e 'strings.Join(guard, "\n")' </dev/null
 }
-if [ "${1:-}" = edit-feedback ]; then
-  options=$(permission_flags) || {
+hook=${1:-}
+if [ "$hook" = edit-feedback ]; then
+  options=$(read_options) || {
     echo "cannot evaluate: cue export failed for permissions.json" >&2
     exit 1
   }
-  set -- --single-threaded "$kit/dist/edit-feedback.js"
 else
   # The CLI can still guard commands if CUE is unavailable.
-  options=$(permission_flags 2>/dev/null) || exec node node_modules/.bin/whyline guard
-  set -- "$kit/dist/tools/guard.js"
+  options=$(read_options 2>/dev/null) || exec node node_modules/.bin/whyline guard
 fi
-read -r permission readRoot child quiet <<EOF_OPTIONS
+set --
+while IFS= read -r option; do
+  case "$option" in
+    *'{project}') option=${option%'{project}'}$PWD ;;
+    *'{kit}') option=${option%'{kit}'}$kit ;;
+  esac
+  set -- "$@" "$option"
+done <<EOF_OPTIONS
 $options
 EOF_OPTIONS
 
 # The calling alias maps failures to 1. Exit 2 would block repairs.
-exec node "$permission" "$readRoot$PWD" "$readRoot$kit" "$child" "$quiet" "$@"
+if [ "$hook" = edit-feedback ]; then
+  exec node "$@" --single-threaded "$kit/dist/edit-feedback.js"
+fi
+exec node "$@" "$kit/dist/tools/guard.js"

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -130,28 +130,35 @@ test("a nested acceptance test counts as REQ coverage and is executed", (t) => {
   assert.match(tests.output, /"rule":"REQ-8nye","verdict":"violation","id":"REQ-0003"/);
 });
 
-test("pending acceptance is type-checked and run with the installed TypeScript compiler", (t) => {
+test("pending acceptance runs and uses the project's TypeScript compiler for type checking", (t) => {
   const root = fixture(t);
   put(root, "ledger/pending/REQ-0003.cue", `package ledger\npending: "${req}": true\n`);
   put(root, "tsconfig.json", JSON.stringify({ include: ["unrelated/*.ts"] }));
   put(root, "unrelated/broken.ts", 'const unrelated: number = "not part of the acceptance test";');
-  const modules = join(root, "node_modules");
-  mkdirSync(modules);
-  const compiler = join(import.meta.dirname, "../../node_modules/typescript-for-deps");
+  const compiler = join(import.meta.dirname, "../../node_modules/typescript");
+  const tsc = join(compiler, "bin/tsc");
   const installed = JSON.parse(readFileSync(join(compiler, "package.json"), "utf8")).version;
-  symlinkSync(compiler, join(modules, "typescript"), "dir");
-  const version = execFileSync(process.execPath, [join(modules, "typescript/bin/tsc"), "--version"], { encoding: "utf8" });
+  const version = execFileSync(process.execPath, [tsc, "--version"], { encoding: "utf8" });
   assert.equal(version.trim(), "Version " + installed);
 
+  // The kit's fallback compiler would report the same type error.
+  const marker = join(root, "tsc-called");
+  put(root, "node_modules/typescript/bin/tsc", `
+require("node:fs").writeFileSync(${JSON.stringify(marker)}, "");
+require(${JSON.stringify(tsc)});
+`);
   put(root, nested, failing);
   const pending = whyline(root, "test");
   assert.equal(pending.status, 0, pending.diagnostic);
   assert.match(pending.output, /"rule":"REQ-8nye","verdict":"pending","id":"REQ-0003"/);
+  assert.ok(existsSync(marker), "whyline test did not call the project's tsc");
 
+  rmSync(marker);
   put(root, nested, failing + '\nconst wrong: number = "caught by TypeScript";');
   const error = whyline(root, "test");
   assert.equal(error.status, 1, error.diagnostic);
   assert.match(error.output, /"rule":"REQ-8nye","verdict":"violation","id":"REQ-0003".*TS2322/);
+  assert.ok(existsSync(marker), "whyline test did not call the project's tsc for the type error");
 });
 
 test("a pending test rejects a suite that throws before registering a child", (t) => {

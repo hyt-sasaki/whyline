@@ -67,13 +67,20 @@ run = "node node_modules/oxlint/bin/oxlint --format=default"
 description = "Reject comments that disable linting or type checking"
 run = "node dev/check-lint-comments.ts"
 
+[tasks."check:lint-suppressions"]
+description = "Reject increases in the total number of Oxlint suppressions"
+run = "node dev/check-lint-suppressions.ts"
+
 [tasks."check:deps"]
 description = "Check imports between the CLI, tools and kernel and reject cycles"
 run = "node .dependency-cruiser.mjs"
 
 [tasks."check:ci"]
 description = "Checks that block merging a pull request"
-depends = ["check:skill-links", "check:ledger", "check:goal-completion", "check:types", "check:deps", "scenarios", "check:skills", "check:workflows"]
+depends = ["check:skill-links", "check:ledger", "check:goal-completion", "check:types", "check:deps", "check:lint-suppressions", "scenarios", "check:skills", "check:workflows"]
+# Measure the edit hook alone: this runs after depends and, in `mise run check`, after the other checks too.
+wait_for = ["check:*"]
+run = "node --test acceptance/edit-hook-time.ts"
 
 [tasks.check]
 description = "All checks; must pass before pushing"
@@ -113,6 +120,11 @@ run = "node dev/deps-diff.ts"
 [tasks."output:diff"]
 description = "Compare whyline output for two trusted local commits"
 run = "node dev/issue-pr/output-diff.ts"
+
+[tasks."tests:time"]
+# By default use CHECK_BASE or the common ancestor with origin/main, and include local edits.
+description = "Compare CPU time of changed tests in trusted local copies [base [head]]"
+run = "node dev/tests-time.ts"
 
 [tasks."check:workflows"]
 description = "Check PR workflows against required checks on main (network)"

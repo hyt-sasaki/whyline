@@ -13,15 +13,13 @@ const MARKER = "ledger/pending/SPEC-0001.cue";
 const passing = `import { test } from "node:test";\ntest("passes", () => {});\n`;
 const failing = `import { test } from "node:test";\ntest("fails", () => { throw new Error("x"); });\n`;
 
-test("SPEC のテスト、規則、実装待ちの印を、REQ と同じに扱う", () => {
+test("SPEC のテスト、実装待ちの印を、REQ と同じに扱う", () => {
   const files = { "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, TREQ, spec("SPEC-0001", 'serves: ["REQ-0002"]')) };
 
   // A test for the SPEC is needed, and is enough: the REQ it serves needs none of its own.
   const missing = violations(check(makeRepo(files)));
   assert.deepEqual(missing.map(({ rule, id }) => [rule, id]), [["REQ-f8py", "SPEC-0001"]]);
   assertClean(check(makeRepo({ ...files, [TEST]: passing })), "a test named for the SPEC");
-  const rule = files["ledger/ledger.cue"].replace('verify: "test", serves', 'verify: "rule", serves');
-  assertClean(check(makeRepo({ "ledger/ledger.cue": rule, "rules/SPEC-0001.shape.rq": "" })), "a rule named for the SPEC");
   // A file named for a SPEC that is not in the ledger is a dangling reference.
   const stray = violations(check(makeRepo({ ...files, [TEST]: passing, "acceptance/SPEC-zzzz.x.test.ts": passing })));
   assert.ok(stray.some(({ rule, message }) => rule === "REQ-nwaz" && message.includes("SPEC-zzzz")), JSON.stringify(stray));
