@@ -498,10 +498,21 @@ nodes: "DEC-ak7y": {
 nodes: "DEC-k4pd": {
 	kind:          "Decision"
 	title:         "製品が自分の rules/ に書いた規則も、whyline check が実行する"
-	status:        "agreed"
+	status:        "superseded"
 	reversibility: "easy"
 	why:           "いまは規則のファイルの名前だけを見て、要件を確かめ済みにしている。読めない規則でも、必ず違反を返す規則でも、違反 0 件で通った。製品では規則を使えないと決める案は、設計の約束と、規則をすすめる 3 つのスキルを変えることになる。規則は定義ファイルのつながりを読むだけで、書き込みも通信もしない。合格と違反の見本を製品の規則にも求めるかは、使われてから決める"
-	depends_on:    ["SPEC-r7nq", "REQ-f8py"]
+	depends_on:    ["REQ-f8py"]
+}
+
+nodes: "DEC-9jxj": {
+	kind:          "Decision"
+	title:         "ルールは whyline の標準ルールだけにし、利用者のリポジトリの rules/ は実行しない"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "ルールで調べられるのは定義ファイルのつながりなどで、利用者のアプリの動きは調べられない。ルールでしか書けない場面も見つからなかった。利用者のルールを実行すると、グラフの項目名が利用者との約束になり、名前を変えたときに違反 0 件のまま働かなくなる。実行する案（DEC-k4pd）は残りの PR が 1 本少ないが、必要になれば、あとから足せる。定義ファイルへの独自の検査は、CUE の制約か受け入れテストで書ける"
+	revisit_if:    "CUE の制約でも受け入れテストでも書けない検査を、利用者が実際に必要としたとき。または、アプリの状態がグラフに入ったとき（GOAL-m483）"
+	depends_on:    ["SPEC-xwdv", "REQ-f8py"]
+	supersedes:    ["DEC-k4pd"]
 }
 
 nodes: "DEC-5f2c": {

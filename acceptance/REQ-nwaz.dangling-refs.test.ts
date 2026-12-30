@@ -91,15 +91,6 @@ test("an acceptance test file named for a missing REQ is reported", () => {
   reportsMissing(check(repo), "REQ-zzzz");
 });
 
-test("a rule file named for a missing REQ is reported", () => {
-  const repo = makeRepo({
-    "ledger/ledger.cue": ledger(GOAL, REQ, GROUP),
-    // A valid rule that finds nothing, in case the product's rules are also run.
-    "rules/REQ-zzzz.something.rq": "PREFIX : <urn:harness:>\nSELECT ?id ?message ?fix WHERE { FILTER(false) }\n",
-  });
-  reportsMissing(check(repo), "REQ-zzzz");
-});
-
 test("references to IDs that exist pass, and files not named for a REQ are ignored", () => {
   const repo = makeRepo({
     "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, DEC),
