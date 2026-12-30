@@ -23,6 +23,16 @@ function audit(startedAt: string, checkMs: number, whylineCheckMs: number): Week
   };
 }
 
+// #376 の旧報告は週次点検の出力から独立した入力例として残す。
+function legacyReport({ commit, startedAt, checkMs, whylineCheckMs }: WeeklyRun): string {
+  return [
+    `main \`${commit}\`（${startedAt}）`,
+    `\`mise run check\` 全体 ${checkMs} ms（テスト 1 件）、うち \`whyline check\` ${whylineCheckMs.toFixed(0)} ms`,
+    "",
+    `<!-- whyline-weekly-durations: {"version":1,"ref":"origin/main","commit":"${commit}","startedAt":"${startedAt}","tests":[[["one.test.ts",["a"],1],1]]} -->`,
+  ].join("\n");
+}
+
 function fixture(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), "whyline-metrics-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -147,10 +157,12 @@ test("PR 一覧の取得が途中で失敗したら、取得済みの Issue も�
   assert.match(run(1), /GitHub の GET issues.*gate-override.*page=2/);
 });
 
-test("履歴と報告書の重複を除き、週内で最後に始めた点検の二つの時間を表示する", (t) => {
+test("履歴と報告書の重複を除き、週内で最後に始めた点検の二つの時間を表示する", async (t) => {
   const { dir, history, run } = fixture(t);
-  const first = recordWeekly(history, audit(monday, 9000, 420.5), true);
-  const last = recordWeekly(join(dir, "other.jsonl"), audit("2026-12-21T09:00:00Z", 10000, 450), true);
+  const current = audit(monday, 9000, 420.5);
+  await recordWeekly(history, current, true);
+  const first = legacyReport(current);
+  const last = legacyReport(audit("2026-12-21T09:00:00Z", 10000, 450));
   writeFileSync(join(dir, "前回の 報告書.md"), first.replaceAll("\n", "\r\n"));
   writeFileSync(join(dir, "今回.md"), last);
   const saved = readFileSync(history, "utf8");
@@ -164,18 +176,19 @@ test("履歴と報告書の重複を除き、週内で最後に始めた点検�
 
 test("履歴のないクローンでも報告書を読める。記録のない週と実測 0 ms を区別する", (t) => {
   const { dir, history, run } = fixture(t);
-  const file = join(dir, "other.jsonl");
-  writeFileSync(join(dir, "前回.md"), recordWeekly(file, audit("2026-12-06T14:59:59Z", 5000, 300), true));
-  writeFileSync(join(dir, "今回.md"), recordWeekly(file, audit(sunday, 0, 0), true));
+  writeFileSync(join(dir, "前回.md"), legacyReport(audit("2026-12-06T14:59:59Z", 5000, 300)));
+  writeFileSync(join(dir, "今回.md"), legacyReport(audit(sunday, 0, 0)));
   const table = run(0, "前回.md", "今回.md");
   assert.match(table, /2026-12-07 \| 0 \| 0 \| 0 \| 記録なし \| 記録なし/);
   assert.match(table, /2026-12-14 \| 0 \| 0 \| 1 \| 0 \| 0/);
   assert.equal(existsSync(history), false);
 });
 
-test("同じ点検でミリ秒に丸めても時間が違うときは表を出さない", (t) => {
+test("同じ点検でミリ秒に丸めても時間が違うときは表を出さない", async (t) => {
   const { dir, history, run } = fixture(t);
-  const report = recordWeekly(history, audit(monday, 9000, 420.5), true);
+  const current = audit(monday, 9000, 420.5);
+  await recordWeekly(history, current, true);
+  const report = legacyReport(current);
   writeFileSync(join(dir, "不一致.md"), report.replace("421 ms", "422 ms"));
   assert.match(run(1, "不一致.md"), /同じ点検で所要時間が一致しません/);
 });
