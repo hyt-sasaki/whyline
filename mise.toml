@@ -29,6 +29,10 @@ run = "node dev/check-req-decisions.ts"
 description = "Install tools, npm packages and the pre-push hook"
 run = ["npm ci --no-audit --no-fund", "hk install --mise"]
 
+[tasks.start]
+description = "Create and push an issue branch before the first commit"
+run = "node dev/start.ts"
+
 [tasks."check:goal-completion"]
 description = "Check open milestone issues only when a GOAL becomes done"
 run = "node dev/issue-pr/check-goal-completion.ts"

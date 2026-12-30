@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { devNull, tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { gitOutput, localGit, noGitPrompt } from "./external/git.ts";
+
+function fixture(t: TestContext) {
+  const dir = mkdtempSync(join(tmpdir(), "whyline-start-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cwd = join(dir, "work");
+  const bare = join(dir, "origin.git");
+  mkdirSync(cwd);
+  // 呼び出し元の Git の環境変数や設定を渡さない。通信先は手元の bare だけ。
+  const env = {
+    PATH: process.env.PATH, HOME: dir, TMPDIR: dir, ...localGit, ...noGitPrompt,
+    MISE_TRUSTED_CONFIG_PATHS: cwd, MISE_CEILING_PATHS: dir, MISE_SYSTEM_CONFIG_DIR: devNull, MISE_OFFLINE: "true",
+  };
+  const git = (...args: string[]) => gitOutput(["-c", "user.name=test", "-c", "user.email=test@example.invalid",
+    ...args], { cwd, env, stdio: "pipe" }).trim();
+  const origin = (...args: string[]) => git("-C", bare, ...args);
+  git("init", "-q", "--template=", "-b", "main");
+  const task = readFileSync(join(import.meta.dirname, "../mise.toml"), "utf8").match(/\[tasks\.start\][^]*?\n\n/)![0];
+  writeFileSync(join(cwd, "mise.toml"), task);
+  symlinkSync(import.meta.dirname, join(cwd, "dev"), "dir");
+  git("add", "mise.toml", "dev");
+  git("commit", "-qm", "parent");
+  git("branch", "parent");
+  const parent = git("rev-parse", "HEAD");
+  git("commit", "--allow-empty", "-qm", "main");
+  const main = git("rev-parse", "HEAD");
+  git("clone", "-q", "--bare", "--template=", ".", bare);
+  git("remote", "add", "origin", bare);
+  git("fetch", "-q", "origin");
+  git("commit", "--allow-empty", "-qm", "local only");
+  const local = git("rev-parse", "HEAD");
+
+  const hooks = join(cwd, ".git/hooks");
+  mkdirSync(hooks, { recursive: true });
+  const hook = (name: string, script: string) => writeFileSync(join(hooks, name), "#!/bin/sh\n" + script + "\n", { mode: 0o755 });
+  hook("pre-push", "touch .git/checked\nexit 1");
+  const checked = join(cwd, ".git/checked");
+  const trace = join(dir, "trace");
+  function start(args: string[], error?: RegExp, extra: NodeJS.ProcessEnv = {}) {
+    writeFileSync(trace, "");
+    const result = spawnSync("mise", ["run", "start", "--", ...args], {
+      cwd, encoding: "utf8", timeout: 15_000, env: { ...env, ...extra, GIT_TRACE: trace },
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, error ? 1 : 0, result.stderr);
+    if (error) assert.match(result.stderr, error);
+    assert.equal(existsSync(checked), false);
+    return readFileSync(trace, "utf8");
+  }
+  return { git, origin, start, hook, cwd, checked, parent, main, local };
+}
+
+test("既定と指定した比較元から同じ SHA で作成し、初回の push だけ全検査を動かさない", t => {
+  const { git, origin, start, checked, parent, main, local } = fixture(t);
+  git("update-ref", "refs/heads/" + main, local);
+  git("tag", "-a", "local-tag", "-m", "local tag", main);
+  const trace = start(["512"], undefined, { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "push.followTags", GIT_CONFIG_VALUE_0: "true" });
+  assert.match(trace, /git push /);
+  assert.equal(git("branch", "--show-current"), "dot/whyline-512");
+  assert.equal(git("rev-parse", "HEAD"), main);
+  assert.equal(origin("rev-parse", "refs/heads/dot/whyline-512"), main);
+  assert.equal(origin("tag"), "");
+  start(["513", "--base", "origin/parent", "--name", "topic/stack"]);
+  assert.equal(git("branch", "--show-current"), "topic/stack");
+  assert.equal(git("rev-parse", "HEAD"), parent);
+  assert.equal(origin("rev-parse", "refs/heads/topic/stack"), parent);
+  assert.equal(git("rev-parse", "main"), local);
+  assert.equal(origin("rev-parse", "main"), main);
+  assert.throws(() => git("push", "--dry-run", "origin", "HEAD:refs/heads/control"));
+  assert.ok(existsSync(checked));
+});
+
+test("引数の誤り、同名、未送信の比較元、通信失敗、未コミットの変更では切り替えも push もしない", t => {
+  const { git, origin, start, cwd, main } = fixture(t);
+  git("branch", "local-only");
+  origin("update-ref", "refs/heads/taken", main);
+  const before = [git("show-ref"), origin("show-ref")];
+  function reject(args: string[], error: RegExp, env?: NodeJS.ProcessEnv) {
+    assert.doesNotMatch(start(args, error, env), /git push /);
+    assert.equal(git("branch", "--show-current"), "main");
+    assert.deepEqual([git("show-ref"), origin("show-ref")], before);
+  }
+  for (const args of [[], ["0"], ["1.5"], ["512", "--name"], ["512", "--extra", "a"]]) reject(args, /使い方.*Issue/);
+  reject(["512", "--name", "bad..name"], /--name/);
+  reject(["512", "--base", "main~1"], /--base/);
+  reject(["512", "--base", "missing"], /git fetch origin/);
+  reject(["512", "--base", "main"], /git fetch origin/);
+  for (const name of ["taken", "local-only"]) reject(["512", "--name", name], /すでに.*--name/);
+  reject(["512"], /origin.*アクセス権/, { GIT_ALLOW_PROTOCOL: "" });
+  reject(["512"], /取得先と push 先/, { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "remote.origin.pushurl", GIT_CONFIG_VALUE_0: cwd });
+  writeFileSync(join(cwd, "work.txt"), "作業中");
+  reject(["512"], /未コミット.*退避/);
+  git("add", "work.txt");
+  reject(["512"], /未コミット.*退避/);
+  assert.equal(git("show", ":work.txt"), "作業中");
+});
+
+test("照合後に同名のブランチができたら、更新可能な祖先でも同じ SHA でも成功にしない", t => {
+  const { git, origin, hook, start, parent, main, local } = fixture(t);
+  for (const [name, sha] of [["ancestor", parent], ["same", main]]) {
+    hook("post-checkout", `if test "$(git symbolic-ref HEAD)" = refs/heads/${name}; then
+  git --git-dir=../origin.git update-ref refs/heads/${name} ${sha} ""
+fi`);
+    start(["512", "--name", name], /新規作成.*--name/);
+    assert.equal(origin("rev-parse", "refs/heads/" + name), sha);
+    assert.equal(git("branch", "--show-current"), "main");
+    assert.equal(git("rev-parse", "HEAD"), local);
+  }
+});
+
+test("切り替えた直後に同じ内容のコミットが増えても push しない", t => {
+  const { git, origin, hook, start, local } = fixture(t);
+  const before = origin("show-ref");
+  hook("post-checkout", `git update-ref HEAD ${local}`);
+  assert.doesNotMatch(start(["512"], /git status.*git log/), /git push /);
+  assert.equal(origin("show-ref"), before);
+  assert.equal(git("rev-parse", "HEAD"), local);
+  assert.equal(git("rev-parse", "main"), local);
+});
