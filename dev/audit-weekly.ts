@@ -21,17 +21,14 @@ const increase = { factor: 2, ms: 1000 };
 
 type Section = { summary: string[]; details: string };
 type Header = Pick<WeeklyRun, "ref" | "commit" | "startedAt">;
-type Previous = Pick<Header, "commit" | "startedAt"> & {
-  times: Map<string, number>;
-  checkMs?: number;
-  whylineCheckMs?: number;
-};
+type Durations = Pick<WeeklyRun, "checkMs" | "whylineCheckMs">;
+type Previous = Pick<Header, "commit" | "startedAt"> & Partial<Durations> & { times: Map<string, number> };
 
 function milliseconds(value: number): boolean {
   return Number.isFinite(value) && value >= 0;
 }
 
-function baseline({ ref, commit, startedAt }: Header, tests: TestTime[], checkMs?: number): Previous {
+function baseline({ ref, commit, startedAt }: Header, tests: TestTime[]): Previous {
   if (ref !== "origin/main" || typeof commit !== "string" || !/^[0-9a-f]{40}$/.test(commit) ||
     typeof startedAt !== "string" || !Number.isFinite(Date.parse(startedAt)) ||
     new Date(startedAt).toISOString().replace(".000Z", "Z") !== startedAt.replace(".000Z", "Z") ||
@@ -46,22 +43,27 @@ function baseline({ ref, commit, startedAt }: Header, tests: TestTime[], checkMs
     }
     times.set(key, durationMs);
   }
-  return { commit, startedAt, times, checkMs };
+  return { commit, startedAt, times };
+}
+
+// 手元の履歴と、別のクローンへ渡す JSONL は、どちらも 2 つの時間を必須にする。
+function measured(header: Header & Durations, tests: TestTime[]) {
+  const { checkMs, whylineCheckMs } = header;
+  if (!milliseconds(checkMs) || !milliseconds(whylineCheckMs)) throw new Error("週次点検の記録が不正です");
+  return { ...baseline(header, tests), checkMs, whylineCheckMs };
 }
 
 function fromRun(run: WeeklyRun) {
-  if (run.version !== 1 || !milliseconds(run.checkMs) || !milliseconds(run.whylineCheckMs)) {
-    throw new Error("週次点検の記録が不正です");
-  }
-  return baseline(run, run.tests, run.checkMs);
+  if (run.version !== 1) throw new Error("週次点検の記録が不正です");
+  return measured(run, run.tests);
 }
 
 function jsonLine(value: unknown): string {
   return JSON.stringify(value).replace(/[<>\u2028\u2029]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
 }
 
-function durations({ ref, commit, startedAt, tests }: WeeklyRun): string {
-  return [jsonLine({ version: 2, ref, commit, startedAt }), ...tests.map(({ id, durationMs }) =>
+function durations({ ref, commit, startedAt, checkMs, whylineCheckMs, tests }: WeeklyRun): string {
+  return [jsonLine({ version: 2, ref, commit, startedAt, checkMs, whylineCheckMs }), ...tests.map(({ id, durationMs }) =>
     jsonLine({ id, durationMs }))].join("\n") + "\n";
 }
 
@@ -69,13 +71,13 @@ function readDurations(body: string): Previous {
   const [first, ...lines] = body.split(/\r?\n/);
   if (lines.at(-1) === "") lines.pop();
   const header = JSON.parse(first);
-  if (header.version !== 2 || Object.keys(header).length !== 4) throw new Error();
+  if (header.version !== 2 || Object.keys(header).length !== 6) throw new Error();
   const tests = lines.map(line => {
     const test: TestTime = JSON.parse(line);
     if (Object.keys(test).length !== 2) throw new Error();
     return test;
   });
-  return baseline(header, tests);
+  return measured(header, tests);
 }
 
 // #376 の報告から初回だけ引き継ぐ。#518 でこの読み取りを外す。
@@ -93,7 +95,7 @@ function readLegacy(body: string): Previous {
   }));
   const [row, extra] = body.matchAll(/^main `([0-9a-f]{40})`（([^）\r\n]+)）\r?\n`mise run check` 全体 (\d+) ms（テスト (\d+) 件）、うち `whyline check` (\d+) ms$/gm);
   if (row && !extra && row[1] === commit && row[2] === startedAt && Number(row[4]) === previous.times.size &&
-      milliseconds(Number(row[3]))) {
+      milliseconds(Number(row[3])) && milliseconds(Number(row[5]))) {
     previous.checkMs = Number(row[3]);
     previous.whylineCheckMs = Number(row[5]);
   }
@@ -306,22 +308,9 @@ function saveReports(history: string, startedAt: string, summary: string, detail
   return { summary, paths };
 }
 
-function comparison(records: string, previous?: Previous): Previous | undefined {
-  const lines = records.trimEnd().split("\n");
-  const last = lines.at(-1);
-  if (!previous) return last ? fromRun(JSON.parse(last)) : undefined;
-  // JSONL にない全体の時間は、同じ点検の履歴が手元にあるときだけ補う。
-  if (previous.checkMs === undefined) {
-    const match = lines.findLast(line => line.includes(previous.commit) && line.includes(previous.startedAt));
-    if (match) {
-      const run: WeeklyRun = JSON.parse(match);
-      if (run.version === 1 && run.ref === "origin/main" && run.commit === previous.commit &&
-          run.startedAt === previous.startedAt && run.tests?.length === previous.times.size && milliseconds(run.checkMs)) {
-        return { ...previous, checkMs: run.checkMs };
-      }
-    }
-  }
-  return previous;
+function lastRun(records: string): Previous | undefined {
+  const last = records.trimEnd().split("\n").at(-1);
+  return last ? fromRun(JSON.parse(last)) : undefined;
 }
 
 export async function recordWeekly(history: string, run: WeeklyRun, success: boolean, previous?: Previous, ...extra: Section[]) {
@@ -330,7 +319,7 @@ export async function recordWeekly(history: string, run: WeeklyRun, success: boo
     (JSON.stringify(a.id) < JSON.stringify(b.id) ? -1 : 1));
   const current = { ...run, tests };
   const records = existsSync(history) ? readFileSync(history, "utf8") : "";
-  const before = comparison(records, previous);
+  const before = previous ?? lastRun(records);
   const sections = [testReport(current, before), await sourceReport(dirname(history), current.commit, before?.commit), ...extra];
   const summary = summaryOf(current, before, success, sections);
   const details = sections.map(section => section.details).filter(Boolean).join("\n\n") + "\n";

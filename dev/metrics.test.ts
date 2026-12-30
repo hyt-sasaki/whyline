@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -86,7 +86,9 @@ for (const missing of [["inconsistency"], ["gate-override"], ["inconsistency", "
 test("報告書を読む前にラベルを確認する。ヘルプには GitHub への接続が要らない", (t) => {
   const { page, run, calls } = fixture(t);
   page("labels-1", []);
-  assert.match(run(0, "--help"), /inconsistency.*gate-override/);
+  const help = run(0, "--help");
+  assert.match(help, /inconsistency.*gate-override/);
+  assert.match(help, /mise run metrics -- durations\.jsonl/);
   assert.match(run(1, "存在しない報告書.md"), /未登録/);
   assert.deepEqual(calls(), ["labels-1"]);
 });
@@ -181,6 +183,31 @@ test("履歴のないクローンでも報告書を読める。記録のない�
   const table = run(0, "前回.md", "今回.md");
   assert.match(table, /2026-12-07 \| 0 \| 0 \| 0 \| 記録なし \| 記録なし/);
   assert.match(table, /2026-12-14 \| 0 \| 0 \| 1 \| 0 \| 0/);
+  assert.equal(existsSync(history), false);
+});
+
+test("週次点検が書いた durations.jsonl だけを別のクローンに渡すと、2 つの時間を集計できる", (t) => {
+  const source = fixture(t);
+  const { dir, history, run } = fixture(t);
+  // 検査の開始を clock.mjs が返す終了時刻の 9 秒前に固定し、点検コマンドに記録を書かせる。
+  const current = audit("2026-12-21T23:59:51.000Z", 9000, 420.5);
+  writeFileSync(join(source.dir, "mise"), `#!/bin/sh
+set -eu
+echo '${current.commit}' > "$WHYLINE_WEEKLY_DIR/commit"
+touch -t 202612212359.51 "$WHYLINE_WEEKLY_DIR/commit"
+echo '${current.whylineCheckMs}' > "$WHYLINE_WEEKLY_DIR/whyline-ms"
+echo '${JSON.stringify(current.tests)}' > "$WHYLINE_WEEKLY_DIR/tests.jsonl"
+`, { mode: 0o700 });
+  execFileSync(process.execPath, ["--import", "./clock.mjs", join(import.meta.dirname, "audit-weekly.ts")], {
+    cwd: source.dir, stdio: "pipe", env: { PATH: source.dir + ":" + process.env.PATH, TZ: "UTC" },
+  });
+  assert.deepEqual(JSON.parse(readFileSync(source.history, "utf8")), current);
+  const file = join(dir, "durations.jsonl");
+  copyFileSync(join(source.dir, ".git", "whyline-weekly", current.startedAt, "durations.jsonl"), file);
+  assert.equal(existsSync(history), false);
+  const table = run(0, "durations.jsonl");
+  assert.match(table, /2026-12-21 \| 0 \| 0 \| 1 \| 421 \| 9000 \|/);
+  assert.match(table, /mise run metrics -- durations\.jsonl/);
   assert.equal(existsSync(history), false);
 });
 

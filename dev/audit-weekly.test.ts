@@ -265,13 +265,17 @@ test("JSONL だけで全件を引き継ぎ、同名でも別の ID や手元の�
   const history = join(dir, "local.jsonl");
   const id: TestTime["id"] = ["a.test.ts", ["suite", "same -->\n<!-- whyline-weekly-durations: --!>\u2028\u2029"], 1];
   const first = run({ id, durationMs: 500 }, ...Array.from({ length: 10 }, (_, i) => timing(String(i), 3000)));
+  first.checkMs = 12345;
+  first.whylineCheckMs = 420.5;
   const { summary, details, durations } = await files(join(dir, "other", "history"), first, true);
   assert.doesNotMatch(summary + details, /<!--|-->/);
   const json = readFileSync(durations, "utf8");
   assert.doesNotMatch(json, /[<>\r\u2028\u2029]/);
   for (const escaped of ["\\u003c", "\\u003e", "\\u2028", "\\u2029"]) assert.ok(json.includes(escaped));
   const [header, ...rows] = json.trimEnd().split("\n").map(line => JSON.parse(line));
-  assert.deepEqual(header, { version: 2, ref: first.ref, commit: first.commit, startedAt: first.startedAt });
+  assert.deepEqual(header, {
+    version: 2, ref: first.ref, commit: first.commit, startedAt: first.startedAt, checkMs: 12345, whylineCheckMs: 420.5,
+  });
   assert.equal(rows.length, 11);
   assert.deepEqual(rows.at(-1), { id, durationMs: 500 });
   const copied = join(dir, "copy.jsonl");
@@ -279,10 +283,12 @@ test("JSONL だけで全件を引き継ぎ、同名でも別の ID や手元の�
   assert.deepEqual(readPrevious(copied), readPrevious(durations));
   await recordWeekly(history, run({ id, durationMs: 1500 }), true);
   const current = run({ id, durationMs: 1500 }, { id: ["b.test.ts", id[1], 1], durationMs: 5000 });
+  const fresh = await files(join(dir, "fresh", "history"), current, true, readPrevious(copied));
+  assert.match(fresh.summary, /前回の main .*全体 12345 ms（テスト 11 件）/);
   const result = await files(history, current, true, readPrevious(durations));
   assert.match(result.details, /共通の 1 件.*増えたテストは 1 件/);
   assert.match(result.details, /500\.0 \| 1500\.0 \| \+1000\.0/);
-  assert.match(result.summary, /前回の main .*全体 記録なし（テスト 11 件）/);
+  assert.equal(result.summary, fresh.summary);
   assert.doesNotMatch(result.summary + result.details, /<!--|-->/);
   const local = await files(history, { ...current, startedAt: nextStart() }, true);
   assert.match(local.details, /共通の 2 件.*増えたテストは 0 件/);
@@ -298,28 +304,38 @@ test("#376 のコメントの前後に本文があっても、同じ点検の全
     "`mise run check` 全体 138521 ms（テスト 2 件）、うち `whyline check` 1928 ms", "", record, "", "<!-- end -->", ""].join("\r\n");
   writeFileSync(file, body);
   const previous = readPrevious(file);
+  assert.equal(previous.whylineCheckMs, 1928);
   assert.equal(previous.times.get(JSON.stringify(["b", ["x-->"], 2])), 200.5);
   const { summary, details } = await files(join(dir, "history"), run(timing("a", 1500)), true, previous);
   assert.match(summary, /前回の main .*全体 138521 ms（テスト 2 件）/);
   assert.match(details, /共通の 1 件.*増えたテストは 1 件/);
   assert.match(details, /500\.0 \| 1500\.0 \| \+1000\.0/);
-  for (const unrelated of [body.replace("テスト 2 件", "テスト 9 件"), body.replace("1928 ms", "1928 ms 以外")]) {
+  for (const unrelated of [body.replace("テスト 2 件", "テスト 9 件"), body.replace("1928 ms", "1928 ms 以外"),
+    body.replace("main `" + commit, "main `" + "b".repeat(40)), body.replace(startedAt, nextStart()),
+    body + body.split(record)[0]]) {
     writeFileSync(file, unrelated);
-    assert.equal(readPrevious(file).checkMs, undefined);
+    const partial = readPrevious(file);
+    assert.equal(partial.checkMs, undefined);
+    assert.equal(partial.whylineCheckMs, undefined);
   }
 });
 
-test("JSONL の途中切れ、重複、先頭行なし、無効な値を使って比較しない", (t) => {
-  const file = join(temporary(t), "durations.jsonl");
-  const { commit, ref, startedAt } = run();
-  const header = { version: 2, ref, commit, startedAt };
-  const first = JSON.stringify(header);
-  const row = JSON.stringify(timing("a", 1));
+test("JSONL の途中切れ、重複、先頭行なし、無効な値を使って比較しない", async (t) => {
+  const { durations: file } = await files(join(temporary(t), "history"), run(timing("a", 1)), true);
+  const [first, row] = readFileSync(file, "utf8").split("\n");
+  const header = JSON.parse(first);
+  writeFileSync(file, JSON.stringify({ ...header, checkMs: 0, whylineCheckMs: 0 }) + "\n" + row);
+  const zero = readPrevious(file);
+  assert.equal(zero.checkMs, 0);
+  assert.equal(zero.whylineCheckMs, 0);
   for (const body of [
     `${first}\n${row}\n${row.slice(0, -1)}`, Buffer.from(`${first}\n{"id":["あ`).subarray(0, -1),
     `${first}\n${row}\n${row}`, row, first, "", `${first}\n\n${row}`,
     `${first}\n${first}\n${row}`, `${first}\n${row}\n{}`,
     ...[{ version: 1 }, { ref: "branch" }, { commit: "abc" }, { startedAt: "2026-02-30T00:00:00Z" },
+      { checkMs: undefined }, { whylineCheckMs: undefined }, { checkMs: undefined, whylineCheckMs: undefined },
+      { checkMs: -1 }, { whylineCheckMs: -1 }, { checkMs: "1" }, { whylineCheckMs: "1" },
+      { checkMs: null }, { whylineCheckMs: null },
       { extra: 1 }].map(change => JSON.stringify({ ...header, ...change }) + "\n" + row),
     ...[{ id: ["a", [], 1] }, { id: ["a", ["same"], 0] }, { durationMs: -1 }, { durationMs: "1" },
       { extra: 1 }].map(change => first + "\n" + JSON.stringify({ ...timing("a", 1), ...change })),
