@@ -13,13 +13,16 @@ type Outcome = { name: string; result: "pass" | "fail" | "error" | "skip" | "tod
 
 // As a Node test reporter, keep test output separate from whyline's JSON lines.
 export default async function* testReport(events: AsyncIterable<TestEvent>): AsyncGenerator<string> {
+  let skippedSuite = false;
   for await (const { type, data } of events) {
-    // The cumulative summary can count an empty or interrupted file as a passing test.
-    if (type === "test:summary" && data.file !== undefined && data.counts.tests > 0) {
+    // A skipped suite counts as zero tests. Still require a per-file summary to rule out early exits.
+    if (type === "test:summary" && data.file !== undefined && (data.counts.tests > 0 || skippedSuite)) {
       yield JSON.stringify({ file: data.file }) + "\n";
     }
-    if ((type === "test:pass" || type === "test:fail") && (data.skip || data.todo)) {
-      yield JSON.stringify({ name: data.name, result: data.skip ? "skip" : "todo" }) + "\n";
+    // Node can report an empty string as the reason.
+    if ((type === "test:pass" || type === "test:fail") && (data.skip !== undefined || data.todo !== undefined)) {
+      if (data.details.type === "suite") skippedSuite = true;
+      yield JSON.stringify({ name: data.name, result: data.skip !== undefined ? "skip" : "todo" }) + "\n";
       continue;
     }
     if (type === "test:pass" && data.details.type === "test") {
@@ -54,7 +57,7 @@ async function typeCheck(file: string, kit: string): Promise<string | undefined>
   const local = join(project, "node_modules/typescript/bin/tsc");
   const compiler = existsSync(local) ? local : join(kit, "node_modules/typescript/bin/tsc");
   if (!existsSync(compiler)) throw new Error("実装待ちのテストの型検査には TypeScript が必要です。npm i -D typescript @types/node を実行してください");
-  // Use an isolated config so TS 5 and 7 compile this file, regardless of the project's include list.
+  // Use an isolated config so TypeScript 7 checks this file regardless of the project's include list.
   const dir = mkdtempSync(join(tmpdir(), "whyline-typecheck-"));
   try {
     const config = join(dir, "tsconfig.json");
@@ -114,20 +117,25 @@ async function test(args: string[]): Promise<number> {
       entries.push({ id, rule: "REQ-8nye", verdict, message: `${name}: ${message}`, fix });
     };
     if (typeError !== undefined) row(`型検査に失敗しました: ${typeError}`, "受け入れテストの型の誤りを直してください");
-    if (!finished && !outcomes.some(({ result }) => result === "error")) {
+    const interrupted = !finished && !outcomes.some(({ result }) => result === "error");
+    if (interrupted) {
       entries.push({
         id, rule: "REQ-29tc", verdict: "violation",
         message: `${name}: 受け入れテストが最後まで動いたことを確認できませんでした`,
         fix: `${name} にテストを 1 件以上書き、途中で終了しないように直してください`,
       });
-      return entries;
-    }
-    if (waiting && outcomes.length === 0) {
+    } else if (waiting && outcomes.length === 0) {
       row("実際に失敗するテストがありません", "実装待ちの振る舞いを確かめるテストを実行してください");
     }
     for (const outcome of outcomes) {
       if (outcome.result === "skip" || outcome.result === "todo") {
-        if (waiting) row(`実装待ちのテスト「${outcome.name}」が ${outcome.result} になっています`, "テストを実行し、未実装の振る舞いを確かめてください");
+        entries.push({
+          id, rule: "SPEC-v6tn", verdict: "violation",
+          message: `${name}: テスト「${outcome.name}」が ${outcome.result} になっています`,
+          fix: `${outcome.result} を外し、テストが動く環境で whyline test を実行してください。未実装なら ledger/pending/ に実装待ちの印を付けてください`,
+        });
+      } else if (interrupted) {
+        continue;
       } else if (outcome.result === "pass") {
         if (waiting) row(`実装待ちのテスト「${outcome.name}」が通りました`, `実装済みなら ledger/pending/${id}.cue を削除し、未実装ならテストを直してください`);
       } else if (outcome.result === "fail" && waiting && typeError === undefined) {
