@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { commit, type Edits } from "../../acceptance/route.ts";
 import { KIT, makeRepo, tempDir } from "../../acceptance/run.ts";
-import { route } from "../../.github/workflows/merge-route.ts";
+import { repo } from "../github/api.ts";
+import { route } from "./merge-route.ts";
 import { publish } from "./review-route.ts";
-import { repo } from "./api.ts";
 
 test("main の CLI で 3 区分を出し直す。小さな変更でも src/、apm/ と移動元を除く", () => {
   const root = makeRepo({ "apm/notes": "移動元", "src/notes": "移動元", "README.md": "before" });
@@ -50,13 +50,13 @@ test("main の CLI で 3 区分を出し直す。小さな変更でも src/、ap
     { "ledger/new.cue": "package ledger\n" },
     { ".github/workflows/check.yml": "name: check" },
     { "package.json": JSON.stringify({ scripts: { postinstall: `node -e '${script}'` } }) },
-    { "dev/github/auto-merge.ts": script },
+    { "dev/merge/auto-merge.ts": script },
   ] as Edits[]) {
     assert.match(reason(edits), /main の判定/);
   }
   const output = join(dir, "out");
   const run = (target: typeof candidate) => spawnSync(process.execPath,
-    [join(KIT, ".github/workflows/merge-route.ts")], {
+    [join(KIT, "dev/merge/merge-route.ts")], {
       cwd: root, encoding: "utf8", env: { PATH: process.env.PATH, TARGET: JSON.stringify(target), GITHUB_OUTPUT: output },
     });
   const excluded = run(change({ "src/main.ts": script }));

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
 import { fixture } from "../dashboard/fixture.ts";
-import { repo, type Api } from "./api.ts";
+import { repo, type Api } from "../github/api.ts";
 import { merge, select } from "./auto-merge.ts";
 import { mergeTarget, type Completion } from "./merge-target.ts";
 import { autoRoute } from "./review-route.ts";

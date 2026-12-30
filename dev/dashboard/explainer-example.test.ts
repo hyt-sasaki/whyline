@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { tokens } from "./dashboard/tokens.ts";
+import { tokens } from "./tokens.ts";
 
 const sampleFile = ".apm/skills/issue-pr-artifacts/references/explainer.html";
 
@@ -22,7 +22,7 @@ function themes(text: string) {
 
 test("explainer の青・赤・緑の文字色と背景色が明暗ともにロードマップと一致する", () => {
   const [light, dark] = themes(tokens);
-  const [lightSample, darkSample] = themes(readFileSync(new URL("../" + sampleFile, import.meta.url), "utf8"));
+  const [lightSample, darkSample] = themes(readFileSync(new URL("../../" + sampleFile, import.meta.url), "utf8"));
   // 灰はロードマップに同じ色がないため照合しない。
   const names = {
     "--blue": "--accent", "--blue-bg": "--accent-bg",
