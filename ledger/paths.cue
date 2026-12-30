@@ -57,5 +57,4 @@ kinds: {
 	"ledger/":     "spec"
 	"acceptance/": "spec"
 	"fixtures/":   "spec"
-	"docs/spec/":  "spec"
 }
