@@ -3,7 +3,7 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "SPEC-r7nq", "REQ-zdez", "REQ-fk92", "SPEC-8wxb", "REQ-h2vc", "REQ-e3mf", "REQ-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "SPEC-xwdv", "REQ-zdez", "REQ-fk92", "SPEC-8wxb", "REQ-h2vc", "REQ-e3mf", "REQ-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
 }
 
 nodes: "REQ-t6kc": {
@@ -103,10 +103,10 @@ nodes: "REQ-h2vc": {
 	category:  "function"
 }
 
-nodes: "SPEC-r7nq": {
+nodes: "SPEC-xwdv": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "whyline check は、製品の rules/ の直下にあって名前が REQ か SPEC の ID で始まる規則（.rq）も、キットの規則と同じに実行し、見つけた違反を出して、最後の 1 行の rules に数える。製品の規則が規則として読めないか、id・message・fix のいずれかを返さなければ、そのファイルのパスを標準エラーに出し、評価できない（REQ-fk92 の 2）を返す。キットのリポジトリでは、同じ規則を 2 度は実行しない"
+	statement: "利用者が確認の方法（verify）に選べるのは、test と manual だけとする。whyline check は、利用者の定義ファイルに rule と書かれていれば、REQ-gcs4 に従って違反にし、test か manual に変えるよう直し方で案内する。利用者のリポジトリの rules/ にあるルール（.rq）は、ファイル名も中身も読まない。rule を選べるのは、標準ルールを持つ whyline 自身のリポジトリだけとする"
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-f8py"]
@@ -1038,6 +1038,9 @@ nodes: "REQ-rym2": {
 	verify:    "test"
 	category:  "function"
 }
+
+// 標準ルールで確認する要件と仕様があるのは、このリポジトリだけ（SPEC-xwdv）。
+verify_methods: ["test", "manual", "rule"]
 
 // 番号を変えずに種類だけを SPEC に変える 27 件（DEC-n5tq）。増やさない。新しい仕様は SPEC- の番号で書く。
 legacy_spec_ids: [
