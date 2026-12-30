@@ -10,11 +10,20 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 3. 新しいプロジェクトのルートで作業し、まだ Git リポジトリでなければ `git init -b main` を実行する。
 4. 新しいプロジェクトの `apm.yml` に `hyt-sasaki/whyline/apm#<タグ>` があり、そのタグのスキルとフックをすでに入れていれば、手順 5 に進む。
    まだなら、whyline の GitHub Release から使うタグを選び、`<タグ>` を先頭の `v` を含むタグ名に置き換えて `apm install "hyt-sasaki/whyline/apm#<タグ>" --target claude,codex` を実行する。
-5. CLI を入れる前に `npm config set allow-remote=root --location=project` を実行する。
-   このプロジェクトの `.npmrc` に `allow-remote=root` が入り、npm 12 でも `package.json` に直接指定した URL から取得できる。
+5. CLI を入れる前に、プロジェクトのルートにある `.npmrc` を開く。
+   `.npmrc` がなければ作成する。
+   既存の行はそのまま残し、次の行がなければ末尾に追加する。
+
+   ```ini
+   allow-remote=root
+   ```
+
+   この設定で、npm 12 でも `package.json` に直接指定した URL から CLI を取得できる。
    URL の `<タグ>` には、新しいプロジェクトの `apm.yml` で `hyt-sasaki/whyline/apm#` の後にあるタグ名をそのまま使う。
    GitHub で `hyt-sasaki/whyline` の同じタグを開き、`src/template/mise.toml` にある Node.js と同じメジャーバージョンの `@types/node` を選ぶ。
    例えば Node.js 24 なら、`npm install --save-dev "https://github.com/hyt-sasaki/whyline/releases/download/<タグ>/whyline-kit.tgz" typescript @types/node@24` で `@whyline/kit` の CLI と型検査に必要なパッケージを入れる。
+   古い npm では、`allow-remote` が不明な設定だという警告が出ることがある。
+   `npm install` が成功したら、この警告が出ても手順 6 に進んでよい。
 6. 受け入れテストで `import.meta` を使えるように、インストール後に `npm pkg set type=module` を実行する。
    `package.json` に `"type": "commonjs"` があっても、このコマンドで `"type": "module"` に書き換わる。
 7. GitHub Actions 用の設定を作る場合は `./node_modules/.bin/whyline init` を、作らない場合は `./node_modules/.bin/whyline init --ci none` を実行する。
