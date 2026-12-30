@@ -7,30 +7,17 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { GOAL, GROUP, KIT, REQ, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
 
-test("分類に当たらないファイルは、いちばん上のフォルダーごとに 1 件の違反になる", async (t) => {
-  const cases: (Setup & { name: string; reported: string[] })[] = [
-    {
-      name: "フォルダー名を書き間違えた",
-      paths: { "src/": "impl", "rulse/": "check" },
-      files: ["src/a.ts", "rules/a.rq", "rules/b/c.rq"],
-      reported: ["rules/"],
+test("分類を書き間違えると、当たらなくなったファイルが、いちばん上のフォルダーごとに 1 件の違反になる", () => {
+  const repo = repository({
+    paths: {
+      "rulse/": "check", // rules/ の書き間違い
+      "mise.tml": "hard", // mise.toml の書き間違い
+      src: "impl", // 最後の / を忘れた
+      "docs/": "free",
     },
-    {
-      name: "ルートのファイル名を書き間違えた",
-      paths: { "mise.tml": "hard" },
-      files: ["mise.toml"],
-      reported: ["mise.toml"],
-    },
-    {
-      name: "フォルダー名の最後の / を忘れた",
-      paths: { src: "impl" },
-      files: ["src/a.ts"],
-      reported: ["src/"],
-    },
-  ];
-  for (const { name, reported, ...setup } of cases) {
-    await t.test(name, () => assert.deepEqual(unclassified(repository(setup)), reported));
-  }
+    files: ["rules/a.rq", "rules/b/c.rq", "mise.toml", "src/a.ts", "docs/a.md"],
+  });
+  assert.deepEqual(unclassified(repo), ["mise.toml", "rules/", "src/"]);
 });
 
 test("分類を書き忘れると、違反の文に、場所、直すファイル、選べる 5 つの分類が出る", () => {
