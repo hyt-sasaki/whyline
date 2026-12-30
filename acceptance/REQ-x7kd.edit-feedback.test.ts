@@ -3,7 +3,6 @@
 // ways to push back on a tool call, so the hook uses neither: the edit has already happened, and this only informs.
 // The test runs the hook commands of the kit's own repository. How they reach `whyline check` is up to them.
 // AGENTS.md tells agents without hooks to do the same by hand. That sentence is checked in review.
-// One test on purpose: while REQ-x7kd is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { rmSync, symlinkSync, writeFileSync } from "node:fs";

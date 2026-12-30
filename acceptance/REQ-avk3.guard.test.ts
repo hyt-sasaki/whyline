@@ -4,7 +4,6 @@
 // the patch text in tool_input.command, and its paths are relative to cwd.
 // Output: a denial is JSON with exit 0. Everything else prints nothing on stdout: an explicit "allow" would skip
 // the user's own permission prompt. An edit that cannot be judged is SPEC-7dhv's.
-// One test on purpose: while REQ-avk3 is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";

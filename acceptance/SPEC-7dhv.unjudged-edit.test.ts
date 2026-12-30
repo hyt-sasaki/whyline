@@ -1,6 +1,5 @@
 // SPEC-7dhv: an edit that whyline guard cannot judge is not stopped, and the agent is told why, every time. Exit 1 and
 // stderr reach no agent, so a changed field name would switch the guard off without anyone noticing.
-// One test on purpose: while SPEC-7dhv is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";

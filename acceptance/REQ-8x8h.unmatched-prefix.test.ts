@@ -1,7 +1,5 @@
 // REQ-8x8h: a prefix in ledger/paths.cue whose top directory exists in HEAD but which matches no file in HEAD
 // is a violation, one per prefix. A misspelled nested prefix would otherwise fall back to a shorter one.
-// One test on purpose: while REQ-8x8h is pending, every pending test must fail, and the "no violation"
-// cases alone already pass today.
 import assert from "node:assert/strict";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

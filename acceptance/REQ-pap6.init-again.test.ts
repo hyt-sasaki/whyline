@@ -1,5 +1,4 @@
 // REQ-pap6: running `whyline init` again puts back the files that are missing, and changes no other file.
-// One test on purpose: while REQ-pap6 is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";

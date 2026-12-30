@@ -213,6 +213,13 @@ rules: "RULE-j5n7": {
 	broken:    []
 }
 
+rules: "RULE-s7pm": {
+	category:  "書き方"
+	assumes:   "project"
+	why_prose: "機械では決められない"
+	broken:    []
+}
+
 // 意味を保つ書き換えかどうかは人が判断する。新しい REQ を Decision が指すかは check:req-decisions で検査する。
 rules: "RULE-m2p9": {
 	category:  "進め方"

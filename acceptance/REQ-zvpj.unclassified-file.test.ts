@@ -1,75 +1,131 @@
-// REQ-zvpj: once ledger/paths.cue classifies anything, a file in HEAD that no prefix matches is a violation,
-// one per top directory, or one per file at the root. Without this, a misspelled or forgotten prefix takes
-// its files out of REQ-2cmn and nobody is told.
-// One test on purpose: while REQ-zvpj is pending, every pending test must fail, and the "no violation"
-// cases alone already pass today.
+// REQ-zvpj：paths.cue に分類を書き始めたら、どの分類にも当たらないファイルを違反にする。
+// 防ぐ失敗：フォルダー名の書き間違いや書き忘れで、検査側と実装側を混ぜた変更（REQ-2cmn）が見逃される。
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { GOAL, KIT, REQ, GROUP, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
+import { GOAL, GROUP, KIT, REQ, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
 
-const LEDGER = `paths: "ledger/": "contract"`;
-const SRC = `paths: "src/": "impl"`;
-
-function run(lines: string[], paths: string[], untracked?: string) {
-  const files = Object.fromEntries(paths.map((path) => [path, "\n"]));
-  const dir = makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP), "ledger/paths.cue": ledger(...lines), ...files });
-  try {
-    if (untracked) writeFileSync(join(dir, untracked), "\n");
-    return check(dir);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-test("a file that no prefix matches is a violation", () => {
-  const cases: [name: string, lines: string[], paths: string[], expected: string[]][] = [
-    ["a misspelled directory", [LEDGER, SRC, `paths: "rulse/": "check"`], ["src/a.ts", "rules/a.rq", "rules/b/c.rq"], ["rules/"]],
-    ["a misspelled root file", [LEDGER, `paths: "mise.tml": "hard"`], ["mise.toml"], ["mise.toml"]],
-    ["forgotten directories and a forgotten root file", [LEDGER, SRC], ["src/a.ts", ".github/workflows/ci.yml", "設計/メモ.md", "Makefile"], [".github/", "Makefile", "設計/"]],
-    ["a directory classified only in part", [LEDGER, `paths: "packages/lib/": "impl"`], ["packages/lib/a.ts", "packages/app/a.ts", "packages/web/a.ts"], ["packages/"]],
-    ["a directory written without its trailing slash", [LEDGER, `paths: "src": "impl"`], ["src/a.ts"], ["src/"]],
-    ["a change kind is not a classification", [LEDGER, `kinds: "src/": "product"`], ["src/a.ts"], ["src/"]],
+test("分類に当たらないファイルは、いちばん上のフォルダーごとに 1 件の違反になる", async (t) => {
+  const cases: (Setup & { name: string; reported: string[] })[] = [
+    {
+      name: "フォルダー名を書き間違えた",
+      paths: { "src/": "impl", "rulse/": "check" },
+      files: ["src/a.ts", "rules/a.rq", "rules/b/c.rq"],
+      reported: ["rules/"],
+    },
+    {
+      name: "ルートのファイル名を書き間違えた",
+      paths: { "mise.tml": "hard" },
+      files: ["mise.toml"],
+      reported: ["mise.toml"],
+    },
+    {
+      name: "フォルダー名の最後の / を忘れた",
+      paths: { src: "impl" },
+      files: ["src/a.ts"],
+      reported: ["src/"],
+    },
   ];
-  for (const [name, lines, paths, expected] of cases) {
-    const result = run(lines, paths);
-    assert.equal(result.status, 1, `${name}: ${result.stderr}`);
-    const hits = violations(result).filter(({ rule }) => rule === "REQ-zvpj");
-    assert.deepEqual(hits.map(({ id }) => id).sort(), expected, `${name}: ${result.lines.join("\n")}`);
-    for (const { id, message, fix } of hits) {
-      assert.ok(message.includes(id), message);
-      assert.ok(fix.includes(id) && fix.includes("ledger/paths.cue") && !fix.includes("PR"), fix);
-      for (const value of ["impl", "check", "hard", "contract", "free"]) assert.ok(fix.includes(value), `${value}: ${fix}`);
-    }
-  }
-
-  // Which rows may go in together with their files is REQ-y9eb. In two steps, the top directory comes first, then its files.
-  const PACKAGES = `paths: "packages/": "impl"`;
-  assertClean(run([LEDGER, PACKAGES], []), "the classification alone");
-  assertClean(run([LEDGER, PACKAGES], ["packages/app/a.ts"]), "then the files");
-  // A nested directory with a class of its own goes the other way round: files first, then the longer prefix.
-  assertClean(run([LEDGER, PACKAGES], ["packages/app/a.ts", "packages/rules/a.rq"]), "nested files first");
-  assertClean(run([LEDGER, PACKAGES, `paths: "packages/rules/": "check"`], ["packages/app/a.ts", "packages/rules/a.rq"]), "then the longer prefix");
-
-  // A file that is not committed is not checked, and neither is a repository that classifies nothing.
-  assertClean(run([LEDGER], [], "note.md"), "an uncommitted file");
-  assertClean(run([`kinds: "src/": "product"`], ["src/a.ts"]), "no classification");
-
-  // The template already has the files most repositories come with.
-  const dir = makeRepo(Object.fromEntries([
-    "README.md", "LICENSE", ".gitignore", "AGENTS.md", "CLAUDE.md", ".github/workflows/ci.yml", ".claude/settings.json", ".codex/hooks.json",
-    ".agents/skills/a/SKILL.md", "package.json", "package-lock.json", "tsconfig.json", "apm.yml", "apm.lock.yaml",
-  ].map((path) => [path, "{}\n"])));
-  try {
-    for (const [command, ...args] of [[process.execPath, join(KIT, "src/main.ts"), "init"], ["git", "add", "-A"],
-      ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "init"]]) {
-      const r = spawnSync(command, args, { cwd: dir, encoding: "utf8" });
-      assert.equal(r.status, 0, r.stderr);
-    }
-    assert.deepEqual(violations(check(dir)).filter(({ rule }) => rule === "REQ-zvpj"), []);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
+  for (const { name, reported, ...setup } of cases) {
+    await t.test(name, () => assert.deepEqual(unclassified(repository(setup)), reported));
   }
 });
+
+test("分類を書き忘れると、違反の文に、場所、直すファイル、選べる 5 つの分類が出る", () => {
+  const files = ["src/a.ts", ".github/workflows/ci.yml", "設計/メモ.md", "Makefile"];
+  const found = findings(repository({ paths: { "src/": "impl" }, files }));
+
+  assert.deepEqual(found.map(({ id }) => id).sort(), [".github/", "Makefile", "設計/"]);
+  for (const { id, message, fix } of found) {
+    assert.ok(message.includes(id), message);
+    for (const part of [id, "ledger/paths.cue", "impl", "check", "hard", "contract", "free"]) {
+      assert.ok(fix.includes(part), `直し方に ${part} がない：${fix}`);
+    }
+    assert.ok(!fix.includes("PR"), fix);
+  }
+});
+
+test("新しいフォルダーは、分類を先に入れれば、ファイルを後から入れても通る", () => {
+  const files = ["packages/app/a.ts"];
+  assert.deepEqual(unclassified(repository({ paths: {}, files })), ["packages/"]);
+
+  assertClean(check(repository({ paths: { "packages/": "impl" }, files: [] })), "分類だけ");
+  assertClean(check(repository({ paths: { "packages/": "impl" }, files })), "分類とファイル");
+});
+
+test("中のフォルダーを別の分類にするときは、外側を先に分類すれば、ファイルを先に入れても通る", () => {
+  const files = ["packages/app/a.ts", "packages/web/a.ts", "packages/rules/a.rq"];
+  assert.deepEqual(unclassified(repository({ paths: { "packages/rules/": "check" }, files })), ["packages/"]);
+
+  assertClean(check(repository({ paths: { "packages/": "impl" }, files })), "外側の分類だけ");
+  assertClean(check(repository({ paths: { "packages/": "impl", "packages/rules/": "check" }, files })), "中の分類も足した");
+});
+
+test("コミットするまでは、分類のないファイルがあっても違反にしない", () => {
+  // GIVEN 分類のない note.md を置き、まだコミットしていない
+  const repo = repository({ paths: {}, files: [] });
+  writeFileSync(join(repo, "note.md"), "\n");
+  // THEN 違反にならない
+  assertClean(check(repo), "コミットの前");
+
+  // WHEN コミットする
+  commitAll(repo);
+  // THEN note.md が違反になる
+  assert.deepEqual(unclassified(repo), ["note.md"]);
+});
+
+test("変更の種類（kinds）を書いても、分類（paths）が 1 行もなければ違反にしない", () => {
+  const kindsOnly = { kinds: { "src/": "product" }, files: ["src/a.ts"] };
+  assertClean(check(repository({ paths: "書かない", ...kindsOnly })));
+
+  assert.deepEqual(unclassified(repository({ paths: {}, ...kindsOnly })), ["src/"]);
+});
+
+test("whyline init が作る分類には、多くのリポジトリにあるファイルが入っている", () => {
+  const common = [
+    "README.md", "LICENSE", ".gitignore", "AGENTS.md", "CLAUDE.md",
+    ".github/workflows/ci.yml", ".claude/settings.json", ".codex/hooks.json", ".agents/skills/a/SKILL.md",
+    "package.json", "package-lock.json", "tsconfig.json", "apm.yml", "apm.lock.yaml",
+  ];
+  const repo = makeRepo(Object.fromEntries([...common, "unusual.txt"].map((path) => [path, "{}\n"])));
+  execFileSync(process.execPath, [join(KIT, "src/main.ts"), "init"], { cwd: repo });
+  commitAll(repo);
+
+  assert.deepEqual(unclassified(repo), ["unusual.txt"]);
+});
+
+// ---- 準備と読み取り ----
+
+type Setup = { paths: Record<string, string> | "書かない"; kinds?: Record<string, string>; files: string[] };
+
+/** files をコミットしたリポジトリ。ledger/ の分類は、どの例でも書いてあるので省く。 */
+function repository({ paths, kinds = {}, files }: Setup): string {
+  const rows = (field: string, values: Record<string, string>) =>
+    Object.entries(values).map(([prefix, value]) => `${field}: "${prefix}": "${value}"`);
+  const classes = paths === "書かない" ? [] : rows("paths", { "ledger/": "contract", ...paths });
+  return makeRepo({
+    "ledger/ledger.cue": ledger(GOAL, REQ, GROUP),
+    "ledger/paths.cue": ledger(...classes, ...rows("kinds", kinds)),
+    ...Object.fromEntries(files.map((path) => [path, "\n"])),
+  });
+}
+
+function commitAll(repo: string): void {
+  execFileSync("git", ["add", "-A"], { cwd: repo });
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "change"], { cwd: repo });
+}
+
+/** whyline check が止まることを確かめ、REQ-zvpj の違反を返す。 */
+function findings(repo: string) {
+  const run = check(repo);
+  const output = [run.stderr, ...run.lines].join("\n");
+  assert.equal(run.status, 1, output);
+  const hits = violations(run).filter(({ rule }) => rule === "REQ-zvpj");
+  assert.notEqual(hits.length, 0, output);
+  return hits;
+}
+
+/** 分類がないと言われた場所。 */
+const unclassified = (repo: string) => findings(repo).map(({ id }) => id).sort();

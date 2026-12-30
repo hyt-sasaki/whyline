@@ -1,5 +1,4 @@
 // REQ-w9qt: the 3-layer sample for dependencies. It applies to the folders the product names, and to nothing else.
-// One test on purpose: while the REQ is pending every pending test must fail, and the passing sample alone could pass.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { badDependencies, cruise, loaders, product, type Changes } from "./product.ts";

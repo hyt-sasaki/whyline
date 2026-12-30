@@ -1,6 +1,5 @@
 // REQ-k602: the shape of the JSON that whyline guard passes to the project's rules as input.
 // The policy denies everything with the whole input as the reason, so the shape is seen from outside.
-// One test on purpose: while REQ-k602 is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";

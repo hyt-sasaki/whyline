@@ -1,5 +1,4 @@
 // REQ-6edn: `whyline route` prints one JSON line with the review class and the reasons, and takes --base.
-// One test on purpose: while REQ-6edn is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CANNOT_EVALUATE } from "../src/kernel/evaluability.ts";

@@ -1,6 +1,5 @@
 // REQ-y9eb: a row for a new place, and the removal of a row for a place that is gone, may go in with the implementation.
 // Every other edit of ledger/paths.cue still counts as check side, so nobody makes an existing check lighter on the way.
-// One test on purpose: while REQ-y9eb is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { assertClean, violations } from "./run.ts";
