@@ -1,99 +1,154 @@
-// REQ-x7kd: after an agent edits a file, a PostToolUse hook runs `whyline check` and hands the violations back.
-// Both agents read hookSpecificOutput.additionalContext from stdout on exit 0. Exit 2 and decision "block" are the
-// ways to push back on a tool call, so the hook uses neither: the edit has already happened, and this only informs.
-// The test runs the hook commands of the kit's own repository. How they reach `whyline check` is up to them.
-// AGENTS.md tells agents without hooks to do the same by hand. That sentence is checked in review.
+// REQ-x7kd：AI エージェントがファイルを編集したあとに、フックが whyline check を動かし、違反と直し方を知らせる。
+// 編集はもう済んでいるので、知らせるだけで止めない。止める合図（終了コード 2 と、答えの decision）は使わない。
+// どちらのエージェントも、終了コード 0 のときに、標準出力の additionalContext を読む。
+// フックがどう whyline check を動かすかは、ここでは決めない。
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { AGENTS, hooksFor, runHook } from "./edit-hook.ts";
-import { check, kitCopy, ledger, pathWithoutCue, violations, which } from "./run.ts";
+import { GOAL, check, kitCopy, ledger, pathWithoutCue, violations } from "./run.ts";
 
-// Claude Code moves a longer additionalContext to a file and shows only its beginning.
+// これより長いと、Claude Code は全文をファイルに移し、初めの部分だけをエージェントに見せる。
 const LIMIT_CHARS = 10_000;
 
-test("the PostToolUse hooks return the violations and their fixes after an edit, and never block it", (t) => {
-  // The kit has pending requirements of its own, so a clean copy also shows that pending findings are not violations.
-  const kit = kitCopy(t);
-  const broken = join(kit, "ledger/broken.cue");
-  const run = (command: string, tool: string, env?: { PATH?: string }) => runHook(kit, command, tool, "ledger/broken.cue", env);
-  const informed = (command: string, tool: string, env?: { PATH?: string }): string => {
-    const { status, stdout, stderr } = run(command, tool, env);
-    assert.deepEqual({ status, stderr }, { status: 0, stderr: "" }, tool);
-    assert.notEqual(stdout, "", `${tool} should return the violations`);
-    const { hookSpecificOutput: { hookEventName, additionalContext, ...inner }, ...outer } = JSON.parse(stdout);
-    assert.deepEqual({ hookEventName, inner, outer }, { hookEventName: "PostToolUse", inner: {}, outer: {} }, tool);
-    assert.ok(additionalContext.length <= LIMIT_CHARS, `${tool}: ${additionalContext.length} characters`);
-    return additionalContext;
-  };
-  // A shell without mise activation, as hooks often have: mise is there, but node and cue are not.
-  const bare = pathWithoutCue();
-  t.after(() => rmSync(bare, { recursive: true, force: true }));
-  for (const name of ["mise", "sh", "readlink"]) {
-    const path = which(name);
-    assert.ok(path, `${name} is not on PATH`);
-    symlinkSync(path, join(bare, name));
-  }
+const EDIT_TOOLS = AGENTS.flatMap(({ settings, edits }) => edits.map((tool) => ({ settings, tool })));
+const ONE_TOOL_PER_AGENT = AGENTS.map(({ settings, edits: [tool] }) => ({ settings, tool }));
 
-  // The slower cases use one tool of each agent.
-  const calls = AGENTS.flatMap(({ settings, edits, others }) => {
-    for (const tool of others) assert.deepEqual(hooksFor(settings, tool), [], `${settings} should not run a check after ${tool}`);
-    return edits.map((tool, i) => {
-      const commands = hooksFor(settings, tool);
-      assert.equal(commands.length, 1, `${settings} should have one PostToolUse hook for ${tool}`);
-      return { command: commands[0], tool, first: i === 0 };
-    });
-  });
+// whyline のリポジトリの複製。どの test も使い回し、変えた test が終わりに元へ戻す。
+// 実装待ちにしたルール（REQ-f8py：受け入れテストのない要件を見つける）に当たる要件を 1 つ入れておく。
+// 実装待ちのルールが見つけたものは、違反ではないので、どの場面でもエージェントに知らせない。
+const kit = kitCopy(undefined, GOAL, `pending: "REQ-f8py": true`, reqWithoutTest("REQ-zzzz"));
 
-  // Nothing to say: no output. acceptance/edit-hook-time.ts measures how long this takes, away from the other tests.
-  for (const { command, tool } of calls) {
-    assert.deepEqual(run(command, tool), { status: 0, stdout: "", stderr: "" }, `${tool} on a clean ledger`);
-  }
+// フックは、ツールの準備が済んでいないシェルで動くことが多い。mise はあるが、node と cue はない。
+const PATH_WITH_ONLY_MISE = pathWithoutCue("mise", "sh", "readlink");
 
-  // A rule violation, and a file that does not match the schema.
-  const dangling = (id: string) => `nodes: "${id}": {kind: "Req", goal: "GOAL-zzzz", statement: "s", verify: "manual", category: "function"}`;
-  for (const body of [ledger(dangling("REQ-zzz0"), dangling("REQ-zzz1")), ledger(`nodes: "REQ-zzz0": {kind: "Req", goal: 1}`)]) {
-    writeFileSync(broken, body);
-    const findings = violations(check(kit, {}, kit));
-    const expected = findings.filter(({ verdict }) => verdict === "violation");
-    assert.ok(expected.length > 0, "the edit should break the ledger");
-    for (const { command, tool, first } of calls) {
-      for (const env of first ? [{}, { PATH: bare }] : [{}]) {
-        const text = informed(command, tool, env);
-        for (const { id, message, fix } of expected) {
-          for (const part of [id, message, fix]) {
-            assert.ok(text.includes(part) || text.includes(JSON.stringify(part).slice(1, -1)), `${tool} should return ${part}:\n${text}`);
-          }
-        }
-        for (const { message, verdict } of findings) {
-          if (verdict === "pending") assert.ok(!text.includes(message), `${tool} should leave out pending findings:\n${text}`);
-        }
-      }
-    }
-  }
-
-  // Too many to return: some of them in full, and how many there are.
-  const ids = Array.from({ length: 200 }, (_, i) => `REQ-zz${"0123456789abcdefghjkmnpqrstvwxyz"[i >> 5]}${"0123456789abcdefghjkmnpqrstvwxyz"[i & 31]}`);
-  writeFileSync(broken, ledger(...ids.map(dangling)));
-  const many = violations(check(kit, {}, kit)).filter(({ verdict }) => verdict === "violation");
-  assert.ok(JSON.stringify(many).length > LIMIT_CHARS);
-  for (const { command, tool } of calls.filter(({ first }) => first)) {
-    const text = informed(command, tool);
-    assert.ok(many.some(({ message, fix }) => text.includes(message) && text.includes(fix)), text);
-    assert.match(text, new RegExp(`\\b${many.length}\\b|${many.length} ?件`), `${tool} should say there are ${many.length}`);
-  }
-  rmSync(broken);
-
-  // Cannot evaluate: say why to the person, and do not present it as a violation or block the agent.
-  for (const ref of ["refs/remotes/origin/main", "refs/heads/main"]) {
-    const { status, stderr } = spawnSync("git", ["update-ref", "-d", ref], { cwd: kit, encoding: "utf8" });
-    assert.equal(status, 0, stderr);
-  }
-  for (const { command, tool } of calls.filter(({ first }) => first)) {
-    const { status, stdout, stderr } = run(command, tool);
-    assert.deepEqual({ status, stdout }, { status: 1, stdout: "" }, `${tool}\n${stderr}`);
-    assert.notEqual(stderr.trim(), "", `${tool} should say why`);
+test("フックは、ファイルを編集するツールのあとにだけ、1 つ動く", () => {
+  for (const { settings, edits, others } of AGENTS) {
+    for (const tool of edits) assert.equal(hooksFor(settings, tool).length, 1, `${settings} の ${tool}`);
+    for (const tool of others) assert.equal(hooksFor(settings, tool).length, 0, `${settings} の ${tool}`);
   }
 });
+
+test("違反がなければ、実装待ちがあっても、何も出さない", () => {
+  for (const edited of EDIT_TOOLS) {
+    assert.deepEqual(afterEdit(edited), { status: 0, stdout: "", stderr: "" }, edited.tool);
+  }
+});
+
+test("編集で違反ができたら、すべての違反の場所、内容、直し方を知らせる", async (t) => {
+  const cases = [
+    {
+      name: "存在しない ID を参照している",
+      body: ledger(danglingReq("REQ-zzz0"), danglingReq("REQ-zzz1")),
+      notToTell: ["REQ-zzzz"],
+    },
+    {
+      name: "定義ファイルの形が合わない",
+      body: ledger(`nodes: "REQ-zzz0": {kind: "Req", goal: 1}`),
+      notToTell: [], // 形が合わないうちは、ほかのルールを調べない。
+    },
+  ];
+  for (const { name, body, notToTell } of cases) {
+    await t.test(name, (t) => {
+      const { broken, pending } = breakLedger(t, body);
+      assert.deepEqual(pending.map(({ id }) => id), notToTell);
+      const told = [
+        ...EDIT_TOOLS.map((edited) => assertTold(afterEdit(edited))),
+        ...ONE_TOOL_PER_AGENT.map((edited) => assertTold(afterEdit(edited, { PATH: PATH_WITH_ONLY_MISE }))),
+      ];
+
+      for (const text of told) {
+        for (const { id, message, fix } of broken) {
+          for (const part of [id, message, fix]) assert.ok(includes(text, part), `${part} がない：\n${text}`);
+        }
+        for (const { message } of pending) assert.ok(!includes(text, message), `実装待ちは知らせない：\n${text}`);
+      }
+    });
+  }
+});
+
+test("違反が多すぎて全部は知らせられないときは、一部の違反と全体の件数を知らせる", (t) => {
+  const { broken } = breakLedger(t, ledger(...reqIds(200).map(danglingReq)));
+  assert.ok(JSON.stringify(broken).length > LIMIT_CHARS);
+
+  for (const edited of ONE_TOOL_PER_AGENT) {
+    const text = assertTold(afterEdit(edited));
+    assert.ok(broken.some(({ message, fix }) => text.includes(message) && text.includes(fix)), text);
+    assert.match(text, new RegExp(`\\b${broken.length}\\b|${broken.length} ?件`), `${broken.length} 件あると知らせるはず`);
+  }
+});
+
+test("比べる main がなくて確認できないときは、違反とは言わず、理由を標準エラーに出す", (t) => {
+  hideMain(t);
+
+  for (const edited of ONE_TOOL_PER_AGENT) {
+    const { status, stdout, stderr } = afterEdit(edited);
+    assert.deepEqual({ status, stdout }, { status: 1, stdout: "" }, stderr);
+    assert.notEqual(stderr.trim(), "", `${edited.tool} のあとに理由を出すはず`);
+  }
+});
+
+// ---- 準備と読み取り ----
+
+type Answer = { status: number | null; stdout: string; stderr: string };
+
+/** エージェントが編集したあとと同じ形で、設定ファイルのフックを動かす。 */
+function afterEdit({ settings, tool }: { settings: string; tool: string }, env: { PATH?: string } = {}): Answer {
+  const [command] = hooksFor(settings, tool);
+  assert.ok(command, `${settings} に ${tool} のあとのフックがない`);
+  return runHook(kit, command, tool, "ledger/broken.cue", env);
+}
+
+/** 止めずに知らせたことを確かめ、エージェントに届く文を返す。 */
+function assertTold({ status, stdout, stderr }: Answer): string {
+  assert.deepEqual({ status, stderr }, { status: 0, stderr: "" });
+  assert.notEqual(stdout, "", "違反を知らせるはず");
+  const { hookSpecificOutput: { additionalContext, ...inner }, ...outer } = JSON.parse(stdout);
+  assert.deepEqual({ inner, outer }, { inner: { hookEventName: "PostToolUse" }, outer: {} }, "知らせるほかに、何も指示しない");
+  assert.ok(additionalContext.length <= LIMIT_CHARS, `${additionalContext.length} 文字ある`);
+  return additionalContext;
+}
+
+/** 文にそのまま、または JSON の文字列として入っているか。 */
+const includes = (text: string, part: string) => text.includes(part) || text.includes(JSON.stringify(part).slice(1, -1));
+
+/** 定義ファイルを 1 つ足して壊し、whyline check が見つけるものを返す。test の終わりに消す。 */
+function breakLedger(t: TestContext, body: string) {
+  const file = join(kit, "ledger/broken.cue");
+  t.after(() => rmSync(file, { force: true }));
+  writeFileSync(file, body);
+  const findings = violations(check(kit, {}, kit));
+  const broken = findings.filter(({ verdict }) => verdict === "violation");
+  assert.ok(broken.length > 0, "違反ができるはず");
+  return { broken, pending: findings.filter(({ verdict }) => verdict === "pending") };
+}
+
+/** 受け入れテストがない要件。 */
+function reqWithoutTest(id: string): string {
+  return `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test", category: "function"}`;
+}
+
+/** 存在しない GOAL を参照する要件。 */
+const danglingReq = (id: string) =>
+  `nodes: "${id}": {kind: "Req", goal: "GOAL-zzzz", statement: "s", verify: "manual", category: "function"}`;
+
+function reqIds(count: number): string[] {
+  const alphabet = "0123456789abcdefghjkmnpqrstvwxyz";
+  return Array.from({ length: count }, (_, i) => `REQ-zz${alphabet[i >> 5]}${alphabet[i & 31]}`);
+}
+
+/** main を指す名前を消す。test の終わりに戻す。 */
+function hideMain(t: TestContext): void {
+  const git = (...args: string[]) => {
+    const { status, stdout, stderr } = spawnSync("git", args, { cwd: kit, encoding: "utf8" });
+    assert.equal(status, 0, stderr);
+    return stdout.trim();
+  };
+  for (const ref of ["refs/remotes/origin/main", "refs/heads/main"]) {
+    const commit = git("rev-parse", ref);
+    t.after(() => git("update-ref", ref, commit));
+    git("update-ref", "-d", ref);
+  }
+}
