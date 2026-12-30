@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { commit, whyline } from "./route.ts";
 import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
 
 const PATHS = ledger(
@@ -80,4 +81,41 @@ test("a diff that touches both the check side and the implementation side is a v
       throw error;
     }
   }
+});
+
+test("mise のタスクから呼ばれるファイルは、コマンドの書き方が違っても、すべて検査側に数える", async () => {
+  // コマンドごとに別のファイルを呼ぶ。1 つのファイルを使い回すと、読み落とした書き方がほかの書き方に隠れる。
+  const called = {
+    "tools/plain.ts": "node tools/plain.ts",
+    "tools/env-value.ts": "FOO=1 node tools/env-value.ts",
+    "tools/env.ts": "env X=1 node tools/env.ts",
+    "tools/mise-exec.ts": "mise exec -- node tools/mise-exec.ts",
+    "tools/timeout.ts": "timeout 5 node tools/timeout.ts",
+    "tools/subshell.ts": "(node tools/subshell.ts)",
+    "tools/if.ts": "if true; then node tools/if.ts; fi",
+    "tools/substitution.ts": "$(node tools/substitution.ts)",
+    "tools/npx.ts": "npx tsx tools/npx.ts",
+    "tools/after-import.ts": "node --import ./tools/imported.mjs tools/after-import.ts",
+    "tools/shell-string.ts": "bash -c 'node tools/shell-string.ts'",
+  };
+  const notCalled = {
+    "tools/argument.ts": "node tools/plain.ts tools/argument.ts",
+    "tools/comment.ts": "node tools/plain.ts # node tools/comment.ts",
+  };
+  const checkSide = [...Object.keys(called), "tools/imported.mjs"];
+  const files = [...checkSide, ...Object.keys(notCalled)];
+  const write = (text: string) => Object.fromEntries(files.map((path) => [path, text]));
+
+  const dir = makeRepo({
+    ...BASE,
+    ...write("// before\n"),
+    "mise.toml": `[tasks.lint]\nrun = ${JSON.stringify([...Object.values(called), ...Object.values(notCalled)])}\n`,
+  });
+  commit(dir, write("// after\n"));
+
+  // whyline check は検査側のパスを 1 つだけ示すので、検査側に数えたパスは whyline route の理由で確かめる。
+  const run = await whyline(dir, "route");
+  assert.equal(run.status, 0, run.stderr);
+  const { reasons } = JSON.parse(run.lines[0]) as { reasons: string[] };
+  assert.deepEqual(files.filter((path) => reasons.some((reason) => reason.startsWith(path + " "))).sort(), checkSide.toSorted());
 });
