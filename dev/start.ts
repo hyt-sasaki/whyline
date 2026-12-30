@@ -3,22 +3,6 @@ import { gitOutput, noGitPrompt } from "./external/git.ts";
 const usage = "使い方: mise run start -- <Issue の番号> [--base <ブランチ>] [--name <ブランチ名>]\n" +
   "Issue の番号は正の整数で指定してください。既定では origin/main から dot/whyline-<番号> を作ります。";
 
-function git(fix: string, ...args: string[]) {
-  try {
-    return gitOutput(args, { stdio: "pipe", timeout: 15_000, env: { ...process.env, ...noGitPrompt } }).replace(/\n$/, "");
-  } catch {
-    throw new Error(fix);
-  }
-}
-
-function checkBranch(flag: string, name: string) {
-  const fix = `${flag} には有効なブランチ名を指定してください。`;
-  // --branch は @{-1} を前のブランチ名に展開する。指定した名前そのものだけを使う。
-  if (name === "@" || name.startsWith("refs/") || git(fix, "check-ref-format", "--branch", name) !== name) {
-    throw new Error(fix);
-  }
-}
-
 function options([issue, ...args]: string[]) {
   if (!/^[1-9]\d*$/.test(issue) || !Number.isSafeInteger(Number(issue))) throw new Error(usage);
   let base, name;
@@ -31,14 +15,29 @@ function options([issue, ...args]: string[]) {
   }
   base ??= "origin/main";
   name ??= `dot/whyline-${issue}`;
-  const branch = base.replace(/^origin\//, "");
-  checkBranch("--base", branch);
-  checkBranch("--name", name);
-  return { base, branch, name };
+  return { base, branch: base.replace(/^origin\//, ""), name };
 }
 
-function start(args: string[]) {
+export function start(args: string[], cwd: string, env: NodeJS.ProcessEnv) {
+  const settings = { cwd, env: { ...env, ...noGitPrompt }, stdio: "pipe", timeout: 15_000 } as const;
+  function git(fix: string, ...command: string[]) {
+    try {
+      return gitOutput(command, settings).replace(/\n$/, "");
+    } catch {
+      throw new Error(fix);
+    }
+  }
+  function checkBranch(flag: string, value: string) {
+    const fix = `${flag} には有効なブランチ名を指定してください。`;
+    // --branch は @{-1} を前のブランチ名に展開する。指定した名前そのものだけを使う。
+    if (value === "@" || value.startsWith("refs/") || git(fix, "check-ref-format", "--branch", value) !== value) {
+      throw new Error(fix);
+    }
+  }
+
   const { base, branch, name } = options(args);
+  checkBranch("--base", branch);
+  checkBranch("--name", name);
   const inspect = "作業中のリポジトリで git status を確認してください。";
   const clean = () => !git(inspect, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none");
   if (!clean()) throw new Error("未コミットの変更があります。コミットするか、未追跡のファイルも含めて退避してください。");
@@ -73,7 +72,7 @@ function start(args: string[]) {
 
   const failed = `手元の ${name} は残しました。origin に新規作成できたか確認し、別の名前で始めるには --name を使ってください。`;
   try {
-    // ブランチごとに push 先を変える設定もある。
+    // includeIf の onbranch で切り替え後に push 先だけが変わることがある。
     checkDestination();
     const refspec = `${revision}:${target}`;
     // 空の lease で既存ブランチへの更新を禁じる。同じ SHA なら終了 0 になるため、新規作成の印も確かめる。
@@ -84,12 +83,16 @@ function start(args: string[]) {
     if (unchanged()) git(inspect, "switch", "--no-overwrite-ignore", "-");
     throw error;
   }
-  console.log(`${base} と同じ ${commit} で origin に ${name} を作成しました。`);
+  git(`origin に ${name} を作成しました。git fetch origin の後、git branch --set-upstream-to で追跡先を設定してください。`,
+    "branch", `--set-upstream-to=origin/${name}`, name);
+  return `${base} と同じ ${commit} で origin に ${name} を作成しました。`;
 }
 
-try {
-  start(process.argv.slice(2));
-} catch (error) {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
+if (import.meta.main) {
+  try {
+    console.log(start(process.argv.slice(2), process.cwd(), process.env));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  }
 }

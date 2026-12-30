@@ -5,6 +5,7 @@ import { devNull, tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { gitOutput, localGit, noGitPrompt } from "./external/git.ts";
+import { start as startBranch } from "./start.ts";
 
 function fixture(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), "whyline-start-"));
@@ -44,12 +45,18 @@ function fixture(t: TestContext) {
   const trace = join(dir, "trace");
   function start(args: string[], error?: RegExp, extra: NodeJS.ProcessEnv = {}) {
     writeFileSync(trace, "");
-    const result = spawnSync("mise", ["run", "start", "--", ...args], {
-      cwd, encoding: "utf8", timeout: 15_000, env: { ...env, ...extra, GIT_TRACE: trace },
-    });
-    assert.ifError(result.error);
-    assert.equal(result.status, error ? 1 : 0, result.stderr);
-    if (error) assert.match(result.stderr, error);
+    const runEnv = { ...env, ...extra, GIT_TRACE: trace };
+    // mise からの引数の受け渡しは既定値、オプション付き、番号なしの 3 例で確かめる。
+    if (!error || args.length === 0) {
+      const result = spawnSync("mise", ["run", "start", "--", ...args], {
+        cwd, encoding: "utf8", timeout: 15_000, env: runEnv,
+      });
+      assert.ifError(result.error);
+      assert.equal(result.status, error ? 1 : 0, result.stderr);
+      if (error) assert.match(result.stderr, error);
+    } else {
+      assert.throws(() => startBranch(args, cwd, runEnv), error);
+    }
     assert.equal(existsSync(checked), false);
     return readFileSync(trace, "utf8");
   }
@@ -63,17 +70,20 @@ test("既定と指定した比較元から同じ SHA で作成し、初回の pu
   const trace = start(["512"], undefined, { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "push.followTags", GIT_CONFIG_VALUE_0: "true" });
   assert.match(trace, /git push /);
   assert.equal(git("branch", "--show-current"), "dot/whyline-512");
+  assert.equal(git("rev-parse", "--abbrev-ref", "@{upstream}"), "origin/dot/whyline-512");
   assert.equal(git("rev-parse", "HEAD"), main);
   assert.equal(origin("rev-parse", "refs/heads/dot/whyline-512"), main);
   assert.equal(origin("tag"), "");
   start(["513", "--base", "origin/parent", "--name", "topic/stack"]);
   assert.equal(git("branch", "--show-current"), "topic/stack");
+  assert.equal(git("rev-parse", "--abbrev-ref", "@{upstream}"), "origin/topic/stack");
   assert.equal(git("rev-parse", "HEAD"), parent);
-  assert.equal(origin("rev-parse", "refs/heads/topic/stack"), parent);
   assert.equal(git("rev-parse", "main"), local);
   assert.equal(origin("rev-parse", "main"), main);
-  assert.throws(() => git("push", "--dry-run", "origin", "HEAD:refs/heads/control"));
+  git("commit", "--allow-empty", "-qm", "next");
+  assert.throws(() => git("push"));
   assert.ok(existsSync(checked));
+  assert.equal(origin("rev-parse", "refs/heads/topic/stack"), parent);
 });
 
 test("引数の誤り、同名、未送信の比較元、通信失敗、未コミットの変更では切り替えも push もしない", t => {
@@ -82,13 +92,11 @@ test("引数の誤り、同名、未送信の比較元、通信失敗、未コ�
   origin("update-ref", "refs/heads/taken", main);
   const before = [git("show-ref"), origin("show-ref")];
   function reject(args: string[], error: RegExp, env?: NodeJS.ProcessEnv) {
-    assert.doesNotMatch(start(args, error, env), /git push /);
-    assert.equal(git("branch", "--show-current"), "main");
-    assert.deepEqual([git("show-ref"), origin("show-ref")], before);
+    assert.doesNotMatch(start(args, error, env), /git (?:switch|push) /);
   }
   for (const args of [[], ["0"], ["1.5"], ["512", "--name"], ["512", "--extra", "a"]]) reject(args, /使い方.*Issue/);
-  reject(["512", "--name", "bad..name"], /--name/);
-  reject(["512", "--base", "main~1"], /--base/);
+  reject(["512", "--name", "bad..name"], /--name には有効な/);
+  reject(["512", "--base", "main~1"], /--base には有効な/);
   reject(["512", "--base", "missing"], /git fetch origin/);
   reject(["512", "--base", "main"], /git fetch origin/);
   for (const name of ["taken", "local-only"]) reject(["512", "--name", name], /すでに.*--name/);
@@ -99,6 +107,8 @@ test("引数の誤り、同名、未送信の比較元、通信失敗、未コ�
   git("add", "work.txt");
   reject(["512"], /未コミット.*退避/);
   assert.equal(git("show", ":work.txt"), "作業中");
+  assert.equal(git("branch", "--show-current"), "main");
+  assert.deepEqual([git("show-ref"), origin("show-ref")], before);
 });
 
 test("照合後に同名のブランチができたら、更新可能な祖先でも同じ SHA でも成功にしない", t => {
@@ -114,9 +124,20 @@ fi`);
   }
 });
 
-test("切り替えた直後に同じ内容のコミットが増えても push しない", t => {
-  const { git, origin, hook, start, local } = fixture(t);
+test("切り替えた直後に送信先が変わるか、同じ内容のコミットが増えたら push しない", t => {
+  const { git, origin, hook, start, local, cwd } = fixture(t);
   const before = origin("show-ref");
+  git("init", "-q", "--bare", "--template=", "../other.git");
+  const config = join(cwd, ".git", "redirect.inc");
+  writeFileSync(config, '[remote "origin"]\n  pushurl = ../other.git\n');
+  const trace = start(["512", "--name", "redirect"], /取得先と push 先/, {
+    GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "includeIf.onbranch:redirect.path", GIT_CONFIG_VALUE_0: config,
+  });
+  assert.match(trace, /git switch /);
+  assert.doesNotMatch(trace, /git push /);
+  assert.equal(git("-C", "../other.git", "for-each-ref"), "");
+  assert.equal(git("branch", "--show-current"), "main");
+
   hook("post-checkout", `git update-ref HEAD ${local}`);
   assert.doesNotMatch(start(["512"], /git status.*git log/), /git push /);
   assert.equal(origin("show-ref"), before);
