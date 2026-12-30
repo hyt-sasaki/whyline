@@ -1,6 +1,6 @@
 // REQ-b8mt: the kit ships four recommended rules, and a project chooses each one with a line in policy/.
 // The guard reads the rules' bodies from the kit. fixtures/policy checks the rules on their own; here each shell form
-// goes through whyline guard. One test on purpose: while REQ-b8mt is pending, every pending test must fail.
+// goes through whyline guard.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chosen, each, guard, product, reason } from "./shell.ts";

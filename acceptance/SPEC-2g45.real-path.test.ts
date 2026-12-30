@@ -1,6 +1,5 @@
 // SPEC-2g45: whether a path is outside the repository is decided by where it really is, not by how it is written.
 // A link inside the repository let `rm -rf link/sub` delete files outside it.
-// One test on purpose: while SPEC-2g45 is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";

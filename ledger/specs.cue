@@ -58,7 +58,7 @@ nodes: "REQ-zs6k": {
 nodes: "REQ-s4mk": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "SPEC（要件の文だけでは決まらない場面で、どうなるかを書く仕様）を、REQ と同じに確かめる。acceptance/ と rules/ のファイル名と、実装待ちの印にある SPEC の ID を読み、REQ-f8py、REQ-8nye、実装の PR に許す印の削除を、SPEC にも同じに当てる。whyline query impact は SPEC も影響を受けるものとして並べ、req の欄に SPEC の ID を入れる"
+	statement: "SPEC（要件の文だけでは決まらない場面で、どうなるかを書く仕様）を、REQ と同じに確かめる。acceptance/ のファイル名と、実装待ちの印にある SPEC の ID を読み、REQ-f8py、REQ-8nye、実装の PR に許す印の削除を、SPEC にも同じに当てる。whyline query impact は SPEC も影響を受けるものとして並べ、req の欄に SPEC の ID を入れる"
 	verify:    "test"
 	category:  "function"
 }
@@ -66,7 +66,7 @@ nodes: "REQ-s4mk": {
 nodes: "REQ-nwaz": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "存在しない ID への参照は違反になる（定義ファイルの中と、テストや規則のファイル名からの参照）"
+	statement: "存在しない ID への参照は違反になる（定義ファイルの中と、受け入れテストのファイル名からの参照）"
 	verify:    "test"
 	category:  "function"
 }
@@ -74,7 +74,7 @@ nodes: "REQ-nwaz": {
 nodes: "REQ-f8py": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "確かめ方が「テスト」の REQ に受け入れテストがない、「規則」の REQ に規則ファイルがないと違反になる。ただし、未決か自由の印（mark）がある SPEC と、SPEC がつながった REQ には求めない"
+	statement: "確かめ方が「テスト」の REQ に受け入れテストがないと違反になる。ただし、未決か自由の印（mark）がある SPEC と、SPEC がつながった REQ には求めない"
 	verify:    "test"
 	category:  "function"
 }
@@ -106,7 +106,7 @@ nodes: "REQ-h2vc": {
 nodes: "SPEC-xwdv": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "利用者が確認の方法（verify）に選べるのは、test と manual だけとする。whyline check は、利用者の定義ファイルに rule と書かれていれば、REQ-gcs4 に従って違反にし、test か manual に変えるよう直し方で案内する。利用者のリポジトリの rules/ にあるルール（.rq）は、ファイル名も中身も読まない。rule を選べるのは、標準ルールを持つ whyline 自身のリポジトリだけとする"
+	statement: "確認の方法（verify）に選べるのは、test と manual だけとする。whyline check は、定義ファイルに rule と書かれていれば、REQ-gcs4 に従って違反にし、test か manual に変えるよう直し方で案内する。利用者のリポジトリの rules/ にあるルール（.rq）は、ファイル名も中身も読まない"
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-f8py"]
@@ -150,7 +150,7 @@ nodes: "SPEC-4wd7": {
 nodes: "REQ-wfs3": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "規則ごとに合格と違反のフィクスチャが 1 つずつなければ落ちる。違反のフィクスチャで赤くならない規則も落ちる"
+	statement: "規則ごとに合格と違反のフィクスチャが 1 つずつなければ落ちる。違反のフィクスチャで赤くならない規則と、同じ ID の受け入れテストがない規則も落ちる"
 	verify:    "test"
 	category:  "function"
 }
@@ -397,7 +397,7 @@ nodes: "REQ-x7kd": {
 nodes: "GROUP-71xh": {
 	kind:  "Group"
 	title: "ツールの契約と配布"
-	reqs:  ["REQ-ndrt", "REQ-tbfe", "REQ-amv5"]
+	reqs:  ["REQ-ndrt", "SPEC-q7vt", "REQ-tbfe", "REQ-amv5"]
 }
 
 nodes: "REQ-ndrt": {
@@ -408,10 +408,19 @@ nodes: "REQ-ndrt": {
 	category:  "function"
 }
 
+nodes: "SPEC-q7vt": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "ツールのカテゴリーは guard、check、derive、query、generate、effect、glue の 7 つにする。Node.js の権限でツールに許すものは、カテゴリーごとに次のとおりとし、これより広げない。guard・check・derive・query は、作業中のリポジトリとキットの読み取りと、子プロセスの起動だけ。generate は、それに加えて、作業中のリポジトリの中への書き込み。effect は、どれも許さない。glue は、利用者のテストを動かすので制限しない"
+	verify:    "test"
+	category:  "constraint"
+	serves:    ["REQ-ndrt"]
+}
+
 nodes: "REQ-tbfe": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "L1 の実行スクリプトのコードが合計 300 行を超えると落ちる。300 行は入口と各ツールの本体に当て、共有の kernel は別に数えて記録する。AGENTS.md が 60 行を超えても落ちる"
+	statement: "マージを止める判定をするコード（L1）が合計 300 行を超えると落ちる。L1 は、コマンドの起動元（src/main.ts）と、カテゴリーが check か guard のツールの本体とする。ほかのツールと共有のコードには上限を付けず、行数を場所ごとに記録する。AGENTS.md が 60 行を超えても落ちる"
 	verify:    "test"
 	category:  "quality"
 }
@@ -1038,9 +1047,6 @@ nodes: "REQ-rym2": {
 	verify:    "test"
 	category:  "function"
 }
-
-// 標準ルールで確認する要件と仕様があるのは、このリポジトリだけ（SPEC-xwdv）。
-verify_methods: ["test", "manual", "rule"]
 
 // 番号を変えずに種類だけを SPEC に変える 27 件（DEC-n5tq）。増やさない。新しい仕様は SPEC- の番号で書く。
 legacy_spec_ids: [

@@ -1,6 +1,5 @@
 // REQ-pjre: `whyline route` picks the heaviest review class that any changed path or the size of the diff
 // asks for. The size limits and how deletions count are DEC-km0x.
-// One test on purpose: while REQ-pjre is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { repo } from "./path-rows.ts";

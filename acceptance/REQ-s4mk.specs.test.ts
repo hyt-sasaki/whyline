@@ -1,6 +1,5 @@
 // REQ-s4mk: a specification (SPEC) is verified the way a requirement is: by the files named for it, by its pending marker
 // and in the list of what a change affects. Its shape is REQ-gcs4, and references to it are REQ-nwaz.
-// One test on purpose: while REQ-s4mk is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GOAL, GROUP, REQ, assertClean, check, ledger, makeRepo, pendingMarker, runTests, spec, violations } from "./run.ts";

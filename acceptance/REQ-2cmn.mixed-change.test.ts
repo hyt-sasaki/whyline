@@ -4,8 +4,6 @@
 // acceptance tests import or read. A file classified as impl stays on the implementation side even
 // when a task or a test uses it. When several prefixes match, the longest one wins.
 // Files called from hook settings are REQ-2vgv.
-// One test on purpose: while REQ-2cmn is pending, every pending test must fail, and the
-// "no violation" cases alone already pass today.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";

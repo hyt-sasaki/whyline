@@ -1,6 +1,5 @@
 // REQ-29tc: whyline test accepts a file only when it ran to the end. Node reports a file that stops early with
 // exit code 0 as passed, so an implementation could pass by calling process.exit(0).
-// One test on purpose: while REQ-29tc is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GOAL, REQ, GROUP, assertClean, ledger, makeRepo, pendingMarker, runTests, violations } from "./run.ts";

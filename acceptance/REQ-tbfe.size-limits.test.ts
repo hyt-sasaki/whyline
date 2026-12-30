@@ -1,5 +1,5 @@
 // REQ-tbfe: the code that can block a merge (L1) stays short enough to read through, and so does AGENTS.md.
-// L1 is the entry point plus every tool whose category is guard or check (docs/spec/design-first.md).
+// L1 is the entry point plus every tool whose category is guard or check.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";

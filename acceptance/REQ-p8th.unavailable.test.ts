@@ -1,6 +1,5 @@
 // REQ-p8th: when the project chose rules that cannot be evaluated, whyline guard does not block. It tells the agent
 // every time, and whyline check returns "cannot evaluate" (REQ-fk92's exit code 2).
-// One test on purpose: while REQ-p8th is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
