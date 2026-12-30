@@ -191,7 +191,7 @@ nodes: "REQ-w6k2": {
 nodes: "GROUP-qv2f": {
 	kind:  "Group"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-6edn", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "SPEC-7dhv", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "SPEC-2g45", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
+	reqs:  ["REQ-pjre", "REQ-6edn", "SPEC-92k8", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "SPEC-7dhv", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "SPEC-2g45", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
 }
 
 nodes: "REQ-pjre": {
@@ -210,6 +210,15 @@ nodes: "REQ-6edn": {
 	verify:    "test"
 	category:  "interface"
 	serves:    ["REQ-w3ny"]
+}
+
+nodes: "SPEC-92k8": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "whyline route に --text を付けると、REQ-6edn の JSON の代わりに、レビューの区分の名前（「全部読む」「要求とテストの差分だけ読む」「読まずにマージ」のどれか 1 つ）と、JSON の reasons にある理由のすべてを、人が読む文で標準出力に出す。--base と一緒に使え、終了コードと、評価できないときの振る舞いは変わらない"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-d5fk"]
 }
 
 nodes: "REQ-w3ny": {
@@ -432,7 +441,7 @@ nodes: "REQ-vvf7": {
 nodes: "GROUP-m6nf": {
 	kind:  "Group"
 	title: "雛形とスキル"
-	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-pap6", "REQ-w9qt", "SPEC-5wnr", "REQ-tv22", "REQ-bt3z"]
+	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-n6vc", "REQ-pap6", "REQ-w9qt", "SPEC-5wnr", "REQ-tv22", "REQ-bt3z"]
 }
 
 nodes: "REQ-mvyg": {
@@ -449,6 +458,41 @@ nodes: "REQ-csb2": {
 	statement: "whyline init を実行したリポジトリの mise run check は、受け入れテストも実行し、失敗したテストと、通ったのに残っている実装待ちの印を違反として止める。実装待ちのテストを調べる TypeScript がないときは、入れるコマンドを示して止まる"
 	verify:    "test"
 	category:  "function"
+}
+
+nodes: "REQ-d5fk": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "whyline init を実行したリポジトリでは、手元と同じ検査と、検査が通った変更のレビューの区分の表示を、コードを置くサービスの種類に頼らず、どの CI でも手元でも同じに動かせる。検査が落ちた変更には区分を出さない"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "SPEC-c7ht": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "whyline init を実行したリポジトリの mise run ci は、手元と同じ mise run check を動かし、通ったときだけ、レビューの区分とその理由を標準出力に出す。検査が落ちたら、標準出力には何も出さず、失敗で終わる。検査の出力は標準エラーに出す。コードを置くサービスの種類には頼らず、どの CI でも手元でも同じに動く"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-d5fk"]
+}
+
+nodes: "SPEC-80xn": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "whyline init が GitHub 用に置く .github/workflows/check.yml は、PR を出すたびに mise run ci（SPEC-c7ht）を動かし、合否を PR に出す。標準出力に出た区分と理由は、実行結果の要約に足す。動くきっかけは pull_request だけ、権限は contents の読み取りだけにする。使う action はどれもコミットの SHA で固定する。履歴をすべて取り出し、npm ci のあとに mise run ci を 1 回動かす。検査と区分の処理は、このファイルに書かない"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-d5fk"]
+}
+
+nodes: "SPEC-n6vc": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "whyline init は、--ci で選んだサービスの CI の設定を置く。使える値は github と none で、付けなければ github と同じにする。none なら CI の設定だけを置かない。ほかの値なら、使える値を標準エラーに出し、何も置かずに終了コード 2 で終わる。選んだ値は残さず、再実行のときも、そのとき付けた --ci で決める"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-d5fk"]
 }
 
 nodes: "REQ-pap6": {

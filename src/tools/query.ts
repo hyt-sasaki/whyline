@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX } from "../kernel/evaluability.ts";
@@ -74,7 +75,8 @@ async function query(args: string[]): Promise<void> {
       DELETE { ?goal :status "active" }
       INSERT { ?goal :status "done" }
       WHERE  { ?goal a :Goal ; :status "active" }`);
-    const rule = join(kit, "rules/REQ-7hcx.goal-completion.rq");
+    const spec = join(kit, "rules/SPEC-7hcx.goal-completion.rq");
+    const rule = existsSync(spec) ? spec : join(kit, "rules/REQ-7hcx.goal-completion.rq");
     for (const { id } of runRule(graph.store, rule)) unfinished.add(id);
   }
   const tests = isImpact ? Map.groupBy(acceptanceTests("."), (file) => file.req) : undefined;

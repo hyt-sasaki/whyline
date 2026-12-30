@@ -571,3 +571,13 @@ nodes: "DEC-a9pd": {
 	revisit_if:    "need を読まずに仕様を決めたための手戻りが 2 回起きたとき"
 	depends_on:    ["REQ-7rj7", "GOAL-9bj3"]
 }
+
+nodes: "DEC-gdf6": {
+	kind:          "Decision"
+	title:         "PR の検査は mise run ci にまとめ、CI の設定はサービスごとにそれを呼ぶだけにする。付けなければ GitHub 用を置く"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "利用者が GitHub を使うとは限らないので、検査と区分の処理を特定のサービスに縛らない（DEC-m3kv と同じ考え）。mise.toml のタスクに置けば、どの CI でも手元でも同じに動き、受け入れテストも CI なしで確かめられる。サービスを足すときは、呼ぶだけの設定と、その仕様とテストを足す。拡張の仕組みは作らない。既定は、広く使われている GitHub にする。区分は変えた場所と大きさだけで決まり、落ちた変更も「読まずにマージ」になりうるので、検査が通ったときだけ出す。共有ワークフローを呼ぶ形は、バージョンを 2 か所で上げるので選ばない"
+	revisit_if:    "GitHub 以外のサービスの設定を配るとき、または、置いたファイルをキットの更新のたびに直すことになったとき"
+	depends_on:    ["REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-n6vc", "SPEC-92k8", "DEC-m3kv"]
+}

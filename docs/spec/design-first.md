@@ -136,7 +136,7 @@ auto_max_lines: 400
 | `ledger/` | package 宣言だけの骨組み。型はキットの `schema.cue` を使う |
 | `paths.cue` | 既定の分類（検査側・契約・自由） |
 | `mise.toml` | キットのレシピを `import` する 1 行と、製品固有のレシピを書く場所 |
-| `.github/workflows/check.yml` | キットの再利用可能ワークフローを、コミットを固定して呼ぶ |
+| `.github/workflows/check.yml` | GitHub 用。PR ごとに `mise run ci` を動かし、その出力を実行結果の要約に足す |
 | `.github/ISSUE_TEMPLATE/inconsistency.yml` | 必須項目つきのテンプレート |
 | `apm.yml` | キットの APM パッケージへの依存 |
 
