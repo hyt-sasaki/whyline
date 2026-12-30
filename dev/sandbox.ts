@@ -24,7 +24,7 @@ function initialized(): string {
   unlinkSync(tarball);
   git("init", "-q", "-b", "main");
   execFileSync(join(dir, "node_modules", ".bin", "whyline"), ["init"], { cwd: dir, stdio: "pipe" });
-  git("add", "--", "mise.toml", "mise.lock", "ledger");
+  git("add", "-A", "--", ".", ":!node_modules");
   git("-c", "user.name=Whyline Sandbox", "-c", "user.email=sandbox@example.invalid",
     "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-qm", "whyline init");
   return template = dir;
