@@ -28,16 +28,22 @@ test("エージェントが送る形を変えて、どのファイルの編集�
 });
 
 test("定義ファイルを読めないときは、編集のたびに理由を知らせる", () => {
+  // GIVEN 定義ファイルを読める、実装側のブランチ
   const broken = implementationBranch();
   const opposite = broken.edit("rules/a.rq");
-  assert.equal(JSON.parse(broken.guard(opposite).stdout).hookSpecificOutput.permissionDecision, "deny"); // 読めれば止める
+  // THEN 検査側の編集は止まる
+  assert.equal(JSON.parse(broken.guard(opposite).stdout).hookSpecificOutput.permissionDecision, "deny");
 
+  // WHEN 定義ファイルを読む cue がない
   const withoutCue = { PATH: pathWithoutCue() };
+  // THEN 止めずに、毎回理由を知らせる
   assertTold(broken.guard(opposite, withoutCue));
   assertTold(broken.guard(opposite, withoutCue)); // 2 回目も知らせる
 
+  // WHEN 定義ファイルの書き方が壊れている
   writeFileSync(join(broken.dir, "ledger/paths.cue"), "package ledger\npaths: {");
-  assert.match(assertTold(broken.guard(opposite)), /paths\.cue/); // どのファイルを直すかが分かる
+  // THEN 止めずに、直すファイルを理由に書いて知らせる
+  assert.match(assertTold(broken.guard(opposite)), /paths\.cue/);
 });
 
 test("編集前のフックの呼び出しだと分からなければ、答えを返さず、理由を標準エラーに出す", () => {
