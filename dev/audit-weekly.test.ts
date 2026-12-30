@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { readPrevious, recordWeekly, weeklyModelRules, type WeeklyRun } from "./audit-weekly.ts";
 import { weeklyEnv, type TestTime } from "./weekly-reporter.ts";
@@ -23,6 +23,97 @@ function run(...tests: TestTime[]): WeeklyRun {
 function timing(file: string, durationMs: number): TestTime {
   return { id: [file, ["same"], 1], durationMs };
 }
+
+function sourceRepo(t: TestContext) {
+  const cwd = temporary(t);
+  const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
+  git("init", "-q", "-b", "main");
+  const history = join(cwd, ".git", "whyline-weekly.jsonl");
+  const file = join(cwd, "previous.md");
+  function write(path: string, lines: number | string) {
+    mkdirSync(dirname(join(cwd, path)), { recursive: true });
+    writeFileSync(join(cwd, path), typeof lines === "string" ? lines : "/* comment\n * only */\n\n" + "void 0; // code\n".repeat(lines));
+  }
+  function save() {
+    git("add", "src");
+    git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "source");
+    return { ...run(timing("a", 1)), commit: git("rev-parse", "HEAD") };
+  }
+  return { cwd, history, file, write, save };
+}
+
+test("前回の報告の commit から場所別に数え直し、2 割を超えた場所だけに対応を求める", (t) => {
+  const { cwd, history, file, write, save } = sourceRepo(t);
+  write("src/kernel/core.ts", 100);
+  write("src/external/io.ts", 100);
+  write("src/empty/file.ts", 0);
+  write("src/old/deleted.ts", 40);
+  const first = save();
+  const initial = recordWeekly(history, first, true);
+  assert.match(initial, /src\/kernel\/.*100.*—/);
+  assert.doesNotMatch(initial, /理由か、分ける案を書く|上位 3 件/);
+  // The visible numbers are not a baseline. The previous report takes precedence over newer local history.
+  writeFileSync(file, initial.replaceAll(" 100 ", " 500 "));
+  write("src/kernel/core.ts", 120);
+  write("src/external/io.ts", 121);
+  write("src/empty/file.ts", 3);
+  write("src/new/sub/a|b.ts", 30);
+  rmSync(join(cwd, "src/old/deleted.ts"));
+  const current = save();
+  write("src/kernel/core.ts", 999);
+  const local = recordWeekly(history, current, true);
+  const report = recordWeekly(history, current, true, readPrevious(file));
+  assert.equal(report, local);
+  assert.match(report, /src\/kernel\/.*120.*\+20/);
+  assert.match(report, /src\/external\/.*121.*\+21.*理由か、分ける案を書く/);
+  assert.equal(report.match(/理由か、分ける案を書く/g)?.length, 1);
+  assert.match(report, /src\/empty\/.*\+3.*前回 0 行/);
+  assert.match(report, /src\/new\/.*30.*\+30/);
+  assert.match(report, /src\/old\/.* 0 .* -40/);
+  assert.deepEqual(report.split("\n").filter(line => line.startsWith("- <code>src/")), [
+    "- <code>src/old/deleted.ts</code>　-40 行",
+    "- <code>src/new/sub/a&#124;b.ts</code>　+30 行",
+    "- <code>src/external/io.ts</code>　+21 行",
+  ]);
+  assert.deepEqual(readFileSync(history, "utf8").trim().split("\n").map(line => JSON.parse(line)), [first, current, current]);
+  writeFileSync(file, report);
+  assert.equal(readPrevious(file).commit, current.commit);
+});
+
+test("前回と同じ行数、前回の commit 不明、今回の未集計を区別する", (t) => {
+  const { history, file, write, save } = sourceRepo(t);
+  write("src/external/io.ts", 121);
+  const current = save();
+  writeFileSync(file, recordWeekly(history, current, true));
+  const same = recordWeekly(history, current, true);
+  assert.match(same, /行数が変わったファイルはありません/);
+  assert.doesNotMatch(same, /理由か、分ける案を書く/);
+  const unknown = recordWeekly(history, current, true, { ...readPrevious(file), commit: "f".repeat(40) });
+  assert.match(unknown, /前回の commit .*差は不明/);
+  assert.match(unknown, /src\/external\/.*121.*—/);
+  assert.doesNotMatch(unknown, /理由か、分ける案を書く|上位 3 件/);
+  const missing = recordWeekly(history, { ...current, commit: "f".repeat(40) }, true);
+  assert.match(missing, /未集計です。今回の commit/);
+  assert.doesNotMatch(missing, /src\/external\/|理由か、分ける案を書く|上位 3 件/);
+  assert.match(missing, /whyline-weekly-durations/);
+});
+
+test("過去のツールは実行せずにその版の分類を読み、増減の幅が同じならパス順で示す", (t) => {
+  const { history, write, save } = sourceRepo(t);
+  const tool = "src/tools/extra.ts";
+  write(tool, 'export const meta = { category: "guard" };\nthrow new Error("do not run");');
+  write("src/b.ts", 2);
+  write("src/a.ts", 1);
+  recordWeekly(history, save(), true);
+  write(tool, 'export const meta = { category: "query" };\nthrow new Error("do not run");');
+  write("src/b.ts", 1);
+  write("src/a.ts", 2);
+  const report = recordWeekly(history, save(), true);
+  assert.match(report, /<code>L1<\/code>.* 0 .* -2/);
+  assert.match(report, /src\/tools\/.* 2 .* \+2/);
+  assert.match(report, /src\/a\.ts<\/code>　\+1 行\n- <code>src\/b\.ts<\/code>　-1 行/);
+  assert.doesNotMatch(report, /extra\.ts|理由か、分ける案を書く/);
+});
 
 test("点検した版で未検証のモデルを規則ごとに毎週示し、すべて確かめたら手順も見出しも出さない", (t) => {
   const cwd = temporary(t);

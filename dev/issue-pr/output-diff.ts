@@ -42,7 +42,7 @@ export const scenes: Scene[] = [
   { name: "GROUP の参照先がない", ledger: group },
   { name: "決定の参照先がない", ledger: decision("0001", ["DEC-9999"]) },
   { name: "受け入れテストがない", ledger: valid.replace("manual", "test") },
-  { name: "規則がない", ledger: valid.replace("manual", "rule") },
+  { name: "確認の方法に rule を選ぶ", ledger: valid.replace("manual", "rule") },
   { name: "実装待ちの印がある", ledger: valid + '\npending: "REQ-0001": true' },
   { name: "完了条件のない GOAL が完了済み", ledger: done },
   { name: "次の GOAL を始められる", ledger: done + "\n" + planned },

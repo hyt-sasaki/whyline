@@ -2,7 +2,8 @@ import { defineConfig } from "oxlint";
 import tsconfig from "./tsconfig.json" with { type: "json" };
 
 export default defineConfig({
-  ignorePatterns: ["**/*", ...tsconfig.include.map((dir) => `!/${dir}/**/*.{ts,tsx,cts,mts}`)],
+  ignorePatterns: ["**/*", ...tsconfig.include.map((dir) => `!/${dir}/**/*.{ts,tsx,cts,mts}`),
+    "!/{src,dev}/external/**/*.{js,jsx,cjs,mjs}"],
   options: { typeAware: true, respectEslintDisableDirectives: false },
   categories: { correctness: "error" },
   rules: {
@@ -28,5 +29,9 @@ export default defineConfig({
   overrides: [{
     files: ["dev/github/**", "dev/**/*.test.ts"],
     rules: { "no-restricted-imports": "off" },
+  }, {
+    // import した名前の再公開を止める。export … from は check:deps が検出する。
+    files: ["src/external/**", "dev/external/**"],
+    rules: { "unicorn/prefer-export-from": "error" },
   }],
 });

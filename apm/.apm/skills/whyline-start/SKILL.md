@@ -92,9 +92,9 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
     }
     ```
 
-    受け入れテストで確かめるなら `verify` を `"test"`、規則で確かめるなら `"rule"` にして手順 11 に進む。
+    受け入れテストで確かめるなら `verify` を `"test"` にして手順 11 に進む。
 
-11. 自動で確かめる REQ には受け入れテストか規則を用意する。受け入れテストは `acceptance/<REQ の ID>.<確かめること>.test.ts` に `node:test` で書く。
+11. 自動で確かめる REQ には受け入れテストを用意する。受け入れテストは `acceptance/<REQ の ID>.<確かめること>.test.ts` に `node:test` で書く。
     未実装なら [whyline-change の手順 4](../whyline-change/SKILL.md) に従って実装待ちの印を付ける。
 12. `mise run check` を実行し、`whyline check` が違反を報告したら `message` と `fix` を読んで対応し、再実行する。
     実装待ちのテストで `pending` と失敗の内容が表示されても、ほかの検査が通れば `mise run check` の終了コードは 0 になる。
