@@ -19,5 +19,4 @@ jobs:
           install_args: --locked
           cache: false
       - run: npm ci
-      - run: mise run check
-      - run: ./node_modules/.bin/whyline route --text >> "$GITHUB_STEP_SUMMARY"
+      - run: mise run ci >> "$GITHUB_STEP_SUMMARY"

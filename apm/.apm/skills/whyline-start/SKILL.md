@@ -22,10 +22,12 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    同じコミットのスキルとフックをすでに入れていれば、手順 7 に進む。
 5. GitHub から入れる場合は `apm install "hyt-sasaki/whyline/apm#<コミット SHA>" --target claude,codex` を実行し、手順 7 に進む。
 6. 手元の配布元で試す場合は `apm install "<同じコミットの配布元の絶対パス>/apm" --target claude,codex` を実行する。
-7. `./node_modules/.bin/whyline init` を実行し、生成された `mise.toml` の内容を確認してから `mise trust` を実行する。
-   `whyline init` は質問しない。
-   `whyline init` は `.github/workflows/check.yml` がなければ作成する。
-   このファイルを使って GitHub Actions が PR ごとに `mise run check` を実行し、検査が通ったときだけ実行結果の要約にレビューの区分と理由を表示する。
+7. GitHub を使う場合は `./node_modules/.bin/whyline init` を、使わない場合は `./node_modules/.bin/whyline init --ci none` を実行する。
+   `whyline init` は質問しない。生成された `mise.toml` の内容を確認してから `mise trust` を実行する。
+
+   `--ci` を省くか `--ci github` を指定すると、`.github/workflows/check.yml` がなければ作成する。作成したファイルには、GitHub Actions で PR ごとに `mise run ci` を実行する設定が入っている。
+   `--ci none` ならこのファイルは作らないので、手順 8 の対象から外し、自分の CI から `mise run ci` を呼ぶ。
+   `mise run ci` は `mise run check` が通ったときだけレビューの区分と理由を出力する。生成した GitHub Actions の設定では、この出力が実行結果の要約に載る。
 
    推奨の四つ（強制 push、`git reset --hard`、`git clean`、作業フォルダーの外の `rm -rf`）のうち、実行前に止めたいものを利用者に聞く（複数可、なしでもよい）。
    `git push --force-with-lease` と `git clean -n` は許すが、最後の決まりを選ぶと作業フォルダーの外にある `/tmp` のファイルを消す `rm -rf` も止める。
