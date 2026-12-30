@@ -10,12 +10,9 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 3. 新しいプロジェクトのルートで作業し、まだ Git リポジトリでなければ `git init -b main` を実行する。
 4. 配布元のルートで `git rev-parse HEAD` が出すコミット SHA を記録し、そのコミットで `npm ci` と `npm pack` をこの順に実行する。
    `@types/node` は配布元の `src/template/mise.toml` にある Node.js と同じメジャーバージョンを選ぶ。
-   新しいプロジェクトのルートに戻り、`mkdir -p vendor` を実行する。
-   `npm pack` で作ったファイルを `cp "<配布物のパス>.tgz" vendor/whyline-kit.tgz` でコピーする。
-   例えば Node.js 24 なら `npm install --save-dev "./vendor/whyline-kit.tgz" typescript @types/node@24` で `@whyline/kit` の CLI と型検査に必要なパッケージを入れる。
+   新しいプロジェクトのルートに戻り、例えば Node.js 24 なら `npm install --save-dev "<配布物のパス>.tgz" typescript @types/node@24` で `@whyline/kit` の CLI と型検査に必要なパッケージを入れる。
    受け入れテストで `import.meta` を使えるように、インストール後に `npm pkg set type=module` を実行する。
    `package.json` に `"type": "commonjs"` があっても、このコマンドで `"type": "module"` に書き換わる。
-   `package.json` と `package-lock.json` で `@whyline/kit` の参照先が `file:vendor/whyline-kit.tgz` になっていることを確認する。
 
    記録した SHA のスキルとフックをまだ入れていなければ、GitHub から入れる手順 5 と、手元の配布元から入れる手順 6 のどちらか一方を選ぶ。
    別の環境でも検査するなら手順 5 を選ぶ（手順 6 では検査時に配布元の `apm/` が同じ場所に必要になる）。
@@ -58,15 +55,8 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    新しいプロジェクトにまだコミットがなければ、変更を検査するための比較元はなくてよい。
    すでにコミットがあれば、比較元の `origin/main` または `main` を確認する。
    `whyline guard` は `origin/main`（なければ `main`）の `policy/` を読むので、止めたい操作を選んだ場合は `policy/shell.rego`（分類は `check`）も最初のコミットに含める。
-   `ledger/paths.cue` の末尾に次の 1 行を追加し、手順 4 でコピーした配布物を `package.json` と同じ分類にする。
-
-   ```cue
-   paths: "vendor/": "hard"
-   ```
-
    最初のコミットを作る前に、`git status --short --untracked-files=all` でファイルの一覧を確認する。
-   配布物が一覧になければ、複製先で `npm ci` が失敗するので、`.gitignore` を直してもう一度確認する。
-   手順 7 で作成した `.github/workflows/check.yml` が一覧になければ、同様に `.gitignore` を確認する。
+   手順 7 で `.github/workflows/check.yml` を作成した場合は、このファイルが一覧にあることを確認する。コミットに含めないと、GitHub Actions で PR ごとの検査が実行されない。
    一覧に出たすべてのファイルを `main` の最初のコミットに含める。
    コミットしたら `./node_modules/.bin/whyline check` を実行し、分類のないファイルが報告されたら `fix` に従って `ledger/paths.cue` を直す。
 

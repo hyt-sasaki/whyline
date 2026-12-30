@@ -192,7 +192,7 @@ auto_max_lines: 400
 
 | パッケージ | 中身 | 製品側での固定 |
 | --- | --- | --- |
-| npm | CLI（`whyline`）、`ledger/schema.cue`、`rules/`、`queries/`、`config/`、`templates/` | package.json に git のコミットを指定し、package-lock.json で固定 |
+| npm | CLI（`whyline`）、`ledger/schema.cue`、`rules/`、`queries/`、`config/`、`templates/` | package.json に GitHub Release の配布ファイルの URL を指定し、package-lock.json で固定（DEC-r7wk） |
 | APM | `apm/` 以下のスキル、フック、エージェント向けの指示 | apm.yml と apm.lock.yaml。`apm audit --ci` を `mise run check` に入れる |
 
 - **npm の配布形式と理由**は[決定の定義](../../ledger/decisions.cue)の DEC-2236、実際の組み立て方は[`package.json`](../../package.json)の `prepack` を参照してください（[#20](https://github.com/hyt-sasaki/whyline/issues/20)）。
