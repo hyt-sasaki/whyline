@@ -24,6 +24,9 @@ description: whyline の Issue や PR のタイトルと本文を書くとき、
 対象の REQ、やってよい範囲、終わりの条件を書く。GOAL の開始や REQ の変更では次の欄も加える。依存は Issue の blocked by で表す。
 定義ファイルにある REQ の中身と、`AGENTS.md` にある全作業に共通の終わりの条件は写さない。
 
+「やってよい範囲」の 2 か所以上に、同じ値や取り決めをそろえて書くことになるなら、[tidy-first](../tidy-first/SKILL.md) の順に、先に直すかと、弱い形に移せるかを決め、直したあとの形を範囲に書く。移さないなら理由を 1 行書く。
+#441 は、配布ファイルの置き場所 `vendor/` を手順書と `paths.cue` の両方に書く計画だったが、そろえる場所が 2 つになることに触れなかった。そのとおりに作った #463 は、レビューの最後で直すことになった。
+
 ### 計画で影響する REQ と決定を調べる
 
 GOAL を始めるときと、REQ を変える Issue を書くときは、直近の[点検](../design-viewpoints/milestone-review.md) Issue の Artifacts から[機能の独立](../design-viewpoints/viewpoints/VIEW-p4k7.functional-independence.md)の表 1 を引く。
@@ -164,14 +167,6 @@ README のコマンド例、CLI のメッセージ、JSON のキー名、`.githu
 ### 指摘や失敗を受けたとき
 
 初めての指摘や失敗でも、過去の Issue や PR で似た問題をどう防いだかを調べる。
-今の規則や検査でどこまで防げるかを確かめ、表の上から順に、まだ防げないことだけを次の行で考える。
-
-| 防ぎ方 | 考えること | whyline の実例 |
-| --- | --- | --- |
-| 1. 消す | 間違いのもとになる作業や写しをなくせないか。 | [PR #137](https://github.com/hyt-sasaki/whyline/pull/137) では `docs/spec/` に重ねて書いていた目的と要求の一覧を定義ファイルへのリンクに替え、写しの更新漏れを防いだ。 |
-| 2. 1 つの正から生成する | 同じ情報を複数の場所で使うなら、元のデータを 1 つにできないか。 | [PR #188](https://github.com/hyt-sasaki/whyline/pull/188) では固定 Issue と GitHub Pages のロードマップを同じ集計から作り、完了した Issue の数え方をそろえた。 |
-| 3. 型・配置・権限で書けなくする | 誤った組み合わせを許さない形にできないか。 | [PR #148](https://github.com/hyt-sasaki/whyline/pull/148) では開発用の道具を `dev/` に移した。製品から道具を import すると `rootDir`（`src/`）の外を参照するため、配布物の組み立てが止まる。 |
-| 4. 操作・雛形・既定値に束ねる | いつもの操作で必要な手順も済ませられないか。 | [PR #129](https://github.com/hyt-sasaki/whyline/pull/129) では説明資料の検査と掲載を `mise run artifacts:put` にまとめた。このコマンドは検査に通った資料だけを載せる。 |
-| 5. 検査する | 何を見逃すおそれが残るか。ここで初めて検査の置き場所を決める。 | [PR #167](https://github.com/hyt-sasaki/whyline/pull/167) では指示ファイルと規則の一覧で ID が食い違うときに手元で直せるよう、`check:instructions` を手元と週次の点検に置いた。 |
+今のルールや検査でどこまで防げるかを確かめ、残りは [fix-by-structure](../fix-by-structure/SKILL.md) の型を上から順に当てる。
 
 検査を足すときは既存の検査との重複を避け、CI の費用と待ち時間に見合うかを[CI に置く検査](../../../.github/workflows/AGENTS.md)の基準に照らす。
