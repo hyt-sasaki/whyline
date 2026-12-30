@@ -397,7 +397,7 @@ nodes: "REQ-x7kd": {
 nodes: "GROUP-71xh": {
 	kind:  "Group"
 	title: "ツールの契約と配布"
-	reqs:  ["REQ-ndrt", "REQ-tbfe", "REQ-amv5"]
+	reqs:  ["REQ-ndrt", "SPEC-q7vt", "REQ-tbfe", "REQ-amv5"]
 }
 
 nodes: "REQ-ndrt": {
@@ -408,10 +408,19 @@ nodes: "REQ-ndrt": {
 	category:  "function"
 }
 
+nodes: "SPEC-q7vt": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "ツールのカテゴリーは guard、check、derive、query、generate、effect、glue の 7 つにする。Node.js の権限でツールに許すものは、カテゴリーごとに次のとおりとし、これより広げない。guard・check・derive・query は、作業中のリポジトリとキットの読み取りと、子プロセスの起動だけ。generate は、それに加えて、作業中のリポジトリの中への書き込み。effect は、どれも許さない。glue は、利用者のテストを動かすので制限しない"
+	verify:    "test"
+	category:  "constraint"
+	serves:    ["REQ-ndrt"]
+}
+
 nodes: "REQ-tbfe": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "L1 の実行スクリプトのコードが合計 300 行を超えると落ちる。300 行は入口と各ツールの本体に当て、共有の kernel は別に数えて記録する。AGENTS.md が 60 行を超えても落ちる"
+	statement: "マージを止める判定をするコード（L1）が合計 300 行を超えると落ちる。L1 は、コマンドの起動元（src/main.ts）と、カテゴリーが check か guard のツールの本体とする。ほかのツールと共有のコードには上限を付けず、行数を場所ごとに記録する。AGENTS.md が 60 行を超えても落ちる"
 	verify:    "test"
 	category:  "quality"
 }
