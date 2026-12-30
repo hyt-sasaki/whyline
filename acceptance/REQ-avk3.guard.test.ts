@@ -82,9 +82,12 @@ test("リンクや .. を通しても、たどった先のファイルで判定�
 });
 
 test("Codex のパッチは、中に書かれたファイルを 1 つずつ判定する", () => {
-  implementation.stops(patch("*** Add File: rules/b.rq", "+x"), ["rules/b.rq"]);
+  // どちらの側でもないファイルが先にあっても、止める編集のパスは全部理由に出す。
+  implementation.stops(
+    patch(update("docs/a.md"), update("rules/other.rq"), "*** Add File: rules/b.rq", "+x", "*** Delete File: rules/a.rq"),
+    ["rules/other.rq", "rules/b.rq", "rules/a.rq"],
+  );
   implementation.stops(patch("*** Update File: src/a.ts", "*** Move to: rules/moved.ts", "@@", "-", "+x"), ["rules/moved.ts"]);
-  implementation.stops(patch(update("docs/a.md"), "*** Delete File: rules/a.rq"), ["rules/a.rq"]);
   // Codex のパスは、フックが動いたフォルダーから数える。
   implementation.stops(patch(update("../rules/a.rq")), ["rules/a.rq"], { cwd: implementation.path("src") });
   // 追加する行の中にある「*** Update File」は、ファイルの指定ではない。
