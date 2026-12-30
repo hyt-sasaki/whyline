@@ -51,6 +51,7 @@ function checkDeps(t: TestContext, sources: Record<string, string>, kit = KIT) {
     "src/main.ts": 'import "./tools/read.ts";',
     "src/tools/read.ts": 'export type { Data } from "../kernel/data.ts";',
     "src/kernel/data.ts": "export type Data = string;",
+    "dev/tool.ts": "export {};",
     ...sources,
   });
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
@@ -67,6 +68,27 @@ test("check:deps allows main → tools → kernel", (t) => {
   assert.match(result.stdout, /2 dependencies cruised/);
 });
 
+test("check:deps allows imports in both directions between dev folders without a file cycle", (t) => {
+  const result = checkDeps(t, {
+    "dev/a/start.ts": 'import "../b/read.ts";',
+    "dev/b/read.ts": 'import "../a/data.ts";',
+    "dev/a/data.ts": "export {};",
+  });
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.match(result.stdout, /4 dependencies cruised/);
+});
+
+test("check:deps fails when dev files are referenced but none are analyzed", (t) => {
+  const kit = copyKit(t);
+  symlinkSync(join(KIT, "node_modules"), join(kit, "node_modules"), "dir");
+  const options = { tsConfig: { fileName: "tsconfig.json" }, tsPreCompilationDeps: true, doNotFollow: { path: "^dev/" } };
+  writeFileSync(join(kit, "config/dependency-cruiser.cjs"), "module.exports = " + JSON.stringify({ options }));
+  const result = checkDeps(t, { "src/main.ts": 'import "../dev/tool.ts";' }, kit);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stderr, /解析したモジュールが 0 件です。dev\//);
+  assert.equal(result.stdout, "");
+});
+
 for (const [name, sources, rule, fix] of [
   ["a type import from kernel to tools", {
     "src/kernel/a.ts": 'import type { Data } from "../tools/read.ts"; export type A = Data;',
@@ -81,12 +103,21 @@ for (const [name, sources, rule, fix] of [
     "src/kernel/a.ts": 'import "./b.ts";',
     "src/kernel/b.ts": 'import "./a.ts";',
   }, "no-cycles", "共通部分を src/kernel/ の別のファイルに移し"],
+  ["a cycle inside dev", {
+    "dev/a.ts": 'import "./b.ts";',
+    "dev/b.ts": 'import "./a.ts";',
+  }, "no-dev-cycles", "共通部分を dev/ の別のファイルに分け"],
+  ["a cycle of type imports inside dev", {
+    "dev/a.ts": 'import type { B } from "./b.ts"; export type A = { b: B };',
+    "dev/b.ts": 'import type { A } from "./a.ts"; export type B = { a: A };',
+  }, "no-dev-cycles", "共通部分を dev/ の別のファイルに分け"],
 ] as const) {
   test("check:deps rejects " + name + " and suggests a fix", (t) => {
     const { status, stdout, stderr } = checkDeps(t, sources);
     assert.equal(status, 1, stderr + stdout);
     assert.ok(stdout.includes(rule), stdout);
     assert.ok(stdout.includes(fix), stdout);
+    for (const file of Object.keys(sources)) assert.ok(stdout.includes(file), stdout);
   });
 }
 
