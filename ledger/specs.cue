@@ -3,7 +3,7 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-zdez", "REQ-fk92", "SPEC-8wxb", "REQ-h2vc", "REQ-e3mf", "REQ-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "SPEC-r7nq", "REQ-zdez", "REQ-fk92", "SPEC-8wxb", "REQ-h2vc", "REQ-e3mf", "REQ-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
 }
 
 nodes: "REQ-t6kc": {
@@ -101,6 +101,15 @@ nodes: "REQ-h2vc": {
 	statement: "変更の影響を受ける要件とテストが、直す前に分かる"
 	verify:    "test"
 	category:  "function"
+}
+
+nodes: "SPEC-r7nq": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "whyline check は、製品の rules/ の直下にあって名前が REQ か SPEC の ID で始まる規則（.rq）も、キットの規則と同じに実行し、見つけた違反を出して、最後の 1 行の rules に数える。製品の規則が規則として読めないか、id・message・fix のいずれかを返さなければ、そのファイルのパスを標準エラーに出し、評価できない（REQ-fk92 の 2）を返す。キットのリポジトリでは、同じ規則を 2 度は実行しない"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-f8py"]
 }
 
 nodes: "SPEC-8wxb": {
@@ -432,7 +441,7 @@ nodes: "REQ-vvf7": {
 nodes: "GROUP-m6nf": {
 	kind:  "Group"
 	title: "雛形とスキル"
-	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-d5fk", "SPEC-80xn", "REQ-pap6", "REQ-w9qt", "REQ-tv22", "REQ-bt3z"]
+	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-n6vc", "REQ-pap6", "REQ-w9qt", "SPEC-5wnr", "REQ-tv22", "REQ-bt3z"]
 }
 
 nodes: "REQ-mvyg": {
@@ -454,15 +463,33 @@ nodes: "REQ-csb2": {
 nodes: "REQ-d5fk": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "whyline init を実行したリポジトリでは、PR を出すたびに、手元と同じ mise run check が GitHub Actions で動き、結果が PR に出る。検査が通った PR には、レビューの区分とその理由も出す。検査が落ちた PR には区分を出さない"
+	statement: "whyline init を実行したリポジトリでは、手元と同じ検査と、検査が通った変更のレビューの区分の表示を、コードを置くサービスの種類に頼らず、どの CI でも手元でも同じに動かせる。検査が落ちた変更には区分を出さない"
 	verify:    "test"
 	category:  "function"
+}
+
+nodes: "SPEC-c7ht": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "whyline init を実行したリポジトリの mise run ci は、手元と同じ mise run check を動かし、通ったときだけ、レビューの区分とその理由を標準出力に出す。検査が落ちたら、標準出力には何も出さず、失敗で終わる。検査の出力は標準エラーに出す。コードを置くサービスの種類には頼らず、どの CI でも手元でも同じに動く"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-d5fk"]
 }
 
 nodes: "SPEC-80xn": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "whyline init は、REQ-d5fk を満たす .github/workflows/check.yml を置く。動くきっかけは pull_request だけ、権限は contents の読み取りだけにする。使う action はどれもコミットの SHA で固定する。履歴をすべて取り出し、npm ci のあとに mise run check を 1 回動かす。それが通ったときだけ、whyline route --text（SPEC-92k8）の出力を実行結果の要約に足す"
+	statement: "whyline init が GitHub 用に置く .github/workflows/check.yml は、PR を出すたびに mise run ci（SPEC-c7ht）を動かし、合否を PR に出す。標準出力に出た区分と理由は、実行結果の要約に足す。動くきっかけは pull_request だけ、権限は contents の読み取りだけにする。使う action はどれもコミットの SHA で固定する。履歴をすべて取り出し、npm ci のあとに mise run ci を 1 回動かす。検査と区分の処理は、このファイルに書かない"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-d5fk"]
+}
+
+nodes: "SPEC-n6vc": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "whyline init は、--ci で選んだサービスの CI の設定を置く。使える値は github と none で、付けなければ github と同じにする。none なら CI の設定だけを置かない。ほかの値なら、使える値を標準エラーに出し、何も置かずに終了コード 2 で終わる。選んだ値は残さず、再実行のときも、そのとき付けた --ci で決める"
 	verify:    "test"
 	category:  "interface"
 	serves:    ["REQ-d5fk"]
@@ -471,7 +498,7 @@ nodes: "SPEC-80xn": {
 nodes: "REQ-pap6": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "whyline init を再実行しても、人が書いたファイル（定義ファイルの中身、paths.cue、src）を上書きしない"
+	statement: "whyline init を再実行すると、init が置くファイルのうち、なくなったものだけを、init が置く中身で戻す。残っているファイルは、人が書いたもの（定義ファイルの中身、paths.cue、src）も含めて変えない"
 	verify:    "test"
 	category:  "function"
 }
@@ -482,6 +509,15 @@ nodes: "REQ-w9qt": {
 	statement: "キットが配る lint・依存・型の設定は、製品にコピーせず、npm パッケージの設定を読み込む薄いファイルで使う。どれを使うかは製品が選ぶ。キットの版を上げると、選んだ設定の規則が更新される"
 	verify:    "test"
 	category:  "constraint"
+}
+
+nodes: "SPEC-5wnr": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "キットの 3 層の見本を使う製品で、lint か依存の設定に指定したフォルダーが 1 つでも見つからなければ、その検査は失敗し、見つからないフォルダーの名前を出す"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-w9qt"]
 }
 
 nodes: "REQ-tv22": {

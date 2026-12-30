@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>explainer の色の意味</title>
+  <style>
+    html { display: flex; flex-direction: column; font: 1rem/1.5 system-ui, sans-serif; }
+    head, body { width: min(32rem, 100% - 2rem); margin: 0 auto; }
+    h1 { font-size: 1.25rem; }
+    h2 { font-size: 1rem; }
+    dl > div { display: flex; gap: 1rem; padding: .5rem 1rem; }
+    dt { font-weight: bold; }
+    dd { margin: 0; }
+    .blue { color: var(--blue); background: var(--blue-bg); }
+    .red { color: var(--red); background: var(--red-bg); }
+    .green { color: var(--green); background: var(--green-bg); }
+    .gray { color: var(--gray); }
+
+    /* サンプルに使った CSS をそのまま一覧の下に表示する。 */
+    head { display: block; order: 1; }
+    #colors {
+      display: block; white-space: pre-wrap; overflow-wrap: anywhere;
+      font: .875rem/1.5 monospace; user-select: all;
+    }
+  </style>
+  <style id="colors">:root {
+  color-scheme: light dark;
+  --blue: #2451c7;
+  --blue-bg: #eaf0fd;
+  --red: #9e1b12;
+  --red-bg: #fceae8;
+  --green: #17613c;
+  --green-bg: #e7f4ed;
+  --gray: #5d5a66;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --blue: #82a7ff;
+    --blue-bg: #1c2944;
+    --red: #ff9a91;
+    --red-bg: #311a1a;
+    --green: #80efb7;
+    --green-bg: #142a21;
+    --gray: #b5b1bd;
+  }
+}</style>
+</head>
+<body>
+  <h1>explainer の色の意味</h1>
+  <dl>
+    <div class="blue"><dt>青</dt><dd>この PR が変えた所</dd></div>
+    <div class="red"><dt>赤</dt><dd>悪い結果</dd></div>
+    <div class="green"><dt>緑</dt><dd>良い結果</dd></div>
+    <div class="gray"><dt>灰</dt><dd>変わらない所</dd></div>
+  </dl>
+  <h2>コピーして使う CSS</h2>
+</body>
+</html>
