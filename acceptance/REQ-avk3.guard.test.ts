@@ -14,14 +14,17 @@ const implementation = newBranch();
 implementation.commit("src/a.ts");
 
 test("どちらの側にも触っていないブランチは、片方ずつなら編集でき、1 回で両方に触ると止まる", () => {
+  // GIVEN main から切ったばかりのブランチ
   const branch = newBranch();
-
+  // THEN どちらの側も編集できる。1 つのパッチで両方に触る編集は止まる
   branch.allows(edit("src/a.ts"));
   branch.allows(edit("rules/a.rq"));
   branch.allows(edit("acceptance/new.test.ts"));
   branch.stops(patch(update("src/a.ts"), update("rules/a.rq")), ["src/a.ts", "rules/a.rq"]);
 
-  branch.commit("docs/a.md"); // どちらの側でもないファイル
+  // WHEN どちらの側でもないファイルをコミットする
+  branch.commit("docs/a.md");
+  // THEN 実装側を編集できるまま
   branch.allows(edit("src/a.ts"));
 });
 
@@ -34,16 +37,21 @@ test("実装側をコミットしたブランチでは、検査側の編集を�
 });
 
 test("検査側に触ったブランチでは、コミットの前でも実装側の編集を止める", () => {
+  // GIVEN Git が追跡している検査側のファイルを書き換え、まだコミットしていない
   const branch = newBranch();
-
-  branch.change("rules/a.rq"); // Git が追跡しているファイル
+  branch.change("rules/a.rq");
+  // THEN 実装側の編集だけが止まる
   branch.stops(edit("src/a.ts"), ["src/a.ts"]);
   branch.allows(edit("acceptance/new.test.ts"));
 
-  branch.git("checkout", "-q", "--", "."); // 変更を取り消す
+  // WHEN 変更を取り消す
+  branch.git("checkout", "-q", "--", ".");
+  // THEN 実装側を編集できる
   branch.allows(edit("src/a.ts"));
 
-  branch.change("acceptance/new.test.ts"); // Git がまだ追跡していないファイル
+  // WHEN Git がまだ追跡していない検査側のファイルを作る
+  branch.change("acceptance/new.test.ts");
+  // THEN 実装側の編集が止まる
   branch.stops(edit("src/a.ts"), ["src/a.ts"]);
 });
 
@@ -61,21 +69,23 @@ test("main に後から入った変更は、このブランチの変更に数え
 });
 
 test("リンクや .. を通しても、たどった先のファイルで判定する", (t) => {
+  // GIVEN 実装側をコミットしたブランチに、検査側のフォルダーとファイルを指すリンクがある
   const branch = newBranch();
   branch.commit("src/a.ts");
   mkdirSync(branch.path("docs/links"), { recursive: true });
   symlinkSync(branch.path("rules"), branch.path("docs/links/r"));
   symlinkSync(branch.path("rules/a.rq"), branch.path("src/link.rq"));
-
+  // THEN リンクや .. を通した編集も止まり、理由にはたどった先のパスが出る
   branch.stops(edit("docs/links/r/a.rq"), ["rules/a.rq"]);
   branch.stops(write("docs/links/r/new.rq"), ["rules/new.rq"]);
   branch.stops(edit("src/link.rq"), ["rules/a.rq"]);
   branch.stops(edit(`${branch.dir}/src/../rules/a.rq`), ["rules/a.rq"]);
 
-  // エージェントが、リポジトリそのものをリンクから開いている。
+  // WHEN エージェントが、リポジトリそのものをリンクから開く
   const opened = `${branch.dir}-link`;
   symlinkSync(branch.dir, opened);
   t.after(() => rmSync(opened, { force: true }));
+  // THEN 検査側の編集は、同じように止まる
   branch.stops(edit(join(opened, "rules/a.rq")), ["rules/a.rq"], { cwd: opened });
   branch.stops(edit(join(opened, "rules/a.rq")), ["rules/a.rq"]);
   branch.stops(patch(update("rules/a.rq")), ["rules/a.rq"], { cwd: opened });
@@ -95,16 +105,18 @@ test("Codex のパッチは、中に書かれたファイルを 1 つずつ判�
 });
 
 test("実装側のブランチは、実装待ちの印を消せるが、書き換えられない（REQ-8nye）", () => {
+  // GIVEN 実装待ちの印がある、実装側をコミットしたブランチ
   const MARKER = "ledger/pending/REQ-0001.cue";
   const branch = newBranch();
   branch.commit("src/a.ts");
-
+  // THEN 印を消す編集は通り、書き換える編集は止まる
   branch.allows(patch(`*** Delete File: ${MARKER}`));
   branch.stops(patch(update(MARKER)), [MARKER]);
 
-  // 印を消してコミットしても、実装側のブランチのまま。
+  // WHEN 印を消してコミットする
   rmSync(branch.path(MARKER));
   branch.commit("src/a.ts");
+  // THEN 実装側のブランチのままなので、検査側の編集は止まる
   branch.stops(edit("rules/a.rq"), ["rules/a.rq"]);
 });
 
@@ -123,23 +135,31 @@ test("検査側のファイルを編集しない操作は止めない", () => {
 });
 
 test("もう両方の側に触ったブランチでは、元に戻せるように、どちらの編集も止めない", () => {
+  // GIVEN 実装側だけをコミットしたブランチ
   const branch = newBranch();
   branch.commit("src/a.ts");
+  // THEN 検査側の編集は止まる
   branch.stops(edit("rules/a.rq"), ["rules/a.rq"]);
 
+  // WHEN 検査側もコミットする
   branch.commit("rules/a.rq");
+  // THEN どちらの側も編集できる
   branch.allows(edit("src/a.ts"));
   branch.allows(edit("rules/a.rq"));
 });
 
 test("分類を 1 つも書いていなければ、何も止めない", () => {
+  // GIVEN 分類を書いてあり、実装側をコミットしたブランチ
   const branch = newBranch();
   branch.commit("src/a.ts");
+  // THEN 検査側の編集は止まる
   branch.stops(edit("rules/a.rq"), ["rules/a.rq"]);
 
+  // WHEN 分類をすべて消してコミットする
   branch.change("ledger/paths.cue", ledger());
   branch.change("ledger/more.cue", ledger());
   branch.commit("src/a.ts");
+  // THEN 同じ編集が止まらない
   branch.allows(edit("rules/a.rq"));
 });
 
