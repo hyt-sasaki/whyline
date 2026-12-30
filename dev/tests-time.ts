@@ -2,6 +2,7 @@ import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { cpSync, lstatSync, mkdtempDisposableSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
+import { repo } from "../.github/workflows/required-checks.ts";
 import { ledgerFiles, ruleReq } from "../src/kernel/graph.ts";
 import { baseCommit } from "./check-base.ts";
 import { exportCue, offlineCue } from "./external/cue.ts";
@@ -11,7 +12,11 @@ const options = { timeout: 30_000, maxBuffer: 32 * 1024 * 1024, stdio: "pipe" } 
 const list = (cwd: string, ...args: string[]) => gitOutput(args, { ...options, cwd }).split("\0").filter(Boolean);
 const id = (path: string) => path.startsWith("acceptance/") ? ruleReq(basename(path)) : undefined;
 type Change = { path: string; before: boolean; after: boolean };
-type Timing = { path: string; before?: number; after?: number };
+type Timing = { path: string; before?: number; after?: number; pending?: boolean };
+
+export const timeLabel = "検査の時間：";
+export const savingsLabel = "同じ分の短縮：";
+export const savingsThreshold = 2;
 
 // Match whyline test and check:dev-tools. A rename can cross their boundaries.
 const isTest = (path: string) => path.endsWith(".test.ts") &&
@@ -20,20 +25,33 @@ const isTest = (path: string) => path.endsWith(".test.ts") &&
 export function changedTests(root: string, base: string, head?: string): Change[] {
   const files = list(root, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-status", "-z",
     base, ...(head ? [head] : []), "--");
-  const changes = new Map<string, Change>();
-  for (let i = 0; i < files.length; i += 2) {
-    const status = files[i], path = files[i + 1];
-    if (!isTest(path)) continue;
-    if (!/^[ADM]$/.test(status)) throw new Error(path + " の変更を確認できません（" + status + "）。");
-    changes.set(path, { path, before: status !== "A", after: status !== "D" });
-  }
+  const statuses = new Map<string, string>();
+  for (let i = 0; i < files.length; i += 2) statuses.set(files[i + 1], files[i]);
   if (!head) {
     for (const path of list(root, "ls-files", "--others", "--exclude-standard", "-z")) {
       // A deletion in the index can have a replacement in the working tree.
-      if (isTest(path)) changes.set(path, { path, before: changes.has(path), after: true });
+      statuses.set(path, statuses.has(path) ? "M" : "A");
     }
   }
-  return [...changes.values()];
+  const changes: Change[] = [];
+  const markers = new Set<string>();
+  for (const [path, status] of statuses) {
+    const marker = /^ledger\/pending\/([^/]+)\.cue$/.exec(path)?.[1];
+    if (marker && (status === "A" || status === "D")) markers.add(marker);
+    if (!isTest(path)) continue;
+    if (!/^[ADM]$/.test(status)) throw new Error(path + " の変更を確認できません（" + status + "）。");
+    changes.push({ path, before: status !== "A", after: status !== "D" });
+  }
+  // All added, deleted and edited tests are already accounted for. Look up unchanged tests once.
+  if (markers.size) {
+    for (const path of list(root, "ls-tree", "-r", "--name-only", "-z", base, "--", "acceptance/")) {
+      const req = id(path);
+      if (req && markers.has(req) && isTest(path) && !statuses.has(path)) {
+        changes.push({ path, before: true, after: true });
+      }
+    }
+  }
+  return changes;
 }
 
 function copyWorkingTree(root: string, cwd: string) {
@@ -105,7 +123,7 @@ export function measuredMs(file: string, pending: boolean, run: Run) {
 }
 
 function measure(root: string, commit: string, working: boolean, paths: string[]) {
-  const times = new Map<string, number>();
+  const times = new Map<string, { ms: number; pending: boolean }>();
   if (!paths.length) return times;
   using dir = mkdtempDisposableSync(join(tmpdir(), "whyline-tests-time-"));
   const { cwd, env } = prepare(root, realpathSync(dir.path), commit, working);
@@ -120,7 +138,8 @@ function measure(root: string, commit: string, working: boolean, paths: string[]
         cwd, env, stdio: ["ignore", "pipe", "pipe", "pipe"], encoding: "utf8", maxBuffer: options.maxBuffer, timeout: 180_000,
       });
       const req = id(path);
-      times.set(path, measuredMs(file, req !== undefined && pending[req] === true, result));
+      const waiting = req !== undefined && pending[req] === true;
+      times.set(path, { ms: measuredMs(file, waiting, result), pending: waiting });
     } catch (error) {
       throw new Error((working ? "手元" : commit) + " の " + path + "：" + (error instanceof Error ? error.message : error));
     }
@@ -134,27 +153,20 @@ const show = (ms?: number) => ms === undefined ? "なし" : seconds(ms);
 
 export function report(rows: Timing[]) {
   let total = 0;
+  const estimate = rows.some(row => row.pending);
   const lines: string[] = [];
   const details: string[] = [];
-  for (const { path, before, after } of rows) {
+  for (const { path, before, after, pending } of rows) {
     const delta = (after ?? 0) - (before ?? 0);
     total += delta;
     const name = JSON.stringify(path).slice(1, -1).replace(/[\u2028\u2029]/g, " ");
     lines.push(name + "：" + show(before) + " → " + show(after) + "（" + signed(delta) + " CPU 秒）");
-    details.push((id(path) ?? name) + " " + signed(delta));
+    details.push((id(path) ?? name) + " " + (pending ? "起動 回" : signed(delta)));
   }
-  const explain = total >= 2000;
-  if (explain) {
-    lines.push(
-      "#498 のルールを入れたときに開いていた PR は対象外です。",
-      "M1（GOAL-9bj3）の Issue を閉じる PR は増えた CPU 秒だけを記録し、短縮の欄を省いてください。合計は #400 で短くします。",
-      "ほかの PR は、週次の点検が 60 秒を超えている間、ルール 2、3 のどちらかを書いてください。",
-      "2. 同じ PR か、先に入れた PR で、増えた分以上を短くした変更。同じ短縮は 2 回数えません。",
-      "3. 短くできなかったときは、試したことと、それでも足す理由。管理者が判断します。",
-    );
-  }
-  lines.push("検査の時間：" + signed(total) + " CPU 秒（" + (details.join("、") || "対象のテストに変更なし") + "）。" +
-    (explain ? "同じ分の短縮：" : ""));
+  if (estimate) lines.push("実装待ちのテストは途中で止まった値なので、起動の回数 × 0.4 で見積もってください。");
+  if (rows.length) lines.push(`pr-writing の「検査の時間」を参照してください。https://github.com/${repo}/blob/main/.apm/skills/pr-writing/SKILL.md#検査の時間`);
+  lines.push(timeLabel + (estimate ? "見積もり +" : signed(total)) + " CPU 秒（" +
+    (details.join("、") || "対象のテストに変更なし") + "）。" + (estimate || total >= savingsThreshold * 1000 ? savingsLabel : ""));
   return lines.join("\n");
 }
 
@@ -173,7 +185,9 @@ export function compare(root: string, [from, to, ...extra]: string[]) {
     "各コピーで Node.js " + process.version + " と手元の node_modules を使い、node --test で 1 本ずつ 1 回実行。",
     "times の CPU 秒は子プロセスを含み、コピーの準備は含みません。",
   );
-  lines.push(report(changes.map(({ path }) => ({ path, before: before.get(path), after: after.get(path) }))));
+  lines.push(report(changes.map(({ path }) => ({
+    path, before: before.get(path)?.ms, after: after.get(path)?.ms, pending: after.get(path)?.pending,
+  }))));
   return lines.join("\n");
 }
 

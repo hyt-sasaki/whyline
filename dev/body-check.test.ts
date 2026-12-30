@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { matchesPrefix, prefixesOf, readTable } from "../src/kernel/paths.ts";
-import { bodyIds, definedIds, pullMessages, readWordRules, wordMatches } from "./body-check.ts";
+import { bodyIds, definedIds, pullMessages, readWordRules, timeWarning, wordMatches } from "./body-check.ts";
 import { createRepo } from "./issue-pr/output-diff.ts";
 import { distribution } from "./kit/distribution.ts";
 
@@ -137,12 +137,13 @@ test("count only node definitions and regular viewpoint filenames, never partial
   assert.throws(() => definedIds({ ledger: { entries: [] }, views: null }), /定義/);
 });
 
-function checker(t: TestContext) {
+function checker(t: TestContext, files: Record<string, string> = {}) {
   const dir = mkdtempSync(join(tmpdir(), "whyline-body-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const cwd = join(dir, "repo");
   // Only origin/main has this CLI. The test commits carry route responses in their subjects.
   createRepo(cwd, { base: {
+    ...files,
     [words]: readFileSync(words, "utf8"),
     [patterns]: readFileSync(patterns, "utf8"),
     "ledger/schema.cue": readFileSync("ledger/schema.cue", "utf8"),
@@ -156,9 +157,9 @@ console.log(git("show", "-s", "--format=%s", "HEAD"));`,
   const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=fixture", "-c",
     "user.email=fixture@example.invalid", ...args], { cwd, encoding: "utf8" }).trim();
   const baseRefOid = git("rev-parse", "HEAD");
-  const pull = (kinds: unknown, body: string) => ({
+  const pull = (kinds: unknown, body: string, tree = "HEAD^{tree}") => ({
     __typename: "PullRequest", body, baseRefOid,
-    headRefOid: git("commit-tree", "HEAD^{tree}", "-p", baseRefOid, "-m", JSON.stringify({ kinds })),
+    headRefOid: git("commit-tree", tree, "-p", baseRefOid, "-m", JSON.stringify({ kinds })),
   });
   const log = join(dir, "calls");
   writeFileSync(join(dir, "gh"), `#!/usr/bin/env node
@@ -167,7 +168,7 @@ const { query, variables } = JSON.parse(fs.readFileSync(0, "utf8"));
 if (!query.startsWith("query(")) process.exit(1);
 if (query.includes("issueOrPullRequest") && !["Issue", "PullRequest"].every(type =>
   new RegExp("on " + type + " *[{][^}]*title").test(query))) process.exit(1);
-if (query.includes("issueOrPullRequest") && (!query.includes("baseRefOid") || !query.includes("headRefOid"))) process.exit(1);
+if (query.includes("issueOrPullRequest") && !["baseRefOid", "headRefOid", "mergedAt"].every(field => query.includes(field))) process.exit(1);
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(variables) + "\\n");
 const responses = JSON.parse(process.env.RESPONSES);
 const repository = query.includes("issueOrPullRequest") ? responses.item : responses.files;
@@ -182,8 +183,69 @@ console.log(JSON.stringify({ data: { repository } }));`, { mode: 0o755 });
     const calls = readFileSync(log, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
     return { calls, output: result.stdout, warning: result.stderr };
   };
-  return { run, pull, cwd };
+  return { run, pull, cwd, git };
 }
+
+const reason489 = "テストは #436 で決めたもので、この PR では変えていない。";
+const reason538 = "追加したテスト4件の合計 CPU 時間は2.92秒でした。Git の応答が欠けても検査に通ってしまう不具合などを防ぐため、4件とも残します。";
+const jan9 = new Date("2027-01-09T23:59:59.999+09:00");
+const jan10 = new Date("2027-01-10T00:00:00+09:00");
+const measured = "検査の時間：+5.1 CPU 秒（SPEC-7dhv +5.1）。同じ分の短縮：";
+
+test("#489 のように印だけを消す PR にも、テストを実行せず時間の行の書き方を知らせる", t => {
+  const marker = "ledger/pending/SPEC-7dhv.cue";
+  const { run, pull, git } = checker(t, {
+    [marker]: 'package ledger\npending: "SPEC-7dhv": true\n',
+    "acceptance/SPEC-7dhv.unjudged-edit.test.ts": 'throw new Error("PR test must not run");',
+  });
+  git("update-index", "--force-remove", "--", marker);
+  const pr = run(["489"], pull(["product"], reason489, git("write-tree")));
+  assert.deepEqual(pr.calls, [{ number: 489 }]);
+  assert.equal(pr.output, "変更の種類: 製品\n");
+  assert.match(pr.warning, /警告.*mise run tests:time.*検査の時間：.*1 行/);
+});
+
+test("#489 と #538 の理由だけでは、時間の行と、2 CPU 秒以上増えたときの短縮の代わりにならない", async () => {
+  for (const reason of [reason489, reason538]) {
+    assert.match(await timeWarning(`| **健康状態** | ${reason} |`, jan9) ?? "", /検査の時間：/);
+    const line = reason === reason489 ? measured : "検査の時間：+2.92 CPU 秒。同じ分の短縮：";
+    assert.match(await timeWarning(line + reason, jan9) ?? "", /警告.*同じ分の短縮：.*#番号（使う分）.*管理者の返事へのリンク/);
+  }
+  const body = "<details>\r\n<summary>レビュー</summary>\r\n\r\n## 検査の時間\r\n\r\n";
+  assert.equal(await timeWarning(body + measured + "#9999（5.1）\r\n\r\n</details>", jan10), undefined);
+  for (const example of ["<!-- " + measured + "#9999（5.1） -->", "~~~\n" + measured + "#9999（5.1）\n~~~",
+    "> " + measured + "#9999（5.1）", "検査の時間：見積もり + CPU 秒（SPEC-7dhv 起動 回）。同じ分の短縮："]) {
+    assert.match(await timeWarning(example, jan9) ?? "", /mise run tests:time/);
+  }
+});
+
+test("実測も見積もりも +2 CPU 秒から、同じ行の短縮か管理者の返事を確かめる", async () => {
+  const estimate = "検査の時間：見積もり +2 CPU 秒（SPEC-7dhv 起動 5 回）。同じ分の短縮：";
+  for (const total of ["-5.1", "0.0", "+1.999", "見積もり +1.6"]) {
+    assert.equal(await timeWarning(`検査の時間：${total} CPU 秒。`, jan9), undefined);
+  }
+  for (const line of ["検査の時間：+2.0 CPU 秒。", estimate]) {
+    assert.match(await timeWarning(line, jan9) ?? "", /2 CPU 秒以上.*同じ分の短縮：/);
+  }
+  const link = "https://github.com/hyt-sasaki/whyline/pull/489";
+  for (const text of ["#9999", "#9999（理由）", "#9999（0）", link, "<!-- #9999（5.1） -->", "\n#9999（5.1）"]) {
+    assert.match(await timeWarning(measured + text, jan9) ?? "", /同じ分の短縮：/);
+  }
+  const hidden = "検査の時間：+5.1 CPU 秒。<!-- 同じ分の短縮：#9999（5.1） -->";
+  assert.match(await timeWarning(hidden, jan9) ?? "", /同じ分の短縮：/);
+  for (const text of ["#9999（2）", link + "#issuecomment-123", link + "#issuecomment-123。",
+    `[管理者の返事](${link}#pullrequestreview-123)`]) {
+    assert.equal(await timeWarning(estimate + text, jan10), undefined);
+  }
+});
+
+test("#400（記録）の例外は日本時間の 2027-01-09 まで", async () => {
+  const exception = measured + "#400（記録）";
+  assert.equal(await timeWarning(exception, jan9), undefined);
+  assert.match(await timeWarning(measured, jan9) ?? "", /2027-01-09.*#400（記録）/);
+  assert.match(await timeWarning(exception, jan10) ?? "", /#番号（使う分）/);
+  assert.doesNotMatch(await timeWarning(exception, jan10) ?? "", /#400/);
+});
 
 test("warn for the former PR #386 text and both titles, even without IDs, while keeping ID warnings", (t) => {
   const { run, pull } = checker(t);
