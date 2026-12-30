@@ -94,12 +94,14 @@ test("an acceptance test file named for a missing REQ is reported", () => {
   reportsMissing(check(repo), "REQ-zzzz");
 });
 
-test("in the kit's own repository, only a rule file named for a missing REQ is reported", (t) => {
+test("in the kit's own repository, only rule files named for a missing REQ or SPEC are reported", (t) => {
   const kit = kitCopy(t);
-  writeFileSync(join(kit, "rules/REQ-zzzz.something.rq"), "SELECT ?id ?message ?fix WHERE { FILTER(false) }\n");
+  const missing = ["REQ-zzzz", "SPEC-zzzz"];
+  for (const id of missing) writeFileSync(join(kit, `rules/${id}.something.rq`), "SELECT ?id ?message ?fix WHERE { FILTER(false) }\n");
   const run = spawnSync(process.execPath, ["src/main.ts", "check"], { cwd: kit, encoding: "utf8" });
   const found = run.stdout.trim().split("\n").slice(0, -1).map((line) => JSON.parse(line));
-  assert.deepEqual(found.map(({ rule, message }) => [rule, message.includes("REQ-zzzz")]), [["REQ-nwaz", true]], run.stderr);
+  assert.deepEqual(found.map(({ rule }) => rule), ["REQ-nwaz", "REQ-nwaz"], run.stderr);
+  for (const id of missing) assert.ok(found.some(({ message }) => message.includes(id)), id);
 });
 
 test("references to IDs that exist pass, and files not named for a REQ are ignored", () => {
