@@ -21,7 +21,8 @@ SELECT ?id ?message ?fix WHERE {
 `;
 const goal = (title: string) =>
   ledger(`nodes: "GOAL-0001": {kind: "Goal", title: "${title}", status: "active", metric: "m", budget: "b"}`);
-const TEST = { "acceptance/REQ-zzzz.bad-goal.test.ts": "" };
+// whyline check finds acceptance tests in subfolders too, and only files that end in .test.ts.
+const TEST = { "acceptance/goal/REQ-zzzz.bad-goal.test.ts": "" };
 const PASS = goal("good");
 const FAIL = goal("bad");
 
@@ -64,6 +65,7 @@ test("a new rule with both fixtures passes without adding test code", () => {
 
 const broken: Record<string, Record<string, string>> = {
   "a rule without an acceptance test": {
+    "acceptance/REQ-zzzz.notes.md": "",
     "rules/REQ-zzzz.bad-goal.rq": RULE, "fixtures/REQ-zzzz/pass.cue": PASS, "fixtures/REQ-zzzz/fail.cue": FAIL,
   },
   "a rule with no fixtures": { ...TEST, "rules/REQ-zzzz.bad-goal.rq": RULE },
