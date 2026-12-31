@@ -88,7 +88,7 @@ function couplingViolations(): string[] {
     if (outcomes.length === 1 && !text.includes("このままにする理由")) continue;
     const name = item.querySelector("b")?.textContent?.trim() ?? "";
     errors.push(`結合「${name}」が${verdict}のままです。この PR で弱い形に直してください。` +
-      "一緒に直せないなら Stacked PR を上に積み、「直す PR：#番号」と書いてください。" +
+      "一緒に直せないなら、上に積む PR か main から出す PR で直し、「直す PR：#番号」と書いてください。" +
       "残してよいのは「弱められない：」か「作りすぎ：」の条件に当てはまるときだけで、どれか 1 つを書きます" +
       "（条件は VIEW-8q3d の「弱い形に移す」）");
   }
