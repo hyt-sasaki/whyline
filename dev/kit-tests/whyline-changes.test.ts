@@ -50,7 +50,7 @@ test("whyline init classifies optional layer settings as hard before the files e
   const { cwd, check } = project(t, {});
   // Both a missing classification and "hard" give the same read-all route.
   const paths = JSON.parse(execFileSync("cue", ["export", "ledger/paths.cue", "-e", "paths"], { cwd, encoding: "utf8" }));
-  for (const file of ["oxlint.config.ts", ".dependency-cruiser.cjs", "tsconfig.json"]) {
+  for (const file of ["oxlint.config.ts", ".dependency-cruiser.cjs", ".dependency-cruiser.ts", "tsconfig.json"]) {
     assert.equal(paths[file], "hard", file);
     assert.equal(existsSync(join(cwd, file)), false, file);
   }
