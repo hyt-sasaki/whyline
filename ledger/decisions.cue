@@ -90,6 +90,15 @@ nodes: "DEC-q4wm": {
 	depends_on: ["REQ-zdez"]
 }
 
+nodes: "DEC-dfz1": {
+	kind:          "Decision"
+	title:         "Node.js が古いときは、whyline が自分で確認して理由を示し、編集は止めない"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "仕様の追加。古い Node.js では、whyline check が原因の分からないエラーで落ち、whyline guard は何も知らせずに終わるバージョンもある。編集の守りが働いていないことに気づけない。npm は engines が合わなくても、初めの設定では警告だけで入れるので、npm には任せない。古いときに編集を止める案は、Node.js のバージョンを直す編集もできなくなるので選ばない（DEC-rn4d と同じ）"
+	depends_on:    ["REQ-zdez", "SPEC-46rd", "SPEC-7dhv"]
+}
+
 nodes: "DEC-heab": {
 	kind:          "Decision"
 	title:         "verdict の値と、最後に出す要約の行を出力の約束に入れる"
@@ -629,13 +638,4 @@ nodes: "DEC-n9wd": {
 	why:           "編集とコマンドのたびに待つ時間なので、上限を決めた（管理者が決めた、#263）。最初の 1 回は、Node.js がコードを変換する時間が加わるので分ける。フックの設定に書いたコマンドを 15 回動かし、中央値で比べる。mise がツールを探す時間も含める。機械によって変わるので、テストは落とさない。超えたら、上限を変えずに管理者に知らせる。どちらも 200 ms にする案は、2 回目からが 2 倍近く遅くなっても気づけないので選ばない"
 	revisit_if:    "同じ環境で、上限を超える値が続いたとき"
 	depends_on:    ["REQ-avk3", "REQ-hq6t"]
-}
-
-nodes: "DEC-dfz1": {
-	kind:          "Decision"
-	title:         "Node.js が古いときは、whyline が自分で確認して理由を示し、編集は止めない"
-	status:        "agreed"
-	reversibility: "easy"
-	why:           "仕様の追加。古い Node.js では、whyline check が原因の分からないエラーで落ち、whyline guard は何も知らせずに終わるバージョンもある。編集の守りが働いていないことに気づけない。npm は engines が合わなくても、初めの設定では警告だけで入れるので、npm には任せない。古いときに編集を止める案は、Node.js のバージョンを直す編集もできなくなるので選ばない（DEC-rn4d と同じ）"
-	depends_on:    ["REQ-zdez", "SPEC-46rd", "SPEC-7dhv"]
 }
