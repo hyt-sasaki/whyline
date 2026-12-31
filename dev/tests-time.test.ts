@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempDisposableSync, readFileSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -138,11 +138,13 @@ assert.equal(realpathSync(dep), join(process.cwd(), dep));
 const content = execFileSync(process.execPath, ["--permission", "--allow-fs-read=" + process.cwd(),
   "-e", "process.stdout.write(require('node:fs').readFileSync('node_modules/marker'))"], { encoding: "utf8" });
 assert.equal(content, "original");
+execFileSync("mise", ["which", "cue"], { stdio: "pipe", env: { ...process.env, MISE_AUTO_INSTALL: "false", MISE_OFFLINE: "true" } });
 writeFileSync("value", "changed");
 writeFileSync(dep, "changed");
 test("implemented", () => assert.equal(value, "after"));
 `;
-  createRepo(root, { base: { ...files, [file]: body("before"), value: "before",
+  const version = execFileSync("mise", ["current", "cue"], { cwd: join(import.meta.dirname, ".."), encoding: "utf8" }).trim();
+  createRepo(root, { base: { ...files, [file]: body("before"), value: "before", "mise.toml": `[env]\nCHECK = "1"\n[tools]\ncue = "${version}"\n`,
     "ledger/schema.cue": "package ledger\npending: {}\n", [marker]: 'package ledger\npending: "SPEC-m8kt": true\n' } });
   mkdirSync(join(tmp.path, "installed"));
   symlinkSync(join(tmp.path, "installed"), join(root, "node_modules"), "dir");
