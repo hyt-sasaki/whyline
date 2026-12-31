@@ -82,10 +82,13 @@ test("whyline-start switches to ESM and runs a pending import.meta test after np
   const setup = step(5);
   const [install, file, types] = setup.match(/`npm install --save-dev "([^"]+\.tgz)" typescript (@types\/node@\d+)`/)
     ?? assert.fail("missing npm install example in step 5");
-  const config = ["config", "set", "allow-remote=root", "--location=project"];
-  const allow = setup.indexOf("`npm " + config.join(" ") + "`");
-  assert.ok(allow >= 0 && allow < setup.indexOf(install), "allow the URL before installing the CLI");
-  execFileSync("npm", config, { cwd });
+  const [line, config] = setup.match(/^[ \t]*(allow-remote=root)$/m)
+    ?? assert.fail("missing allow-remote=root line in step 5");
+  const npmrc = setup.indexOf("`.npmrc`");
+  const allow = setup.indexOf(line);
+  assert.ok(npmrc >= 0 && npmrc < allow && allow < setup.indexOf(install),
+    "configure .npmrc before installing the CLI");
+  appendFileSync(join(cwd, ".npmrc"), config + "\n");
 
   // Serve only the documented asset. Never execute Markdown or contact GitHub.
   const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: kit, encoding: "utf8" });
