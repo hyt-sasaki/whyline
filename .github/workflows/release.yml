@@ -79,8 +79,16 @@ jobs:
       - if: steps.release.outputs.tag != ''
         name: CLI と APM のバージョンを照合して配布ファイルを作る
         shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
         run: |
           node dev/kit/version.test.ts
+          notes="docs/releases/$TAG.md"
+          if [[ ! -f "$notes" || -L "$notes" ]] || ! grep -q '[^[:space:]]' "$notes"; then
+            echo "::error file=$notes::$notes に Release の説明文を追加してください。"
+            exit 1
+          fi
+          cp -- "$notes" "$RUNNER_TEMP/$TAG.md"
           npm ci --no-audit --no-fund
           file=$(npm pack --json --pack-destination "$RUNNER_TEMP" | jq -er '.[0].filename')
           mv -- "$RUNNER_TEMP/$file" "$RUNNER_TEMP/$ASSET_NAME"
@@ -89,7 +97,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: whyline-kit-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/${{ env.ASSET_NAME }}
+          path: |
+            ${{ runner.temp }}/${{ env.ASSET_NAME }}
+            ${{ runner.temp }}/${{ steps.release.outputs.tag }}.md
           if-no-files-found: error
 
   publish:
@@ -114,7 +124,9 @@ jobs:
           set -u
           [[ "$TAG" =~ $TAG_PATTERN && "$CHECKED_SHA" =~ $SHA_PATTERN ]]
           asset="$RUNNER_TEMP/release/$ASSET_NAME"
+          notes="$RUNNER_TEMP/release/$TAG.md"
           [[ -f "$asset" && -s "$asset" && ! -L "$asset" ]]
+          [[ -f "$notes" && -s "$notes" && ! -L "$notes" ]]
           # 既存のタグには --target が効かない。再実行時も公開済みなら何もしない。
           refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG")
           count=$(jq -er --arg ref "refs/tags/$TAG" 'arrays | map(select(.ref == $ref)) | length' <<<"$refs")
@@ -123,4 +135,4 @@ jobs:
             exit 0
           fi
           gh release create "$TAG" "$asset" \
-            --repo "$GITHUB_REPOSITORY" --target "$CHECKED_SHA" --title "$TAG" --generate-notes
+            --repo "$GITHUB_REPOSITORY" --target "$CHECKED_SHA" --title "$TAG" --notes-file "$notes"
