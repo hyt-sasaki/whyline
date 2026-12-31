@@ -112,7 +112,7 @@ for (const [name, sources, rule, fix] of [
     "dev/b.ts": 'import type { A } from "./a.ts"; export type B = { a: A };',
   }, "no-dev-cycles", "共通部分を dev/ の別のファイルに分け"],
 ] as const) {
-  test("" + name + "は、check:deps で落ち、直し方を示す", (t) => {
+  test(`${name}は、check:deps で落ち、直し方を示す`, (t) => {
     const { status, stdout, stderr } = checkDeps(t, sources);
     assert.equal(status, 1, stderr + stdout);
     assert.ok(stdout.includes(rule), stdout);
