@@ -14,7 +14,7 @@ export const chosen = (...names: string[]) => [
 ].join("\n");
 
 /** A product repository with these files in policy/. Its path has no links, as the guard reports real paths. */
-export function product(t: TestContext, policy: Record<string, string>): string {
+export function product(t: { after(fn: () => void): void }, policy: Record<string, string>): string {
   const dir = realpathSync(makeRepo({
     "ledger/ledger.cue": ledger(GOAL, REQ, GROUP),
     ...Object.fromEntries(Object.entries(policy).map(([name, body]) => [`policy/${name}`, body])),

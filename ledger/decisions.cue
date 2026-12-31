@@ -514,6 +514,16 @@ nodes: "DEC-ak7y": {
 	depends_on:    ["REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th"]
 }
 
+nodes: "DEC-j4vx": {
+	kind:          "Decision"
+	title:         "whyline guard が読み解く書き方は、ふだん使われて、文字だけで決まるものに限る"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "nohup や mise x のあとの git push --force を止められなかった。後ろの引数か文字列をそのままコマンドにし、値を取るオプションが決まっているものを足す。parallel と env -S は、文字列の組み立て方が独自なので足さない。find -exec は、消す場所が文字で分からない。変数を含む rm -rf を止めると、一時フォルダーを消す普通の操作も止まる。pushd と cd - は、それまでの移動の記録が要る。強制 push を最後に止めるのは GitHub の設定"
+	revisit_if:    "足さなかった書き方で、止めるはずの操作が実際に通ったとき"
+	depends_on:    ["SPEC-x3st", "REQ-hq6t", "REQ-k602"]
+}
+
 nodes: "DEC-k4pd": {
 	kind:          "Decision"
 	title:         "製品が自分の rules/ に書いた規則も、whyline check が実行する"

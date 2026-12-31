@@ -191,7 +191,7 @@ nodes: "REQ-w6k2": {
 nodes: "GROUP-qv2f": {
 	kind:  "Group"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-6edn", "SPEC-92k8", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "SPEC-7dhv", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "SPEC-2g45", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
+	reqs:  ["REQ-pjre", "REQ-6edn", "SPEC-92k8", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "SPEC-7dhv", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "SPEC-x3st", "SPEC-2g45", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
 }
 
 nodes: "REQ-pjre": {
@@ -366,6 +366,15 @@ nodes: "SPEC-2g45": {
 	statement: "whyline guard は、引数が作業フォルダーの外を指すか（REQ-k602 の outside）を、シンボリックリンクをたどった実体の場所で決める。途中のフォルダーがリンクなら、その先で見る。最後の要素がリンクで、末尾に / がなければ、消えるのはリンクだけなので、リンクの置き場所で見る。まだないパスは、ある所までたどって見る。作業フォルダーをリンクの名前で開いていても、実体で比べる"
 	verify:    "test"
 	category:  "function"
+	serves:    ["REQ-j9tf"]
+}
+
+nodes: "SPEC-x3st": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "whyline guard は、次の書き方で実行されるコマンドも、決まりの input の commands に入れる（REQ-k602）。前に付くコマンドは、env、sudo、timeout、xargs、rtk、nohup、nice、command、exec、mise exec（mise x とも書く。exec の前に mise のオプションを付けてもよい）。文字列で受け取るコマンドは、sh と bash の -c、eval、mise exec の -c。調べるだけの command -v と command -V は、後ろのコマンドを入れない。mise の -C で移る場所は cwd に反映する。引数の先頭にある $HOME と \"$HOME\"（${HOME} も同じ）は、~ と同じくホームフォルダーとして、outside に入れるかを決める。シングルクォートの中は名前のまま扱う。このほかの書き方では、中のコマンドを見落とすことがある"
+	verify:    "test"
+	category:  "interface"
 	serves:    ["REQ-j9tf"]
 }
 
