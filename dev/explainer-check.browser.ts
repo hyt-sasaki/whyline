@@ -17,11 +17,49 @@ function run(html: string, ...flags: string[]) {
     writeFileSync(file, html);
     const result = spawnSync(process.execPath, [check, file, ...flags], { encoding: "utf8", timeout: 45_000 });
     assert.ifError(result.error);
-    return result;
+    return { ...result, checked: readFileSync(file, "utf8") };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+test("結合ごとに最後の判定を読み、理由だけ、空欄、複数の答え、基準の書き写しを拒む", () => {
+  const result = run(`${count}${heading}
+    <p>3 つがそろえば、例外なく要注意です。</p>
+    <ol class="verdicts">
+      <li><b>旧式</b><div class="verdict">強い・遠い → 要注意</div><p>このままにする理由：範囲外</p></li>
+      <li><b>空欄</b><div class="verdict">様子見</div><p>弱められない：</p><p>備え：テスト</p></li>
+      <li><b>番号なし</b><div class="verdict">要注意</div><p>直す PR：後で開きます</p></li>
+      <li><b>番号がゼロ</b><div class="verdict">要注意</div><p>直す PR：#0</p></li>
+      <li><b>二つ</b><div class="verdict">様子見</div><p>直す PR：#7</p><p>作りすぎ：コマンド</p></li>
+      <li><b>変更後</b><div class="verdict">様子見</div><p>直す PR：#7</p><div class="verdict">今 → 要注意</div></li>
+    </ol>`);
+  assert.equal(result.status, 1, result.stderr);
+  for (const name of ["旧式", "空欄", "番号なし", "番号がゼロ", "二つ", "変更後"]) {
+    assert.ok(result.stderr.includes(`結合「${name}」`), result.stderr);
+  }
+  assert.match(result.stderr, /data-coupling-rules.*VIEW-8q3d/);
+  assert.match(result.stderr, /直す PR：#番号.*弱められない：.*作りすぎ：/);
+});
+
+test("結合の基準をサンプルに差し込み、最後の判定の直す PR だけを掲載用に渡す", t => {
+  const dir = mkdtempSync(join(tmpdir(), "whyline-fixes-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const fixes = join(dir, "fixes.json");
+  const sample = readFileSync(new URL("../.apm/skills/issue-pr-artifacts/references/explainer.html", import.meta.url), "utf8");
+  const html = sample.replace("</ol>", `
+    <li><div class="verdict">要注意</div><p>直す PR：#9</p><div class="verdict">今 → 問題なし</div></li>
+    <li><div class="verdict">今 → 様子見</div><p><b>作りすぎ：</b>
+      コマンドが増えます。</p></li>
+    <li><div class="verdict">要注意</div><p>このままにする理由：以前</p>
+      <div class="verdict">今 → <b>様子見</b></div><p><b>直す PR：</b><a>#12</a></p></li>
+    <li><div class="verdict">要注意</div><p>直す PR：#13</p></li>
+    </ol><p>例として直す PR：#14 と書きます。</p>`);
+  const result = run(html, "--fixes", fixes);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.checked, /<th>強い側<\/th>/);
+  assert.deepEqual(JSON.parse(readFileSync(fixes, "utf8")), ["12", "13"]);
+});
 
 // 過去の図を使うテストにも、今の資料に必要な件数と見出しを添える。
 function example(name: string) {
