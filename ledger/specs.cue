@@ -90,7 +90,7 @@ nodes: "REQ-zdez": {
 nodes: "SPEC-46rd": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "Node.js が、whyline の package.json の engines に書いた下限より古いとき、whyline guard 以外のコマンドは、評価できない（REQ-fk92 の 2）を返し、必要なバージョンといまのバージョンを標準エラーに出す。whyline guard は、どの編集もコマンドも止めずに終了コード 0 で終わり、同じ 2 つのバージョンをエージェントに毎回知らせる（フックの出力の additionalContext）。下限と同じバージョンなら、いつもどおり動く"
+	statement: "Node.js が、whyline の package.json の engines に書いた下限より古いとき、whyline guard 以外のコマンドは、評価できない（REQ-fk92 の 2）を返し、必要なバージョンといまのバージョンを標準エラーに出す。whyline guard は、どの編集もコマンドも止めずに終了コード 0 で終わり、同じ 2 つのバージョンをエージェントに毎回知らせる（フックの出力の additionalContext）。REQ-avk3、SPEC-7dhv、REQ-hq6t で何も出力しないとした場面でも、この場合は例外として知らせる。下限と同じバージョンなら、いつもどおり動く"
 	verify:    "test"
 	category:  "function"
 }
