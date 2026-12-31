@@ -8,7 +8,7 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 1. 誰のために何を実現したいか、達成の目安、予算（かけてよい時間や費用）、制約と譲れない点を利用者に聞く。最初に確かめる振る舞いを決める。
 2. 公開する場合は[公開リポジトリで使うときの手引き](https://github.com/hyt-sasaki/whyline/blob/9516b328ef05309c8aae3730ba9d509d5493cfd6/docs/public-repositories.md)を利用者と確認する。
 3. 新しいプロジェクトのルートで作業し、まだ Git リポジトリでなければ `git init -b main` を実行する。
-   手順 4 以降は `mise` コマンドが必要になる（[公式のインストール手順](https://mise.jdx.dev/getting-started.html)）。
+   手順 4 以降は `mise` コマンドが必要になる。なければ[公式の手順](https://mise.jdx.dev/getting-started.html)で入れる。
    APM は mise が用意するので、別に入れる必要はない。
 4. 新しいプロジェクトの `apm.yml` に `hyt-sasaki/whyline/apm#<タグ>` があり、そのタグのスキルとフックをすでに入れていれば、手順 5 に進む。
    まだなら、whyline の GitHub Release から使うタグを選び、`<タグ>` を先頭の `v` を含むタグ名に置き換える。
