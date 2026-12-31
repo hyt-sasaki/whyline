@@ -22,13 +22,17 @@ function checkQuery(cwd: string, args: string[], stdout: string, stderr: string)
 test("query roadmap explains the visible rows on stderr and keeps stdout for JSON lines", () => {
   using temp = mkdtempDisposableSync(join(tmpdir(), "whyline-roadmap-"));
   mkdirSync(join(temp.path, "ledger"));
-  const note = "完了にできる GOAL、始められる GOAL、見直し条件のある決定を、1 行に 1 件で出します。進行中の GOAL と実装待ちの要件は出ません。定義ファイル（ledger/）で確認してください。\n";
+  const note = "完了にできる GOAL、始められる GOAL、見直し条件のある決定を、1 行に 1 件で出します。完了条件を満たしていない進行中の GOAL と、実装待ちの要件は出ません。定義ファイル（ledger/）で確認してください。\n";
   function check(extra: string, stdout: string, stderr: string) {
     writeFileSync(join(temp.path, "ledger/project.cue"), `package ledger\n${goal}\n${extra}\n`);
     checkQuery(temp.path, ["roadmap"], stdout, stderr);
   }
   // The active goal is a candidate, but has no completion criteria.
   check("", "", note + "該当する項目は 0 件です。\n");
+  // An active goal with a confirmed completion criterion is listed as ready to finish.
+  check(`nodes: "GOAL-0001": {done_when: ["REQ-0001"], confirmed: ["REQ-0001"]}
+nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "r", verify: "manual"}`,
+    '{"next":"finish","id":"GOAL-0001"}\n', note);
   check('nodes: "DEC-0001": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", revisit_if: "c"}',
     '{"next":"revisit","id":"DEC-0001"}\n', note);
 });
