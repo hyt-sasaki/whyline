@@ -1,5 +1,5 @@
-// REQ-y9eb：ledger/paths.cue の分類は検査側だが、新しい場所の行を足すことと、なくなった場所の行を消すことだけは、
-// 実装と一緒に入れてよい。ほかの書き換えは、いままでどおり REQ-2cmn の違反になる。
+// SPEC-y9eb：ledger/paths.cue の分類は検査側だが、新しい場所の行を足すことと、なくなった場所の行を消すことだけは、
+// 実装と一緒に入れてよい。ほかの書き換えは、いままでどおり SPEC-2cmn の違反になる。
 // 防ぐ失敗：実装のついでに分類を書き換えて、すでにある検査を軽くする。
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
@@ -134,9 +134,9 @@ async function allowed(t: TestContext, name: string, example: Example): Promise<
   }
 }
 
-/** whyline check が、検査側と実装側を混ぜた変更（REQ-2cmn）として 1 件の違反にする。 */
+/** whyline check が、検査側と実装側を混ぜた変更（SPEC-2cmn）として 1 件の違反にする。 */
 async function rejected(t: TestContext, name: string, example: Example): Promise<void> {
   const run = await changed(t, example).check();
   assert.equal(run.status, 1, `${name}: ${run.stderr}`);
-  assert.equal(violations(run).filter(({ rule }) => rule === "REQ-2cmn").length, 1, `${name}: ${run.lines.join("\n")}`);
+  assert.equal(violations(run).filter(({ rule }) => rule === "SPEC-2cmn").length, 1, `${name}: ${run.lines.join("\n")}`);
 }

@@ -1,4 +1,4 @@
-# キットが配る、シェルのコマンドの推奨の決まり（REQ-b8mt）。input の形は REQ-k602 にある。
+# キットが配る、シェルのコマンドの推奨の決まり（SPEC-b8mt）。input の形は SPEC-k602 にある。
 # プロジェクトは policy/ に「deny contains msg if some msg in shell.<名前>」と 1 行書いて選ぶ。
 package whyline.shell
 

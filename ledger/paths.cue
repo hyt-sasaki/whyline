@@ -45,7 +45,7 @@ paths: {
 	".gitignore": "free"
 }
 
-// 変更の種類（REQ-3aqd）。ledger/schema.cue は ledger/ より長く一致する。残りは開発。
+// 変更の種類（SPEC-3aqd）。ledger/schema.cue は ledger/ より長く一致する。残りは開発。
 kinds: {
 	"src/":                          "product"
 	"apm/":                          "product"

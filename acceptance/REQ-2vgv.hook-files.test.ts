@@ -1,4 +1,4 @@
-// REQ-2vgv: a file that an agent hook runs is on the check side of REQ-2cmn, wherever it is placed.
+// REQ-2vgv: a file that an agent hook runs is on the check side of SPEC-2cmn, wherever it is placed.
 import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { test } from "node:test";
@@ -41,14 +41,14 @@ const edit = "# changed\n";
 test("whyline check と whyline route は、フックが呼ぶファイルを検査側に数える", async () => {
   await Promise.all(called.map(async (path) => {
     const run = await changed({ [path]: edit, "src/a.ts": edit });
-    const hits = violations(run).filter((v) => v.rule === "REQ-2cmn");
+    const hits = violations(run).filter((v) => v.rule === "SPEC-2cmn");
     assert.equal(hits.length, 1, `${path}: ${run.stderr}\n${run.lines.join("\n")}`);
     assert.ok(hits[0].message.includes(path) && hits[0].message.includes("src/a.ts"), hits[0].message);
   }));
 
   // Removing the hook in the same diff does not free its script: the base still runs it. (.codex/ is free here, so only the script counts.)
   const unhooked = await changed({ ".codex/hooks.json": null, "docs/codex.py": edit, "src/a.ts": edit });
-  assert.match(violations(unhooked).find((v) => v.rule === "REQ-2cmn")?.message ?? "", /docs\/codex\.py/);
+  assert.match(violations(unhooked).find((v) => v.rule === "SPEC-2cmn")?.message ?? "", /docs\/codex\.py/);
 
   const { route } = JSON.parse((await changed({ "docs/shell.sh": edit }, "route")).lines[0]);
   assert.equal(route, "read-all");

@@ -1,4 +1,4 @@
-// REQ-2cmn: one diff (from the base to HEAD) that touches both a check-side path and an
+// SPEC-2cmn: one diff (from the base to HEAD) that touches both a check-side path and an
 // implementation-side path is a violation. The check side is check, hard and contract in
 // ledger/paths.cue, plus files called from mise tasks or package.json scripts and files that
 // acceptance tests import or read. A file classified as impl stays on the implementation side even
@@ -67,7 +67,7 @@ test("a diff that touches both the check side and the implementation side is a v
     const run = changed(paths);
     const label = [paths.join(" + "), run.stderr, ...run.lines].join("\n");
     assert.equal(run.status, 1, label);
-    const hits = violations(run).filter(({ rule, verdict }) => rule === "REQ-2cmn" && verdict === "violation");
+    const hits = violations(run).filter(({ rule, verdict }) => rule === "SPEC-2cmn" && verdict === "violation");
     assert.equal(hits.length, 1, label);
     for (const path of paths) assert.ok(hits[0].message.includes(path), label);
   }
