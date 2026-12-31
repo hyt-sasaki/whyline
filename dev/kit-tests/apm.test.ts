@@ -12,6 +12,7 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as guard } from "../../src/tools/guard.ts";
+import { exportCue } from "../external/cue.ts";
 import { sandbox } from "../sandbox.ts";
 
 const kit = join(import.meta.dirname, "../..");
@@ -90,11 +91,19 @@ test("whyline-start switches to ESM and runs a pending import.meta test after np
     "configure .npmrc before installing the CLI");
   appendFileSync(join(cwd, ".npmrc"), config + "\n");
 
+  const asset = exportCue([join(kit, ".github/workflows/release.yml"), "-e", "env.ASSET_NAME", "--out", "text"]).trimEnd();
+  const download = `/hyt-sasaki/whyline/releases/download/${placeholder}/${asset}`;
+  // Let the old example install too, so restoring it fails at npm ci in the clone.
+  const local = "<配布物のパス>.tgz";
+  if (file !== local) {
+    assert.equal(file, `https://github.com${download}`, "step 5 must use the tag from step 4 and ASSET_NAME from release.yml");
+  }
+
   // Serve only the documented asset. Never execute Markdown or contact GitHub.
   const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: kit, encoding: "utf8" });
   const tarball = join(dir, packed.trim());
   const archive = readFileSync(tarball);
-  const path = `/hyt-sasaki/whyline/releases/download/${tag}/whyline-kit.tgz`;
+  const path = download.replace(placeholder, tag);
   let downloads = 0;
   await using server = createServer((request, response) => {
     if (request.url !== path) return response.writeHead(404).end();
@@ -105,10 +114,7 @@ test("whyline-start switches to ESM and runs a pending import.meta test after np
   const address = server.address();
   assert.ok(address && typeof address === "object");
   const origin = "http://127.0.0.1:" + address.port;
-  // Let the old example install too, so restoring it fails at npm ci in the clone.
-  const local = "<配布物のパス>.tgz";
   const spec = file === local ? tarball : file.replace("https://github.com", origin).replace(placeholder, tag);
-  assert.ok(file === local || (file.includes(placeholder) && spec === origin + path), `unexpected kit source: ${file}`);
   const npm = (cwd: string, ...args: string[]) => promisify(execFile)("npm", [...args, "--no-audit", "--no-fund"], {
     cwd, timeout: 90_000,
   });

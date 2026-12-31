@@ -1,5 +1,4 @@
 // SPEC-92k8: `whyline route --text` says the review class and all the reasons in sentences, instead of the JSON.
-// One test on purpose: while SPEC-92k8 is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CANNOT_EVALUATE } from "../src/kernel/evaluability.ts";
