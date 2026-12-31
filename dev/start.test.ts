@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { devNull, tmpdir } from "node:os";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { after, test, type TestContext } from "node:test";
 import { gitOutput, localGit, noGitPrompt } from "./external/git.ts";
 import { start as startBranch } from "./start.ts";
 
@@ -11,12 +11,11 @@ const startCommand = execFileSync("mise", [
   "config", "get", "--file", join(import.meta.dirname, "../mise.toml"), "tasks.start.run",
 ], { encoding: "utf8", timeout: 15_000 }).trimEnd();
 
-function fixture(t: TestContext) {
-  const dir = mkdtempSync(join(tmpdir(), "whyline-start-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+// コピーした作業用リポジトリから、その隣の送信先を使う。
+const bare = "../origin.git";
+
+function repository(dir: string) {
   const cwd = join(dir, "work");
-  const bare = join(dir, "origin.git");
-  mkdirSync(cwd);
   // 呼び出し元の Git の環境変数や設定を渡さない。通信先は手元の bare だけ。
   const env = {
     PATH: process.env.PATH, HOME: dir, TMPDIR: dir, ...localGit, ...noGitPrompt,
@@ -25,6 +24,15 @@ function fixture(t: TestContext) {
   const git = (...args: string[]) => gitOutput(["-c", "user.name=test", "-c", "user.email=test@example.invalid",
     ...args], { cwd, env, stdio: "pipe" }).trim();
   const origin = (...args: string[]) => git("-C", bare, ...args);
+  return { cwd, env, git, origin };
+}
+
+// 初期状態を 1 回だけ作り、テストごとに作業用と送信先の両方をコピーする。
+function prepare() {
+  const dir = mkdtempSync(join(tmpdir(), "whyline-start-template-"));
+  after(() => rmSync(dir, { recursive: true, force: true }));
+  const { cwd, git } = repository(dir);
+  mkdirSync(cwd);
   git("init", "-q", "--template=", "-b", "main");
   writeFileSync(join(cwd, "mise.toml"), `[tasks.start]\nrun = ${JSON.stringify(startCommand)}\n`);
   symlinkSync(import.meta.dirname, join(cwd, "dev"), "dir");
@@ -39,7 +47,17 @@ function fixture(t: TestContext) {
   git("fetch", "-q", "origin");
   git("commit", "--allow-empty", "-qm", "local only");
   const local = git("rev-parse", "HEAD");
+  return { dir, parent, main, local };
+}
 
+const template = prepare();
+
+function fixture(t: TestContext) {
+  const dir = mkdtempSync(join(tmpdir(), "whyline-start-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  cpSync(template.dir, dir, { recursive: true, verbatimSymlinks: true });
+  const { cwd, env, git, origin } = repository(dir);
+  const { parent, main, local } = template;
   const hooks = join(cwd, ".git/hooks");
   mkdirSync(hooks, { recursive: true });
   const hook = (name: string, script: string) => writeFileSync(join(hooks, name), "#!/bin/sh\n" + script + "\n", { mode: 0o755 });
@@ -119,7 +137,7 @@ test("照合後に同名のブランチができたら、更新可能な祖先�
   const { git, origin, hook, start, parent, main, local } = fixture(t);
   for (const [name, sha] of [["ancestor", parent], ["same", main]]) {
     hook("post-checkout", `if test "$(git symbolic-ref HEAD)" = refs/heads/${name}; then
-  git --git-dir=../origin.git update-ref refs/heads/${name} ${sha} ""
+  git --git-dir=${bare} update-ref refs/heads/${name} ${sha} ""
 fi`);
     start(["512", "--name", name], /新規作成.*--name/);
     assert.equal(origin("rev-parse", "refs/heads/" + name), sha);
