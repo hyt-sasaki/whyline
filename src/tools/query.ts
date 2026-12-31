@@ -79,10 +79,10 @@ async function query(args: string[]): Promise<void> {
     const rule = existsSync(spec) ? spec : join(kit, "rules/REQ-7hcx.goal-completion.rq");
     for (const { id } of runRule(graph.store, rule)) unfinished.add(id);
   }
+  const shown = rows.filter((row) => !unfinished.has(row.get("id")!.value));
   const tests = isImpact ? Map.groupBy(acceptanceTests("."), (file) => file.req) : undefined;
-  for (const row of rows) {
+  for (const row of shown) {
     const id = row.get("id")!.value;
-    if (unfinished.has(id)) continue;
     console.log(JSON.stringify(tests
       ? { req: id, tests: (tests.get(id) ?? []).map(({ path }) => path) }
       : { next: row.get("next")!.value, id }));
