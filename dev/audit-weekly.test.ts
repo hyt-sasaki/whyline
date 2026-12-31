@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { readPrevious, recordWeekly, weeklyModelRules, type WeeklyRun } from "./audit-weekly.ts";
 import { repo } from "./github/api.ts";
+import { readGetPath } from "./github/fake-github.ts";
 import { weeklyEnv, type TestTime } from "./weekly-reporter.ts";
 
 function temporary(t: TestContext): string {
@@ -443,8 +444,9 @@ test("別の作業ツリーからも共通の Git ディレクトリに保存し
   ];
   writeFileSync(join(cwd, "gh"), `#!/bin/sh
 set -eu
-echo "$*" >> calls
-case "$6" in
+${readGetPath}
+echo "$path" >> calls
+case "$path" in
   */git/trees/*) echo '{"tree":[],"truncated":false}' ;;
   */pulls\\?*) echo '[{"number":3,"merged_at":"2026-12-20T00:00:00Z"}]' ;;
   */pulls/3/reviews\\?*) printf '%s\\n' '${JSON.stringify(reviews)}' ;;
@@ -488,7 +490,6 @@ echo '${JSON.stringify([timing("a", 1500)])}' > "$WHYLINE_WEEKLY_DIR/tests.jsonl
   assert.doesNotMatch(ok.stdout + ok.stderr + details, /\bgh (?:issue|pr|api)\b|Artifacts|Issue に/);
   const calls = readFileSync(join(worktree, "calls"), "utf8").trimEnd().split("\n");
   assert.equal(calls.length, 3);
-  for (const call of calls) assert.match(call, /^api --hostname github\.com --method GET \S+$/);
 });
 
 test("node --test と whyline test の出力を保ち、ファイル・親・出現順で同名テストを区別する", (t) => {

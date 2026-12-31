@@ -1,5 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
+
+const project = "src/tsconfig.build.json";
 
 export function filesUnder(dir: string) {
   if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) return [];
@@ -12,10 +14,11 @@ export function filesUnder(dir: string) {
 export function distribution(packed?: { path: string }[]) {
   const npm: string[] = packed?.map(file => file.path) ?? JSON.parse(readFileSync("package.json", "utf8")).files;
   const apm = packed ? filesUnder("apm/.apm") : ["apm/"];
+  const { rootDir, outDir }: { rootDir: string; outDir: string } = JSON.parse(readFileSync(project, "utf8")).compilerOptions;
+  const source = join(dirname(project), rootDir), built = join(dirname(project), outDir);
   const sources = new Set([...npm, ...apm].map(file => {
-    const path = file === "dist" ? "src" : file
-      .replace(/^dist\/(.+)\.js$/, "src/$1.ts")
-      .replace(/^dist\/(.+\.json)$/, "src/$1");
+    const inside = relative(built, file);
+    const path = inside.startsWith("..") ? file : join(source, inside).replace(/\.js$/, ".ts");
     return !packed && !path.endsWith("/") && statSync(path).isDirectory() ? path + "/" : path;
   }));
   return { npm, apm, sources };
