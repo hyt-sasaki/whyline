@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { devNull, tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { gitOutput, localGit, noGitPrompt } from "./external/git.ts";
 import { start as startBranch } from "./start.ts";
+
+const startCommand = execFileSync("mise", [
+  "config", "get", "--file", join(import.meta.dirname, "../mise.toml"), "tasks.start.run",
+], { encoding: "utf8", timeout: 15_000 }).trimEnd();
 
 function fixture(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), "whyline-start-"));
@@ -22,8 +26,7 @@ function fixture(t: TestContext) {
     ...args], { cwd, env, stdio: "pipe" }).trim();
   const origin = (...args: string[]) => git("-C", bare, ...args);
   git("init", "-q", "--template=", "-b", "main");
-  const task = readFileSync(join(import.meta.dirname, "../mise.toml"), "utf8").match(/\[tasks\.start\][^]*?\n\n/)![0];
-  writeFileSync(join(cwd, "mise.toml"), task);
+  writeFileSync(join(cwd, "mise.toml"), `[tasks.start]\nrun = ${JSON.stringify(startCommand)}\n`);
   symlinkSync(import.meta.dirname, join(cwd, "dev"), "dir");
   git("add", "mise.toml", "dev");
   git("commit", "-qm", "parent");

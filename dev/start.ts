@@ -1,4 +1,4 @@
-import { gitOutput, noGitPrompt } from "./external/git.ts";
+import { createOriginBranch, gitOutput, noGitPrompt, originBranches } from "./external/git.ts";
 
 const usage = "使い方: mise run start -- <Issue の番号> [--base <ブランチ>] [--name <ブランチ名>]\n" +
   "Issue の番号は正の整数で指定してください。既定では origin/main から issue/<番号> を作ります。";
@@ -18,15 +18,17 @@ function options([issue, ...args]: string[]) {
   return { base, branch: base.replace(/^origin\//, ""), name };
 }
 
+function tryGit<T>(fix: string, run: () => T) {
+  try {
+    return run();
+  } catch {
+    throw new Error(fix);
+  }
+}
+
 export function start(args: string[], cwd: string, env: NodeJS.ProcessEnv) {
   const settings = { cwd, env: { ...env, ...noGitPrompt }, stdio: "pipe", timeout: 15_000 } as const;
-  function git(fix: string, ...command: string[]) {
-    try {
-      return gitOutput(command, settings).replace(/\n$/, "");
-    } catch {
-      throw new Error(fix);
-    }
-  }
+  const git = (fix: string, ...command: string[]) => tryGit(fix, () => gitOutput(command, settings)).replace(/\n$/, "");
   function checkBranch(flag: string, value: string) {
     const fix = `${flag} には有効なブランチ名を指定してください。`;
     // --branch は @{-1} を前のブランチ名に展開する。指定した名前そのものだけを使う。
@@ -57,12 +59,11 @@ export function start(args: string[], cwd: string, env: NodeJS.ProcessEnv) {
     }
   }
   checkDestination();
-  const source = "refs/heads/" + branch;
-  const heads = git(remote, "ls-remote", "--refs", "origin", source, target).split("\n");
-  if (heads.some(line => line.endsWith("\t" + target))) throw new Error(exists);
-  if (!heads.includes(commit + "\t" + source)) throw new Error(update);
+  const heads = tryGit(remote, () => originBranches([branch, name], settings));
+  if (heads.has(name)) throw new Error(exists);
+  if (heads.get(branch) !== commit) throw new Error(update);
 
-  // SHA と同じ名前の手元のブランチを switch や push が選ばないよう、コミットを明示する。
+  // SHA と同じ名前の手元のブランチを switch が選ばないよう、コミットを明示する。
   const revision = commit + "^{commit}";
   git("ブランチを作れません。git status と --name を確認してください。",
     "switch", "--no-track", "--no-overwrite-ignore", "-c", name, revision);
@@ -74,11 +75,7 @@ export function start(args: string[], cwd: string, env: NodeJS.ProcessEnv) {
   try {
     // includeIf の onbranch で切り替え後に push 先だけが変わることがある。
     checkDestination();
-    const refspec = `${revision}:${target}`;
-    // 空の lease で既存ブランチへの更新を禁じる。同じ SHA なら終了 0 になるため、新規作成の印も確かめる。
-    const result = git(failed, "push", "--porcelain", "--no-verify", "--no-follow-tags", "--recurse-submodules=no",
-      `--force-with-lease=${target}:`, "origin", refspec);
-    if (!result.split("\n").some(line => line.startsWith(`*\t${refspec}\t`))) throw new Error(failed);
+    if (!tryGit(failed, () => createOriginBranch(name, commit, settings))) throw new Error(failed);
   } catch (error) {
     if (unchanged()) git(inspect, "switch", "--no-overwrite-ignore", "-");
     throw error;
