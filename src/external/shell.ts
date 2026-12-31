@@ -43,16 +43,19 @@ function dynamic(arg: CommandArgument): boolean {
 type Chdir = [short: string, long: string];
 
 // Only separate option values consume another word. Attached values stay in the option.
-function readOption(argv: string[], at: number, withValue: string[], chdir?: Chdir): { end: number; dir?: string } {
-  const flag = argv[at];
-  const end = at + 1;
-  if (chdir) {
-    const [short, long] = chdir;
-    if (flag === short || flag === long) return { end: end + 1, dir: argv[end] };
-    if (flag.startsWith(long + "=")) return { end, dir: flag.slice(long.length + 1) };
-    if (flag.startsWith(short)) return { end, dir: flag.slice(short.length) };
-  }
-  return { end: withValue.includes(flag) ? end + 1 : end };
+// Short options can share one dash: exec -la name is exec -l -a name.
+function readOption(argv: string[], at: number, withValue: string[], chdir?: Chdir): { name: string; end: number; dir?: string } {
+  const word = argv[at];
+  const values = [...withValue, ...chdir ?? []];
+  const short = /^-[^-]/.test(word) ? [...word].findIndex((letter, i) => i > 0 && values.includes("-" + letter)) : -1;
+  const [name, attached] = short > 0 ? ["-" + word[short], word.slice(short + 1) || undefined] : splitLong(word);
+  const end = at + (values.includes(name) && attached === undefined ? 2 : 1);
+  return { name, end, dir: chdir?.includes(name) ? attached ?? argv[at + 1] : undefined };
+}
+
+function splitLong(word: string): [name: string, attached?: string] {
+  const equals = word.startsWith("--") ? word.indexOf("=") : -1;
+  return equals < 0 ? [word] : [word.slice(0, equals), word.slice(equals + 1)];
 }
 
 function readOptions(argv: string[], withValue: string[], chdir?: Chdir) {
@@ -71,20 +74,15 @@ const miseChdir: Chdir = ["-C", "--cd"];
 const miseValues = ["-E", "--env", "-j", "--jobs"];
 
 // mise exec takes tool@version words and options in any order, then either -- and a command or -c and a script.
-// Option values need no list here: skipping one as a word gives the same end.
 function miseExec(argv: string[]): { command?: number; script?: number; dir?: string } {
   let { end, dir } = readOptions(argv, miseValues, miseChdir);
   if (argv[end] !== "exec" && argv[end] !== "x") return {};
   let script: number | undefined;
   for (end++; end < argv.length;) {
     if (argv[end] === "--") return { command: end + 1, dir };
-    if (argv[end] === "-c" || argv[end] === "--command") {
-      // Options after the script, such as -C, still apply.
-      script = end + 1;
-      end += 2;
-      continue;
-    }
-    const option = readOption(argv, end, [], miseChdir);
+    const option = readOption(argv, end, [...miseValues, "-c", "--command"], miseChdir);
+    // Options after the script, such as -C, still apply.
+    if ((option.name === "-c" || option.name === "--command") && option.end === end + 2) script = end + 1;
     end = option.end;
     dir = option.dir ?? dir;
   }
