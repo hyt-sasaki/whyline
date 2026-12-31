@@ -89,11 +89,13 @@ test("印だけの追加・削除でも同じ ID のテストを両側で測り�
   const root = join(tmp.path, "repo");
   const file = "acceptance/sub/SPEC-7dhv.unjudged-edit.test.ts";
   const marker = "ledger/pending/SPEC-7dhv.cue";
+  const editedMarker = "ledger/pending/SPEC-m8kt.cue";
   const other = "acceptance/REQ-0001.other.test.ts";
   const removed = "acceptance/REQ-0001.old.test.ts";
   const added = "acceptance/REQ-0001.new.test.ts";
   createRepo(root, { base: {
     ...files, "ledger/schema.cue": "package ledger\npending: {}\n", [path]: "", [other]: "", [removed]: "",
+    [editedMarker]: 'package ledger\npending: "SPEC-m8kt": true\n',
     [file]: `import { existsSync } from "node:fs";
 import { test } from "node:test";
 test("guard", () => { if (existsSync("${marker}")) throw new Error("pending"); });`,
@@ -102,6 +104,7 @@ test("guard", () => { if (existsSync("${marker}")) throw new Error("pending"); }
   const both = { path: file, before: true, after: true };
   assert.deepEqual(changedTests(root, "HEAD", "origin/main"), [both]);
   unlinkSync(join(root, marker));
+  writeFileSync(join(root, editedMarker), "// コメントだけの変更では測らない\n", { flag: "a" });
   assert.deepEqual(changedTests(root, "HEAD"), [both]);
   writeFileSync(join(root, "ledger/pending/REQ-0001.cue"), 'package ledger\npending: "REQ-0001": true\n');
   unlinkSync(join(root, removed));
