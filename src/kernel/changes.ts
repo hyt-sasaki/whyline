@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
 import { readCueFile, readToml } from "../external/cue.ts";
-import { git, nulList, streamDiff } from "../external/git.ts";
+import { changedBytes, changedLines, changedNames, filesAt, git } from "../external/git.ts";
 import { hookArguments, shellPaths } from "../external/shell.ts";
 import { ledgerFiles } from "./ledger-files.ts";
 import {
@@ -59,20 +59,14 @@ export function trackedFiles(ref: string) {
   const gitlinks = new Set<string>();
   const paths: string[] = [];
   const sources: [path: string, oid: string][] = [];
-  // Custom %(path) can quote non-ASCII names even with -z. The default format preserves them.
-  for (const entry of nulList(git("ls-tree", "-rz", ref, "--"))) {
-    const tab = entry.indexOf("\t");
-    const path = entry.slice(tab + 1);
+  for (const { path, type, oid } of filesAt(ref)) {
     // Match every name in the tree, but read only regular files.
     paths.push(path);
-    if (entry.startsWith("100644 ") || entry.startsWith("100755 ")) {
+    if (type === "file") {
       regular.add(path);
-      if (settingFiles.has(path) || isAcceptanceTest(path)) {
-        const [, , oid] = entry.slice(0, tab).split(" ");
-        sources.push([path, oid]);
-      }
+      if (settingFiles.has(path) || isAcceptanceTest(path)) sources.push([path, oid]);
     }
-    if (entry.startsWith("160000 ")) gitlinks.add(path);
+    if (type === "gitlink") gitlinks.add(path);
   }
   return { regular, paths, gitlinks, sources };
 }
@@ -105,9 +99,7 @@ export function pathClasses({ fork }: Pick<CommittedChanges, "fork">, paths: Rec
   // ls-tree はいまのフォルダーから見たパスを返すので、読む所もそろえる。
   const folder = git("rev-parse", "--show-prefix").trimEnd();
   if (!losesPaths(withWorktree(fork, (dir) => readTableIn(join(dir, folder), regular)).paths, paths)) return { state: "absent" };
-  // まだコミットしていない新しいファイルは git diff に出ない。
-  const changed = [...nulList(git("diff", "--relative", "--name-only", "--no-renames", "-z", fork, "--", "ledger")),
-    ...nulList(git("ls-files", "--others", "-z", "--", "ledger"))].filter((file) => file.endsWith(".cue"));
+  const changed = changedNames(fork, "ledger").filter((file) => file.endsWith(".cue"));
   // ほかのファイルの定義を使うファイルは単独で読めないので、候補に残す。
   const rows = changed.filter((file) => {
     if (!regular.has(file)) return false;
@@ -241,42 +233,26 @@ export function reviewChanges(base: string) {
 
 export async function implementationSize(fork: string, impl: Set<string>, gitlinks: Set<string>) {
   // Both names were classified, but an exact move (even of a binary) contributes no size.
-  const options = ["--no-ext-diff", "--no-textconv", "--no-color", "--ignore-submodules=none"];
-  const stats = nulList(git("diff", ...options, "--find-renames=100%", "--numstat", "-z", fork, "HEAD", "--"));
   const added = { lines: 0, bytes: 0 };
   const deleted = { lines: 0, bytes: 0 };
   // A literal path also selects its children if a file replaced a directory or vice versa.
   // Restrict each group to its own side of the replacement so free children do not add bytes.
   const paths: Record<"AMT" | "DMT", string[]> = { AMT: [], DMT: [] };
-  for (let i = 0; i < stats.length; i++) {
-    const [, plus, minus, path] = /^(\d+|-)\t(\d+|-)\t(.*)$/s.exec(stats[i])!;
-    if (!path) { i += 2; continue; } // -z emits a separate old and new name for renames.
+  for (const { path, lines } of changedLines(fork)) {
     if (!impl.has(path)) continue;
     // A gitlink records only a commit ID, not the change inside the submodule.
-    if (gitlinks.has(path) || plus === "-" || minus === "-") return { unknown: path };
-    added.lines += Number(plus);
-    deleted.lines += Number(minus);
-    if (plus !== "0") paths.AMT.push(path);
-    else if (minus !== "0") paths.DMT.push(path);
+    if (gitlinks.has(path) || !lines) return { unknown: path };
+    added.lines += lines.added;
+    deleted.lines += lines.deleted;
+    if (lines.added) paths.AMT.push(path);
+    else if (lines.deleted) paths.DMT.push(path);
   }
 
-  // Stream raw bytes so a long line cannot overflow a buffer. Distinct indicators exclude ---/+++ headers.
   for (const [filter, names] of Object.entries(paths)) {
     if (!names.length) continue;
-    let start = true;
-    let side: typeof added | undefined;
-    await streamDiff([
-      "--literal-pathspecs", "diff", ...options, "--no-renames", "--unified=0", "--diff-filter=" + filter,
-      "--output-indicator-new=>", "--output-indicator-old=<", fork, "HEAD", "--", ...names,
-    ], (chunk) => {
-      for (const byte of chunk) {
-        if (start) {
-          if (byte === "\\" && side) side.bytes--; // Git inserted a newline before its missing-LF notice.
-          side = byte === ">" ? added : byte === "<" ? deleted : undefined;
-        } else if (side) side.bytes++;
-        start = byte === "\n";
-      }
-    });
+    const bytes = await changedBytes(fork, filter, names);
+    added.bytes += bytes.added;
+    deleted.bytes += bytes.deleted;
   }
   return { added, deleted };
 }
