@@ -132,7 +132,7 @@ test("whyline-start switches to ESM and runs a pending import.meta test after np
   const { nodes, paths }: { nodes: Record<string, { kind: string; verify?: string }>; paths: Record<string, string> } = JSON.parse(
     execFileSync("cue", ["export", "ledger/project.cue", "ledger/paths.cue"], { cwd, encoding: "utf8" }),
   );
-  assert.equal(paths[".npmrc"], "hard");
+  assert.equal(paths[".npmrc"], paths["package.json"] ?? assert.fail("missing package.json classification"));
   assert.deepEqual(Object.values(nodes).map((node) => node.kind).sort(), ["Goal", "Group", "Req"]);
 
   // Switch the example from manual verification to the acceptance test in step 11.

@@ -59,11 +59,19 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    ```
 
 8. `.gitignore` に `node_modules/` を追加する。
+   下の追記例が指すファイルを APM が配置したことを確認する。
+   プロジェクトのルートに `AGENTS.md` がなければ作成する。
+   既存の行はそのまま残し、Codex 向けの次の 1 行がなければ末尾に追記する。
+
+   ```markdown
+   作業の前に `.claude/rules/whyline.md` を読む
+   ```
+
    新しいプロジェクトにまだコミットがなければ、変更を検査するための比較元はなくてよい。
    すでにコミットがあれば、比較元の `origin/main` または `main` を確認する。
    `whyline guard` は `origin/main`（なければ `main`）の `policy/` を読むので、止めたい操作を選んだ場合は `policy/shell.rego`（分類は `check`）も最初のコミットに含める。
    最初のコミットを作る前に、`git status --short --untracked-files=all` でファイルの一覧を確認する。
-   `apm.yml`、`apm.lock.yaml`、`.npmrc`、`package.json`、`package-lock.json` が一覧にあることを確認する。
+   `AGENTS.md`、`apm.yml`、`apm.lock.yaml`、`.npmrc`、`package.json`、`package-lock.json` が一覧にあることを確認する。
    `.npmrc` は `allow-remote=root` があり、認証情報が入っていないことを確かめて、最初のコミットに含める。
    この設定がないと、複製先で npm 12 の `npm ci` が `EALLOWREMOTE` で止まる。
    手順 7 で `.github/workflows/check.yml` を作成した場合は、このファイルが一覧にあることを確認する。コミットに含めないと、GitHub Actions で PR ごとの検査が実行されない。

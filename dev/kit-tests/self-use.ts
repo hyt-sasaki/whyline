@@ -35,6 +35,7 @@ export const shipped: Row[] = [
   { prefix: "apm/.apm/skills/whyline-check/", reason: "開発時の検査手順は AGENTS.md 冒頭の数行で足りる（#312）。" },
   { prefix: "apm/.apm/skills/whyline-start/", reason: "新しいプロジェクトにキットを導入するための手順（#312）。" },
   { prefix: "apm/.apm/hooks/", reason: "配るフックは npm で入れた CLI を呼ぶ。開発時は手元のソースを直接呼ぶ。" },
+  { prefix: "apm/.apm/instructions/", reason: "導入先の AI エージェントに渡す約束。whyline 自身では AGENTS.md に書いている。" },
 ];
 
 export const viewpoints = ".apm/skills/design-viewpoints/viewpoints/";
