@@ -10,7 +10,7 @@ import { KIT, makeRepo } from "./run.ts";
 const L1_LIMIT = 300;
 const AGENTS_LIMIT = 60;
 
-test("the L1 scripts and AGENTS.md stay within their line limits", async (t) => {
+test("マージを止めるコード（L1）と AGENTS.md は、行数の上限に収まる", async (t) => {
   const { places, files, l1 } = sourceLines(KIT);
   const expected = ["src/main.ts"];
   for (const file of readdirSync(join(KIT, "src/tools")).filter(file => file.endsWith(".ts"))) {
@@ -32,7 +32,7 @@ test("the L1 scripts and AGENTS.md stay within their line limits", async (t) => 
   assert.ok(agents <= AGENTS_LIMIT, `AGENTS.md has ${agents} lines, over ${AGENTS_LIMIT}. Move details to the files it links to`);
 });
 
-test("each src file contributes to exactly one place, including new folders and non-TypeScript files", () => {
+test("新しいフォルダーや TypeScript 以外のファイルがあっても、src/ の各ファイルの行数を 1 つの場所にだけ数える", () => {
   const sample = {
     "src/main.ts": '// a\n\nconst a = "// b"; // c\n/* d\n   e */ const b = 1;\n/* f */\n',
     "src/tools/extra.ts": 'export const meta = { category: "check" };',

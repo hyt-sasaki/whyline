@@ -20,7 +20,7 @@ const sample = {
   value: 2.5, limit: 2.5, unit: "倍",
 } as const;
 
-test("the limit is inclusive and the entire measurement is one JSON diagnostic", () => {
+test("測定値が上限と同じなら通り、測定の内容をすべて 1 行の JSON で出す", () => {
   const lines: string[] = [];
   fitness({ diagnostic: line => lines.push(line) }, { ...sample, for: "SPEC-3xr7" });
   assert.equal(lines.length, 1);
@@ -28,7 +28,7 @@ test("the limit is inclusive and the entire measurement is one JSON diagnostic",
   assert.deepEqual(JSON.parse(lines[0]), { ...sample, for: "SPEC-3xr7" });
 });
 
-test("an exceeded limit reports the measurement before failing with the next action", () => {
+test("上限を超えると、測定値を出してから、次にすることを示して落ちる", () => {
   const lines: string[] = [];
   assert.throws(() => fitness({ diagnostic: line => lines.push(line) }, { ...sample, value: 2.6, for: "SPEC-3xr7" }), {
     message: "CPU 時間の倍率（SPEC-3xr7）の測定値は 2.6 倍、限度は 2.5 倍。件数ごとの CPU 時間を比べてください。",
@@ -37,7 +37,7 @@ test("an exceeded limit reports the measurement before failing with the next act
   assert.equal(JSON.parse(lines[0]).value, 2.6);
 });
 
-test("a trend only reports, a prohibition allows zero, and a count must not grow", () => {
+test("推移は超えても落ちず、禁止は 0 だけが通り、減る一方は増えると落ちる", () => {
   const t = { diagnostic: () => {} };
   fitness(t, { ...sample, kind: "推移", value: 3, for: "CHAR-98yf" });
   fitness(t, { ...sample, kind: "禁止", value: 0, limit: 0, for: "SPEC-3a8s" });
@@ -72,7 +72,7 @@ function targets(file: string, source: string): string[] {
   return ids;
 }
 
-test("all fitness targets exist in the ledger and tests with a requirement name it directly", () => {
+test("fitness を呼ぶときは、定義ファイルにある ID を直接書き、要件のテストならその要件の ID を書く", () => {
   const nodes = JSON.parse(exportExpression(["./ledger"], "nodes", { cwd: KIT })) as Record<string, { kind: string }>;
   function check(file: string, source: string, req?: string) {
     const ids = targets(file, source);

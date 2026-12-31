@@ -12,14 +12,14 @@ function assertSummary(run: Run, count: number) {
   assert.equal(summary.violations, count);
 }
 
-test("a clean ledger exits 0 with only the summary line", () => {
+test("定義ファイルに違反がないと、終了コードは 0 で、集計の 1 行だけを出す", () => {
   const run = check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP) }));
   assert.equal(run.status, 0, run.stderr);
   assert.equal(run.lines.length, 1, "summary line only");
   assertSummary(run, 0);
 });
 
-test("two violations of the same rule exit 1 with one JSON line each and a final summary", () => {
+test("同じルールの違反が 2 件あると、終了コードは 1 で、違反ごとの JSON 1 行と、最後に集計を出す", () => {
   const repo = makeRepo({
     "ledger/ledger.cue": ledger(
       GOAL, REQ, GROUP,

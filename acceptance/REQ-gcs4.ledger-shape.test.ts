@@ -13,23 +13,23 @@ const categorized = (id: string, category: string) => REQ.replace("REQ-0001", id
 const characteristic = (id: string, fields: string) =>
   `nodes: "${id}": {kind: "Characteristic", name: "n", scenario: "s", importance: "high", difficulty: "high", concerns: ["GOAL-0001"], ${fields}}`;
 
-test("each malformed node is reported under its own ID", async (t) => {
+test("形の誤ったノードがいくつもあると、それぞれの ID で違反を知らせる", async (t) => {
   const cases: [name: string, id: string, node: (id: string) => string][] = [
-    ["an undefined field", "REQ-0002", (id) => `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual", owner: "x"}`],
-    ["a wrong type", "REQ-0003", (id) => `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: 1, verify: "manual"}`],
-    ["a letter outside the ID alphabet", "REQ-000i", (id) => `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}`],
-    ["a short ID", "REQ-1", (id) => REQ.replace("REQ-0001", id)],
-    ["an unknown category", "REQ-0004", (id) => categorized(id, "other")],
-    ["an undecided Spec without an Issue", "SPEC-0001", (id) => spec(id, 'mark: "undecided"')],
-    ["an unknown mark", "SPEC-0002", (id) => spec(id, 'mark: "free"')],
-    ["an empty serves list", "SPEC-0003", (id) => spec(id, 'mark: "may", serves: []')],
-    ["a goal in serves", "SPEC-0004", (id) => spec(id, 'mark: "may", serves: ["GOAL-0001"]')],
-    ["a Req ID on a Spec", "REQ-0008", (id) => spec(id, 'mark: "may"')],
-    ["top without a rank", "CHAR-0001", (id) => characteristic(id, 'status: "top", checked_by: ["REQ-0001"]')],
-    ["top without checked_by", "CHAR-0002", (id) => characteristic(id, 'status: "top", rank: 1')],
-    ["top with an empty checked_by", "CHAR-0003", (id) => characteristic(id, 'status: "top", rank: 1, checked_by: []')],
-    ["guarded with a rank", "CHAR-0004", (id) => characteristic(id, 'status: "guarded", rank: 1, checked_by: ["REQ-0001"]')],
-    ["given up with a rank", "CHAR-0005", (id) => characteristic(id, 'status: "given_up", rank: 1')],
+    ["定義にないフィールドがある", "REQ-0002", (id) => `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual", owner: "x"}`],
+    ["値の型が違う", "REQ-0003", (id) => `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: 1, verify: "manual"}`],
+    ["ID に使えない文字がある", "REQ-000i", (id) => `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}`],
+    ["ID が短い", "REQ-1", (id) => REQ.replace("REQ-0001", id)],
+    ["知らない category を書いた", "REQ-0004", (id) => categorized(id, "other")],
+    ["未決の仕様に Issue の番号がない", "SPEC-0001", (id) => spec(id, 'mark: "undecided"')],
+    ["知らない mark を書いた", "SPEC-0002", (id) => spec(id, 'mark: "free"')],
+    ["serves が空", "SPEC-0003", (id) => spec(id, 'mark: "may", serves: []')],
+    ["serves に GOAL を書いた", "SPEC-0004", (id) => spec(id, 'mark: "may", serves: ["GOAL-0001"]')],
+    ["仕様に REQ- の番号を付けた", "REQ-0008", (id) => spec(id, 'mark: "may"')],
+    ["top なのに rank がない", "CHAR-0001", (id) => characteristic(id, 'status: "top", checked_by: ["REQ-0001"]')],
+    ["top なのに checked_by がない", "CHAR-0002", (id) => characteristic(id, 'status: "top", rank: 1')],
+    ["top なのに checked_by が空", "CHAR-0003", (id) => characteristic(id, 'status: "top", rank: 1, checked_by: []')],
+    ["guarded なのに rank がある", "CHAR-0004", (id) => characteristic(id, 'status: "guarded", rank: 1, checked_by: ["REQ-0001"]')],
+    ["given_up なのに rank がある", "CHAR-0005", (id) => characteristic(id, 'status: "given_up", rank: 1')],
   ];
   const result = run(...cases.map(([, id, node]) => node(id)));
   const ids = new Set(violations(result).filter(({ rule, verdict }) => rule === "REQ-gcs4" && verdict === "violation").map(({ id }) => id));
@@ -39,7 +39,7 @@ test("each malformed node is reported under its own ID", async (t) => {
   assert.equal(result.status, 1, result.stderr);
 });
 
-test("a way to verify that the user cannot choose is reported with the ways that can be chosen", () => {
+test("利用者が選べない確かめ方を書くと、選べるものを示して違反にする", () => {
   const bad = { "REQ-0002": REQ.replace("REQ-0001", "REQ-0002"), "SPEC-0001": spec("SPEC-0001", 'mark: "may"') };
   const lines = Object.values(bad).map((node) => node.replace(/verify: "\w+"/, 'verify: "rule"'));
   const result = run(...lines);
@@ -49,7 +49,7 @@ test("a way to verify that the user cannot choose is reported with the ways that
   }
 });
 
-test("a prefix that git never prints is reported for each field and path", () => {
+test("git が出力しない形のパスを書くと、フィールドとパスごとに違反を知らせる", () => {
   const prefixes = ["", "/src/", "./src/", "src/../rules/", "src//a.ts", "src/*.ts", "src\\a.ts"];
   const cases = Object.entries({ paths: "impl", kinds: "product" }).flatMap(([field, value]) =>
     prefixes.map((prefix) => ({ field, key: JSON.stringify(prefix), value })));
@@ -65,11 +65,11 @@ test("a prefix that git never prints is reported for each field and path", () =>
   assert.equal(result.status, 1, result.stderr);
 });
 
-test("the same ledger without the mistake passes", () => {
+test("誤りのない定義ファイルは、検査に通る", () => {
   assertClean(run());
 });
 
-test("prefixes with dots inside a name pass, and an unknown change kind does not", () => {
+test("名前の中に点があるパスは通り、知らない変更の種類は違反になる", () => {
   const lines = ['paths: "ledger/": "contract"', 'paths: ".github/": "hard"', 'paths: "app/[id]/page..tsx": "impl"', 'kinds: "ledger/": "spec"'];
   assertClean(run(...lines), "valid prefixes");
   const bad = run('kinds: "dev/": "development"');
@@ -78,17 +78,17 @@ test("prefixes with dots inside a name pass, and an unknown change kind does not
   assert.ok(violations(bad).some(({ rule, message }) => rule === "REQ-gcs4" && message.includes("dev/")), output);
 });
 
-test("each of the four allowed categories passes", () => {
+test("決められた 4 つの category は、どれも検査に通る", () => {
   const lines = ["function", "interface", "quality", "constraint"].map((name, i) => categorized(`REQ-000${i + 2}`, name));
   assertClean(run(...lines), lines.join("\n"));
 });
 
-test("a Spec may have a mark or serve a Req", () => {
+test("仕様に mark や serves を書いても、検査に通る", () => {
   const lines = [spec("SPEC-0001", 'mark: "undecided", issue: 3'), spec("SPEC-0002", 'mark: "may", serves: ["REQ-0001"]')];
   assertClean(run(...lines), lines.join("\n"));
 });
 
-test("characteristics whose fields match their status pass", () => {
+test("status に合ったフィールドを書いた特性は、検査に通る", () => {
   const lines = [characteristic("CHAR-0001", 'status: "top", rank: 1, checked_by: ["REQ-0001"]'), characteristic("CHAR-0002", 'status: "guarded"')];
   assertClean(run(...lines), lines.join("\n"));
 });

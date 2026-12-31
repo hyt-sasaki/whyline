@@ -11,7 +11,7 @@ const repo = (files: Record<string, string>) => check(makeRepo({ "ledger/ledger.
 const dangling = (run: Run) =>
   violations(run).some((v) => v.rule === "REQ-nwaz" && `${v.id} ${v.message}`.includes("VIEW-0001"));
 
-test("a reference to a viewpoint is satisfied by its file, and only by its file", () => {
+test("観点への参照は、その ID のファイルが決まったフォルダーにあるときだけ、存在する ID として通る", () => {
   // The content is not read.
   const present = repo({ [`${VIEWS}/VIEW-0001.coupling.md`]: "not parsed\n" });
   assertClean(present);

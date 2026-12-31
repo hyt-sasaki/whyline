@@ -13,7 +13,7 @@ const BASE = {
   "README.md": "1\n", "fmt.ts": "1\n", "docs/guide.md": "1\n", "docs/expected.json": "1\n",
 };
 
-test("a file named as free stays on neither side when a task or a test uses it", async (t) => {
+test("free と名指ししたファイルは、タスクやテストが使っていても、どちらの側にも数えない", async (t) => {
   const named = repo(t, { ...BASE, [TABLE]: table(FREE) });
   named.commit({ "README.md": "2\n", "fmt.ts": "2\n", "docs/guide.md": "2\n", "src/a.ts": "2\n" });
   assertClean(await named.check(), "named files");

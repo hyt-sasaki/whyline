@@ -14,44 +14,44 @@ const src = { "src/a.ts": "2\n" };
 type Rows = Record<string, string | null>;
 type Case = [name: string, base: { rows?: Rows; files?: Record<string, string> }, rows: Rows, files: Record<string, string | null>];
 const CASES: Case[] = [
-  ["a setting and the implementation", {}, { "tsconfig.json": "hard" }, { "tsconfig.json": "{}\n", ...src }],
-  ["a rule, a README and a new implementation directory", {}, { "packages/": "impl", "README.md": "free" },
+  ["設定と実装", {}, { "tsconfig.json": "hard" }, { "tsconfig.json": "{}\n", ...src }],
+  ["ルール、README と、新しい実装のフォルダー", {}, { "packages/": "impl", "README.md": "free" },
     { "README.md": "1\n", "packages/a.ts": "1\n", "rules/x.rq": "2\n", ...src }],
-  ["an implementation directory inside the check side", {}, { "rules/lib/": "impl" }, { "rules/lib/a.ts": "1\n" }],
-  ["the same with a rule and more implementation", {}, { "rules/lib/": "impl" }, { "rules/lib/a.ts": "1\n", "rules/x.rq": "2\n", ...src }],
-  ["a check directory inside the implementation", {}, { "src/rules/": "check" }, { "src/rules/a.rq": "1\n", ...src }],
-  ["an implementation directory inside a free one, and a rule", {}, { "docs/site/": "impl" }, { "docs/site/a.ts": "1\n", "rules/x.rq": "2\n" }],
-  ["a free directory inside the implementation", {}, { "src/gen/": "free" }, { "src/gen/a.ts": "1\n", ...src, "rules/x.rq": "2\n" }],
-  ["a row that changes, and its files", {}, { "docs/": "impl" }, { "docs/note.md": "2\n" }],
-  ["files that had no class", { files: { "lib/a.ts": "1\n" } }, { "lib/": "impl" }, { "lib/a.ts": "2\n" }],
-  ["a check directory renamed", { rows: { "src/t/": "check" }, files: { "src/t/a.rq": "1\n" } }, { "src/t/": null, "src/u/": "check" },
+  ["検査側のフォルダーの中の、実装のフォルダー", {}, { "rules/lib/": "impl" }, { "rules/lib/a.ts": "1\n" }],
+  ["検査側のフォルダーの中の実装のフォルダーと、ルールと、ほかの実装", {}, { "rules/lib/": "impl" }, { "rules/lib/a.ts": "1\n", "rules/x.rq": "2\n", ...src }],
+  ["実装のフォルダーの中の、検査側のフォルダー", {}, { "src/rules/": "check" }, { "src/rules/a.rq": "1\n", ...src }],
+  ["free のフォルダーの中の実装のフォルダーと、ルール", {}, { "docs/site/": "impl" }, { "docs/site/a.ts": "1\n", "rules/x.rq": "2\n" }],
+  ["実装のフォルダーの中の、free のフォルダー", {}, { "src/gen/": "free" }, { "src/gen/a.ts": "1\n", ...src, "rules/x.rq": "2\n" }],
+  ["分類を変える行と、その行に当たるファイル", {}, { "docs/": "impl" }, { "docs/note.md": "2\n" }],
+  ["分類のなかったファイル", { files: { "lib/a.ts": "1\n" } }, { "lib/": "impl" }, { "lib/a.ts": "2\n" }],
+  ["検査側のフォルダーの名前の変更", { rows: { "src/t/": "check" }, files: { "src/t/a.rq": "1\n" } }, { "src/t/": null, "src/u/": "check" },
     { "src/t/a.rq": null, "src/u/a.rq": "1\n", ...src }],
   // The last file under a row and the row go in together: the row alone matches nothing, and the file alone has no class.
-  ["the last implementation file under a row, and a rule",
+  ["行に当たる最後の実装のファイルの削除と、ルール",
     { rows: { "packages/old/": "impl", "packages/rules/": "check" }, files: { "packages/old/a.ts": "1\n", "packages/rules/r.rq": "1\n" } },
     { "packages/old/": null }, { "packages/old/a.ts": null, "packages/rules/r.rq": "2\n" }],
-  ["a check directory removed with the implementation directory inside it, and another row that changes",
+  ["中に実装のフォルダーがある検査側のフォルダーの削除と、分類を変える別の行",
     { rows: { "dev/": "check", "dev/kit/": "impl" }, files: { "dev/a.ts": "1\n", "dev/kit/b.ts": "1\n" } },
     { "dev/": null, "dev/kit/": null, "docs/": "contract" }, { "dev/a.ts": null, "dev/kit/b.ts": null }],
   // A deleted file counts by its class before the change, so it goes before the row that makes the rest check side.
-  ["an implementation directory that becomes check side while a file in it goes",
+  ["検査側に変わる実装のフォルダーと、その中のファイルの削除",
     { rows: { "packages/": "impl" }, files: { "packages/a.ts": "1\n", "packages/b.ts": "1\n" } },
     { "packages/": "check" }, { "packages/a.ts": null, ...src }],
   // Rows and files that only pass together in one step, whichever of the two comes first.
-  ["a row that widens to the directory above", { rows: { "packages/a/": "impl" }, files: { "packages/a/s.ts": "1\n" } },
+  ["1 つ上のフォルダーまで広げる行", { rows: { "packages/a/": "impl" }, files: { "packages/a/s.ts": "1\n" } },
     { "packages/a/": null, "packages/": "impl" }, { "packages/a/s.ts": "2\n", "rules/x.rq": "2\n" }],
-  ["the first files under nested rows", { rows: { "packages/": "check", "packages/a/": "impl" } }, {},
+  ["重なった行に当たる、初めてのファイル", { rows: { "packages/": "check", "packages/a/": "impl" } }, {},
     { "packages/x.ts": "1\n", "packages/a/s.ts": "1\n" }],
-  ["a row removed while the file under it is replaced", { rows: { "src/gate/": "impl" }, files: { "src/gate/g.ts": "1\n" } },
+  ["行の削除と、その行に当たるファイルの置き換え", { rows: { "src/gate/": "impl" }, files: { "src/gate/g.ts": "1\n" } },
     { "src/gate/": null }, { "src/gate/g.ts": null, "src/gate/x/h.ts": "1\n", "rules/x.rq": "2\n" }],
-  ["a rule, a test and the implementation", {}, {}, { "rules/x.rq": "2\n", "acceptance/helper.ts": "2\n", ...src }],
-  ["6 rules and the implementation", {}, {},
+  ["ルール、テストと実装", {}, {}, { "rules/x.rq": "2\n", "acceptance/helper.ts": "2\n", ...src }],
+  ["6 件のルールと実装", {}, {},
     { ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`rules/r${i}.rq`, "1\n"])), ...src }],
-  ["a rule and 12 implementation files", {}, { "packages/": "impl" },
+  ["ルールと、実装の 12 ファイル", {}, { "packages/": "impl" },
     { ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`packages/f${i}.ts`, "1\n"])), "rules/x.rq": "2\n" }],
 ];
 
-test("following the fix of a mixed diff passes at every step and ends at the same diff", async (t) => {
+test("両方の側を変えた差分を直し方のとおりに分けると、どの回も検査に通り、最後は元の差分と同じになる", async (t) => {
   async function follow(r: ReturnType<typeof repo>, [, base, rows, files]: Case) {
     const from: Rows = { ...ROWS, ...base.rows };
     const to: Rows = { ...from, ...rows };
