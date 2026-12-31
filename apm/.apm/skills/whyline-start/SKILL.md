@@ -8,8 +8,19 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 1. 誰のために何を実現したいか、達成の目安、予算（かけてよい時間や費用）、制約と譲れない点を利用者に聞く。最初に確かめる振る舞いを決める。
 2. 公開する場合は[公開リポジトリで使うときの手引き](https://github.com/hyt-sasaki/whyline/blob/9516b328ef05309c8aae3730ba9d509d5493cfd6/docs/public-repositories.md)を利用者と確認する。
 3. 新しいプロジェクトのルートで作業し、まだ Git リポジトリでなければ `git init -b main` を実行する。
+   手順 4 以降は `mise` コマンドが必要になる。
+   APM は mise が用意するので、別に入れる必要はない。
 4. 新しいプロジェクトの `apm.yml` に `hyt-sasaki/whyline/apm#<タグ>` があり、そのタグのスキルとフックをすでに入れていれば、手順 5 に進む。
-   まだなら、whyline の GitHub Release から使うタグを選び、`<タグ>` を先頭の `v` を含むタグ名に置き換えて `apm install "hyt-sasaki/whyline/apm#<タグ>" --target claude,codex` を実行する。
+   まだなら、whyline の GitHub Release から使うタグを選び、`<タグ>` を先頭の `v` を含むタグ名に置き換える。
+   GitHub で `hyt-sasaki/whyline` の同じタグを開き、`src/template/mise.toml` の `[tools]` で `"github:microsoft/apm"` の値を確認する。
+   `<バージョン>` をその値から引用符を除いたものに置き換え、次の 1 行を実行する。
+
+   ```sh
+   mise exec "github:microsoft/apm@<バージョン>" -- apm install "hyt-sasaki/whyline/apm#<タグ>" --target claude,codex
+   ```
+
+   `--` の後の `apm install "hyt-sasaki/whyline/apm#<タグ>" --target claude,codex` は mise が実行するので、単独では実行しない。
+   `Hook script not found for package 'apm'` が 2 行出ても、`apm install` が成功していれば手順 5 に進んでよい。
 5. CLI を入れる前に、プロジェクトのルートにある `.npmrc` を開く。
    `.npmrc` がなければ作成する。
    既存の行はそのまま残し、次の行がなければ末尾に追加する。
@@ -68,7 +79,7 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    この設定がないと、複製先で npm 12 の `npm ci` が `EALLOWREMOTE` で止まる。
    手順 7 で `.github/workflows/check.yml` を作成した場合は、このファイルが一覧にあることを確認する。コミットに含めないと、GitHub Actions で PR ごとの検査が実行されない。
    一覧に出たすべてのファイルを `main` の最初のコミットに含める。
-   コミットしたら `./node_modules/.bin/whyline check` を実行し、分類のないファイルが報告されたら `fix` に従って `ledger/paths.cue` を直す。
+   コミットしたら `mise exec -- ./node_modules/.bin/whyline check` を実行し、分類のないファイルが報告されたら `fix` に従って `ledger/paths.cue` を直す。
 
    Claude Code と Codex の `PreToolUse` フックは、コマンドの決まりを選ばなくても、`src/` だけを変えたブランチで `policy/` を編集しようとすると止める。
    Codex ではプロジェクトを信頼して開き直し、`/hooks` で `.codex/hooks.json` の `Bash` と `apply_patch` の起動コマンドを確認してから、それぞれを信頼する。
