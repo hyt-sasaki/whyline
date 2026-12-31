@@ -377,6 +377,15 @@ nodes: "SPEC-2g45": {
 	serves:    ["REQ-j9tf"]
 }
 
+nodes: "SPEC-x3st": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "whyline guard は、次の書き方で実行されるコマンドも、決まりの input の commands に入れる（REQ-k602）。前に付くコマンドは、env、sudo、timeout、xargs、rtk、nohup、nice、command、exec、mise exec（mise x とも書く。exec の前に mise のオプションを付けてもよい）。文字列で受け取るコマンドは、sh と bash の -c、eval、mise exec の -c。調べるだけの command -v と command -V は、後ろのコマンドを入れない。mise の -C で移る場所は cwd に反映する。引数の先頭にある $HOME と \"$HOME\"（${HOME} も同じ）は、~ と同じくホームフォルダーとして、outside に入れるかを決める。シングルクォートの中は名前のまま扱う。このほかの書き方では、中のコマンドを見落とすことがある"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-j9tf"]
+}
+
 nodes: "REQ-b8mt": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
