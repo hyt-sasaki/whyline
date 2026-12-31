@@ -1,10 +1,10 @@
-import { notifyAfterEdit } from "./external/agent-hook.ts";
-import { tuneCueForHook } from "./external/cue.ts";
-import { disableLazyFetch, useHookProject } from "./external/git.ts";
-import { CANNOT_EVALUATE_PREFIX } from "./kernel/evaluability.ts";
-import { check } from "./tools/check.ts";
+import { canStart } from "./kernel/check-node.ts";
 
-try {
+async function editFeedback() {
+  const { notifyAfterEdit } = await import("./external/agent-hook.ts");
+  const { tuneCueForHook } = await import("./external/cue.ts");
+  const { disableLazyFetch, useHookProject } = await import("./external/git.ts");
+  const { check } = await import("./tools/check.ts");
   useHookProject();
   disableLazyFetch();
   tuneCueForHook();
@@ -22,7 +22,14 @@ try {
     const additionalContext = summary + (details || `\n全件は mise exec -- ${cli} check で確認してください。`);
     console.log(notifyAfterEdit(additionalContext));
   }
-} catch (error) {
-  console.error(CANNOT_EVALUATE_PREFIX, error instanceof Error ? error.message : error);
-  process.exitCode = 1;
+}
+
+if (await canStart("edit-feedback")) {
+  try {
+    await editFeedback();
+  } catch (error) {
+    const { CANNOT_EVALUATE_PREFIX } = await import("./kernel/evaluability.ts");
+    console.error(CANNOT_EVALUATE_PREFIX, error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  }
 }

@@ -31,3 +31,36 @@ export function diffFiles(cwd: string, env: NodeJS.ProcessEnv, before: string, a
   if (result.status !== 1) throw result.error ?? new Error(result.stderr);
   return result.stdout;
 }
+
+export function mergeBase(base: string, head: string, options: Options = {}) {
+  return gitOutput(["merge-base", base, head], options).trim();
+}
+
+function fileList(args: string[], options: Options) {
+  return gitOutput(args, options).split("\0").filter(Boolean);
+}
+
+export function filesAt(options: Options, commit?: string, ...paths: string[]) {
+  const args = commit ? ["ls-tree", "-r", "--name-only", "-z", commit] : ["ls-files", "-co", "--exclude-standard", "-z"];
+  return fileList([...args, "--", ...paths], options);
+}
+
+type FileChange = { before: boolean; after: boolean } | { unsupported: string };
+
+export function changedFiles(options: Options, base: string, head?: string) {
+  const files = fileList(["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-status", "-z",
+    base, ...(head ? [head] : []), "--"], options);
+  const changes = new Map<string, FileChange>();
+  for (let i = 0; i < files.length; i += 2) {
+    const status = files[i];
+    changes.set(files[i + 1], /^[ADM]$/.test(status)
+      ? { before: status !== "A", after: status !== "D" } : { unsupported: status });
+  }
+  if (!head) {
+    for (const path of fileList(["ls-files", "--others", "--exclude-standard", "-z"], options)) {
+      // A deletion in the index can have a replacement in the working tree.
+      changes.set(path, { before: changes.has(path), after: true });
+    }
+  }
+  return changes;
+}

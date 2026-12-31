@@ -3,9 +3,10 @@ import { mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { offlineCue } from "./external/cue.ts";
-import { gitOutput, localGit, noGitPrompt } from "./external/git.ts";
-import { graphql } from "./github/api.ts";
+import { gitOutput, localGit, mergeBase, noGitPrompt } from "./external/git.ts";
+import { graphql, isReplyUrl } from "./github/api.ts";
 import { idFormat } from "./id-format.ts";
+import { changedTests, savingsLabel, savingsThreshold, timeLabel } from "./tests-time.ts";
 
 const bodyQuery = `query($number: Int!) {
   repository(owner: "hyt-sasaki", name: "whyline") {
@@ -187,18 +188,20 @@ type Item = { __typename: "Issue"; title: string; body: string } | Pull;
 const sha = /^[0-9a-f]{40}$/;
 const kindNames = new Map([["product", "製品"], ["spec", "仕様"], ["development", "開発"]]);
 
-function changeKinds({ baseRefOid: base, headRefOid: head }: Pull): unknown {
-  if (!sha.test(base)) throw new Error("PR の比較元を取得できません。");
-  const git = (...args: string[]) => gitOutput(args, {
-    stdio: "pipe", timeout: 15_000, env: { ...process.env, ...noGitPrompt },
-  }).trim();
-  const main = git("show-ref", "--verify", "--hash", "refs/remotes/origin/main");
-  try {
-    git("merge-base", base, head);
-  } catch {
-    git("fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "origin", base, head);
-  }
+const gitOptions = { stdio: "pipe", timeout: 15_000, env: { ...process.env, ...noGitPrompt } } as const;
 
+function pullBase({ baseRefOid: base, headRefOid: head }: Pull) {
+  if (!sha.test(base)) throw new Error("PR の比較元を取得できません。");
+  try {
+    return mergeBase(base, head, gitOptions);
+  } catch {
+    gitOutput(["fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "origin", base, head], gitOptions);
+    return mergeBase(base, head, gitOptions);
+  }
+}
+
+function changeKinds({ baseRefOid: base, headRefOid: head }: Pull): unknown {
+  const main = gitOutput(["show-ref", "--verify", "--hash", "refs/remotes/origin/main"], gitOptions).trim();
   // Like review-route, run the trusted main CLI. Only the disposable clone's HEAD points at the PR.
   const cwd = mkdtempSync(join(tmpdir(), "whyline-body-"));
   try {
@@ -238,6 +241,33 @@ export async function pullMessages(body: string, kinds: unknown) {
   return { summary, warning };
 }
 
+export async function timeWarning(body: string, date: Date): Promise<string | undefined> {
+  const { marked } = await import("marked");
+  // Ignore examples in code blocks and quotes, and remove comments before looking for either label.
+  const line = marked.lexer(body).flatMap(t => {
+    if (t.type !== "paragraph" || !t.tokens) return [];
+    return t.tokens.map(part => part.type === "html" || part.type === "del" ? " " : part.raw).join("").split("\n");
+  }).map(text => text.trimStart()).find(text => text.startsWith(timeLabel));
+  const total = line?.slice(timeLabel.length).match(/^\s*(?:見積もり\s*)?([+-]?\d+(?:\.\d+)?)\s*CPU\s*秒/);
+  if (!line || !total) {
+    return `警告: 対象のテストが変わります。PR 本文に mise run tests:time の最後の「${timeLabel}」の 1 行を貼り、見積もりなら秒数と起動回数を記入してください。`;
+  }
+  if (Number(total[1]) < savingsThreshold) return;
+
+  // Count only evidence in this field. The reviewer checks the amount used and who replied.
+  const tokens = marked.Lexer.lexInline(line.split(savingsLabel)[1] ?? "");
+  if (tokens.some(t => t.type === "link" && isReplyUrl(t.href))) return;
+  const savings = tokens.map(t => t.type === "text" || t.type === "codespan" || t.type === "strong" ? t.text : " ").join("");
+  for (const [, used] of savings.matchAll(/#[1-9]\d*（(\d+(?:\.\d+)?)）/g)) {
+    if (Number(used) > 0) return;
+  }
+  const exception = date < new Date("2027-01-10T00:00:00+09:00");
+  if (exception && savings.includes("#400（記録）")) return;
+  return `警告: ${savingsThreshold} CPU 秒以上増えます。「${timeLabel}」の行の「${savingsLabel}」に、` +
+    "短くした PR を #番号（使う分）の形で書くか、管理者の返事へのリンクを貼ってください。" +
+    (exception ? "2027-01-09（日本時間）までにマージする例外は #400（記録）と書けます。" : "");
+}
+
 async function check([number, ...extra]: string[]): Promise<void> {
   if (!/^[1-9][0-9]*$/.test(number) || extra.length) {
     console.error("使い方: mise run body:check <PR か Issue の番号>");
@@ -247,12 +277,22 @@ async function check([number, ...extra]: string[]): Promise<void> {
   const ref = item.__typename === "Issue" ? "refs/heads/main" : item.headRefOid;
   if (item.__typename === "PullRequest") {
     if (!sha.test(ref)) throw new Error("PR の head を取得できません。");
+    let base: string | undefined;
     try {
+      base = pullBase(item);
       const { summary, warning } = await pullMessages(item.body, changeKinds(item));
       console.log(summary);
       if (warning) console.warn(warning);
     } catch {
       console.warn("変更の種類を確認できませんでした。git fetch origin main で手元を更新し、PR の両コミットと whyline route の出力を確認してください。");
+    }
+    try {
+      if (base && changedTests(process.cwd(), base, ref).length) {
+        const warning = await timeWarning(item.body, new Date());
+        if (warning) console.warn(warning);
+      }
+    } catch {
+      console.warn("検査の時間を確認できませんでした。PR の両コミットを取得し、mise run tests:time で対象のテストを確認してください。");
     }
   }
   const { rules, warnings } = readWordRules();

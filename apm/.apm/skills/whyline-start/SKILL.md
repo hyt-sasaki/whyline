@@ -8,8 +8,18 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 1. 誰のために何を実現したいか、達成の目安、予算（かけてよい時間や費用）、制約と譲れない点を利用者に聞く。最初に確かめる振る舞いを決める。
 2. 公開する場合は[公開リポジトリで使うときの手引き](https://github.com/hyt-sasaki/whyline/blob/9516b328ef05309c8aae3730ba9d509d5493cfd6/docs/public-repositories.md)を利用者と確認する。
 3. 新しいプロジェクトのルートで作業し、まだ Git リポジトリでなければ `git init -b main` を実行する。
+   手順 4 以降は `mise` コマンドが必要になる。なければ[公式の手順](https://mise.jdx.dev/getting-started.html)で入れる。
+   APM は mise が用意するので、別に入れる必要はない。
 4. 新しいプロジェクトの `apm.yml` に `hyt-sasaki/whyline/apm#<タグ>` があり、そのタグのスキルとフックをすでに入れていれば、手順 5 に進む。
-   まだなら、whyline の GitHub Release から使うタグを選び、`<タグ>` を先頭の `v` を含むタグ名に置き換えて `apm install "hyt-sasaki/whyline/apm#<タグ>" --target claude,codex` を実行する。
+   まだなら、whyline の GitHub Release から使うタグを選び、`<タグ>` を先頭の `v` を含むタグ名に置き換える。
+   GitHub で `hyt-sasaki/whyline` の同じタグを開き、`src/template/mise.toml` の `[tools]` で `"github:microsoft/apm"` の値を確認する。
+   `<バージョン>` をその値から引用符を除いたものに置き換え、次の 1 行を実行する。
+
+   ```sh
+   mise exec "github:microsoft/apm@<バージョン>" -- apm install "hyt-sasaki/whyline/apm#<タグ>" --target claude,codex
+   ```
+
+   `Hook script not found for package 'apm'` が 2 行出ても、`apm install` が成功していれば手順 5 に進んでよい。
 5. CLI を入れる前に、プロジェクトのルートにある `.npmrc` を開く。
    `.npmrc` がなければ作成する。
    既存の行はそのまま残し、次の行がなければ末尾に追加する。
@@ -20,8 +30,10 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 
    この設定で、npm 12 でも `package.json` に直接指定した URL から CLI を取得できる。
    URL の `<タグ>` には、新しいプロジェクトの `apm.yml` で `hyt-sasaki/whyline/apm#` の後にあるタグ名をそのまま使う。
-   GitHub で `hyt-sasaki/whyline` の同じタグを開き、`src/template/mise.toml` にある Node.js と同じメジャーバージョンの `@types/node` を選ぶ。
-   例えば Node.js 24 なら、`npm install --save-dev "https://github.com/hyt-sasaki/whyline/releases/download/<タグ>/whyline-kit.tgz" typescript @types/node@24` で `@whyline/kit` の CLI と型検査に必要なパッケージを入れる。
+   GitHub で `hyt-sasaki/whyline` の同じタグを開き、`src/template/mise.toml` の `node` の値を確認する。`@types/node` は Node.js と同じメジャーバージョンを選ぶ。
+   例えば Node.js 24 と npm が PATH にあれば、`npm install --save-dev "https://github.com/hyt-sasaki/whyline/releases/download/<タグ>/whyline-kit.tgz" typescript @types/node@24` で `@whyline/kit` の CLI と型検査に必要なパッケージを入れる。
+   `node` か `npm` が見つからない場合は、上の `npm install`、手順 6 の `npm pkg set`、手順 7 の `./node_modules/.bin/whyline init` の前に `mise exec "node@<Node.js のバージョン>" --` を付ける。
+   `<Node.js のバージョン>` には先ほど確認した `node` の値を引用符なしで使う。
    古い npm では、`allow-remote` が不明な設定だという警告が出ることがある。
    `npm install` が成功したら、この警告が出ても手順 6 に進んでよい。
 6. 受け入れテストで `import.meta` を使えるように、インストール後に `npm pkg set type=module` を実行する。
@@ -76,7 +88,7 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    この設定がないと、複製先で npm 12 の `npm ci` が `EALLOWREMOTE` で止まる。
    手順 7 で `.github/workflows/check.yml` を作成した場合は、このファイルが一覧にあることを確認する。コミットに含めないと、GitHub Actions で PR ごとの検査が実行されない。
    一覧に出たすべてのファイルを `main` の最初のコミットに含める。
-   コミットしたら `./node_modules/.bin/whyline check` を実行し、分類のないファイルが報告されたら `fix` に従って `ledger/paths.cue` を直す。
+   コミットしたら `mise exec -- ./node_modules/.bin/whyline check` を実行し、分類のないファイルが報告されたら `fix` に従って `ledger/paths.cue` を直す。
 
    Claude Code と Codex の `PreToolUse` フックは、コマンドの決まりを選ばなくても、`src/` だけを変えたブランチで `policy/` を編集しようとすると止める。
    Codex ではプロジェクトを信頼して開き直し、`/hooks` で `.codex/hooks.json` の `Bash` と `apply_patch` の起動コマンドを確認してから、それぞれを信頼する。
