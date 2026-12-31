@@ -59,7 +59,7 @@ const flags = (category: string, roots: string[]) => nodePermissions(category as
 const MARK = "whyline-exec-argv ";
 const SPY = `import { writeSync } from "node:fs";\nwriteSync(2, ${JSON.stringify(MARK)} + JSON.stringify(process.execArgv) + "\\n");\n`;
 
-test("each tool declares one of the seven categories, permissions follow it, and tools do not import each other", async () => {
+test("どのツールも 7 つの分類から 1 つを宣言し、その分類の権限で起動し、ほかのツールを import しない", async () => {
   // The scan finds each way to load a module and each way to write the path, and ignores the kernel and packages.
   const self = join(TOOLS, "self.ts");
   const sample = [

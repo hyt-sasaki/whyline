@@ -15,57 +15,57 @@ const DEC = `nodes: "DEC-0001": {kind: "Decision", title: "d", status: "agreed",
 
 // Each case is a clean ledger plus one node whose reference points to a missing ID.
 const inLedger: Record<string, { missing: string; lines: string[]; pending?: string }> = {
-  "Req goal": {
+  "Req の goal": {
     missing: "GOAL-zzzz",
     lines: [GOAL, REQ, GROUP, `nodes: "REQ-0002": {kind: "Req", goal: "GOAL-zzzz", statement: "s", verify: "test"}`],
   },
-  "Group reqs": {
+  "Group の reqs": {
     missing: "REQ-zzzz",
     lines: [GOAL, REQ, `nodes: "GROUP-0001": {kind: "Group", title: "s", reqs: ["REQ-0001", "REQ-zzzz"]}`],
   },
-  "pending marker": {
+  "実装待ちの印": {
     missing: "REQ-zzzz",
     lines: [GOAL, REQ, GROUP],
     pending: `pending: "REQ-zzzz": true`,
   },
-  "Spec serves": {
+  "Spec の serves": {
     missing: "REQ-zzzz",
     lines: [GOAL, REQ, GROUP, spec("SPEC-0001", 'mark: "may", serves: ["REQ-0001", "REQ-zzzz"]')],
   },
-  "the statement of a Spec": {
+  "Spec の statement": {
     missing: "SPEC-zzzz",
     lines: [GOAL, REQ, GROUP, spec("SPEC-0001", 'mark: "may"', "REQ-0001 と SPEC-zzzz に従う")],
   },
-  "Decision depends_on": {
+  "Decision の depends_on": {
     missing: "DEC-zzzz",
     lines: [
       GOAL, REQ, GROUP, DEC,
       `nodes: "DEC-0002": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", depends_on: ["DEC-zzzz"]}`,
     ],
   },
-  "Decision supersedes": {
+  "Decision の supersedes": {
     missing: "DEC-zzzz",
     lines: [
       GOAL, REQ, GROUP, DEC,
       `nodes: "DEC-0002": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", supersedes: ["DEC-zzzz"]}`,
     ],
   },
-  "Goal after": {
+  "Goal の after": {
     missing: "GOAL-zzzz",
     lines: [
       GOAL, REQ, GROUP,
       `nodes: "GOAL-0002": {kind: "Goal", title: "g", status: "planned", metric: "m", budget: "b", after: ["GOAL-zzzz"], entry: "e"}`,
     ],
   },
-  "Goal done_when": {
+  "Goal の done_when": {
     missing: "REQ-zzzz",
     lines: [GOAL.replace("}", `, done_when: ["REQ-0001", "REQ-zzzz"]}`), REQ, GROUP],
   },
-  "Goal confirmed": {
+  "Goal の confirmed": {
     missing: "REQ-zzzz",
     lines: [GOAL.replace("}", `, done_when: ["REQ-0001"], confirmed: ["REQ-zzzz"]}`), REQ, GROUP],
   },
-  "Goal deferred_by": {
+  "Goal の deferred_by": {
     missing: "DEC-zzzz",
     lines: [
       GOAL, REQ, GROUP,
@@ -75,14 +75,14 @@ const inLedger: Record<string, { missing: string; lines: string[]; pending?: str
 };
 
 for (const [edge, c] of Object.entries(inLedger)) {
-  test(`a missing ID in ${edge} is reported`, () => {
+  test(`${edge} に存在しない ID を書くと、違反になる`, () => {
     const files: Record<string, string> = { "ledger/ledger.cue": ledger(...c.lines) };
     if (c.pending) files["ledger/pending/REQ-zzzz.cue"] = ledger(c.pending);
     reportsMissing(check(makeRepo(files)), c.missing);
   });
 }
 
-test("an acceptance test file named for a missing REQ is reported", () => {
+test("受け入れテストのファイル名に存在しない REQ を書くと、違反になる", () => {
   const repo = makeRepo({
     "ledger/ledger.cue": ledger(GOAL, REQ, GROUP),
     "acceptance/REQ-zzzz.something.test.ts": "",
@@ -90,7 +90,7 @@ test("an acceptance test file named for a missing REQ is reported", () => {
   reportsMissing(check(repo), "REQ-zzzz");
 });
 
-test("references to IDs that exist pass, and files not named for a REQ are ignored", () => {
+test("存在する ID だけを参照していれば通り、名前に REQ のないファイルは調べない", () => {
   const repo = makeRepo({
     "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, DEC),
     "acceptance/REQ-0001.something.test.ts": "",

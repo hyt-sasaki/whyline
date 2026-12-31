@@ -13,7 +13,7 @@ function mise(cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env)
   return { status: r.status, lines, out: `${r.stdout}\n${r.stderr}` };
 }
 
-test("init in an empty repository, then mise run check passes with nothing added", (t) => {
+test("空のリポジトリで init を実行すると、何も足さなくても mise run check が通る", (t) => {
   assert.ok(which("mise"), "mise is not on PATH");
 
   const sandbox = mise(KIT, ["run", "sandbox", "--keep"]);
