@@ -16,10 +16,19 @@ type Command = Scope & {
   git?: { subcommand: string; args: string[] };
 };
 
+// The part a word starts with, looking inside double quotes. Single quotes stay one literal part.
+function leadingPart(word: CommandArgument) {
+  if (word.type === "Assignment") return;
+  const first = word.parts?.[0];
+  return first?.type === "DoubleQuoted" ? first.parts[0] : first;
+}
+
 function argument(word: CommandArgument) {
   if (word.type === "Assignment") return word.text;
   // Only the source spelling distinguishes ~/file from '~/file' after quote removal.
   if (word.text === "~" || word.text.startsWith("~/")) return homedir() + word.value.slice(1);
+  const root = leadingPart(word)?.text;
+  if (root === "$HOME" || root === "${HOME}") return homedir() + word.value.slice(root.length);
   return word.value;
 }
 
@@ -31,19 +40,49 @@ function dynamic(arg: CommandArgument): boolean {
   }) ?? false;
 }
 
+type Chdir = [short: string, long: string];
+
 // Only separate option values consume another word. Attached values stay in the option.
-function readOptions(argv: string[], withValue: string[], chdir?: string) {
+function readOption(argv: string[], at: number, withValue: string[], chdir?: Chdir): { end: number; dir?: string } {
+  const flag = argv[at];
+  const end = at + 1;
+  if (chdir) {
+    const [short, long] = chdir;
+    if (flag === short || flag === long) return { end: end + 1, dir: argv[end] };
+    if (flag.startsWith(long + "=")) return { end, dir: flag.slice(long.length + 1) };
+    if (flag.startsWith(short)) return { end, dir: flag.slice(short.length) };
+  }
+  return { end: withValue.includes(flag) ? end + 1 : end };
+}
+
+function readOptions(argv: string[], withValue: string[], chdir?: Chdir) {
   let end = 1;
   let dir: string | undefined;
   while (argv[end]?.startsWith("-")) {
-    const flag = argv[end++];
-    if (flag === "--") break;
-    if (chdir && flag.startsWith(chdir)) dir = flag.slice(chdir.length) || argv[end++];
-    else if (chdir && flag === "--chdir") dir = argv[end++];
-    else if (chdir && flag.startsWith("--chdir=")) dir = flag.slice("--chdir=".length);
-    else if (withValue.includes(flag)) end++;
+    if (argv[end] === "--") return { end: end + 1, dir };
+    const option = readOption(argv, end, withValue, chdir);
+    end = option.end;
+    dir = option.dir ?? dir;
   }
   return { end, dir };
+}
+
+const miseChdir: Chdir = ["-C", "--cd"];
+const miseValues = ["-E", "--env", "-j", "--jobs"];
+
+// mise exec takes tool@version words and options in any order, then either -- and a command or -c and a script.
+// Option values need no list here: skipping one as a word gives the same end.
+function miseExec(argv: string[]): { command?: number; script?: number; dir?: string } {
+  let { end, dir } = readOptions(argv, miseValues, miseChdir);
+  if (argv[end] !== "exec" && argv[end] !== "x") return {};
+  for (end++; end < argv.length;) {
+    if (argv[end] === "--") return { command: end + 1, dir };
+    if (argv[end] === "-c" || argv[end] === "--command") return { script: end + 1, dir };
+    const option = readOption(argv, end, [], miseChdir);
+    end = option.end;
+    dir = option.dir ?? dir;
+  }
+  return {};
 }
 
 function prefix(name: string, argv: string[]): { end: number; dir?: string } {
@@ -51,14 +90,25 @@ function prefix(name: string, argv: string[]): { end: number; dir?: string } {
     case "env":
     case "sudo": {
       const options = name === "env"
-        ? readOptions(argv, ["-P", "-u", "--unset", "-a", "--argv0"], "-C")
-        : readOptions(argv, ["-u", "--user", "-g", "--group", "-h", "--host", "-p", "--prompt", "-C", "--close-from"], "-D");
+        ? readOptions(argv, ["-P", "-u", "--unset", "-a", "--argv0"], ["-C", "--chdir"])
+        : readOptions(argv, ["-u", "--user", "-g", "--group", "-h", "--host", "-p", "--prompt", "-C", "--close-from"], ["-D", "--chdir"]);
       while (/^[a-zA-Z_]\w*=/.test(argv[options.end])) options.end++;
       return options;
     }
     case "timeout": return { end: readOptions(argv, ["-s", "--signal", "-k", "--kill-after"]).end + 1 };
     case "xargs": return readOptions(argv, ["-a", "--arg-file", "-d", "--delimiter", "-I", "-L", "-n", "--max-args", "-P", "--max-procs", "-s", "--max-chars"]);
-    case "mise": return { end: argv[1] === "exec" ? argv.indexOf("--", 2) + 1 : 0 };
+    case "mise": {
+      const { command = 0, dir } = miseExec(argv);
+      return { end: command, dir };
+    }
+    case "nohup": return readOptions(argv, []);
+    case "nice": return readOptions(argv, ["-n", "--adjustment"]);
+    case "exec": return readOptions(argv, ["-a"]);
+    case "command": {
+      const { end } = readOptions(argv, []);
+      // -v and -V only look the command up.
+      return { end: argv.slice(1, end).some((flag) => /^-[a-zA-Z]*[vV]/.test(flag)) ? 0 : end };
+    }
     case "rtk": return { end: 1 };
     default: return { end: 0 };
   }
@@ -74,28 +124,42 @@ function unwrap(argv: string[], onPrefix: (name: string, args: string[], dir?: s
   }
 }
 
-// A -c after a script name is an argument to the script.
-function scriptIndex(argv: string[]) {
-  const name = basename(argv[0]);
-  if (name !== "bash" && name !== "sh") return 0;
-  for (let i = 1; argv[i]?.startsWith("-") && argv[i] !== "--"; i++) {
-    if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(argv[i])) return i + 1;
-    if (/^-[a-zA-Z]*[oO]$/.test(argv[i])) i++;
+// Which words hold the text that a shell will run, and where it runs.
+function script(argv: string[]): { start: number; end: number; dir?: string } | undefined {
+  switch (basename(argv[0])) {
+    case "bash":
+    case "sh":
+      // A -c after a script name is an argument to the script.
+      for (let i = 1; argv[i]?.startsWith("-") && argv[i] !== "--"; i++) {
+        if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(argv[i])) return textAt(argv, i + 1);
+        if (/^-[a-zA-Z]*[oO]$/.test(argv[i])) i++;
+      }
+      return;
+    case "eval": {
+      const { end: start } = readOptions(argv, []);
+      return start < argv.length ? { start, end: argv.length } : undefined;
+    }
+    case "mise": {
+      const { script: start, dir } = miseExec(argv);
+      return start === undefined ? undefined : textAt(argv, start, dir);
+    }
   }
-  return 0;
+}
+
+function textAt(argv: string[], start: number, dir?: string) {
+  return start < argv.length ? { start, end: start + 1, dir } : undefined;
 }
 
 // In bash -c "echo $(date)" the outer shell already ran the substitution.
-function substitutions(arg: CommandArgument) {
-  if (arg.type !== "Word") return;
-  return arg.parts?.flatMap((part) => part.type === "DoubleQuoted" ? [...part.parts] : [part])
+function substitutions(args: CommandArgument[]) {
+  return args.flatMap((arg) => arg.type === "Word" ? arg.parts ?? [] : [])
+    .flatMap((part) => part.type === "DoubleQuoted" ? [...part.parts] : [part])
     .filter((part) => part.type === "CommandExpansion").map((part) => part.text);
 }
 
 function pathWord(word: CommandArgument) {
   if (word.type === "Assignment") return word.text;
-  const first = word.parts?.[0];
-  const root = first?.type === "DoubleQuoted" ? first.parts[0] : first;
+  const root = leadingPart(word);
   const expansion = root?.type === "SimpleExpansion" || root?.type === "ParameterExpansion"
     || root?.type === "CommandExpansion";
   return expansion && word.value.startsWith(root.text + "/") ? word.value.slice(root.text.length + 1) : word.value;
@@ -138,9 +202,10 @@ export function shellPaths(text: string, source: "task" | "hook") {
     const argv = unwrap(words.map(pathWord), (_, [program]) => {
       if (source === "task" && program.includes("/")) paths.push(program);
     });
-    const i = scriptIndex(argv);
-    if (i && argv[i] !== undefined) {
-      visit(parse(argv[i]), substitutions(words[words.length - argv.length + i]));
+    const body = words.slice(words.length - argv.length);
+    const text = script(argv);
+    if (text) {
+      visit(parse(argv.slice(text.start, text.end).join(" ")), substitutions(body.slice(text.start, text.end)));
     } else if (source === "task") {
       paths.push(...taskFiles(argv));
     }
@@ -196,10 +261,12 @@ export function shellInput(text: string, cwd: string) {
     const positions = body.flatMap((word, i) => dynamic(word) ? [i] : []);
     const name = basename(argv[0]);
     argv[0] = name;
-    const i = scriptIndex(argv);
-    if (i && argv[i] !== undefined) {
-      via.push({ argv: argv.slice(0, i) });
-      visit(parse(argv[i]), { cwd, via, args_from_stdin }, substitutions(body[i]));
+    const text = script(argv);
+    if (text) {
+      const { start, end, dir } = text;
+      if (dir) cwd = directory(cwd, dir);
+      via.push({ argv: argv.slice(0, start) });
+      visit(parse(argv.slice(start, end).join(" ")), { cwd, via, args_from_stdin }, substitutions(body.slice(start, end)));
       return;
     }
     const end = argv.indexOf("--");
