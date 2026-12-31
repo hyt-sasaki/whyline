@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { ledgerFiles, ruleReq } from "../src/kernel/graph.ts";
 import { pendingMarkerId } from "../src/kernel/paths.ts";
+import type { TestReport } from "../src/kernel/test-report.ts";
 import { baseCommit } from "./external/check-base.ts";
 import { exportCue, offlineCue } from "./external/cue.ts";
 import { changedFiles, extractArchive, filesAt, gitOutput, localGit, offlineGit } from "./external/git.ts";
@@ -104,11 +105,12 @@ type Run = Pick<SpawnSyncReturns<string>, "error" | "status" | "signal" | "stdou
 export function measuredMs(file: string, pending: boolean, run: Run) {
   if (run.error) throw run.error;
   if (run.signal) throw new Error("テストが中断されました（" + run.signal + "）。");
-  const reports: { file?: string; result?: string }[] = run.stdout.split("\n").filter(Boolean).map(line => JSON.parse(line));
-  const summaries = reports.filter(row => row.file !== undefined);
-  const tests = reports.filter(row => row.file === undefined);
+  const reports: TestReport[] = run.stdout.split("\n").filter(Boolean).map(line => JSON.parse(line));
+  const summaries = reports.filter(row => "file" in row);
+  const results = reports.flatMap(row => "file" in row ? [] : row.result);
+  const expected: (typeof results)[number] = pending ? "fail" : "pass";
   if (run.status !== (pending ? 1 : 0) || summaries.length !== 1 || summaries[0].file !== file ||
-    !tests.length || tests.some(row => row.result !== (pending ? "fail" : "pass"))) {
+    !results.length || results.some(result => result !== expected)) {
     throw new Error("テストが完了しないか、結果が想定と違います（終了コード " + run.status + "）。\n" +
       (run.stderr + run.stdout).slice(-2000));
   }
