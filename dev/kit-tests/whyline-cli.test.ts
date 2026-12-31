@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -52,11 +52,4 @@ test("the CLI prefixes usage and init failures but keeps the guard hook name", (
   assert.deepEqual(run(cwd, cli, "guard", "extra"), {
     status: 1, stdout: "", stderr: "whyline guard: Usage: whyline guard\n",
   });
-});
-
-test("importing main with init in argv leaves the caller and directory alone", (t) => {
-  const cwd = directory(t);
-  const result = run(cwd, "--input-type=module", "-e", "process.exitCode = 7; await import(process.argv[1]);", cli, "init");
-  assert.deepEqual(result, { status: 7, stdout: "", stderr: "" });
-  assert.deepEqual(readdirSync(cwd), []);
 });

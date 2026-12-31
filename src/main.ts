@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { canStart } from "./kernel/check-node.ts";
 import type { ToolMeta } from "./kernel/permissions.ts";
 
 async function main([name, ...args]: string[]) {
@@ -29,16 +30,5 @@ async function main([name, ...args]: string[]) {
   return status ?? (tool.category === "guard" ? 1 : CANNOT_EVALUATE);
 }
 
-// Older Node.js needs a direct-entry check before we can report its version.
-async function isLegacyMain() {
-  const entry = process.argv[1];
-  if (!entry || process.execArgv.some((arg) => /^--(?:eval|print)(?:=|$)|^-[ep]/.test(arg))) return false;
-  const { pathToFileURL } = await import("node:url");
-  return import.meta.resolve(pathToFileURL(entry).href) === import.meta.url;
-}
-
-if (import.meta.main ?? await isLegacyMain()) {
-  const args = process.argv.slice(2);
-  const { canStart } = await import("./kernel/check-node.ts");
-  if (await canStart(args[0] === "guard" ? "guard" : "cli")) process.exitCode = await main(args);
-}
+const args = process.argv.slice(2);
+if (await canStart(args[0] === "guard" ? "guard" : "cli")) process.exitCode = await main(args);
