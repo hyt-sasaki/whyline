@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import {
+  appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync,
+} from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as guard } from "../../src/tools/guard.ts";
 import { sandbox } from "../sandbox.ts";
@@ -55,34 +60,67 @@ test("apm/ installs only whyline and its five skills for Claude Code and Codex",
   }
 });
 
-test("whyline-start switches CommonJS to ESM, checks the example and runs a pending import.meta test", (t) => {
+test("whyline-start switches to ESM and runs a pending import.meta test after npm ci in a fresh clone", async (t) => {
   const cwd = consumer(t);
   execFileSync("git", ["branch", "-m", "main"], { cwd });
   const dir = dirname(cwd);
+  function commit(message: string) {
+    execFileSync("git", ["add", "-A"], { cwd });
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid",
+      "-c", "commit.gpgsign=false", "commit", "-qm", message], { cwd });
+  }
   writeFileSync(join(cwd, "package.json"), '{"type":"commonjs"}\n');
-  const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: kit, encoding: "utf8" });
-  const tarball = join(dir, packed.trim());
-  const skill = readFileSync(join(source, ".apm/skills/whyline-start/SKILL.md"), "utf8");
+  installSkills(cwd);
+  const skill = readFileSync(join(cwd, ".agents/skills/whyline-start/SKILL.md"), "utf8");
   const step = (n: number) => skill.split(`\n${n}. `)[1]?.split(`\n${n + 1}. `)[0] ?? assert.fail(`missing step ${n}`);
 
-  // Follow the example without evaluating Markdown as shell code.
-  const setup = step(4);
-  const [install, types] = setup.match(/`npm install --save-dev "<配布物のパス>\.tgz" typescript (@types\/node@\d+)`/)
-    ?? assert.fail("missing npm install example in step 4");
-  execFileSync("npm", ["install", "--save-dev", tarball, "typescript", types, "--no-audit", "--no-fund"], {
-    cwd, timeout: 90_000, stdio: "pipe",
+  // A local APM install records the package version instead of a GitHub tag.
+  const [, placeholder] = step(4).match(/`apm install "hyt-sasaki\/whyline\/apm#(<[^>]+>)" --target claude,codex`/)
+    ?? assert.fail("missing APM tag in step 4");
+  const tag = "v" + execFileSync("cue", ["export", "apm.lock.yaml", "-e", "dependencies[0].version", "--out", "text"],
+    { cwd, encoding: "utf8" }).trim();
+  const setup = step(5);
+  const [install, file, types] = setup.match(/`npm install --save-dev "([^"]+\.tgz)" typescript (@types\/node@\d+)`/)
+    ?? assert.fail("missing npm install example in step 5");
+  const [line, config] = setup.match(/^[ \t]*(allow-remote=root)$/m)
+    ?? assert.fail("missing allow-remote=root line in step 5");
+  const npmrc = setup.indexOf("`.npmrc`");
+  const allow = setup.indexOf(line);
+  assert.ok(npmrc >= 0 && npmrc < allow && allow < setup.indexOf(install),
+    "configure .npmrc before installing the CLI");
+  appendFileSync(join(cwd, ".npmrc"), config + "\n");
+
+  // Serve only the documented asset. Never execute Markdown or contact GitHub.
+  const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: kit, encoding: "utf8" });
+  const tarball = join(dir, packed.trim());
+  const archive = readFileSync(tarball);
+  const path = `/hyt-sasaki/whyline/releases/download/${tag}/whyline-kit.tgz`;
+  let downloads = 0;
+  await using server = createServer((request, response) => {
+    if (request.url !== path) return response.writeHead(404).end();
+    downloads++;
+    response.end(archive);
   });
-  if (setup.indexOf("`npm pkg set type=module`") > setup.indexOf(install)) {
+  await once(server.listen(0, "127.0.0.1"), "listening");
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const origin = "http://127.0.0.1:" + address.port;
+  // Let the old example install too, so restoring it fails at npm ci in the clone.
+  const local = "<配布物のパス>.tgz";
+  const spec = file === local ? tarball : file.replace("https://github.com", origin).replace(placeholder, tag);
+  assert.ok(file === local || (file.includes(placeholder) && spec === origin + path), `unexpected kit source: ${file}`);
+  const npm = (cwd: string, ...args: string[]) => promisify(execFile)("npm", [...args, "--no-audit", "--no-fund"], {
+    cwd, timeout: 90_000,
+  });
+  await npm(cwd, "install", "--save-dev", spec, "typescript", types);
+  if (step(6).includes("`npm pkg set type=module`")) {
     execFileSync("npm", ["pkg", "set", "type=module"], { cwd });
   }
   assert.equal(JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")).type, "module");
 
-  installSkills(cwd);
   execFileSync("./node_modules/.bin/whyline", ["init"], { cwd });
   appendFileSync(join(cwd, ".gitignore"), "\nnode_modules/\n");
-  execFileSync("git", ["add", "-A"], { cwd });
-  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid",
-    "-c", "commit.gpgsign=false", "commit", "-qm", "fixture"], { cwd });
+  commit("whyline init");
 
   const example = step(10).match(/```cue\n([\s\S]+?)```/)?.[1] ?? assert.fail("missing CUE example in step 10");
   const project = join(cwd, "ledger/project.cue");
@@ -91,9 +129,10 @@ test("whyline-start switches CommonJS to ESM, checks the example and runs a pend
   assert.ifError(report.error);
   assert.equal(report.status, 0, report.stdout + report.stderr);
   assert.equal(JSON.parse(report.stdout).violations, 0);
-  const nodes: Record<string, { kind: string; verify?: string }> = JSON.parse(
-    execFileSync("cue", ["export", "ledger/project.cue", "-e", "nodes"], { cwd, encoding: "utf8" }),
+  const { nodes, paths }: { nodes: Record<string, { kind: string; verify?: string }>; paths: Record<string, string> } = JSON.parse(
+    execFileSync("cue", ["export", "ledger/project.cue", "ledger/paths.cue"], { cwd, encoding: "utf8" }),
   );
+  assert.equal(paths[".npmrc"], "hard");
   assert.deepEqual(Object.values(nodes).map((node) => node.kind).sort(), ["Goal", "Group", "Req"]);
 
   // Switch the example from manual verification to the acceptance test in step 11.
@@ -115,8 +154,18 @@ test("add a memo", () => {
   assert.equal(readFileSync(new URL("../memos.txt", import.meta.url), "utf8"), "牛乳\\n");
 });
 `);
+  commit("example");
+
+  unlinkSync(tarball);
+  const clone = join(dir, "elsewhere/clone");
+  execFileSync("git", ["clone", "-q", "--no-local", cwd, clone]);
+  assert.match(readFileSync(join(clone, ".npmrc"), "utf8"), /^allow-remote=root$/m);
+  const before = downloads;
+  await npm(clone, "ci", "--cache", mkdtempSync(join(dir, "npm-cache-")));
+  assert.ok(downloads > before, "npm ci must download the kit again");
+  assert.ok(existsSync(join(clone, "node_modules/.bin/whyline")));
   const check = spawnSync("mise", ["run", "check"], {
-    cwd, env: { ...process.env, MISE_TRUSTED_CONFIG_PATHS: cwd }, timeout: 60_000, encoding: "utf8",
+    cwd: clone, env: { ...process.env, MISE_TRUSTED_CONFIG_PATHS: clone }, timeout: 60_000, encoding: "utf8",
   });
   assert.ifError(check.error);
   assert.equal(check.status, 0, check.stdout + check.stderr);

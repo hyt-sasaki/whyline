@@ -8,7 +8,7 @@ nodes: "GOAL-9bj3": {
 	metric:    "この GOAL の REQ がすべて合格し、空のリポジトリで立ち上げから最初の変更までを 3 つのレビューの区分すべてで流せて、不整合の週次件数が出る"
 	budget:    "5 週間と L1 の実行スクリプト 300 行"
 	due:       "2027-01-09"
-	confirmed: ["REQ-vvf7"]
+	confirmed: ["REQ-vvf7", "REQ-qprx"]
 }
 
 nodes: "GOAL-m483": {

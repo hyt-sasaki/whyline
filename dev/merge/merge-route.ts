@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { offlineCue } from "../../dev/external/cue.ts";
-import { gitOutput, localGit } from "../../dev/external/git.ts";
-import { validTarget, type Candidate, type Target } from "../../dev/github/merge-target.ts";
+import { offlineCue } from "../external/cue.ts";
+import { gitOutput, localGit } from "../external/git.ts";
+import { writeWorkflowOutput } from "../github/ci.ts";
+import { validTarget, type Candidate, type Target } from "./merge-target.ts";
 
 // 書き込み権限のない job で実行する。PR のファイルを作業場所に展開せず、
 // 一時リポジトリの HEAD だけを動かし、main にある CLI でコミットを読む。
@@ -38,7 +39,7 @@ if (import.meta.main) {
     const target: Target = JSON.parse(process.env.TARGET!);
     const result = route(target);
     if (typeof result === "string") console.log(result);
-    else appendFileSync(process.env.GITHUB_OUTPUT!, `candidate=${JSON.stringify(result)}\n`);
+    else writeWorkflowOutput(process.env, "candidate", result);
   } catch {
     // パスや診断に含まれる文字列を workflow コマンドとして扱わせない。
     console.error("main で区分を判定できないため、マージしません。");

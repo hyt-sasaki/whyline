@@ -13,7 +13,7 @@ description: 作りたいものを GOAL・GROUP・REQ・SPEC と Decision に整
 4. 要件の文だけでは決まらない場面ごとに、期待する結果を仕様（SPEC）に書き、`serves` に対象の REQ の ID を並べる。
    結果がまだ決まっていなければ、SPEC に `mark: "undecided"` と書き、`issue` に結果を決める Issue の番号を入れる。
 5. 選んだ案と理由、戻しやすさ（`reversibility`）、見直し条件（`revisit_if`）を Decision に書き、`depends_on` で対象の REQ か SPEC を指す。
-6. 利用者と合意した受け入れテストか規則を用意し、未実装の REQ か SPEC ごとに実装待ちの印を `ledger/pending/` に置く。
+6. 利用者と合意した受け入れテストを用意し、未実装の REQ か SPEC ごとに実装待ちの印を `ledger/pending/` に置く。
    [whyline-change](../whyline-change/SKILL.md) の手順にある `<REQ の ID>` には、対象の REQ か SPEC の ID を使う。
 7. `mise run check` を実行し、`whyline check` の違反は `message` と `fix` を読んで対応する。
 8. 検査が通ったら、変えた定義の ID と確認方法を添えて検査の PR を出し、利用者に URL を伝える。

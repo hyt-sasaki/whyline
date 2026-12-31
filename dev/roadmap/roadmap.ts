@@ -21,6 +21,7 @@ export type Issue = {
 
 export type GitHubPull = Pick<Issue, "number" | "node_id" | "title" | "state" | "milestone" | "body"> & {
   draft: boolean; updated_at: string; merged_at: string | null; head: { sha: string }; base: { ref: string; sha: string };
+  stack?: { base: { ref: string }; position: number; size: number } | null;
 };
 export type Pull = GitHubPull & { targets: number[]; closes: number[] };
 

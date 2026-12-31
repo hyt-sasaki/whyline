@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { baseCommit } from "./check-base.ts";
+import { baseCommit } from "./external/check-base.ts";
 import { git } from "./external/git.ts";
 
 const file = "oxlint-suppressions.json";

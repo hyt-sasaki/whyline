@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { github, repo, type Api } from "./api.ts";
+import { github, repo, type Api } from "../github/api.ts";
+import { isWorkflowRun, readWorkflowEvent } from "../github/ci.ts";
 import { latest, runTarget, type Target } from "./merge-target.ts";
 
 const titles = new Map([
@@ -41,7 +42,7 @@ type Pull = { state: string; head: { sha: string }; labels: Label[] };
 
 export function publish(api: Api, number: string, sha: string, file: string, target?: Target): void {
   if (!/^[1-9]\d*$/.test(number) || !/^[0-9a-f]{40}$/.test(sha) || !file) {
-    throw new Error("使い方: node dev/github/review-route.ts <PR 番号> <コミットの SHA> <route の出力ファイル>");
+    throw new Error("使い方: node dev/merge/review-route.ts <PR 番号> <コミットの SHA> <route の出力ファイル>");
   }
   const result = readRoute(file);
   api("POST", `statuses/${sha}`, {
@@ -73,7 +74,6 @@ export function publish(api: Api, number: string, sha: string, file: string, tar
 
 if (import.meta.main) {
   const [number, sha, file] = process.argv.slice(2);
-  const target = process.env.GITHUB_EVENT_NAME === "workflow_run"
-    ? runTarget(JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH!, "utf8"))) : undefined;
+  const target = isWorkflowRun(process.env) ? runTarget(readWorkflowEvent(process.env)) : undefined;
   publish(github, number, sha, file, target);
 }

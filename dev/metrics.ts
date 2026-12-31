@@ -91,21 +91,17 @@ function* timings(files: string[]): Generator<Timing> {
 }
 
 function fromReport(file: string): Timing {
-  // #176 の隠しコメントが持つ時間はテスト別の値だけ。成功した点検を特定して本文の時間と結ぶ。
   let record: ReturnType<typeof readPrevious>;
   try {
     record = readPrevious(file);
   } catch {
-    throw new Error(`${file} から点検記録を読み取れません。成功した点検の報告書を隠しコメントごと 1 件ずつ渡してください。`);
+    throw new Error(`${file} から点検記録を読み取れません。成功した点検の durations.jsonl か、末尾の隠しコメントを含む以前の報告書を渡してください。`);
   }
-  const { commit, startedAt, times } = record;
-  const body = readFileSync(file, "utf8").replaceAll("\r\n", "\n");
-  const summary = /^main `([0-9a-f]{40})`（([^）\n]+)）\n`mise run check` 全体 (\d+) ms（テスト (\d+) 件）、うち `whyline check` (\d+) ms$/gm;
-  const [row, extra] = body.matchAll(summary);
-  if (!row || extra || row[1] !== commit || row[2] !== startedAt || Number(row[4]) !== times.size) {
+  const { commit, startedAt, checkMs, whylineCheckMs } = record;
+  if (checkMs === undefined || whylineCheckMs === undefined) {
     throw new Error(`${file} の点検記録に対応する所要時間を 1 件に特定できません。`);
   }
-  return { commit, startedAt, checkMs: Number(row[3]), whylineCheckMs: Number(row[5]) };
+  return { commit, startedAt, checkMs, whylineCheckMs };
 }
 
 function durations(files: string[]) {
@@ -137,6 +133,9 @@ function durations(files: string[]) {
   return weeks;
 }
 
+const reportHelp = "別のクローンの点検も `mise run metrics -- durations.jsonl` で集計できます。" +
+  "以前の報告書を渡すときは、末尾の隠しコメントまで保存してください。";
+
 function metrics(files: string[]): string {
   checkLabels();
   const runs = durations(files);
@@ -160,18 +159,18 @@ function metrics(files: string[]): string {
   lines.push("",
     "- 集計時点で `inconsistency` が付いた Issue は作成週、`gate-override` が付いたマージ済み PR はマージ週に、番号ごとに 1 件と数えます。",
     "- `mise run audit:weekly` で成功した点検を開始週でまとめ、週内で最後に開始した点検の所要時間を示します。commit と開始日時が同じなら 1 回と数えます。",
-    "- 手元の履歴に加え、`mise run metrics -- 前回.md 今回.md` で週次点検の報告書も集計できます。末尾の隠しコメントまで保存してください。");
+    "- " + reportHelp);
   return lines.join("\n");
 }
 
 try {
   const files = process.argv.slice(2);
-  const usage = "使い方: mise run metrics [-- 週次点検の報告書.md ...]";
+  const usage = "使い方: mise run metrics [-- durations.jsonl ...]";
   if (files.length === 1 && files[0] === "--help") {
     console.log(usage);
     console.log(`集計には GitHub の ${requiredLabels.join(" と ")} ラベルが必要です。`);
     console.log("gh で Issue と PR を取得し、手元の週次点検の履歴と合わせて集計します。");
-    console.log("別のクローンの点検も含めるには、末尾の隠しコメントを含む報告書を 1 ファイルに 1 件ずつ渡してください。");
+    console.log(reportHelp);
   } else {
     if (files.some(file => file.startsWith("-"))) throw new Error(usage);
     console.log(metrics(files));

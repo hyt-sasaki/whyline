@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { array, readYaml, record } from "../../.github/workflows/required-checks.ts";
-import { fakeGitHub } from "./fake-github.ts";
+import { fakeGitHub } from "../github/fake-github.ts";
 import { publish } from "./review-route.ts";
 import { reviewTarget } from "./review-target.ts";
 

@@ -22,6 +22,7 @@ paths: {
 	".gitignore":    "free"
 	"mise.toml":     "hard"     // Settings that control the check
 	"mise.lock":     "hard"
+	".npmrc":        "hard"
 	"package.json":  "hard"
 	"package-lock.json": "hard"
 	".github/":      "hard"

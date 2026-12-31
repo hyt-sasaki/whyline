@@ -243,6 +243,53 @@ function classify(f: Example, number: number, api = f.api) {
   return turn(api, f.pulls.find(p => p.number === number)!, required);
 }
 
+test("Stacked PR は比較先が一つ下のブランチでも、main に入る PR の検査とレビューが済めば位置を表示する", () => {
+  const f = decemberFixture();
+  const pr = f.pulls[2];
+  pr.base.ref = "previous";
+  pr.stack = { base: { ref: "main" }, position: 2, size: 3 };
+  const d = dashboard(f.api, december26, source);
+  assert.deepEqual(ids(d.mergeable), [189]);
+  const page = html(d, null);
+  assert.match(page.match(/<section id="requests">([^]*?)<\/section>/)![1], /pull\/189"/);
+  assert.match(text(page), /管理者のマージ待ち（Stacked PR の 2\/3。一番上からまとめてマージ）/);
+
+  const facts = f.evidence.get(189)!;
+  facts.node.statusCheckRollup.state = "PENDING";
+  assert.equal(classify(f, 189).kind, "checks");
+  facts.node.statusCheckRollup.state = "SUCCESS";
+  facts.reviews = [];
+  assert.equal(classify(f, 189).kind, "review");
+});
+
+test("Stacked PR の行き先が main 以外なら作成者の番、位置が不正ならマージ待ちにしない", () => {
+  const f = decemberFixture();
+  const pr = f.pulls[2];
+  pr.stack = { base: { ref: "release" }, position: 1, size: 3 };
+  assert.equal(classify(f, 189).kind, "author");
+  pr.stack.base.ref = "main";
+  assert.match(classify(f, 189).label, /Stacked PR の 1\/3/);
+  for (const position of [0, 1.5, 4]) {
+    pr.stack.position = position;
+    assert.equal(classify(f, 189).kind, "unknown");
+  }
+});
+
+test("Stacked PR の比較先、行き先、位置が取得中に変わればマージ待ちにしない", () => {
+  const f = decemberFixture();
+  const pr = f.pulls[2];
+  pr.base.ref = "previous";
+  const stack = { base: { ref: "main" }, position: 2, size: 3 };
+  pr.stack = stack;
+  for (const change of [
+    { base: { ...pr.base, ref: "another" } }, { base: { ...pr.base, sha: "d".repeat(40) } },
+    { stack: { ...stack, base: { ref: "release" } } }, { stack: { ...stack, position: 3 } },
+    { stack: { ...stack, size: 4 } }, { stack: null },
+  ]) {
+    assert.match(classify(f, 189, changeDetail(f.api, change)).label, /取得中に PR が変更された/);
+  }
+});
+
 test("検査の担当だけが書いた #216・#220 は指摘なしの要約でマージ待ちになる。返信は数えない", () => {
   const f = inspectionFixture();
   const api: Api = (m, p, b) => {

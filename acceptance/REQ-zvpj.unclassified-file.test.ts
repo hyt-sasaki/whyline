@@ -7,30 +7,17 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { GOAL, GROUP, KIT, REQ, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
 
-test("分類に当たらないファイルは、いちばん上のフォルダーごとに 1 件の違反になる", async (t) => {
-  const cases: (Setup & { name: string; reported: string[] })[] = [
-    {
-      name: "フォルダー名を書き間違えた",
-      paths: { "src/": "impl", "rulse/": "check" },
-      files: ["src/a.ts", "rules/a.rq", "rules/b/c.rq"],
-      reported: ["rules/"],
+test("分類を書き間違えると、当たらなくなったファイルが、いちばん上のフォルダーごとに 1 件の違反になる", () => {
+  const repo = repository({
+    paths: {
+      "rulse/": "check", // rules/ の書き間違い
+      "mise.tml": "hard", // mise.toml の書き間違い
+      src: "impl", // 最後の / を忘れた
+      "docs/": "free",
     },
-    {
-      name: "ルートのファイル名を書き間違えた",
-      paths: { "mise.tml": "hard" },
-      files: ["mise.toml"],
-      reported: ["mise.toml"],
-    },
-    {
-      name: "フォルダー名の最後の / を忘れた",
-      paths: { src: "impl" },
-      files: ["src/a.ts"],
-      reported: ["src/"],
-    },
-  ];
-  for (const { name, reported, ...setup } of cases) {
-    await t.test(name, () => assert.deepEqual(unclassified(repository(setup)), reported));
-  }
+    files: ["rules/a.rq", "rules/b/c.rq", "mise.toml", "src/a.ts", "docs/a.md"],
+  });
+  assert.deepEqual(unclassified(repo), ["mise.toml", "rules/", "src/"]);
 });
 
 test("分類を書き忘れると、違反の文に、場所、直すファイル、選べる 5 つの分類が出る", () => {
@@ -38,13 +25,7 @@ test("分類を書き忘れると、違反の文に、場所、直すファイ�
   const found = findings(repository({ paths: { "src/": "impl" }, files }));
 
   assert.deepEqual(found.map(({ id }) => id).sort(), [".github/", "Makefile", "設計/"]);
-  for (const { id, message, fix } of found) {
-    assert.ok(message.includes(id), message);
-    for (const part of [id, "ledger/paths.cue", "impl", "check", "hard", "contract", "free"]) {
-      assert.ok(fix.includes(part), `直し方に ${part} がない：${fix}`);
-    }
-    assert.ok(!fix.includes("PR"), fix);
-  }
+  found.forEach(assertExplains);
 });
 
 test("新しいフォルダーは、分類を先に入れれば、ファイルを後から入れても通る", () => {
@@ -99,6 +80,7 @@ test("whyline init が作る分類には、多くのリポジトリにあるフ�
 // ---- 準備と読み取り ----
 
 type Setup = { paths: Record<string, string> | "書かない"; kinds?: Record<string, string>; files: string[] };
+type Finding = ReturnType<typeof violations>[number];
 
 /** files をコミットしたリポジトリ。ledger/ の分類は、どの例でも書いてあるので省く。 */
 function repository({ paths, kinds = {}, files }: Setup): string {
@@ -117,13 +99,23 @@ function commitAll(repo: string): void {
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "change"], { cwd: repo });
 }
 
-/** whyline check が止まることを確かめ、REQ-zvpj の違反を返す。 */
-function findings(repo: string) {
+/** 違反の文に、場所、直すファイル、選べる 5 つの分類がある。 */
+function assertExplains({ id, message, fix }: Finding): void {
+  assert.ok(message.includes(id), message);
+  for (const part of [id, "ledger/paths.cue", "impl", "check", "hard", "contract", "free"]) {
+    assert.ok(fix.includes(part), `直し方に ${part} がない：${fix}`);
+  }
+  assert.ok(!fix.includes("PR"), fix);
+}
+
+/** whyline check が止まり、どの違反の文でも直し方が分かることを確かめて、REQ-zvpj の違反を返す。 */
+function findings(repo: string): Finding[] {
   const run = check(repo);
   const output = [run.stderr, ...run.lines].join("\n");
   assert.equal(run.status, 1, output);
   const hits = violations(run).filter(({ rule }) => rule === "REQ-zvpj");
   assert.notEqual(hits.length, 0, output);
+  hits.forEach(assertExplains);
   return hits;
 }
 

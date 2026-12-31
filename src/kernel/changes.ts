@@ -1,11 +1,10 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { basename, extname, join, posix } from "node:path";
-import type { SyntaxNode } from "unbash";
+import { basename, extname, join } from "node:path";
 import { readToml } from "../external/cue.ts";
 import { git, nulList, streamDiff } from "../external/git.ts";
+import { hookArguments, shellPaths } from "../external/shell.ts";
 import { ledgerFiles } from "./ledger-files.ts";
 import {
   PATH_TABLE, type PathTable, type Side, classifier, committedChanges,
@@ -17,7 +16,6 @@ import { nodePermissions } from "./permissions.ts";
 export { pathMismatches } from "./paths.ts";
 
 // Inspect literal run strings and arrays of strings, never executing repository tasks.
-// Shell expansion, inline code and arbitrary interpreter options are not resolved.
 function taskPaths(mise: string, manifest: string, parse: (path: string, text: string) => unknown): string[] {
   const commands: string[] = [];
   if (mise) {
@@ -32,61 +30,24 @@ function taskPaths(mise: string, manifest: string, parse: (path: string, text: s
     const pkg = parse("package.json", manifest) as { scripts?: Record<string, unknown> };
     commands.push(...Object.values(pkg.scripts ?? {}).filter((item): item is string => typeof item === "string"));
   }
-  return commands.flatMap((command) => {
-    const paths: string[] = [];
-    let words: string[] = [];
-    const collect = () => {
-      const [program, ...args] = words;
-      words = [];
-      if (!program) return;
-      const interpreter = /^(?:node|tsx|bun|bash|sh|python[23]?|ruby)$/.test(posix.basename(program));
-      const operand = (interpreter && !args.some((arg) => /^(-[cep]|--(?:eval|print))(?:=|$)/.test(arg)))
-        ? args.find((arg) => !arg.startsWith("-")) : program.includes("/") ? program : undefined;
-      if (operand && !operand.startsWith("/") && !operand.startsWith("-")) paths.push(posix.normalize(operand));
-    };
-    for (const token of command.matchAll(/"([^"]*)"|'([^']*)'|([;|&\n]+)|#[^\n]*|([^\s"'#;|&]+)/g)) {
-      if (token[3] || token[0].startsWith("#")) collect();
-      else words.push(token[1] ?? token[2] ?? token[4]);
-    }
-    collect();
-    return paths;
-  });
+  return commands.flatMap(command => shellPaths(command, "task"));
 }
 
 type Hook = { command?: unknown; args?: unknown };
 type HookSettings = { hooks?: Record<string, { hooks?: Hook[] }[]> };
 
 function hookPaths(settings: unknown): string[] {
-  // Load the parser only for hook settings. The guard's argv drops the program's directory.
-  const require = createRequire(import.meta.url);
-  const { parse, forEachChild }: typeof import("unbash") = require("unbash");
   const paths: string[] = [];
-  function visit(node: SyntaxNode) {
-    if (node.type === "Word") {
-      const first = node.parts?.[0];
-      const root = first?.type === "DoubleQuoted" ? first.parts[0] : first;
-      const expansion = root?.type === "SimpleExpansion" || root?.type === "ParameterExpansion"
-        || root?.type === "CommandExpansion";
-      paths.push(expansion && node.value.startsWith(root.text + "/") ? node.value.slice(root.text.length + 1) : node.value);
-    }
-    forEachChild(node, visit);
-  }
-
   for (const group of Object.values((settings as HookSettings)?.hooks ?? {}).flat()) {
     if (!Array.isArray(group?.hooks)) continue;
     for (const hook of group.hooks) {
       if (typeof hook?.command !== "string") continue;
-      if (!Array.isArray(hook.args)) {
-        visit(parse(hook.command));
-        continue;
-      }
-      // Exec form passes each word literally, including whitespace and shell metacharacters.
-      for (const arg of [hook.command, ...hook.args]) {
-        if (typeof arg === "string") paths.push(arg.replace(/^\$(?:\w+|\{[^}]+\}|\(.*?\))\//s, ""));
-      }
+      paths.push(...(Array.isArray(hook.args)
+        ? hookArguments([hook.command, ...hook.args])
+        : shellPaths(hook.command, "hook")));
     }
   }
-  return paths.map((path) => posix.normalize(path));
+  return paths;
 }
 
 const hookFiles = [".claude/settings.json", ".codex/hooks.json", ".codex/config.toml"];

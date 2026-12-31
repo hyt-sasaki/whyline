@@ -1,8 +1,9 @@
 {
-  "guard": {
-    "permission": "--permission",
-    "readRoot": "--allow-fs-read=",
-    "child": "--allow-child-process",
-    "quiet": "--disable-warning=PERM0002"
-  }
+  "guard": [
+    "--permission",
+    "--allow-fs-read={project}",
+    "--allow-fs-read={kit}",
+    "--allow-child-process",
+    "--disable-warning=PERM0002"
+  ]
 }

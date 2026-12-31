@@ -82,6 +82,17 @@ type Example = {
 
 const marker = (id: string) => 'package ledger\npending: "REQ-' + id + '": true\n';
 const extra = 'paths: "other/": "contract"\n';
+// Give each command its own file so a simpler command cannot hide a missed reference.
+const tasks = [
+  "node dev/a.ts", "node ./dev/a.ts", 'node "dev/a.ts"', "node 'dev/a.ts'",
+  "./dev/a.ts", "true && node dev/a.ts", "node --no-warnings dev/a.ts", "node --import ./tools/x.mjs dev/a.ts",
+  "FOO=1 node dev/a.ts", "env X=1 node dev/a.ts", "mise exec -- node dev/a.ts", "timeout 5 node dev/a.ts",
+  "(node dev/a.ts)", "if true; then node dev/a.ts; fi", "$(node dev/a.ts)", "npx tsx dev/a.ts",
+  "bash -c 'node dev/a.ts'", "env X=1 sh -c 'node dev/a.ts'", "node --import=./tools/y.mjs dev/a.ts",
+].map((name, i) => {
+  const path = `tools/task-${i}.ts`;
+  return { name, path, run: name.replace("dev/a.ts", path), check: true };
+});
 const groups: Record<string, Example[]> = {
   "only deletion of a pending marker can accompany implementation changes": [
     { name: "remove", path: "ledger/pending/REQ-0001.cue", check: false, before: marker("0001"), after: null },
@@ -95,6 +106,27 @@ const groups: Record<string, Example[]> = {
   "mise detects a literal script in a TOML multiline string and array": [
     { name: "string", path: "tools/string.ts", check: true },
     { name: "array", path: "tools/array.ts", check: true },
+  ],
+  "tasks include the loaded modules and scripts, not comments, examples or script arguments": [
+    ...tasks,
+    { path: "tools/x.mjs", check: true },
+    { path: "tools/y.mjs", check: true },
+    { path: "tools/package.ts", check: true },
+    { path: "tools/example.ts", check: false },
+    { path: "tools/comment.ts", check: false },
+    { path: "tools/argument.ts", check: false },
+  ],
+  "tasks count local wrappers as well as the scripts they run": [
+    { path: "tools/rtk", check: true },
+    { path: "tools/env", check: true },
+    { path: "dev/a.ts", check: true },
+    { path: "tools/timeout", check: true },
+    { path: "tools/timed.ts", check: true },
+  ],
+  "hooks read shell bodies but keep exec arguments literal": [
+    { path: "tools/nested.ts", check: true },
+    { path: "tools/space ; name.ts", check: true },
+    { path: "tools/literal.ts", check: false },
   ],
   "acceptance imports and whole literal fixture paths count, but not code samples or folders": [
     { path: "data/project.json", check: true },
@@ -131,14 +163,24 @@ function snapshot(t: TestContext, check: boolean) {
   const files: Record<string, string> = {
     // A reference must promote a free path to check. Only the control file is always implementation.
     "ledger/paths.cue": `package ledger
-paths: {"src/work.ts": "impl", "ledger/": "contract", "mise.toml": "hard", "mise.lock": "hard",
+paths: {"src/work.ts": "impl", "ledger/": "contract", "mise.toml": "hard", "mise.lock": "hard", ".github/": "hard",
   "src/": "free", "acceptance/": "free", "data/": "free", "sample/": "free", "samples/": "free",
-  "examples/": "free", "tools/": "free", "support/": "free", ".gitignore": "free"}
+  "examples/": "free", "tools/": "free", "dev/": "free", "support/": "free", ".gitignore": "free",
+  "package.json": "hard", ".codex/": "check"}
 `,
     "ledger/requests.cue": "package ledger\n" + ["0002", "0003", "0004", "0005"].map(id =>
       `nodes: "REQ-${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}\n`).join(""),
     "src/work.ts": "\n",
-    "mise.toml": '[tasks.string]\nrun = """\nnode tools/string.ts\n"""\n[tasks.array]\nrun = [\n "echo ignore",\n "node tools/array.ts",\n]\n',
+    "mise.toml": '[tasks.string]\nrun = """\nnode tools/string.ts\n"""\n[tasks.array]\nrun = [\n "echo ignore",\n "node tools/array.ts",\n]\n'
+      + `[tasks.commands]\nrun = ${JSON.stringify(tasks.map(task => task.run))}\n`
+      + '[tasks.local]\nrun = ["./tools/rtk test", "./tools/env node dev/a.ts", "env ./tools/timeout 5 node tools/timed.ts"]\n'
+      + '[tasks.other]\nrun = "echo tools/example.ts && node tools/string.ts tools/argument.ts # node tools/comment.ts"\n',
+    "package.json": JSON.stringify({ scripts: { test: "env X=1 node tools/package.ts" } }),
+    ".codex/hooks.json": JSON.stringify({ hooks: { PreToolUse: [{ hooks: [
+      { command: "bash -lc 'node tools/nested.ts'" },
+      { command: "node", args: ["${ROOT}/tools/space ; name.ts"] },
+      { command: "bash", args: ["-c", "node tools/literal.ts"] },
+    ] }] } }),
     "acceptance/flows/read.test.ts": [
       'import { readFileSync } from "node:fs";',
       'import "./helper.ts";',
@@ -299,7 +341,7 @@ test("the fix names every folder, and replaying it lands the same tree", (t) => 
 
 test("row exemptions respect the full base ledger and every name left in HEAD", async (t) => {
   const start = 'package ledger\npaths: {"ledger/": "contract", "ledger/paths.cue": "check", "src/": "impl", '
-    + '"docs/": "free", "mise.toml": "hard", "mise.lock": "hard"}\n';
+    + '"docs/": "free", "mise.toml": "hard", "mise.lock": "hard", ".github/": "hard"}\n';
   const child = 'paths: "src/gate/": "check"\n';
   const files = { "src/a.ts": "\n", "docs/data": "\n" };
   for (const [name, before, after, status] of [
@@ -371,7 +413,7 @@ test("an exact free file takes precedence over a package script, a folder does n
 test("deleting a nested check and its row keeps the old side and a usable first step", (t) => {
   const file = "src/gate/rule.ts";
   const base = 'package ledger\npaths: {"src/": "impl", "ledger/": "contract", "ledger/paths.cue": "check", '
-    + '"mise.toml": "hard", "mise.lock": "hard"}\n';
+    + '"mise.toml": "hard", "mise.lock": "hard", ".github/": "hard"}\n';
   const initial = { [tableFile]: base + 'paths: "src/gate/": "check"\n', [file]: "\n", "src/a.ts": "\n" };
   const p = project(t, initial);
   unlinkSync(join(p.cwd, file));
@@ -394,7 +436,7 @@ test("deleting a nested check and its row keeps the old side and a usable first 
 });
 
 test("route keeps table changes visible and puts both paths and kinds first", (t) => {
-  const initial = 'package ledger\npaths: {"ledger/": "contract", "mise.toml": "hard", "mise.lock": "hard"}\n';
+  const initial = 'package ledger\npaths: {"ledger/": "contract", "mise.toml": "hard", "mise.lock": "hard", ".github/": "hard"}\n';
   const p = project(t, { [tableFile]: initial });
   const route = () => JSON.parse(execFileSync(process.execPath, [cli, "route"], { cwd: p.cwd, encoding: "utf8" }));
   p.write(tableFile, initial + 'paths: "pkg/": "impl"\nkinds: "pkg/": "product"\n');

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { repo } from "../.github/workflows/required-checks.ts";
 import { ledgerFiles, ruleReq } from "../src/kernel/graph.ts";
-import { baseCommit } from "./check-base.ts";
+import { baseCommit } from "./external/check-base.ts";
 import { exportCue, offlineCue } from "./external/cue.ts";
 import { extractArchive, gitOutput, localGit, offlineGit } from "./external/git.ts";
 

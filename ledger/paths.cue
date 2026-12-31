@@ -33,6 +33,7 @@ paths: {
 	"hk.pkl":                  "hard"
 	"package.json":            "hard"
 	"package-lock.json":       "hard"
+	"apm/apm.yml":             "hard" // package.json と同じバージョンを書く。上げるときは同じ PR で変える
 	"tsconfig.json":           "hard"
 	"oxlint.config.ts":        "hard"
 	"oxlint-suppressions.json": "hard"
@@ -57,5 +58,4 @@ kinds: {
 	"ledger/":     "spec"
 	"acceptance/": "spec"
 	"fixtures/":   "spec"
-	"docs/spec/":  "spec"
 }
