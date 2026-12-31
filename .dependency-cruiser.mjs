@@ -32,6 +32,17 @@ const exceptions = {
   oxlint: ["oxlint.config.ts", "config/layers/oxlint.mjs"],
   "dependency-cruiser": [".dependency-cruiser.mjs", "config/dependency-cruiser.cjs"],
 };
+// src/ で Node.js の機能を使う場所を増やさない（#131）。src/external/ の中では使ってよい。
+const nodeExceptions = {
+  fs: [
+    "src/kernel/graph.ts", "src/kernel/guard.ts", "src/kernel/ledger-files.ts", "src/kernel/node-version.ts",
+    "src/kernel/paths.ts", "src/kernel/source-paths.ts",
+    "src/tools/check.ts", "src/tools/init.ts", "src/tools/query.ts", "src/tools/test.ts",
+  ],
+  os: ["src/kernel/changes.ts", "src/tools/test.ts"],
+  crypto: ["src/kernel/changes.ts"],
+  "test/reporters": ["src/tools/test.ts"],
+};
 const external = "^(?:src|dev)/external/";
 const packages = "(?:^|/)node_modules/";
 const reexport = { name: "no-external-reexport", severity: "error" };
@@ -41,12 +52,28 @@ const undeclared = ["npm-no-pkg", "npm-unknown"];
 const notImport = [...undeclared, "unknown", "export"];
 const declare = "この読み込みを外し、新しいライブラリが必要なら先に package.json に加える PR を出す。";
 const fix = useExternal(eitherExternal);
+const at = places => places.map(place => "^" + RegExp.escape(place) + (place.endsWith("/") ? "" : "$"));
+const nodeModule = names => "^(?:node:)?(?:" + names.join("|") + ")(?:/|$)";
+const nodeRule = (name, places, to) => ({
+  name: "node-" + name,
+  severity: "error",
+  comment: "この import を外し、src/external/ に用途に合った関数を作って使う（例：ファイルを読む、一覧を作る）。",
+  from: { path: "^src/", pathNot: [external, ...at(places)] },
+  to: { dependencyTypes: ["core"], ...to },
+});
+const nodeImports = [
+  ...Object.entries(nodeExceptions).map(([name, places]) => nodeRule(name, places, { path: nodeModule([name]) })),
+  // 文字列を計算するだけの path と url は限らない。child_process、module、通信は別の規則が調べる。
+  nodeRule("others", [], {
+    pathNot: [nodeModule([...Object.keys(nodeExceptions), "path", "url", "child_process", "module"]), network],
+  }),
+];
 // 未宣言の依存と再公開は、場所によらず専用の規則だけで報告する。
 const imports = Object.entries(exceptions).map(([name, places]) => ({
   name: "external-" + name.replace("node:", ""),
   severity: "error",
   comment: fix,
-  from: { pathNot: [external, ...places.map(place => "^" + RegExp.escape(place) + (place.endsWith("/") ? "" : "$"))] },
+  from: { pathNot: [external, ...at(places)] },
   to: {
     path: name.startsWith("node:") ? "^(?:node:)?" + name.slice(5) + "$" : packages + RegExp.escape(name) + "/",
     dependencyTypesNot: notImport,
@@ -86,6 +113,7 @@ const ruleSet = {
       to: { path: "^dev/", circular: true },
     },
     ...imports,
+    ...nodeImports,
     {
       name: "other-packages",
       severity: "error",

@@ -239,6 +239,7 @@ test("例外を消すと使う場所で落ち、使わない例外は残せる",
 test("check:deps と Oxlint が外部の読み込みと再公開をファイルごとに 1 回だけ示す", async () => {
   const direct = "src/ なら src/external/、dev/ なら dev/external/ の関数を使う。なければ足す";
   const declare = "先に package.json に加える PR を出す";
+  const node = "この import を外し、src/external/ に用途に合った関数を作って使う（例：ファイルを読む、一覧を作る）。";
   const reexport = "そのまま再公開するのをやめ";
   const bad = [
     ["src/kernel/read.ts", 'import { parse } from "unbash"', direct],
@@ -274,6 +275,11 @@ test("check:deps と Oxlint が外部の読み込みと再公開をファイル�
     ["dev/external/http.ts", 'require("http")', network],
     ["dev/external/net.ts", 'import("node:net")', network],
     ["src/kernel/dns.ts", 'import "node:dns/promises"', network],
+    ["src/kernel/files.ts", 'import { readFileSync } from "node:fs"', node],
+    ["src/kernel/promises.ts", 'import { readFile } from "fs/promises"', node],
+    ["src/kernel/reporters.ts", 'import type { spec } from "node:test/reporters"', node],
+    ["src/kernel/worker.ts", 'import { Worker } from "node:worker_threads"', node],
+    ["src/tools/files.ts", 'export { readFileSync } from "node:fs"', node],
   ];
   using dir = mkdtempDisposableSync(join(tmpdir(), "whyline-external-"));
   const cwd = dir.path;
@@ -290,6 +296,8 @@ test("check:deps と Oxlint が外部の読み込みと再公開をファイル�
   put("src/external/use.ts", 'import { parse } from "unbash"; export function read(s: string) { return parse(s); }');
   put("dev/external/use.ts", 'import "typescript"; import "node:module"; import "node:child_process";');
   put("src/local.ts", 'import { join } from "node:path"; export { join };');
+  put("src/tools/paths.ts", 'import "node:path"; import "node:url";');
+  put("src/external/node.ts", 'import "node:fs"; import "fs/promises"; import type {} from "node:test/reporters"; import "node:worker_threads";');
   put("src/external/load.ts", 'import "node:module"; const parser: typeof import("unbash") = require("unbash");');
   put("src/kernel/changes.ts", 'import "node:child_process"');
   put("src/kernel/graph.ts", 'import "oxigraph"');
