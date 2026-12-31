@@ -49,3 +49,18 @@ test("短いオプションを 1 つの - にまとめて書いても、値を�
   for (const prefix of parent) assert.deepEqual(run(`${prefix} git push`), [["git push", "/w"]], prefix);
   assert.deepEqual(run("mise x -yc 'git push' -C .."), [["git push", "/w"]]);
 });
+
+test("シェルに文字列で渡すスクリプトを、値をつなげて書いても、間にほかのオプションを書いても読み、スクリプトへの引数は読まない", () => {
+  const run = (command: string) => shellInput(command, "/w/a").commands.map(({ argv, cwd }) => [argv.join(" "), cwd]);
+  const here = [
+    "mise x -c'git push'", "mise x -c='git push'", "mise x -yc'git push'", "mise x --command='git push'",
+    "bash -c -- 'git push'", "bash -c - 'git push'", "bash -c -e 'git push'", "bash -c -o pipefail 'git push'", "bash -c +e 'git push' name",
+    "bash -euo pipefail -c 'git push'", "bash --rcfile x -c 'git push'", "sh -ec 'git push'",
+  ];
+  const parent = ["mise x -C=.. -c'git push'", "mise x -c'git push' -C ..", "mise -C=.. x -- git push"];
+  for (const command of here) assert.deepEqual(run(command), [["git push", "/w/a"]], command);
+  for (const command of parent) assert.deepEqual(run(command), [["git push", "/w"]], command);
+  for (const command of ["bash script.sh -c 'git push'", "bash -- script.sh -c 'git push'"]) {
+    assert.deepEqual(run(command), [[command.replaceAll("'", ""), "/w/a"]], command);
+  }
+});
