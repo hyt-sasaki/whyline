@@ -33,6 +33,14 @@ test("query roadmap explains the visible rows on stderr and keeps stdout for JSO
     '{"next":"revisit","id":"DEC-0001"}\n', note);
 });
 
+test("query impact stays silent when no requirements are affected, even if acceptance is a file", () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), "whyline-impact-"));
+  mkdirSync(join(temp.path, "ledger"));
+  writeFileSync(join(temp.path, "ledger/project.cue"), `package ledger\n${goal}\n`);
+  writeFileSync(join(temp.path, "acceptance"), "");
+  checkQuery(temp.path, ["impact", "GOAL-0001"], "", "");
+});
+
 test("the installed SessionStart commands pass the roadmap or a single explanation", async (t) => {
   using temp = mkdtempDisposableSync(join(tmpdir(), "whyline-session-"));
   const root = temp.path;
