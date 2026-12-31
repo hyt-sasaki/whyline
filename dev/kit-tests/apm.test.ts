@@ -76,8 +76,9 @@ test("whyline-start switches to ESM and runs a pending import.meta test after np
   const step = (n: number) => skill.split(`\n${n}. `)[1]?.split(`\n${n + 1}. `)[0] ?? assert.fail(`missing step ${n}`);
 
   // A local APM install records the package version instead of a GitHub tag.
-  const [, placeholder] = step(4).match(/`apm install "hyt-sasaki\/whyline\/apm#(<[^>]+>)" --target claude,codex`/)
-    ?? assert.fail("missing APM tag in step 4");
+  const [, placeholder] = step(4).match(
+    /^ *mise exec "github:microsoft\/apm@<バージョン>" -- apm install "hyt-sasaki\/whyline\/apm#(<[^<>\s]+>)" --target claude,codex$/m,
+  ) ?? assert.fail("missing mise exec command for apm install in step 4");
   const tag = "v" + execFileSync("cue", ["export", "apm.lock.yaml", "-e", "dependencies[0].version", "--out", "text"],
     { cwd, encoding: "utf8" }).trim();
   const setup = step(5);
