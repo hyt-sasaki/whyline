@@ -7,9 +7,9 @@ import type { TestEvent } from "node:test/reporters";
 import { ledgerViolations, reportChecks, type CheckEntry } from "../kernel/check-output.ts";
 import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX } from "../kernel/evaluability.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
+import type { TestReport } from "../kernel/test-report.ts";
 
 export const meta = { name: "test", category: "glue" } as const satisfies ToolMeta;
-type Outcome = { name: string; result: "pass" | "fail" | "error" | "skip" | "todo"; detail?: string };
 
 // As a Node test reporter, keep test output separate from whyline's JSON lines.
 export default async function* testReport(events: AsyncIterable<TestEvent>): AsyncGenerator<string> {
@@ -17,7 +17,7 @@ export default async function* testReport(events: AsyncIterable<TestEvent>): Asy
   for await (const { type, data } of events) {
     // A skipped suite counts as zero tests. Still require a per-file summary to rule out early exits.
     if (type === "test:summary" && data.file !== undefined && (data.counts.tests > 0 || skippedSuite)) {
-      yield JSON.stringify({ file: data.file }) + "\n";
+      yield JSON.stringify({ file: data.file } satisfies TestReport) + "\n";
     }
     // Node can report an empty string as the reason.
     if ((type === "test:pass" || type === "test:fail") && (data.skip !== undefined || data.todo !== undefined)) {
@@ -88,7 +88,7 @@ async function execute(file: string) {
     "--test", "--test-reporter", import.meta.url, file,
   ], { env, maxBuffer: 8 * 1024 * 1024 });
   const reports = result.stdout.trim().split("\n").filter(Boolean)
-    .map((line) => JSON.parse(line) as Outcome | { file: string });
+    .map((line) => JSON.parse(line) as TestReport);
   const finished = reports.some((report) => "file" in report && report.file === file);
   const outcomes = reports.filter((report) => "result" in report);
   if (result.status !== 0 && !outcomes.some(({ result }) => result === "fail" || result === "error")) {
