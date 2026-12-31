@@ -1,4 +1,3 @@
-import { fileURLToPath } from "node:url";
 import { implementationSize, reviewChanges } from "../kernel/changes.ts";
 import { baseFromArgs, CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX } from "../kernel/evaluability.ts";
 import { PATH_TABLE } from "../kernel/paths.ts";
@@ -42,7 +41,7 @@ async function route(diff: ReturnType<typeof reviewChanges>): Promise<{ route: k
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   try {
     const args = process.argv.slice(2);
     const text = args[0] === "--text" || args.at(-1) === "--text";

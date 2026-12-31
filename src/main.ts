@@ -13,12 +13,13 @@ import { meta as route } from "./tools/route.ts";
 import { meta as test } from "./tools/test.ts";
 
 const tools = [check, guard, init, query, route, test] satisfies ToolMeta[];
-const [name, ...args] = process.argv.slice(2);
-const tool = tools.find((entry) => entry.name === name);
-if (!tool) {
-  console.error("Usage: whyline init | whyline check [--base <ref>] | whyline guard | whyline route [--base <ref>] | whyline query impact <ID> | whyline query roadmap | whyline test");
-  process.exitCode = CANNOT_EVALUATE;
-} else {
+
+function main([name, ...args]: string[]) {
+  const tool = tools.find((entry) => entry.name === name);
+  if (!tool) {
+    console.error(CANNOT_EVALUATE_PREFIX, "Usage: whyline init | whyline check [--base <ref>] | whyline guard | whyline route [--base <ref>] | whyline query impact <ID> | whyline query roadmap | whyline test");
+    return CANNOT_EVALUATE;
+  }
   const kit = join(import.meta.dirname, "..");
   // A hook can start below the ledger. Its input still carries the original cwd.
   const cwd = tool.category === "guard" ? repositoryRoot() : process.cwd();
@@ -28,5 +29,7 @@ if (!tool) {
     ...args,
   ], { cwd, stdio: "inherit" });
   if (error || signal) console.error(`${CANNOT_EVALUATE_PREFIX} ${error?.message ?? signal}`);
-  process.exitCode = status ?? (tool.category === "guard" ? 1 : CANNOT_EVALUATE);
+  return status ?? (tool.category === "guard" ? 1 : CANNOT_EVALUATE);
 }
+
+if (import.meta.main) process.exitCode = main(process.argv.slice(2));
