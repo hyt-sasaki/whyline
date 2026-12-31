@@ -74,7 +74,7 @@ test("M1〜M6 の進みは REQ、一覧は Issue を数え、期日と今日の�
       assert.doesNotMatch(row, /期日|今日|rm-due|rm-now|\d\d\/\d\d/);
     }
   }
-  const extra = { ...f.issues.find(i => i.number === 67)!, number: 69, milestone: { number: 1, due_on: null } };
+  const extra = { ...f.issues.find(i => i.number === 67)!, number: 69, milestone: { number: 1, title: "M1", due_on: null } };
   f.issues.push(extra);
   const changed = html(example(f), null);
   assert.match(text(changed), /19 \/ 39 REQ Issue 残り 21/);

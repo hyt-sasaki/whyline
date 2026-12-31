@@ -1,8 +1,7 @@
 import { sha } from "../dashboard/turn.ts";
-import { validId } from "../github/responses.ts";
+import { validId, type Repository } from "../github/responses.ts";
 import { list, repo, type Api } from "../github/api.ts";
 
-type Repository = { id: number; full_name: string };
 // workflow_run に付く PR は、GitHubPull より項目が少ない。
 export type WorkflowPull = {
   number: number;

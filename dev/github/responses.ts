@@ -1,9 +1,9 @@
 import type { Api } from "./api.ts";
 
 // GitHub の応答の形は、使う側で書かずにここから import する。
-export type Milestone = { number: number; due_on: string | null };
+export type Milestone = { number: number; title: string; due_on: string | null };
 export type Issue = {
-  number: number; state: "open" | "closed"; milestone: Milestone | null; pull_request?: unknown;
+  number: number; state: "open" | "closed"; milestone: Milestone | null; pull_request?: { merged_at: string | null };
   node_id: string; title: string; body: string | null; user: { login: string } | null;
   created_at: string; closed_at: string | null; labels: { name: string }[];
   repository_url: string; sub_issues_summary?: { total: number; completed: number };
@@ -14,7 +14,7 @@ export type GitHubPull = Pick<Issue, "number" | "node_id" | "title" | "state" | 
   draft: boolean; updated_at: string; merged_at: string | null; head: { sha: string }; base: { ref: string; sha: string };
   stack?: { id: number; base: { ref: string }; position: number; size: number } | null;
 };
-type Repository = { id: number; full_name: string };
+export type Repository = { id: number; full_name: string };
 // changed_files と mergeable は、一覧の応答にはなく、1 件ずつ読んだときだけ付く。
 export type PullDetail = GitHubPull & {
   head: { repo: Repository | null }; base: { repo: Repository };

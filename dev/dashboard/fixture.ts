@@ -8,7 +8,7 @@ export const now = Date.parse("2026-12-22T03:00:00Z");
 export const earlier = Date.parse("2026-12-21T14:00:00Z");
 const hour = (date: string) => `2026-${date}T03:00:00Z`;
 const hash = (id: number) => id.toString(16).padStart(40, "0");
-const milestone = (number: number) => number ? { number, due_on: null } : null;
+const milestone = (number: number) => number ? { number, title: `M${number}`, due_on: null } : null;
 
 function issue(number: number, title: string, stage = 1, body = "", labels: string[] = [], created_at = hour("12-01"), closed_at: string | null = null) {
   return {
