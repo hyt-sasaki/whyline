@@ -27,7 +27,7 @@ function run(dir: string) {
   return { status: r.status, out: `${r.stdout}\n${r.stderr}` };
 }
 
-test("a skill may only name whyline verbs and mise tasks that exist", () => {
+test("スキルに存在しない whyline のコマンドや mise のタスクを書くと、場所を示して検査が落ちる", () => {
   assert.ok(which("mise"), "mise is not on PATH");
 
   // The verbs come from the CLI's own usage line, so a verb added to the CLI later is known to the check too.

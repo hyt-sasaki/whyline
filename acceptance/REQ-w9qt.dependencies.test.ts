@@ -5,7 +5,7 @@ import { badDependencies, cruise, loaders, product, type Changes } from "./produ
 
 const STORE = "src/order/adapters/file-store.ts";
 
-test("dependencies against the 3 layers are rejected in the folders the product names", (t) => {
+test("利用者が指定したフォルダーで 3 層に反する依存を書くと、検査が落ちる", (t) => {
   const sample = product(t);
   assert.deepEqual(badDependencies(sample), []);
   assert.equal(cruise(sample).status, 0);
