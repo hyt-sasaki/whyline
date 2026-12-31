@@ -7,7 +7,7 @@ whyline は、エージェント主導の開発で「なぜ作るのか（Goal�
 
 ## 動作環境
 
-- Node.js `>=24.2.0`
+- Node.js `>=24.2.0`（npm と一緒に mise で用意できます）
 - mise（[公式のインストール手順](https://mise.jdx.dev/getting-started.html)）
 - 対応 OS は `linux` と `darwin`（macOS）のみ。Windows は非対応
 

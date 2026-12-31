@@ -19,7 +19,7 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    mise exec "github:microsoft/apm@<バージョン>" -- apm install "hyt-sasaki/whyline/apm#<タグ>" --target claude,codex
    ```
 
-   `--` の後の `apm install "hyt-sasaki/whyline/apm#<タグ>" --target claude,codex` は mise が実行するので、単独では実行しない。
+   `--` より後の部分を単独で実行しない。`apm install "hyt-sasaki/whyline/apm#<タグ>" --target claude,codex` は mise が実行する。
    `Hook script not found for package 'apm'` が 2 行出ても、`apm install` が成功していれば手順 5 に進んでよい。
 5. CLI を入れる前に、プロジェクトのルートにある `.npmrc` を開く。
    `.npmrc` がなければ作成する。
@@ -31,8 +31,10 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 
    この設定で、npm 12 でも `package.json` に直接指定した URL から CLI を取得できる。
    URL の `<タグ>` には、新しいプロジェクトの `apm.yml` で `hyt-sasaki/whyline/apm#` の後にあるタグ名をそのまま使う。
-   GitHub で `hyt-sasaki/whyline` の同じタグを開き、`src/template/mise.toml` にある Node.js と同じメジャーバージョンの `@types/node` を選ぶ。
-   例えば Node.js 24 なら、`npm install --save-dev "https://github.com/hyt-sasaki/whyline/releases/download/<タグ>/whyline-kit.tgz" typescript @types/node@24` で `@whyline/kit` の CLI と型検査に必要なパッケージを入れる。
+   GitHub で `hyt-sasaki/whyline` の同じタグを開き、`src/template/mise.toml` の `node` の値を確認する。`@types/node` は Node.js と同じメジャーバージョンを選ぶ。
+   例えば Node.js 24 と npm が PATH にあれば、`npm install --save-dev "https://github.com/hyt-sasaki/whyline/releases/download/<タグ>/whyline-kit.tgz" typescript @types/node@24` で `@whyline/kit` の CLI と型検査に必要なパッケージを入れる。
+   `node` か `npm` が見つからない場合は、上の `npm install`、手順 6 の `npm pkg set`、手順 7 の `./node_modules/.bin/whyline init` の前に `mise exec "node@<Node.js のバージョン>" --` を付ける。
+   `<Node.js のバージョン>` には先ほど確認した `node` の値を引用符なしで使う。
    古い npm では、`allow-remote` が不明な設定だという警告が出ることがある。
    `npm install` が成功したら、この警告が出ても手順 6 に進んでよい。
 6. 受け入れテストで `import.meta` を使えるように、インストール後に `npm pkg set type=module` を実行する。
