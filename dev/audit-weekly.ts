@@ -352,7 +352,8 @@ async function audit(args: string[]): Promise<void> {
     if (result.status === null) throw new Error(`週次点検が中断されました: ${result.signal}`);
     process.exitCode = result.status;
     const stamp = join(dir, "commit");
-    const start = existsSync(stamp) ? statSync(stamp).mtime : started;
+    // mtime rounds to the nearest millisecond but Date.now truncates, so a fast check could end before it started.
+    const start = existsSync(stamp) ? new Date(Math.floor(statSync(stamp).mtimeMs)) : started;
     const startedAt = start.toISOString();
     let report;
     try {
