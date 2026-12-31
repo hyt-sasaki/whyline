@@ -12,7 +12,9 @@ whyline は、エージェント主導の開発で「なぜ作るのか（Goal�
 
 ## 新しいプロジェクトで使う
 
-[whyline-start](apm/.apm/skills/whyline-start/SKILL.md) の手順でキットを入れ、最初の目的（GOAL）、要求（REQ）とその見出し（GROUP）を書いて検査します。
+[最新の GitHub Release](https://github.com/hyt-sasaki/whyline/releases/latest) から、先頭の `v` を含むタグ名をコピーします。
+[whyline-start](apm/.apm/skills/whyline-start/SKILL.md) に沿って、スキルとフックを入れるときも、CLI を入れるときも同じタグ名を指定します。
+続く手順で、最初の目的（GOAL）、要求（REQ）とその見出し（GROUP）を書いて検査します。
 公開する場合は[公開リポジトリで使うときの手引き](docs/public-repositories.md)も確認してください。
 
 ## whyline 自体を開発する

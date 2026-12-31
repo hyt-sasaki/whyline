@@ -20,7 +20,7 @@
     "typescript": "7.1.2",
     "typescript-for-deps": "npm:typescript@5.9.3"
   },
-  "version": "0.0.0",
+  "version": "0.1.0",
   "bin": {
     "whyline": "dist/main.js"
   },
