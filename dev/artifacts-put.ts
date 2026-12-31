@@ -60,7 +60,7 @@ function put([pr, name, file, ...extra]: string[]): void {
     writeFileSync(snapshot, body);
     if (explainer) {
       checkHtml(snapshot, base, head);
-      writeFileSync(snapshot, `${body}\n<!-- explainer-check: ok ${head} -->\n`);
+      writeFileSync(snapshot, `${readFileSync(snapshot, "utf8")}\n<!-- explainer-check: ok ${head} -->\n`);
     }
 
     const current = pullRef(endpoint);

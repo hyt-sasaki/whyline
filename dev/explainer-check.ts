@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { withCheckPage } from "./check-browser.ts";
+import { insertCouplingRules } from "./coupling-rules.ts";
 import type { DependencyDiff } from "./deps-diff.ts";
 
 const widths = [360, 900];
@@ -69,6 +70,27 @@ function recordViolations(): string[] {
   }
   if (!/未検証\s*\d+\s*件/.test(before.join(""))) {
     errors.push("見出し「確かめたこと」の前に「未検証 N 件」（0 件も）を折りたたまずに追加してください");
+  }
+  return errors;
+}
+
+function couplingViolations(): string[] {
+  const errors: string[] = [];
+  if (document.querySelector(".verdicts") && !document.querySelector("div.table[data-coupling-rules]")) {
+    errors.push('結合の判定の基準を書き写さず、<div class="table" data-coupling-rules></div> を置いてください。検査が VIEW-8q3d の文を差し込みます');
+  }
+  for (const item of document.querySelectorAll(".verdicts > li")) {
+    // 直す前と後を並べた判定は、最後の行がいまの判定になる。
+    const verdict = [...item.querySelectorAll(".verdict")].at(-1)?.textContent?.split("→").at(-1)?.trim();
+    if (!/^(要注意|様子見)/.test(verdict ?? "")) continue;
+    const text = item.textContent ?? "";
+    const outcomes = [/直す PR：\s*#\d+/, /弱められない：\s*\S/, /作りすぎ：\s*\S/].filter(label => label.test(text));
+    if (outcomes.length === 1 && !text.includes("このままにする理由")) continue;
+    const name = item.querySelector("b")?.textContent?.trim() ?? "";
+    errors.push(`結合「${name}」が${verdict}のままです。この PR で弱い形に直してください。` +
+      "一緒に直せないなら Stacked PR を上に積み、「直す PR：#番号」と書いてください。" +
+      "残してよいのは「弱められない：」か「作りすぎ：」の条件に当てはまるときだけで、どれか 1 つを書きます" +
+      "（条件は VIEW-8q3d の「弱い形に移す」）");
   }
   return errors;
 }
@@ -206,7 +228,12 @@ async function main(): Promise<void> {
     throw new Error("使い方: mise run explainer:check -- <file.html> [--deps <base> <head>]");
   }
   await withCheckPage(async page => {
-    const html = await readFile(file, "utf8");
+    const original = await readFile(file, "utf8");
+    const html = insertCouplingRules(original);
+    if (html !== original) {
+      await writeFile(file, html);
+      console.log(`${file}: 結合の判定の基準を VIEW-8q3d から差し込みました`);
+    }
     const markupErrors = await page.evaluate(markupViolations, html);
     if (markupErrors.length) {
       for (const error of markupErrors) console.error(`${file}: ${error}`);
@@ -220,7 +247,7 @@ async function main(): Promise<void> {
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
       await page.setContent(html, { waitUntil: "load", timeout: 10_000 });
-      const errors = await page.evaluate(recordViolations);
+      const errors = [...await page.evaluate(recordViolations), ...await page.evaluate(couplingViolations)];
       await page.evaluate(() => {
         for (const details of document.querySelectorAll("details")) {
           // 同じ name の項目が互いに閉じないよう、検査中だけグループを外す。
