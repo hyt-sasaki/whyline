@@ -162,8 +162,10 @@ export function dashboard(api: Api, now: number, source?: Project) {
       ...references(issue.body, "blocked")]);
   }
   const tree = dependencyTree(open, blockers, occupied);
+  const underway = new Set<number | undefined>(stages.filter(s => s.goal.status === "active").map(s => s.number));
+  const rank = (i: (typeof open)[number]) => Number(underway.has(i.milestone?.number)) * 2 + Number(labeled(i, "priority:high"));
   const ready = open.filter(i => tree.nodes.get(i.number)!.ready)
-    .sort((a, b) => Number(labeled(b, "priority:high")) - Number(labeled(a, "priority:high")) || a.number - b.number);
+    .sort((a, b) => rank(b) - rank(a) || a.number - b.number);
   const waiting = open.filter(i => tree.nodes.get(i.number)!.blockedBy.length && !active.has(i.number));
 
   function stream(m?: number) {
