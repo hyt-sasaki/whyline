@@ -1,4 +1,4 @@
-# このリポジトリで止めるコマンド。推奨の中身は rules/policy/shell.rego にある（REQ-b8mt）。
+# このリポジトリで止めるコマンド。推奨の中身は rules/policy/shell.rego にある（SPEC-b8mt）。
 package policy
 
 import data.whyline.shell

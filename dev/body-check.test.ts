@@ -10,9 +10,9 @@ import { createRepo } from "./issue-pr/output-diff.ts";
 import { distribution } from "./kit/distribution.ts";
 
 test("ID words follow #ID even next to Japanese, without partial or duplicate matches", async () => {
-  const ids = await bodyIds("（REQ-t6kc）とREQ-t6kcの件。**DEC-y6f8**、[GROUP-0001](https://example.org)\n" +
+  const ids = await bodyIds("（SPEC-t6kc）とSPEC-t6kcの件。**DEC-y6f8**、[GROUP-0001](https://example.org)\n" +
     "GOAL-9bj3 VIEW-0001 REQ-12345 xREQ-1234 REQ-abcd_ REQ-abci REQ-abcl REQ-abco REQ-abcu REQ-ABCD BAD-1234");
-  assert.deepEqual([...ids], ["REQ-t6kc", "DEC-y6f8", "GROUP-0001", "GOAL-9bj3", "VIEW-0001"]);
+  assert.deepEqual([...ids], ["SPEC-t6kc", "DEC-y6f8", "GROUP-0001", "GOAL-9bj3", "VIEW-0001"]);
 });
 
 test("skip fenced, indented and inline code including nested backticks in lists and quotes", async () => {
@@ -121,7 +121,7 @@ test("skip relative and nested URLs but keep link labels and the words following
 
 const ledger = { entries: [
   { name: "new.cue", mode: 0o100644, object: { isTruncated: false, text:
-    'nodes: "REQ-t6kc": {goal: "GOAL-1234"}\n// nodes: "REQ-2q76": {}\npending: "REQ-1111": true' } },
+    'nodes: "SPEC-t6kc": {goal: "GOAL-1234"}\n// nodes: "REQ-2q76": {}\npending: "REQ-1111": true' } },
   { name: "note.md", mode: 0o100644, object: { isTruncated: false, text: 'nodes: "REQ-2222": {}' } },
 ] };
 const views = { entries: [
@@ -130,7 +130,7 @@ const views = { entries: [
 ] };
 
 test("count only node definitions and regular viewpoint filenames, never partial data", () => {
-  assert.deepEqual([...definedIds({ ledger, views })], ["REQ-t6kc", "VIEW-8q3d"]);
+  assert.deepEqual([...definedIds({ ledger, views })], ["SPEC-t6kc", "VIEW-8q3d"]);
   const truncated = structuredClone(ledger);
   truncated.entries[0].object.isTruncated = true;
   assert.throws(() => definedIds({ ledger: truncated, views: null }), /全文/);
@@ -274,7 +274,7 @@ test("explain bad word list rows without losing other rows, literal punctuation 
 test("the command reads the exact PR head or main for issues, and only warns even on errors", (t) => {
   const { run, pull: request } = checker(t);
   const paths = (ref: string) => ({ ledger: ref + ":ledger", views: ref + ":.apm/skills/design-viewpoints/viewpoints" });
-  const item = request(["product"], "（REQ-t6kc） VIEW-0001 VIEW-0001 `VIEW-0002` VIEW-8q3d");
+  const item = request(["product"], "（SPEC-t6kc） VIEW-0001 VIEW-0001 `VIEW-0002` VIEW-8q3d");
   const pull = run(["141"], item);
   assert.deepEqual(pull.calls, [{ number: 141 }, paths(item.headRefOid)]);
   assert.equal(pull.output, "変更の種類: 製品\n");

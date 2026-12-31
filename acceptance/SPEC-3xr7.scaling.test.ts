@@ -1,4 +1,4 @@
-// REQ-3xr7：要件が増えても、whyline check の時間が件数にほぼ比例して増えるだけで済むようにする。
+// SPEC-3xr7：要件が増えても、whyline check の時間が件数にほぼ比例して増えるだけで済むようにする。
 // 防ぐ失敗：要件どうしを総当たりで比べる処理が入り、件数が倍になると時間が 4 倍になる。
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -22,7 +22,7 @@ test("要件が 2 倍に増えても、whyline check の CPU 時間は 2.5 倍�
   t.diagnostic(JSON.stringify({ times, ratios, countAt60Seconds: countAt60Seconds(first, third) }));
   fitness(t, {
     name: "REQ の件数を倍にしたときの whyline check の CPU 時間の最大倍率",
-    for: "REQ-3xr7",
+    for: "SPEC-3xr7",
     kind: "上限",
     measured: {
       env: "手元の検査と CI",

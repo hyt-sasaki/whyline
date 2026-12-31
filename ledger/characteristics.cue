@@ -9,7 +9,7 @@ nodes: "CHAR-98yf": {
 	status:     "top"
 	rank:       1
 	concerns:   ["GOAL-9bj3"]
-	checked_by: ["REQ-3xr7", "REQ-x7kd"]
+	checked_by: ["SPEC-3xr7", "REQ-x7kd"]
 }
 
 nodes: "CHAR-anf3": {
@@ -21,7 +21,7 @@ nodes: "CHAR-anf3": {
 	status:     "top"
 	rank:       2
 	concerns:   ["GOAL-9bj3"]
-	checked_by: ["REQ-fk92", "VIEW-e6xz"]
+	checked_by: ["SPEC-fk92", "VIEW-e6xz"]
 }
 
 nodes: "CHAR-2dda": {
@@ -33,7 +33,7 @@ nodes: "CHAR-2dda": {
 	status:     "top"
 	rank:       3
 	concerns:   ["GOAL-9bj3"]
-	checked_by: ["REQ-tbfe", "VIEW-8q3d"]
+	checked_by: ["SPEC-tbfe", "VIEW-8q3d"]
 }
 
 nodes: "CHAR-8a53": {
@@ -55,7 +55,7 @@ nodes: "CHAR-k56m": {
 	difficulty: "medium"
 	status:     "guarded"
 	concerns:   ["GOAL-9bj3"]
-	checked_by: ["REQ-zdez"]
+	checked_by: ["SPEC-zdez"]
 }
 
 nodes: "CHAR-5khr": {
@@ -66,7 +66,7 @@ nodes: "CHAR-5khr": {
 	difficulty: "medium"
 	status:     "guarded"
 	concerns:   ["GOAL-9bj3"]
-	checked_by: ["REQ-ndrt", "REQ-avk3", "REQ-hq6t"]
+	checked_by: ["REQ-ndrt", "SPEC-avk3", "SPEC-hq6t"]
 }
 
 nodes: "CHAR-35mc": {
