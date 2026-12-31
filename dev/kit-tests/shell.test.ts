@@ -37,3 +37,15 @@ test("同じ外のフォルダーを指す引数が増えても readlink の起�
     syncBuiltinESMExports();
   }
 });
+
+test("短いオプションを 1 つの - にまとめて書いても、値をコマンドの名前と読み違えず、中のコマンドと動く場所を読む", () => {
+  const here = [
+    "exec -la label", "exec -lalabel", "sudo -nu root", "env -iu HOME", "env -uC", "timeout -vk 1 2", "timeout -vs KILL 5",
+    "xargs -0n 1", "xargs -rI{}", "nice -5", "mise x -qj 2 --",
+  ];
+  const parent = ["env -iC ..", "env -iC..", "sudo -nD ..", "mise -qC .. x --"];
+  const run = (command: string) => shellInput(command, "/w/a").commands.map(({ argv, cwd }) => [argv.join(" "), cwd]);
+  for (const prefix of here) assert.deepEqual(run(`${prefix} git push`), [["git push", "/w/a"]], prefix);
+  for (const prefix of parent) assert.deepEqual(run(`${prefix} git push`), [["git push", "/w"]], prefix);
+  assert.deepEqual(run("mise x -yc 'git push' -C .."), [["git push", "/w"]]);
+});
