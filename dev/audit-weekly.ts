@@ -344,7 +344,7 @@ async function audit(args: string[]): Promise<void> {
     const setup = `mise run setup && ${headCommand} > "$WHYLINE_WEEKLY_DIR/commit"`;
     const { weeklyEnv } = await import("./weekly-reporter.ts");
     const started = new Date();
-    const result = spawnSync("mise", ["run", "--at", "origin/main", "--at-setup", setup, "--continue-on-error", "check"], {
+    const result = spawnSync("mise", ["run", "--at", "origin/main", "--at-setup", setup, "--continue-on-error", "all-checks"], {
       env: weeklyEnv(dir), stdio: ["inherit", 2, 2],
     });
     const end = Date.now();

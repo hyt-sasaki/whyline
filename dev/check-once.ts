@@ -1,0 +1,36 @@
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { baseCommit } from "./external/check-base.ts";
+import { git } from "./external/git.ts";
+
+// 同じコミットの検査を、手元と push の前で 2 回動かさない。mise.toml の check が skip_if と run から使う。
+const cwd = process.cwd();
+const record = join(cwd, ".cache/checked-commit");
+
+// 検査するコミットと比較元。コミットしていない変更があると、結果をコミットに結びつけられないので空にする。
+function target(): string {
+  return git(cwd, "status", "--porcelain") ? "" : `${git(cwd, "rev-parse", "HEAD")} ${baseCommit(cwd)}\n`;
+}
+
+function passed(): boolean {
+  try {
+    return target() === readFileSync(record, "utf8");
+  } catch {
+    return false;
+  }
+}
+
+function check(): number {
+  const before = target();
+  if (!before) console.error("コミットしていない変更があるので、push の前にもう一度検査します。検査を 1 回で済ませるには、先にコミットしてください。");
+  const { status, error } = spawnSync("mise", ["run", "all-checks"], { cwd, stdio: "inherit" });
+  if (error) throw error;
+  if (status === 0 && before && target() === before) {
+    mkdirSync(dirname(record), { recursive: true });
+    writeFileSync(record, before);
+  }
+  return status ?? 1;
+}
+
+process.exitCode = process.argv[2] === "--passed" ? Number(!passed()) : check();
