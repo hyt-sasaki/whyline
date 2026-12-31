@@ -1,6 +1,6 @@
-// REQ-hq6t: whyline guard denies a shell command that the project's own rules deny, before it runs.
-// The rules are Rego files in policy/ on the PR base. What the kit recommends is REQ-b8mt, the input is REQ-k602, and
-// rules that cannot be evaluated are REQ-p8th.
+// SPEC-hq6t: whyline guard denies a shell command that the project's own rules deny, before it runs.
+// The rules are Rego files in policy/ on the PR base. What the kit recommends is SPEC-b8mt, the input is SPEC-k602, and
+// rules that cannot be evaluated are SPEC-p8th.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

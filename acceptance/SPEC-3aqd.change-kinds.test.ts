@@ -1,4 +1,4 @@
-// REQ-3aqd: `whyline route` also prints which kinds of change the diff touches, read from `kinds` in ledger/paths.cue.
+// SPEC-3aqd: `whyline route` also prints which kinds of change the diff touches, read from `kinds` in ledger/paths.cue.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { TABLE, repo, table, type Rows } from "./path-rows.ts";

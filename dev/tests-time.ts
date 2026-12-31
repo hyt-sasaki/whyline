@@ -75,7 +75,7 @@ function prepare(root: string, dir: string, commit: string, working: boolean) {
   return { cwd, env };
 }
 
-// As in REQ-3xr7.scaling.test.ts, the last line of times includes the processes the test waited for.
+// As in SPEC-3xr7.scaling.test.ts, the last line of times includes the processes the test waited for.
 function cpuMs(times: string): number {
   const [shell, children, ...extra] = times.trimEnd().split(/\r?\n/);
   const pair = /^(\d+)m(\d+(?:\.\d+)?)s[ \t]+(\d+)m(\d+(?:\.\d+)?)s$/;

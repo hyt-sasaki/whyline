@@ -43,7 +43,7 @@ test("生成した commit の検査が成功したときだけテストと規則
     assert.ok(page.includes(failed ? "テストか規則あり・main の検査が失敗" : "テストか規則あり・結果待ち"));
     assert.ok(page.includes(failed ? "all-any cap-cell failed" : "all-any cap-cell waiting"));
     assert.ok(page.includes(failed ? "badge failed" : "badge waiting"));
-    assert.match(page, /acceptance\/REQ-2cmn\.mixed-change\.test\.ts<\/code> <code>rules\/REQ-2cmn\.mixed-change\.rq/);
+    assert.match(page, /acceptance\/SPEC-2cmn\.mixed-change\.test\.ts<\/code> <code>rules\/SPEC-2cmn\.mixed-change\.rq/);
     assert.match(page, /badge pending">実装待ち[^]*rules\/REQ-f8py\.unverified\.rq/);
   }
 });
@@ -54,7 +54,7 @@ test("推定の印を出し、表にない REQ も 1 件ずつ、エスケープ
   assert.match(page, /<th scope="row">割り当てなし<\/th><td colspan="5">/);
   assert.match(page, /割り当てのない例 &lt;script&gt; &amp; &quot;引用&quot;/);
   assert.doesNotMatch(page, /<script/);
-  const ids = [...page.matchAll(/<b>(REQ-\w+)<\/b>/g)].map(m => m[1]);
+  const ids = [...page.matchAll(/<b>((?:REQ|SPEC)-\w+)<\/b>/g)].map(m => m[1]);
   assert.deepEqual(ids.sort(), f.project.requirements.map(r => r.id).sort());
   const stateOf = (state: Requirement["state"]) => f.project.requirements.filter(r => r.state === state).length;
   assert.deepEqual([stateOf("tested"), stateOf("confirmed"), stateOf("pending"), stateOf("manual"), stateOf("untested"), stateOf("planned")],

@@ -1,5 +1,5 @@
-// REQ-zvpj：paths.cue に分類を書き始めたら、どの分類にも当たらないファイルを違反にする。
-// 防ぐ失敗：フォルダー名の書き間違いや書き忘れで、検査側と実装側を混ぜた変更（REQ-2cmn）が見逃される。
+// SPEC-zvpj：paths.cue に分類を書き始めたら、どの分類にも当たらないファイルを違反にする。
+// 防ぐ失敗：フォルダー名の書き間違いや書き忘れで、検査側と実装側を混ぜた変更（SPEC-2cmn）が見逃される。
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
@@ -108,12 +108,12 @@ function assertExplains({ id, message, fix }: Finding): void {
   assert.ok(!fix.includes("PR"), fix);
 }
 
-/** whyline check が止まり、どの違反の文でも直し方が分かることを確かめて、REQ-zvpj の違反を返す。 */
+/** whyline check が止まり、どの違反の文でも直し方が分かることを確かめて、SPEC-zvpj の違反を返す。 */
 function findings(repo: string): Finding[] {
   const run = check(repo);
   const output = [run.stderr, ...run.lines].join("\n");
   assert.equal(run.status, 1, output);
-  const hits = violations(run).filter(({ rule }) => rule === "REQ-zvpj");
+  const hits = violations(run).filter(({ rule }) => rule === "SPEC-zvpj");
   assert.notEqual(hits.length, 0, output);
   hits.forEach(assertExplains);
   return hits;

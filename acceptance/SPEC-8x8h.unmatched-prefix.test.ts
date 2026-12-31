@@ -1,4 +1,4 @@
-// REQ-8x8h: a prefix in ledger/paths.cue whose top directory exists in HEAD but which matches no file in HEAD
+// SPEC-8x8h: a prefix in ledger/paths.cue whose top directory exists in HEAD but which matches no file in HEAD
 // is a violation, one per prefix. A misspelled nested prefix would otherwise fall back to a shorter one.
 import assert from "node:assert/strict";
 import { rmSync, writeFileSync } from "node:fs";
@@ -33,7 +33,7 @@ test("a prefix under an existing top directory that matches no file is a violati
     `kinds: "src/kernel/graf.ts": "product"`, // misspelled file
   ]);
   assert.equal(bad.status, 1, bad.stderr);
-  const hits = violations(bad).filter((violation) => violation.rule === "REQ-8x8h");
+  const hits = violations(bad).filter((violation) => violation.rule === "SPEC-8x8h");
   assert.equal(hits.length, 3, bad.lines.join("\n"));
   for (const prefix of ["src/kernal/", "src/kernel", "src/kernel/graf.ts"]) {
     assert.equal(hits.filter(({ message }) => message.split(/[\s"'「」（）、]+/).includes(prefix)).length, 1, prefix);
@@ -41,7 +41,7 @@ test("a prefix under an existing top directory that matches no file is a violati
 
   // A file that is not committed does not count as a match.
   const uncommitted = run([`paths: "src/": "impl"`, `paths: "src/new.ts": "impl"`], "src/new.ts");
-  assert.deepEqual(violations(uncommitted).map(({ rule }) => rule), ["REQ-8x8h"], uncommitted.lines.join("\n"));
+  assert.deepEqual(violations(uncommitted).map(({ rule }) => rule), ["SPEC-8x8h"], uncommitted.lines.join("\n"));
 
   // Prefixes that match, a top directory that does not exist yet, and a file at the root pass.
   assertClean(run([

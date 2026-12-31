@@ -19,7 +19,7 @@ test("#93 のようにスキルだけで「変わらない」を選べば資料�
 });
 
 test("#104 と同じ受け入れテストと定義ファイルの変更には、本文によらず explainer だけが要る", () => {
-  const paths = ["acceptance/REQ-zdez.cannot-evaluate.test.ts", "ledger/specs.cue", "ledger/decisions.cue"];
+  const paths = ["acceptance/SPEC-zdez.cannot-evaluate.test.ts", "ledger/specs.cue", "ledger/decisions.cue"];
   for (const body of ["", `${heading}\n${unchanged}`, `${heading}\n${changed}`]) {
     assert.deepEqual(neededArtifacts(paths, body), ["explainer"]);
   }

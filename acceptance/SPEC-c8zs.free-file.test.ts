@@ -1,4 +1,4 @@
-// REQ-c8zs: a file named in ledger/paths.cue as free is on neither side, even when its name turns up in a task or a test.
+// SPEC-c8zs: a file named in ledger/paths.cue as free is on neither side, even when its name turns up in a task or a test.
 // It happened with README.md: a test that writes a README.md in a temp directory made the repository's own one check side.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -22,7 +22,7 @@ test("a file named as free stays on neither side when a task or a test uses it",
   const inside = repo(t, { ...BASE, [TABLE]: table(FREE) });
   inside.commit({ "docs/expected.json": "2\n", "src/a.ts": "2\n" });
   const run = await inside.check();
-  assert.deepEqual(violations(run).map(({ rule, id }) => [rule, id]), [["REQ-2cmn", "docs/expected.json"]], run.lines.join("\n"));
+  assert.deepEqual(violations(run).map(({ rule, id }) => [rule, id]), [["SPEC-2cmn", "docs/expected.json"]], run.lines.join("\n"));
 
   // Naming it check, hard or contract is not affected.
   const checked = repo(t, { ...BASE, [TABLE]: table({ ...FREE, "README.md": "check" }) });

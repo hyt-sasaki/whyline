@@ -1,4 +1,4 @@
-// REQ-t6kc: a viewpoint file named VIEW-xxxx.<name>.md under .apm/skills/design-viewpoints/viewpoints/
+// SPEC-t6kc: a viewpoint file named VIEW-xxxx.<name>.md under .apm/skills/design-viewpoints/viewpoints/
 // becomes a node from its filename alone, so a reference to it is not dangling (REQ-nwaz).
 // Without the file, the same reference is a REQ-nwaz violation.
 import assert from "node:assert/strict";

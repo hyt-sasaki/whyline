@@ -1,4 +1,4 @@
-// REQ-6edn: `whyline route` prints one JSON line with the review class and the reasons, and takes --base.
+// SPEC-6edn: `whyline route` prints one JSON line with the review class and the reasons, and takes --base.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CANNOT_EVALUATE } from "../src/kernel/evaluability.ts";

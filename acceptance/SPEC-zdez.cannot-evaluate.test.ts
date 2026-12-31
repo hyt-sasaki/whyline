@@ -1,7 +1,7 @@
-// REQ-zdez: when cue cannot run, cue vet fails without pointing at the ledger, the export fails,
+// SPEC-zdez: when cue cannot run, cue vet fails without pointing at the ledger, the export fails,
 // the git base cannot be read, CLI input is invalid, ledger/ is missing,
 // a rule omits a required field, or the check process is stopped by a signal,
-// whyline returns "cannot evaluate" (REQ-fk92's exit code 2) and never passes.
+// whyline returns "cannot evaluate" (SPEC-fk92's exit code 2) and never passes.
 // An old Node.js is tested in SPEC-46rd.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

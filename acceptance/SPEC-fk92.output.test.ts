@@ -1,6 +1,6 @@
-// REQ-fk92: one violation is one JSON line (rule, verdict, id, message, fix).
+// SPEC-fk92: one violation is one JSON line (rule, verdict, id, message, fix).
 // Exit code 0 = none found, 1 = violations, 2 = cannot evaluate.
-// When check exits 2 is up to the REQs that state the conditions (REQ-zdez), and their tests check it.
+// When check exits 2 is up to the REQs that state the conditions (SPEC-zdez), and their tests check it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GOAL, REQ, GROUP, check, ledger, makeRepo, violations, type Run } from "./run.ts";

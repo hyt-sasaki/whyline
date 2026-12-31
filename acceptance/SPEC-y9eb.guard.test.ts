@@ -1,4 +1,4 @@
-// REQ-y9eb: whyline guard counts ledger/paths.cue on neither side. Which rows changed is for whyline check to say:
+// SPEC-y9eb: whyline guard counts ledger/paths.cue on neither side. Which rows changed is for whyline check to say:
 // otherwise an agent is stopped before it can put a row and its files in one change.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
