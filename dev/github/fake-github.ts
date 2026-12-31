@@ -7,16 +7,18 @@ import type { TestContext } from "node:test";
 import { repo } from "../../.github/workflows/required-checks.ts";
 
 // 模擬の gh をシェルで書くテスト用。引数を順番ではなく名前で読み、GET のパスを $path に入れる。
-export const readGetPath = `while [ $# -gt 0 ]; do
+export const readGetPath = `api= host= method= path=
+while [ $# -gt 0 ]; do
   case "$1" in
-    api) ;;
-    --hostname) shift; test "$1" = github.com ;;
-    --method) shift; test "$1" = GET ;;
+    api) api=1 ;;
+    --hostname) shift; host=$1 ;;
+    --method) shift; method=$1 ;;
     repos/*) path=$1 ;;
     *) exit 1 ;;
   esac
   shift
-done`;
+done
+test "$api $host $method" = "1 github.com GET"`;
 
 export type Status = { sha: string; context: string; state: string; description: string };
 export type PullRequest = { number: number; head: string; labels: string[]; statuses: Status[] };
