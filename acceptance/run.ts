@@ -56,10 +56,10 @@ export function makeRepo(files: Record<string, string>, opts: { git?: boolean } 
 }
 
 /** The kit's working tree as a repository of its own, committed on main, with extra ledger lines. */
-export function kitCopy(t: TestContext, ...lines: string[]): string {
+export function kitCopy(t?: TestContext, ...lines: string[]): string {
   const files = spawnSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: KIT, encoding: "utf8" }).stdout;
   const dir = makeRepo({ "ledger/fixture.cue": ledger(...lines) });
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t?.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const path of files.split("\0")) {
     if (path && existsSync(join(KIT, path))) cpSync(join(KIT, path), join(dir, path), { recursive: true, verbatimSymlinks: true });
   }
