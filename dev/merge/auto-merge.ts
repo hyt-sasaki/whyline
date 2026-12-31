@@ -69,7 +69,7 @@ export function merge(api: Api, target: Candidate, required: ReturnType<typeof r
   if (next.kind !== "manager") return next.label;
   for (const number of before) {
     const dependency = api("GET", `pulls/${number}`) as Pull;
-    if (dependency.number !== number || dependency.state !== "closed") return `先に入れる PR #${number} が閉じていません。`;
+    if (dependency.number !== number || !dependency.merged_at) return `先に入れる PR #${number} がマージされていません。`;
   }
   if (autoRoute(api, target) !== "auto-merge") return "review-route が変わりました。";
   const current = api("GET", path) as Pull;

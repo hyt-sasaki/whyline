@@ -41,7 +41,7 @@ function ready() {
   const cross = { ...route, context: "cross-review", target_url: `https://github.com/${repo}/actions/runs/85` };
   const state = {
     event, run: event.workflow_run, source, target, candidate, pull, facts, route, cross, statuses: [route, cross],
-    open: [source], ref: { object: { sha: base } }, pending: 0, late: {}, result: { merged: true, sha: other },
+    open: [source], ref: { object: { sha: base } }, pending: 0, unmerged: 0, late: {}, result: { merged: true, sha: other },
     writes: [] as unknown[][], fail: "",
   };
   let reads = 0;
@@ -52,7 +52,8 @@ function ready() {
     if (path === `pulls/${number}`) return ++reads >= 3 ? { ...pull, ...state.late } : structuredClone(pull);
     if (path === "pulls/101" || path === "pulls/103") {
       const id = Number(path.slice(6));
-      return { number: id, state: id === state.pending ? "open" : "closed" };
+      return { number: id, state: id === state.pending ? "open" : "closed",
+        merged_at: id === state.pending || id === state.unmerged ? null : "2026-12-20T00:00:00Z" };
     }
     if (path === "git/ref/heads/main") return state.ref;
     if (path === "pulls?state=open&base=main&per_page=100&page=1") return state.open;
@@ -84,6 +85,8 @@ const apply: [string, (s: State) => void][] = [
   ["先に入れる PR の記入漏れ", s => { s.pull.body = s.pull.body.replace("#101 と #103", ""); }],
   ["先に入れる 1 本目が open", s => { s.pending = 101; }],
   ["先に入れる 2 本目が open", s => { s.pending = 103; }],
+  ["先に入れる 1 本目がマージされずに閉じた", s => { s.unmerged = 101; }],
+  ["先に入れる 2 本目がマージされずに閉じた", s => { s.unmerged = 103; }],
   ["ラベルだけ", s => { s.pull.labels[0].name = "review:auto-merge"; s.statuses.shift(); }],
   ["古い成功", s => { s.statuses.unshift({ ...s.route, state: "error" }); }],
   ["判定の書き手違い", s => { s.route.creator.login = "other"; }],
