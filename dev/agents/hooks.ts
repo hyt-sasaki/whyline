@@ -1,6 +1,6 @@
 import { accessSync, constants, readFileSync, writeFileSync } from "node:fs";
 import { isDeepStrictEqual, parseArgs } from "node:util";
-import { exportCue } from "../external/cue.ts";
+import { readCue } from "../external/cue.ts";
 
 const source = "dev/agents/hooks.cue";
 // CUE から片方を消しても、照合するファイルは減らさない。
@@ -24,7 +24,8 @@ function readSettings(file: string) {
 
 try {
   const { values: { check } } = parseArgs({ options: { check: { type: "boolean" } } });
-  const generated: Record<string, unknown> = JSON.parse(exportCue([source, "src/kernel/permissions.json"]));
+  const generated = readCue([source, "src/kernel/permissions.json"]);
+  if (!isObject(generated)) throw new Error(`${source} の内容を読み取れません。`);
   // 両方の出力と設定を確認してから書く。設定を CUE に渡すと、欠けた値が補われてしまう。
   const changes = Object.entries(files).flatMap(([agent, file]) => {
     const hooks = generated[agent];
