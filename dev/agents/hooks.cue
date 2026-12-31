@@ -1,3 +1,5 @@
+import "strings"
+
 _sessionStart: {
 	type: "command"
 	command: #"""
@@ -6,21 +8,28 @@ _sessionStart: {
 	timeout: 5
 }
 
-_guard: {
-	type: "command"
-	command: #"""
-		(root=$(git rev-parse --show-toplevel) && cd "$root" && . ./src/kernel/guard-env.sh && exec node --permission --allow-fs-read="$root" "$@" --allow-child-process --disable-warning=PERM0002 src/kernel/guard.ts) || exit 1
-		"""#
-	timeout: 5
+// src/kernel/permissions.json から渡される。空か、知らない置き換え先があれば書き出さない。
+guard:   [_option, ..._option]
+_option: =~#"^[^{}]*(\{(project|kit)\})?$"#
+
+// このリポジトリではキットもプロジェクトも $root なので、{kit} の指定は要らない。
+// "$@" は guard-env.sh が足す、キャッシュの読み書きの許可。
+_permissions: strings.Join([for flag in guard if !strings.HasSuffix(flag, "{kit}") {
+	strings.Replace(flag, "{project}", #""$root" "$@""#, 1)
+}], " ")
+
+_node: {
+	#file:    string
+	#options: string | *""
+	type:     "command"
+	command: """
+		(root=$(git rev-parse --show-toplevel) && cd "$root" && . ./src/kernel/guard-env.sh && exec node \(#options)\(_permissions) \(#file)) || exit 1
+		"""
+	timeout: int
 }
 
-_editFeedback: {
-	type: "command"
-	command: #"""
-		(root=$(git rev-parse --show-toplevel) && cd "$root" && . ./src/kernel/guard-env.sh && exec node --single-threaded --permission --allow-fs-read="$root" "$@" --allow-child-process --disable-warning=PERM0002 src/edit-feedback.ts) || exit 1
-		"""#
-	timeout: 2
-}
+_guard:        _node & {#file: "src/kernel/guard.ts", timeout: 5}
+_editFeedback: _node & {#file: "src/edit-feedback.ts", #options: "--single-threaded ", timeout: 2}
 
 for agent, tools in {
 	claude: {pre: "^(Edit|Write|NotebookEdit|Bash)$", post: "^(Edit|Write|NotebookEdit)$"}

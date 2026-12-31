@@ -24,7 +24,7 @@ function readSettings(file: string) {
 
 try {
   const { values: { check } } = parseArgs({ options: { check: { type: "boolean" } } });
-  const generated: Record<string, unknown> = JSON.parse(exportCue([source]));
+  const generated: Record<string, unknown> = JSON.parse(exportCue([source, "src/kernel/permissions.json"]));
   // 両方の出力と設定を確認してから書く。設定を CUE に渡すと、欠けた値が補われてしまう。
   const changes = Object.entries(files).flatMap(([agent, file]) => {
     const hooks = generated[agent];
