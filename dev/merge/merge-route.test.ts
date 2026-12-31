@@ -9,8 +9,8 @@ import { repo } from "../github/api.ts";
 import { route } from "./merge-route.ts";
 import { publish } from "./review-route.ts";
 
-test("main の CLI で 3 区分を出し直す。小さな変更でも src/、apm/ と移動元を除く", () => {
-  const root = makeRepo({ "apm/notes": "移動元", "src/notes": "移動元", "README.md": "before" });
+test("main の CLI で 3 区分を出し直す。小さな変更でも src/、apm/、製品のテスト、.gitignore と移動元を除く", () => {
+  const root = makeRepo({ "apm/notes": "移動元", "src/notes": "移動元", "dev/kit-tests/notes": "移動元", "README.md": "before" });
   for (const file of ["src", "ledger/schema.cue", "ledger/paths.cue"]) {
     cpSync(join(KIT, file), join(root, file), { recursive: true });
   }
@@ -39,10 +39,11 @@ test("main の CLI で 3 区分を出し直す。小さな変更でも src/、ap
   };
   assert.throws(() => route({ ...candidate, head: "--help" }, root), /不明/);
   assert.throws(() => route({ ...candidate, head: "c".repeat(40) }, root));
-  for (const name of ["src", "apm"]) {
-    assert.match(reason({ [name + "/notes"]: "編集" }), /src\/ または apm\//);
-    assert.match(reason({ [name + "/notes"]: null, "docs/notes": "移動元" }), /src\/ または apm\//);
+  for (const name of ["src", "apm", "dev/kit-tests"]) {
+    assert.match(reason({ [name + "/notes"]: "編集" }), /管理者がマージするパス/);
+    assert.match(reason({ [name + "/notes"]: null, "docs/notes": "移動元" }), /管理者がマージするパス/);
   }
+  assert.match(reason({ ".gitignore": "/node_modules/\nacceptance/*.test.ts\n" }), /管理者がマージするパス/);
   const dir = tempDir("route-output");
   const ran = join(dir, "ran");
   const script = `require("node:fs").writeFileSync(${JSON.stringify(ran)}, "PR")`;

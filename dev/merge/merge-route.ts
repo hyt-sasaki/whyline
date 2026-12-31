@@ -7,6 +7,8 @@ import { gitOutput, localGit } from "../external/git.ts";
 import { writeWorkflowOutput } from "../github/ci.ts";
 import { validTarget, type Candidate, type Target } from "./merge-target.ts";
 
+const managed = ["src", "apm", "dev/kit-tests", ".gitignore"];
+
 // 書き込み権限のない job で実行する。PR のファイルを作業場所に展開せず、
 // 一時リポジトリの HEAD だけを動かし、main にある CLI でコミットを読む。
 export function route(target: Target, root = process.cwd()): string | Candidate {
@@ -21,10 +23,11 @@ export function route(target: Target, root = process.cwd()): string | Candidate 
     const main = git("-C", root, "rev-parse", "HEAD").trim();
     git("clone", "--shared", "--no-checkout", "--template=", "--", root, ".");
     git("update-ref", "--no-deref", "HEAD", target.head);
-    // 判定の道具、フックと配布スキルは小さな変更や移動でも管理者が読む（#323）。
+    // 判定のツール、フックと配布スキルは小さな変更や移動でも管理者が読む（#323）。
+    // テストを消す・飛ばす変更と、テストを Git から隠せる .gitignore の変更は、check が合格になっても管理者が見る。
     const paths = git("diff", "--no-renames", "--name-only", "-z", "--ignore-submodules=none",
-      main + "...HEAD", "--", "src", "apm");
-    if (paths) return "src/ または apm/ に変更があります。";
+      main + "...HEAD", "--", ...managed);
+    if (paths) return `管理者がマージするパス（${managed.join("、")}）に変更があります。`;
     const result = JSON.parse(execFileSync(process.execPath, [join(root, "src/main.ts"), "route", "--base", main],
       { ...options, encoding: "utf8" }));
     if (result.route !== "auto-merge") return "main の判定が「読まずにマージ」ではありません。";
