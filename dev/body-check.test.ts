@@ -193,19 +193,6 @@ const jan9 = new Date("2027-01-09T23:59:59.999+09:00");
 const jan10 = new Date("2027-01-10T00:00:00+09:00");
 const measured = "検査の時間：+5.1 CPU 秒（SPEC-7dhv +5.1）。同じ分の短縮：";
 
-test("#489 のように印だけを消す PR にも、テストを実行せず時間の行の書き方を知らせる", t => {
-  const marker = "ledger/pending/SPEC-7dhv.cue";
-  const { run, pull, git } = checker(t, {
-    [marker]: 'package ledger\npending: "SPEC-7dhv": true\n',
-    "acceptance/SPEC-7dhv.unjudged-edit.test.ts": 'throw new Error("PR test must not run");',
-  });
-  git("update-index", "--force-remove", "--", marker);
-  const pr = run(["489"], pull(["product"], reason489, git("write-tree")));
-  assert.deepEqual(pr.calls, [{ number: 489 }]);
-  assert.equal(pr.output, "変更の種類: 製品\n");
-  assert.match(pr.warning, /警告.*mise run tests:time.*検査の時間：.*1 行/);
-});
-
 test("#489 と #538 の理由だけでは、時間の行と、2 CPU 秒以上増えたときの短縮の代わりにならない", async () => {
   for (const reason of [reason489, reason538]) {
     assert.match(await timeWarning(`| **健康状態** | ${reason} |`, jan9) ?? "", /検査の時間：/);
@@ -249,14 +236,21 @@ test("#400（記録）の例外は日本時間の 2027-01-09 まで", async () =
 });
 
 test("warn for the former PR #386 text and both titles, even without IDs, while keeping ID warnings", (t) => {
-  const { run, pull } = checker(t);
-  const body = "\n違反を決めるコードを変えるときは、まず検査ごとに実物を使うテストを書きます";
-  const pr = run(["386"], { ...pull(["product"], body), title: "読む範囲" });
+  // #489 のように印だけが消える PR で、時間の行と用語の警告を一度に確かめる。
+  const marker = "ledger/pending/SPEC-7dhv.cue";
+  const { run, pull, git } = checker(t, {
+    [marker]: 'package ledger\npending: "SPEC-7dhv": true\n',
+    "acceptance/SPEC-7dhv.unjudged-edit.test.ts": 'throw new Error("PR test must not run");',
+  });
+  git("update-index", "--force-remove", "--", marker);
+  const body = "\n違反を決めるコードを変えるときは、まず検査ごとに実物を使うテストを書きます\n" + reason489;
+  const pr = run(["386"], { ...pull(["product"], body, git("write-tree")), title: "読む範囲" });
   assert.deepEqual(pr.calls, [{ number: 386 }]);
   assert.equal(pr.output, "変更の種類: 製品\n");
   assert.match(pr.warning, /タイトル.*1 行目.*読む範囲.*レビュー範囲/);
   assert.match(pr.warning, /本文.*2 行目.*違反を決めるコード.*検査の判定ロジック/);
   assert.match(pr.warning, /本文.*2 行目.*実物（実際のファイル）/);
+  assert.match(pr.warning, /警告.*mise run tests:time.*検査の時間：.*1 行/);
   const issue = run(["42"], { __typename: "Issue", title: "入口", body: "道具と「REQ-2q76」" });
   assert.match(issue.warning, /タイトル.*1 行目.*入口（開始条件、公開 API・コマンド）/);
   assert.match(issue.warning, /本文.*1 行目.*道具.*ツール、スクリプト/);
