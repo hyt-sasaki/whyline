@@ -1,7 +1,7 @@
 import { isCheckProposal, reviewFields, viewId } from "./review-viewpoints.ts";
 import { github, list, repo, type Api } from "./github/api.ts";
+import type { GitHubPull } from "./roadmap/roadmap.ts";
 
-type Pull = { number: number; merged_at: string | null };
 type Review = { id: number; state: string; user: { login: string } | null; body: string | null };
 type Tree = { truncated: boolean; tree: { path: string; mode: string }[] };
 
@@ -15,7 +15,7 @@ function prNumbers(numbers: number[]) {
 function latestMerges(api: Api) {
   // GitHub はマージ順を指定できない。作成順で全ページを読み、マージ日時で並べ直す。
   const merged = new Map<number, number>();
-  for (const pr of list<Pull>(api, "pulls?state=closed&base=main&sort=created&direction=asc")) {
+  for (const pr of list<GitHubPull>(api, "pulls?state=closed&base=main&sort=created&direction=asc")) {
     if (pr.merged_at === null) continue;
     const at = Date.parse(pr.merged_at);
     if (!Number.isSafeInteger(pr.number) || pr.number < 1 || !Number.isFinite(at) ||

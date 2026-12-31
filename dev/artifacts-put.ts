@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitOutput, mergeBase } from "./external/git.ts";
 import { github, pullShas, putArtifact, repo } from "./github/api.ts";
-import type { GitHubPull } from "./roadmap/roadmap.ts";
+import { readPull, type GitHubPull } from "./roadmap/roadmap.ts";
 
 const sha = /^[0-9a-f]{40}$/;
 const maxUrlBytes = 150;
@@ -31,7 +31,7 @@ function pullRef(endpoint: string): { base: string; head: string } {
 }
 
 function checkFixes(pr: string, fixes: string[]): void {
-  const read = (number: string) => github("GET", `pulls/${number}`) as GitHubPull;
+  const read = (number: string) => readPull(github, number);
   let current: GitHubPull | undefined;
   for (const number of fixes) {
     const label = `直す PR：#${number}`;

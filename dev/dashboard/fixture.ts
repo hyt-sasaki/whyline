@@ -18,7 +18,7 @@ function issue(number: number, title: string, stage = 1, body = "", labels: stri
 }
 function pull(number: number, title: string, body: string, merged_at: string | null = null, stage = 0): GitHubPull {
   return {
-    number, node_id: `PR_${number}`, title, body: `## 対象の Issue\n\n${body}`, updated_at: hour("12-20"), state: merged_at ? "closed" : "open", merged_at, milestone: milestone(stage),
+    number, node_id: `PR_${number}`, title, body: `## 対象の Issue\n\n${body}`, updated_at: hour("12-20"), state: merged_at ? "closed" : "open", merged_at, milestone: milestone(stage), labels: [],
     draft: false, head: { sha: hash(number) }, base: { ref: "main", sha: hash(0) },
   };
 }

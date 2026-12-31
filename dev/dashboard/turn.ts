@@ -1,7 +1,7 @@
 import type { requiredSources } from "../../.github/workflows/required-checks.ts";
 import { neededArtifacts } from "../artifacts-needed.ts";
 import { list, repo, type Api } from "../github/api.ts";
-import type { GitHubPull } from "../roadmap/roadmap.ts";
+import { readPull, type GitHubPull } from "../roadmap/roadmap.ts";
 import { localDate } from "./weeks.ts";
 
 export const sha = /^[0-9a-f]{40}$/;
@@ -197,7 +197,7 @@ export function turn(api: Api, pr: GitHubPull, required: ReturnType<typeof requi
 
     // ファイルと資料を読み終えた時点で、比較先のブランチと Stack の行き先・位置も再確認する。
     source = "PR のマージ可否";
-    const current = api("GET", path) as GitHubPull & { changed_files: number; mergeable: boolean | null; mergeable_state: string };
+    const current = readPull(api, pr.number);
     const currentStack = current.stack ?? null;
     const sameStack = stack === null ? currentStack === null :
       currentStack?.base?.ref === stack.base.ref && currentStack.position === stack.position && currentStack.size === stack.size;

@@ -19,14 +19,24 @@ export type Issue = {
   issue_dependencies_summary?: { blocked_by: number };
 };
 
-export type GitHubPull = Pick<Issue, "number" | "node_id" | "title" | "state" | "milestone" | "body"> & {
+export type GitHubPull = Pick<Issue, "number" | "node_id" | "title" | "state" | "milestone" | "body" | "labels"> & {
   draft: boolean; updated_at: string; merged_at: string | null; head: { sha: string }; base: { ref: string; sha: string };
   stack?: { id: number; base: { ref: string }; position: number; size: number } | null;
+};
+type Repository = { id: number; full_name: string };
+// changed_files と mergeable は、一覧の応答にはなく、1 件ずつ読んだときだけ付く。
+export type PullDetail = GitHubPull & {
+  head: { repo: Repository | null }; base: { repo: Repository };
+  changed_files: number; mergeable: boolean | null; mergeable_state: string;
 };
 export type Pull = GitHubPull & { targets: number[]; closes: number[] };
 
 export function validId(n: unknown): n is number {
   return typeof n === "number" && Number.isSafeInteger(n) && n > 0;
+}
+
+export function readPull(api: Api, number: number | string) {
+  return api("GET", `pulls/${number}`) as PullDetail;
 }
 
 // Issues API には PR が混ざる。別のリポジトリの子や依存を同じ番号の Issue と取り違えない。

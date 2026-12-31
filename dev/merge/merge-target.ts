@@ -3,17 +3,18 @@ import { validId } from "../roadmap/roadmap.ts";
 import { list, repo, type Api } from "../github/api.ts";
 
 type Repository = { id: number; full_name: string };
-type Pull = {
+// workflow_run に付く PR は、GitHubPull より項目が少ない。
+export type WorkflowPull = {
   number: number;
   head: { repo: { id: number } | null; ref: string; sha: string };
-  base: { repo: { id: number }; ref: string };
+  base: { repo: { id: number }; ref: string; sha: string };
 };
 export type Completion = {
   action: string;
   repository: Repository;
   workflow_run: {
     id: number; path: string; event: string; conclusion: string;
-    head_sha: string; head_branch: string; head_repository: Repository; pull_requests: Pull[];
+    head_sha: string; head_branch: string; head_repository: Repository; pull_requests: WorkflowPull[];
   };
 };
 export type Target = { number: number; head: string };
@@ -59,7 +60,7 @@ export function mergeTarget(api: Api, event: Completion): Target | undefined {
   if (run.pull_requests.length > 1) return;
   const [linked] = run.pull_requests;
   const matches: Target[] = [];
-  for (const pr of list<Pull>(api, "pulls?state=open&base=main")) {
+  for (const pr of list<WorkflowPull>(api, "pulls?state=open&base=main")) {
     const target = { number: pr.number, head: pr.head.sha };
     if (pr.head.repo?.id !== repository.id || pr.base.repo.id !== repository.id ||
         pr.base.ref !== "main" || !validTarget(target)) continue;
