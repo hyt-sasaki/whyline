@@ -13,9 +13,7 @@ function options([issue, ...args]: string[]) {
     else if (args[i] === "--name" && !name) name = value;
     else throw new Error(usage);
   }
-  base ??= "origin/main";
-  name ??= `issue/${issue}`;
-  return { base, branch: base.replace(/^origin\//, ""), name };
+  return { issue, base, name };
 }
 
 function tryGit<T>(fix: string, run: () => T) {
@@ -37,9 +35,13 @@ export function start(args: string[], cwd: string, env: NodeJS.ProcessEnv) {
     }
   }
 
-  const { base, branch, name } = options(args);
-  checkBranch("--base", branch);
-  checkBranch("--name", name);
+  const requested = options(args);
+  const base = requested.base ?? "origin/main";
+  const branch = base.replace(/^origin\//, "");
+  const name = requested.name ?? `issue/${requested.issue}`;
+  // 既定名は固定の main と検査済みの正の整数から作る。自由に入力できる名前を Git で確かめる。
+  if (requested.base) checkBranch("--base", branch);
+  if (requested.name) checkBranch("--name", name);
   const inspect = "作業中のリポジトリで git status を確認してください。";
   const clean = () => !git(inspect, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none");
   if (!clean()) throw new Error("未コミットの変更があります。コミットするか、未追跡のファイルも含めて退避してください。");
