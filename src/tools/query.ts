@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX } from "../kernel/evaluability.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
@@ -77,8 +76,7 @@ async function query(args: string[]): Promise<void> {
       DELETE { ?goal :status "active" }
       INSERT { ?goal :status "done" }
       WHERE  { ?goal a :Goal ; :status "active" }`);
-    const spec = join(kit, "rules/SPEC-7hcx.goal-completion.rq");
-    const rule = existsSync(spec) ? spec : join(kit, "rules/REQ-7hcx.goal-completion.rq");
+    const rule = join(kit, "rules/SPEC-7hcx.goal-completion.rq");
     for (const { id } of runRule(graph.store, rule)) unfinished.add(id);
   }
   const shown = rows.filter((row) => !unfinished.has(row.get("id")!.value));

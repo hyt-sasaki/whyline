@@ -41,5 +41,5 @@ export const viewpoints = ".apm/skills/design-viewpoints/viewpoints/";
 export const localOnly: (Reason & { prefix: string })[] = [
   { prefix: "src/kernel/guard-env.sh", reason: "このリポジトリの編集前後のフックで Node.js と CUE の実行環境を整える。" },
   { prefix: "src/tsconfig.build.json", reason: "npm パッケージを作るときだけコンパイラに渡す設定。" },
-  { prefix: viewpoints, reason: "src/kernel/graph.ts が読む場所は REQ-t6kc で定めている。設計の観点をまとめたスキルは開発用に別途用意する。" },
+  { prefix: viewpoints, reason: "src/kernel/graph.ts が読む場所は SPEC-t6kc で定めている。設計の観点をまとめたスキルは開発用に別途用意する。" },
 ];
