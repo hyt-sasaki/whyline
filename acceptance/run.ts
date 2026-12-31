@@ -1,7 +1,7 @@
 // Helpers for the acceptance tests: build a throwaway product repository and run `whyline check` in it.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { devNull, tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import type { TestContext } from "node:test";
@@ -70,6 +70,15 @@ export function kitCopy(t: TestContext, ...lines: string[]): string {
   // Copied, not linked: Node's permissions allow reading this repository only.
   cpSync(join(KIT, "node_modules"), join(dir, "node_modules"), { recursive: true, verbatimSymlinks: true });
   return dir;
+}
+
+/** A copy of what the CLI itself needs, without rules or package.json: a test adds the ones it changes. */
+export function cliCopy(): string {
+  const kit = realpathSync(tempDir("kit"));
+  for (const path of ["src", "ledger/schema.cue", "node_modules/oxigraph", "node_modules/unbash"]) {
+    cpSync(join(KIT, path), join(kit, path), { recursive: true });
+  }
+  return kit;
 }
 
 export function which(name: string): string | undefined {

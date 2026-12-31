@@ -3,7 +3,7 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "SPEC-xwdv", "REQ-zdez", "REQ-fk92", "SPEC-8wxb", "REQ-h2vc", "REQ-e3mf", "REQ-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "REQ-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "SPEC-xwdv", "REQ-zdez", "SPEC-46rd", "REQ-fk92", "SPEC-8wxb", "REQ-h2vc", "REQ-e3mf", "REQ-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "REQ-3xr7", "REQ-w6k2", "REQ-t6kc", "REQ-eqx7", "REQ-v8wg"]
 }
 
 nodes: "REQ-t6kc": {
@@ -82,7 +82,15 @@ nodes: "REQ-f8py": {
 nodes: "REQ-zdez": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "cue を実行できない、cue vet が定義ファイルの誤りを示さずに失敗した、書き出しに失敗した、git の基準が取れない、知らないサブコマンドや不正な引数を渡した、ledger/ がない、規則が id・message・fix のいずれかを返さない、検査の処理がシグナルで止まり終了コードを返さない、のいずれかの場合は、評価できない（REQ-fk92 の 2）を返し、合格にしない"
+	statement: "cue を実行できない、cue vet が定義ファイルの誤りを示さずに失敗した、書き出しに失敗した、git の基準が取れない、知らないサブコマンドや不正な引数を渡した、ledger/ がない、規則が id・message・fix のいずれかを返さない、検査の処理がシグナルで止まり終了コードを返さない、Node.js が whyline の必要とするバージョンより古い（SPEC-46rd）、のいずれかの場合は、評価できない（REQ-fk92 の 2）を返し、合格にしない"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "SPEC-46rd": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "Node.js が、whyline の package.json の engines に書いた下限より古いとき、whyline guard 以外のコマンドは、評価できない（REQ-fk92 の 2）を返し、必要なバージョンといまのバージョンを標準エラーに出す。whyline guard は、どの編集もコマンドも止めずに終了コード 0 で終わり、同じ 2 つのバージョンをエージェントに毎回知らせる（フックの出力の additionalContext）。下限と同じバージョンなら、いつもどおり動く"
 	verify:    "test"
 	category:  "function"
 }
