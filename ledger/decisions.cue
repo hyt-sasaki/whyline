@@ -649,3 +649,12 @@ nodes: "DEC-n9wd": {
 	revisit_if:    "同じ環境で、上限を超える値が続いたとき"
 	depends_on:    ["REQ-avk3", "REQ-hq6t"]
 }
+
+nodes: "DEC-msg9": {
+	kind:          "Decision"
+	title:         "レビューの区分を PR に出す要件を、コードを置くサービスの機能の名前で書かない"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "意味を保つ書き換え。必須のステータスと PR のラベルは GitHub の機能なので、要件に書くと、ほかのサービスを使う利用者には満たせない（DEC-m3kv と同じ考え）。要件には、区分と理由が PR を見る人に分かることだけを残し、GitHub での出し方は仕様に分ける。サービスを足すときは、仕様とテストを足す。要件から外す案は、区分を PR に出す約束が利用者向けの要件から消えるので選ばない"
+	depends_on:    ["REQ-w3ny", "SPEC-8vhv", "DEC-m3kv"]
+}

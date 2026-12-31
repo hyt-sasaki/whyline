@@ -199,7 +199,7 @@ nodes: "REQ-w6k2": {
 nodes: "GROUP-qv2f": {
 	kind:  "Group"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-6edn", "SPEC-92k8", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "SPEC-7dhv", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "SPEC-2g45", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
+	reqs:  ["REQ-pjre", "REQ-6edn", "SPEC-92k8", "REQ-w3ny", "SPEC-8vhv", "REQ-kkd8", "REQ-2cmn", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "SPEC-7dhv", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "SPEC-2g45", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
 }
 
 nodes: "REQ-pjre": {
@@ -232,9 +232,18 @@ nodes: "SPEC-92k8": {
 nodes: "REQ-w3ny": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "PR のコミットごとに、レビューの区分とその理由を、必須のステータスと PR のラベルに出す"
+	statement: "PR のコミットごとに、レビューの区分とその理由を、PR を見る人に分かる所に出す"
 	verify:    "test"
 	category:  "function"
+}
+
+nodes: "SPEC-8vhv": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "GitHub では、REQ-w3ny の区分と理由を必須のステータスに、区分を PR のラベルに出す"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-w3ny"]
 }
 
 nodes: "REQ-kkd8": {

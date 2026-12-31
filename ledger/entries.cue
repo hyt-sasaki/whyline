@@ -160,6 +160,7 @@ capabilityMap: {
 		{id: "REQ-gvn8", entry: "Hooks / CI / 規約", condition: "出力・終了"},
 		{id: "REQ-k602", entry: "Hooks / CI / 規約", condition: "出力・終了"},
 		{id: "REQ-w3ny", entry: "Hooks / CI / 規約", condition: "出力・終了"},
+		{id: "SPEC-8vhv", entry: "Hooks / CI / 規約", condition: "出力・終了"},
 		{id: "REQ-x7kd", entry: "Hooks / CI / 規約", condition: "性能・制約"},
 		{id: "REQ-92z5", entry: "Hooks / CI / 規約", condition: "性能・制約"},
 		{id: "REQ-9rsr", entry: "Hooks / CI / 規約", condition: "性能・制約"},
