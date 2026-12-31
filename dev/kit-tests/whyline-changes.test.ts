@@ -46,12 +46,12 @@ function violations(stdout: string) {
     .filter(({ verdict }) => verdict === "violation");
 }
 
-test("whyline init classifies optional layer settings as hard before the files exist", (t) => {
+test("whyline init は、任意で足す設定ファイルを、まだなくても package.json と同じ分類にする", (t) => {
   const { cwd, check } = project(t, {});
-  // Both a missing classification and "hard" give the same read-all route.
   const paths = JSON.parse(execFileSync("cue", ["export", "ledger/paths.cue", "-e", "paths"], { cwd, encoding: "utf8" }));
+  assert.ok(paths["package.json"]);
   for (const file of ["oxlint.config.ts", ".dependency-cruiser.cjs", "tsconfig.json"]) {
-    assert.equal(paths[file], "hard", file);
+    assert.equal(paths[file], paths["package.json"], file);
     assert.equal(existsSync(join(cwd, file)), false, file);
   }
   const result = check();
