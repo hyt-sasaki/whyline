@@ -75,14 +75,20 @@ const miseValues = ["-E", "--env", "-j", "--jobs"];
 function miseExec(argv: string[]): { command?: number; script?: number; dir?: string } {
   let { end, dir } = readOptions(argv, miseValues, miseChdir);
   if (argv[end] !== "exec" && argv[end] !== "x") return {};
+  let script: number | undefined;
   for (end++; end < argv.length;) {
     if (argv[end] === "--") return { command: end + 1, dir };
-    if (argv[end] === "-c" || argv[end] === "--command") return { script: end + 1, dir };
+    if (argv[end] === "-c" || argv[end] === "--command") {
+      // Options after the script, such as -C, still apply.
+      script = end + 1;
+      end += 2;
+      continue;
+    }
     const option = readOption(argv, end, [], miseChdir);
     end = option.end;
     dir = option.dir ?? dir;
   }
-  return {};
+  return { script, dir };
 }
 
 function prefix(name: string, argv: string[]): { end: number; dir?: string } {
