@@ -197,9 +197,9 @@ test("identical dependency lists give only the no-change line or an empty graph"
 function copyKit(t: TestContext): string {
   const kit = mkdtempSync(join(tmpdir(), "whyline-cruise-kit-"));
   t.after(() => rmSync(kit, { recursive: true, force: true }));
-  mkdirSync(join(kit, "dev/external"), { recursive: true });
   mkdirSync(join(kit, "config"));
-  for (const file of ["dev/deps-diff.ts", "dev/external/git.ts", ".dependency-cruiser.mjs", "config/dependency-cruiser.cjs", "package.json"]) {
+  cpSync(join(KIT, "dev/external"), join(kit, "dev/external"), { recursive: true });
+  for (const file of ["dev/deps-diff.ts", ".dependency-cruiser.mjs", "config/dependency-cruiser.cjs", "package.json"]) {
     copyFileSync(join(KIT, file), join(kit, file));
   }
   return kit;

@@ -48,3 +48,7 @@ export const partners: Partner[] = [
   { name: "Oxlint", places: ["dev/check-lint-comments.ts", "mise.toml"] },
   { name: "dependency-cruiser", places: ["dev/deps-diff.ts", layers] },
 ];
+
+export const useExternal = (gateway: string) => `このファイルで直接使うのをやめ、${gateway} の関数を使う。なければ足す。`;
+export const eitherExternal = "src/ なら src/external/、dev/ なら dev/external/";
+export const noNetwork = "ここでの通信をやめ、先に通信する場所を決める PR を出す。";

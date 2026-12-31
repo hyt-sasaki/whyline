@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { parseSync, Visitor } from "oxc-parser";
 import oxlint from "../../oxlint.config.ts";
 import { git, gitOutput } from "./git.ts";
-import { names, partners } from "./partners.ts";
+import { eitherExternal, names, noNetwork as network, partners, useExternal } from "./partners.ts";
 
 function targets(paths: string[]): string[] {
   const files = paths.filter(file => file &&
@@ -22,14 +22,13 @@ function targets(paths: string[]): string[] {
 const workflow = "workflow の env で一般の名前に移して渡す（例：CHECK_BASE）";
 const dev = "dev/github/ の関数を使う。なければ足す";
 const product = "製品は GitHub を直接知らない。読み出し先は差し替えられる形にする（DEC-m3kv）";
-const network = "ここでの通信をやめ、先に通信する場所を決める PR を出す。";
 
 function fix(file: string, name?: string) {
   if (name === "GitHub") return file === "mise.toml" ? workflow : file.startsWith("dev/") ? dev : product;
   if (name === "GitHub Pages") return network;
   const side = file.match(/^(src|dev)\//)?.[0];
-  const gateway = side ? side + "external/" : "src/ なら src/external/、dev/ なら dev/external/";
-  return `このファイルで直接使うのをやめ、${gateway} の関数を使う。なければ足す。`;
+  const gateway = side ? side + "external/" : eitherExternal;
+  return useExternal(gateway);
 }
 
 // コメントと正規表現内の見本を除く。位置は元の文字列のままにする。

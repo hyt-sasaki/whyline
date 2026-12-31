@@ -4,6 +4,7 @@ import extractTSConfig from "dependency-cruiser/config-utl/extract-ts-config";
 import { parseSync } from "oxc-parser";
 import shared from "./config/dependency-cruiser.cjs";
 import { gitOutput } from "./dev/external/git.ts";
+import { eitherExternal, noNetwork, useExternal } from "./dev/external/partners.ts";
 
 const { options: sharedOptions } = await shared;
 const excluded = /^(?:acceptance\/|\.agents\/|\.claude\/|dev\/.*\.test\.ts$)/;
@@ -39,7 +40,7 @@ const network = "^(?:node:)?(?:http2?|https|tls|net|dgram|dns|quic)(?:/|$)";
 const undeclared = ["npm-no-pkg", "npm-unknown"];
 const notImport = [...undeclared, "unknown", "export"];
 const declare = "この読み込みを外し、新しいライブラリが必要なら先に package.json に加える PR を出す。";
-const fix = "このファイルで直接使うのをやめ、src/ なら src/external/、dev/ なら dev/external/ の関数を使う。なければ足す。";
+const fix = useExternal(eitherExternal);
 // 未宣言の依存と再公開は、場所によらず専用の規則だけで報告する。
 const imports = Object.entries(exceptions).map(([name, places]) => ({
   name: "external-" + name.replace("node:", ""),
@@ -116,7 +117,7 @@ const ruleSet = {
     {
       name: "no-network",
       severity: "error",
-      comment: "ここでの通信をやめ、先に通信する場所を決める PR を出す。",
+      comment: noNetwork,
       from: {},
       to: { path: network },
     },
