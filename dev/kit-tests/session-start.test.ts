@@ -7,21 +7,25 @@ import { test } from "node:test";
 
 const kit = join(import.meta.dirname, "../..");
 const retry = "whyline の残りの計画を取得できませんでした。ルートで `mise exec -- ./node_modules/.bin/whyline query roadmap` を試してください。";
+const goal = 'nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}';
+
+function checkQuery(cwd: string, args: string[], stdout: string, stderr: string) {
+  const result = spawnSync(process.execPath, [join(kit, "src/main.ts"), "query", ...args], {
+    cwd, encoding: "utf8", timeout: 5000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, stdout);
+  assert.equal(result.stderr, stderr);
+}
 
 test("query roadmap explains the visible rows on stderr and keeps stdout for JSON lines", () => {
   using temp = mkdtempDisposableSync(join(tmpdir(), "whyline-roadmap-"));
   mkdirSync(join(temp.path, "ledger"));
   const note = "完了にできる GOAL、始められる GOAL、見直し条件のある決定を、1 行に 1 件で出します。進行中の GOAL と実装待ちの要件は出ません。定義ファイル（ledger/）で確認してください。\n";
-  const goal = 'nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}';
   function check(extra: string, stdout: string, stderr: string) {
     writeFileSync(join(temp.path, "ledger/project.cue"), `package ledger\n${goal}\n${extra}\n`);
-    const result = spawnSync(process.execPath, [join(kit, "src/main.ts"), "query", "roadmap"], {
-      cwd: temp.path, encoding: "utf8", timeout: 5000,
-    });
-    assert.ifError(result.error);
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, stdout);
-    assert.equal(result.stderr, stderr);
+    checkQuery(temp.path, ["roadmap"], stdout, stderr);
   }
   // The active goal is a candidate, but has no completion criteria.
   check("", "", note + "該当する項目は 0 件です。\n");
