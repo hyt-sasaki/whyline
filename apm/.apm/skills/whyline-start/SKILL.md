@@ -105,5 +105,5 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 12. `mise run check` を実行し、`whyline check` が違反を報告したら `message` と `fix` を読んで対応し、再実行する。
     実装待ちのテストで `pending` と失敗の内容が表示されても、ほかの検査が通れば `mise run check` の終了コードは 0 になる。
     失敗の内容を読み、確かめたい振る舞いがまだ実装されていないためかを確認する。
-13. `mise run check` が通ったら、`ledger/project.cue` の定義に加え、作成した受け入れテストや規則、実装待ちの印もコミットする。
+13. `mise run check` が通ったら、`ledger/project.cue` の定義に加え、作成した受け入れテストや実装待ちの印もコミットする。
     書いたファイルと三つの ID、検査結果を利用者に伝える。
