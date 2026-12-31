@@ -52,12 +52,12 @@ test("the installed SessionStart commands pass the roadmap or a single explanati
   }
 
   query("exit 0");
-  check(context("whyline の残りの計画はありません。"));
+  check(context("完了にできる GOAL、始められる GOAL、見直し条件のある決定はありません。進行中の GOAL と実装待ちの要件は、この一覧に出ません。定義ファイル（ledger/）で確認してください。"));
   query("echo partial; echo 'invalid ledger' >&2; exit 2");
   check(retry);
   const rows = '{"next":"start","id":"GOAL-0001"}\n{"next":"revisit","id":"DEC-0001"}\n';
   query(`printf '%s' '${rows}'`);
-  check(context("whyline の残りの計画（whyline query roadmap の出力。1 行に 1 件）:\n" + rows));
+  check(context("完了にできる GOAL、始められる GOAL、見直し条件のある決定（whyline query roadmap の出力。1 行に 1 件。進行中の GOAL と実装待ちの要件は出ません）:\n" + rows));
 
   // The registered shell command must still work when mise cannot start Node.js.
   const bin = join(root, "bin");
