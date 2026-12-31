@@ -1,5 +1,4 @@
 // SPEC-xwdv: a requirement is verified by a test or by a person, never by a rule, and rules in the user's rules/ are not read.
-// One test on purpose: while SPEC-xwdv is pending, every pending test must fail.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GOAL, GROUP, REQ, assertClean, check, ledger, makeRepo, violations } from "./run.ts";

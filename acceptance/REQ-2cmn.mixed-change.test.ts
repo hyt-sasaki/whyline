@@ -7,15 +7,16 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 import { commit, whyline } from "./route.ts";
-import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
+import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, pendingMarker, violations } from "./run.ts";
 
 const PATHS = ledger(
   `paths: "rules/": "check"`,
   `paths: "acceptance/": "check"`,
   `paths: "src/contract/": "contract"`,
+  `paths: "ledger/pending/": "contract"`,
   `paths: "src/": "impl"`,
   // A free file still counts as check side when a task or a test uses it.
   ...["docs/", "ledger/", "data/", "support/", "tools/", "scripts/", "mise.toml", "package.json", "README.md"].map((path) => `paths: "${path}": "free"`),
@@ -23,6 +24,7 @@ const PATHS = ledger(
 const BASE = {
   "ledger/ledger.cue": ledger(GOAL, REQ, GROUP),
   "ledger/paths.cue": PATHS,
+  "ledger/pending/REQ-0001.cue": pendingMarker("REQ-0001"),
   "mise.toml": `[tasks.lint]\nrun = "node tools/lint.ts"\n`,
   "package.json": `{"type":"module","scripts":{"fmt":"node scripts/fmt.ts","start":"node src/start.ts"}}\n`,
   "acceptance/REQ-0001.flow.test.ts":
@@ -42,10 +44,12 @@ const BASE = {
 test("a diff that touches both the check side and the implementation side is a violation", () => {
   const dir = makeRepo(BASE);
   const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
+  // A marker must keep naming the REQ in its file name.
+  const contents = (path: string) => path.startsWith("ledger/pending/") ? pendingMarker(basename(path, ".cue")) : "";
   function changed(paths: string[]) {
     // Start every diff at the same commit, including after the example that adds README.md.
     git("switch", "-qC", "work", "origin/main");
-    for (const path of paths) writeFileSync(join(dir, path), "// changed\n");
+    for (const path of paths) writeFileSync(join(dir, path), contents(path) + "// changed\n");
     git("add", "-A");
     git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "change");
     assert.deepEqual(git("diff", "--name-only", "origin/main", "HEAD").trim().split("\n").sort(), paths.toSorted());
@@ -53,9 +57,12 @@ test("a diff that touches both the check side and the implementation side is a v
   }
 
   // The message names only the first path on each side. Keep each pair visible, including
-  // implementation files that a test imports or a script runs.
+  // implementation files that a test imports or a script runs. An implementation change may only
+  // remove a pending marker (REQ-8nye), so adding or editing one counts as the check side.
+  const editedMarker = "ledger/pending/REQ-0001.cue"; // BASE already has it.
+  const addedMarker = "ledger/pending/REQ-0002.cue";
   const checkSide = ["rules/x.rq", "src/contract/api.ts", "tools/lint.ts", "scripts/fmt.ts", "support/helper.ts", "data/expected.json"];
-  const pairs = [...checkSide.map((path) => [path, "src/a.ts"]), ["rules/x.rq", "src/used.ts"], ["rules/x.rq", "src/start.ts"]];
+  const pairs = [...checkSide.map((path) => [path, "src/a.ts"]), [addedMarker, "src/used.ts"], [editedMarker, "src/start.ts"]];
   for (const paths of pairs) {
     const run = changed(paths);
     const label = [paths.join(" + "), run.stderr, ...run.lines].join("\n");
