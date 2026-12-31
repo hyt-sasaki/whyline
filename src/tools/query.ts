@@ -26,6 +26,9 @@ function impact(from: string): string {
     } ORDER BY ?id`;
 }
 
+// Keep this next to the query it explains. Callers pass it on instead of repeating the kinds.
+const roadmapNote = "完了にできる GOAL、始められる GOAL、見直し条件のある決定を、1 行に 1 件で出します。進行中の GOAL と実装待ちの要件は出ません。定義ファイル（ledger/）で確認してください。";
+
 const roadmap = `
   SELECT ?next ?id WHERE {
     {
@@ -67,7 +70,7 @@ async function query(args: string[]): Promise<void> {
   }
   const rows = graph.store.query(prefix + sparql);
   if (!Array.isArray(rows) || !rows.every((row) => row instanceof Map)) throw new Error("expected SELECT results");
-  if (rows.length === 0) return;
+  if (!isRoadmap && rows.length === 0) return;
   const unfinished = new Set<string>();
   if (isRoadmap) {
     // Select start candidates before simulating completion, so active predecessors still block them.
@@ -80,6 +83,7 @@ async function query(args: string[]): Promise<void> {
     for (const { id } of runRule(graph.store, rule)) unfinished.add(id);
   }
   const shown = rows.filter((row) => !unfinished.has(row.get("id")!.value));
+  if (isRoadmap) console.error(roadmapNote + (shown.length === 0 ? "\n該当する項目は 0 件です。" : ""));
   const tests = isImpact ? Map.groupBy(acceptanceTests("."), (file) => file.req) : undefined;
   for (const row of shown) {
     const id = row.get("id")!.value;
