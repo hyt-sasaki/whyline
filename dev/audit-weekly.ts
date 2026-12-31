@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { exportCue } from "./external/cue.ts";
@@ -343,9 +343,13 @@ async function audit(args: string[]): Promise<void> {
     // Stamp the actual worktree revision just after setup, before check starts.
     const setup = `mise run setup && ${headCommand} > "$WHYLINE_WEEKLY_DIR/commit"`;
     const { weeklyEnv } = await import("./weekly-reporter.ts");
+    // macOS の一時フォルダーはリンクなので、Linux の点検でもリンクにして、macOS でだけ落ちるテストに気づけるようにする。
+    mkdirSync(join(dir, "tmp"));
+    const link = join(dir, "tmp-link");
+    symlinkSync("tmp", link);
     const started = new Date();
     const result = spawnSync("mise", ["run", "--at", "origin/main", "--at-setup", setup, "--continue-on-error", "all-checks"], {
-      env: weeklyEnv(dir), stdio: ["inherit", 2, 2],
+      env: { ...weeklyEnv(dir), TMPDIR: link }, stdio: ["inherit", 2, 2],
     });
     const end = Date.now();
     if (result.error) throw result.error;

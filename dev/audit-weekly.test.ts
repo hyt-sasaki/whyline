@@ -469,6 +469,8 @@ esac
   writeFileSync(mise, `#!/bin/sh
 set -eu
 echo 'check passed'
+test -L "$TMPDIR"
+touch "$TMPDIR/writable"
 echo '${current.commit}' > "$WHYLINE_WEEKLY_DIR/commit"
 echo 1 > "$WHYLINE_WEEKLY_DIR/whyline-ms"
 echo '${JSON.stringify([timing("a", 1500)])}' > "$WHYLINE_WEEKLY_DIR/tests.jsonl"
