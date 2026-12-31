@@ -1,0 +1,113 @@
+name: release-trial（公開はしない）
+
+on:
+  push:
+    branches: [claude/project-thread-jov2lo]
+
+permissions: {}
+
+# 公開済みかを調べてから公開を終えるまで、次の実行を待たせる。
+concurrency:
+  group: whyline-release
+  queue: max
+
+env:
+  CHECKED_SHA: 129511b527e04c714879dfba855229769fcf59a7
+  SHA_PATTERN: '^[0-9a-f]{40}$'
+  TAG_PATTERN: '^v[0-9]+\.[0-9]+\.[0-9]+$'
+  ASSET_NAME: whyline-kit.tgz
+  RELEASE_TAGS: repos/${{ github.repository }}/releases/tags
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CHECKED_SHA }}
+          persist-credentials: false
+          fetch-depth: 0
+      - id: release
+        name: 検査したコミットと公開済みのバージョンを確認する
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -u
+          # check の後に main が進んでも、検査したコミットを使う。
+          [[ "$CHECKED_SHA" =~ $SHA_PATTERN && "$(git rev-parse HEAD)" == "$CHECKED_SHA" ]]
+          git merge-base --is-ancestor "$CHECKED_SHA" "$CHECKED_SHA"
+          version=$(jq -er '.version | strings' package.json)
+          tag="v$version"
+          [[ "$tag" =~ $TAG_PATTERN ]]
+          if headers=$(gh api --include --silent "$RELEASE_TAGS/$tag"); then
+            [[ "$headers" =~ ^HTTP/[0-9.]+[[:space:]]200[[:space:]] ]]
+            echo "$tag は公開済みです。"
+          elif [[ $? == 1 && "$headers" =~ ^HTTP/[0-9.]+[[:space:]]404[[:space:]] ]]; then
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Release の照会に失敗したため公開しません。"
+            exit 1
+          fi
+      - if: steps.release.outputs.tag != ''
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        env:
+          MISE_LOCKED: "1"
+        with:
+          install_args: node cue
+          add_shims_to_path: false
+          cache: false
+      - if: steps.release.outputs.tag != ''
+        name: CLI と APM のバージョンを照合して配布ファイルを作る
+        shell: bash
+        run: |
+          node dev/kit/version.test.ts
+          npm ci --no-audit --no-fund
+          file=$(npm pack --json --pack-destination "$RUNNER_TEMP" | jq -er '.[0].filename')
+          mv -- "$RUNNER_TEMP/$file" "$RUNNER_TEMP/$ASSET_NAME"
+      - id: upload
+        if: steps.release.outputs.tag != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: whyline-kit-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/${{ env.ASSET_NAME }}
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: needs.build.outputs.tag != '' && needs.build.outputs.artifact_id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          path: ${{ runner.temp }}/release
+          digest-mismatch: error
+      - name: 検査したコミットにタグを付け、配布ファイルを公開する
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          set -u
+          [[ "$TAG" =~ $TAG_PATTERN && "$CHECKED_SHA" =~ $SHA_PATTERN ]]
+          asset="$RUNNER_TEMP/release/$ASSET_NAME"
+          [[ -f "$asset" && -s "$asset" && ! -L "$asset" ]]
+          # 既存のタグには --target が効かない。再実行時も公開済みなら何もしない。
+          refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG")
+          count=$(jq -er --arg ref "refs/tags/$TAG" 'arrays | map(select(.ref == $ref)) | length' <<<"$refs")
+          if (( count )); then
+            gh api --silent "$RELEASE_TAGS/$TAG"
+            exit 0
+          fi
+          find "$RUNNER_TEMP/release" -type f; gh --version; echo gh release create "$TAG" "$asset" \
+            --repo "$GITHUB_REPOSITORY" --target "$CHECKED_SHA" --title "$TAG" --generate-notes
