@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -91,6 +91,63 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
       const { status, stdout, stderr } = run();
       assert.deepEqual({ status, stdout }, { status: 1, stdout: "" });
       assert.match(stderr, /cannot evaluate: git base not found/);
+    }
+  });
+});
+
+test("the packed CLI and both hooks report an unsupported Node.js even if it rejects the hook options", () => {
+  sandbox((root) => {
+    const manifest = join(root, "node_modules/@whyline/kit/package.json");
+    const pkg = JSON.parse(readFileSync(manifest, "utf8"));
+    const requireNode = (node: unknown) => writeFileSync(manifest, JSON.stringify({ ...pkg, engines: { node } }));
+    const check = () => spawnSync(join(root, "node_modules/.bin/whyline"), ["check"], {
+      cwd: root, encoding: "utf8", timeout: 10_000,
+    });
+    const supported = check();
+    assert.equal(supported.status, 0, supported.stderr);
+    assert.notEqual(supported.stdout.trim(), "");
+    for (const range of ["^1.2.3", ">=1.2", ">=1.2.3 || >=2.0.0", null]) {
+      requireNode(range);
+      const bad = check();
+      assert.equal(bad.status, 2, bad.stderr);
+      assert.match(bad.stderr, /engines\.node/);
+    }
+
+    const hooks = join(root, ".claude/hooks/apm");
+    mkdirSync(hooks, { recursive: true });
+    const script = join(hooks, "guard.sh");
+    copyFileSync(join(KIT, "apm/.apm/hooks/guard.sh"), script);
+    const PATH = pathWithoutCue("cue", "sh");
+    writeFileSync(join(PATH, "node"), `#!/bin/sh
+case "$1" in -*) [ -z "$REJECT_OPTIONS" ] || exit "$REJECT_OPTIONS" ;; esac
+exec "$REAL_NODE" "$@"
+`, { mode: 0o755 });
+    function hook(reject: string, ...args: string[]) {
+      return spawnSync("sh", [script, ...args], {
+        cwd: root, encoding: "utf8", timeout: 10_000,
+        env: { ...process.env, PATH, REAL_NODE: process.execPath, REJECT_OPTIONS: reject },
+      });
+    }
+
+    // An unrelated option error must never start the real guard without restrictions.
+    requireNode(pkg.engines.node);
+    assert.equal(hook("9").status, 9);
+    const [major, minor, patch] = process.versions.node.split(".").map(Number);
+    const future = `${major}.${minor}.${patch + 1}`;
+    requireNode(`>=${future}`);
+    assert.equal(hook("7").status, 7);
+    for (const reject of ["", "9"]) {
+      const before = hook(reject);
+      assert.equal(before.status, 0, before.stderr);
+      const response = JSON.parse(before.stdout);
+      const { additionalContext } = response.hookSpecificOutput;
+      assert.deepEqual(response, { hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext } });
+      for (const version of [future, process.versions.node]) assert.ok(additionalContext.includes(version), before.stdout);
+
+      const after = hook(reject, "edit-feedback");
+      assert.equal(after.status, 1, after.stderr);
+      assert.equal(after.stdout, "");
+      assert.ok(after.stderr.includes(additionalContext), after.stderr);
     }
   });
 });

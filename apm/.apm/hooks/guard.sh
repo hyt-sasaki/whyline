@@ -47,6 +47,12 @@ EOF_OPTIONS
 
 # The calling alias maps failures to 1. Exit 2 would block repairs.
 if [ "$hook" = edit-feedback ]; then
-  exec node "$@" --single-threaded "$kit/dist/edit-feedback.js"
+  set -- "$@" --single-threaded "$kit/dist/edit-feedback.js"
+else
+  set -- "$@" "$kit/dist/tools/guard.js"
 fi
-exec node "$@" "$kit/dist/tools/guard.js"
+# If Node rejected an option before loading the hook, run only the version check.
+node "$@" && exit 0
+status=$?
+[ "$status" -eq 9 ] || exit "$status"
+exec node "$kit/dist/kernel/check-node.js" "$hook"

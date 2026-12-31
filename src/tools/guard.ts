@@ -1,9 +1,10 @@
-import { useHookProject } from "../external/git.ts";
-import { runGuard } from "../kernel/guard.ts";
+import { canStart } from "../kernel/check-node.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 
 export const meta = { name: "guard", category: "guard" } as const satisfies ToolMeta;
-if (import.meta.main) {
+if (await canStart("guard") && import.meta.main) {
+  const { useHookProject } = await import("../external/git.ts");
+  const { runGuard } = await import("../kernel/guard.ts");
   useHookProject();
   await runGuard();
 }
