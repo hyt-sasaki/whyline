@@ -3,16 +3,19 @@
 whyline は、エージェント主導の開発で「なぜ作るのか（Goal）」から Req を経てコードまでの線が切れないようにするためのキットです。
 定義ファイルを CUE で書き、JSON-LD に書き出して SPARQL のルールで検査します。検査は小さな TypeScript CLI が行い、ローカルと CI で同じコマンドを使います。
 
-状態: 立ち上げ中（スキーマもルールもまだ変わります）
+いまは 1.0.0 より前で、定義ファイルの書き方も検査のルールもまだ変わります。番号の上げ方、互換性を守るもの、リリースの時期は[リリースとバージョン](docs/versioning.md)に書いています。
 
 ## 動作環境
 
-- Node.js `>=24.2.0`
+- Node.js `>=24.2.0`（npm と一緒に mise で用意できます）
+- mise（[公式のインストール手順](https://mise.jdx.dev/getting-started.html)）
 - 対応 OS は `linux` と `darwin`（macOS）のみ。Windows は非対応
 
 ## 新しいプロジェクトで使う
 
-[whyline-start](apm/.apm/skills/whyline-start/SKILL.md) の手順でキットを入れ、最初の目的（GOAL）、要求（REQ）とその見出し（GROUP）を書いて検査します。
+[最新の GitHub Release](https://github.com/hyt-sasaki/whyline/releases/latest) から、先頭の `v` を含むタグ名をコピーします。
+[whyline-start](apm/.apm/skills/whyline-start/SKILL.md) に沿って、スキルとフックを入れるときも、CLI を入れるときも同じタグ名を指定します。
+続く手順で、最初の目的（GOAL）、要求（REQ）とその見出し（GROUP）を書いて検査します。
 公開する場合は[公開リポジトリで使うときの手引き](docs/public-repositories.md)も確認してください。
 
 ## whyline 自体を開発する

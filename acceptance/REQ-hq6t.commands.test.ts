@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { KIT, check, kitCopy, pathWithoutCue } from "./run.ts";
+import { KIT, kitCopy, pathWithoutCue } from "./run.ts";
 import { guard, product, reason } from "./shell.ts";
 
 const deny = (program: string, message: string) => `package policy
@@ -17,7 +17,7 @@ deny contains "${message}" if {
 }
 `;
 
-test("whyline guard は、基点の policy/ が拒否するコマンドを、理由を付けて拒否する", async (t) => {
+test("whyline guard は、比較元のコミットの policy/ が拒否するコマンドを、理由を付けて拒否する", async (t) => {
   const dir = product(t, { "deploy.rego": deny("deploy", "本番には出せません"), "team/late.rego": deny("deploy", "金曜は出せません") });
   const silent = async (cwd: string, command: string, env = {}) => assert.deepEqual(await guard(cwd, command, env), { status: 0, stdout: "", stderr: "" }, command);
 
@@ -36,19 +36,13 @@ test("whyline guard は、基点の policy/ が拒否するコマンドを、理
   writeFileSync(join(dir, "policy/new.rego"), deny("ls", "x"));
   await silent(dir, "ls");
 
-  // Nothing chosen: nothing is denied, OPA is not needed, and whyline check says so without failing.
-  const none = product(t, {});
-  await silent(none, "git reset --hard", { PATH: pathWithoutCue("cue") });
-  for (const [repo, expected] of [[none, true], [product(t, { "deploy.rego": deny("deploy", "x") }), false]] as const) {
-    const run = check(repo);
-    assert.equal(run.status, 0, run.stderr);
-    assert.equal(run.stderr.includes("コマンドの決まり：なし"), expected, run.stderr);
-  }
+  // Nothing chosen: nothing is denied and OPA is not needed. What whyline check says is SPEC-c4wn.
+  await silent(product(t, {}), "git reset --hard", { PATH: pathWithoutCue("cue") });
 });
 
 // The kit's own repository chose rules too. Run its real hook commands: a wrong matcher or a missing permission
 // would let every command through without a word.
-test("このリポジトリの 2 つのエージェントのフックが、選んだ決まりで Bash のコマンドを拒否する", (t) => {
+test("このリポジトリの 2 つのエージェントのフックが、選んだルールで Bash のコマンドを拒否する", (t) => {
   const kit = kitCopy(t);
   for (const settings of [".claude/settings.json", ".codex/hooks.json"]) {
     const groups: { matcher: string; hooks: { command: string }[] }[] =

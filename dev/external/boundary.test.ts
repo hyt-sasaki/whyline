@@ -291,7 +291,8 @@ test("check:deps と Oxlint が外部の読み込みと再公開をファイル�
   put("src/external/use.ts", 'import { parse } from "unbash"; export function read(s: string) { return parse(s); }');
   put("dev/external/use.ts", 'import "typescript"; import "node:module"; import "node:child_process";');
   put("src/local.ts", 'import { join } from "node:path"; export { join };');
-  put("src/kernel/changes.ts", 'import "node:module"; const parser: typeof import("unbash") = require("unbash");');
+  put("src/external/load.ts", 'import "node:module"; const parser: typeof import("unbash") = require("unbash");');
+  put("src/kernel/changes.ts", 'import "node:child_process"');
   put("src/kernel/graph.ts", 'import "oxigraph"');
   put("dev/tool.ts", 'import "marked"; import "child_process"; import "./ignored.test.ts";');
   put("apm/.apm/hooks/new.cjs", 'require("node:child_process")');

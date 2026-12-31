@@ -39,6 +39,13 @@ export function graphql(query: string, variables: Record<string, string | number
   }));
 }
 
+const replyUrl = new RegExp(`^https://github\\.com/${RegExp.escape(repo)}/(?:issues|pull)/\\d+(?:/files)?` +
+  "#(?:issuecomment-|pullrequestreview-|discussion_r|r)\\d+[。、）」]*$");
+
+export function isReplyUrl(url: string) {
+  return replyUrl.test(url);
+}
+
 export function pullShas(endpoint: string): string[] {
   return runGh(["api", endpoint, "--jq", "[.base.sha, .head.sha] | @tsv"], { timeout: 30_000 }).trim().split("\t");
 }

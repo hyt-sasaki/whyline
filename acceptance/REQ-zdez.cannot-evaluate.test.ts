@@ -2,12 +2,13 @@
 // the git base cannot be read, CLI input is invalid, ledger/ is missing,
 // a rule omits a required field, or the check process is stopped by a signal,
 // whyline returns "cannot evaluate" (REQ-fk92's exit code 2) and never passes.
+// An old Node.js is tested in SPEC-46rd.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
-import { GOAL, KIT, REQ, GROUP, check, ledger, makeRepo, pathWithBrokenExport, pathWithCrashingVet, pathWithoutCue, tempDir, which } from "./run.ts";
+import { GOAL, KIT, REQ, GROUP, check, cliCopy, ledger, makeRepo, pathWithBrokenExport, pathWithCrashingVet, pathWithoutCue, tempDir, which } from "./run.ts";
 
 const clean = { "ledger/ledger.cue": ledger(GOAL, REQ, GROUP) };
 
@@ -68,11 +69,7 @@ test("ledger/ がない", () => {
 
 for (const missing of ["id", "message", "fix"]) test(`規則が ${missing} を返さない`, () => {
   // The CLI reads rules from its own kit, not from the product repository.
-  const kit = realpathSync(tempDir("kit"));
-  cpSync(join(KIT, "src"), join(kit, "src"), { recursive: true });
-  mkdirSync(join(kit, "ledger"));
-  cpSync(join(KIT, "ledger/schema.cue"), join(kit, "ledger/schema.cue"));
-  for (const name of ["oxigraph", "unbash"]) cpSync(join(KIT, "node_modules", name), join(kit, "node_modules", name), { recursive: true });
+  const kit = cliCopy();
   mkdirSync(join(kit, "rules"));
   const run = (vars: string[]) => {
     const names = vars.map((v) => "?" + v).join(" ");

@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { withCheckPage } from "./check-browser.ts";
+import { insertCouplingRules, rulesMarker } from "./coupling-rules.ts";
 import type { DependencyDiff } from "./deps-diff.ts";
 
 const widths = [360, 900];
@@ -71,6 +72,43 @@ function recordViolations(): string[] {
     errors.push("見出し「確かめたこと」の前に「未検証 N 件」（0 件も）を折りたたまずに追加してください");
   }
   return errors;
+}
+
+function checkCoupling(marker: string) {
+  const errors: string[] = [];
+  const fixes = new Set<string>();
+  const slots = document.querySelectorAll("div.table[data-coupling-rules]");
+  if (document.querySelector(".verdicts") && (slots.length !== 1 || !slots[0].innerHTML.startsWith(marker))) {
+    errors.push('結合の判定の基準を書き写さず、<div class="table" data-coupling-rules></div> を置いてください。検査が VIEW-8q3d の文を差し込みます');
+  }
+  for (const item of document.querySelectorAll(".verdicts > li")) {
+    // 直す前と後を並べた判定は、最後の行がいまの判定になる。
+    const last = [...item.querySelectorAll(".verdict")].at(-1);
+    const verdict = last?.textContent?.split("→").at(-1)?.trim();
+    if (!last || !/^(要注意|様子見)/.test(verdict ?? "")) continue;
+    const range = document.createRange();
+    range.selectNodeContents(item);
+    range.setStartAfter(last);
+    const text = range.toString();
+    const outcomes = [...text.matchAll(/(直す PR|弱められない|作りすぎ|このままにする理由)：/g)];
+    if (outcomes.length === 1) {
+      const [label] = outcomes;
+      const value = text.slice(label.index + label[0].length).split(/備え：|弱い形：/, 1)[0].trim();
+      if (label[1] === "直す PR") {
+        const number = /^#([1-9]\d*)\b/.exec(value)?.[1];
+        if (number) {
+          fixes.add(number);
+          continue;
+        }
+      } else if (label[1] !== "このままにする理由" && value) continue;
+    }
+    const name = item.querySelector("b")?.textContent?.trim() ?? "";
+    errors.push(`結合「${name}」が${verdict}のままです。この PR で弱い形に直してください。` +
+      "一緒に直せないなら、上に積む PR か main から出す PR で直し、「直す PR：#番号」と書いてください。" +
+      "残してよいのは「弱められない：」か「作りすぎ：」の条件に当てはまるときだけで、どれか 1 つを書きます" +
+      "（条件は VIEW-8q3d の「弱い形に移す」）");
+  }
+  return { errors, fixes: [...fixes] };
 }
 
 function violations(): string[] {
@@ -201,12 +239,17 @@ function mapViolations(diff: DependencyDiff | null): string[] {
 }
 
 async function main(): Promise<void> {
-  const [file, flag, base, head, ...extra] = process.argv.slice(2);
-  if (!file || (flag !== undefined && (flag !== "--deps" || !base || !head || extra.length))) {
-    throw new Error("使い方: mise run explainer:check -- <file.html> [--deps <base> <head>]");
+  const [file, ...args] = process.argv.slice(2);
+  const report = args[0] === "--fixes";
+  const fixesFile = report ? args[1] : undefined;
+  const [flag, base, head, ...extra] = report ? args.slice(2) : args;
+  if (!file || (report && !fixesFile) ||
+      (flag !== undefined && (flag !== "--deps" || !base || !head || extra.length))) {
+    throw new Error("使い方: mise run explainer:check -- <file.html> [--fixes <file.json>] [--deps <base> <head>]");
   }
   await withCheckPage(async page => {
-    const html = await readFile(file, "utf8");
+    const original = await readFile(file, "utf8");
+    const html = insertCouplingRules(original);
     const markupErrors = await page.evaluate(markupViolations, html);
     if (markupErrors.length) {
       for (const error of markupErrors) console.error(`${file}: ${error}`);
@@ -242,6 +285,16 @@ async function main(): Promise<void> {
       if (errors.length || wideTextErrors.length) process.exitCode = 1;
       else console.log(`${file}:${width}px: はみ出しなし`);
     }
+    // 結合の判定は画面の幅によらない。掲載にもここで読んだ番号を渡す。
+    const { errors, fixes } = await page.evaluate(checkCoupling, rulesMarker);
+    for (const error of errors) console.error(`${file}: ${error}`);
+    if (errors.length) process.exitCode = 1;
+    if (process.exitCode) return;
+    if (html !== original) {
+      await writeFile(file, html);
+      console.log(`${file}: 結合の判定の基準を VIEW-8q3d から差し込みました`);
+    }
+    if (fixesFile) await writeFile(fixesFile, JSON.stringify(fixes), { flag: "wx" });
   });
 }
 
