@@ -62,13 +62,13 @@ function checkDeps(t: TestContext, sources: Record<string, string>, kit = KIT) {
   return result;
 }
 
-test("check:deps allows main → tools → kernel", (t) => {
+test("main → tools → kernel の向きの依存は、check:deps に通る", (t) => {
   const result = checkDeps(t, {});
   assert.equal(result.status, 0, result.stderr + result.stdout);
   assert.match(result.stdout, /2 dependencies cruised/);
 });
 
-test("check:deps allows imports in both directions between dev folders without a file cycle", (t) => {
+test("dev/ のフォルダーどうしが互いに import していても、ファイルが循環していなければ check:deps に通る", (t) => {
   const result = checkDeps(t, {
     "dev/a/start.ts": 'import "../b/read.ts";',
     "dev/b/read.ts": 'import "../a/data.ts";',
@@ -78,7 +78,7 @@ test("check:deps allows imports in both directions between dev folders without a
   assert.match(result.stdout, /4 dependencies cruised/);
 });
 
-test("check:deps fails when dev files are referenced but none are analyzed", (t) => {
+test("dev/ のファイルを 1 つも解析できなければ、参照があっても check:deps は落ちる", (t) => {
   const kit = copyKit(t);
   symlinkSync(join(KIT, "node_modules"), join(kit, "node_modules"), "dir");
   const options = { tsConfig: { fileName: "tsconfig.json" }, tsPreCompilationDeps: true, doNotFollow: { path: "^dev/" } };
@@ -90,29 +90,29 @@ test("check:deps fails when dev files are referenced but none are analyzed", (t)
 });
 
 for (const [name, sources, rule, fix] of [
-  ["a type import from kernel to tools", {
+  ["kernel から tools への型の import", {
     "src/kernel/a.ts": 'import type { Data } from "../tools/read.ts"; export type A = Data;',
   }, "kernel-independence", "共通の型や処理を src/kernel/ に移して"],
-  ["an import from kernel to main", {
+  ["kernel から main への import", {
     "src/kernel/a.ts": 'import "../main.ts";',
   }, "kernel-independence", "共通の型や処理を src/kernel/ に移して"],
-  ["a dynamic import between tools", {
+  ["tools どうしの動的 import", {
     "src/tools/a.ts": 'export const load = () => import("./read.ts");',
   }, "independent-tools", "共通の処理を src/kernel/ に移して"],
-  ["a cycle inside kernel", {
+  ["kernel の中の循環", {
     "src/kernel/a.ts": 'import "./b.ts";',
     "src/kernel/b.ts": 'import "./a.ts";',
   }, "no-cycles", "共通部分を src/kernel/ の別のファイルに移し"],
-  ["a cycle inside dev", {
+  ["dev の中の循環", {
     "dev/a.ts": 'import "./b.ts";',
     "dev/b.ts": 'import "./a.ts";',
   }, "no-dev-cycles", "共通部分を dev/ の別のファイルに分け"],
-  ["a cycle of type imports inside dev", {
+  ["dev の中の型の import の循環", {
     "dev/a.ts": 'import type { B } from "./b.ts"; export type A = { b: B };',
     "dev/b.ts": 'import type { A } from "./a.ts"; export type B = { a: A };',
   }, "no-dev-cycles", "共通部分を dev/ の別のファイルに分け"],
 ] as const) {
-  test("check:deps rejects " + name + " and suggests a fix", (t) => {
+  test("" + name + "は、check:deps で落ち、直し方を示す", (t) => {
     const { status, stdout, stderr } = checkDeps(t, sources);
     assert.equal(status, 1, stderr + stdout);
     assert.ok(stdout.includes(rule), stdout);
@@ -121,7 +121,7 @@ for (const [name, sources, rule, fix] of [
   });
 }
 
-test("check:deps still fails when the error count wraps to a zero exit code", (t) => {
+test("違反が 256 件あり、件数をそのまま終了コードにすると 0 になるときも、check:deps は落ちる", (t) => {
   const sources = Object.fromEntries(Array.from({ length: 256 }, (_, i) =>
     [`src/kernel/file${i}.ts`, 'import "../main.ts";']));
   const { status, stdout, stderr } = checkDeps(t, sources);
@@ -129,7 +129,7 @@ test("check:deps still fails when the error count wraps to a zero exit code", (t
   assert.equal(stdout.match(/kernel-independence/g)?.length, 256);
 });
 
-test("compares committed type imports, colors both diagrams, and stops at one hop without changing worktree or index", (t) => {
+test("コミットどうしの依存を型の import も含めて比べ、1 つ隣までを色付きの 2 つの図で示し、作業ツリーと index は変えない", (t) => {
   const dir = makeRepo({ ...files, "src/vendor.ts": 'export { readFile } from "node:fs";' });
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const source = join(dir, "src/source.ts");
@@ -188,7 +188,7 @@ test("配布設定がない旧コミットと配布設定を継承するコミ�
   assert.equal(result.stdout.trim(), "依存の変化なし");
 });
 
-test("identical dependency lists give only the no-change line or an empty graph", () => {
+test("依存が同じなら、「依存の変化なし」の 1 行か、空の JSON だけを出す", () => {
   const edges: Edge[] = [["src/source.ts", "src/old.ts"], ["src/neighbor.ts", "src/old.ts"]];
   assert.equal(formatDiff(edges, [...edges]), "依存の変化なし");
   assert.deepEqual(JSON.parse(formatDiff(edges, [...edges], "--json")), { nodes: [], edges: [] });
@@ -205,7 +205,7 @@ function copyKit(t: TestContext): string {
   return kit;
 }
 
-test("both commands fail without TypeScript even if a JavaScript module can be read", (t) => {
+test("TypeScript がなければ、JavaScript を読めても、check:deps と deps:diff の両方が落ちる", (t) => {
   const kit = copyKit(t);
   const modules = join(kit, "node_modules");
   mkdirSync(modules);
@@ -226,7 +226,7 @@ test("both commands fail without TypeScript even if a JavaScript module can be r
   }
 });
 
-test("zero analyzed modules fail without reporting a no-change graph", (t) => {
+test("解析したモジュールが 0 件なら、「変化なし」と言わずに落ちる", (t) => {
   const dir = makeRepo(files);
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const kit = copyKit(t);
@@ -239,7 +239,7 @@ test("zero analyzed modules fail without reporting a no-change graph", (t) => {
   assert.equal(result.stdout, "");
 });
 
-test("the list keeps stable external names and the diagrams group nodes without expanding from externals", () => {
+test("パッケージの置き場所が違っても同じ名前で示し、図はフォルダーごとにまとめ、外部の先へは広げない", () => {
   const fixed: Edge[] = [
     ["src/unrelated.ts", "node:fs"], ["src/neighbor.ts", "src/source.ts"], ["src/neighbor.ts", "node:path"],
     ["src/kernel/data.ts", "src/source.ts"], ["src/tools/read.ts", "src/source.ts"], ["src/two-hops.ts", "src/neighbor.ts"],
@@ -273,7 +273,7 @@ test("the list keeps stable external names and the diagrams group nodes without 
   assert.match(json, /"id": "node:fs",\s+"label": "node:fs",\s+"group": "Node.js 組み込み"/);
 });
 
-test("JSON keeps two subpaths separate when they have the same package label", () => {
+test("同じパッケージの別のファイルに変わったとき、JSON では 2 つを分けて示す", () => {
   const graph = (name: string): Edge[] => [["src/source.ts", "node_modules/fixture-pkg/" + name + ".js"]];
   const json = formatDiff(graph("old"), graph("new"), "--json");
   assert.deepEqual(JSON.parse(json).edges, [

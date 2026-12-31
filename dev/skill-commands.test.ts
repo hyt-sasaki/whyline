@@ -33,7 +33,7 @@ run = "touch task-ran"
   return result;
 }
 
-test("report the location and full name of each unknown whyline query target", (t) => {
+test("スキルに、存在しない whyline query の対象が書いてあると、その行の番号とコマンドを報告する", (t) => {
   const result = check(t, [
     "whyline query plan",
     "Run `whyline query plan`.",
@@ -48,7 +48,7 @@ test("report the location and full name of each unknown whyline query target", (
   ].join("\n"));
 });
 
-test("accept whyline query targets without checking arguments or placeholders", (t) => {
+test("スキルに書いた whyline query の対象が存在すれば、引数や <対象> のような書き方があっても通る", (t) => {
   const result = check(t, [
     "`whyline query impact REQ-0001`",
     "`whyline query roadmap`",
@@ -75,20 +75,20 @@ const missingTasks = [
   ["mise run <タスク> ::: missing", "missing"],
 ] as const;
 
-test("report each missing task on its own line", async (t) => {
+test("スキルに、存在しないタスクがいくつも書いてあると、1 行に 1 つずつ報告する", async (t) => {
   const valid = ['`mise run --continue-on-error "check"`', "`mise run <タスク>`"];
   const result = check(t, [...valid, ...missingTasks.map(([command]) => `\`${command}\``)]);
   assert.equal(result.status, 1, result.stderr);
   const reports = result.stderr.trim().split("\n");
   assert.equal(reports.length, missingTasks.length, result.stderr);
   for (const [i, [command, missing]] of missingTasks.entries()) {
-    await t.test(`report the task name in ${command}`, () => {
+    await t.test(`${command} から、存在しないタスクの名前を取り出して報告する`, () => {
       assert.equal(reports[i], `SKILL.md:${valid.length + i + 1}: mise run ${missing} は存在しません`);
     });
   }
 });
 
-test("let mise resolve options, quoted names, aliases and multiple tasks without running them", (t) => {
+test("オプション、引用符、別名、複数のタスクがあっても、存在するタスクなら、動かさずに調べて通る", (t) => {
   const result = check(t, [
     "`mise run --jobs 4 check`",
     "`mise run -q check:ci`",
@@ -105,7 +105,7 @@ test("let mise resolve options, quoted names, aliases and multiple tasks without
   assert.equal(result.stderr, "");
 });
 
-test("keep quoted separators literal and check each command without starting a shell", (t) => {
+test("引用符の中の区切りは文字として扱い、並んだコマンドを 1 つずつ、シェルを動かさずに調べる", (t) => {
   const result = check(t, [
     "```sh",
     'mise run check "a ; mise run literal" "$(touch shell-ran)" `touch shell-ran` ; touch shell-ran',
@@ -124,7 +124,7 @@ for (const args of [
   "--jobs four check", "broken", "--unknown check", '"unclosed',
   "broken -- <file>", "--jobs four <タスク>", "--jobs <数> check",
 ]) {
-  test(`do not report a missing task for ${args}`, (t) => {
+  test(`mise run ${args} は、タスクがないとは言わず、検査できないと報告する`, (t) => {
     const result = check(t, [`\`mise run ${args}\``]);
     assert.equal(result.status, 2, result.stderr);
     assert.match(result.stderr, /SKILL\.md:1:/);
@@ -136,7 +136,7 @@ for (const args of [
   '"--dry-run=false"', "--at-setup 'touch shell-ran'", '--c"d"=nested', "-q'Cnested'",
   "<タスク> -- ::: --cd=<場所>",
 ]) {
-  test(`reject unsafe mise arguments after splitting ${args}`, (t) => {
+  test(`mise run ${args} のように、タスクを動かしうる引数は、使えないと報告する`, (t) => {
     const result = check(t, [`\`mise run ${args} check\``]);
     assert.equal(result.status, 2, result.stderr);
     assert.match(result.stderr, /SKILL\.md:1: .*使えません/);
@@ -144,14 +144,14 @@ for (const args of [
   });
 }
 
-test("a missing mise is a check failure", (t) => {
+test("mise がなければ、タスクがないとは言わず、検査できないと報告する", (t) => {
   const result = check(t, ["`mise run check`"], { PATH: "" });
   assert.equal(result.status, 2, result.stderr);
   assert.match(result.stderr, /SKILL\.md:1: .*mise.*ENOENT/);
   assert.doesNotMatch(result.stderr, /は存在しません/);
 });
 
-test("ignore global TOML and file tasks even when the project is under HOME", (t) => {
+test("プロジェクトが HOME の中にあっても、個人の設定だけにあるタスクは、存在しないと報告する", (t) => {
   const home = mkdtempSync(join(tmpdir(), "whyline-global-mise-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const config = join(home, ".config", "mise");
