@@ -191,7 +191,7 @@ nodes: "REQ-w6k2": {
 nodes: "GROUP-qv2f": {
 	kind:  "Group"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["REQ-pjre", "REQ-6edn", "SPEC-92k8", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "SPEC-7dhv", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "SPEC-x3st", "SPEC-2g45", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
+	reqs:  ["REQ-pjre", "REQ-6edn", "SPEC-92k8", "REQ-w3ny", "REQ-kkd8", "REQ-2cmn", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "REQ-avk3", "SPEC-7dhv", "REQ-j9tf", "REQ-hq6t", "REQ-k602", "SPEC-2g45", "REQ-b8mt", "REQ-p8th", "REQ-x7kd", "REQ-3aqd", "REQ-8x8h", "REQ-zvpj", "REQ-y9eb", "REQ-695g", "REQ-c8zs"]
 }
 
 nodes: "REQ-pjre": {
