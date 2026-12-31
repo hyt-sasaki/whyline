@@ -6,5 +6,5 @@
     "rootDir": ".",
     "outDir": "../dist"
   },
-  "include": ["main.ts", "kernel", "tools"]
+  "include": ["main.ts", "edit-feedback.ts", "kernel", "tools"]
 }

@@ -33,6 +33,7 @@ paths: {
 	"hk.pkl":                  "hard"
 	"package.json":            "hard"
 	"package-lock.json":       "hard"
+	"apm/apm.yml":             "hard" // package.json と同じバージョンを書く。上げるときは同じ PR で変える
 	"tsconfig.json":           "hard"
 	"oxlint.config.ts":        "hard"
 	"oxlint-suppressions.json": "hard"
@@ -44,7 +45,7 @@ paths: {
 	".gitignore": "free"
 }
 
-// 変更の種類（REQ-3aqd）。ledger/schema.cue は ledger/ より長く一致する。残りは開発。
+// 変更の種類（SPEC-3aqd）。ledger/schema.cue は ledger/ より長く一致する。残りは開発。
 kinds: {
 	"src/":                          "product"
 	"apm/":                          "product"
@@ -57,5 +58,4 @@ kinds: {
 	"ledger/":     "spec"
 	"acceptance/": "spec"
 	"fixtures/":   "spec"
-	"docs/spec/":  "spec"
 }

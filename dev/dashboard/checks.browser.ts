@@ -229,11 +229,11 @@ export async function capabilityChecks(page: Page, status: "成功" | "失敗") 
   assert.deepEqual(await totals(), ["9", "2", "2", "2", "2", "1", "0"]);
   assert.equal(await check.textContent(), "2 件 " + tested);
   await check.click();
-  assert.deepEqual(await ids(), ["REQ-2cmn", "REQ-mmw4"]);
+  assert.deepEqual(await ids(), ["SPEC-2cmn", "REQ-mmw4"]);
   assert.deepEqual(await detail.locator(".badge:visible").allInnerTexts(), [tested, tested]);
   assert.equal(await detail.locator("code:visible").count(), 3);
   const files = detail.locator("li:visible").first().locator("code");
-  assert.deepEqual(await files.allInnerTexts(), ["acceptance/REQ-2cmn.mixed-change.test.ts", "rules/REQ-2cmn.mixed-change.rq"]);
+  assert.deepEqual(await files.allInnerTexts(), ["acceptance/SPEC-2cmn.mixed-change.test.ts", "rules/SPEC-2cmn.mixed-change.rq"]);
   if (width === 390) {
     const [test, rule] = await files.evaluateAll(items => items.map(el => el.getBoundingClientRect().top));
     assert.ok(rule > test, "2 個目のファイル名が途中で折り返されています");

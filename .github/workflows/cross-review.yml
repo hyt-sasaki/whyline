@@ -61,6 +61,9 @@ jobs:
               });
               hasBot = comments.some(comment => {
                 if (comment.user?.login !== bot) return false;
+                // やり直しが失敗すると下の状態は failed に上書きされるので、いまの head を見終えた記録も数える。
+                const [, reviewed] = (comment.body ?? '').match(/^<!-- codex-review-receipt:v1 -->[^]*^\*\*Reviewed commit:\*\* `([0-9a-f]{7,40})`/m) ?? [];
+                if (reviewed && pr.head.sha.startsWith(reviewed)) return true;
                 const marker = (comment.body ?? '').match(/^<!-- codex-review-state:v1 ([^\r\n]+) -->\r?$/m);
                 if (!marker) return false;
                 try {

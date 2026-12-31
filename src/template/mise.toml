@@ -19,6 +19,9 @@ run = [
   "./node_modules/.bin/whyline test",
 ]
 
+[tasks.ci]
+run = ["mise run check >&2", "./node_modules/.bin/whyline route --text"]
+
 [tasks."whyline:session-start"]
 # APM gives Codex a project-relative script path, even in a nested session.
 hide = true

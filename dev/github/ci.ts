@@ -1,8 +1,27 @@
+import { appendFileSync, readFileSync } from "node:fs";
 import { repo } from "./api.ts";
 
 function mainWorkflow(env: NodeJS.ProcessEnv, events: string[]): boolean {
   return env.GITHUB_ACTIONS === "true" && env.GITHUB_REPOSITORY === repo &&
     env.GITHUB_REF === "refs/heads/main" && events.includes(env.GITHUB_EVENT_NAME ?? "");
+}
+
+export function checkMergeSource(env: NodeJS.ProcessEnv, sha: RegExp): void {
+  if (!mainWorkflow(env, ["workflow_run"]) || !env.GITHUB_SHA || !sha.test(env.GITHUB_SHA) || !env.GH_TOKEN?.trim()) {
+    throw new Error();
+  }
+}
+
+export function isWorkflowRun(env: NodeJS.ProcessEnv): boolean {
+  return env.GITHUB_EVENT_NAME === "workflow_run";
+}
+
+export function readWorkflowEvent<T>(env: NodeJS.ProcessEnv): T {
+  return JSON.parse(readFileSync(env.GITHUB_EVENT_PATH!, "utf8"));
+}
+
+export function writeWorkflowOutput(env: NodeJS.ProcessEnv, name: string, value: unknown): void {
+  appendFileSync(env.GITHUB_OUTPUT!, `${name}=${JSON.stringify(value)}\n`);
 }
 
 export function checkDashboardSource(env: NodeJS.ProcessEnv): void {

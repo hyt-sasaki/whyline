@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { KIT, makeRepo } from "./run.ts";
 
-test("whyline init again adds only what is missing", (t) => {
+test("whyline init をもう一度実行すると、足りないファイルだけが戻り、ほかのファイルは変わらない", (t) => {
   const repo = makeRepo({ "README.md": "# product\n" });
   t.after(() => rmSync(repo, { recursive: true, force: true }));
   const init = () => {

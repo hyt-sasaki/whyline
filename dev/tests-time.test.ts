@@ -10,6 +10,7 @@ import { changedTests, compare, measuredMs, report } from "./tests-time.ts";
 
 const path = "acceptance/SPEC-m8kt.linked-specs.test.ts";
 const last = (text: string) => text.split("\n").at(-1);
+const guidance = "増えた時間の扱いは、スキル pr-writing を参照してください。";
 
 test("増減と新規・削除を CPU 秒で示し、PR に貼る 1 行を最後に出す", () => {
   const increased = report([{ path, before: 800, after: 10_000 }]);
@@ -24,17 +25,22 @@ test("増減と新規・削除を CPU 秒で示し、PR に貼る 1 行を最後
   assert.equal(last(removed), "検査の時間：-0.45 CPU 秒（dev/a.test.ts -0.45）。");
 });
 
-test("合計が 2 CPU 秒増えたときからルール 2 と 3 を案内し、M1 と既存 PR を区別する", () => {
+test("合計が 2 CPU 秒増えたときから短縮の欄を出し、ルールは pr-writing の 1 行だけで案内する", () => {
   const total = (before: number) => report([{ path, after: 3200 }, { path: "dev/b.test.ts", before }]);
   assert.doesNotMatch(total(1201), /ルール|同じ分の短縮/);
   assert.match(total(1201), /検査の時間：\+1\.999 CPU 秒/);
   const exact = total(1200);
-  assert.match(exact, /開いていた PR は対象外/);
-  assert.match(exact, /M1.*Issue を閉じる PR は増えた CPU 秒だけ.*短縮の欄を省いて/);
-  assert.match(exact, /60 秒.*ルール 2、3/);
-  assert.match(exact, /2\. .*増えた分以上.*2 回数えません/);
-  assert.match(exact, /3\. .*試したこと.*足す理由.*管理者/);
+  assert.equal(exact.split("\n").length, 4);
+  assert.equal(exact.split("\n").at(-2), guidance);
+  assert.doesNotMatch(exact, /ルール|M1|#498|#400|60 秒/);
   assert.equal(last(exact), "検査の時間：+2.0 CPU 秒（SPEC-m8kt +3.2、dev/b.test.ts -1.2）。同じ分の短縮：");
+});
+
+test("実装待ちだけ起動回数の記入欄に替え、ほかのテストの増減も残す", () => {
+  const output = report([{ path, after: 900, pending: true }, { path: "dev/a.test.ts", before: 450 }]);
+  assert.match(output, /なし → 0\.9（\+0\.9 CPU 秒）/);
+  assert.equal(output.split("\n").at(-2), guidance);
+  assert.equal(last(output), "検査の時間：見積もり + CPU 秒（SPEC-m8kt 起動 回、dev/a.test.ts -0.45）。同じ分の短縮：");
 });
 
 test("times の子プロセスの行を使い、起動エラーや途中終了を実装待ちの失敗と取り違えない", () => {
@@ -78,6 +84,41 @@ test("指定したコミットと手元を区別し、改名、ステージ済�
 
 const files = { ".gitignore": "node_modules/\n.env\n", "package-lock.json": "{}", "package.json": '{"type":"module"}' };
 
+test("印だけの追加・削除でも同じ ID のテストを両側で測り、比較先が実装待ちなら見積もりを促す", () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), "whyline-marker-"));
+  const root = join(tmp.path, "repo");
+  const file = "acceptance/sub/SPEC-7dhv.unjudged-edit.test.ts";
+  const marker = "ledger/pending/SPEC-7dhv.cue";
+  const editedMarker = "ledger/pending/SPEC-m8kt.cue";
+  const other = "acceptance/REQ-0001.other.test.ts";
+  const removed = "acceptance/REQ-0001.old.test.ts";
+  const added = "acceptance/REQ-0001.new.test.ts";
+  createRepo(root, { base: {
+    ...files, "ledger/schema.cue": "package ledger\npending: {}\n", [path]: "", [other]: "", [removed]: "",
+    [editedMarker]: 'package ledger\npending: "SPEC-m8kt": true\n',
+    [file]: `import { existsSync } from "node:fs";
+import { test } from "node:test";
+test("guard", () => { if (existsSync("${marker}")) throw new Error("pending"); });`,
+  }, change: { [marker]: 'package ledger\npending: "SPEC-7dhv": true\n' } });
+  mkdirSync(join(root, "node_modules"));
+  const both = { path: file, before: true, after: true };
+  assert.deepEqual(changedTests(root, "HEAD", "origin/main"), [both]);
+  unlinkSync(join(root, marker));
+  writeFileSync(join(root, editedMarker), "// コメントだけの変更では測らない\n", { flag: "a" });
+  assert.deepEqual(changedTests(root, "HEAD"), [both]);
+  writeFileSync(join(root, "ledger/pending/REQ-0001.cue"), 'package ledger\npending: "REQ-0001": true\n');
+  unlinkSync(join(root, removed));
+  writeFileSync(join(root, added), "");
+  assert.deepEqual(changedTests(root, "origin/main").sort((a, b) => a.path.localeCompare(b.path)), [
+    { path: added, before: false, after: true }, { path: removed, before: true, after: false },
+    { path: other, before: true, after: true },
+  ]);
+  const output = compare(root, ["origin/main", "HEAD"]);
+  assert.match(output, /SPEC-7dhv\.unjudged-edit\.test\.ts：[\d.]+ → [\d.]+/);
+  assert.match(output, /途中で止まった値なので、起動の回数 × 0\.4 で見積もってください/);
+  assert.equal(last(output), "検査の時間：見積もり + CPU 秒（SPEC-7dhv 起動 回）。同じ分の短縮：");
+});
+
 test("実装待ちから合格に変わるファイルを両方のコピーで起動し、手元のファイルと依存を変更しない", () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), "whyline-compare-"));
   const root = join(tmp.path, "repo");
@@ -113,6 +154,7 @@ test("implemented", () => assert.equal(value, "after"));
   unlinkSync(join(root, marker));
   const output = compare(root, ["HEAD"]);
   assert.match(output, /SPEC-m8kt\.one file\.test\.ts：[\d.]+ → [\d.]+/);
+  assert.doesNotMatch(output, /見積もり|起動 回/);
   assert.match(last(output)!, /^検査の時間：.*（SPEC-m8kt /);
   assert.equal(readFileSync(join(root, "value"), "utf8"), "after");
   assert.equal(readFileSync(dependency, "utf8"), "original");

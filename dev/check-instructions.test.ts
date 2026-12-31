@@ -47,7 +47,7 @@ function fixture(opts: Fixture = {}) {
   }
   try {
     for (const folder of ["dev/external", "ledger", "config", ".github/workflows"]) mkdirSync(join(root, folder), { recursive: true });
-    for (const file of ["check-instructions.ts", "check-base.ts", "external/cue.ts", "external/git.ts"]) {
+    for (const file of ["check-instructions.ts", "external/check-base.ts", "external/cue.ts", "external/git.ts"]) {
       copyFileSync(join(import.meta.dirname, file), join(root, "dev", file));
     }
     write("AGENTS.md", rootGuide(opts.rule ?? mark(instruction), opts.guidance) +

@@ -9,7 +9,7 @@ const twice = `(n: number): string { if (n > 2) return "many"; return n > 1 ? "t
 const halfSwitch = `type State = { kind: "a" } | { kind: "b" };
 export function x(s: State): void { switch (s.kind) { case "a": console.log(1); break; } }\n`;
 
-test("too many branches and unfinished switches are rejected in the folders the product names", (t) => {
+test("利用者が指定したフォルダーで、分岐が多すぎるか switch に漏れがあると、lint が落ちる", (t) => {
   // The sample has a function of complexity 2 in app and one of 4 in domain.
   const sample = product(t);
   assert.deepEqual(lintErrors(sample), []);

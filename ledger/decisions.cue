@@ -74,11 +74,11 @@ nodes: "DEC-jgwv": {
 
 nodes: "DEC-7h2q": {
 	kind:          "Decision"
-	title:         "終了コード 2 は一覧を REQ-fk92、条件を REQ-zdez が持つ"
+	title:         "終了コード 2 は一覧を SPEC-fk92、条件を SPEC-zdez が持つ"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "終了コード 2 の番号と条件が REQ-fk92 と REQ-zdez の両方に書かれ、受け入れテストも両方にあった。ledger/AGENTS.md の「REQ の書き方」に沿い、終了コードの一覧と出力の形は同じ理由（CLI の出力の約束）で変わるので fk92 にまとめ、zdez は条件だけを書いて「REQ-fk92 の 2」と参照する。テストの持ち主をはっきりさせるための書き換えで、振る舞いは変えない。"
-	depends_on: ["REQ-fk92", "REQ-zdez"]
+	why:           "終了コード 2 の番号と条件が SPEC-fk92 と SPEC-zdez の両方に書かれ、受け入れテストも両方にあった。ledger/AGENTS.md の「REQ の書き方」に沿い、終了コードの一覧と出力の形は同じ理由（CLI の出力の約束）で変わるので fk92 にまとめ、zdez は条件だけを書いて「SPEC-fk92 の 2」と参照する。テストの持ち主をはっきりさせるための書き換えで、振る舞いは変えない。"
+	depends_on: ["SPEC-fk92", "SPEC-zdez"]
 }
 
 nodes: "DEC-q4wm": {
@@ -86,8 +86,17 @@ nodes: "DEC-q4wm": {
 	title:         "cue vet が定義ファイルの誤りを示さずに失敗したときも評価できないにする"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "仕様の追加。いまの実装もこの場合は評価できないを返すが、REQ にもテストにもなかったので、cue の失敗をすべて違反にする変更をどのテストも捕まえなかった（公理的設計の PoC）。内部エラーを違反と取り違えると、定義ファイルが正しいのに直せと言われるので、REQ-zdez に書いてテストで守る。"
-	depends_on: ["REQ-zdez"]
+	why:           "仕様の追加。いまの実装もこの場合は評価できないを返すが、REQ にもテストにもなかったので、cue の失敗をすべて違反にする変更をどのテストも捕まえなかった（公理的設計の PoC）。内部エラーを違反と取り違えると、定義ファイルが正しいのに直せと言われるので、SPEC-zdez に書いてテストで守る。"
+	depends_on: ["SPEC-zdez"]
+}
+
+nodes: "DEC-dfz1": {
+	kind:          "Decision"
+	title:         "Node.js が古いときは、whyline が自分で確認して理由を示し、編集は止めない"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "仕様の追加。古い Node.js では、whyline check が原因の分からないエラーで落ち、whyline guard は何も知らせずに終わるバージョンもある。編集の守りが働いていないことに気づけない。npm は engines が合わなくても、初めの設定では警告だけで入れるので、npm には任せない。古いときに編集を止める案は、Node.js のバージョンを直す編集もできなくなるので選ばない（DEC-rn4d と同じ）"
+	depends_on:    ["SPEC-zdez", "SPEC-46rd", "SPEC-7dhv"]
 }
 
 nodes: "DEC-heab": {
@@ -96,7 +105,7 @@ nodes: "DEC-heab": {
 	status:        "agreed"
 	reversibility: "easy"
 	why:           "仕様の追加。いまの実装も verdict に violation を入れ、最後に規則の数と違反の件数の行を出すが、REQ にもテストにもなかったので、verdict を大文字にする変更や件数を 1 増やす変更をどのテストも捕まえなかった（契約モデルの PoC）。verdict は値の閉じた一覧なので定義する REQ に並べる。所要時間は環境で変わるので約束に入れない。"
-	depends_on: ["REQ-fk92"]
+	depends_on: ["SPEC-fk92"]
 }
 
 nodes: "DEC-g2zn": {
@@ -105,7 +114,7 @@ nodes: "DEC-g2zn": {
 	status:        "agreed"
 	reversibility: "easy"
 	why:           "意味を保つ書き換えで、振る舞いは変えない。Issue と PR のタイトルを直すうちに、仕様の語が伝わりにくいことがわかった。「経路」はグラフの経路と、「保留」は判断の先送りと紛らわしい。「区画」「持ち主」「契約の差分」は、名前から何を指すか読み取れない。そこで、レビューの区分、実装待ち、モジュール、要求とテストの差分に言い換え、「持ち主」は「1 か所に書く」という決まりの形に書き直す。英語の識別子（route、pending、contract）は変えない。"
-	depends_on: ["GOAL-1vh3", "GOAL-9bj3", "GOAL-m483", "GROUP-qv2f", "REQ-2cmn", "REQ-47v0", "REQ-5y0y", "REQ-629a", "REQ-7ydd", "REQ-8nye", "REQ-abcq", "REQ-bnem", "REQ-fad6", "REQ-p048", "REQ-pjre"]
+	depends_on: ["GOAL-1vh3", "GOAL-9bj3", "GOAL-m483", "GROUP-qv2f", "SPEC-2cmn", "REQ-47v0", "REQ-5y0y", "REQ-629a", "REQ-7ydd", "REQ-8nye", "REQ-abcq", "REQ-bnem", "REQ-fad6", "REQ-p048", "SPEC-pjre"]
 }
 
 nodes: "DEC-r8vk": {
@@ -113,8 +122,8 @@ nodes: "DEC-r8vk": {
 	title:         "impact のたどり方と GOAL-hnsk の入口の条件を定義ファイルに書く"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "意味を保つ書き換えで、振る舞いは変えない。REQ-e3mf は impact のたどり方を、GOAL-hnsk は入口の条件を docs/spec/ の表に任せていた。正本は定義ファイルなのに中身が文書にしかなく、文書を直すと仕様が変わる形だった。表の中身をそのまま REQ と GOAL に移し、文書の表は消せるようにする。起点の種類は閉じた一覧なので、ledger/AGENTS.md に沿って REQ-e3mf が全部並べる。"
-	depends_on: ["REQ-e3mf", "GOAL-hnsk"]
+	why:           "意味を保つ書き換えで、振る舞いは変えない。SPEC-e3mf は impact のたどり方を、GOAL-hnsk は入口の条件を docs/spec/ の表に任せていた。正本は定義ファイルなのに中身が文書にしかなく、文書を直すと仕様が変わる形だった。表の中身をそのまま REQ と GOAL に移し、文書の表は消せるようにする。起点の種類は閉じた一覧なので、ledger/AGENTS.md に沿って SPEC-e3mf が全部並べる。"
+	depends_on: ["SPEC-e3mf", "GOAL-hnsk"]
 }
 
 
@@ -123,8 +132,8 @@ nodes: "DEC-j6p8": {
 	title:         "コマンドの指定を誤ったときと定義ファイルの置き場がないときは評価できないとする"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "仕様の追加。知らないサブコマンドや不正な引数を渡したとき、または ledger/ がないときは、定義ファイルの違反を見つけたわけではない。現行の実装が返す「評価できない」を REQ-zdez に書き、違反と取り違えないことを受け入れテストで確かめる。実装は変えない。"
-	depends_on:    ["REQ-zdez"]
+	why:           "仕様の追加。知らないサブコマンドや不正な引数を渡したとき、または ledger/ がないときは、定義ファイルの違反を見つけたわけではない。現行の実装が返す「評価できない」を SPEC-zdez に書き、違反と取り違えないことを受け入れテストで確かめる。実装は変えない。"
+	depends_on:    ["SPEC-zdez"]
 }
 
 nodes: "DEC-c5p5": {
@@ -133,7 +142,7 @@ nodes: "DEC-c5p5": {
 	status:        "agreed"
 	reversibility: "easy"
 	why:           "仕様の変更。Task の spec は REQ の goal と、issue は GitHub の Issue と重なり、作業の単位は Issue が受け持っている。Task にしかない役目は先に入れた検査を実装待ちにする pending だけだった。そこで Task と、Goal に届かない Task を止める規則（REQ-2q76）をやめ、実装待ちの印を REQ ごとに ledger/pending/ に 1 ファイル置く。1 件 1 ファイルなのは、印の追加と解除で PR どうしが同じファイルを取り合わないため。REQ-qyk0 の作業の単位は Issue に読み替える。"
-	depends_on:    ["REQ-8nye", "REQ-e3mf", "REQ-qyk0"]
+	depends_on:    ["REQ-8nye", "SPEC-e3mf", "REQ-qyk0"]
 	supersedes:    ["DEC-d2a0"]
 }
 
@@ -151,8 +160,8 @@ nodes: "DEC-r8t3": {
 	title:         "決定の置き換えを依存と分けて記録する"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "仕様の追加。置き換えた決定は新しい決定を採用する前提ではないので、depends_on と分けて supersedes で指す。REQ-zs6k は depends_on だけを辿り、置き換え済みの決定への依存が残っていれば違反とする。"
-	depends_on:    ["REQ-zs6k"]
+	why:           "仕様の追加。置き換えた決定は新しい決定を採用する前提ではないので、depends_on と分けて supersedes で指す。SPEC-zs6k は depends_on だけを辿り、置き換え済みの決定への依存が残っていれば違反とする。"
+	depends_on:    ["SPEC-zs6k"]
 }
 
 nodes: "DEC-x7j4": {
@@ -160,8 +169,8 @@ nodes: "DEC-x7j4": {
 	title:         "置き換え済みの決定を見送りとして数えない"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "仕様の変更。置き換え済みの決定による見送りは撤回済みなので、REQ-d6aq では見送りの記録として数えない。仮の見送りは有効な記録として扱う。旧い見送りだけが残っている場合に、着手できる GOAL の放置を見逃さないため。"
-	depends_on:    ["REQ-d6aq"]
+	why:           "仕様の変更。置き換え済みの決定による見送りは撤回済みなので、SPEC-d6aq では見送りの記録として数えない。仮の見送りは有効な記録として扱う。旧い見送りだけが残っている場合に、着手できる GOAL の放置を見逃さないため。"
+	depends_on:    ["SPEC-d6aq"]
 }
 
 nodes: "DEC-t4v8": {
@@ -170,7 +179,7 @@ nodes: "DEC-t4v8": {
 	status:        "agreed"
 	reversibility: "easy"
 	why:           "仕様の追加。既存の検査では、規則の結果の項目が欠けた場合と、検査の処理がシグナルで止まった場合を確かめていなかった。規則の結果に必要な項目が欠けている場合や、検査の処理が終了コードを返さずに止まった場合は、定義ファイルに違反があるか判断できない。そのため、どちらも評価できない条件として明記し、違反と取り違えないことを確かめる。"
-	depends_on:    ["REQ-zdez"]
+	depends_on:    ["SPEC-zdez"]
 }
 
 nodes: "DEC-4r7m": {
@@ -179,7 +188,7 @@ nodes: "DEC-4r7m": {
 	status:        "agreed"
 	reversibility: "easy"
 	why:           "別のプロジェクトの件数はまだ分からないので、固定件数の速さではなく、件数を倍にしたときの伸び方を守る。check は作業ツリーを書き換えず、同じ入力から同じ結果を返す。実行時間と Node の権限警告に含まれるプロセス ID が実行ごとに変わっていたため、計測値とその警告だけを出力から外し、加工しない標準出力・標準エラー・終了コードを比べる"
-	depends_on:    ["REQ-3xr7", "REQ-w6k2", "REQ-fk92"]
+	depends_on:    ["SPEC-3xr7", "REQ-w6k2", "SPEC-fk92"]
 }
 
 nodes: "DEC-a8h4": {
@@ -197,7 +206,7 @@ nodes: "DEC-we5e": {
 	status:        "agreed"
 	reversibility: "easy"
 	why:           "観点はほかのプロジェクトにも持ち出す共通の文章なので、定義ファイルには写さず、テストと規則と同じくファイル名の ID だけでグラフに加える（DEC-51z1）。矢印は定義ファイルの側から観点へ向け、観点の側からプロジェクト固有のものは指さない"
-	depends_on:    ["REQ-t6kc"]
+	depends_on:    ["SPEC-t6kc"]
 }
 
 nodes: "DEC-x4n6": {
@@ -212,11 +221,11 @@ nodes: "DEC-x4n6": {
 
 nodes: "DEC-3tm3": {
 	kind:          "Decision"
-	title:         "REQ-2cmn のうち、フックの設定から呼ばれるファイルを数える部分を REQ-2vgv に分ける"
+	title:         "SPEC-2cmn のうち、フックの設定から呼ばれるファイルを数える部分を REQ-2vgv に分ける"
 	status:        "agreed"
 	reversibility: "easy"
 	why:           "意味を保つ分け方で、作るものの範囲は変えない。フックの設定は道具ごとに形が違い、どれを読むかがまだ決まっていない。実装待ちの印は REQ ごとに外すので、決まっている残りを先に実装済みにできるよう、決まっていない部分だけを別の REQ にする"
-	depends_on:    ["REQ-2cmn", "REQ-2vgv"]
+	depends_on:    ["SPEC-2cmn", "REQ-2vgv"]
 }
 
 nodes: "DEC-1pgg": {
@@ -225,7 +234,7 @@ nodes: "DEC-1pgg": {
 	status:        "agreed"
 	reversibility: "easy"
 	why:           "受け入れテストが src/a.ts を import すると src/a.ts が検査側になり、src/ だけを変えた実装の PR が違反になった。人が書いた分類を、たどって推測した分類より優先する。たどるのは、書き忘れた検査のファイルを拾うためで、impl と書いた所には要らない。src/ の中の検査の道具は、長い先頭で check と書けば表せる"
-	depends_on:    ["REQ-2cmn"]
+	depends_on:    ["SPEC-2cmn"]
 }
 
 nodes: "DEC-0g6f": {
@@ -234,7 +243,7 @@ nodes: "DEC-0g6f": {
 	status:        "agreed"
 	reversibility: "easy"
 	why:           "実装待ちの印だけで判定すると、人が確かめる REQ（manual）を完了条件に入れられない。done_when に通るべき REQ を並べ、manual の REQ は人が確かめて confirmed に書いたものだけを通ったとする。期日は GOAL の due を使い、欄を増やさない"
-	depends_on:    ["REQ-gw3j"]
+	depends_on:    ["SPEC-gw3j"]
 }
 
 nodes: "DEC-5k3m": {
@@ -243,7 +252,7 @@ nodes: "DEC-5k3m": {
 	status:        "superseded"
 	reversibility: "easy"
 	why:           "従来の欄名はシナリオで終了コードを表す項目と同じで、通るべき REQ の一覧だと分かりにくい。done_when なら、どの REQ が通れば GOAL の status を done にできるかが分かる。出力の kind も done にそろえ、完了条件の判定は変えない"
-	depends_on:    ["REQ-gw3j"]
+	depends_on:    ["SPEC-gw3j"]
 }
 
 nodes: "DEC-n3xt": {
@@ -252,7 +261,7 @@ nodes: "DEC-n3xt": {
 	status:        "agreed"
 	reversibility: "easy"
 	why:           "kind は定義ファイルでノードの種類を表す欄と同じ名前で、値の done は GOAL の status の done と取り違える。出すのは次にすることなので、欄名も値もそう読める語にする（管理者が決めた）。欄名だけを変える案は、done の取り違えが残るので選ばない。GOAL の完了条件の欄を done_when とすることは DEC-5k3m から引き継ぐ"
-	depends_on:    ["REQ-gw3j"]
+	depends_on:    ["SPEC-gw3j"]
 	supersedes:    ["DEC-5k3m"]
 }
 
@@ -262,7 +271,7 @@ nodes: "DEC-r4w8": {
 	status:        "agreed"
 	reversibility: "easy"
 	why:           "完了条件を満たしても、続けるか閉じるかは管理者が決める。計算で done にすると、その判断の記録が残らない。人が書く status を残し、完了条件を満たさない done だけを違反にすれば、判断の余地を残したまま誤った done を止められる"
-	depends_on:    ["REQ-7hcx", "REQ-gw3j"]
+	depends_on:    ["SPEC-7hcx", "SPEC-gw3j"]
 }
 
 nodes: "DEC-4bm2": {
@@ -270,8 +279,8 @@ nodes: "DEC-4bm2": {
 	title:         "paths.cue の先頭は、最初のフォルダーがあるのに何にも当たらないときだけ違反にする"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "src/kernal/ のような書き間違いは、短い src/ に当たって軽い分類になり、誰も気づけない。当たらない先頭をすべて違反にすると、まだ src/ のない init 直後のリポジトリが落ちる。最初のフォルダーごと違う先頭（rulse/）は残る見逃しで、レビューの区分は「全部読む」に倒れるが、検査側に数えられないので REQ-2cmn は違反を出さない。これは分類のないファイルの側から見つける（REQ-zvpj）"
-	depends_on:    ["REQ-8x8h", "REQ-pjre", "REQ-mvyg"]
+	why:           "src/kernal/ のような書き間違いは、短い src/ に当たって軽い分類になり、誰も気づけない。当たらない先頭をすべて違反にすると、まだ src/ のない init 直後のリポジトリが落ちる。最初のフォルダーごと違う先頭（rulse/）は残る見逃しで、レビューの区分は「全部読む」に倒れるが、検査側に数えられないので SPEC-2cmn は違反を出さない。これは分類のないファイルの側から見つける（SPEC-zvpj）"
+	depends_on:    ["SPEC-8x8h", "SPEC-pjre", "REQ-mvyg"]
 }
 
 nodes: "DEC-km0x": {
@@ -281,7 +290,7 @@ nodes: "DEC-km0x": {
 	reversibility: "easy"
 	why:           "読まずにマージしてよい大きさの目安。行数だけだと長い 1 行に詰めた差分が軽くなるので、1 行 80 バイトとして 400 行分のバイト数でも測る。削除は読む量が少ないが、大量に消すと影響が広いので 0 にはしない。分類は基点と HEAD の両方の paths.cue で調べて重い方を採り、基点で分類のないパスは「全部読む」にする。HEAD だけで決めると、分類を書き換えたり足したりして軽くできる。行を実装と一緒に足せる場合は DEC-f007 に書く"
 	revisit_if:    "whyline route を 2 週間使い、区分ごとの PR の数が分かったとき"
-	depends_on:    ["REQ-pjre"]
+	depends_on:    ["SPEC-pjre"]
 }
 
 nodes: "DEC-wzvr": {
@@ -289,8 +298,8 @@ nodes: "DEC-wzvr": {
 	title:         "分類のないファイルを違反にし、最初のフォルダーの分類を先の PR で足してもらう"
 	status:        "superseded"
 	reversibility: "easy"
-	why:           "分類のないファイルは REQ-2cmn のどちらの側にも数えられず、書き間違いにも書き忘れにも気づけない（管理者が決めた）。最初のフォルダーに分類がなければ、その分類を先の PR で足す。分類のあるフォルダーの下だけを別の分類にするときは、フォルダーを先に入れ、次の PR で足す。逆の順では REQ-8x8h の違反になる。綴りの近い語を探す案は、似ていない間違いを見逃すので採らない"
-	depends_on:    ["REQ-zvpj", "REQ-8x8h", "REQ-2cmn"]
+	why:           "分類のないファイルは SPEC-2cmn のどちらの側にも数えられず、書き間違いにも書き忘れにも気づけない（管理者が決めた）。最初のフォルダーに分類がなければ、その分類を先の PR で足す。分類のあるフォルダーの下だけを別の分類にするときは、フォルダーを先に入れ、次の PR で足す。逆の順では SPEC-8x8h の違反になる。綴りの近い語を探す案は、似ていない間違いを見逃すので採らない"
+	depends_on:    ["SPEC-zvpj", "SPEC-8x8h", "SPEC-2cmn"]
 }
 
 nodes: "DEC-f007": {
@@ -300,7 +309,7 @@ nodes: "DEC-f007": {
 	reversibility: "easy"
 	why:           "行を必ず先に分けると、README.md を足すだけで 2 回、src/ の移動は 3 回になった。新しい場所の行は、前からある検査を軽くできない（管理者が決めた）。分類の嘘は whyline route が「全部読む」にして人が見る。足す行だけを許す案は移動が 2 回のまま残り、案内だけを直す案は README.md でも分けるので選ばない。分類のないファイルを違反にすることは DEC-wzvr から引き継ぐ"
 	revisit_if:    "足した行の分類の間違いが、main に入ってから見つかったとき"
-	depends_on:    ["REQ-y9eb", "REQ-695g", "REQ-zvpj", "REQ-8x8h", "REQ-2cmn"]
+	depends_on:    ["SPEC-y9eb", "REQ-695g", "SPEC-zvpj", "SPEC-8x8h", "SPEC-2cmn"]
 	supersedes:    ["DEC-wzvr"]
 }
 
@@ -310,7 +319,7 @@ nodes: "DEC-7rgt": {
 	status:        "provisional"
 	reversibility: "easy"
 	why:           "whyline guard が paths.cue を検査側に数えると、行と実装を 1 回にまとめる前にエージェントが止まる。行の中身を編集の前に読み取るのは難しいので、whyline check に任せる。止めない代わりに、足した分類が大きな差分に埋もれないよう、whyline route の理由の最初に出す"
-	depends_on:    ["REQ-y9eb", "REQ-avk3", "REQ-6edn"]
+	depends_on:    ["SPEC-y9eb", "SPEC-avk3", "SPEC-6edn"]
 }
 
 nodes: "DEC-v61g": {
@@ -319,7 +328,7 @@ nodes: "DEC-v61g": {
 	status:        "provisional"
 	reversibility: "easy"
 	why:           "受け入れテストが一時フォルダーに作る README.md を、リポジトリの README.md と取り違え、README とスキルを一緒に変えた差分が違反になった。DEC-1pgg の impl と同じく、人が書いた分類を推測より優先する。フォルダーの free まで優先すると、docs/ の下に置いた検査の入力を見逃すので、名前を書いたファイルだけにする"
-	depends_on:    ["REQ-c8zs", "REQ-2cmn"]
+	depends_on:    ["SPEC-c8zs", "SPEC-2cmn"]
 }
 
 nodes: "DEC-t3kc": {
@@ -337,7 +346,7 @@ nodes: "DEC-9wq4": {
 	status:        "agreed"
 	reversibility: "easy"
 	why:           "キットのテスト 4 本は、キットと同じ PR で直せるよう dev/kit-tests/ に分けて実装側にする。dev/ をどちらでもないとすると、dev/ だけの PR の一部が「読まずにマージ」になる。実装側にすると、道具を足すたびに変える mise.toml と混ざる。マージ済みの 49 本に当てると、分け直しは検査側で 5 本、実装側で 20 本だった。違反かどうかを決める src/kernel/ も実装側なので、小さい変更は「読まずにマージ」になる。その扱いは自動マージを入れる前に決める（#30）"
-	depends_on:    ["REQ-2cmn", "REQ-zvpj", "REQ-pjre"]
+	depends_on:    ["SPEC-2cmn", "SPEC-zvpj", "SPEC-pjre"]
 }
 
 nodes: "DEC-rn4d": {
@@ -345,9 +354,9 @@ nodes: "DEC-rn4d": {
 	title:         "whyline guard は触った側と逆の側の編集だけを止め、判定できないときは止めない"
 	status:        "provisional"
 	reversibility: "easy"
-	why:           "判定できないときに REQ-zdez の 2 を返すと、どちらのフックも編集を止めるので、壊れた paths.cue を直す編集までできなくなる。両方の側に触ったブランチを止めると、元に戻す編集もできない。どちらも whyline check が CI で止める。テストやタスクから参照されるファイルをたどると 1 回 100 ms に収まらないので、分類だけを見る。止めないときに許可を返すと、利用者への確認まで飛ばしてしまう。破壊的なコマンドは止め方が別の話なので REQ-hq6t に分けた"
+	why:           "判定できないときに SPEC-zdez の 2 を返すと、どちらのフックも編集を止めるので、壊れた paths.cue を直す編集までできなくなる。両方の側に触ったブランチを止めると、元に戻す編集もできない。どちらも whyline check が CI で止める。テストやタスクから参照されるファイルをたどると 1 回 100 ms に収まらないので、分類だけを見る。止めないときに許可を返すと、利用者への確認まで飛ばしてしまう。破壊的なコマンドは止め方が別の話なので SPEC-hq6t に分けた"
 	revisit_if:    "guard が止めなかった編集で whyline check が落ちた例が 3 件たまったとき"
-	depends_on:    ["REQ-avk3", "REQ-hq6t", "REQ-2cmn", "REQ-8nye", "REQ-zdez"]
+	depends_on:    ["SPEC-avk3", "SPEC-hq6t", "SPEC-2cmn", "REQ-8nye", "SPEC-zdez"]
 }
 
 nodes: "DEC-qyj1": {
@@ -356,7 +365,7 @@ nodes: "DEC-qyj1": {
 	status:        "agreed"
 	reversibility: "easy"
 	why:           "本機能と開発者体験の 2 本の流れを PR ごとに見分けるため、開発者体験で要った仕組みを本機能に取り込む（管理者が決めた）。パスの分け方を仮のファイルと paths.cue の 2 か所に持つと食い違うので paths.cue に置く。レビューの区分は whyline 自身の rules/ のように検査側でも製品になるパスがあり、区分からは種類が決まらないので別の欄にする。2 種類以上に当たれば全部返し、混ざっていることを見えるようにする"
-	depends_on:    ["REQ-3aqd"]
+	depends_on:    ["SPEC-3aqd"]
 }
 
 nodes: "DEC-dm5c": {
@@ -384,7 +393,7 @@ nodes: "DEC-1hpg": {
 	status:        "agreed"
 	reversibility: "easy"
 	why:           "選んだ結果を Decision の文章だけに書くと、上位の特性を何で守らせるかを検査で追えない。順位が重なると、特性がぶつかったときにどちらを取るか決まらない。諦めた特性に見直す条件がないと、諦めたまま忘れられる。top に rank と checked_by が要ることは定義ファイルの形で守り、規則にしない"
-	depends_on:    ["REQ-eqx7", "REQ-v8wg", "REQ-gcs4"]
+	depends_on:    ["SPEC-eqx7", "SPEC-v8wg", "REQ-gcs4"]
 }
 
 nodes: "DEC-v8cr": {
@@ -424,7 +433,7 @@ nodes: "DEC-w4rn": {
 	reversibility: "costly"
 	why:           "特定の構造を全員に求める根拠がない。守りたい性質は製品ごとに違い、道具を呼ぶ受け入れテストで守れることを実測した（管理者が決めた）。verify に種類を足す案は、終了コードの意味が道具ごとに違い、読み取りを whyline が抱えるので選ばない。残る穴：先の PR で設定の対象を狭めると、見本の違反は落ちたまま、外れた所の違反は通る。しきい値の緩和は後の REQ-5vw6 が止めるが、対象の範囲は含まない。設定だけの PR も「全部読む」にして人が見る"
 	revisit_if:    "道具を呼ぶ受け入れテストで、同じ不便が 3 件繰り返されたとき"
-	depends_on:    ["REQ-w9qt", "REQ-2cmn", "REQ-pjre", "REQ-3k90", "REQ-26ed", "REQ-abcq", "REQ-5vw6", "GOAL-9bj3", "GOAL-m483", "GOAL-wcvg"]
+	depends_on:    ["REQ-w9qt", "SPEC-2cmn", "SPEC-pjre", "REQ-3k90", "REQ-26ed", "REQ-abcq", "REQ-5vw6", "GOAL-9bj3", "GOAL-m483", "GOAL-wcvg"]
 	supersedes:    ["DEC-t7ys", "DEC-3cs0"]
 }
 
@@ -471,8 +480,8 @@ nodes: "DEC-g4rp": {
 	title:         "REQ を束ねる見出しの種類を SPEC から GROUP に変え、15 件の番号を付け直す"
 	status:        "agreed"
 	reversibility: "costly"
-	why:           "SPEC は「この場面ではどうなるか」を書く仕様に使う（管理者が決めた）。見出しの SPEC を残すと、同じ接頭辞が 2 つの種類を指す。ID は変えない決まりの例外は、この 1 回だけにする。4 文字の部分は残すので、前の番号からたどれる。前の番号は使い回さない。見出しをなくす案は、REQ をひとまとまりで読む手がかりと、見出しを起点にした影響の一覧がなくなるので採らない"
-	depends_on:    ["REQ-gcs4", "REQ-e3mf"]
+	why:           "SPEC は「この場面ではどうなるか」を書く仕様に使う（管理者が決めた）。見出しの SPEC を残すと、同じ接頭辞が 2 つの種類を指す。ID は変えない決まりの例外は、この 1 回と DEC-w3nd だけにする。4 文字の部分は残すので、前の番号からたどれる。前の番号は使い回さない。見出しをなくす案は、REQ をひとまとまりで読む手がかりと、見出しを起点にした影響の一覧がなくなるので採らない"
+	depends_on:    ["REQ-gcs4", "SPEC-e3mf"]
 }
 
 nodes: "DEC-n5tq": {
@@ -480,7 +489,7 @@ nodes: "DEC-n5tq": {
 	title:         "仕様を独立した種類 SPEC にし、どの要件のためのものかを番号でつなぐ"
 	status:        "agreed"
 	reversibility: "costly"
-	why:           "要件の文だけでは合否が決まらない場面を、受け入れテストの前に書いて残すため（管理者が決めた）。要件の中の欄に入れる案は、いくつもの要件が頼る仕様と、仕様どうしのつながりを引けない。仕様として書かれていた 27 件は、番号が 52 のファイルに出てくるので、種類だけを変える。この 27 件の一覧は、配るスキーマではなく、このリポジトリの定義ファイルに置く。頼る先は文の番号から作るので、二重に書かなくてよい"
+	why:           "要件の文だけでは合否が決まらない場面を、受け入れテストの前に書いて残すため（管理者が決めた）。要件の中の欄に入れる案は、いくつもの要件が頼る仕様と、仕様どうしのつながりを引けない。仕様として書かれていた 27 件は、はじめは種類だけを変え、番号は DEC-w3nd で変えた。頼る先は文の番号から作るので、二重に書かなくてよい"
 	revisit_if:    "仕様を先に書いた 3 件で、実装やレビューの途中の決め忘れが減らなかったとき"
 	depends_on:    ["REQ-s4mk", "REQ-gcs4", "REQ-f8py"]
 }
@@ -491,7 +500,7 @@ nodes: "DEC-c7qe": {
 	status:        "agreed"
 	reversibility: "easy"
 	why:           "検査全体の時間は、同じコードでも機械で変わる。短くした写しで 4 コアは 51 秒、2 コアは 105 秒だった。60 秒で落とすとコードが正しくても落ちるので、落とすのは行数のように、どの機械でも同じ結果になる上限だけにする（管理者が決めた）。300 秒に上げて落とす案は、遅くなっても長く気づかないので採らない。急に遅くなる作りは、件数を倍にしたときの伸び方で止める"
-	depends_on:    ["REQ-tbfe", "REQ-3xr7", "CHAR-98yf"]
+	depends_on:    ["SPEC-tbfe", "SPEC-3xr7", "CHAR-98yf"]
 }
 
 nodes: "DEC-k9qm": {
@@ -501,7 +510,7 @@ nodes: "DEC-k9qm": {
 	reversibility: "easy"
 	why:           "守りたい性質、測り方、合否の基準を組み合わせた検査を適応度関数と呼ぶ。測定条件、限度を超えたときの対応、測るのをやめる条件も同じテストで読めるようにする。行数や件数は Git の履歴から数え直せる。適応度関数を定義ファイルの新しい種類にする案は、合否を知るのに定義とテストの両方を読む必要があり、配布する定義の形式を戻しにくい。main に取り込むたびに測定値を残す案は、書き込み権限と記録用のブランチが増え、機械の差で誤った警告が出やすい（#403）"
 	revisit_if:    "GOAL-1vh3 を始めるときに配布するかを見直す。週次の点検で遅くなったと分かり、疑わしい変更の前後を同じ機械で測っても原因の PR を絞れないことが 2 回あれば記録の頻度を見直す"
-	depends_on:    ["REQ-3xr7", "REQ-x7kd", "REQ-tbfe", "DEC-c7qe"]
+	depends_on:    ["SPEC-3xr7", "REQ-x7kd", "SPEC-tbfe", "DEC-c7qe"]
 }
 
 nodes: "DEC-ak7y": {
@@ -511,7 +520,26 @@ nodes: "DEC-ak7y": {
 	reversibility: "costly"
 	why:           "各エージェントの設定の文字の照合では、前置きや入れ子で抜けた。危ない 24 通りのうち、Codex の規則は 10、Claude Code の deny は 15、読み解いてから判定する方法は 24 を止めた。止めたいものは製品ごとに違うので、全員には当てずに選ばせる（管理者が決めた）。評価できないときは止めずに知らせる。止めると、OPA を入れるまで何も実行できず、直すこともできない。判定に基点を使うのは、手元で決まりを消しても止めるため"
 	revisit_if:    "選んだ決まりが評価できないまま、止めるはずのコマンドが実行されたとき"
-	depends_on:    ["REQ-hq6t", "REQ-k602", "REQ-b8mt", "REQ-p8th"]
+	depends_on:    ["SPEC-hq6t", "SPEC-k602", "SPEC-b8mt", "SPEC-p8th"]
+}
+
+nodes: "DEC-j4vx": {
+	kind:          "Decision"
+	title:         "whyline guard が読み解く書き方は、ふだん使われて、文字だけで決まるものに限る"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "nohup や mise x のあとの git push --force を止められなかった。後ろの引数か文字列をそのままコマンドにし、値を取るオプションが決まっているものを足す。parallel と env -S は、文字列の組み立て方が独自なので足さない。find -exec は、消す場所が文字で分からない。変数を含む rm -rf を止めると、一時フォルダーを消す普通の操作も止まる。pushd と cd - は、それまでの移動の記録が要る。強制 push を最後に止めるのは GitHub の設定"
+	revisit_if:    "足さなかった書き方で、止めるはずの操作が実際に通ったとき"
+	depends_on:    ["SPEC-x3st", "SPEC-hq6t", "SPEC-k602"]
+}
+
+nodes: "DEC-w7pc": {
+	kind:          "Decision"
+	title:         "policy/ がないときの表示に、フォルダーの名前を入れる"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "「コマンドの決まり：なし」という表示を、経緯を知らない 2 体の AI エージェントに見せると、どちらも何のことか分からなかった。どこに置くものかが分かれば、利用者は自分で調べられる。表示の文は SPEC-hq6t から分ける。同じ要件のほかの約束は満たしているので、一緒にすると、表示だけを実装待ちにできない"
+	depends_on:    ["SPEC-c4wn", "SPEC-hq6t"]
 }
 
 nodes: "DEC-k4pd": {
@@ -559,7 +587,7 @@ nodes: "DEC-h7mk": {
 	reversibility: "easy"
 	why:           "利用者のホームの設定や settings.local.json は PR の差分に出ない。git のフックは置き場が道具ごとに違い、多くは mise のタスクから数えられる。Codex は hooks.json と config.toml の両方を読むので、片方だけでは抜けられる。Claude Code の手引きは command と args を分ける形をすすめるので、args も読む。引数に渡しただけのファイルも数えるが、多く数えても PR を分ける手間で済む。数え漏らすと、検査を弱める変更が実装と同じ PR に入る"
 	revisit_if:    "対応するエージェントが増えたとき、または、呼んでいないファイルが検査側に数えられて PR を分けることが 2 回起きたとき"
-	depends_on:    ["REQ-2vgv", "REQ-2cmn"]
+	depends_on:    ["REQ-2vgv", "SPEC-2cmn"]
 }
 
 nodes: "DEC-d0ce": {
@@ -611,6 +639,46 @@ nodes: "DEC-r7wk": {
 	depends_on:    ["REQ-amv5"]
 }
 
+nodes: "DEC-v3ns": {
+	kind:          "Decision"
+	title:         "バージョンは SemVer に従う。1.0.0 までは、利用者が何かを直さないと更新できない変更でマイナーバージョンを、ほかの変更でパッチバージョンを上げる"
+	status:        "agreed"
+	reversibility: "costly"
+	why:           "利用者が番号から知りたいのは、更新するだけで済むか。検査のツールでは、不具合の直しでも通っていたリポジトリが違反になるので、変更の種類でなく利用者の直しの有無で分ける。何を直しに数えるかは docs/versioning.md に書く。毎回マイナーバージョンを上げる案は、直しの要るリリースを番号で見分けられないので選ばない。違反が増えても不具合の直しならパッチバージョンだけを上げる案は、更新した人の CI が予告なく落ちるので選ばない"
+	revisit_if:    "1.0.0 を出すとき、または利用者が番号だけで更新を決めて CI を落としたとき"
+	depends_on:    ["REQ-amv5", "DEC-r7wk"]
+}
+
+nodes: "DEC-h8tc": {
+	kind:          "Decision"
+	title:         "親 Issue が 1 つ終わるたびにリリースし、小さな直しだけなら 3 日を上限に待ち、使えない・見逃す・消すおそれのある不具合を直したときは待たずに出す"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "親 Issue は、利用者ができるようになることを 1 文で言える変更にする。まとまりごとに出せば、説明文を 1 つの話で書ける。週に 1 回では、AI が作る速さに対して遅い。マイルストーンごとでは大きすぎ、マージのたびでは更新と承認が多すぎる。親 Issue がしばらく終わらない間も直しが届くように、上限の日数を置く。出す前に、前のバージョンから更新して、説明文に書いた直しだけで検査が通ることと、ほかの親 Issue の途中の変更が害にならないことを確認する"
+	revisit_if:    "直しだけのリリースが 2 回続いたとき、または途中の変更のせいでリリースを 2 回待たせたとき"
+	depends_on:    ["DEC-v3ns"]
+}
+
+nodes: "DEC-q5bw": {
+	kind:          "Decision"
+	title:         "直すのは最新のバージョンだけにし、公開したものに不具合があれば、消さずに印を付けて次のバージョンを出す"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "管理者が 1 人なので、古いバージョンにも直しを入れると、検査と公開の手間が倍になる。公開した Release を消すと、その URL を指すリポジトリの npm ci が止まる。使わないほうがよいことは、題名と説明文の先頭に書く。消すのは、秘密の値のように公開し続けられないものが入ったときだけにする"
+	revisit_if:    "1.0.0 を出すとき、または最新に上げられない理由のある利用者が出たとき"
+	depends_on:    ["DEC-r7wk", "DEC-v3ns"]
+}
+
+nodes: "DEC-m2xg": {
+	kind:          "Decision"
+	title:         "1.0.0 は、マイルストーンの数ではなく、ほかのリポジトリで使えていて、書き方が落ち着いたことを見て出す"
+	status:        "agreed"
+	reversibility: "irreversible"
+	why:           "1.0.0 は、守るものを簡単には変えないという約束なので、使われて形が落ち着いたかで決める。条件は 3 つ。whyline 以外の 1 つ以上のリポジトリで使い、2 回以上更新した。直近の 1 か月、利用者の直しが要る変更を出していない。守ると書いたものを受け入れテストで確認している。M1 を終えたときに出す案は、ほかのリポジトリで試す前なので早い。M6 まで待つ案は、残りがおもに機能の追加で、待つ理由にならない"
+	revisit_if:    "条件を満たす前に、管理者のほかに続けて使う人が出たとき"
+	depends_on:    ["DEC-v3ns"]
+}
+
 nodes: "DEC-3hkp": {
 	kind:          "Decision"
 	title:         "ツールに許す権限はカテゴリーごとに文で決め、書き間違いによる事故を防ぐために使う"
@@ -628,5 +696,23 @@ nodes: "DEC-n9wd": {
 	reversibility: "easy"
 	why:           "編集とコマンドのたびに待つ時間なので、上限を決めた（管理者が決めた、#263）。最初の 1 回は、Node.js がコードを変換する時間が加わるので分ける。フックの設定に書いたコマンドを 15 回動かし、中央値で比べる。mise がツールを探す時間も含める。機械によって変わるので、テストは落とさない。超えたら、上限を変えずに管理者に知らせる。どちらも 200 ms にする案は、2 回目からが 2 倍近く遅くなっても気づけないので選ばない"
 	revisit_if:    "同じ環境で、上限を超える値が続いたとき"
-	depends_on:    ["REQ-avk3", "REQ-hq6t"]
+	depends_on:    ["SPEC-avk3", "SPEC-hq6t"]
+}
+
+nodes: "DEC-msg9": {
+	kind:          "Decision"
+	title:         "レビューの区分を PR に出す要件を、コードを置くサービスの機能の名前で書かない"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "意味を保つ書き換え。必須のステータスと PR のラベルは GitHub の機能なので、要件に書くと、ほかのサービスを使う利用者には満たせない（DEC-m3kv と同じ考え）。要件には、区分と理由が PR を見る人に分かることだけを残し、GitHub での出し方は仕様に分ける。サービスを足すときは、仕様とテストを足す。要件から外す案は、区分を PR に出す約束が利用者向けの要件から消えるので選ばない"
+	depends_on:    ["REQ-w3ny", "SPEC-8vhv", "DEC-m3kv"]
+}
+
+nodes: "DEC-w3nd": {
+	kind:          "Decision"
+	title:         "REQ- の番号のまま残した仕様 27 件を、SPEC- の番号に付け替える"
+	status:        "agreed"
+	reversibility: "costly"
+	why:           "番号の先頭だけで、要件か仕様かが分かるようにするため（管理者が決めた）。ID は変えない決まりの 2 回目の例外で、これで終わりにする。4 文字の部分は残すので、REQ- で書かれた前の Issue や PR からもたどれる。前の番号は使い回さない。種類だけを変えたままにする案は、番号を見ても区別がつかず、例外の一覧もスキーマに残るので採らない"
+	depends_on: ["REQ-gcs4", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg", "SPEC-zs6k", "SPEC-zdez", "SPEC-fk92", "SPEC-e3mf", "SPEC-n2qg", "SPEC-3xr7", "SPEC-pjre", "SPEC-6edn", "SPEC-3aqd", "SPEC-8x8h", "SPEC-zvpj", "SPEC-2cmn", "SPEC-y9eb", "SPEC-c8zs", "SPEC-avk3", "SPEC-hq6t", "SPEC-k602", "SPEC-b8mt", "SPEC-p8th", "SPEC-tbfe", "SPEC-gw3j", "SPEC-d6aq", "SPEC-7hcx", "SPEC-8xgw"]
 }

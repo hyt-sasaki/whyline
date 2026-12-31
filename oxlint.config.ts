@@ -27,7 +27,7 @@ export default defineConfig({
     "require-yield": "off",
   },
   overrides: [{
-    files: ["dev/github/**", "dev/**/*.test.ts"],
+    files: ["dev/github/**", "dev/merge/**", "dev/**/*.test.ts"],
     rules: { "no-restricted-imports": "off" },
   }, {
     // import した名前の再公開を止める。export … from は check:deps が検出する。

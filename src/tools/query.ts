@@ -1,6 +1,5 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX } from "../kernel/evaluability.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 
@@ -25,6 +24,9 @@ function impact(from: string): string {
       ?req (^:serves|^:refers)*/:id ?id .
     } ORDER BY ?id`;
 }
+
+// Keep this next to the query it explains. Callers pass it on instead of repeating the kinds.
+const roadmapNote = "完了にできる GOAL、始められる GOAL、見直し条件のある決定を、1 行に 1 件で出します。完了条件を満たしていない進行中の GOAL と、実装待ちの要件は出ません。定義ファイル（ledger/）で確認してください。";
 
 const roadmap = `
   SELECT ?next ?id WHERE {
@@ -67,7 +69,7 @@ async function query(args: string[]): Promise<void> {
   }
   const rows = graph.store.query(prefix + sparql);
   if (!Array.isArray(rows) || !rows.every((row) => row instanceof Map)) throw new Error("expected SELECT results");
-  if (rows.length === 0) return;
+  if (!isRoadmap && rows.length === 0) return;
   const unfinished = new Set<string>();
   if (isRoadmap) {
     // Select start candidates before simulating completion, so active predecessors still block them.
@@ -79,17 +81,18 @@ async function query(args: string[]): Promise<void> {
     const rule = existsSync(spec) ? spec : join(kit, "rules/REQ-7hcx.goal-completion.rq");
     for (const { id } of runRule(graph.store, rule)) unfinished.add(id);
   }
+  const shown = rows.filter((row) => !unfinished.has(row.get("id")!.value));
+  if (isRoadmap) console.error(roadmapNote + (shown.length === 0 ? "\n該当する項目は 0 件です。" : ""));
   const tests = isImpact ? Map.groupBy(acceptanceTests("."), (file) => file.req) : undefined;
-  for (const row of rows) {
+  for (const row of shown) {
     const id = row.get("id")!.value;
-    if (unfinished.has(id)) continue;
     console.log(JSON.stringify(tests
       ? { req: id, tests: (tests.get(id) ?? []).map(({ path }) => path) }
       : { next: row.get("next")!.value, id }));
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   try {
     await query(process.argv.slice(2));
   } catch (error) {

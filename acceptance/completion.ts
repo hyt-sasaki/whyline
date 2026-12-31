@@ -29,4 +29,4 @@ export function completion({ lines, confirmed = [], pending }: Case): { finished
 }
 
 export const FINISHED = { finished: true, found: [] };
-export const UNFINISHED = { finished: false, found: ["REQ-7hcx GOAL-0001"] };
+export const UNFINISHED = { finished: false, found: ["SPEC-7hcx GOAL-0001"] };

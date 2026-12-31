@@ -2,7 +2,7 @@ import { mkdtempDisposableSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ledgerFiles } from "../src/kernel/ledger-files.ts";
-import { baseCommit } from "./check-base.ts";
+import { baseCommit } from "./external/check-base.ts";
 import { exportCue } from "./external/cue.ts";
 import { extractArchive } from "./external/git.ts";
 

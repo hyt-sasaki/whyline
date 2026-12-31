@@ -9,7 +9,7 @@ import { kitCopy } from "./run.ts";
 
 const LIMIT_MS = 2000;
 
-test("the PostToolUse hooks answer within the limit after an edit", (t) => {
+test("ファイルを編集すると、PostToolUse のフックが上限の時間内に答える", (t) => {
   const kit = kitCopy(t);
   for (const { settings, edits: [tool] } of AGENTS) {
     const [command] = hooksFor(settings, tool);

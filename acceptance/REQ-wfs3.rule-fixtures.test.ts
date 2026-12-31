@@ -48,12 +48,12 @@ function fixtureTests(extra: Record<string, string> = {}) {
   return { status: r.status, output: `${r.stdout}\n${r.stderr}` };
 }
 
-test("the kit's own rules and fixtures pass", () => {
+test("キットに入っているルールとフィクスチャは、フィクスチャのテストに通る", () => {
   const r = fixtureTests();
   assert.equal(r.status, 0, r.output);
 });
 
-test("a new rule with both fixtures passes without adding test code", () => {
+test("新しいルールに両方のフィクスチャがあれば、テストのコードを足さなくても通る", () => {
   const r = fixtureTests({
     ...TEST,
     "rules/REQ-zzzz.bad-goal.rq": RULE,
@@ -64,20 +64,20 @@ test("a new rule with both fixtures passes without adding test code", () => {
 });
 
 const broken: Record<string, Record<string, string>> = {
-  "a rule without an acceptance test": {
+  "受け入れテストのないルール": {
     "acceptance/REQ-zzzz.notes.md": "",
     "rules/REQ-zzzz.bad-goal.rq": RULE, "fixtures/REQ-zzzz/pass.cue": PASS, "fixtures/REQ-zzzz/fail.cue": FAIL,
   },
-  "a rule with no fixtures": { ...TEST, "rules/REQ-zzzz.bad-goal.rq": RULE },
-  "a rule without fail.cue": { ...TEST, "rules/REQ-zzzz.bad-goal.rq": RULE, "fixtures/REQ-zzzz/pass.cue": PASS },
-  "a rule without pass.cue": { ...TEST, "rules/REQ-zzzz.bad-goal.rq": RULE, "fixtures/REQ-zzzz/fail.cue": FAIL },
-  "a rule that reports nothing on fail.cue": {
+  "フィクスチャのないルール": { ...TEST, "rules/REQ-zzzz.bad-goal.rq": RULE },
+  "fail.cue のないルール": { ...TEST, "rules/REQ-zzzz.bad-goal.rq": RULE, "fixtures/REQ-zzzz/pass.cue": PASS },
+  "pass.cue のないルール": { ...TEST, "rules/REQ-zzzz.bad-goal.rq": RULE, "fixtures/REQ-zzzz/fail.cue": FAIL },
+  "fail.cue で違反を出さないルール": {
     ...TEST,
     "rules/REQ-zzzz.bad-goal.rq": RULE,
     "fixtures/REQ-zzzz/pass.cue": PASS,
     "fixtures/REQ-zzzz/fail.cue": PASS,
   },
-  "a rule that reports a violation on pass.cue": {
+  "pass.cue で違反を出すルール": {
     ...TEST,
     "rules/REQ-zzzz.bad-goal.rq": RULE,
     "fixtures/REQ-zzzz/pass.cue": FAIL,
@@ -86,7 +86,7 @@ const broken: Record<string, Record<string, string>> = {
 };
 
 for (const [name, files] of Object.entries(broken)) {
-  test(`${name} fails the fixture tests`, () => {
+  test(`${name}があると、フィクスチャのテストが落ちる`, () => {
     const r = fixtureTests(files);
     assert.notEqual(r.status, 0, r.output);
   });

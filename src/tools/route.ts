@@ -1,4 +1,3 @@
-import { fileURLToPath } from "node:url";
 import { implementationSize, reviewChanges } from "../kernel/changes.ts";
 import { baseFromArgs, CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX } from "../kernel/evaluability.ts";
 import { PATH_TABLE } from "../kernel/paths.ts";
@@ -9,7 +8,13 @@ export const meta = { name: "route", category: "derive" } as const satisfies Too
 // DEC-km0x. Apply the weight once to the totals, never round individual files.
 const limits = { lines: 400, bytes: 32_000, deletionDivisor: 10 };
 
-async function route(diff: ReturnType<typeof reviewChanges>) {
+const names = {
+  "read-all": "全部読む",
+  "read-contract": "要求とテストの差分だけ読む",
+  "auto-merge": "読まずにマージ",
+};
+
+async function route(diff: ReturnType<typeof reviewChanges>): Promise<{ route: keyof typeof names; reasons: string[] }> {
   const all = (diff?.added ?? []).map(({ key, prefix, value }) =>
     `${PATH_TABLE} の ${key} に「${prefix}」を「${value}」として追加しました。`);
   const contract: string[] = [];
@@ -36,10 +41,20 @@ async function route(diff: ReturnType<typeof reviewChanges>) {
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   try {
-    const diff = reviewChanges(baseFromArgs(meta.name, process.argv.slice(2)));
-    console.log(JSON.stringify({ ...await route(diff), kinds: diff?.kinds ?? [] }));
+    const args = process.argv.slice(2);
+    const text = args[0] === "--text" || args.at(-1) === "--text";
+    if (text) args.splice(args.indexOf("--text"), 1);
+    const diff = reviewChanges(baseFromArgs(meta.name, args));
+    const result = await route(diff);
+    if (text) {
+      console.log(`レビューの区分は「${names[result.route]}」です。\n`);
+      // Indent every line so filenames in the reasons stay literal in Markdown.
+      for (const reason of result.reasons) console.log(reason.replace(/^/gm, "    "));
+    } else {
+      console.log(JSON.stringify({ ...result, kinds: diff?.kinds ?? [] }));
+    }
   } catch (error) {
     console.error(CANNOT_EVALUATE_PREFIX, error instanceof Error ? error.message : error);
     process.exitCode = CANNOT_EVALUATE;

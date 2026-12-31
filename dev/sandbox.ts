@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync, unlinkSync } from "node:fs";
+import { cpSync, mkdtempSync, realpathSync, rmSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,7 +32,8 @@ function initialized(): string {
 
 export function sandbox(use: (dir: string) => void, keep = false): void {
   const source = initialized();
-  const dir = mkdtempSync(join(tmpdir(), "whyline-sandbox-"));
+  // macOS の一時フォルダーはリンクなので、読み取りの許可と同じ実際のパスにそろえる。
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "whyline-sandbox-")));
   let retained = false;
   try {
     cpSync(source, dir, { recursive: true, verbatimSymlinks: true });

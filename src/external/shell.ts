@@ -1,7 +1,12 @@
+import { createRequire } from "node:module";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { forEachChild, parse, type CommandArgument, type SyntaxNode } from "unbash";
+import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
+import type { CommandArgument, SyntaxNode } from "unbash";
 import { physicalPath } from "./symlinks.ts";
+
+// Checks without commands (including output:diff's isolated kit) do not need the parser.
+const require = createRequire(import.meta.url);
+const parser = (): typeof import("unbash") => require("unbash");
 
 type Scope = { cwd: string; via: { argv: string[] }[]; args_from_stdin: boolean };
 type Command = Scope & {
@@ -59,8 +64,20 @@ function prefix(name: string, argv: string[]): { end: number; dir?: string } {
   }
 }
 
+function unwrap(argv: string[], onPrefix: (name: string, args: string[], dir?: string) => void) {
+  for (;;) {
+    const name = basename(argv[0]);
+    const { end, dir } = prefix(name, argv);
+    if (!end || end >= argv.length) return argv;
+    onPrefix(name, argv.slice(0, end), dir);
+    argv = argv.slice(end);
+  }
+}
+
 // A -c after a script name is an argument to the script.
 function scriptIndex(argv: string[]) {
+  const name = basename(argv[0]);
+  if (name !== "bash" && name !== "sh") return 0;
   for (let i = 1; argv[i]?.startsWith("-") && argv[i] !== "--"; i++) {
     if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(argv[i])) return i + 1;
     if (/^-[a-zA-Z]*[oO]$/.test(argv[i])) i++;
@@ -75,7 +92,65 @@ function substitutions(arg: CommandArgument) {
     .filter((part) => part.type === "CommandExpansion").map((part) => part.text);
 }
 
+function pathWord(word: CommandArgument) {
+  if (word.type === "Assignment") return word.text;
+  const first = word.parts?.[0];
+  const root = first?.type === "DoubleQuoted" ? first.parts[0] : first;
+  const expansion = root?.type === "SimpleExpansion" || root?.type === "ParameterExpansion"
+    || root?.type === "CommandExpansion";
+  return expansion && word.value.startsWith(root.text + "/") ? word.value.slice(root.text.length + 1) : word.value;
+}
+
+function taskFiles([program, ...args]: string[]): string[] {
+  const name = posix.basename(program);
+  if (name === "npx" && args[0] === "tsx") return taskFiles(args);
+  if (!/^(?:node|tsx|bun|bash|sh|python[23]?|ruby)$/.test(name)) return program.includes("/") ? [program] : [];
+  const paths: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (!arg.startsWith("-")) {
+      paths.push(arg);
+      break;
+    }
+    if (/^(-[cep]|--(?:eval|print))(?:=|$)/.test(arg)) break;
+    if (name === "node" && arg === "--import" && args[i + 1]) paths.push(args[++i]);
+    if (name === "node" && arg.startsWith("--import=")) paths.push(arg.slice("--import=".length));
+  }
+  return paths;
+}
+
+// Hook arguments are already separate words. Never interpret their contents as shell syntax.
+export function hookArguments(words: unknown[]) {
+  return words.filter((word): word is string => typeof word === "string")
+    .map(word => posix.normalize(word.replace(/^\$(?:\w+|\{[^}]+\}|\(.*?\))\//s, "")));
+}
+
+// Read committed names without consulting the working tree or dropping the program's directory.
+export function shellPaths(text: string, source: "task" | "hook") {
+  const { parse, forEachChild } = parser();
+  const paths: string[] = [];
+  function visit(node: SyntaxNode, expanded?: string[]) {
+    if (node.type === "CommandExpansion" && expanded?.includes(node.text)) return;
+    if (source === "hook" && node.type === "Word") paths.push(pathWord(node));
+    forEachChild(node, child => visit(child, expanded));
+    if (node.type !== "Command" || !node.name) return;
+    const words = [node.name, ...node.args];
+    const argv = unwrap(words.map(pathWord), (_, [program]) => {
+      if (source === "task" && program.includes("/")) paths.push(program);
+    });
+    const i = scriptIndex(argv);
+    if (i && argv[i] !== undefined) {
+      visit(parse(argv[i]), substitutions(words[words.length - argv.length + i]));
+    } else if (source === "task") {
+      paths.push(...taskFiles(argv));
+    }
+  }
+  visit(parse(text));
+  return paths.map(path => posix.normalize(path));
+}
+
 export function shellInput(text: string, cwd: string) {
+  const { parse, forEachChild } = parser();
   const commands: Command[] = [];
   const problems: string[] = [];
   const linkTargets = new Map<string, string | undefined>();
@@ -109,30 +184,23 @@ export function shellInput(text: string, cwd: string) {
     if (node.type !== "Command" || !node.name) return;
 
     const words = [node.name, ...node.args];
-    let argv = words.map(argument);
     const via = [...scope.via];
     let { cwd, args_from_stdin } = scope;
-    for (;;) {
-      const name = basename(argv[0]);
-      const { end: count, dir } = prefix(name, argv);
-      if (!count || count >= argv.length) break;
+    const argv = unwrap(words.map(argument), (name, args, dir) => {
       if (dir) cwd = directory(cwd, dir); // chdir follows links, unlike the shell's logical cd.
       if (name === "xargs") args_from_stdin = true;
-      via.push({ argv: argv.slice(0, count) });
-      argv = argv.slice(count);
-    }
+      via.push({ argv: args });
+    });
 
     const body = words.slice(words.length - argv.length);
     const positions = body.flatMap((word, i) => dynamic(word) ? [i] : []);
     const name = basename(argv[0]);
     argv[0] = name;
-    if (name === "bash" || name === "sh") {
-      const i = scriptIndex(argv);
-      if (i && argv[i] !== undefined) {
-        via.push({ argv: argv.slice(0, i) });
-        visit(parse(argv[i]), { cwd, via, args_from_stdin }, substitutions(body[i]));
-        return;
-      }
+    const i = scriptIndex(argv);
+    if (i && argv[i] !== undefined) {
+      via.push({ argv: argv.slice(0, i) });
+      visit(parse(argv[i]), { cwd, via, args_from_stdin }, substitutions(body[i]));
+      return;
     }
     const end = argv.indexOf("--");
     const command: Command = {

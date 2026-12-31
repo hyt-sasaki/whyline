@@ -20,10 +20,9 @@ const exceptions = {
   "node:child_process": [
     "src/main.ts", "src/kernel/changes.ts", "src/tools/test.ts", "dev/", "apm/.apm/hooks/", "config/layers/",
     "fixtures/policy.test.ts", workflows + "required-checks.ts", workflows + "ruleset-apply.ts",
-    workflows + "check-workflows.test.ts", workflows + "ruleset-apply.test.ts", workflows + "merge-route.ts",
+    workflows + "check-workflows.test.ts", workflows + "ruleset-apply.test.ts",
   ],
-  "node:module": ["src/kernel/changes.ts", "dev/deps-diff.ts"],
-  unbash: ["src/kernel/changes.ts"],
+  "node:module": ["dev/deps-diff.ts"],
   oxigraph: ["src/kernel/graph.ts", "src/tools/query.ts"],
   "oxc-parser": ["src/kernel/source-paths.ts", "dev/check-lint-comments.ts", ".dependency-cruiser.mjs"],
   "oxc-resolver": ["src/kernel/source-paths.ts"],

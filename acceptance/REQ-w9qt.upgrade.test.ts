@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { badDependencies, lintErrors, product, typeCheck } from "./product.ts";
 
-test("a rule that is new in the kit applies to the product after the upgrade", (t) => {
+test("キットを新しいバージョンに替えると、増えたルールが利用者のコードにも効く", (t) => {
   const dir = product(t, {
     "src/notes/first.ts": `import { title } from "./title.ts";\nconst all = [title];\nexport const first = () => { console.log(all[0].length); };\n`,
   });

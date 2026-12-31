@@ -20,29 +20,29 @@ const sample = {
   value: 2.5, limit: 2.5, unit: "倍",
 } as const;
 
-test("the limit is inclusive and the entire measurement is one JSON diagnostic", () => {
+test("測定値が上限と同じなら通り、測定の内容をすべて 1 行の JSON で出す", () => {
   const lines: string[] = [];
-  fitness({ diagnostic: line => lines.push(line) }, { ...sample, for: "REQ-3xr7" });
+  fitness({ diagnostic: line => lines.push(line) }, { ...sample, for: "SPEC-3xr7" });
   assert.equal(lines.length, 1);
   assert.doesNotMatch(lines[0], /[\r\n]/);
-  assert.deepEqual(JSON.parse(lines[0]), { ...sample, for: "REQ-3xr7" });
+  assert.deepEqual(JSON.parse(lines[0]), { ...sample, for: "SPEC-3xr7" });
 });
 
-test("an exceeded limit reports the measurement before failing with the next action", () => {
+test("上限を超えると、測定値を出してから、次にすることを示して落ちる", () => {
   const lines: string[] = [];
-  assert.throws(() => fitness({ diagnostic: line => lines.push(line) }, { ...sample, value: 2.6, for: "REQ-3xr7" }), {
-    message: "CPU 時間の倍率（REQ-3xr7）の測定値は 2.6 倍、限度は 2.5 倍。件数ごとの CPU 時間を比べてください。",
+  assert.throws(() => fitness({ diagnostic: line => lines.push(line) }, { ...sample, value: 2.6, for: "SPEC-3xr7" }), {
+    message: "CPU 時間の倍率（SPEC-3xr7）の測定値は 2.6 倍、限度は 2.5 倍。件数ごとの CPU 時間を比べてください。",
   });
   assert.equal(lines.length, 1);
   assert.equal(JSON.parse(lines[0]).value, 2.6);
 });
 
-test("a trend only reports, a prohibition allows zero, and a count must not grow", () => {
+test("推移は超えても落ちず、禁止は 0 だけが通り、減る一方は増えると落ちる", () => {
   const t = { diagnostic: () => {} };
   fitness(t, { ...sample, kind: "推移", value: 3, for: "CHAR-98yf" });
   fitness(t, { ...sample, kind: "禁止", value: 0, limit: 0, for: "SPEC-3a8s" });
   assert.throws(() => fitness(t, { ...sample, kind: "禁止", value: 1, limit: 0, for: "SPEC-3a8s" }));
-  assert.throws(() => fitness(t, { ...sample, kind: "減る一方", value: 3, for: "REQ-3xr7" }));
+  assert.throws(() => fitness(t, { ...sample, kind: "減る一方", value: 3, for: "SPEC-3xr7" }));
 });
 
 // Test files run in separate processes. Read the calls without running the measurements a second time.
@@ -72,7 +72,7 @@ function targets(file: string, source: string): string[] {
   return ids;
 }
 
-test("all fitness targets exist in the ledger and tests with a requirement name it directly", () => {
+test("fitness を呼ぶときは、定義ファイルにある ID を直接書き、要件のテストならその要件の ID を書く", () => {
   const nodes = JSON.parse(exportExpression(["./ledger"], "nodes", { cwd: KIT })) as Record<string, { kind: string }>;
   function check(file: string, source: string, req?: string) {
     const ids = targets(file, source);
@@ -85,12 +85,12 @@ test("all fitness targets exist in the ledger and tests with a requirement name 
   }
   const example = 'import { fitness as measure } from "./fitness.ts"; measure(t, { for: "CHAR-98yf" });';
   assert.deepEqual(check("example.ts", example), ["CHAR-98yf"]);
-  assert.throws(() => check("example.ts", example, "REQ-3xr7"), /CHAR-98yf から REQ-3xr7/);
+  assert.throws(() => check("example.ts", example, "SPEC-3xr7"), /CHAR-98yf から SPEC-3xr7/);
   assert.throws(() => check("example.ts", example + 'measure(t, { for: "REQ-0000" });'), /REQ-0000 は定義にありません/);
   assert.throws(() => check("example.ts", example + "measure(t, { for: id });"), /直接書いて/);
   const ids = acceptanceTests(KIT).flatMap(({ path, req }) => {
     const found = check(basename(path), readFileSync(path, "utf8"), req);
     return req ? found : [];
   });
-  assert.ok(ids.includes("REQ-3xr7"));
+  assert.ok(ids.includes("SPEC-3xr7"));
 });

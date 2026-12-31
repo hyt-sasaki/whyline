@@ -1,7 +1,7 @@
 // Helpers for the acceptance tests: build a throwaway product repository and run `whyline check` in it.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { devNull, tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import type { TestContext } from "node:test";
@@ -24,9 +24,9 @@ const made: string[] = [];
 // Every test file is a process of its own, so this runs after its last test. A test cannot forget to clean up.
 process.on("exit", () => { for (const dir of made) rmSync(dir, { recursive: true, force: true }); });
 
-/** A temp directory that goes away with the test process. */
+/** A temp directory that goes away with the test process. The path is real, because macOS links its temp folder. */
 export function tempDir(name: string): string {
-  const dir = mkdtempSync(join(tmpdir(), `whyline-${name}-`));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), `whyline-${name}-`)));
   made.push(dir);
   return dir;
 }
@@ -56,10 +56,10 @@ export function makeRepo(files: Record<string, string>, opts: { git?: boolean } 
 }
 
 /** The kit's working tree as a repository of its own, committed on main, with extra ledger lines. */
-export function kitCopy(t: TestContext, ...lines: string[]): string {
+export function kitCopy(t?: TestContext, ...lines: string[]): string {
   const files = spawnSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: KIT, encoding: "utf8" }).stdout;
   const dir = makeRepo({ "ledger/fixture.cue": ledger(...lines) });
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t?.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const path of files.split("\0")) {
     if (path && existsSync(join(KIT, path))) cpSync(join(KIT, path), join(dir, path), { recursive: true, verbatimSymlinks: true });
   }
@@ -70,6 +70,15 @@ export function kitCopy(t: TestContext, ...lines: string[]): string {
   // Copied, not linked: Node's permissions allow reading this repository only.
   cpSync(join(KIT, "node_modules"), join(dir, "node_modules"), { recursive: true, verbatimSymlinks: true });
   return dir;
+}
+
+/** A copy of what the CLI itself needs, without rules or package.json: a test adds the ones it changes. */
+export function cliCopy(): string {
+  const kit = realpathSync(tempDir("kit"));
+  for (const path of ["src", "ledger/schema.cue", "node_modules/oxigraph", "node_modules/unbash"]) {
+    cpSync(join(KIT, path), join(kit, path), { recursive: true });
+  }
+  return kit;
 }
 
 export function which(name: string): string | undefined {

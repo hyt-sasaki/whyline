@@ -12,7 +12,7 @@ import { product, runTest, type Changes } from "./product.ts";
 const without = (rule: string) => `module.exports = require("@whyline/kit/config/layers/dependency-cruiser.cjs")(["src/order"])
   .then(({ options, forbidden }) => ({ options, forbidden: forbidden.filter(({ name }) => !name.endsWith("/${rule}")) }));\n`;
 
-test("the sample's own acceptance test passes on a clean product and fails when the check is broken", (t) => {
+test("サンプルの受け入れテストは、違反のないリポジトリで通り、検査が働かなくなると落ちる", (t) => {
   const file = "acceptance/REQ-0001.layers.test.ts";
   const example = readFileSync(join(KIT, "config/layers/example.test.ts"), "utf8");
   assert.equal(example.match(/^test\(/gm)?.length, 1, "one test() on purpose: a pending REQ needs every test to fail");

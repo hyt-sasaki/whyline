@@ -66,13 +66,6 @@ export function addVerificationEdges(store: Store, root: string): void {
   for (const { path, req } of acceptanceTests(root)) {
     if (req) add(`acceptance/${encodeURIComponent(relative(acceptance, path))}`, req);
   }
-  const rules = join(root, "rules");
-  if (!existsSync(rules)) return;
-  for (const file of readdirSync(rules, { withFileTypes: true })) {
-    if (!file.isFile() || !file.name.endsWith(".rq")) continue;
-    const req = ruleReq(file.name);
-    if (req) add(`rules/${encodeURIComponent(file.name)}`, req);
-  }
 }
 
 export function runRule(store: Store, rulePath: string): Violation[] {

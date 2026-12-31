@@ -140,6 +140,13 @@ rules: "RULE-f4m7": {
 	broken:    []
 }
 
+rules: "RULE-k2t7": {
+	category:  "書き方"
+	assumes:   "project"
+	why_prose: "機械では決められない"
+	broken:    []
+}
+
 rules: "RULE-p8w2": {
 	category:  "安全"
 	assumes:   "project"
