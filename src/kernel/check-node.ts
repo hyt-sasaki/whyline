@@ -17,5 +17,8 @@ export async function canStart(entry: "cli" | "guard" | "edit-feedback") {
 // Only the version check may run without the hook's permissions after Node rejects an option.
 // Older Node.js versions have no import.meta.main.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  if (await canStart(process.argv[2] === "edit-feedback" ? "edit-feedback" : "guard")) process.exitCode = 9;
+  if (await canStart(process.argv[2] === "edit-feedback" ? "edit-feedback" : "guard")) {
+    // The version was sufficient, so leave the original option error visible.
+    process.exitCode = Number(process.env.WHYLINE_NODE_STATUS ?? 0);
+  }
 }

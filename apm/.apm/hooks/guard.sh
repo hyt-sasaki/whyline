@@ -19,9 +19,10 @@ EOF_BINS
 fi
 
 kit=$(cd ./node_modules/@whyline/kit && pwd -P) || exit 1
+dist=$kit/dist
 # Keep stdin for the hook. Both checks use the CLI's read-only options.
 read_options() {
-  cue export "$kit/dist/kernel/permissions.json" --out text \
+  cue export "$dist/kernel/permissions.json" --out text \
     -e 'strings.Join(guard, "\n")' </dev/null
 }
 hook=${1:-}
@@ -47,12 +48,12 @@ EOF_OPTIONS
 
 # The calling alias maps failures to 1. Exit 2 would block repairs.
 if [ "$hook" = edit-feedback ]; then
-  set -- "$@" --single-threaded "$kit/dist/edit-feedback.js"
+  set -- "$@" --single-threaded "$dist/edit-feedback.js"
 else
-  set -- "$@" "$kit/dist/tools/guard.js"
+  set -- "$@" "$dist/tools/guard.js"
 fi
 # If Node rejected an option before loading the hook, run only the version check.
 node "$@" && exit 0
 status=$?
 [ "$status" -eq 9 ] || exit "$status"
-exec node "$kit/dist/kernel/check-node.js" "$hook"
+WHYLINE_NODE_STATUS=$status exec node "$dist/kernel/check-node.js" "$hook"
