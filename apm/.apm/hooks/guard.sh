@@ -56,4 +56,4 @@ fi
 node "$@" && exit 0
 status=$?
 [ "$status" -eq 9 ] || exit "$status"
-WHYLINE_NODE_STATUS=$status exec node "$dist/kernel/check-node.js" "$hook"
+exec node "$dist/kernel/old-node.js" "$hook" "$status"
