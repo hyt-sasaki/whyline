@@ -247,7 +247,7 @@ test("Stacked PR は比較先が一つ下のブランチでも、main に入る 
   const f = decemberFixture();
   const pr = f.pulls[2];
   pr.base.ref = "previous";
-  pr.stack = { base: { ref: "main" }, position: 2, size: 3 };
+  pr.stack = { id: 10, base: { ref: "main" }, position: 2, size: 3 };
   const d = dashboard(f.api, december26, source);
   assert.deepEqual(ids(d.mergeable), [189]);
   const page = html(d, null);
@@ -265,7 +265,7 @@ test("Stacked PR は比較先が一つ下のブランチでも、main に入る 
 test("Stacked PR の行き先が main 以外なら作成者の番、位置が不正ならマージ待ちにしない", () => {
   const f = decemberFixture();
   const pr = f.pulls[2];
-  pr.stack = { base: { ref: "release" }, position: 1, size: 3 };
+  pr.stack = { id: 10, base: { ref: "release" }, position: 1, size: 3 };
   assert.equal(classify(f, 189).kind, "author");
   pr.stack.base.ref = "main";
   assert.match(classify(f, 189).label, /Stacked PR の 1\/3/);
@@ -279,7 +279,7 @@ test("Stacked PR の比較先、行き先、位置が取得中に変わればマ
   const f = decemberFixture();
   const pr = f.pulls[2];
   pr.base.ref = "previous";
-  const stack = { base: { ref: "main" }, position: 2, size: 3 };
+  const stack = { id: 10, base: { ref: "main" }, position: 2, size: 3 };
   pr.stack = stack;
   for (const change of [
     { base: { ...pr.base, ref: "another" } }, { base: { ...pr.base, sha: "d".repeat(40) } },

@@ -191,12 +191,9 @@ svg text { font-family: inherit; fill: var(--ink); }
 <p><b>見合います。</b>増えた時間は、昔のコミットと比べるテスト 1 件の分です。</p>
 <h3>結合バランス</h3>
 <p>結合は、次の 3 つがそろうと困ります。使われる側が変わるたびに、離れた所まで直すことになるためです。</p>
-<dl>
-<dt>強さ（線の太さ）</dt><dd>使われる側のことを、どこまで知って使っているか。</dd>
-<dt>距離（枠）</dt><dd>同じフォルダーの中か。枠をまたぐ線は、遠い結合です。</dd>
-<dt>変わりやすさ（箱の回数）</dt><dd>使われる側のファイルが、どれだけ変更されているか。</dd>
-</dl>
-<p>3 つがそろえば、例外なく<b class="red">要注意</b>、強くて遠くても、使われる側がよく変わると言えなければ<b>様子見</b>、弱いか近ければ<b class="green">問題なし</b>とします。1 本ずつが弱くても、フォルダーどうしが互いに使い合い、その本数が増えたときは<b>様子見</b>にします。</p>
+<p>図では、強さを線の太さ、距離を枠、変わりやすさを箱の回数で表します。</p>
+<!-- 基準は書き写さない。mise run explainer:check が、観点 VIEW-8q3d の文を次の要素に差し込む。 -->
+<div class="table" data-coupling-rules></div>
 <div class="coupling">
 <div><svg viewBox="-2 -2 404 372" role="img" aria-label="増えた結合は 3 本。1 番はテストから配るファイルを調べる処理へ、2 番は依存の比較から配布用の設定へ、3 番は開発用の設定から配布用の設定へ">
 <rect x="0.0" y="0" width="400.0" height="88" rx="6" fill="none" stroke="var(--gray)" stroke-width="1.5" opacity=".75"/>
@@ -248,7 +245,7 @@ svg text { font-family: inherit; fill: var(--ink); }
 <span><svg viewBox="0 0 30 12">
 <rect x="2" y="2" width="26" height="8" fill="var(--blue-bg)" stroke="var(--gray)" stroke-width="1.3"/></svg>この PR が変えた所</span>
 <span><svg viewBox="0 0 30 12">
-<rect x="2" y="2" width="26" height="8" fill="var(--soft)" stroke="var(--ink)" stroke-width="3.5"/></svg>変更が 6 回以上</span>
+<rect x="2" y="2" width="26" height="8" fill="var(--soft)" stroke="var(--ink)" stroke-width="3.5"/></svg>よく変わる</span>
 <span><svg viewBox="0 0 30 12">
 <rect x="2" y="2" width="26" height="8" fill="none" stroke="var(--gray)" stroke-width="1.3" stroke-dasharray="4 3"/></svg>外部のツール</span>
 <span><svg viewBox="0 0 30 12">
@@ -262,16 +259,13 @@ svg text { font-family: inherit; fill: var(--ink); }
 <li><span class="number">3</span><div><b>開発用の設定 → 配布用の設定</b><div class="verdict"><b>強い</b>・<b>遠い</b>・あまり変わらない（3回） → <b class="watch">様子見</b></div>
 <p>6 つの設定を受け継ぎます。配布用を変えると、開発用も変わります。それが目的です。</p>
 <p><b>弱い形：</b>この PR で移しました。前は、同じ 6 つの値を 2 つのファイルに書いていました。</p>
-<p><b>このままにする理由：</b>値は配布用の 1 か所にあり、開発用は受け継ぐだけです。</p>
+<p><b>弱められない：</b>配布用と同じ設定で whyline 自身も調べるのが目的です。受け継ぐのをやめると、同じ値を 2 か所に書く形に戻ります。</p>
 <p><b>備え：</b>配布用の変更が合わなければ、whyline 自身の型検査で気づけます。</p></div></li>
 </ol>
-<details><summary>前からある結合の判定（参考）</summary><ol class="verdicts">
-<li><span class="number old"></span><div><b>配るファイルを調べる処理 → package.json</b><div class="verdict"><b>強い</b>・<b>遠い</b>・<b>よく変わる（10回）</b> → <b class="red">要注意</b></div>
-<p><code>dist/</code> の元が <code>src/</code> であることを知っています。前はテストの中にあり、この PR で 1 つの関数に集めました。</p></div></li>
-</ol></details></div>
+</div>
 </div>
 <div class="mutual"><p>互いに使い合うフォルダー：<b>なし</b></p><p><code>dev/kit</code> から <code>dev</code> を使う所はありません。</p></div>
-<p class="note">回数は、12/15 から 12/29 までに main へ入った PR のうち、そのファイルを変えたものの数です。「よく変わる」は 6 回以上です。線は import、呼び出し、差分から拾いました。強さは、差分を読んだ見立てです。</p>
+<p class="note">回数は、12/15 から 12/29 までに main へ入った PR のうち、そのファイルを変えたものの数です。線は import、呼び出し、差分から拾いました。強さは、差分を読んだ見立てです。</p>
 
 <h2>確かめたこと</h2>
 <p>確かめたコミットは <code>9bec56419ce191e6a84cf634a55f2cd2708043cf</code> です。</p>

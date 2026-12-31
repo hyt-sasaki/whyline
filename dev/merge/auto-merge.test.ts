@@ -64,7 +64,7 @@ function ready() {
 }
 
 type State = ReturnType<typeof ready>["state"];
-const bottom = { base: { ref: "main" }, position: 1, size: 3 };
+const bottom = { id: 10, base: { ref: "main" }, position: 1, size: 3 };
 const apply: [string, (s: State) => void][] = [
   ["fork", s => { s.pull.head.repo.full_name = "other/fork"; }],
   ["異なる base リポジトリ", s => { s.pull.base.repo.full_name = "other/fork"; }],
