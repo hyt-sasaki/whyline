@@ -3,8 +3,8 @@ import { mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { offlineCue } from "./external/cue.ts";
-import { gitOutput, localGit, noGitPrompt } from "./external/git.ts";
-import { graphql, repo } from "./github/api.ts";
+import { gitOutput, localGit, mergeBase, noGitPrompt } from "./external/git.ts";
+import { graphql, isReplyUrl } from "./github/api.ts";
 import { idFormat } from "./id-format.ts";
 import { changedTests, savingsLabel, savingsThreshold, timeLabel } from "./tests-time.ts";
 
@@ -13,7 +13,7 @@ const bodyQuery = `query($number: Int!) {
     issueOrPullRequest(number: $number) {
       __typename
       ... on Issue { title body }
-      ... on PullRequest { title body baseRefOid headRefOid mergedAt }
+      ... on PullRequest { title body baseRefOid headRefOid }
     }
   }
 }`;
@@ -183,29 +183,25 @@ export function definedIds({ ledger, views }: Definitions): Set<string> {
   return ids;
 }
 
-type Pull = {
-  __typename: "PullRequest"; title: string; body: string; baseRefOid: string; headRefOid: string; mergedAt: string | null;
-};
+type Pull = { __typename: "PullRequest"; title: string; body: string; baseRefOid: string; headRefOid: string };
 type Item = { __typename: "Issue"; title: string; body: string } | Pull;
 const sha = /^[0-9a-f]{40}$/;
 const kindNames = new Map([["product", "製品"], ["spec", "仕様"], ["development", "開発"]]);
 
-const git = (...args: string[]) => gitOutput(args, {
-  stdio: "pipe", timeout: 15_000, env: { ...process.env, ...noGitPrompt },
-}).trim();
+const gitOptions = { stdio: "pipe", timeout: 15_000, env: { ...process.env, ...noGitPrompt } } as const;
 
 function pullBase({ baseRefOid: base, headRefOid: head }: Pull) {
   if (!sha.test(base)) throw new Error("PR の比較元を取得できません。");
   try {
-    return git("merge-base", base, head);
+    return mergeBase(base, head, gitOptions);
   } catch {
-    git("fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "origin", base, head);
-    return git("merge-base", base, head);
+    gitOutput(["fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "origin", base, head], gitOptions);
+    return mergeBase(base, head, gitOptions);
   }
 }
 
 function changeKinds({ baseRefOid: base, headRefOid: head }: Pull): unknown {
-  const main = git("show-ref", "--verify", "--hash", "refs/remotes/origin/main");
+  const main = gitOutput(["show-ref", "--verify", "--hash", "refs/remotes/origin/main"], gitOptions).trim();
   // Like review-route, run the trusted main CLI. Only the disposable clone's HEAD points at the PR.
   const cwd = mkdtempSync(join(tmpdir(), "whyline-body-"));
   try {
@@ -245,9 +241,6 @@ export async function pullMessages(body: string, kinds: unknown) {
   return { summary, warning };
 }
 
-const reply = new RegExp(`^https://github\\.com/${RegExp.escape(repo)}/(?:issues|pull)/\\d+(?:/files)?` +
-  "#(?:issuecomment-|pullrequestreview-|discussion_r|r)\\d+[。、）」]*$");
-
 export async function timeWarning(body: string, date: Date): Promise<string | undefined> {
   const { marked } = await import("marked");
   // Ignore examples in code blocks and quotes, and remove comments before looking for either label.
@@ -263,7 +256,7 @@ export async function timeWarning(body: string, date: Date): Promise<string | un
 
   // Count only evidence in this field. The reviewer checks the amount used and who replied.
   const tokens = marked.Lexer.lexInline(line.split(savingsLabel)[1] ?? "");
-  if (tokens.some(t => t.type === "link" && reply.test(t.href))) return;
+  if (tokens.some(t => t.type === "link" && isReplyUrl(t.href))) return;
   const savings = tokens.map(t => t.type === "text" || t.type === "codespan" || t.type === "strong" ? t.text : " ").join("");
   for (const [, used] of savings.matchAll(/#[1-9]\d*（(\d+(?:\.\d+)?)）/g)) {
     if (Number(used) > 0) return;
@@ -295,7 +288,7 @@ async function check([number, ...extra]: string[]): Promise<void> {
     }
     try {
       if (base && changedTests(process.cwd(), base, ref).length) {
-        const warning = await timeWarning(item.body, new Date(item.mergedAt ?? Date.now()));
+        const warning = await timeWarning(item.body, new Date());
         if (warning) console.warn(warning);
       }
     } catch {

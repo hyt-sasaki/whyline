@@ -2,14 +2,13 @@ import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { cpSync, lstatSync, mkdtempDisposableSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
-import { repo } from "../.github/workflows/required-checks.ts";
 import { ledgerFiles, ruleReq } from "../src/kernel/graph.ts";
+import { pendingMarkerId } from "../src/kernel/paths.ts";
 import { baseCommit } from "./external/check-base.ts";
 import { exportCue, offlineCue } from "./external/cue.ts";
-import { extractArchive, gitOutput, localGit, offlineGit } from "./external/git.ts";
+import { changedFiles, extractArchive, filesAt, gitOutput, localGit, offlineGit } from "./external/git.ts";
 
 const options = { timeout: 30_000, maxBuffer: 32 * 1024 * 1024, stdio: "pipe" } as const;
-const list = (cwd: string, ...args: string[]) => gitOutput(args, { ...options, cwd }).split("\0").filter(Boolean);
 const id = (path: string) => path.startsWith("acceptance/") ? ruleReq(basename(path)) : undefined;
 type Change = { path: string; before: boolean; after: boolean };
 type Timing = { path: string; before?: number; after?: number; pending?: boolean };
@@ -23,30 +22,24 @@ const isTest = (path: string) => path.endsWith(".test.ts") &&
   (path.startsWith("acceptance/") || path.startsWith("dev/") || dirname(path) === ".github/workflows");
 
 export function changedTests(root: string, base: string, head?: string): Change[] {
-  const files = list(root, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-status", "-z",
-    base, ...(head ? [head] : []), "--");
-  const statuses = new Map<string, string>();
-  for (let i = 0; i < files.length; i += 2) statuses.set(files[i + 1], files[i]);
-  if (!head) {
-    for (const path of list(root, "ls-files", "--others", "--exclude-standard", "-z")) {
-      // A deletion in the index can have a replacement in the working tree.
-      statuses.set(path, statuses.has(path) ? "M" : "A");
-    }
-  }
+  const gitOptions = { ...options, cwd: root };
+  const files = changedFiles(gitOptions, base, head);
   const changes: Change[] = [];
   const markers = new Set<string>();
-  for (const [path, status] of statuses) {
-    const marker = /^ledger\/pending\/([^/]+)\.cue$/.exec(path)?.[1];
-    if (marker && (status === "A" || status === "D")) markers.add(marker);
-    if (!isTest(path)) continue;
-    if (!/^[ADM]$/.test(status)) throw new Error(path + " の変更を確認できません（" + status + "）。");
-    changes.push({ path, before: status !== "A", after: status !== "D" });
+  for (const [path, change] of files) {
+    if ("unsupported" in change) {
+      if (isTest(path)) throw new Error(path + " の変更を確認できません（" + change.unsupported + "）。");
+      continue;
+    }
+    const marker = pendingMarkerId(path);
+    if (marker && change.before !== change.after) markers.add(marker);
+    if (isTest(path)) changes.push({ path, ...change });
   }
   // All added, deleted and edited tests are already accounted for. Look up unchanged tests once.
   if (markers.size) {
-    for (const path of list(root, "ls-tree", "-r", "--name-only", "-z", base, "--", "acceptance/")) {
+    for (const path of filesAt(gitOptions, base, "acceptance/")) {
       const req = id(path);
-      if (req && markers.has(req) && isTest(path) && !statuses.has(path)) {
+      if (req && markers.has(req) && isTest(path) && !files.has(path)) {
         changes.push({ path, before: true, after: true });
       }
     }
@@ -56,7 +49,7 @@ export function changedTests(root: string, base: string, head?: string): Change[
 
 function copyWorkingTree(root: string, cwd: string) {
   const paths = new Set([""]);
-  for (let path of list(root, "ls-files", "-co", "--exclude-standard", "-z")) {
+  for (let path of filesAt({ ...options, cwd: root })) {
     // A node_modules symlink does not match a directory-only ignore pattern.
     if (path === "node_modules" || path.startsWith("node_modules/")) continue;
     while (path !== "." && !paths.has(path)) {
@@ -164,7 +157,7 @@ export function report(rows: Timing[]) {
     details.push((id(path) ?? name) + " " + (pending ? "起動 回" : signed(delta)));
   }
   if (estimate) lines.push("実装待ちのテストは途中で止まった値なので、起動の回数 × 0.4 で見積もってください。");
-  if (rows.length) lines.push(`pr-writing の「検査の時間」を参照してください。https://github.com/${repo}/blob/main/.apm/skills/pr-writing/SKILL.md#検査の時間`);
+  if (rows.length) lines.push("増えた時間の扱いは、スキル pr-writing を参照してください。");
   lines.push(timeLabel + (estimate ? "見積もり +" : signed(total)) + " CPU 秒（" +
     (details.join("、") || "対象のテストに変更なし") + "）。" + (estimate || total >= savingsThreshold * 1000 ? savingsLabel : ""));
   return lines.join("\n");

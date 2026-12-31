@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gitOutput } from "./external/git.ts";
+import { gitOutput, mergeBase } from "./external/git.ts";
 import { pullShas, putArtifact, repo } from "./github/api.ts";
 
 const sha = /^[0-9a-f]{40}$/;
@@ -35,7 +35,7 @@ function checkHtml(snapshot: string, base: string, head: string): void {
   });
   let result = check();
   if (result.status === 1 && result.stderr.includes("依存の地図を照合するには --deps <base> <head> を指定してください")) {
-    result = check("--deps", gitOutput(["merge-base", base, head]).trim(), head);
+    result = check("--deps", mergeBase(base, head), head);
   }
   process.stdout.write(result.stdout ?? "");
   process.stderr.write(result.stderr ?? "");

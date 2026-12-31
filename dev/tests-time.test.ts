@@ -10,6 +10,7 @@ import { changedTests, compare, measuredMs, report } from "./tests-time.ts";
 
 const path = "acceptance/SPEC-m8kt.linked-specs.test.ts";
 const last = (text: string) => text.split("\n").at(-1);
+const guidance = "増えた時間の扱いは、スキル pr-writing を参照してください。";
 
 test("増減と新規・削除を CPU 秒で示し、PR に貼る 1 行を最後に出す", () => {
   const increased = report([{ path, before: 800, after: 10_000 }]);
@@ -30,7 +31,7 @@ test("合計が 2 CPU 秒増えたときから短縮の欄を出し、ルール�
   assert.match(total(1201), /検査の時間：\+1\.999 CPU 秒/);
   const exact = total(1200);
   assert.equal(exact.split("\n").length, 4);
-  assert.match(exact, /pr-writing の「検査の時間」.*pr-writing\/SKILL\.md#検査の時間/);
+  assert.equal(exact.split("\n").at(-2), guidance);
   assert.doesNotMatch(exact, /ルール|M1|#498|#400|60 秒/);
   assert.equal(last(exact), "検査の時間：+2.0 CPU 秒（SPEC-m8kt +3.2、dev/b.test.ts -1.2）。同じ分の短縮：");
 });
@@ -38,7 +39,7 @@ test("合計が 2 CPU 秒増えたときから短縮の欄を出し、ルール�
 test("実装待ちだけ起動回数の記入欄に替え、ほかのテストの増減も残す", () => {
   const output = report([{ path, after: 900, pending: true }, { path: "dev/a.test.ts", before: 450 }]);
   assert.match(output, /なし → 0\.9（\+0\.9 CPU 秒）/);
-  assert.match(output, /pr-writing の「検査の時間」/);
+  assert.equal(output.split("\n").at(-2), guidance);
   assert.equal(last(output), "検査の時間：見積もり + CPU 秒（SPEC-m8kt 起動 回、dev/a.test.ts -0.45）。同じ分の短縮：");
 });
 

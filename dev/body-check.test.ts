@@ -168,7 +168,8 @@ const { query, variables } = JSON.parse(fs.readFileSync(0, "utf8"));
 if (!query.startsWith("query(")) process.exit(1);
 if (query.includes("issueOrPullRequest") && !["Issue", "PullRequest"].every(type =>
   new RegExp("on " + type + " *[{][^}]*title").test(query))) process.exit(1);
-if (query.includes("issueOrPullRequest") && !["baseRefOid", "headRefOid", "mergedAt"].every(field => query.includes(field))) process.exit(1);
+if (query.includes("issueOrPullRequest") &&
+  (query.includes("mergedAt") || !["baseRefOid", "headRefOid"].every(field => query.includes(field)))) process.exit(1);
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(variables) + "\\n");
 const responses = JSON.parse(process.env.RESPONSES);
 const repository = query.includes("issueOrPullRequest") ? responses.item : responses.files;
