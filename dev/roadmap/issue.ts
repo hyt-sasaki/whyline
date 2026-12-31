@@ -1,6 +1,7 @@
 import { github, type Api } from "../github/api.ts";
 import { checkRoadmapSource } from "../github/ci.ts";
-import { base, development, pages, pinnedIssue, readIssues, roadmap, type Issue } from "./roadmap.ts";
+import type { Issue } from "../github/responses.ts";
+import { base, development, pages, pinnedIssue, readIssues, roadmap } from "./roadmap.ts";
 
 const title = "ロードマップ";
 const marker = "<!-- whyline:roadmap -->";

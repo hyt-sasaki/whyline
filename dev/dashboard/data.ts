@@ -1,6 +1,7 @@
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
 import { list, repo, repositoryUrl, type Api } from "../github/api.ts";
-import { development, localIssues, pinnedIssue, readIssues, roadmap, validId, type GitHubPull, type Pull } from "../roadmap/roadmap.ts";
+import { validId, type GitHubPull } from "../github/responses.ts";
+import { development, localIssues, pinnedIssue, readIssues, roadmap, type Pull } from "../roadmap/roadmap.ts";
 import { dependencyTree, mergeOrder } from "./graph.ts";
 import { isDeferred, labeled, needsDecision, weeks } from "./weeks.ts";
 import { sha, turn } from "./turn.ts";

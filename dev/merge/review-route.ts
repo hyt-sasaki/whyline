@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { github, repo, type Api } from "../github/api.ts";
 import { isWorkflowRun, readWorkflowEvent } from "../github/ci.ts";
-import { readPull } from "../roadmap/roadmap.ts";
+import { readPull } from "../github/responses.ts";
 import { latest, runTarget, type Target } from "./merge-target.ts";
 
 const titles = new Map([

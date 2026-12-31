@@ -1,6 +1,6 @@
 import { isCheckProposal, reviewFields, viewId } from "./review-viewpoints.ts";
 import { github, list, repo, type Api } from "./github/api.ts";
-import type { GitHubPull } from "./roadmap/roadmap.ts";
+import type { GitHubPull } from "./github/responses.ts";
 
 type Review = { id: number; state: string; user: { login: string } | null; body: string | null };
 type Tree = { truncated: boolean; tree: { path: string; mode: string }[] };

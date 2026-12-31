@@ -1,5 +1,5 @@
 import { repo, repositoryUrl as repository_url, type Api } from "../github/api.ts";
-import type { GitHubPull } from "../roadmap/roadmap.ts";
+import type { GitHubPull } from "../github/responses.ts";
 import { readAssignments } from "./assignments.ts";
 import { requirements, type Project, type Requirement } from "./progress.ts";
 

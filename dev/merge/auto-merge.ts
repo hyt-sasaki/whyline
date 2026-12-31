@@ -2,7 +2,7 @@ import { setTimeout } from "node:timers/promises";
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
 import { references } from "../dashboard/data.ts";
 import { sha, turn } from "../dashboard/turn.ts";
-import { readPull, validId, type PullDetail } from "../roadmap/roadmap.ts";
+import { readPull, validId, type PullDetail } from "../github/responses.ts";
 import { github, repo, type Api } from "../github/api.ts";
 import { checkMergeSource, readWorkflowEvent, writeWorkflowOutput } from "../github/ci.ts";
 import { mergeTarget, validTarget, type Candidate, type Completion, type Target } from "./merge-target.ts";

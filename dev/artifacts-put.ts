@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitOutput, mergeBase } from "./external/git.ts";
 import { github, pullShas, putArtifact, repo } from "./github/api.ts";
-import { readPull, type GitHubPull } from "./roadmap/roadmap.ts";
+import { readPull, type GitHubPull } from "./github/responses.ts";
 
 const sha = /^[0-9a-f]{40}$/;
 const maxUrlBytes = 150;

@@ -1,4 +1,5 @@
-import { base, pinnedIssue, validId, type Issue } from "../roadmap/roadmap.ts";
+import { validId, type Issue } from "../github/responses.ts";
+import { base, pinnedIssue } from "../roadmap/roadmap.ts";
 import type { Dashboard } from "./data.ts";
 import { day, localDate, localTime } from "./weeks.ts";
 import { changes, type Previous } from "./state.ts";

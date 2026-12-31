@@ -1,5 +1,5 @@
 import { sha } from "../dashboard/turn.ts";
-import { validId } from "../roadmap/roadmap.ts";
+import { validId } from "../github/responses.ts";
 import { list, repo, type Api } from "../github/api.ts";
 
 type Repository = { id: number; full_name: string };
