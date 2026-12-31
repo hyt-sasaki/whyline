@@ -57,8 +57,10 @@ before(async () => {
   assert.deepEqual(problems, []);
   let scene = "";
   for (const command of commands) {
-    if (command.argv[0] === "true") seen[scene = command.argv[1]] = [];
-    else seen[scene].push(command);
+    if (command.argv[0] === "true") {
+      scene = command.argv[1];
+      seen[scene] = [];
+    } else seen[scene].push(command);
   }
 });
 

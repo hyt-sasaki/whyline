@@ -1,7 +1,7 @@
 // Helpers for the acceptance tests: build a throwaway product repository and run `whyline check` in it.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { devNull, tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import type { TestContext } from "node:test";
@@ -24,9 +24,9 @@ const made: string[] = [];
 // Every test file is a process of its own, so this runs after its last test. A test cannot forget to clean up.
 process.on("exit", () => { for (const dir of made) rmSync(dir, { recursive: true, force: true }); });
 
-/** A temp directory that goes away with the test process. */
+/** A temp directory that goes away with the test process. The path is real, because macOS links its temp folder. */
 export function tempDir(name: string): string {
-  const dir = mkdtempSync(join(tmpdir(), `whyline-${name}-`));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), `whyline-${name}-`)));
   made.push(dir);
   return dir;
 }

@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import type { TestContext } from "node:test";
 import { GOAL, KIT, REQ, GROUP, ledger, makeRepo } from "./run.ts";
 
 /** policy/ that chooses recommended rules by name, one line each. */
