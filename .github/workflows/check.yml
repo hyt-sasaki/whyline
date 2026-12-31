@@ -29,5 +29,6 @@ jobs:
       - run: mise run check:ci
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          # Empty on main (push or dispatch): compare with the default base.
-          CHECK_BASE: ${{ github.base_ref && format('origin/{0}', github.base_ref) }}
+          # A PR is checked out as a merge commit, and its first parent is what the PR merges into. In a GitHub Stack that
+          # includes the lower PRs, while github.base_ref is main. Empty on main (push or dispatch): use the default base.
+          CHECK_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}

@@ -6,7 +6,7 @@ import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { each, guard, product, reason } from "./shell.ts";
 
-test("決まりに渡す input は、読み解いたコマンドを決めた項目で並べる", async (t) => {
+test("ルールに渡す input は、読み解いたコマンドを決めた項目で並べる", async (t) => {
   const cwd = product(t, { "echo.rego": "package policy\n\ndeny contains json.marshal(input)\n" });
   const [parent, name] = [dirname(cwd), basename(cwd)];
   const command = (argv: string[], rest: object = {}) =>
