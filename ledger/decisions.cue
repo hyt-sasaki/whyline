@@ -90,6 +90,15 @@ nodes: "DEC-q4wm": {
 	depends_on: ["REQ-zdez"]
 }
 
+nodes: "DEC-dfz1": {
+	kind:          "Decision"
+	title:         "Node.js が古いときは、whyline が自分で確認して理由を示し、編集は止めない"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "仕様の追加。古い Node.js では、whyline check が原因の分からないエラーで落ち、whyline guard は何も知らせずに終わるバージョンもある。編集の守りが働いていないことに気づけない。npm は engines が合わなくても、初めの設定では警告だけで入れるので、npm には任せない。古いときに編集を止める案は、Node.js のバージョンを直す編集もできなくなるので選ばない（DEC-rn4d と同じ）"
+	depends_on:    ["REQ-zdez", "SPEC-46rd", "SPEC-7dhv"]
+}
+
 nodes: "DEC-heab": {
 	kind:          "Decision"
 	title:         "verdict の値と、最後に出す要約の行を出力の約束に入れる"

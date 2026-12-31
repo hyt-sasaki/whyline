@@ -57,6 +57,7 @@ capabilityMap: {
 		{id: "REQ-s4mk", entry: "whyline check", condition: "正常系"},
 		{id: "REQ-nwaz", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "REQ-zdez", entry: "whyline check", condition: "拒否・エラー"},
+		{id: "SPEC-46rd", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "REQ-8x8h", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "REQ-eqx7", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "REQ-v8wg", entry: "whyline check", condition: "拒否・エラー"},

@@ -72,6 +72,15 @@ export function kitCopy(t?: TestContext, ...lines: string[]): string {
   return dir;
 }
 
+/** A copy of what the CLI itself needs, without rules or package.json: a test adds the ones it changes. */
+export function cliCopy(): string {
+  const kit = realpathSync(tempDir("kit"));
+  for (const path of ["src", "ledger/schema.cue", "node_modules/oxigraph", "node_modules/unbash"]) {
+    cpSync(join(KIT, path), join(kit, path), { recursive: true });
+  }
+  return kit;
+}
+
 export function which(name: string): string | undefined {
   for (const d of (process.env.PATH ?? "").split(delimiter)) {
     if (d && existsSync(join(d, name))) return join(d, name);
