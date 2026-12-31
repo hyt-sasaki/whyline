@@ -72,7 +72,8 @@ test("載せるタスクは検査が失敗したら PUT せず、成功した本
 });
 
 const pull = (number: number, ref: string, state: "open" | "merged" | "closed", position?: number, id = 10) => ({
-  number, base: { ref }, state: state === "open" ? "open" : "closed", merged: state === "merged",
+  number, base: { ref }, state: state === "open" ? "open" : "closed",
+  merged_at: state === "merged" ? "2026-12-31T00:00:00Z" : null,
   stack: position ? { id, position } : null,
 });
 

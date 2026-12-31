@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitOutput } from "./external/git.ts";
 import { github, pullShas, putArtifact, repo } from "./github/api.ts";
+import type { GitHubPull } from "./roadmap/roadmap.ts";
 
 const sha = /^[0-9a-f]{40}$/;
 const maxUrlBytes = 150;
@@ -29,24 +30,19 @@ function pullRef(endpoint: string): { base: string; head: string } {
   return { base, head };
 }
 
-type Pull = {
-  number: number; state: string; merged: boolean; base: { ref: string };
-  stack?: { id: number; position: number } | null;
-};
-
 function checkFixes(pr: string, fixes: string[]): void {
-  const read = (number: string) => github("GET", `pulls/${number}`) as Pull;
-  let current: Pull | undefined;
+  const read = (number: string) => github("GET", `pulls/${number}`) as GitHubPull;
+  let current: GitHubPull | undefined;
   for (const number of fixes) {
     const label = `直す PR：#${number}`;
     if (number === pr) throw new Error(`${label} はこの PR 自身です。別の PR を指定してください。`);
-    let fix: Pull;
+    let fix: GitHubPull;
     try {
       fix = read(number);
     } catch (error) {
       throw new Error(`${label} を確認できません。Issue と PR の番号を取り違えていないか確認してください。\n${String(error)}`);
     }
-    if (fix.number !== Number(number) || !(fix.state === "open" || fix.merged === true)) {
+    if (fix.number !== Number(number) || !(fix.state === "open" || typeof fix.merged_at === "string")) {
       throw new Error(`${label} には、開いているかマージ済みの PR を指定してください。`);
     }
     if (fix.base.ref === "main") continue;
