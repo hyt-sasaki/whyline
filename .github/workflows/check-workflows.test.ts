@@ -35,6 +35,8 @@ test("the check job runs setup and check:ci once, in order", () => {
   const steps = array(check.steps, "steps").map((step) => record(step, "step"));
   assert.deepEqual(steps.filter((step) => Object.hasOwn(step, "run")).map((step) => step.run),
     ["mise run setup", "mise run check:ci"]);
+  // Stack の上の PR では github.base_ref が main になり、下の PR の変更まで数えて落ちる（#621）。
+  assert.equal(record(steps.at(-1)?.env, "env").CHECK_BASE, "${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}");
 });
 
 test("the check job and both status publishers pass alongside dashboard and a push-only workflow", (t) => {
