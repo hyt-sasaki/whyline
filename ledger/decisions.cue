@@ -533,6 +533,15 @@ nodes: "DEC-j4vx": {
 	depends_on:    ["SPEC-x3st", "REQ-hq6t", "REQ-k602"]
 }
 
+nodes: "DEC-w7pc": {
+	kind:          "Decision"
+	title:         "policy/ がないときの表示に、フォルダーの名前を入れる"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "「コマンドの決まり：なし」という表示を、経緯を知らない 2 体の AI エージェントに見せると、どちらも何のことか分からなかった。どこに置くものかが分かれば、利用者は自分で調べられる。表示の文は REQ-hq6t から分ける。同じ要件のほかの約束は満たしているので、一緒にすると、表示だけを実装待ちにできない"
+	depends_on:    ["SPEC-c4wn", "REQ-hq6t"]
+}
+
 nodes: "DEC-k4pd": {
 	kind:          "Decision"
 	title:         "製品が自分の rules/ に書いた規則も、whyline check が実行する"
