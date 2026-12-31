@@ -1,6 +1,6 @@
-// REQ-avk3：Claude Code と Codex は、ファイルを編集する前に whyline guard を呼ぶ。
+// SPEC-avk3：Claude Code と Codex は、ファイルを編集する前に whyline guard を呼ぶ。
 // ブランチが検査側か実装側の片方だけに触っているとき、guard は逆の側の編集を止め、理由を返す。
-// 防ぐ失敗：検査側と実装側を混ぜた変更（REQ-2cmn）に、編集を終えてから気づく。
+// 防ぐ失敗：検査側と実装側を混ぜた変更（SPEC-2cmn）に、編集を終えてから気づく。
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";

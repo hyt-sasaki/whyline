@@ -1,4 +1,4 @@
-// REQ-tbfe: the code that can block a merge (L1) stays short enough to read through, and so does AGENTS.md.
+// SPEC-tbfe: the code that can block a merge (L1) stays short enough to read through, and so does AGENTS.md.
 // L1 is the entry point plus every tool whose category is guard or check.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -26,7 +26,7 @@ test("the L1 scripts and AGENTS.md stay within their line limits", async (t) => 
     if (place !== "L1") t.diagnostic(`${place} ${lines} lines (no limit)`);
   }
   assert.ok(total <= L1_LIMIT,
-    `the L1 scripts have ${total} lines of code, over ${L1_LIMIT}: ${l1.map(path => `${path} ${files.get(path)}`).join(", ")}. Shorten them, or change the limit in REQ-tbfe with a decision`);
+    `the L1 scripts have ${total} lines of code, over ${L1_LIMIT}: ${l1.map(path => `${path} ${files.get(path)}`).join(", ")}. Shorten them, or change the limit in SPEC-tbfe with a decision`);
 
   const agents = readFileSync(join(KIT, "AGENTS.md"), "utf8").replace(/\n$/, "").split("\n").length;
   assert.ok(agents <= AGENTS_LIMIT, `AGENTS.md has ${agents} lines, over ${AGENTS_LIMIT}. Move details to the files it links to`);

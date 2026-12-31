@@ -50,11 +50,10 @@ test("既存の REQ の書き換えは対象外で、追加した REQ は Decisi
   assert.match(fixed.stdout, /1 件、違反 0 件/);
 });
 
-test("SPEC も対象にし、REQ の種類を SPEC に変えただけなら求めない", t => {
+test("SPEC も対象にする", t => {
   const { write, check } = fixture(t);
   const spec = { ...req, kind: "Spec" };
-  write("specs.cue", { "REQ-1111": spec, "SPEC-2222": spec });
-  write("legacy.cue", {}, 'legacy_spec_ids: ["REQ-1111"]');
+  write("specs.cue", { "REQ-1111": req, "SPEC-2222": spec });
   const result = check();
   assert.equal(result.status, 1, result.stderr);
   assert.deepEqual(result.stderr.match(/(REQ|SPEC)-\d+/g), ["SPEC-2222"]);

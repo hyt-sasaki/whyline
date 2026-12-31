@@ -182,7 +182,7 @@ async function countCommit(cwd: string, commit: string) {
 
 async function sourceReport(cwd: string, commit: string, previous?: string): Promise<Section> {
   const summary: string[] = [];
-  const heading = "## 製品のコードの行数（REQ-tbfe）";
+  const heading = "## 製品のコードの行数（SPEC-tbfe）";
   const current = await countCommit(cwd, commit);
   if (!current) return {
     summary: ["未集計　場所ごとの行数"],

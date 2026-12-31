@@ -1,5 +1,5 @@
 PREFIX : <urn:harness:>
-# GOAL の完了条件（REQ-gw3j、SPEC-m8kt、SPEC-r5ye）を満たさない理由を、done の GOAL ごとに 1 行で返す。
+# GOAL の完了条件（SPEC-gw3j、SPEC-m8kt、SPEC-r5ye）を満たさない理由を、done の GOAL ごとに 1 行で返す。
 SELECT ?id ?message ?fix WHERE {
   ?goal a :Goal ; :id ?id ; :status "done" .
   BIND(NOT EXISTS { ?goal :done_when ?req } AS ?missing)

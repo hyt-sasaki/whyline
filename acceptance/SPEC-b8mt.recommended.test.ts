@@ -1,4 +1,4 @@
-// REQ-b8mt: the kit ships four recommended rules, and a project chooses each one with a line in policy/.
+// SPEC-b8mt: the kit ships four recommended rules, and a project chooses each one with a line in policy/.
 // The guard reads the rules' bodies from the kit. fixtures/policy checks the rules on their own; here each shell form
 // goes through whyline guard.
 import assert from "node:assert/strict";

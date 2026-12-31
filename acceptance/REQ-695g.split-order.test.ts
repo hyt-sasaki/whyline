@@ -1,5 +1,5 @@
-// REQ-695g: the fix of a REQ-2cmn violation says how to split the diff. "Check side first" is not enough: a row for a
-// directory inside the check side has to come after its files (REQ-8x8h), and 5 of 15 diffs failed on the way.
+// REQ-695g: the fix of a SPEC-2cmn violation says how to split the diff. "Check side first" is not enough: a row for a
+// directory inside the check side has to come after its files (SPEC-8x8h), and 5 of 15 diffs failed on the way.
 // The test follows the fix by its words alone, so these words are the contract:
 //   「1 回目：A、B。2 回目：C。」 A path is written as it is, and a long step may say 「packages/ の下の 12 件」.
 //   A row that is added or removed is 「ledger/paths.cue の「packages/」の行」. 「ledger/paths.cue のほかの変更」 is every row
@@ -60,8 +60,8 @@ test("following the fix of a mixed diff passes at every step and ends at the sam
     r.commit({ ...files, ...(Object.keys(rows).length ? { [TABLE]: table(to) } : {}) });
     const mixed = await r.check();
     assert.equal(mixed.status, 1, `${mixed.stderr}\n${mixed.lines.join("\n")}`);
-    const fix = violations(mixed).find(({ rule }) => rule === "REQ-2cmn")?.fix;
-    assert.ok(fix, `no REQ-2cmn fix: ${mixed.lines.join("\n")}`);
+    const fix = violations(mixed).find(({ rule }) => rule === "SPEC-2cmn")?.fix;
+    assert.ok(fix, `no SPEC-2cmn fix: ${mixed.lines.join("\n")}`);
     assert.ok(/main.*に入れ/.test(fix) && !/PR|プルリク/.test(fix), fix);
     const steps = [...fix.matchAll(/(\d+) 回目：(.*?)。/g)].map(([, n, items], i) => {
       assert.equal(Number(n), i + 1, fix);

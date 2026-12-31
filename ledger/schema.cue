@@ -30,7 +30,7 @@ import (
 	after:        [...#GoalID] | *[]
 	entry?:       string
 	deferred_by?: #DecID
-	// 完了条件（REQ-gw3j、SPEC-m8kt、SPEC-r5ye）：done_when に並ぶ REQ と、それにつながる SPEC がすべて通れば完了条件を満たしたとする。
+	// 完了条件（SPEC-gw3j、SPEC-m8kt、SPEC-r5ye）：done_when に並ぶ REQ と、それにつながる SPEC がすべて通れば完了条件を満たしたとする。
 	// verify が manual のものは、人が確かめて confirmed に書いたものだけを通ったとする。期日は due に書く
 	done_when?: [#ReqID, ...#ReqID]
 	confirmed?: [...(#ReqID | #SpecID)]
@@ -53,7 +53,7 @@ import (
 // 仕様（REQ-s4mk）：要件（REQ）の文だけでは決まらない場面で、どうなるか。goal・statement・verify・category は REQ と同じ。
 #Spec: {
 	kind:      "Spec"
-	id:        #SpecID | or(legacy_spec_ids)
+	id:        #SpecID
 	goal:      #GoalID
 	statement: string
 	verify:    "test" | "manual" | error("verify は test か manual にしてください。")
@@ -66,8 +66,6 @@ import (
 	if mark != _|_ if mark == "undecided" {issue!: int}
 }
 
-// 番号を REQ- のまま SPEC に変えたもの。新しい仕様の番号は SPEC- にする。
-legacy_spec_ids: [...#ReqID] | *[]
 #Decision: {
 	kind:          "Decision"
 	id:            #DecID
@@ -102,7 +100,7 @@ nodes: [string]~(ID,_): #Node & {id: ID}
 #Pending: [#ReqID | #SpecID]: true
 pending: #Pending
 
-// パスの分類（REQ-pjre、REQ-2cmn）。ledger/paths.cue に「パスの先頭: 分類」で書く。先頭が "/" で終われば
+// パスの分類（SPEC-pjre、SPEC-2cmn）。ledger/paths.cue に「パスの先頭: 分類」で書く。先頭が "/" で終われば
 // そのディレクトリの下、そうでなければそのファイルに当たる。2 つ以上の先頭に当たるときは長く当たった方を使う。
 // 同じ先頭には分類を 1 つしか書けない（2 つ書くと定義ファイルの検査で失敗する）。
 // check・hard・contract に当たるパスが検査側、impl が実装側、free は数えない。
@@ -110,7 +108,7 @@ pending: #Pending
 paths: [string]:       #PathClass
 paths: [=~#BadPrefix]: error(#PrefixHint)
 
-// 変更の種類の分け方（REQ-3aqd）。paths と同じ書き方と当て方で、レビューの区分とは別に書く。
+// 変更の種類の分け方（SPEC-3aqd）。paths と同じ書き方と当て方で、レビューの区分とは別に書く。
 // どちらにも当たらないパスは「開発」になるので、書くのは product（配る物）と spec（仕様）だけ。
 #ChangeKind: "product" | "spec"
 kinds: [string]:       #ChangeKind
@@ -120,7 +118,7 @@ kinds: [=~#BadPrefix]: error(#PrefixHint)
 #BadPrefix:  #"^$|^/|//|(^|/)\.{1,2}(/|$)|[*\\]"#
 #PrefixHint: "パスの先頭は、リポジトリのルートからの書き方にしてください（例：src/、mise.toml）。先頭の / と ./、..、*、\\ は使えません。"
 
-// 差分で変わったパスと、その側（REQ-2cmn）。whyline check が git の差分と paths.cue から入れ、
+// 差分で変わったパスと、その側（SPEC-2cmn）。whyline check が git の差分と paths.cue から入れ、
 // 定義ファイルには書かない。分類に当たらないパスは入れない。
 #Side: "check" | "impl"
 changed: [string]: #Side

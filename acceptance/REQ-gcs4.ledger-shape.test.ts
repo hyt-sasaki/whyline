@@ -9,7 +9,6 @@ function run(...lines: string[]) {
   return check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, ...lines) }));
 }
 
-const legacy = 'legacy_spec_ids: ["REQ-0009"]';
 const categorized = (id: string, category: string) => REQ.replace("REQ-0001", id).replace(/}$/, `, category: "${category}"}`);
 const characteristic = (id: string, fields: string) =>
   `nodes: "${id}": {kind: "Characteristic", name: "n", scenario: "s", importance: "high", difficulty: "high", concerns: ["GOAL-0001"], ${fields}}`;
@@ -25,14 +24,14 @@ test("each malformed node is reported under its own ID", async (t) => {
     ["an unknown mark", "SPEC-0002", (id) => spec(id, 'mark: "free"')],
     ["an empty serves list", "SPEC-0003", (id) => spec(id, 'mark: "may", serves: []')],
     ["a goal in serves", "SPEC-0004", (id) => spec(id, 'mark: "may", serves: ["GOAL-0001"]')],
-    ["a non-legacy Req ID on a Spec", "REQ-0008", (id) => spec(id, 'mark: "may"')],
+    ["a Req ID on a Spec", "REQ-0008", (id) => spec(id, 'mark: "may"')],
     ["top without a rank", "CHAR-0001", (id) => characteristic(id, 'status: "top", checked_by: ["REQ-0001"]')],
     ["top without checked_by", "CHAR-0002", (id) => characteristic(id, 'status: "top", rank: 1')],
     ["top with an empty checked_by", "CHAR-0003", (id) => characteristic(id, 'status: "top", rank: 1, checked_by: []')],
     ["guarded with a rank", "CHAR-0004", (id) => characteristic(id, 'status: "guarded", rank: 1, checked_by: ["REQ-0001"]')],
     ["given up with a rank", "CHAR-0005", (id) => characteristic(id, 'status: "given_up", rank: 1')],
   ];
-  const result = run(legacy, ...cases.map(([, id, node]) => node(id)));
+  const result = run(...cases.map(([, id, node]) => node(id)));
   const ids = new Set(violations(result).filter(({ rule, verdict }) => rule === "REQ-gcs4" && verdict === "violation").map(({ id }) => id));
   for (const [name, id, node] of cases) {
     await t.test(name, () => assert.ok(ids.has(id), `${name}: missing ${id}\n${node(id)}\n${result.stderr}`));
@@ -84,9 +83,8 @@ test("each of the four allowed categories passes", () => {
   assertClean(run(...lines), lines.join("\n"));
 });
 
-test("a Spec may have a mark, serve a Req or use a listed legacy ID", () => {
-  const lines = [spec("SPEC-0001", 'mark: "undecided", issue: 3'), spec("SPEC-0002", 'mark: "may", serves: ["REQ-0001"]'),
-    spec("REQ-0009", 'mark: "may"'), legacy];
+test("a Spec may have a mark or serve a Req", () => {
+  const lines = [spec("SPEC-0001", 'mark: "undecided", issue: 3'), spec("SPEC-0002", 'mark: "may", serves: ["REQ-0001"]')];
   assertClean(run(...lines), lines.join("\n"));
 });
 

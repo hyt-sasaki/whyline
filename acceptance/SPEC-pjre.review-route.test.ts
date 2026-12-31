@@ -1,4 +1,4 @@
-// REQ-pjre: `whyline route` picks the heaviest review class that any changed path or the size of the diff
+// SPEC-pjre: `whyline route` picks the heaviest review class that any changed path or the size of the diff
 // asks for. The size limits and how deletions count are DEC-km0x.
 import assert from "node:assert/strict";
 import { test } from "node:test";
