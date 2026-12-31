@@ -279,7 +279,10 @@ test("check:deps と Oxlint が外部の読み込みと再公開をファイル�
     ["src/kernel/promises.ts", 'import { readFile } from "fs/promises"', node],
     ["src/kernel/reporters.ts", 'import type { spec } from "node:test/reporters"', node],
     ["src/kernel/worker.ts", 'import { Worker } from "node:worker_threads"', node],
-    ["src/tools/files.ts", 'export { readFileSync } from "node:fs"', node],
+    ["src/tools/files.ts", 'export { readFileSync } from "node:fs"', reexport],
+    ["src/external/files.ts", 'export { readFileSync } from "node:fs"', reexport],
+    ["src/external/files-mixed.ts", 'import { readFileSync } from "node:fs"; export * from "node:fs"; readFileSync("a")', reexport],
+    ["src/tools/worker.ts", 'export { Worker } from "node:worker_threads"', node],
   ];
   using dir = mkdtempDisposableSync(join(tmpdir(), "whyline-external-"));
   const cwd = dir.path;
