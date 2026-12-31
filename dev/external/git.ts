@@ -4,7 +4,8 @@ import { devNull } from "node:os";
 type Options = Pick<ExecFileSyncOptions, "cwd" | "env" | "stdio" | "timeout" | "maxBuffer">;
 
 export const noGitPrompt = { GIT_TERMINAL_PROMPT: "0" };
-export const localGit = { GIT_CONFIG_NOSYSTEM: "1", GIT_NO_LAZY_FETCH: "1", GIT_ALLOW_PROTOCOL: "file" };
+export const noLazyFetch = { GIT_NO_LAZY_FETCH: "1" };
+export const localGit = { ...noLazyFetch, GIT_CONFIG_NOSYSTEM: "1", GIT_ALLOW_PROTOCOL: "file" };
 export const offlineGit = { ...localGit, GIT_CONFIG_GLOBAL: devNull, GIT_ALLOW_PROTOCOL: "" };
 export const headCommand = "git rev-parse HEAD";
 
