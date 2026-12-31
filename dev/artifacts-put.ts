@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitOutput } from "./external/git.ts";
-import { pullShas, putArtifact, repo } from "./github/api.ts";
+import { github, pullShas, putArtifact, repo } from "./github/api.ts";
 
 const sha = /^[0-9a-f]{40}$/;
 const maxUrlBytes = 150;
@@ -29,8 +29,39 @@ function pullRef(endpoint: string): { base: string; head: string } {
   return { base, head };
 }
 
-function checkHtml(snapshot: string, base: string, head: string): void {
-  const check = (...args: string[]) => spawnSync("mise", ["run", "explainer:check", "--", snapshot, ...args], {
+type Pull = {
+  number: number; state: string; merged: boolean; base: { ref: string };
+  stack?: { id: number; position: number } | null;
+};
+
+function checkFixes(pr: string, fixes: string[]): void {
+  const read = (number: string) => github("GET", `pulls/${number}`) as Pull;
+  let current: Pull | undefined;
+  for (const number of fixes) {
+    const label = `直す PR：#${number}`;
+    if (number === pr) throw new Error(`${label} はこの PR 自身です。別の PR を指定してください。`);
+    let fix: Pull;
+    try {
+      fix = read(number);
+    } catch (error) {
+      throw new Error(`${label} を確認できません。Issue と PR の番号を取り違えていないか確認してください。\n${String(error)}`);
+    }
+    if (fix.number !== Number(number) || !(fix.state === "open" || fix.merged === true)) {
+      throw new Error(`${label} には、開いているかマージ済みの PR を指定してください。`);
+    }
+    if (fix.base.ref === "main") continue;
+    // 何段上でも、同じ Stack の中で位置が大きければこの PR の上にある。
+    current ??= read(pr);
+    const stack = current.stack;
+    if (!stack || !stack.id || fix.stack?.id !== stack.id || !(fix.stack.position > stack.position)) {
+      throw new Error(`${label} には、この PR の上に積んだ PR か main から出した PR を指定してください。`);
+    }
+  }
+}
+
+function checkHtml(snapshot: string, base: string, head: string): string[] {
+  const fixes = snapshot + ".json";
+  const check = (...args: string[]) => spawnSync("mise", ["run", "explainer:check", "--", snapshot, "--fixes", fixes, ...args], {
     encoding: "utf8", timeout: 120_000,
   });
   let result = check();
@@ -41,6 +72,7 @@ function checkHtml(snapshot: string, base: string, head: string): void {
   process.stderr.write(result.stderr ?? "");
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error("explainer の検査が通らなかったため、載せませんでした。");
+  return JSON.parse(readFileSync(fixes, "utf8"));
 }
 
 function put([pr, name, file, ...extra]: string[]): void {
@@ -59,8 +91,11 @@ function put([pr, name, file, ...extra]: string[]): void {
     const snapshot = join(dir, explainer ? "explainer.html" : "artifact.md");
     writeFileSync(snapshot, body);
     if (explainer) {
-      checkHtml(snapshot, base, head);
-      writeFileSync(snapshot, `${body}\n<!-- explainer-check: ok ${head} -->\n`);
+      const fixes = checkHtml(snapshot, base, head);
+      const checked = readFileSync(snapshot, "utf8");
+      if (checked !== body) checkUrls(checked);
+      checkFixes(pr, fixes);
+      writeFileSync(snapshot, `${checked}\n<!-- explainer-check: ok ${head} -->\n`);
     }
 
     const current = pullRef(endpoint);

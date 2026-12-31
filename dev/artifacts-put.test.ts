@@ -10,14 +10,28 @@ const head = "a".repeat(40);
 const base = "b".repeat(40);
 const cli = fileURLToPath(new URL("./artifacts-put.ts", import.meta.url));
 
-function run(t: TestContext, name: string, body: string, checkExit = "0") {
+type Report = { fixes: string[]; pulls: Record<number, unknown> };
+
+function run(t: TestContext, name: string, body: string, checkExit = "0", report?: Report) {
   const dir = mkdtempSync(join(tmpdir(), "whyline-artifacts-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const stub = (command: string, script: string) => writeFileSync(join(dir, command), "#!/bin/sh\nset -eu\n" + script,
     { mode: 0o700 });
   stub("git", 'printf "%s\\n" "$TEST_HEAD"');
-  stub("mise", 'test "$*" != ""\nprintf "%s" "$*" > "$TEST_DIR/check-call"\nexit "$TEST_CHECK_EXIT"');
+  for (const [number, pull] of Object.entries(report?.pulls ?? {})) {
+    writeFileSync(join(dir, "pull-" + number), JSON.stringify(pull));
+  }
+  stub("mise", `printf "%s" "$*" > "$TEST_DIR/check-call"
+test "$5" = --fixes
+printf "%s" "$TEST_FIXES" > "$6"
+if [ "$TEST_FIXES" != '[]' ]; then printf "<table>基準</table>" >> "$4"; fi
+exit "$TEST_CHECK_EXIT"`);
   stub("gh", `echo "$*" >> "$TEST_DIR/gh-calls"
+if [ "$2" = --hostname ]; then
+  test "$5" = GET
+  cat "$TEST_DIR/pull-\${6##*/}"
+  exit
+fi
 if [ "$2" != -X ]; then
   printf '%s\\t%s\\n' "$TEST_BASE" "$TEST_HEAD"
   exit
@@ -34,7 +48,7 @@ done`);
   const { status, stderr } = spawnSync(process.execPath, [cli, "1", name, file], {
     encoding: "utf8",
     env: { ...process.env, PATH: dir + ":" + process.env.PATH, TEST_DIR: dir,
-      TEST_HEAD: head, TEST_BASE: base, TEST_CHECK_EXIT: checkExit },
+      TEST_HEAD: head, TEST_BASE: base, TEST_CHECK_EXIT: checkExit, TEST_FIXES: JSON.stringify(report?.fixes ?? []) },
   });
   return { status, stderr, dir, file };
 }
@@ -56,6 +70,49 @@ test("載せるタスクは検査が失敗したら PUT せず、成功した本
   assert.equal(commit_oid, head);
   assert.equal(readFileSync(pass.file, "utf8"), html);
 });
+
+const pull = (number: number, ref: string, state: "open" | "merged" | "closed", position?: number, id = 10) => ({
+  number, base: { ref }, state: state === "open" ? "open" : "closed", merged: state === "merged",
+  stack: position ? { id, position } : null,
+});
+
+test("直す PR は、main 向けも同じ Stack の何段上でも、開いているかマージ済みなら差し込み後の解説を載せる", t => {
+  const html = "<p>結合</p>";
+  const result = run(t, "explainer", html, "0", {
+    fixes: ["2", "3", "4", "5", "6"],
+    pulls: {
+      1: pull(1, "main", "open", 1),
+      2: pull(2, "main", "open"), 3: pull(3, "main", "merged"),
+      4: pull(4, "this", "open", 2), 5: pull(5, "above", "open", 3), 6: pull(6, "higher", "merged", 4),
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const calls = readFileSync(join(result.dir, "gh-calls"), "utf8");
+  for (const number of [1, 2, 3, 4, 5, 6]) assert.match(calls, new RegExp(`GET .*/pulls/${number}\\n`));
+  assert.equal(readFileSync(join(result.dir, "uploaded"), "utf8"),
+    `${html}<table>基準</table>\n<!-- explainer-check: ok ${head} -->\n`);
+  assert.equal(readFileSync(result.file, "utf8"), html);
+});
+
+for (const [name, number, fix, diagnostic] of [
+  ["マージせず閉じた PR", "3", pull(3, "main", "closed"), /マージ済み/],
+  ["Issue", "3", undefined, /Issue/],
+  ["この PR 自身", "1", undefined, /自身/],
+  ["無関係のブランチ", "3", pull(3, "other", "open"), /上に積んだ/],
+  ["別の Stack の上", "3", pull(3, "other", "merged", 3, 11), /上に積んだ/],
+  ["同じ Stack の下", "3", pull(3, "lower", "open", 1), /上に積んだ/],
+] as const) {
+  test(`直す PR に ${name} を含むと載せない`, t => {
+    const result = run(t, "explainer", "<p>結合</p>", "0", {
+      fixes: ["2", number],
+      pulls: { 1: pull(1, "below", "open", 2), 2: pull(2, "main", "merged"), ...(fix && { 3: fix }) },
+    });
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, new RegExp(`直す PR：#${number}`));
+    assert.match(result.stderr, diagnostic);
+    assert.doesNotMatch(readFileSync(join(result.dir, "gh-calls"), "utf8"), /PUT/);
+  });
+}
 
 test("日本語が続く 193 バイトの行は GitHub への問い合わせ前に止め、リンクの後ろに空白を入れると載せる", (t) => {
   const link = "[集計](https://github.com/hyt-sasaki/whyline/blob/d8d190d/dev/dashboard/data.ts)";
