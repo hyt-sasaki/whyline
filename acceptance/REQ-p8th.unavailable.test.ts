@@ -22,7 +22,7 @@ function notified({ status, stdout, stderr }: Answer, label: string) {
   assert.ok(typeof additionalContext === "string" && additionalContext.trim() !== "", label);
 }
 
-test("選んだ決まりを評価できないときは、止めずに毎回知らせ、whyline check は評価できないを返す", async (t) => {
+test("選んだルールを評価できないときは、止めずに毎回知らせ、whyline check は評価できないを返す", async (t) => {
   const command = "git reset --hard";
   const rules = { "shell.rego": chosen("git_reset_hard") };
   const good = product(t, rules);

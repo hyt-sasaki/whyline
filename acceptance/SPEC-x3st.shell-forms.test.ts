@@ -66,11 +66,11 @@ before(async () => {
 
 const commandLines = (commands: Command[]) => commands.map(({ argv }) => argv.join(" "));
 
-test("前に付くコマンドを外して、実行されるコマンドを決まりに渡す", () => {
+test("前に付くコマンドを外して、実行されるコマンドをルールに渡す", () => {
   assert.deepEqual(commandLines(seen.prefixed), Object.values(PREFIXED));
 });
 
-test("文字列で受け取ったコマンドを読み解いて、決まりに渡す", () => {
+test("文字列で受け取ったコマンドを読み解いて、ルールに渡す", () => {
   assert.deepEqual(commandLines(seen.text), Object.values(AS_TEXT));
 });
 
