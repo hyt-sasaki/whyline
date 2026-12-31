@@ -38,7 +38,7 @@ const AS_TEXT = {
 };
 const HOME_OUTSIDE = ["$HOME", '"$HOME/a"', "${HOME}/b", '"${HOME}"/c'];
 const HOME_NOT = ["'$HOME/d'", "$HOMEPAGE/e", "$OTHER/f", "inside"];
-const MOVED = ["mise -C .. exec -- rm -rf a", "mise x -C .. -- rm -rf b", "mise --cd=.. exec -c 'rm -rf c'", "rm -rf d"];
+const MOVED = ["mise -C .. exec -- rm -rf a", "mise x -C .. -- rm -rf b", "mise --cd=.. exec -c 'rm -rf c'", "mise x -c 'rm -rf d' -C ..", "rm -rf e"];
 
 const scenes = {
   prefixed: Object.keys(PREFIXED),
@@ -88,7 +88,8 @@ test("mise の -C で移った先を、コマンドが動く場所にする", ()
     { argv: "rm -rf a", cwd: dirname(dir), outside: ["a"] },
     { argv: "rm -rf b", cwd: dirname(dir), outside: ["b"] },
     { argv: "rm -rf c", cwd: dirname(dir), outside: ["c"] },
-    { argv: "rm -rf d", cwd: dir, outside: [] },
+    { argv: "rm -rf d", cwd: dirname(dir), outside: ["d"] },
+    { argv: "rm -rf e", cwd: dir, outside: [] },
   ]);
 });
 
