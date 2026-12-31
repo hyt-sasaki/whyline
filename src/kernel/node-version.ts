@@ -2,13 +2,15 @@ import { readFileSync } from "node:fs";
 
 // This module must load before any syntax or feature that requires a newer Node.js.
 function checkVersion(): string | undefined {
+  const source = import.meta.url.endsWith(".ts");
   let range: unknown;
   try {
-    const manifest = readFileSync(new URL("../../package.json", import.meta.url), "utf8");
-    range = JSON.parse(manifest)?.engines?.node;
+    const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
+    // A standalone source tree can have just a module scope, with no package or engine declaration.
+    if (source && pkg?.type === "module" && pkg.name === undefined && pkg.engines === undefined) return;
+    range = pkg?.engines?.node;
   } catch (error) {
-    // A source-only copy of the CLI can run without a package. An installed kit cannot.
-    if (import.meta.url.endsWith(".ts") && (error as NodeJS.ErrnoException).code === "ENOENT") return;
+    if (source && (error as NodeJS.ErrnoException).code === "ENOENT") return;
     return "whyline の package.json を読み取れません。";
   }
   const minimum = typeof range === "string" && /^>=(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(range);

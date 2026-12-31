@@ -106,7 +106,7 @@ test("the packed CLI and both hooks report an unsupported Node.js even if it rej
     const supported = check();
     assert.equal(supported.status, 0, supported.stderr);
     assert.notEqual(supported.stdout.trim(), "");
-    for (const range of ["^1.2.3", ">=1.2", ">=1.2.3 || >=2.0.0", null]) {
+    for (const range of ["^1.2.3", ">=1.2", ">=1.2.3 || >=2.0.0", null, undefined]) {
       requireNode(range);
       const bad = check();
       assert.equal(bad.status, 2, bad.stderr);
