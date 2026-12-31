@@ -21,6 +21,18 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(Edit|Write|NotebookEdit|apply_patch)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "git -c 'alias.whyline-guard=!f() { while [ ! -f \"$1\" ]; do parent=$(dirname \"$PWD\") && [ \"$PWD\" != \"$parent\" ] && cd \"$parent\" || break; done; sh \"$1\" edit-feedback || exit 1; }; f' whyline-guard ./guard.sh",
+            "timeout": 2
+          }
+        ]
+      }
     ]
   }
 }

@@ -1,6 +1,6 @@
 import { globSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import { baseCommit } from "./check-base.ts";
+import { baseCommit } from "./external/check-base.ts";
 import { tryExportCue } from "./external/cue.ts";
 import { git } from "./external/git.ts";
 

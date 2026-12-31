@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { github, list, type Api } from "./api.ts";
+import { github, list, type Api } from "../github/api.ts";
+import { readWorkflowEvent } from "../github/ci.ts";
 
 type Pull = {
   number: number;
@@ -25,7 +25,7 @@ export function reviewTarget(api: Api, run: Run) {
 }
 
 if (import.meta.main) {
-  const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH!, "utf8"));
+  const event = readWorkflowEvent<{ workflow_run: Run }>(process.env);
   const { number, base } = reviewTarget(github, event.workflow_run);
   console.log(`number=${number}\nbase=${base}`);
 }

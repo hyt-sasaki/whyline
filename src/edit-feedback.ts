@@ -1,10 +1,11 @@
 import { notifyAfterEdit } from "./external/agent-hook.ts";
 import { tuneCueForHook } from "./external/cue.ts";
-import { disableLazyFetch } from "./external/git.ts";
+import { disableLazyFetch, useHookProject } from "./external/git.ts";
 import { CANNOT_EVALUATE_PREFIX } from "./kernel/evaluability.ts";
 import { check } from "./tools/check.ts";
 
 try {
+  useHookProject();
   disableLazyFetch();
   tuneCueForHook();
   const { entries } = await check([]);
@@ -17,7 +18,8 @@ try {
       // Keep each diagnostic with its fix within Claude Code's context limit.
       if (summary.length + details.length + detail.length <= 10_000) details += detail;
     }
-    const additionalContext = summary + (details || "\n全件は mise exec -- node src/main.ts check で確認してください。");
+    const cli = import.meta.filename.endsWith(".ts") ? "node src/main.ts" : "./node_modules/.bin/whyline";
+    const additionalContext = summary + (details || `\n全件は mise exec -- ${cli} check で確認してください。`);
     console.log(notifyAfterEdit(additionalContext));
   }
 } catch (error) {

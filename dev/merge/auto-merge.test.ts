@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
 import { fixture } from "../dashboard/fixture.ts";
-import { repo, type Api } from "./api.ts";
+import { repo, type Api } from "../github/api.ts";
 import { merge, select } from "./auto-merge.ts";
 import { mergeTarget, type Completion } from "./merge-target.ts";
 import { autoRoute } from "./review-route.ts";
@@ -64,10 +64,12 @@ function ready() {
 }
 
 type State = ReturnType<typeof ready>["state"];
+const bottom = { base: { ref: "main" }, position: 1, size: 3 };
 const apply: [string, (s: State) => void][] = [
   ["fork", s => { s.pull.head.repo.full_name = "other/fork"; }],
   ["異なる base リポジトリ", s => { s.pull.base.repo.full_name = "other/fork"; }],
   ["main 以外", s => { s.pull.base.ref = "other"; }],
+  ["Stacked PR の一番下", s => { s.pull.stack = bottom; }],
   ["fork の ID", s => { s.pull.head.repo.id++; }],
   ["head が更新された", s => { s.pull.head.sha = other; }],
   ["PR 番号違い", s => { s.pull.number++; }],
@@ -105,6 +107,7 @@ const apply: [string, (s: State) => void][] = [
   ["再判定の後に main が進んだ", s => { s.ref.object.sha = other; }],
   ["直前に push", s => { s.late = { head: { ...s.pull.head, sha: other } }; }],
   ["直前に行き先を変更", s => { s.late = { base: { ...s.pull.base, ref: "other" } }; }],
+  ["直前に Stacked PR に加わった", s => { s.late = { stack: bottom }; }],
   ["直前に本文を変更", s => { s.late = { body: s.pull.body + "\n変更" }; }],
   ["直前に gate-override", s => { s.late = { labels: [{ name: "gate-override" }] }; }],
   ["直前に下書き", s => { s.late = { draft: true }; }],

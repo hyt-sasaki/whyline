@@ -1,10 +1,10 @@
-import { appendFileSync, readFileSync } from "node:fs";
 import { setTimeout } from "node:timers/promises";
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
 import { references } from "../dashboard/data.ts";
 import { sha, turn } from "../dashboard/turn.ts";
 import { validId, type GitHubPull } from "../roadmap/roadmap.ts";
-import { github, repo, type Api } from "./api.ts";
+import { github, repo, type Api } from "../github/api.ts";
+import { checkMergeSource, readWorkflowEvent, writeWorkflowOutput } from "../github/ci.ts";
 import { mergeTarget, validTarget, type Candidate, type Completion, type Target } from "./merge-target.ts";
 import { autoRoute } from "./review-route.ts";
 
@@ -30,6 +30,8 @@ export async function select(api: Api, event: Completion, wait = () => setTimeou
 }
 
 function samePull(pr: Pull, target: Target) {
+  // 一番下の PR も base は main。Stacked PR は管理者が一番上からまとめてマージする。
+  if (pr.stack !== undefined && pr.stack !== null) return false;
   return pr.number === target.number && pr.state === "open" && pr.head.repo?.full_name === repo &&
     validId(pr.base.repo.id) && pr.head.repo.id === pr.base.repo.id &&
     pr.base.repo.full_name === repo && pr.base.ref === "main" && pr.head.sha === target.head &&
@@ -97,15 +99,12 @@ export function merge(api: Api, target: Candidate, required: ReturnType<typeof r
 if (import.meta.main) {
   try {
     const env = process.env;
-    if (env.GITHUB_ACTIONS !== "true" || env.GITHUB_REPOSITORY !== repo || env.GITHUB_REF !== "refs/heads/main" ||
-        env.GITHUB_EVENT_NAME !== "workflow_run" || !env.GITHUB_SHA || !sha.test(env.GITHUB_SHA) || !env.GH_TOKEN?.trim()) {
-      throw new Error();
-    }
-    const event: Completion = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH!, "utf8"));
+    checkMergeSource(env, sha);
+    const event = readWorkflowEvent<Completion>(env);
     if (process.argv[2] === "select") {
       const result = await select(github, event);
       if (typeof result === "string") console.log(result);
-      else appendFileSync(env.GITHUB_OUTPUT!, `target=${JSON.stringify(result)}\n`);
+      else writeWorkflowOutput(env, "target", result);
     } else if (process.argv[2] === "merge") {
       const target = mergeTarget(github, event);
       const candidate: Candidate = JSON.parse(env.CANDIDATE!);

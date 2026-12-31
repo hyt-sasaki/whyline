@@ -82,6 +82,17 @@ type Example = {
 
 const marker = (id: string) => 'package ledger\npending: "REQ-' + id + '": true\n';
 const extra = 'paths: "other/": "contract"\n';
+// Give each command its own file so a simpler command cannot hide a missed reference.
+const tasks = [
+  "node dev/a.ts", "node ./dev/a.ts", 'node "dev/a.ts"', "node 'dev/a.ts'",
+  "./dev/a.ts", "true && node dev/a.ts", "node --no-warnings dev/a.ts", "node --import ./tools/x.mjs dev/a.ts",
+  "FOO=1 node dev/a.ts", "env X=1 node dev/a.ts", "mise exec -- node dev/a.ts", "timeout 5 node dev/a.ts",
+  "(node dev/a.ts)", "if true; then node dev/a.ts; fi", "$(node dev/a.ts)", "npx tsx dev/a.ts",
+  "bash -c 'node dev/a.ts'", "env X=1 sh -c 'node dev/a.ts'", "node --import=./tools/y.mjs dev/a.ts",
+].map((name, i) => {
+  const path = `tools/task-${i}.ts`;
+  return { name, path, run: name.replace("dev/a.ts", path), check: true };
+});
 const groups: Record<string, Example[]> = {
   "only deletion of a pending marker can accompany implementation changes": [
     { name: "remove", path: "ledger/pending/REQ-0001.cue", check: false, before: marker("0001"), after: null },
@@ -95,6 +106,27 @@ const groups: Record<string, Example[]> = {
   "mise detects a literal script in a TOML multiline string and array": [
     { name: "string", path: "tools/string.ts", check: true },
     { name: "array", path: "tools/array.ts", check: true },
+  ],
+  "tasks include the loaded modules and scripts, not comments, examples or script arguments": [
+    ...tasks,
+    { path: "tools/x.mjs", check: true },
+    { path: "tools/y.mjs", check: true },
+    { path: "tools/package.ts", check: true },
+    { path: "tools/example.ts", check: false },
+    { path: "tools/comment.ts", check: false },
+    { path: "tools/argument.ts", check: false },
+  ],
+  "tasks count local wrappers as well as the scripts they run": [
+    { path: "tools/rtk", check: true },
+    { path: "tools/env", check: true },
+    { path: "dev/a.ts", check: true },
+    { path: "tools/timeout", check: true },
+    { path: "tools/timed.ts", check: true },
+  ],
+  "hooks read shell bodies but keep exec arguments literal": [
+    { path: "tools/nested.ts", check: true },
+    { path: "tools/space ; name.ts", check: true },
+    { path: "tools/literal.ts", check: false },
   ],
   "acceptance imports and whole literal fixture paths count, but not code samples or folders": [
     { path: "data/project.json", check: true },
@@ -133,12 +165,22 @@ function snapshot(t: TestContext, check: boolean) {
     "ledger/paths.cue": `package ledger
 paths: {"src/work.ts": "impl", "ledger/": "contract", "mise.toml": "hard", "mise.lock": "hard", ".github/": "hard",
   "src/": "free", "acceptance/": "free", "data/": "free", "sample/": "free", "samples/": "free",
-  "examples/": "free", "tools/": "free", "support/": "free", ".gitignore": "free"}
+  "examples/": "free", "tools/": "free", "dev/": "free", "support/": "free", ".gitignore": "free",
+  "package.json": "hard", ".codex/": "check"}
 `,
     "ledger/requests.cue": "package ledger\n" + ["0002", "0003", "0004", "0005"].map(id =>
       `nodes: "REQ-${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}\n`).join(""),
     "src/work.ts": "\n",
-    "mise.toml": '[tasks.string]\nrun = """\nnode tools/string.ts\n"""\n[tasks.array]\nrun = [\n "echo ignore",\n "node tools/array.ts",\n]\n',
+    "mise.toml": '[tasks.string]\nrun = """\nnode tools/string.ts\n"""\n[tasks.array]\nrun = [\n "echo ignore",\n "node tools/array.ts",\n]\n'
+      + `[tasks.commands]\nrun = ${JSON.stringify(tasks.map(task => task.run))}\n`
+      + '[tasks.local]\nrun = ["./tools/rtk test", "./tools/env node dev/a.ts", "env ./tools/timeout 5 node tools/timed.ts"]\n'
+      + '[tasks.other]\nrun = "echo tools/example.ts && node tools/string.ts tools/argument.ts # node tools/comment.ts"\n',
+    "package.json": JSON.stringify({ scripts: { test: "env X=1 node tools/package.ts" } }),
+    ".codex/hooks.json": JSON.stringify({ hooks: { PreToolUse: [{ hooks: [
+      { command: "bash -lc 'node tools/nested.ts'" },
+      { command: "node", args: ["${ROOT}/tools/space ; name.ts"] },
+      { command: "bash", args: ["-c", "node tools/literal.ts"] },
+    ] }] } }),
     "acceptance/flows/read.test.ts": [
       'import { readFileSync } from "node:fs";',
       'import "./helper.ts";',

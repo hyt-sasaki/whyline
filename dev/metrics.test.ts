@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -21,6 +21,21 @@ function audit(startedAt: string, checkMs: number, whylineCheckMs: number): Week
     version: 1, ref: "origin/main", commit: "a".repeat(40), startedAt, checkMs, whylineCheckMs,
     tests: [{ id: ["one.test.ts", ["a"], 1], durationMs: 1 }],
   };
+}
+
+// #376 の旧報告は週次点検の出力から独立した入力例として残す。
+function legacyReport({ commit, startedAt, checkMs, whylineCheckMs }: WeeklyRun): string {
+  return [
+    `main \`${commit}\`（${startedAt}）`,
+    `\`mise run check\` 全体 ${checkMs} ms（テスト 1 件）、うち \`whyline check\` ${whylineCheckMs.toFixed(0)} ms`,
+    "",
+    `<!-- whyline-weekly-durations: {"version":1,"ref":"origin/main","commit":"${commit}","startedAt":"${startedAt}","tests":[[["one.test.ts",["a"],1],1]]} -->`,
+  ].join("\n");
+}
+
+// 履歴と GitHub の応答はテストごとに分け、子プロセスには mise が用意したコンパイルキャッシュだけを引き継ぐ。
+function cliEnv(dir: string, timezone: string) {
+  return { PATH: dir + ":" + process.env.PATH, TZ: timezone, NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE };
 }
 
 function fixture(t: TestContext) {
@@ -50,7 +65,7 @@ cat "$page"
   page("prs-1", []);
   const run = (status: 0 | 1, ...args: string[]) => {
     const result = spawnSync(process.execPath, ["--import", "./clock.mjs", cli, ...args], {
-      cwd: dir, encoding: "utf8", env: { PATH: dir + ":" + process.env.PATH, TZ: "America/Los_Angeles" },
+      cwd: dir, encoding: "utf8", env: cliEnv(dir, "America/Los_Angeles"),
     });
     assert.equal(result.status, status, result.stderr);
     if (!status) return result.stdout;
@@ -76,7 +91,9 @@ for (const missing of [["inconsistency"], ["gate-override"], ["inconsistency", "
 test("報告書を読む前にラベルを確認する。ヘルプには GitHub への接続が要らない", (t) => {
   const { page, run, calls } = fixture(t);
   page("labels-1", []);
-  assert.match(run(0, "--help"), /inconsistency.*gate-override/);
+  const help = run(0, "--help");
+  assert.match(help, /inconsistency.*gate-override/);
+  assert.match(help, /mise run metrics -- durations\.jsonl/);
   assert.match(run(1, "存在しない報告書.md"), /未登録/);
   assert.deepEqual(calls(), ["labels-1"]);
 });
@@ -147,10 +164,12 @@ test("PR 一覧の取得が途中で失敗したら、取得済みの Issue も�
   assert.match(run(1), /GitHub の GET issues.*gate-override.*page=2/);
 });
 
-test("履歴と報告書の重複を除き、週内で最後に始めた点検の二つの時間を表示する", (t) => {
+test("履歴と報告書の重複を除き、週内で最後に始めた点検の二つの時間を表示する", async (t) => {
   const { dir, history, run } = fixture(t);
-  const first = recordWeekly(history, audit(monday, 9000, 420.5), true);
-  const last = recordWeekly(join(dir, "other.jsonl"), audit("2026-12-21T09:00:00Z", 10000, 450), true);
+  const current = audit(monday, 9000, 420.5);
+  await recordWeekly(history, current, true);
+  const first = legacyReport(current);
+  const last = legacyReport(audit("2026-12-21T09:00:00Z", 10000, 450));
   writeFileSync(join(dir, "前回の 報告書.md"), first.replaceAll("\n", "\r\n"));
   writeFileSync(join(dir, "今回.md"), last);
   const saved = readFileSync(history, "utf8");
@@ -164,18 +183,44 @@ test("履歴と報告書の重複を除き、週内で最後に始めた点検�
 
 test("履歴のないクローンでも報告書を読める。記録のない週と実測 0 ms を区別する", (t) => {
   const { dir, history, run } = fixture(t);
-  const file = join(dir, "other.jsonl");
-  writeFileSync(join(dir, "前回.md"), recordWeekly(file, audit("2026-12-06T14:59:59Z", 5000, 300), true));
-  writeFileSync(join(dir, "今回.md"), recordWeekly(file, audit(sunday, 0, 0), true));
+  writeFileSync(join(dir, "前回.md"), legacyReport(audit("2026-12-06T14:59:59Z", 5000, 300)));
+  writeFileSync(join(dir, "今回.md"), legacyReport(audit(sunday, 0, 0)));
   const table = run(0, "前回.md", "今回.md");
   assert.match(table, /2026-12-07 \| 0 \| 0 \| 0 \| 記録なし \| 記録なし/);
   assert.match(table, /2026-12-14 \| 0 \| 0 \| 1 \| 0 \| 0/);
   assert.equal(existsSync(history), false);
 });
 
-test("同じ点検でミリ秒に丸めても時間が違うときは表を出さない", (t) => {
+test("週次点検が書いた durations.jsonl だけを別のクローンに渡すと、2 つの時間を集計できる", (t) => {
+  const source = fixture(t);
   const { dir, history, run } = fixture(t);
-  const report = recordWeekly(history, audit(monday, 9000, 420.5), true);
+  // 検査の開始を clock.mjs が返す終了時刻の 9 秒前に固定し、点検コマンドに記録を書かせる。
+  const current = audit("2026-12-21T23:59:51.000Z", 9000, 420.5);
+  writeFileSync(join(source.dir, "mise"), `#!/bin/sh
+set -eu
+echo '${current.commit}' > "$WHYLINE_WEEKLY_DIR/commit"
+touch -t 202612212359.51 "$WHYLINE_WEEKLY_DIR/commit"
+echo '${current.whylineCheckMs}' > "$WHYLINE_WEEKLY_DIR/whyline-ms"
+echo '${JSON.stringify(current.tests)}' > "$WHYLINE_WEEKLY_DIR/tests.jsonl"
+`, { mode: 0o700 });
+  execFileSync(process.execPath, ["--import", "./clock.mjs", join(import.meta.dirname, "audit-weekly.ts")], {
+    cwd: source.dir, stdio: "pipe", env: cliEnv(source.dir, "UTC"),
+  });
+  assert.deepEqual(JSON.parse(readFileSync(source.history, "utf8")), current);
+  const file = join(dir, "durations.jsonl");
+  copyFileSync(join(source.dir, ".git", "whyline-weekly", current.startedAt, "durations.jsonl"), file);
+  assert.equal(existsSync(history), false);
+  const table = run(0, "durations.jsonl");
+  assert.match(table, /2026-12-21 \| 0 \| 0 \| 1 \| 421 \| 9000 \|/);
+  assert.match(table, /mise run metrics -- durations\.jsonl/);
+  assert.equal(existsSync(history), false);
+});
+
+test("同じ点検でミリ秒に丸めても時間が違うときは表を出さない", async (t) => {
+  const { dir, history, run } = fixture(t);
+  const current = audit(monday, 9000, 420.5);
+  await recordWeekly(history, current, true);
+  const report = legacyReport(current);
   writeFileSync(join(dir, "不一致.md"), report.replace("421 ms", "422 ms"));
   assert.match(run(1, "不一致.md"), /同じ点検で所要時間が一致しません/);
 });
