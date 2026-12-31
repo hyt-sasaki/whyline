@@ -250,10 +250,12 @@ test("管理者の番には最初の段落と、現 head の cross-review が通
 test("「次」は、ほかのマイルストーンの優先の印がある Issue より、進行中のマイルストーンの印のない Issue を先に並べる", () => {
   const { api, issues } = fixture();
   const stage = (status: string) => current.board.stages.find(s => s.goal.status === status)!.number;
-  for (const [id, number] of [[12, stage("active")], [21, stage("planned")]]) {
-    issues.find(i => i.number === id)!.milestone!.number = number;
+  for (const [id, number, labels] of [[12, stage("planned"), [{ name: "priority:high" }]], [21, stage("active"), []]] as const) {
+    const issue = issues.find(i => i.number === id)!;
+    issue.milestone!.number = number;
+    issue.labels = [...labels];
   }
-  assert.deepEqual(ids(dashboard(api, now, source).lanes[0].next), [12, 21]);
+  assert.deepEqual(ids(dashboard(api, now, source).lanes[0].next), [21, 12]);
 });
 
 test("先送りの Issue は依存先が閉じても「次」に入らず、ほかの Issue の依存先として残る", () => {
