@@ -25,7 +25,7 @@ function run(lines: string[], untracked?: string) {
   }
 }
 
-test("a prefix under an existing top directory that matches no file is a violation", () => {
+test("いちばん上のフォルダーはあるのに、当たるファイルがないパスを書くと、違反になる", () => {
   const bad = run([
     `paths: "src/": "impl"`,
     `paths: "src/kernal/": "check"`, // misspelled directory

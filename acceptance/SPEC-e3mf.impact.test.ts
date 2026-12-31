@@ -12,7 +12,7 @@ for (const [from, expected, why] of [
   ["DEC-000a", ["REQ-0001", "REQ-0003"], "deferred_by でその DEC を指す GOAL の REQ と、depends_on でその DEC を参照する決定から辿った REQ"],
   ["DEC-000b", [], "ほかから参照されない決定は、影響を受ける REQ がない"],
 ] as const) {
-  test(`query impact ${from}：${why}`, () => {
+  test(`query impact ${from} で出す REQ：${why}`, () => {
     const result = query(repo, "impact", from);
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(reqs(result), expected, result.lines.join("\n"));

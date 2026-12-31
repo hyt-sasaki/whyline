@@ -48,7 +48,7 @@ for (const { name, args } of [
   });
 }
 
-test("whyline init with wrong arguments cannot be evaluated and writes nothing", () => {
+test("whyline init に不正な引数を渡すと、評価できないと知らせ、何も書かない", () => {
   for (const args of [["unknown"], [""], ["--help"], ["unknown", "extra"]]) {
     const cwd = makeRepo({ "src/main.ts": "\n" });
     const run = spawnSync(process.execPath, [join(KIT, "src/main.ts"), "init", ...args], { cwd, encoding: "utf8", timeout: 60_000 });

@@ -41,7 +41,7 @@ const BASE = {
   "docs/note.md": "\n",
 };
 
-test("a diff that touches both the check side and the implementation side is a violation", () => {
+test("検査側と実装側の両方を変えた差分は、違反になる", () => {
   const dir = makeRepo(BASE);
   const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
   // A marker must keep naming the REQ in its file name.
