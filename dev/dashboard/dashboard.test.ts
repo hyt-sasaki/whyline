@@ -5,9 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { repo, type Api } from "../github/api.ts";
+import { references } from "../issue-pr/body.ts";
 import { updateRoadmap } from "../roadmap/issue.ts";
 import { pages, pinnedIssue } from "../roadmap/roadmap.ts";
-import { dashboard, references } from "./data.ts";
+import { dashboard } from "./data.ts";
 import { dependencyTree, mergeOrder } from "./graph.ts";
 import { html } from "./html.ts";
 import { project } from "./progress.ts";
@@ -29,8 +30,7 @@ test("M1〜M6 の Issue が完了のみでも 0 件でも、管理者の判断�
     [1, 27, 7], [2, 2, 1], [3, 1, 1], [4, 0, 0], [5, 1, 0], [6, 1, 0],
   ]);
   assert.deepEqual(ids(data.decisions), [60, 63]);
-  assert.deepEqual(ids(data.mergeable), [101, 102]);
-  assert.deepEqual(ids(data.drafts), [103]);
+  assert.deepEqual(ids(data.inPlace("管理者の対応待ち")), [101, 102]);
 });
 
 test("先に入れる PR は指定の行だけから読み、重複、コメント、コード例、別のリポジトリを除く", () => {
@@ -46,22 +46,20 @@ test("先に入れる PR は指定の行だけから読み、重複、コメン�
   assert.deepEqual(references(null, "before"), []);
 });
 
-test("先に入れる PR が開いている間だけ番号を出し、下書きや検査待ちをマージの件数に加えない", () => {
+test("先に入れる PR が開いている間だけ「ほかの作業待ち」に入れ、題名と番号を出す", () => {
   const f = mapFixture();
   f.pulls[0].body += "\n- 先に入れる PR：#102、#103、#102、#101、#20、#104、#999（順に反映）";
-  const requests = () => {
+  const waiting = () => {
     const d = dashboard(f.api, now, f.project);
-    const section = html(d, null).match(/<section id="requests">([^]*?)<\/section>/)![1];
-    return { order: ids(d.mergeable), other: d.otherOpen, notes: text(section).match(/先に #\d+/g) ?? [] };
+    return [ids(d.inPlace("管理者の対応待ち")), d.inPlace("ほかの作業待ち").map(p => [p.number, p.reason, ids(p.related)])];
   };
-  assert.deepEqual(requests(), { order: [102, 101], other: 1, notes: ["先に #102", "先に #103"] });
-  f.evidence.get(102)!.node.statusCheckRollup.state = "PENDING";
-  assert.deepEqual(requests(), { order: [101], other: 2, notes: ["先に #102", "先に #103"] });
-  f.pulls[1].state = "closed";
-  f.pulls[1].merged_at = "2026-12-22T02:00:00Z";
-  assert.deepEqual(requests(), { order: [101], other: 1, notes: ["先に #103"] });
-  f.pulls[2].state = "closed";
-  assert.deepEqual(requests(), { order: [101], other: 0, notes: [] });
+  assert.deepEqual(waiting(), [[102], [[101, "先に入れる PR", [102, 103]]]]);
+  assert.match(text(html(dashboard(f.api, now, f.project), null)),
+    /ほかの作業待ち 1 本 check で 差分 を検査する（#101） check で 差分 を検査する 先に入れる PR：「レビュー資料を見直す」（#102）、「開発の手順をそろえる」（#103）（M1。#101）/);
+  Object.assign(f.pulls[1], { state: "closed", merged_at: "2026-12-22T02:00:00Z" });
+  assert.deepEqual(waiting(), [[], [[101, "先に入れる PR", [103]]]]);
+  Object.assign(f.pulls[2], { state: "closed", merged_at: "2026-12-22T02:00:00Z" });
+  assert.deepEqual(waiting(), [[101], []]);
 });
 
 test("先に入れる PR の行がなければ取得順にかかわらず番号順にする", () => {
@@ -69,7 +67,7 @@ test("先に入れる PR の行がなければ取得順にかかわらず番号�
   f.pulls.reverse();
   f.issues.reverse();
   const d = dashboard(f.api, now, f.project);
-  assert.deepEqual(ids(d.mergeable), [101, 102]);
+  assert.deepEqual(ids(d.inPlace("管理者の対応待ち")), [101, 102]);
   assert.deepEqual(ids(d.decisions), [60, 63]);
 });
 
@@ -102,12 +100,12 @@ test("循環している 2 本を番号順でページに残し、循環の外�
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   generate(dir, f.api, now, null, f.project);
   const section = readFileSync(join(dir, "index.html"), "utf8").match(/<section id="requests">([^]*?)<\/section>/)![1];
-  const rows = [...section.matchAll(/<li class="turn-row">([^]*?)<\/li>/g)].map(m => text(m[1]));
-  assert.match(rows[0], /（#102）.*先に #103.*先に入れる PR が循環している/);
-  assert.match(rows[1], /（#103）.*先に #102.*先に入れる PR が循環している/);
-  assert.match(rows[2], /（#101）.*先に #102/);
+  const rows = [...section.split('class="places"')[1].matchAll(/<li class="turn-row">([^]*?)<\/li>/g)].map(m => text(m[1]));
+  assert.match(rows[0], /先に入れる PR：.*（#103）.*#102）.*先に入れる PR が循環している/);
+  assert.match(rows[1], /先に入れる PR：.*（#102）.*#103）.*先に入れる PR が循環している/);
+  assert.match(rows[2], /先に入れる PR：.*（#102）.*#101）/);
   assert.doesNotMatch(rows[2], /循環/);
-  assert.equal(rows.length, 5);
+  assert.equal(rows.length, 3);
 });
 
 test("見出し、2 レーンとマイルストーンのない Issue を表示し、PR を Issue に数えない", () => {
@@ -115,15 +113,15 @@ test("見出し、2 レーンとマイルストーンのない Issue を表示�
   const [m1, ...rest] = current.board.stages;
   const dated = { ...current, board: { ...current.board, stages: [{ ...m1, due: "2026-12-27" }, ...rest] } };
   assert.match(text(html(dated, null)), /M1 の期日まであと 5 日 、 残り 7 スライスを終えるには 1 日 1.4 件/);
-  assert.deepEqual(current.lanes.map(l => [l.name, ids(l.now), ids(l.next), ids(l.waiting)]), [
-    ["本機能", [101], [21, 12], [22, 23, 24, 25, 26, 27, 28, 29, 30, 33, 43]],
-    ["開発者体験", [102], [50, 55], [51]], ["未設定", [], [61], []],
+  assert.deepEqual(current.lanes.map(l => [l.name, ids(l.next), ids(l.waiting)]), [
+    ["本機能", [21, 12], [22, 23, 24, 25, 26, 27, 28, 29, 30, 33, 43]],
+    ["開発者体験", [50, 55], [51]], ["未設定", [61], []],
   ]);
-  assert.match(text(page), /本機能 いま 1 PR .* 次 2 件 .* 待ち 11 件 .* 開発者体験 いま 1 PR .* 次 2 件 .* 待ち 1 件 .* マイルストーン未設定 1 件/);
+  assert.match(text(page), /本機能 次 2 件 .* 待ち 11 件 .* 開発者体験 次 2 件 .* 待ち 1 件 .* マイルストーン未設定 1 件/);
   assert.match(text(page), /M1 の Issue は 27 件中 7 件が完了/);
   assert.equal(current.board.open, 4);
-  assert.deepEqual(ids(current.drafts), [103]);
-  assert.match(text(page), /止まっている下書き 1 件 PR #103 .*（最終更新日 2026-12-20 JST/);
+  assert.match(text(page), /検査・レビュー中 2 本 .*開発の手順をそろえる 準備中（検査の成功待ち、最終更新日 2026-12-20 JST）（開発者体験。#103）/);
+  assert.doesNotMatch(page, /止まっている下書き/);
   assert.match(text(html({ ...dated, now: Date.parse("2026-12-26T15:00Z") }, null)), /期日は今日/);
   assert.match(text(html({ ...dated, now: Date.parse("2026-12-27T15:00Z") }, null)), /期日を 1 日過ぎ/);
 });
@@ -159,7 +157,7 @@ test("公開した JSON で次の生成を比較し、初回、変化なし、�
   generate(dir, fixture().api, now, before, source);
   assert.equal(read("index.html"), page);
   assert.deepEqual(Object.values(changes(current, then)).map(ids), [[54], [108], [50]]);
-  assert.match(text(page), /閉じた Issue 1 件 #54 .*マージした PR 1 件 #108 .*着手できるようになった Issue 1 件 #50/);
+  assert.match(text(page), /閉じた Issue 1 件 [^#]*（#54） .*マージした PR 1 件 [^#]*（#108） .*着手できるようになった Issue 1 件 [^#]*（#50）/);
   const saved = JSON.parse(read("state.json"));
   assert.deepEqual(Object.keys(saved), ["version", "generatedAt", "closed", "merged", "ready"]);
   assert.deepEqual(Object.values(changes(current, saved)).map(ids), [[], [], []]);
@@ -230,10 +228,10 @@ test("週の列と依存関係の見出し、絞り込み、印、数え方を�
   assert.match(body, /ページの前提と数え方 .*この Issue の先で待っている Issue .*いちばん長い待ちの順番.*Issue の数.*日数/);
 });
 
-test("管理者の番には最初の段落と、現 head の cross-review が通ったマージ可能な PR だけを出す", () => {
+test("管理者の対応待ちには最初の段落と、現 head の cross-review が通ったマージ可能な PR だけを出す", () => {
   assert.deepEqual(ids(current.decisions), [60]);
-  assert.deepEqual(ids(current.mergeable), [102]);
-  assert.match(text(page), /管理者の番 2 件 判断 1・マージ 1/);
+  assert.deepEqual(ids(current.inPlace("管理者の対応待ち")), [102]);
+  assert.match(text(page), /管理者の対応待ち 2 件 マージ 1・判断 1/);
   assert.match(text(page), /週次点検に、保留中の検査も含めますか？/);
   assert.doesNotMatch(page, /次の段落は非表示/);
   for (const change of [{ mergeable_state: "blocked" }, { mergeable: null }, { state: "closed" },
@@ -243,7 +241,7 @@ test("管理者の番には最初の段落と、現 head の cross-review が通
       const item = api(method, path, input);
       return path === "pulls/102" ? { ...item as object, ...change } : item;
     }, now, source);
-    assert.deepEqual(result.mergeable, []);
+    assert.deepEqual(result.inPlace("管理者の対応待ち"), []);
   }
 });
 
@@ -278,7 +276,7 @@ test("ラベルの付け替え中は kind:decision と併存しても先送り�
   assert.deepEqual(ids(data.lanes[2].next), [61]);
   assert.deepEqual(data.weekly.map(w => w.oldest), [null, null, null, null]);
   const rendered = html(data, then);
-  assert.match(text(rendered), /管理者の番 1 件 判断 0・マージ 1/);
+  assert.match(text(rendered), /管理者の対応待ち 1 件 マージ 1・判断 0/);
   assert.doesNotMatch(rendered, /週次点検に、保留中の検査も含めますか？/);
 });
 
@@ -320,14 +318,14 @@ test("本文とタイトルをエスケープし、API から受け取った URL
   }
 });
 
-test("管理者の番の段落、Issue・PR の題名と一覧の先頭はコードだけを装飾し、HTML は文字として残す", () => {
+test("管理者の対応待ちの段落、Issue・PR の題名と一覧の先頭はコードだけを装飾し、HTML は文字として残す", () => {
   const f = mapFixture();
   const body = html(dashboard(f.api, now, f.project), then).split("<body>")[1];
   assert.doesNotMatch(body, /\x60|\*\*|\]\(docs\)|<em>|<input>/);
   assert.match(body, /状態の <code>status<\/code> を必須にする/);
   assert.match(body, /判断：定義 の <code>status<\/code> を必須にしますか？（#63）/);
   assert.match(body, /#67 例の 項目 と <code>&lt;input&gt;<\/code> と &lt;em&gt;文字&lt;\/em&gt;/);
-  assert.match(body, /class="first">#101 <code>check<\/code> で 差分 を検査する/);
+  assert.match(body, /class="first">開発の手順をそろえる（#103）/);
   assert.match(body, /pull\/101"><code>check<\/code> で 差分 を検査する<\/a>/);
 });
 
@@ -363,7 +361,7 @@ test("公開範囲、リポジトリ、番号、head を確認してから API �
   }, now, source);
   assert.doesNotMatch(calls.join("\n"), /foreign|PR_101/);
   assert.match(blocked.pulls[0].turn.label, /確かめられない.*head/);
-  assert.deepEqual(ids(blocked.mergeable), [102]);
+  assert.deepEqual(ids(blocked.inPlace("管理者の対応待ち")), [102]);
   const foreign = { number: 21, title: "非公開", repository_url: "https://api.github.com/repos/private/other" };
   const data = dashboard((method, path, input) => path.startsWith("issues/61/dependencies/") ? [foreign] : api(method, path, input), now, source);
   assert.equal(data.tree.nodes.get(61)?.ready, true);

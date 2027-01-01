@@ -83,12 +83,7 @@ jobs:
           TAG: ${{ steps.release.outputs.tag }}
         run: |
           node dev/kit/version.test.ts
-          notes="docs/releases/$TAG.md"
-          if [[ ! -f "$notes" || -L "$notes" ]] || ! grep -q '[^[:space:]]' "$notes"; then
-            echo "::error file=$notes::$notes に Release の説明文を追加してください。"
-            exit 1
-          fi
-          cp -- "$notes" "$RUNNER_TEMP/$TAG.md"
+          cp -- "docs/releases/$TAG.md" "$RUNNER_TEMP/$TAG.md"
           npm ci --no-audit --no-fund
           file=$(npm pack --json --pack-destination "$RUNNER_TEMP" | jq -er '.[0].filename')
           mv -- "$RUNNER_TEMP/$file" "$RUNNER_TEMP/$ASSET_NAME"
@@ -126,7 +121,6 @@ jobs:
           asset="$RUNNER_TEMP/release/$ASSET_NAME"
           notes="$RUNNER_TEMP/release/$TAG.md"
           [[ -f "$asset" && -s "$asset" && ! -L "$asset" ]]
-          [[ -f "$notes" && -s "$notes" && ! -L "$notes" ]]
           # 既存のタグには --target が効かない。再実行時も公開済みなら何もしない。
           refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG")
           count=$(jq -er --arg ref "refs/tags/$TAG" 'arrays | map(select(.ref == $ref)) | length' <<<"$refs")

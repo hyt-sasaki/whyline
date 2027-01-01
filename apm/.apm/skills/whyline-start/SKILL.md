@@ -71,11 +71,35 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    ```
 
 8. `.gitignore` に `node_modules/` を追加する。
+
+   AI エージェントが守る約束を `AGENTS.md` に入れる。
+
+   `apm.yml` に次の設定を足す。`compilation` がすでにあれば、その中に足す。
+
+   ```yaml
+   compilation:
+     agents_md:
+       mode: managed_section
+   ```
+
+   `AGENTS.md` がすでにあれば、既存の行は変えず、次の2行を末尾に足す。すでにあれば足さない。
+
+   ```markdown
+   <!-- apm:start -->
+   <!-- apm:end -->
+   ```
+
+   自分で書いた `CLAUDE.md` があり、`@AGENTS.md` の行がなければ足す。Claude Code は、`CLAUDE.md` があると `AGENTS.md` を直接は読まない。
+
+   `mise exec -- apm compile`、`mise exec -- apm install` の順に実行する。`AGENTS.md` の2行の間に約束が入り、`.claude/rules/whyline.md` がないことを確かめる。
+
+   whyline のタグを上げたときは、`apm install` のあとに、この2つをもう一度実行する。実行しないと、`AGENTS.md` の約束が古いまま残る。
+
    新しいプロジェクトにまだコミットがなければ、変更を検査するための比較元はなくてよい。
    すでにコミットがあれば、比較元の `origin/main` または `main` を確認する。
    `whyline guard` は `origin/main`（なければ `main`）の `policy/` を読むので、止めたい操作を選んだ場合は `policy/shell.rego`（分類は `check`）も最初のコミットに含める。
    最初のコミットを作る前に、`git status --short --untracked-files=all` でファイルの一覧を確認する。
-   `apm.yml`、`apm.lock.yaml`、`.npmrc`、`package.json`、`package-lock.json` が一覧にあることを確認する。
+   `AGENTS.md`、`CLAUDE.md`、`apm.yml`、`apm.lock.yaml`、`.npmrc`、`package.json`、`package-lock.json` が一覧にあることを確認する。
    `.npmrc` は `allow-remote=root` があり、認証情報が入っていないことを確かめて、最初のコミットに含める。
    この設定がないと、複製先で npm 12 の `npm ci` が `EALLOWREMOTE` で止まる。
    手順 7 で `.github/workflows/check.yml` を作成した場合は、このファイルが一覧にあることを確認する。コミットに含めないと、GitHub Actions で PR ごとの検査が実行されない。
