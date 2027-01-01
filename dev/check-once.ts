@@ -7,9 +7,9 @@ import { git } from "./external/git.ts";
 // 同じコミットの検査を、手元と push の前で 2 回動かさない。mise.toml の check が skip_if と run から使う。
 const record = ".cache/checked-commit";
 
-// 検査するコミットと比較元。コミットしていない変更があると、結果をコミットに結びつけられないので空にする。
+// 検査するコミットと比較元。個人の設定にかかわらず、追跡していないファイルも見る。コミットしていない変更があると、結果をコミットに結びつけられないので空にする。
 function target(cwd: string): string {
-  return git(cwd, "status", "--porcelain") ? "" : `${git(cwd, "rev-parse", "HEAD")} ${baseCommit(cwd)}\n`;
+  return git(cwd, "status", "--porcelain", "--untracked-files=normal") ? "" : `${git(cwd, "rev-parse", "HEAD")} ${baseCommit(cwd)}\n`;
 }
 
 export function passed(cwd: string): boolean {

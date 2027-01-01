@@ -47,6 +47,7 @@ test("検査を省くのは、同じコミットと比較元で、変更がな�
   assert.equal(passed(repo), false, "通ったあとにやり直して、検査が落ちた");
   pass();
 
+  git(repo, "config", "status.showUntrackedFiles", "no");
   writeFileSync(join(repo, "new"), "");
   assert.equal(passed(repo), false, "追跡していないファイルがある");
   rmSync(join(repo, "new"));
