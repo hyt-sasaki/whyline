@@ -2,13 +2,13 @@ import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
-import { readToml } from "../external/cue.ts";
+import { readCueFile, readToml } from "../external/cue.ts";
 import { git, nulList, streamDiff } from "../external/git.ts";
 import { hookArguments, shellPaths } from "../external/shell.ts";
 import { ledgerFiles } from "./ledger-files.ts";
 import {
   PATH_TABLE, type PathTable, type Side, classifier, committedChanges,
-  longestMatch, prefixesOf, readPrefixes, readTable, sideClassifier,
+  longestMatch, losesPaths, prefixesOf, readPrefixes, readTable, sideClassifier,
 } from "./paths.ts";
 import { mixed, onlyRows, rowChanges, splitFix } from "./path-rows.ts";
 import { nodePermissions } from "./permissions.ts";
@@ -77,6 +77,44 @@ export function trackedFiles(ref: string) {
   return { regular, paths, gitlinks, sources };
 }
 
+// Even an ignored file can shadow a committed one, so read the commit in its own worktree.
+function withWorktree<T>(ref: string, read: (dir: string) => T) {
+  const dir = join(tmpdir(), `whyline-resolve-${randomUUID()}`);
+  git("-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", "--", dir, ref);
+  try {
+    return read(dir);
+  } finally {
+    git("worktree", "remove", "--force", "--", dir);
+  }
+}
+
+// Read multi-file CUE as a package, so a row can use a definition from another file.
+function readTableIn(dir: string, files: Set<string>) {
+  return readTable(ledgerFiles("ledger", join(import.meta.dirname, "../../ledger/schema.cue"), files), dir);
+}
+
+/**
+ * パスの分類が、手元にあるか、差分でなくなったか、はじめからないか。なくなったときは、基点で行を書いていたファイル（rows）と、
+ * ledger/ に足したか変えたファイル（changed）も返す。
+ */
+export function pathClasses({ fork }: Pick<CommittedChanges, "fork">, paths: Record<string, string>):
+  { state: "present" | "absent" } | { state: "removed"; rows: string[]; changed: string[] } {
+  if (Object.keys(paths).length) return { state: "present" };
+  // 足しただけのファイルも、ほかのファイルの行を無効にできる。変わったファイルの種類からは、基点に行があったかを推測しない。
+  const { regular } = trackedFiles(fork);
+  if (!losesPaths(withWorktree(fork, (dir) => readTableIn(dir, regular)).paths, paths)) return { state: "absent" };
+  // まだコミットしていない新しいファイルは git diff に出ない。
+  const changed = [...nulList(git("diff", "--name-only", "--no-renames", "-z", fork, "--", "ledger")),
+    ...nulList(git("ls-files", "--others", "-z", "--", "ledger"))].filter((file) => file.endsWith(".cue"));
+  // ほかのファイルの定義を使うファイルは単独で読めないので、候補に残す。
+  const rows = changed.filter((file) => {
+    if (!regular.has(file)) return false;
+    const table = readCueFile(git("show", fork + ":" + file));
+    return !table || Object.keys(table.paths ?? {}).length > 0;
+  });
+  return { state: "removed", rows, changed };
+}
+
 function inspectSnapshot(
   ref: string, { regular: files, sources }: ReturnType<typeof trackedFiles>,
   eitherRef: Set<string>, needTable: boolean, label = ref,
@@ -101,13 +139,8 @@ function inspectSnapshot(
   const empty: PathTable = { paths: {}, kinds: {} };
   if (!tests.length && !needTable) return { check, table: empty };
 
-  // Even an ignored file can shadow the committed target of an extensionless require.
-  const dir = join(tmpdir(), `whyline-resolve-${randomUUID()}`);
-  git("-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", "--", dir, ref);
-  try {
-    // Read multi-file CUE as a package in the same isolated snapshot used for module resolution.
-    const schema = join(import.meta.dirname, "../../ledger/schema.cue");
-    const table = needTable ? readTable(ledgerFiles("ledger", schema, files), dir) : empty;
+  return withWorktree(ref, (dir) => {
+    const table = needTable ? readTableIn(dir, files) : empty;
     if (!tests.length) return { check, table };
 
     // Only this kit-owned process loads the native parser and resolver, never project code.
@@ -125,9 +158,7 @@ function inspectSnapshot(
     if (scanned.status !== 0) throw new Error(scanned.stderr.trim() || "受け入れテストの参照を調べられません");
     for (const path of JSON.parse(scanned.stdout) as string[]) if (eitherRef.has(path)) check.add(path);
     return { check, table };
-  } finally {
-    git("worktree", "remove", "--force", "--", dir);
-  }
+  });
 }
 
 type CommittedChanges = ReturnType<typeof committedChanges>;

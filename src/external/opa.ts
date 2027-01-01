@@ -50,7 +50,7 @@ export async function checkPolicy() {
   const deps: { base?: { value: string }[][] } = run(opa, ["deps", "-f", "json", deny]);
   for (const path of deps.base ?? []) {
     if (path[0]?.value === "data" && path[1]?.value === "whyline") {
-      throw new Error(`policy/ に書いた推奨の決まり ${path.map((part) => part.value).join(".")} はキットにありません。`);
+      throw new Error(`policy/ に書いた推奨のルール ${path.map((part) => part.value).join(".")} はキットにありません。`);
     }
   }
 }
