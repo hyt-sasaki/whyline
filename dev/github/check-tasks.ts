@@ -4,7 +4,9 @@ import { readCue } from "../external/cue.ts";
 export const checkTaskFiles = [".github/workflows/check.yml", "mise.toml"] as const;
 
 type Job = { strategy?: { matrix?: Record<string, unknown> }; steps?: { run?: string }[] };
-type Task = { run?: string | string[]; depends?: string | string[] };
+// run の中からも、{ task = "…" } や { tasks = ["…"] } の形でほかのタスクを動かせる。
+type Step = string | { task?: string; tasks?: string[] };
+type Task = { run?: Step | Step[]; file?: string; depends?: string | string[]; depends_post?: string | string[] };
 
 const list = <T>(value: T | T[] | undefined) => value === undefined ? [] : Array.isArray(value) ? value : [value];
 
@@ -32,10 +34,14 @@ export function checkTasks(workflow: string | undefined, mise: string | undefine
     seen.add(name);
     if (!Object.hasOwn(tasks, name)) throw new Error("mise.toml に " + name + " がないため、GitHub で動く検査を確認できません。");
     const task = tasks[name];
-    const { run, depends } = typeof task === "string" ? { run: task } : task;
-    const commands = list(run).map(line => line.replace(/\{\{\s*vars\.([\w-]+)\s*\}\}/g, (text, key: string) => vars[key] ?? text));
+    const { run, file, depends, depends_post }: Task = typeof task === "string" ? { run: task } : task;
+    const commands = [...file ? ["file: " + file] : [], ...list(run).filter(step => typeof step === "string")]
+      .map(line => line.replace(/\{\{\s*vars\.([\w-]+)\s*\}\}/g, (text, key: string) => vars[key] ?? text));
+    const next = [...list(depends), ...list(depends_post),
+      ...list(run).flatMap(step => typeof step === "string" ? [] : [...list(step.task), ...list(step.tasks)])];
+    if ([run, file, depends, depends_post].every(way => way === undefined)) throw new Error("mise.toml の " + name + " が動かすものを読み取れません。");
     if (commands.length) found.set(name, commands.join("\n"));
-    for (const next of list(depends)) add(next);
+    for (const other of next) add(other);
   };
   for (const job of Object.values(jobs)) for (const name of started(job)) add(name);
   return found;

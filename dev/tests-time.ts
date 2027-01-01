@@ -27,7 +27,23 @@ export const savingsThreshold = 2;
 const isTest = (path: string) => path.endsWith(".test.ts") &&
   (path.startsWith("acceptance/") || path.startsWith("dev/") || dirname(path) === ".github/workflows");
 
-export function changedTests(root: string, base: string, head?: string): Change[] {
+/** GitHub の検査で動くタスクのうち、増えた、消えた、コマンドが変わったもの。手元だけで動くタスクは含まない。 */
+function changedTasks(root: string, base: string, head?: string): Change[] {
+  const gitOptions = { ...options, cwd: root };
+  const filesIn = (commit: string) => {
+    const blobs = blobsAt(gitOptions, commit, ...checkTaskFiles);
+    return checkTaskFiles.map(path => blobs.has(path) ? gitOutput(["cat-file", "blob", blobs.get(path)!], gitOptions) : undefined);
+  };
+  const old = filesIn(base);
+  const now = head ? filesIn(head)
+    : checkTaskFiles.map(path => existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : undefined);
+  const before = checkTasks(old[0], old[1]), after = checkTasks(now[0], now[1]);
+  return [...new Set([...before.keys(), ...after.keys()])].filter(name => before.get(name) !== after.get(name))
+    .map(path => ({ path, before: before.has(path), after: after.has(path), task: true }));
+}
+
+/** 測る物の一覧。変わったテストと、GitHub で動くかコマンドが変わった検査。 */
+export function changedChecks(root: string, base: string, head?: string): Change[] {
   const gitOptions = { ...options, cwd: root };
   const files = changedFiles(gitOptions, base, head);
   const changes: Change[] = [];
@@ -50,23 +66,8 @@ export function changedTests(root: string, base: string, head?: string): Change[
       }
     }
   }
+  if (checkTaskFiles.some(path => files.has(path))) changes.push(...changedTasks(root, base, head));
   return changes;
-}
-
-/** GitHub の検査で動くタスクのうち、増えた、消えた、コマンドが変わったもの。手元だけで動くタスクは含まない。 */
-export function changedTasks(root: string, base: string, head?: string): Change[] {
-  const gitOptions = { ...options, cwd: root };
-  const filesIn = (commit: string) => {
-    const blobs = blobsAt(gitOptions, commit, ...checkTaskFiles);
-    return checkTaskFiles.map(path => blobs.has(path) ? gitOutput(["cat-file", "blob", blobs.get(path)!], gitOptions) : undefined);
-  };
-  const old = filesIn(base);
-  const now = head ? filesIn(head)
-    : checkTaskFiles.map(path => existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : undefined);
-  if (old.every((text, i) => text === now[i])) return [];
-  const before = checkTasks(old[0], old[1]), after = checkTasks(now[0], now[1]);
-  return [...new Set([...before.keys(), ...after.keys()])].filter(name => before.get(name) !== after.get(name))
-    .map(path => ({ path, before: before.has(path), after: after.has(path), task: true }));
 }
 
 function copyWorkingTree(root: string, cwd: string) {
@@ -227,7 +228,7 @@ export function compare(root: string, [from, to, ...extra]: string[]) {
     { ...options, cwd: root }).trim();
   const base = from ? resolve(from) : baseCommit(root);
   const head = resolve(to ?? "HEAD");
-  const changes = [...changedTests(root, base, to ? head : undefined), ...changedTasks(root, base, to ? head : undefined)];
+  const changes = changedChecks(root, base, to ? head : undefined);
   const lines = ["比較元のコミット：" + base,
     "比較先：" + (to ? head : "手元（HEAD " + head + "、未コミットの変更と Git が無視しない未追跡ファイルを含む）")];
   const { rows, note } = measureChanges(changes,

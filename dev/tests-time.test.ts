@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { gitOutput, offlineGit } from "./external/git.ts";
 import { checkTasks } from "./github/check-tasks.ts";
 import { createRepo } from "./issue-pr/output-diff.ts";
-import { changedTasks, changedTests, compare, measureChanges, measuredMs, report, taskMs } from "./tests-time.ts";
+import { changedChecks, compare, measureChanges, measuredMs, report, taskMs } from "./tests-time.ts";
 
 const path = "acceptance/SPEC-m8kt.linked-specs.test.ts";
 const last = (text: string) => text.split("\n").at(-1);
@@ -96,13 +96,25 @@ test("GitHub で動くようになった検査、動かなくなった検査、�
   const after = { ci: ["check:deps"], deps: "node deps.ts --all", run: 'run = "node hook.ts"' };
   createRepo(root, { base: { [check]: one, "mise.toml": before }, change: { [check]: matrix, "mise.toml": tasks(after) } });
   const row = (path: string, before: boolean, after: boolean) => ({ path, before, after, task: true });
-  assert.deepEqual(changedTasks(root, "HEAD^", "HEAD"), [row("check:deps", true, true), row("check:types", true, false),
+  assert.deepEqual(changedChecks(root, "HEAD^", "HEAD"), [row("check:deps", true, true), row("check:types", true, false),
     row("check:ci", false, true), row("check:tests", false, true)]);
 
   // 1 つのジョブの定義で動かしていた 2 つの検査を別のジョブに分け、共通のコマンドを変える。
   writeFileSync(join(root, check), workflow(steps("check:ci"), steps("check:tests")));
   writeFileSync(join(root, "mise.toml"), tasks({ ...after, node: "node --test --test-concurrency=1" }));
-  assert.deepEqual(changedTasks(root, "HEAD"), [row("check:tests", true, true)]);
+  assert.deepEqual(changedChecks(root, "HEAD"), [row("check:tests", true, true)]);
+  // run のほかにも、タスクを動かす書き方がある。
+  const ways = `[tasks]
+"check:ci" = { file = "ci.sh", depends_post = ["after"], run = [{ task = "one" }, { tasks = ["two", "three"] }] }
+after = { file = "after.sh" }
+one = "node one.ts"
+two = "node two.ts"
+three = "node three.ts"
+setup = "npm ci"
+`;
+  assert.deepEqual([...checkTasks(one, ways)], [["setup", "npm ci"], ["check:ci", "file: ci.sh"], ["after", "file: after.sh"],
+    ["one", "node one.ts"], ["two", "node two.ts"], ["three", "node three.ts"]]);
+  assert.throws(() => checkTasks(one, ways.replace('{ file = "after.sh" }', '{ extends = "base" }')), /after が動かすものを読み取れません/);
   assert.throws(() => checkTasks(one, tasks({ ci: ["check:typo"] })), /mise\.toml に check:typo がない/);
   assert.throws(() => checkTasks(matrix.replace("{ task:", "{ name:"), before), /matrix\.task から、GitHub で動く検査を読み取れません/);
 });
@@ -151,8 +163,8 @@ test("指定したコミットと手元を区別し、改名、ステージ済�
   writeFileSync(join(root, "dev/ignored.test.ts"), "");
   gitOutput(["add", "--", path], { cwd: root, env: { PATH: process.env.PATH, ...offlineGit } });
   const add = (path: string) => ({ path, before: false, after: true });
-  assert.deepEqual(changedTests(root, "origin/main", "HEAD"), [add(workflow)]);
-  assert.deepEqual(changedTests(root, "origin/main"), [add(workflow), add(path),
+  assert.deepEqual(changedChecks(root, "origin/main", "HEAD"), [add(workflow)]);
+  assert.deepEqual(changedChecks(root, "origin/main"), [add(workflow), add(path),
     { path: old, before: true, after: false }, add(moved)]);
   assert.equal(last(compare(root, ["HEAD", "HEAD"])), "検査の時間：0.0 CPU 秒（対象のテストに変更なし）。");
 });
@@ -177,14 +189,14 @@ test("guard", () => { if (existsSync("${marker}")) throw new Error("pending"); }
   }, change: { [marker]: 'package ledger\npending: "SPEC-7dhv": true\n' } });
   mkdirSync(join(root, "node_modules"));
   const both = { path: file, before: true, after: true };
-  assert.deepEqual(changedTests(root, "HEAD", "origin/main"), [both]);
+  assert.deepEqual(changedChecks(root, "HEAD", "origin/main"), [both]);
   unlinkSync(join(root, marker));
   writeFileSync(join(root, editedMarker), "// コメントだけの変更では測らない\n", { flag: "a" });
-  assert.deepEqual(changedTests(root, "HEAD"), [both]);
+  assert.deepEqual(changedChecks(root, "HEAD"), [both]);
   writeFileSync(join(root, "ledger/pending/REQ-0001.cue"), 'package ledger\npending: "REQ-0001": true\n');
   unlinkSync(join(root, removed));
   writeFileSync(join(root, added), "");
-  assert.deepEqual(changedTests(root, "origin/main").sort((a, b) => a.path.localeCompare(b.path)), [
+  assert.deepEqual(changedChecks(root, "origin/main").sort((a, b) => a.path.localeCompare(b.path)), [
     { path: added, before: false, after: true }, { path: removed, before: true, after: false },
     { path: other, before: true, after: true },
   ]);

@@ -6,7 +6,7 @@ import { offlineCue } from "./external/cue.ts";
 import { gitOutput, localGit, mergeBase, noGitPrompt } from "./external/git.ts";
 import { graphql, isReplyUrl } from "./github/api.ts";
 import { idFormat } from "./id-format.ts";
-import { changedTasks, changedTests, savingsLabel, savingsThreshold, separateJobLabel, timeLabel } from "./tests-time.ts";
+import { changedChecks, savingsLabel, savingsThreshold, separateJobLabel, timeLabel } from "./tests-time.ts";
 
 const bodyQuery = `query($number: Int!) {
   repository(owner: "hyt-sasaki", name: "whyline") {
@@ -302,7 +302,7 @@ async function check([number, ...extra]: string[]): Promise<void> {
       console.warn("変更の種類を確認できませんでした。git fetch origin main で手元を更新し、PR の両コミットと whyline route の出力を確認してください。");
     }
     try {
-      const changes = base ? [...changedTests(process.cwd(), base, ref), ...changedTasks(process.cwd(), base, ref)] : [];
+      const changes = base ? changedChecks(process.cwd(), base, ref) : [];
       const warning = changes.length && await timeWarning(item.body, new Date(), changes.filter(c => c.task && c.after).map(c => c.path));
       if (warning) console.warn(warning);
     } catch {
