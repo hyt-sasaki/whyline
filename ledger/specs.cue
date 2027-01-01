@@ -3,7 +3,7 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg", "REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg", "REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31", "SPEC-3qxr"]
 }
 
 nodes: "SPEC-t6kc": {
@@ -127,6 +127,15 @@ nodes: "SPEC-fxz3": {
 	kind:      "Spec"
 	goal:      "GOAL-m483"
 	statement: "whyline が評価できない（SPEC-fk92 の 2）で止まるときは、標準エラーに、起きたことと、次にすることを出す。次にすることには、実行するコマンドか、直すファイルか、付ける引数のどれかを書く。知らないコマンドのときは、使えるコマンドを並べる。ledger/ がないときは、whyline init の実行を書く"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-6v0f"]
+}
+
+nodes: "SPEC-3qxr": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "定義ファイルの誤り（REQ-gcs4）は、nodes と pending に書いた ID ごとに、1 件の違反にまとめる。書式に合わない ID も、書いたとおりに違反の id に出す。message にはその ID の誤りをすべて並べ、使えない項目はその名前、足りない項目はその名前、使えない値は項目と値を書く。型が違う値、2 か所で食い違う値、ID の先頭に合わない kind も、使えない値に数える。値の候補が決まっている項目は、fix に候補を並べる。ID が分からない誤り（paths など）は、場所ごとに 1 件にする"
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-6v0f"]

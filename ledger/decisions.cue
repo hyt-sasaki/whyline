@@ -474,7 +474,7 @@ nodes: "DEC-eh3s": {
 	reversibility: "easy"
 	why:           "空のリポジトリから立ち上げた 4 つのエージェントは、init が何も出さないので、4 つとも、何ができたかを別のコマンドで調べた。最初のコミットの前の check は、英語の内部の名前だけで止まった（#446）。うまくいったときや違反が出たときにも、次にすることを標準エラーに文で出す案は、標準エラーを捨てると手順も消え、2 つを混ぜて受け取る道具では JSON を読めなくなるので採らない"
 	revisit_if:    "人が出力を直接読む場面で、JSON では読みにくくて困った例が出たとき"
-	depends_on:    ["REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31"]
+	depends_on:    ["REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-3qxr", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31"]
 }
 
 nodes: "DEC-54cd": {
