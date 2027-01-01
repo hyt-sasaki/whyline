@@ -1,6 +1,7 @@
 import { execFile, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { CannotEvaluate } from "./cannot-evaluate.ts";
 import { runWithArchive } from "./git.ts";
 import type { shellInput } from "./shell.ts";
 
@@ -14,7 +15,7 @@ async function findOpa() {
     const { stdout } = await promisify(execFile)("/bin/sh", ["-c", "command -v opa || MISE_AUTO_INSTALL=false MISE_OFFLINE=true mise which opa"]);
     return stdout.trim();
   } catch {
-    throw new Error("OPA が見つかりません。opa を実行できるようにしてください。");
+    throw new CannotEvaluate("OPA が見つかりません。", "opa を実行できるようにしてください。mise を使うなら、mise use --path mise.toml aqua:open-policy-agent/opa@1.23 を実行します。");
   }
 }
 
@@ -25,7 +26,7 @@ function run(opa: string, args: string[], snapshot?: Snapshot) {
     ? runWithArchive(snapshot.base, "policy", [...command, "--stdin-input", "-b"], JSON.stringify(snapshot.input))
     : spawnSync(command[0], [...command.slice(1), "-b", "policy"], { encoding: "utf8" });
   if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error(result.stderr.trim() || `OPA: ${result.signal ?? result.status}`);
+  if (result.status !== 0) throw new CannotEvaluate(result.stderr.trim() || `OPA: ${result.signal ?? result.status}`, "policy/ のうち、上に出たファイルを直してください。");
   return result.stdout.trim() ? JSON.parse(result.stdout) : undefined;
 }
 
@@ -34,7 +35,7 @@ function reasons(opa: string, snapshot?: Snapshot): string[] {
   const result = run(opa, ["eval", "-f", "values", "--strict-builtin-errors", `type_name(${deny}); ${deny}`], snapshot);
   if (!Array.isArray(result) || result[0] !== "set" || !Array.isArray(result[1])
     || !result[1].every((value: unknown) => typeof value === "string" && value.trim())) {
-    throw new Error("policy/ の package policy に、拒否の理由を文字列の集合で返す deny を書いてください。");
+    throw new CannotEvaluate("policy/ のルールが、拒否の理由を文字列の集合で返しません。", "policy/ の package policy に、拒否の理由を文字列の集合で返す deny を書いてください。");
   }
   return result[1];
 }
@@ -42,7 +43,7 @@ function reasons(opa: string, snapshot?: Snapshot): string[] {
 /** プロジェクトがルールを選んでいるか。OPA は、リンクを作業フォルダーではたどり、コミットしたものではたどらないので、評価の前に断る。 */
 export function hasPolicy(entries: { path: string; type: string }[]) {
   const links = entries.filter(({ type }) => type !== "file").map(({ path }) => path);
-  if (links.length) throw new Error(`${links.join("、")} は、リンクか別のリポジトリなので読めません。policy/ には、ファイルをそのまま置いてください。`);
+  if (links.length) throw new CannotEvaluate(`${links.join("、")} は、リンクか別のリポジトリなので読めません。`, "policy/ に、ファイルをそのまま置いてください。");
   return entries.some(({ path }) => path.endsWith(".rego"));
 }
 
@@ -68,7 +69,9 @@ export async function checkPolicy(files: string[]) {
   });
   if (missing) {
     const path = ["data", ...missing].join(".");
-    throw new Error(missing[0] === "whyline" ? `policy/ に書いた推奨のルール ${path} はキットにありません。`
-      : `policy/ のルールが使う ${path} が見つかりません。${unread.join("、")} は読まないので、値は data.json、data.yaml、data.yml のどれかに書いてください。`);
+    throw missing[0] === "whyline"
+      ? new CannotEvaluate(`policy/ に書いた推奨のルール ${path} はキットにありません。`, "policy/ で、その名前を直すか、使っている行を消してください。")
+      : new CannotEvaluate(`policy/ のルールが使う ${path} が見つかりません。${unread.join("、")} は読まないので、ルールから使えません。`,
+        "値を、policy/ の data.json、data.yaml、data.yml のどれかに書いてください。");
   }
 }

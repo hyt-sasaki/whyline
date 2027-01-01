@@ -1,14 +1,15 @@
 import { validId, type Issue } from "../github/responses.ts";
-import { base, pinnedIssue } from "../roadmap/roadmap.ts";
+import { webUrl } from "../github/web.ts";
+import { stackPosition } from "../modules/merge/public.ts";
+import { pinnedIssue } from "../roadmap/public.ts";
 import type { Dashboard } from "./data.ts";
-import { day, localDate, localTime } from "./weeks.ts";
-import { stackPosition } from "./turn.ts";
+import { day, localDate, localTime } from "../github/dates.ts";
 import { styles, legend } from "./style.ts";
 import { capabilities } from "./capabilities.ts";
 import { burnup } from "./burnup.ts";
 import { limitChart, margin } from "./limit-chart.ts";
 import { remaining, type Requirement } from "./progress.ts";
-import { escape, inline } from "./markup.ts";
+import { escape, inline } from "../github/markup.ts";
 
 type Item = Issue | Dashboard["pulls"][number];
 function link(item: Item, format: "full" | "number" | "title" = "full") {
@@ -17,7 +18,7 @@ function link(item: Item, format: "full" | "number" | "title" = "full") {
   const number = `${pr ? "PR " : ""}#${item.number}`;
   const title = inline(item.title);
   const label = format === "number" ? number : format === "title" ? title : `${number} ${title}`;
-  return `<a href="${base}/${pr ? "pull" : "issues"}/${item.number}">${label}</a>`;
+  return `<a href="${webUrl}/${pr ? "pull" : "issues"}/${item.number}">${label}</a>`;
 }
 
 function list(items: string[]) {
@@ -49,7 +50,7 @@ function status(d: Dashboard) {
   const at = d.check.at;
   const time = at === null ? "" : localDate(at) === localDate(d.now) ? localTime(at).slice(11, 16) : localTime(at);
   const result = d.check.status === "失敗" ? "bad" : d.check.status === "成功" ? "ok" : "muted";
-  return `<header><h1><a href="${base}">whyline</a> ロードマップ</h1></header>
+  return `<header><h1><a href="${webUrl}">whyline</a> ロードマップ</h1></header>
     <div class="top-strip" role="group" aria-label="現在の状態">
     <strong>${active.length ? active.join("・") + " 進行中" : "進行中の目的なし"}</strong>
     <span>動く：${d.commands.map(escape).join(" / ")}</span>
@@ -119,7 +120,7 @@ function stageIssues(s: Stage) {
   const rows = (state: Issue["state"]) => list(s.assigned.filter(i => i.state === state).map(i =>
     `${link(i)}${i.labels.map(l => ` <span class="badge">${escape(l.name)}</span>`).join("")}`));
   return `<div class="rm-drawer">
-    <div class="rm-drawer-head"><a href="${base}/milestone/${s.number}">M${s.number}　${escape(s.goal.title)}</a>
+    <div class="rm-drawer-head"><a href="${webUrl}/milestone/${s.number}">M${s.number}　${escape(s.goal.title)}</a>
     <span>開いている Issue ${s.total - s.closed} 件</span></div>
     ${rows("open")}
     ${s.closed ? `<details class="closed"><summary>完了した Issue ${s.closed} 件</summary>${rows("closed")}</details>` : ""}
@@ -313,7 +314,7 @@ function premises(d: Dashboard, hasMarker: boolean) {
       <p>その週にマージした PR ごとに、マージまでに承認・コメント・変更要求のレビューが付いたコミットを 1 往復ずつ数えます。レビューがない PR は 0 回です。コミットや提出時刻が不明なら、その週の平均は欠測です。</p>
       <p>「管理者の対応待ち」の判断と週ごとの判断待ちには kind:decision の付いた Issue を数えます。kind:deferred（先送り）も付いている場合は除きます。</p>
       <p>「判断待ち 最長」は各週末に判断を待っていた最も古い Issue の作成からの経過日数です。現在のラベルと作成・終了時刻を使うため、ラベルの変更や再開前の期間は再現できません。</p>
-      <p>「種の Issue」は <a href="${base}/issues/126">#126</a> による昇格の印 from:seed を持つ Issue を作成週に数え、そのうち生成時までに関連 PR がマージされた割合を示します。印のない週は未計測です。</p>
+      <p>「種の Issue」は <a href="${webUrl}/issues/126">#126</a> による昇格の印 from:seed を持つ Issue を作成週に数え、そのうち生成時までに関連 PR がマージされた割合を示します。印のない週は未計測です。</p>
       <p>経過日数は 24 時間を 1 日とします。M1 のスライスのペースは開いている親の件数を今日から期日までの日付の差で割り、小数第 1 位に切り上げます。</p>
     </details>`;
 }
@@ -326,6 +327,6 @@ export function html(data: Dashboard): string {
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
   <title>ロードマップ ・ whyline</title><style>${styles}${map.css}</style></head>
   <body><main>${status(data)}${requests(data)}${roadmap(data, date)}${map.body}${details(data)}${premises(data, !!date.marker)}
-  <footer>${localTime(data.now)} 集計　<a href="${base}/issues/${pinnedIssue}">固定 Issue #${pinnedIssue}</a> ・ <a href="${base}/blob/main/ledger/goals.cue">目標と期日</a></footer>
+  <footer>${localTime(data.now)} 集計　<a href="${webUrl}/issues/${pinnedIssue}">固定 Issue #${pinnedIssue}</a> ・ <a href="${webUrl}/blob/main/ledger/goals.cue">目標と期日</a></footer>
   </main></body></html>`;
 }

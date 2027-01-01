@@ -1,4 +1,4 @@
-const { spawnSync } = require("node:child_process");
+import { spawnSync } from "node:child_process";
 
 // Installed projects use the default. The repository can pass node src/main.ts.
 const [command = "./node_modules/.bin/whyline", ...args] = process.argv.slice(2);

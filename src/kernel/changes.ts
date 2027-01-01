@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { basename, extname, join, posix } from "node:path";
+import { CannotEvaluate } from "../external/cannot-evaluate.ts";
 import { isCueDiagnostic, readCueFile, readToml } from "../external/cue.ts";
 import { changedBytes, changedLines, changedNames, filesAt, git } from "../external/git.ts";
 import { hookArguments, possiblePaths, shellPaths } from "../external/shell.ts";
@@ -142,7 +143,7 @@ function inspectSnapshot<T extends PathTable | undefined>(
       return path.endsWith(".toml") ? readToml(text) : JSON.parse(text);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      throw new Error(`${label}:${path} ${reason}`, { cause: error });
+      throw new CannotEvaluate(`${label}:${path} ${reason}`, `${path} の書き方を直し、コミットしてください。`, { cause: error });
     }
   };
   const check = new Set(taskPaths(read("mise.toml"), read("package.json"), parse).filter((path) => files.has(path)));
@@ -171,7 +172,7 @@ function inspectSnapshot<T extends PathTable | undefined>(
       input: JSON.stringify({ tests, files: [...files] }), encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
     });
     if (scanned.error) throw scanned.error;
-    if (scanned.status !== 0) throw new Error(scanned.stderr.trim() || "受け入れテストの参照を調べられません");
+    if (scanned.status !== 0) throw new CannotEvaluate(scanned.stderr.trim() || "受け入れテストの参照を調べられません。", "acceptance/ のうち、上に出たファイルを直し、コミットしてください。");
     for (const path of JSON.parse(scanned.stdout) as string[]) if (eitherRef.has(path)) check.add(path);
     return { check, table };
   });

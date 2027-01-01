@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
 import { blobsAt, gitOutput } from "../external/git.ts";
 import { tableFile } from "./assignments.ts";
-import { localDate } from "./weeks.ts";
+import { localDate } from "../github/dates.ts";
 
 export type Counts = { counted: number; reqTotal: number };
 type DailyCounts = Map<string, Counts>;

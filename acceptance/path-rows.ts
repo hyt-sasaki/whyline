@@ -39,7 +39,7 @@ export function repo(t: TestContext, extra: Record<string, string> = {}) {
     route: async () => {
       const run = await whyline(dir, "route");
       assert.equal(run.status, 0, run.stderr);
-      return JSON.parse(run.lines[0]) as { route: string; reasons: string[] };
+      return JSON.parse(run.lines[0]) as { route: string; reasons: string[]; reads: Record<"diff" | "summary" | "drift", string[]> };
     },
   };
 }

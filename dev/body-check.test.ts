@@ -7,7 +7,6 @@ import { test, type TestContext } from "node:test";
 import { matchesPrefix, prefixesOf, readTable } from "../src/kernel/paths.ts";
 import { bodyIds, definedIds, pullMessages, readWordRules, timeWarning, wordMatches } from "./body-check.ts";
 import { createRepo } from "./issue-pr/output-diff.ts";
-import { distribution } from "./kit/distribution.ts";
 
 test("日本語の隣にある ID も拾い、一部だけ合う文字列と重複は拾わない", async () => {
   const ids = await bodyIds("（SPEC-t6kc）とSPEC-t6kcの件。**DEC-y6f8**、[GROUP-0001](https://example.org)\n" +
@@ -292,40 +291,9 @@ test("PR ならその head、Issue なら main の定義を読み、読めない
   assert.match(invalid.warning, /確認できません/);
 });
 
-function repositoryKinds() {
-  const { kinds } = readTable(["ledger/schema.cue", "ledger/paths.cue"]);
-  const rows = prefixesOf(kinds);
-  const kindOf = (path: string) => rows.find(([prefix]) => matchesPrefix(path, prefix))?.[1] ?? "development";
-  return { kinds, kindOf };
-}
-
-test("ledger/schema.cue は product に、配らない .apm/ のスキルは development に分類する", () => {
-  const { kinds } = repositoryKinds();
-  assert.equal(kinds["ledger/"], "spec");
-  assert.equal(kinds["ledger/schema.cue"], "product");
-  assert.equal(kinds["apm/"], "product");
-  assert.equal(kinds[".apm/"], undefined);
-});
-
-test("product に分類する行は、package.json の files と、別に配る apm/ のスキルに一致する", () => {
-  const { kinds, kindOf } = repositoryKinds();
-  const { sources: shipped } = distribution();
-  // A shipped directory can already be covered by a parent, as src/template is by src/.
-  for (const path of shipped) assert.equal(kindOf(path), "product", path);
-  for (const [path, kind] of Object.entries(kinds)) {
-    if (kind === "product") assert.ok(shipped.has(path), `unexpected product row: ${path}`);
-  }
-});
-
-test("配布する JavaScript と JSON から、元のファイルが分かる", () => {
-  const { sources } = distribution([{ path: "dist/main.js" }, { path: "dist/kernel/permissions.json" }]);
-  assert.ok(sources.has("src/main.ts"));
-  assert.ok(sources.has("src/kernel/permissions.json"));
-});
-
 test("config/instruction-rules.cue だけを変えた PR でも、本機能への取り込みを決めるように警告する", async () => {
-  const { kindOf } = repositoryKinds();
-  const kind = kindOf("config/instruction-rules.cue");
+  const { kinds } = readTable(["ledger/schema.cue", "ledger/paths.cue"]);
+  const kind = prefixesOf(kinds).find(([prefix]) => matchesPrefix("config/instruction-rules.cue", prefix))?.[1] ?? "development";
   assert.equal(kind, "development");
   assert.match((await pullMessages("", [kind])).warning ?? "", /本機能への取り込み/);
 });

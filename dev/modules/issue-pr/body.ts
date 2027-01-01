@@ -1,5 +1,5 @@
-import { repo } from "../../.github/workflows/required-checks.ts";
-import { validId } from "../github/responses.ts";
+import { repo } from "../../../.github/workflows/required-checks.ts";
+import { validId } from "../../github/responses.ts";
 
 // 本文をコマンドや URL として使わない。自リポジトリの番号だけを、該当する行の先頭から読む。
 export function references(body: string | null, kind: "targets" | "closes" | "blocked" | "before") {
@@ -52,7 +52,10 @@ export function references(body: string | null, kind: "targets" | "closes" | "bl
   return [...numbers];
 }
 
-// 「判断してほしいこと」の節の行と、そこに書かれた答え。自動マージと公開ページの両方が使う。
+/**
+ * 「判断してほしいこと」の節に書かれた答え。自動マージと公開ページの両方が使う。
+ * complete は、節がちょうど 3 行で、「先に入れる PR」と「決めてほしいこと」の行が決めた形のときだけ true になる。
+ */
 export function readDecision(body: string | null) {
   const sections = typeof body !== "string" ? [] : body.replace(/<!--[^]*?-->/g, "").split(/^##[ \t]+/m).slice(1)
     .filter(section => /^判断してほしいこと[ \t]*\r?\n/.test(section));
@@ -60,5 +63,10 @@ export function readDecision(body: string | null) {
     .map(line => line.replace(/^ {0,3}[-*+][ \t]+/, "").trimEnd());
   const answer = lines.map(line => /^マージしてよいか[ \t]*[：:][ \t]*(.*)$/.exec(line)?.[1]).find(text => text !== undefined);
   const merge: "よい" | "まだ" | "未記入" = !answer ? "未記入" : answer.startsWith("よい") ? "よい" : "まだ";
-  return { lines, merge, before: references(body, "before") };
+  const before = references(body, "before");
+  const [, first = "", rest = ""] = lines;
+  const open = /^決めてほしいこと(?:、後に回したこと)?[ \t]*[：:][ \t]*(.*)$/.exec(rest)?.[1];
+  const complete = lines.length === 3 && answer !== undefined && open !== undefined &&
+    /^先に入れる[ \t]+PR[ \t]*[：:][ \t]*(?:なし|#[1-9]\d*)/.test(first) && (!first.includes("#") || before.length > 0);
+  return { merge, before, undecided: open !== "なし", complete };
 }
