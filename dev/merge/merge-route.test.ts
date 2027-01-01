@@ -69,6 +69,16 @@ test("main の CLI で 3 区分を出し直す。小さな変更でも src/、ap
   assert.equal(readFileSync(output, "utf8"), `candidate=${JSON.stringify({ ...candidate, main })}\n`);
   assert.equal(git("rev-parse", "HEAD"), main);
   assert.equal(git("status", "--porcelain"), "");
+
+  // whyline route が新しい名前を返すようになっても、候補にする PR は変わらない。
+  const kitTest = change({ "dev/kit-tests/notes": "編集" });
+  const answer = (name: string, target = candidate) => {
+    writeFileSync(join(root, "src/main.ts"), `console.log('{"route":"${name}"}')`);
+    return JSON.stringify(route(target, root));
+  };
+  assert.equal(answer("drift"), JSON.stringify({ ...candidate, main }));
+  assert.match(answer("drift", kitTest), /管理者がマージするパス/);
+  for (const name of ["diff", "summary"]) assert.match(answer(name), /main の判定/, name);
 });
 
 test("review-route のリンクは行き先の main と判定した head、PR 番号の組だけを示す", () => {
