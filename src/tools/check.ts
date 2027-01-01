@@ -68,12 +68,15 @@ export async function check(args: string[]) {
     if (classes.state === "absent") {
       skipped = [mixedCheck, unclassifiedCheck, ...Object.keys(ledger.kinds).length ? [] : [prefixCheck]];
     } else if (classes.state === "removed") {
-      const shown = classes.files.map((file) => `git show ${committed.fork}:${file}`).join("、");
+      const { rows, changed } = classes;
+      const shown = rows.map((file) => `git show ${committed.fork}:${file}`).join("、");
       violations.push({
         rule: "SPEC-5tdj", id: "paths",
         message: "基点にあったパスの分類（paths）が、手元に 1 行もありません。検査側と実装側を同じ差分で変えても、止まらなくなります。",
-        fix: `${classes.files.join("、")} に、基点の paths の行を戻してください。基点の行は ${shown} で見られます。`
-          + "当たるファイルがなくなった行は、ほかの行が 1 行でも残るなら消せます。",
+        fix: rows.length
+          ? `${rows.join("、")} に、基点の paths の行を戻してください。基点の行は ${shown} で見られます。`
+            + "当たるファイルがなくなった行は、ほかの行が 1 行でも残るなら消せます。"
+          : `${changed.join("、")} を足したか変えたことで、paths の行がすべて無効になりました。行がまた有効になるように直してください。`,
       });
     }
     rules = names.length;

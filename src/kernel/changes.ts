@@ -93,22 +93,26 @@ function readTableIn(dir: string, files: Set<string>) {
   return readTable(ledgerFiles("ledger", join(import.meta.dirname, "../../ledger/schema.cue"), files), dir);
 }
 
-/** パスの分類が、手元にあるか、差分でなくなったか、はじめからないか。なくなったときは、基点で行を書いていたファイルも返す。 */
+/**
+ * パスの分類が、手元にあるか、差分でなくなったか、はじめからないか。なくなったときは、基点で行を書いていたファイル（rows）と、
+ * ledger/ に足したか変えたファイル（changed）も返す。
+ */
 export function pathClasses({ fork }: Pick<CommittedChanges, "fork">, paths: Record<string, string>):
-  { state: "present" | "absent" } | { state: "removed"; files: string[] } {
+  { state: "present" | "absent" } | { state: "removed"; rows: string[]; changed: string[] } {
   if (Object.keys(paths).length) return { state: "present" };
-  // コミットしていない変更も見る。基点のファイルが 1 つも変わっていなければ、基点にも行はない。
-  const changed = nulList(git("diff", "--name-only", "--no-renames", "--diff-filter=a", "-z", fork, "--", "ledger"))
-    .filter((file) => file.endsWith(".cue"));
-  if (!changed.length) return { state: "absent" };
+  // 足しただけのファイルも、ほかのファイルの行を無効にできる。変わったファイルの種類からは、基点に行があったかを推測しない。
   const { regular } = trackedFiles(fork);
   if (!losesPaths(withWorktree(fork, (dir) => readTableIn(dir, regular)).paths, paths)) return { state: "absent" };
+  // まだコミットしていない新しいファイルは git diff に出ない。
+  const changed = [...nulList(git("diff", "--name-only", "--no-renames", "-z", fork, "--", "ledger")),
+    ...nulList(git("ls-files", "--others", "-z", "--", "ledger"))].filter((file) => file.endsWith(".cue"));
   // ほかのファイルの定義を使うファイルは単独で読めないので、候補に残す。
-  const files = changed.filter((file) => {
+  const rows = changed.filter((file) => {
+    if (!regular.has(file)) return false;
     const table = readCueFile(git("show", fork + ":" + file));
     return !table || Object.keys(table.paths ?? {}).length > 0;
   });
-  return { state: "removed", files };
+  return { state: "removed", rows, changed };
 }
 
 function inspectSnapshot(

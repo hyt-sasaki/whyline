@@ -74,6 +74,19 @@ test("基点にも分類がなければ、定義ファイルを変えても、�
   assert.equal(losesPaths({}, {}), false);
 });
 
+test("ledger/ に足したファイルが分類をすべて無効にしたら、コミットする前でも違反にして、足したファイルを示す", (t) => {
+  const repo = project(t, {
+    [tableFile]: 'package ledger\nenabled: *true | bool\nif enabled {paths: {"ledger/": "contract"}}\n',
+  });
+  repo.write("ledger/disable.cue", "package ledger\nenabled: false\n");
+  repo.write("ledger/notes.md", "\n");
+  const result = repo.check();
+  assert.equal(result.status, 1, result.stderr + result.stdout);
+  const [{ rule, fix }, ...others] = violations(result.stdout);
+  assert.deepEqual([rule, others], ["SPEC-5tdj", []]);
+  assert.match(fix, /^ledger\/disable\.cue を足したか/);
+});
+
 test("ledger/ の別のファイルにあった分類を消すと違反にして、そのファイルを示す。基点の定義を読めなければ評価できない", (t) => {
   // areas.cue は names.cue の定義を使うので、1 つだけでは読めない。
   const repo = project(t, {
