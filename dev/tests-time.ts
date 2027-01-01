@@ -7,6 +7,7 @@ import { pendingMarkerId } from "../src/kernel/paths.ts";
 import { baseCommit } from "./external/check-base.ts";
 import { offlineCue, readCue } from "./external/cue.ts";
 import { changedFiles, extractArchive, filesAt, gitOutput, localGit, offlineGit } from "./external/git.ts";
+import { localMise } from "./external/mise.ts";
 
 const options = { timeout: 30_000, maxBuffer: 32 * 1024 * 1024, stdio: "pipe" } as const;
 const id = (path: string) => path.startsWith("acceptance/") ? ruleReq(basename(path)) : undefined;
@@ -65,7 +66,9 @@ function copyWorkingTree(root: string, cwd: string) {
 // Only trusted local code. Give each side its own Git objects, home, temporary files and compile cache.
 function prepare(root: string, dir: string, commit: string, working: boolean) {
   const cwd = join(dir, "repo");
-  const env: NodeJS.ProcessEnv = { ...process.env, ...offlineGit, ...localGit, ...offlineCue, HOME: dir, TMPDIR: dir };
+  const env: NodeJS.ProcessEnv = {
+    ...process.env, ...offlineGit, ...localGit, ...offlineCue, ...localMise(cwd), HOME: dir, TMPDIR: dir,
+  };
   for (const name of gitOutput(["rev-parse", "--local-env-vars"], { cwd: root }).trim().split("\n")) delete env[name];
   delete env.NODE_TEST_CONTEXT;
   if (env.NODE_COMPILE_CACHE) env.NODE_COMPILE_CACHE = join(dir, "cache");
