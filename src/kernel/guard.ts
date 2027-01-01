@@ -1,19 +1,13 @@
 import { existsSync } from "node:fs";
-import { join, relative, sep } from "node:path";
-import { deny, notifyBeforeTool, parseHook, readPreToolUse } from "../external/agent-hook.ts";
+import { join } from "node:path";
+import { notifyBeforeTool, workingFolder } from "../external/agent-hook.ts";
 import { disableLazyFetch, filesAt, requireBase, uncommittedChanges } from "../external/git.ts";
-import { basePolicy } from "../external/opa.ts";
-import { physicalPath } from "../external/symlinks.ts";
+import { basePolicy, hasPolicy } from "../external/opa.ts";
+import { deny, hookTargets, readPreToolUse } from "./edit-hook.ts";
 import { ledgerFiles } from "./ledger-files.ts";
 import {
   PATH_TABLE, type Side, committedChanges, isPendingMarker, readPrefixesAsync, sideClassifier,
 } from "./paths.ts";
-
-function localPath(cwd: string, path: string): string | undefined {
-  const root = process.cwd();
-  const current = physicalPath(cwd, path);
-  if (current.startsWith(root + sep)) return relative(root, current).split(sep).join("/");
-}
 
 function branchPaths() {
   const { paths } = committedChanges(requireBase());
@@ -24,11 +18,12 @@ function branchPaths() {
   return paths;
 }
 
-async function guardCommand(cwd: string, command: string) {
+async function guardCommand(folder: unknown, command: string) {
   let base: string | undefined;
   try {
     base = requireBase();
-    if (!filesAt(base, "policy/").some(({ path }) => path.endsWith(".rego"))) return;
+    if (!hasPolicy(filesAt(base, "policy"))) return;
+    const cwd = workingFolder(folder);
     const [denials, { shellInput }] = await Promise.all([basePolicy(base), import("../external/shell.ts")]);
     const input = shellInput(command, cwd);
     if (!input.commands.length && input.problems.length) throw new Error(input.problems.join("\n"));
@@ -40,11 +35,10 @@ async function guardCommand(cwd: string, command: string) {
   }
 }
 
-async function guard({ cwd, edits, command }: ReturnType<typeof parseHook>) {
+async function guard({ cwd, edits, command }: ReturnType<typeof hookTargets>) {
   if (command !== undefined) return guardCommand(cwd, command);
   // Only check can decide which rows changed. Resolve aliases before excluding the table.
-  const targets = edits.map(({ path, deletion }) => ({ path: localPath(cwd, path), deletion }))
-    .filter(({ path }) => path && path !== PATH_TABLE);
+  const targets = edits.filter(({ path }) => path !== PATH_TABLE);
   if (!targets.length) return;
 
   const files = ledgerFiles(join(process.cwd(), "ledger"), join(import.meta.dirname, "../../ledger/schema.cue"));
@@ -54,7 +48,6 @@ async function guard({ cwd, edits, command }: ReturnType<typeof parseHook>) {
   const sideOf = sideClassifier(classes.value);
   const proposed: Record<Side, string[]> = { check: [], impl: [] };
   for (const { path, deletion } of targets) {
-    if (!path) continue;
     const side = sideOf(path);
     if (side && !(deletion && isPendingMarker(path))) proposed[side].push(path);
   }
@@ -81,7 +74,7 @@ export async function runGuard() {
   }
 
   try {
-    const reason = await guard(parseHook(call));
+    const reason = await guard(hookTargets(call));
     if (reason) console.log(deny(reason));
   } catch (error) {
     // Prefer the diagnostic over the full command line listing every ledger file.

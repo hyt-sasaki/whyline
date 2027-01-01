@@ -85,10 +85,12 @@ export function repositoryRoot() {
 }
 
 // Node's stdin is a socket. Give the reader a real pipe for the archive and keep its original stdin for JSON.
-export function runWithArchive(ref: string, pattern: string, command: string[], input: string) {
-  const script = `ref=$1 pattern=$2; shift 2
-    { git archive --format=tar.gz "$ref" -- "$pattern" | "$@" /dev/fd/3 3<&0 <&4; } 4<&0`;
-  return spawnSync("/bin/sh", ["-c", script, "whyline", ref, pattern, ...command], { ...output, input });
+// Names in the archive start inside the folder. Git can only do that from the top of the repository.
+export function runWithArchive(ref: string, folder: string, command: string[], input: string) {
+  const [prefix, top] = git("rev-parse", "--show-prefix", "--show-cdup").split("\n");
+  const script = `top=$1 tree=$2; shift 2
+    { git -C "$top" archive --format=tar.gz "$tree" | "$@" /dev/fd/3 3<&0 <&4; } 4<&0`;
+  return spawnSync("/bin/sh", ["-c", script, "whyline", top, `${ref}:${prefix}${folder}`, ...command], { ...output, input });
 }
 
 type TreeFile = { path: string; oid: string; type: "file" | "gitlink" | "other" };

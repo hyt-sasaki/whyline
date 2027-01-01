@@ -1,10 +1,11 @@
 import { strict as assert } from "node:assert";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parseSync, type Expression } from "oxc-parser";
 import { readYaml, requiredSources } from "../../.github/workflows/required-checks.ts";
+import { readCue } from "../external/cue.ts";
 import { repo, type Api } from "../github/api.ts";
 import { updateRoadmap } from "./issue.ts";
 
@@ -56,7 +57,7 @@ test("ロードマップには Issue の進みだけを、6 つのマイルス�
   assert.deepEqual(text.match(/^#{2,3} .+$/gm), ["## 本機能", "### M1 のスライス", "## 開発者体験"]);
   assert.doesNotMatch(text, /マージ|\/pull\/|24 時間|14 日間|7 日以上/);
   assert.ok(text.endsWith("<!-- whyline:roadmap -->"));
-  const goal = JSON.parse(execFileSync("cue", ["export", "ledger/goals.cue", "-e", 'nodes["GOAL-9bj3"]'], { encoding: "utf8" }));
+  const goal = readCue(["ledger/goals.cue", "-e", 'nodes["GOAL-9bj3"]']) as { status: string; due?: string };
   assert.ok(text.includes(`GOAL-9bj3） | ${goal.status} | 1 / 9 | ${goal.due ?? "未定"}`));
   assert.equal(text.match(/\[M\d\]/g)?.length, 6);
   assert.doesNotMatch(text, /GOAL-4k7m/);
@@ -191,7 +192,7 @@ test("公開は相互レビュー後、main の check 完了後、Issue、main �
   assert.equal(cross.name, "相互レビューの判定");
   assert.equal(check.name, "check");
   assert.deepEqual(check.on, { push: { branches: ["main"] }, pull_request: null, workflow_dispatch: null });
-  const startsCheck = condition((check.jobs as Record<string, Job>).check.if);
+  const startsCheck = condition((check.jobs as Record<string, Job>).checks.if);
   const dispatch = { ...main, event_name: "workflow_dispatch" };
   assert.equal(startsCheck(dispatch), true);
   assert.equal(startsCheck({ ...dispatch, ref: "refs/heads/topic" }), false);

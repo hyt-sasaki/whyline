@@ -84,7 +84,7 @@ function fixture(t: TestContext) {
     assert.equal(existsSync(checked), false);
     return readFileSync(trace, "utf8");
   }
-  const reminder = (path = join(cwd, "a.ts")) => startReminder(cwd, [path], env);
+  const reminder = (paths = ["a.ts"]) => startReminder(cwd, paths, env);
   return { git, origin, start, hook, reminder, env, cwd, checked, parent, main, local };
 }
 
@@ -179,7 +179,7 @@ test("着手の時刻をいま GitHub に残せるときだけ、編集を止め
   const { git, reminder, cwd, main, local } = fixture(t);
   // 準備した main には手元だけのコミットがある。それでも main では止める。
   assert.match(reminder() ?? "", stopsMain);
-  assert.equal(reminder(join(cwd, "../outside.ts")), undefined, "リポジトリの外");
+  assert.equal(reminder([]), undefined, "リポジトリの中のファイルを編集しない");
 
   git("switch", "-q", "--detach", main);
   assert.match(reminder() ?? "", stopsMain, "ブランチ名がなく、origin/main にあるコミット");

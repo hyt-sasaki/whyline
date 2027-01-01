@@ -113,10 +113,13 @@ test("実装側のブランチは、実装待ちの印を消せるが、書き�
   branch.allows(patch(`*** Delete File: ${MARKER}`));
   branch.stops(patch(update(MARKER)), [MARKER]);
 
-  // WHEN 印を消してコミットする
+  // WHEN 印を消し、まだコミットしない
   rmSync(branch.path(MARKER));
-  branch.commit("src/a.ts");
   // THEN 実装側のブランチのままなので、検査側の編集は止まる
+  branch.stops(edit("rules/a.rq"), ["rules/a.rq"]);
+
+  // WHEN コミットする THEN 同じように止まる
+  branch.commit("src/a.ts");
   branch.stops(edit("rules/a.rq"), ["rules/a.rq"]);
 });
 

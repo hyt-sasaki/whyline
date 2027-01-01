@@ -1,6 +1,6 @@
-import { existsSync, readdirSync } from "node:fs";
+import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { checkPolicy } from "../external/opa.ts";
+import { checkPolicy, hasPolicy } from "../external/opa.ts";
 import { baseFromArgs, checkLedger, reportStop } from "../kernel/evaluability.ts";
 import { ledgerFiles } from "../kernel/ledger-files.ts";
 import type { Violation } from "../kernel/graph.ts";
@@ -87,12 +87,18 @@ export async function check(args: string[]) {
   return { entries, rules, range, skipped };
 }
 
+function policyFiles() {
+  const root = lstatSync("policy", { throwIfNoEntry: false });
+  if (!root?.isDirectory()) return root ? [{ path: "policy", type: root.isFile() ? "file" : "link" }] : [];
+  return readdirSync("policy", { recursive: true, withFileTypes: true }).filter((entry) => !entry.isDirectory())
+    .map((entry) => ({ path: join(entry.parentPath, entry.name), type: entry.isFile() ? "file" : "link" }));
+}
+
 export async function runCheck(args: string[]): Promise<number> {
   try {
     const { entries, rules, range, skipped } = await check(args);
-    const selected = existsSync("policy") && readdirSync("policy", { recursive: true, withFileTypes: true })
-      .some((file) => file.isFile() && file.name.endsWith(".rego"));
-    if (selected) await checkPolicy();
+    const policy = policyFiles();
+    if (hasPolicy(policy)) await checkPolicy(policy.map(({ path }) => path));
     else console.error("コマンドのルール（policy/）：なし");
     if (range) {
       console.error(`変更の検査は比較元のコミット ${range.fork} から HEAD ${range.head} までです。`
