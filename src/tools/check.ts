@@ -97,7 +97,8 @@ function policyFiles() {
 export async function runCheck(args: string[]): Promise<number> {
   try {
     const { entries, rules, range, skipped } = await check(args);
-    if (hasPolicy(policyFiles())) await checkPolicy();
+    const policy = policyFiles();
+    if (hasPolicy(policy)) await checkPolicy(policy.map(({ path }) => path));
     else console.error("コマンドのルール（policy/）：なし");
     if (range) {
       console.error(`変更の検査は比較元のコミット ${range.fork} から HEAD ${range.head} までです。`

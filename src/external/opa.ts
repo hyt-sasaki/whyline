@@ -51,12 +51,17 @@ export async function basePolicy(base: string) {
   return (input: Snapshot["input"]) => reasons(opa, { base, input });
 }
 
-export async function checkPolicy() {
+/** files は policy/ の中のファイル。 */
+export async function checkPolicy(files: string[]) {
   const opa = await findOpa();
   reasons(opa);
+  // A bundle holds only data.json, data.yaml and data.yml, so the values of these files never reach a rule.
+  const unread = files.filter((path) => /\.(?:json|ya?ml)$/.test(path) && !/(?:^|\/)data\.(?:json|ya?ml)$/.test(path));
   // An unknown recommendation or value silently evaluates to undefined. OPA lists both as external data.
+  // A rule may depend on a missing value (not data.x), so complain only when a file here could have held it.
   const deps: { base?: { value: string }[][] } = run(opa, ["deps", "-f", "json", deny]);
-  const names = (deps.base ?? []).filter(([root]) => root?.value === "data").map(([, ...path]) => path.map((part) => part.value));
+  const names = (deps.base ?? []).map((path) => path.map(({ value }) => value))
+    .filter(([root, name]) => root === "data" && (name === "whyline" || unread.length)).map(([, ...name]) => name);
   const missing = names.find((name) => {
     const value = "data" + name.map((part) => `[${JSON.stringify(part)}]`).join("");
     return run(opa, ["eval", "-f", "values", value]) === undefined;
@@ -64,6 +69,6 @@ export async function checkPolicy() {
   if (missing) {
     const path = ["data", ...missing].join(".");
     throw new Error(missing[0] === "whyline" ? `policy/ に書いた推奨のルール ${path} はキットにありません。`
-      : `policy/ のルールが使う ${path} が見つかりません。値は、policy/ の data.json、data.yaml、data.yml のどれかに書いてください。`);
+      : `policy/ のルールが使う ${path} が見つかりません。${unread.join("、")} は読まないので、値は data.json、data.yaml、data.yml のどれかに書いてください。`);
   }
 }

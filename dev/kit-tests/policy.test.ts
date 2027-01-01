@@ -29,11 +29,11 @@ test("コマンドのルールは、check も guard も policy/ の同じファ�
     return { status, stdout, stderr };
   };
   // whyline check のうち、ルールを評価する所だけを、プロセスを増やさずに動かす。
-  const evaluate = async () => {
+  const evaluate = async (...files: string[]) => {
     const original = process.cwd();
     process.chdir(app);
     try {
-      await checkPolicy();
+      await checkPolicy(files);
     } finally {
       process.chdir(original);
     }
@@ -51,7 +51,7 @@ test("コマンドのルールは、check も guard も policy/ の同じファ�
   mkdirSync(app, { recursive: true });
   execFileSync("git", ["init", "-qb", "main"], { cwd: root });
   commit();
-  await evaluate();
+  await evaluate("policy/data.json", "policy/more/data.yml");
   assert.equal(guard("deploy && tail").permissionDecisionReason, "出荷は止めます\n末尾");
 
   // A rule can read cwd, so a call without it is never judged in silence.
@@ -60,7 +60,9 @@ test("コマンドのルールは、check も guard も policy/ の同じファ�
 
   // OPA reads only these names from a committed folder.
   renameSync(join(app, "policy/data.json"), join(app, "policy/words.json"));
-  await assert.rejects(evaluate, /data\.words が見つかりません。.*data\.json/);
+  await assert.rejects(evaluate("policy/words.json", "policy/more/data.yml"), /data\.words が見つかりません。policy\/words\.json は読まないので/);
+  // ない値を条件にするルール（not data.x）もあるので、読まないファイルがなければ、見つからなくても止めない。
+  await evaluate("policy/more/data.yml", "policy/shell.rego");
 
   renameSync(join(app, "policy/words.json"), join(app, "words.json"));
   symlinkSync("../words.json", join(app, "policy/data.json"));
