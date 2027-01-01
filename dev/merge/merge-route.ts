@@ -7,6 +7,7 @@ import { gitOutput, localGit } from "../external/git.ts";
 import { PATH_TABLE, readTable } from "../../src/kernel/paths.ts";
 import { writeWorkflowOutput } from "../github/ci.ts";
 import { validTarget, type Candidate, type Target } from "./merge-target.ts";
+import { mergeableRoutes } from "./review-route.ts";
 
 // 書き込み権限のない job で実行する。PR のファイルを作業場所に展開せず、
 // 一時リポジトリの HEAD だけを動かし、main にある CLI でコミットを読む。
@@ -31,7 +32,7 @@ export function route(target: Target, root = process.cwd()): string | Candidate 
     if (paths) return `管理者がマージするパス（${managed.join("、")}）に変更があります。`;
     const result = JSON.parse(execFileSync(process.execPath, [join(root, "src/main.ts"), "route", "--base", main],
       { ...options, encoding: "utf8" }));
-    if (result.route !== "auto-merge") return "main の判定が「読まずにマージ」ではありません。";
+    if (!mergeableRoutes.includes(result.route)) return "main の判定が、自動マージの候補ではありません。";
     return { number: target.number, head: target.head, main };
   } finally {
     rmSync(cwd, { recursive: true, force: true });

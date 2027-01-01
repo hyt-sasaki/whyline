@@ -94,9 +94,14 @@ depends = ["check:skill-links", "check:ledger", "check:goal-completion", "check:
 wait_for = ["check:*"]
 run = "node --test acceptance/edit-hook-time.ts"
 
-[tasks.check]
-description = "All checks; must pass before pushing"
+[tasks.all-checks]
+description = "Run every check now, even if this commit already passed"
 depends = ["check:ci", "check:instructions", "check:req-decisions", "check:dev-tools", "check:hooks", "check:skill-commands", "check:lint", "check:lint-comments"]
+
+[tasks.check]
+description = "All checks; must pass before pushing (skipped when this commit already passed here; --force runs them again)"
+skip_if = "node dev/check-once.ts --passed"
+run = "node dev/check-once.ts"
 
 [tasks."audit:weekly"]
 description = "Run all local checks on the last fetched origin/main in a temporary worktree"
