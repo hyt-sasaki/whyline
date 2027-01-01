@@ -1,14 +1,14 @@
 import { appendFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
-import type { TestEvent } from "node:test/reporters";
+import { spec, type TestEvent } from "node:test/reporters";
 
 export type TestTime = {
   id: [file: string, names: string[], occurrence: number];
   durationMs: number;
 };
 
-// This reporter writes its own file. The checks in mise.toml name the reporters for their display.
-const reporter = `--test-reporter=${import.meta.url} --test-reporter-destination=stderr`;
+// This reporter writes its own file. Its stdout carries Node's usual display only when the command names no reporter.
+const reporter = `--test-reporter=${import.meta.url} --test-reporter-destination=stdout`;
 
 export function weeklyEnv(dir: string) {
   const original = process.env.NODE_OPTIONS ?? "";
@@ -43,8 +43,12 @@ export default async function* timings(events: AsyncIterable<TestEvent>): AsyncG
   const parents: string[] = [];
   const seen = new Map<string, number>();
   const tests: TestTime[] = [];
+  const display = process.execArgv.some((arg) => arg.startsWith("--test-reporter")) ? undefined : new spec();
   // start/pass/fail arrive in declaration order, even for concurrent tests.
-  for await (const { type, data } of events) {
+  for await (const event of events) {
+    display?.write(event);
+    for (let out; (out = display?.read()); ) yield String(out);
+    const { type, data } = event;
     if (type === "test:start") parents[data.nesting] = data.name;
     if (type !== "test:pass" && type !== "test:fail") continue;
     if (data.details.type !== "test" || data.skip || data.todo) continue;
@@ -58,5 +62,7 @@ export default async function* timings(events: AsyncIterable<TestEvent>): AsyncG
     seen.set(key, occurrence);
     tests.push({ id: [file, names, occurrence], durationMs: data.details.duration_ms });
   }
+  display?.end();
+  for await (const out of display ?? []) yield String(out);
   appendFileSync(join(dir, "tests.jsonl"), JSON.stringify(tests) + "\n");
 }
