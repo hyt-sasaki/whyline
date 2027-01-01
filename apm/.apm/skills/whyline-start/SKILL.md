@@ -20,6 +20,7 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    ```
 
    `Hook script not found for package 'apm'` が 2 行出ても、`apm install` が成功していれば手順 5 に進んでよい。
+   同じ 2 行は `mise run check` でも出るが、検査が通っていれば直さなくてよい。
 5. CLI を入れる前に、プロジェクトのルートにある `.npmrc` を開く。
    `.npmrc` がなければ作成する。
    既存の行はそのまま残し、次の行がなければ末尾に追加する。
@@ -70,7 +71,9 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    deny contains msg if some msg in shell.rm_rf_outside
    ```
 
-8. `.gitignore` に `node_modules/` を追加する。
+8. 次の準備をする。まだコミットがなければ、準備が終わったら、定義を書く前に最初のコミットを作る。コミットがないと `whyline check` は比較元が見つからず止まる。
+
+   `.gitignore` に `node_modules/` を追加する。
 
    AI エージェントが守る約束を `AGENTS.md` に入れる。
 
@@ -95,7 +98,6 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 
    whyline のタグを上げたときは、`apm install` のあとに、この2つをもう一度実行する。実行しないと、`AGENTS.md` の約束が古いまま残る。
 
-   新しいプロジェクトにまだコミットがなければ、変更を検査するための比較元はなくてよい。
    すでにコミットがあれば、比較元の `origin/main` または `main` を確認する。
    `whyline guard` は `origin/main`（なければ `main`）の `policy/` を読むので、止めたい操作を選んだ場合は `policy/shell.rego`（分類は `check`）も最初のコミットに含める。
    最初のコミットを作る前に、`git status --short --untracked-files=all` でファイルの一覧を確認する。
