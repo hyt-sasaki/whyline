@@ -85,7 +85,7 @@ test("every mixed change of two rows, their files, a rule and an implementation 
       });
       const a = tree(from, 0);
       const b = tree(to, 1);
-      // Select valid endpoints with only REQ-2cmn before asking for a fix.
+      // Select valid endpoints with only SPEC-2cmn before asking for a fix.
       if (!valid(a) || !valid(b)) continue;
       const d = diff(a, b);
       if (!d.mixed) continue;
