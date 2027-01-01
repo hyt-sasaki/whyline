@@ -1,7 +1,10 @@
-import { createOriginBranch, gitOutput, noGitPrompt, originBranches } from "./external/git.ts";
+import {
+  createOriginBranch, currentBranch, gitOutput, hasCommitsOutside, noGitPrompt, originBranches,
+} from "./external/git.ts";
 
 const usage = "使い方: mise run start -- <Issue の番号> [--base <ブランチ>] [--name <ブランチ名>]\n" +
-  "Issue の番号は正の整数で指定してください。既定では origin/main から issue/<番号> を作ります。";
+  "Issue の番号は正の整数で指定してください。既定では origin/main から issue/<番号> を作ります。\n" +
+  "main 以外のブランチでは、引数なしで実行すると、いまのブランチを切り替えずに origin に作ります。";
 
 function options([issue, ...args]: string[]) {
   if (!/^[1-9]\d*$/.test(issue) || !Number.isSafeInteger(Number(issue))) throw new Error(usage);
@@ -35,6 +38,42 @@ export function start(args: string[], cwd: string, env: NodeJS.ProcessEnv) {
     }
   }
 
+  const inspect = "作業中のリポジトリで git status を確認してください。";
+  const remote = "origin の接続先とアクセス権を確認してください。";
+  const originUrl = () => git(remote, "remote", "get-url", "origin");
+  function checkDestination(url = originUrl()) {
+    if (git(remote, "remote", "get-url", "--push", "--all", "origin") !== url) {
+      throw new Error("origin の取得先と push 先が同じ 1 か所か確認してください。");
+    }
+    return url;
+  }
+  const track = (branch: string) => git(
+    `origin に ${branch} があります。git fetch origin の後、git branch --set-upstream-to で追跡先を設定してください。`,
+    "branch", `--set-upstream-to=origin/${branch}`, branch);
+
+  // 手元で作ったブランチを、未コミットの変更を残したまま記録する。
+  function recordCurrent() {
+    const current = tryGit(inspect, () => currentBranch(settings));
+    if (!current || current === "main") throw new Error(usage);
+    checkDestination();
+    git(remote, "fetch", "--no-tags", "--recurse-submodules=no", "origin", "+refs/heads/*:refs/remotes/origin/*");
+    const heads = tryGit(remote, () => originBranches(["*"], settings));
+    if (heads.has(current)) {
+      track(current);
+      return `origin にある ${current} を追跡先に設定しました。`;
+    }
+    // refs/remotes/origin/ には GitHub にないものもある。origin が答えた SHA だけを送信済みとみなす。
+    if (tryGit(inspect, () => hasCommitsOutside([...heads.values()], settings))) {
+      throw new Error(`手元だけのコミットがあるため、push しませんでした。git push -u origin ${current} で、検査を通してから送ってください。`);
+    }
+    const head = git(inspect, "rev-parse", "HEAD");
+    const retry = `origin に ${current} を新規作成できませんでした。もう一度 mise run start を実行してください。`;
+    if (!tryGit(retry, () => createOriginBranch(current, head, settings))) throw new Error(retry);
+    track(current);
+    return `いまのコミット ${head} で origin に ${current} を作成しました。`;
+  }
+  if (!args.length) return recordCurrent();
+
   const requested = options(args);
   const base = requested.base ?? "origin/main";
   const branch = base.replace(/^origin\//, "");
@@ -42,7 +81,6 @@ export function start(args: string[], cwd: string, env: NodeJS.ProcessEnv) {
   // 既定名は固定の main と検査済みの正の整数から作る。自由に入力できる名前を Git で確かめる。
   if (requested.base) checkBranch("--base", branch);
   if (requested.name) checkBranch("--name", name);
-  const inspect = "作業中のリポジトリで git status を確認してください。";
   const clean = () => !git(inspect, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none");
   if (!clean()) throw new Error("未コミットの変更があります。コミットするか、未追跡のファイルも含めて退避してください。");
   const target = "refs/heads/" + name;
@@ -53,14 +91,7 @@ export function start(args: string[], cwd: string, env: NodeJS.ProcessEnv) {
   const update = `${base} と origin の先頭が一致するか確認できません。git fetch origin の後、--base origin/<ブランチ名> を指定してください。`;
   const ref = base.startsWith("origin/") ? "refs/remotes/" + base : "refs/heads/" + base;
   const commit = git(update, "show-ref", "--verify", "--hash", ref);
-  const remote = "origin の接続先とアクセス権を確認してください。";
-  const url = git(remote, "remote", "get-url", "origin");
-  function checkDestination() {
-    if (git(remote, "remote", "get-url", "--push", "--all", "origin") !== url) {
-      throw new Error("origin の取得先と push 先が同じ 1 か所か確認してください。");
-    }
-  }
-  checkDestination();
+  const url = checkDestination();
   const heads = tryGit(remote, () => originBranches([branch, name], settings));
   if (heads.has(name)) throw new Error(exists);
   if (heads.get(branch) !== commit) throw new Error(update);
@@ -76,14 +107,13 @@ export function start(args: string[], cwd: string, env: NodeJS.ProcessEnv) {
   const failed = `手元の ${name} は残しました。origin に新規作成できたか確認し、別の名前で始めるには --name を使ってください。`;
   try {
     // includeIf の onbranch で切り替え後に push 先だけが変わることがある。
-    checkDestination();
+    checkDestination(url);
     if (!tryGit(failed, () => createOriginBranch(name, commit, settings))) throw new Error(failed);
   } catch (error) {
     if (unchanged()) git(inspect, "switch", "--no-overwrite-ignore", "-");
     throw error;
   }
-  git(`origin に ${name} を作成しました。git fetch origin の後、git branch --set-upstream-to で追跡先を設定してください。`,
-    "branch", `--set-upstream-to=origin/${name}`, name);
+  track(name);
   return `${base} と同じ ${commit} で origin に ${name} を作成しました。`;
 }
 
