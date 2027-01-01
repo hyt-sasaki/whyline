@@ -2,14 +2,16 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { openInput } from "./hook-input.ts";
-import { fromPath } from "./mise-kit.ts";
 
 const kit = join(import.meta.dirname, "../..");
 const retry = "whyline の残りの計画を取得できませんでした。ルートで `mise exec -- whyline query roadmap` を試してください。";
 const goal = 'nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}';
+
+// 雛形の mise.toml は、まだ公開していないバージョンを指す。mise に取りに行かせず、PATH に置いた whyline を使う。
+process.env.MISE_DISABLE_TOOLS = "github:hyt-sasaki/whyline";
 
 function checkQuery(cwd: string, args: string[], stdout: string, stderr: string) {
   const result = spawnSync(process.execPath, [join(kit, "src/main.ts"), "query", ...args], {
@@ -51,7 +53,7 @@ test("the installed SessionStart commands pass the roadmap or a single explanati
   using temp = mkdtempDisposableSync(join(tmpdir(), "whyline-session-"));
   const root = temp.path;
   const installed = join(root, ".git/cli");
-  const env: NodeJS.ProcessEnv = { ...process.env, ...fromPath(installed), MISE_TRUSTED_CONFIG_PATHS: root, CLAUDE_PROJECT_DIR: root };
+  const env: NodeJS.ProcessEnv = { ...process.env, PATH: [installed, process.env.PATH].join(delimiter), MISE_TRUSTED_CONFIG_PATHS: root, CLAUDE_PROJECT_DIR: root };
   for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).trim().split("\n")) {
     delete env[name];
   }

@@ -9,7 +9,10 @@ import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as check } from "../../src/tools/check.ts";
 import { sandbox } from "../sandbox.ts";
 import { openInput } from "./hook-input.ts";
-import { fromPath, moveToMise } from "./mise-kit.ts";
+import { moveToMise } from "./mise-kit.ts";
+
+// 雛形の mise.toml は、まだ公開していないバージョンを指す。mise に取りに行かせず、PATH に置いた whyline を使う。
+process.env.MISE_DISABLE_TOOLS = "github:hyt-sasaki/whyline";
 
 test("the installed PostToolUse hooks return fixes without blocking edits", () => {
   for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).trim().split("\n")) {
@@ -17,7 +20,6 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
   }
   sandbox((dir) => {
     using installed = moveToMise(dir);
-    const bin = join(installed.root, "bin");
     const root = join(dir, "product with spaces");
     const files = readdirSync(dir);
     mkdirSync(root);
@@ -29,8 +31,8 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
     mkdirSync(cwd);
     const nested = join(root, "vendor");
     execFileSync("git", ["init", "-q", "--separate-git-dir", join(root, ".git/vendor"), nested], { cwd: root });
-    const mise = fromPath(bin, pathWithoutCue("mise", "sh", "dirname", "readlink"));
-    const noCue = [bin, pathWithoutCue("node", "sh", "dirname", "readlink")].join(delimiter);
+    const PATH = [installed.bin, pathWithoutCue("mise", "sh", "dirname", "readlink")].join(delimiter);
+    const noCue = [installed.bin, pathWithoutCue("node", "sh", "dirname", "readlink")].join(delimiter);
     const project = join(root, "ledger/project.cue");
     const script = join(root, ".git/args.mjs");
     writeFileSync(script, "console.error(JSON.stringify(process.execArgv));\n");
@@ -53,7 +55,7 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
         using input = openInput(JSON.stringify({ cwd: from, hook_event_name: "PostToolUse", tool_name, tool_input: {} }));
         const { status, stdout, stderr, error } = spawnSync("sh", ["-c", hooks[0].command], {
           cwd: from, encoding: "utf8", timeout: 10_000,
-          env: { ...process.env, ...mise, MISE_TRUSTED_CONFIG_PATHS: root, CLAUDE_PROJECT_DIR, ...extra },
+          env: { ...process.env, PATH, MISE_TRUSTED_CONFIG_PATHS: root, CLAUDE_PROJECT_DIR, ...extra },
           stdio: [input.fd, "pipe", "pipe"],
         });
         assert.ifError(error);
@@ -71,7 +73,7 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
     });
 
     writeFileSync(project, ledger(REQ, GROUP));
-    const result = spawnSync(join(bin, "whyline"), ["check"], { cwd: root, encoding: "utf8" });
+    const result = spawnSync(join(installed.bin, "whyline"), ["check"], { cwd: root, encoding: "utf8" });
     assert.equal(result.status, 1, result.stderr);
     const { rule, id, message, fix } = JSON.parse(result.stdout.split("\n")[0]);
     assert.equal(rule, "REQ-nwaz");
@@ -103,11 +105,10 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
 test("the packed CLI and both hooks report an unsupported Node.js even if it rejects the hook options", () => {
   sandbox((root) => {
     using installed = moveToMise(root);
-    const bin = join(installed.root, "bin");
     const manifest = join(installed.root, "package.json");
     const pkg = JSON.parse(readFileSync(manifest, "utf8"));
     const requireNode = (node: unknown) => writeFileSync(manifest, JSON.stringify({ ...pkg, engines: { node } }));
-    const check = () => spawnSync(join(bin, "whyline"), ["check"], {
+    const check = () => spawnSync(join(installed.bin, "whyline"), ["check"], {
       cwd: root, encoding: "utf8", timeout: 10_000,
     });
     const supported = check();
@@ -132,7 +133,7 @@ exec "$REAL_NODE" "$@"
     function hook(reject: string, ...args: string[]) {
       return spawnSync("sh", [script, ...args], {
         cwd: root, encoding: "utf8", timeout: 10_000,
-        env: { ...process.env, PATH: [bin, PATH].join(delimiter), REAL_NODE: process.execPath, REJECT_OPTIONS: reject },
+        env: { ...process.env, PATH: [installed.bin, PATH].join(delimiter), REAL_NODE: process.execPath, REJECT_OPTIONS: reject },
       });
     }
 

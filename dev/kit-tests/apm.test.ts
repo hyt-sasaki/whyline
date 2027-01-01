@@ -12,7 +12,7 @@ import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as guard } from "../../src/tools/guard.ts";
 import { sandbox } from "../sandbox.ts";
 import { openInput } from "./hook-input.ts";
-import { fromPath, moveToMise } from "./mise-kit.ts";
+import { moveToMise } from "./mise-kit.ts";
 
 const kit = join(import.meta.dirname, "../..");
 const source = join(kit, "apm");
@@ -26,6 +26,8 @@ for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], { enco
 // CI があると apm install はファイルを置き直さず、MISE_LOCKED があると mise は mise.lock にないツールを入れない。
 delete process.env.CI;
 delete process.env.MISE_LOCKED;
+// 雛形の mise.toml は、まだ公開していないバージョンを指す。mise に取りに行かせず、PATH に置いた whyline を使う。
+process.env.MISE_DISABLE_TOOLS = "github:hyt-sasaki/whyline";
 
 function consumer(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), "whyline-apm-"));
@@ -188,7 +190,7 @@ test("add a memo", () => {
   execFileSync("git", ["clone", "-q", "--no-local", cwd, clone]);
   await npm(clone, "ci --prefer-offline");
   const check = spawnSync("mise", ["run", "check"], {
-    cwd: clone, env: { ...process.env, ...fromPath(bin), MISE_TRUSTED_CONFIG_PATHS: clone }, timeout: 60_000, encoding: "utf8",
+    cwd: clone, env: { ...process.env, PATH: [bin, process.env.PATH].join(delimiter), MISE_TRUSTED_CONFIG_PATHS: clone }, timeout: 60_000, encoding: "utf8",
   });
   assert.ifError(check.error);
   assert.equal(check.status, 0, check.stdout + check.stderr);
@@ -205,7 +207,7 @@ test("the packed kit guards edits before opt-in and only the chosen commands aft
     git("add", "-A");
     commit();
     const read = (file: string) => readFileSync(join(root, file), "utf8");
-    const env = { ...process.env, ...cli.env, MISE_TRUSTED_CONFIG_PATHS: root };
+    const env = { ...process.env, PATH: [cli.bin, process.env.PATH].join(delimiter), MISE_TRUSTED_CONFIG_PATHS: root };
     assert.equal(existsSync(join(root, "policy")), false);
     for (const file of ["mise.toml", "mise.lock"]) assert.doesNotMatch(read(file), /open-policy-agent/);
     function check() {
