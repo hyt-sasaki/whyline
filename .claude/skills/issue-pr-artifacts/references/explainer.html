@@ -265,6 +265,9 @@ svg text { font-family: inherit; fill: var(--ink); }
 </div>
 </div>
 <div class="mutual"><p>互いに使い合うフォルダー：<b>なし</b></p><p><code>dev/kit</code> から <code>dev</code> を使う所はありません。</p></div>
+<details><summary>同じ値を書いた場所</summary><ul>
+<li><code>dev/body-check.test.ts</code> と <code>package.json</code> の <code>dist/main.js</code>。関係ない：テストは、架空の配布物の一覧を処理に渡すだけです。入口のファイル名を変えても、落ちません。</li>
+</ul></details>
 <p class="note">回数は、12/15 から 12/29 までに main へ入った PR のうち、そのファイルを変えたものの数です。線は import、呼び出し、差分から拾いました。強さは、差分を読んだ見立てです。</p>
 
 <h2>確かめたこと</h2>
