@@ -179,8 +179,7 @@ rules: "RULE-k4b8": {
 rules: "RULE-d7s6": {
 	category:  "安全"
 	assumes:   "project"
-	why_prose: "検査をまだ書いていない"
-	next:      "検査を止めるコメントは `mise run check:lint-comments` が見つける。残りの、追加した skip と todo を先に検出する。"
+	why_prose: "機械では決められない"
 	broken:    []
 }
 
