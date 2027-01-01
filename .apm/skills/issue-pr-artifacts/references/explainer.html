@@ -156,7 +156,7 @@ svg text { font-family: inherit; fill: var(--ink); }
 <tr><td>検査の設定とコード<br><b>3 件</b></td><td><code>tsconfig.json</code> 、<code>dev/deps-diff.ts</code> 、<code>dev/kit/distribution.ts</code></td><td>型検査の設定は、展開した値が同じ。ほかの 2 つは、下の「変える所は 3 つ」</td></tr>
 </table></div>
 <h3>インターフェース</h3>
-<p>なし。公開する関数、コマンド、出力の形は、増えても減ってもいません。</p>
+<p>利用者に公開する関数、コマンド、出力の形は変わりません。開発用には、配るファイルを調べる関数が 1 つ増えます（<code>dev/kit/distribution.ts</code>）。</p>
 <h3>次に予定している変更</h3>
 <p><b>しやすくします。</b>#402 では次に、配るファイルの一覧を whyline 自身でも使っているかと照らし合わせます。その検査は、この PR の関数で元のファイルを調べられます。</p>
 <h3>AI が自分で決めたこと</h3>
