@@ -1,0 +1,21 @@
+PREFIX : <urn:harness:>
+SELECT DISTINCT ?id ?message ?fix WHERE {
+  {
+    ?new a :Decision ; :id ?id ; :supersedes ?old .
+    ?old a :Decision ; :id ?oldId ; :status ?status .
+    FILTER(?status != "superseded")
+    BIND(CONCAT("置き換えた決定 ", ?oldId, " の status が ", ?status, " のままです") AS ?message)
+    BIND(CONCAT(?oldId, " の status を superseded にしてください。置き換えていないなら、", ?id, " の supersedes から ", ?oldId, " を外してください") AS ?fix)
+  } UNION {
+    ?old a :Decision ; :id ?id ; :status "superseded" .
+    FILTER NOT EXISTS { ?new a :Decision ; :supersedes ?old }
+    BIND("status が superseded なのに、どの決定の supersedes にもありません" AS ?message)
+    BIND(CONCAT("代わりの決定の supersedes に ", ?id, " を足してください。代わりがなくやめたなら、やめた理由を書いた決定を足し、その supersedes で指してください") AS ?fix)
+  } UNION {
+    ?new a :Decision ; :id ?id ; :supersedes ?old ; :depends_on ?old .
+    ?old :id ?oldId .
+    BIND(CONCAT("置き換えた決定 ", ?oldId, " を depends_on でも指しています") AS ?message)
+    BIND(CONCAT("depends_on から ", ?oldId, " を外してください") AS ?fix)
+  }
+}
+ORDER BY ?id ?message
