@@ -39,18 +39,22 @@ test("main の CLI で区分を出し直し、文書だけの PR を候補にす
   };
   assert.throws(() => route({ ...candidate, head: "--help" }, root), /不明/);
   assert.throws(() => route({ ...candidate, head: "c".repeat(40) }, root));
-  for (const name of ["src", "apm", "dev/kit-tests"]) {
-    assert.match(reason({ [name + "/notes"]: "編集" }), /main の判定/);
-    assert.match(reason({ [name + "/notes"]: null, "docs/notes": "移動元" }), /main の判定/);
-  }
-  assert.match(reason({ ".gitignore": "/node_modules/\nacceptance/*.test.ts\n" }), /main の判定/);
+  // 1 回の判定で、どの場所も「ずれだけ見る」に入らないことを確かめる。区分は、いちばん重い読み方になる。
+  const moved = change({
+    "src/notes": null, "docs/notes": "移動元", "apm/notes": "編集", "dev/kit-tests/notes": "編集",
+    ".gitignore": "/node_modules/\nacceptance/*.test.ts\n",
+  });
+  git("switch", "--detach", moved.head);
+  const { reads } = JSON.parse(execFileSync(process.execPath, ["src/main.ts", "route", "--base", base], { cwd: root, encoding: "utf8" }));
+  git("switch", "main");
+  assert.deepEqual(reads, {
+    diff: [".gitignore", "apm/notes", "dev/kit-tests/notes", "src/notes"], summary: [], drift: ["docs/notes"],
+  });
   const dir = tempDir("route-output");
   const ran = join(dir, "ran");
   const script = `require("node:fs").writeFileSync(${JSON.stringify(ran)}, "PR")`;
-  // 読み方を軽くする行を足しても、その PR 自身は候補にならない。
-  const lighter = readFileSync(join(root, "ledger/paths.cue"), "utf8") + 'reads: {"src/": "drift", "ledger/": "drift"}\n';
   for (const edits of [
-    { "src/notes": "編集", "ledger/paths.cue": lighter },
+    { "dev/kit-tests/notes": "編集" },
     { "ledger/new.cue": "package ledger\n" },
     { ".github/workflows/check.yml": "name: check" },
     { "package.json": JSON.stringify({ scripts: { postinstall: `node -e '${script}'` } }) },
