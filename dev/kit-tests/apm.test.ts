@@ -14,6 +14,7 @@ import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as guard } from "../../src/tools/guard.ts";
 import { exportCue } from "../external/cue.ts";
 import { sandbox } from "../sandbox.ts";
+import { openInput } from "./hook-input.ts";
 
 const kit = join(import.meta.dirname, "../..");
 const source = join(kit, "apm");
@@ -231,11 +232,11 @@ exec "$REAL_NODE" "$@"
         const commands = matches.flatMap((group) => group.hooks);
         assert.equal(commands.length, 1, file + " " + tool_name);
         if (tool_name === "Bash") assert.equal(matches[0].matcher, "^Bash$");
-        const input = typeof tool_input === "string" ? tool_input
-          : JSON.stringify({ cwd: from, hook_event_name: "PreToolUse", tool_name, tool_input });
+        using input = openInput(typeof tool_input === "string" ? tool_input
+          : JSON.stringify({ cwd: from, hook_event_name: "PreToolUse", tool_name, tool_input }));
         const { stdout, stderr, status, error } = spawnSync("sh", ["-c", commands[0].command], {
           cwd: from, env: { ...env, CLAUDE_PROJECT_DIR, NODE_OPTIONS, PATH, REAL_NODE: process.execPath },
-          encoding: "utf8", timeout: 10_000, input,
+          encoding: "utf8", timeout: 10_000, stdio: [input.fd, "pipe", "pipe"],
         });
         assert.ifError(error);
         return { stdout, status, stderr };
