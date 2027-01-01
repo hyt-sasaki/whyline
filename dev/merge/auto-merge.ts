@@ -15,7 +15,7 @@ export async function select(api: Api, event: Completion, wait = () => setTimeou
   const attempts = event.workflow_run.path === ".github/workflows/check.yml" ? 12 : 0;
   for (let i = 0; ; i++) {
     const route = autoRoute(api, target);
-    if (route === "auto-merge") return target;
+    if (route === "candidate") return target;
     if (route !== "missing" || i >= attempts) return "この PR と main に対する、自動マージの候補という判定がありません。";
     await wait();
   }
@@ -65,7 +65,7 @@ export function merge(api: Api, target: Candidate, required: ReturnType<typeof r
     const dependency = readPull(api, number);
     if (dependency.number !== number || !dependency.merged_at) return `先に入れる PR #${number} がマージされていません。`;
   }
-  if (autoRoute(api, target) !== "auto-merge") return "review-route が変わりました。";
+  if (autoRoute(api, target) !== "candidate") return "review-route が変わりました。";
   const current = readPull(api, target.number);
   const main = api("GET", "git/ref/heads/main") as { object: { sha: string } };
   if (main.object.sha !== target.main || !samePull(current, target) || current.body !== pr.body ||

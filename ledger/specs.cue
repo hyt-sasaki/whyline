@@ -281,7 +281,7 @@ nodes: "SPEC-pjre": {
 	statement: "whyline route は、基点から HEAD までの差分のパスだけから、パスごとの読み方と、レビューの区分を 1 つ決める。読み方は重い順に「差分を読む」「要点を読む」「ずれだけ見る」で、paths.cue の reads に書いた先頭のうち、いちばん長く当たるものの値にする。どの先頭にも当たらないパスは「差分を読む」にする。SPEC-2cmn で検査側に加えるファイルは、「ずれだけ見る」に当たっても「差分を読む」にする。基点と HEAD の両方の reads で調べて重いほうを採り、移動は元と先の両方のパスを数える。レビューの区分は、パスごとの読み方のうちいちばん重いものにする。REQ-8nye で実装の PR に許す実装待ちの印の削除は数えない。数えるパスがなければ「ずれだけ見る」にする。差分の大きさでは変えない"
 	verify:    "test"
 	category:  "function"
-	serves:    ["REQ-v6hr"]
+	serves:    ["REQ-w3ny", "REQ-kkd8", "REQ-v6hr"]
 }
 
 nodes: "SPEC-6edn": {
@@ -290,7 +290,7 @@ nodes: "SPEC-6edn": {
 	statement: "whyline route は、区分を route、理由の一覧を reasons、読み方ごとのパスを reads に入れた JSON 1 行だけを出し、終了コード 0 で終わる。区分は「差分を読む」を diff、「要点を読む」を summary、「ずれだけ見る」を drift とする。reads は diff、summary、drift の 3 つの配列を持ち、数えたパスを、その読み方の配列に 1 回ずつパスの順に入れる。理由は、その区分になったもとのパスを含む文にする。基点は whyline check と同じく --base で指定でき、見つからなければ評価できない（終了コード 2）"
 	verify:    "test"
 	category:  "interface"
-	serves:    ["REQ-v6hr"]
+	serves:    ["REQ-w3ny", "REQ-v6hr"]
 }
 
 nodes: "SPEC-92k8": {
@@ -299,7 +299,7 @@ nodes: "SPEC-92k8": {
 	statement: "whyline route に --text を付けると、SPEC-6edn の JSON の代わりに、レビューの区分の名前（「差分を読む」「要点を読む」「ずれだけ見る」のどれか 1 つ）と、JSON の reasons にある理由のすべてを、人が読む文で標準出力に出す。--base と一緒に使え、終了コードと、評価できないときの振る舞いは変わらない"
 	verify:    "test"
 	category:  "interface"
-	serves:    ["REQ-v6hr"]
+	serves:    ["REQ-d5fk", "REQ-v6hr"]
 }
 
 nodes: "REQ-w3ny": {

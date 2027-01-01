@@ -4,17 +4,13 @@ import { isWorkflowRun, readWorkflowEvent } from "../github/ci.ts";
 import { readPull } from "../github/responses.ts";
 import { latest, runTarget, type Target } from "./merge-target.ts";
 
-// 初めの 3 つは古い名前。whyline route が新しい名前だけを返すようになったら消す（#640）。
 const titles = new Map([
-  ["auto-merge", "読まずにマージ"],
-  ["read-contract", "要求とテストの差分だけ読む"],
-  ["read-all", "全部読む"],
   ["drift", "ずれだけ見る"],
   ["summary", "要点を読む"],
   ["diff", "差分を読む"],
 ]);
 // 自動マージの候補にしてよい区分。
-export const mergeableRoutes = ["auto-merge", "drift"];
+export const mergeableRoute = "drift";
 const labels = [...titles.keys()].map((route) => `review:${route}`);
 
 // 同じ head に対しても、異なる PR や行き先で付いたステータスは使えない。
@@ -25,10 +21,10 @@ function comparison({ head, number }: Target) {
 export function autoRoute(api: Api, target: Target) {
   const status = latest(api, target.head, "review-route");
   if (!status) return "missing";
-  const prefix = mergeableRoutes.map((route) => titles.get(route) + "：").find((name) => status.description?.startsWith(name));
+  const prefix = `${titles.get(mergeableRoute)}：`;
   return status.state === "success" && status.creator.login === "github-actions[bot]" &&
-    status.target_url === comparison(target) && prefix &&
-    status.description?.slice(prefix.length).trim() ? "auto-merge" : "stop";
+    status.target_url === comparison(target) &&
+    status.description?.startsWith(prefix) && status.description.slice(prefix.length).trim() ? "candidate" : "stop";
 }
 
 function readRoute(file: string) {
