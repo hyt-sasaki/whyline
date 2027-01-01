@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ledgerFiles } from "../src/kernel/ledger-files.ts";
 import { baseCommit } from "./external/check-base.ts";
-import { exportCue } from "./external/cue.ts";
+import { readCue } from "./external/cue.ts";
 import { extractArchive } from "./external/git.ts";
 
 type Nodes = Record<string, { kind: string; depends_on?: string[] }>;
@@ -11,7 +11,7 @@ const kinds = new Set(["Req", "Spec"]);
 const options = { timeout: 15_000, maxBuffer: 16 * 1024 * 1024 };
 
 function nodes(dir: string): Nodes {
-  return JSON.parse(exportCue([...ledgerFiles(dir), "-e", "nodes"], options));
+  return readCue([...ledgerFiles(dir), "-e", "nodes"], options) as Nodes;
 }
 
 function baseNodes(): Nodes {

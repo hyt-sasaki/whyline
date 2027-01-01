@@ -16,7 +16,7 @@ export async function select(api: Api, event: Completion, wait = () => setTimeou
   for (let i = 0; ; i++) {
     const route = autoRoute(api, target);
     if (route === "auto-merge") return target;
-    if (route !== "missing" || i >= attempts) return "この PR と main に対する「読まずにマージ」の判定がありません。";
+    if (route !== "missing" || i >= attempts) return "この PR と main に対する、自動マージの候補という判定がありません。";
     await wait();
   }
 }
