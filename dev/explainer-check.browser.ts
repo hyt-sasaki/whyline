@@ -61,6 +61,24 @@ test("結合の基準をサンプルに差し込み、最後の判定の直す P
   assert.deepEqual(JSON.parse(readFileSync(fixes, "utf8")), ["12", "13"]);
 });
 
+test("「要点」を、コードの健康状態がある資料の最初に求め、6 つの見出しの抜け、順番、空欄を拒む", () => {
+  const all = ["変わった動き", "弱めた検査", "インターフェース", "次に予定している変更", "AI が自分で決めたこと", "変わった要件と決定"];
+  const health = "<h2>コードの健康状態<small>3d6ffdf と比べた値</small></h2>";
+  const digest = (...headings: string[]) => `<h2>要点</h2>${headings.map((name) => `<h3>${name}</h3><p>なし</p>`).join("")}`;
+  const errorsOf = (body: string) => run(count + body + heading).stderr.split("\n").filter((line) => line.includes("要点"));
+
+  assert.match(errorsOf(health).join(), /見出し「要点」を、最初の節に追加/);
+  assert.match(errorsOf(health + digest(...all)).join(), /最初の節に移して/);
+  for (const wrong of [[], all.toReversed(), all.toSpliced(1, 1), ["変わった動き", "弱めた検査"]]) {
+    assert.match(errorsOf(digest(...wrong) + health).join(), /順に、省かずに/, wrong.join());
+  }
+  assert.match(errorsOf(digest(...all).replace("<p>なし</p>", "") + health).join(), /中身を書いて/);
+
+  for (const right of [digest(...all) + health, digest("弱めた検査") + health, ""]) {
+    assert.deepEqual(errorsOf(right), [], right);
+  }
+});
+
 // 過去の図を使うテストにも、今の資料に必要な件数と見出しを添える。
 function example(name: string) {
   const html = readFileSync(join(import.meta.dirname, "explainer-check-fixtures", name), "utf8");

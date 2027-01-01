@@ -6,6 +6,7 @@ import { insertCouplingRules, rulesMarker } from "./coupling-rules.ts";
 import type { DependencyDiff } from "./deps-diff.ts";
 
 const widths = [360, 900];
+const digestHeadings = ["変わった動き", "弱めた検査", "インターフェース", "次に予定している変更", "AI が自分で決めたこと", "変わった要件と決定"];
 
 function markupViolations(html: string): string[] {
   // #327 で値を付けて GitHub に載せられた属性。SVG の viewBox なども小文字で照合する。
@@ -71,6 +72,33 @@ function recordViolations(): string[] {
   if (!/未検証\s*\d+\s*件/.test(before.join(""))) {
     errors.push("見出し「確かめたこと」の前に「未検証 N 件」（0 件も）を折りたたまずに追加してください");
   }
+  return errors;
+}
+
+/** 差分の代わりに読む「要点」が、省かれずに、決めた順に並んでいるか。 */
+function digestViolations(headings: string[]): string[] {
+  const text = (element: Element) => element.textContent?.trim() ?? "";
+  const sections = [...document.querySelectorAll("h2")];
+  const digest = sections.find((section) => text(section) === "要点");
+  if (!digest) {
+    // 文書だけの PR には、健康状態の節も要点もない。
+    return sections.some((section) => text(section).startsWith("コードの健康状態"))
+      ? ["差分の代わりに読む見出し「要点」を、最初の節に追加してください。書くことは issue-pr-artifacts スキルの「要点」にあります"] : [];
+  }
+  const errors = digest === sections[0] ? [] : ["見出し「要点」を、最初の節に移してください"];
+  const found: string[] = [];
+  let empty = false;
+  for (let next = digest.nextElementSibling; next && !next.matches("h2"); next = next.nextElementSibling) {
+    if (!next.matches("h3")) continue;
+    found.push(text(next));
+    empty ||= !next.nextElementSibling || next.nextElementSibling.matches("h2, h3");
+  }
+  // 「差分を読む」場所だけを変えた PR では、弱めた検査だけでよい。
+  if (found.join() !== "弱めた検査" && found.join() !== headings.join()) {
+    errors.push(`「要点」の見出しを、${headings.map((heading) => `「${heading}」`).join("")}の順に、省かずに置いてください` +
+      `（いまは${found.map((heading) => `「${heading}」`).join("") || "ない"}）。差分を読む場所だけを変えた PR では「弱めた検査」だけにします`);
+  }
+  if (empty) errors.push("「要点」の見出しの下に、中身を書いてください。当てはまるものがなければ「なし」と書きます");
   return errors;
 }
 
@@ -287,6 +315,7 @@ async function main(): Promise<void> {
     }
     // 結合の判定は画面の幅によらない。掲載にもここで読んだ番号を渡す。
     const { errors, fixes } = await page.evaluate(checkCoupling, rulesMarker);
+    errors.push(...await page.evaluate(digestViolations, digestHeadings));
     for (const error of errors) console.error(`${file}: ${error}`);
     if (errors.length) process.exitCode = 1;
     if (process.exitCode) return;

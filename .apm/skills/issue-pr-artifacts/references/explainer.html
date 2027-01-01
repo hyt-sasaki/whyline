@@ -137,6 +137,36 @@ svg text { font-family: inherit; fill: var(--ink); }
 </div></header>
 <main>
 
+<!-- 要点：差分の代わりに読む所。6 つの見出しを、この順に残す。当てはまるものがなければ「なし」と書く。2、3、6 番目は mise run summary:diff の出力から作る。 -->
+<h2>要点</h2>
+<h3>変わった動き</h3>
+<p>利用者が使うコマンドの動きは変わりません。変わるのは、whyline 自身の検査が、配るファイルの元を探す所だけです。</p>
+<div class="table"><table>
+<tr><th></th><th>同じ入力</th><th>いまの実装（main）</th><th><b class="blue">この PR のあと</b></th></tr>
+<tr><td style="white-space: nowrap">できなくなったこと<br><b>0 件</b></td><td>-</td><td>-</td><td>なし</td></tr>
+<tr><td style="white-space: nowrap">新しくできること<br><b>1 件</b></td><td><code>dist/kernel/permissions.json</code></td><td>元のファイルが分からない</td><td><b class="blue">分かる</b>（<code>src/kernel/permissions.json</code>）</td></tr>
+<tr><td style="white-space: nowrap">変わらないこと</td><td><code>package.json</code> の配布の指定</td><td>7 通り外し、2 通り足すと、8 通りで検査が落ちる</td><td>同じ</td></tr>
+</table></div>
+<h3>弱めた検査</h3>
+<p>消したテスト、飛ばしたテスト、<code>.gitignore</code> で隠したファイルは、どれも <b>0 件</b> です。</p>
+<div class="table"><table>
+<tr><th>種類</th><th>変えたもの</th><th>何を変えたか</th></tr>
+<tr><td>中身を変えたテスト<br><b>1 件</b></td><td><code>dev/body-check.test.ts</code> の「product rows match package.json files and the separately distributed apm/ skills」</td><td>配るファイルの一覧を、関数から受け取る。確かめる式は同じ</td></tr>
+<tr><td>テストの準備<br><b>1 件</b></td><td><code>dev/lint.test.ts</code></td><td>配布用の <code>config/tsconfig.json</code> も、試すフォルダーに写す</td></tr>
+<tr><td>検査の設定とコード<br><b>3 件</b></td><td><code>tsconfig.json</code> 、<code>dev/deps-diff.ts</code> 、<code>dev/kit/distribution.ts</code></td><td>型検査の設定は、展開した値が同じ。ほかの 2 つは、下の「変える所は 3 つ」</td></tr>
+</table></div>
+<h3>インターフェース</h3>
+<p>なし。公開する関数、コマンド、出力の形は、増えても減ってもいません。</p>
+<h3>次に予定している変更</h3>
+<p><b>しやすくします。</b>#402 では次に、配るファイルの一覧を whyline 自身でも使っているかと照らし合わせます。その検査は、この PR の関数で元のファイルを調べられます。</p>
+<h3>AI が自分で決めたこと</h3>
+<ul>
+<li><b>昔のコミットと比べるとき、配布用の設定がなければ、エラーにせずにそのまま比べる。</b>依存の比較（<code>mise run deps:diff</code>）の動きです。エラーにすると、設定を足す前のコミットと比べられません。あとで 1 行で変えられます。</li>
+<li><b>配るファイルを調べる処理を、新しいフォルダー <code>dev/kit/</code> に置く。</b>#402 にあるのは「処理を共有する」までで、場所は書かれていません。</li>
+</ul>
+<h3>変わった要件と決定</h3>
+<p>なし。</p>
+
 <h2>先に知っておくこと</h2>
 <dl>
 <dt>dist/ と src/</dt><dd><code>src/</code> が元のコード、<code>dist/</code> が配るために変換したもの。TypeScript（<code>.ts</code>）は JavaScript（<code>.js</code>）になり、JSON はそのままコピーされます。</dd>
