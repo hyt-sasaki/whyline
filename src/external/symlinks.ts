@@ -6,7 +6,13 @@ function linkTarget(root: string, path: string): string | undefined {
   // Git gives us the physical root. Its ancestors cannot be links.
   if (path === sep || path === root || root.startsWith(path + sep)) return;
   if (path.startsWith(root + sep)) {
-    return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() ? readlinkSync(path) : undefined;
+    try {
+      return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() ? readlinkSync(path) : undefined;
+    } catch (error) {
+      // A long text with a slash, such as a commit message, cannot name a file either.
+      if (error instanceof Error && "code" in error && error.code === "ENAMETOOLONG") return;
+      throw error;
+    }
   }
   // An alias of the repository (or an ancestor such as /tmp) is outside Node's read grant.
   // Ask only for the link text. The absolute path is a single argument, never shell input.

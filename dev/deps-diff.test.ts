@@ -52,6 +52,8 @@ function checkDeps(t: TestContext, sources: Record<string, string>, kit = KIT) {
     "src/tools/read.ts": 'export type { Data } from "../kernel/data.ts";',
     "src/kernel/data.ts": "export type Data = string;",
     "dev/tool.ts": "export {};",
+    "acceptance/run.ts": "export {};",
+    ".github/workflows/run.ts": "export {};",
     ...sources,
   });
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
@@ -68,24 +70,52 @@ test("main → tools → kernel の向きの依存は、check:deps に通る", (
   assert.match(result.stdout, /2 dependencies cruised/);
 });
 
-test("dev/ のフォルダーどうしが互いに import していても、ファイルが循環していなければ check:deps に通る", (t) => {
-  const result = checkDeps(t, {
-    "dev/a/start.ts": 'import "../b/read.ts";',
-    "dev/b/read.ts": 'import "../a/data.ts";',
-    "dev/a/data.ts": "export {};",
+test("フォルダーが一周して使い合えば、テストや型だけでも check:deps で落ち、一周に入る import だけを向きごとに示す", (t) => {
+  const { status, stdout, stderr } = checkDeps(t, {
+    // テストからの import と、受け入れテストからの import だけで一周する。
+    "dev/pair/a.test.ts": 'import "../../acceptance/run.ts";',
+    "acceptance/a.test.ts": 'import "../dev/pair/b.ts"; import "../dev/tool.ts";',
+    "dev/pair/b.ts": "export {};",
+    // 3 つで一周する。型だけの import と動的 import を含む。
+    "dev/x/a.ts": 'import type { Y } from "../y/b.ts"; export type X = Y;',
+    "dev/y/b.ts": 'export type Y = string; export const load = () => import("../z/c.ts");',
+    "dev/z/c.ts": 'import "../x/d.ts";',
+    "dev/x/d.ts": 'import "./e.ts"; import "../tool.ts";',
+    "dev/x/e.ts": "export {};",
+    // 親と子で一周する。
+    ".github/workflows/up.ts": 'import "./parts/part.ts";',
+    ".github/workflows/parts/part.ts": 'import "../run.ts";',
+    // ルート直下の設定ファイルとの往復は数えない。
+    "tool.config.ts": 'import "./dev/tool.ts";',
+    "dev/config.ts": 'import "../tool.config.ts";',
   });
-  assert.equal(result.status, 0, result.stderr + result.stdout);
-  assert.match(result.stdout, /4 dependencies cruised/);
+  assert.equal(status, 1, stderr);
+  assert.match(stdout, /例外は足さない/);
+  // 文は写さず、フォルダーとファイルの名前だけを比べる。
+  const names = stdout.split("\n").map((line) => line.replace(/^.*：/, "")).filter((line) => line.includes("/"));
+  assert.deepEqual(names, [
+    ".github/workflows、.github/workflows/parts",
+    "  .github/workflows → .github/workflows/parts", "    .github/workflows/up.ts → .github/workflows/parts/part.ts",
+    "  .github/workflows/parts → .github/workflows", "    .github/workflows/parts/part.ts → .github/workflows/run.ts",
+    "acceptance、dev/pair",
+    "  acceptance → dev/pair", "    acceptance/a.test.ts → dev/pair/b.ts",
+    "  dev/pair → acceptance", "    dev/pair/a.test.ts → acceptance/run.ts",
+    "dev/x、dev/y、dev/z",
+    "  dev/x → dev/y", "    dev/x/a.ts → dev/y/b.ts",
+    "  dev/y → dev/z", "    dev/y/b.ts → dev/z/c.ts",
+    "  dev/z → dev/x", "    dev/z/c.ts → dev/x/d.ts",
+  ]);
+  assert.doesNotMatch(stdout, /no dependency violations/);
 });
 
-test("dev/ のファイルを 1 つも解析できなければ、参照があっても check:deps は落ちる", (t) => {
+test("src/ のほかを 1 つも解析できなければ、参照があっても check:deps は落ちる", (t) => {
   const kit = copyKit(t);
   symlinkSync(join(KIT, "node_modules"), join(kit, "node_modules"), "dir");
-  const options = { tsConfig: { fileName: "tsconfig.json" }, tsPreCompilationDeps: true, doNotFollow: { path: "^dev/" } };
+  const options = { tsConfig: { fileName: "tsconfig.json" }, tsPreCompilationDeps: true, doNotFollow: { path: "^(?!src/)" } };
   writeFileSync(join(kit, "config/dependency-cruiser.cjs"), "module.exports = " + JSON.stringify({ options }));
   const result = checkDeps(t, { "src/main.ts": 'import "../dev/tool.ts";' }, kit);
   assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.match(result.stderr, /解析したモジュールが 0 件です。dev\//);
+  assert.match(result.stderr, /解析したモジュールが 0 件です。dev\/、acceptance\/、\.github\/workflows\/ と/);
   assert.equal(result.stdout, "");
 });
 

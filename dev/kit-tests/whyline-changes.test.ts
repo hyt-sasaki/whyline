@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, r
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test, type TestContext } from "node:test";
-import { changedDefinition } from "../../src/kernel/changes.ts";
+import { changedDefinition, reviewChanges } from "../../src/kernel/changes.ts";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
 import { committedChanges, losesPaths } from "../../src/kernel/paths.ts";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
@@ -201,6 +201,13 @@ const groups: Record<string, Example[]> = {
     { path: "tools/comment.ts", check: false },
     { path: "tools/argument.ts", check: false },
   ],
+  "mise のタスクが、どの書き方やテンプレートで呼んだファイルでも、検査側に数える": [
+    ...Object.entries({
+      short: "[tasks] に 1 行で書く", steps: "[tasks] に配列で書く", windows: "run_windows に書く", parallel: "parallel に書く", file: "file に書く",
+      root: "{{config_root}} から書く", exec: "{{exec(…)}} の中で呼ぶ", branch: "{% if … %} の中で呼ぶ",
+    }).map(([id, form]) => ({ name: `${form}と、数える`, path: `tools/mise-${id}.ts`, check: true })),
+    { name: "テンプレートの横の文字に名前があるだけなら、数えない", path: "tools/mise-echo.ts", check: false },
+  ],
   "タスクがリポジトリの中のコマンドを通してスクリプトを動かすときは、両方を検査側に数える": [
     { path: "tools/rtk", check: true },
     { path: "tools/env", check: true },
@@ -259,6 +266,11 @@ paths: {"src/work.ts": "impl", "ledger/": "contract", "mise.toml": "hard", "mise
     "mise.toml": '[tasks.string]\nrun = """\nnode tools/string.ts\n"""\n[tasks.array]\nrun = [\n "echo ignore",\n "node tools/array.ts",\n]\n'
       + `[tasks.commands]\nrun = ${JSON.stringify(tasks.map(task => task.run))}\n`
       + '[tasks.local]\nrun = ["./tools/rtk test", "./tools/env node dev/a.ts", "env ./tools/timeout 5 node tools/timed.ts"]\n'
+      + '[tasks]\nshort = "node tools/mise-short.ts"\nsteps = ["node tools/mise-steps.ts"]\n'
+      + '[tasks.windows]\nrun = "echo"\nrun_windows = "node tools/mise-windows.ts"\n'
+      + '[tasks.parallel]\nrun = [{ task = "other" }, { parallel = ["node tools/mise-parallel.ts"] }]\n'
+      + '[tasks.file]\nfile = "tools/mise-file.ts"\n'
+      + `[tasks.template]\nrun = ["node {{config_root}}/tools/mise-root.ts", "echo {{ exec(command='node tools/mise-exec.ts') }} tools/mise-echo.ts", "{% if x %}node {{ config_root }}/tools/mise-branch.ts{% endif %}"]\n`
       + '[tasks.other]\nrun = "echo tools/example.ts && node tools/string.ts tools/argument.ts # node tools/comment.ts"\n',
     "package.json": JSON.stringify({ scripts: { test: "env X=1 node tools/package.ts" } }),
     ".codex/hooks.json": JSON.stringify({ hooks: { PreToolUse: [{ hooks: [
@@ -375,6 +387,27 @@ function mixedFix(repo: ReturnType<typeof project>): string {
   return hits[0].fix;
 }
 
+/** リポジトリの中で、プロセスを増やさずに動かす。 */
+function inside<T>({ cwd }: ReturnType<typeof project>, run: () => T): T {
+  const original = process.cwd();
+  process.chdir(cwd);
+  try {
+    return run();
+  } finally {
+    process.chdir(original);
+  }
+}
+
+/** SPEC-2cmn の違反になる差分の直し方を、ルールを評価せずに読む。違反は、ルールが見る changed に両方の側があることで確かめる。 */
+function splitOf(repo: ReturnType<typeof project>): string {
+  let fix = "";
+  const definition = inside(repo, () => changedDefinition(ledgerFiles("ledger", join(import.meta.dirname, "../../ledger/schema.cue")),
+    committedChanges("refs/remotes/origin/main"), undefined, true, (text) => { fix = text; }));
+  const changed: Record<string, string> = JSON.parse(definition.slice(definition.indexOf("{")));
+  assert.deepEqual([...new Set(Object.values(changed))].sort(), ["check", "impl"]);
+  return fix;
+}
+
 test("検査側と実装側が混ざった変更を、直し方のとおりに分けて入れると、どの回も検査に通り、最後は同じ中身になる", (t) => {
   const target = project(t, {});
   const replay = project(t, {});
@@ -435,6 +468,7 @@ test("分類の行を実装と一緒に変えてよいかは、比較元のコ�
     ["消した行が検査側にしていたファイルが残るなら、一緒に変えられない", child, "", 1],
     ["足してよい行でも、要件の定義が一緒に入っていれば、一緒に変えられない", "", 'paths: "pkg/": "impl"\n'
       + 'nodes: "REQ-0002": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}\n', 1],
+    ["足してよい行でも、要件の書き方の制約を緩める変更が一緒に入っていれば、評価できないとして止める", '#Req: {statement: =~"^s{1}$", ...}\n', '#Req: {statement: =~"^s{1,}$", ...}\npaths: "pkg/": "impl"\n', 2],
     ["前からあるファイルの種類を足す行は、一緒に変えられない", "", 'kinds: "docs/data": "product"\n', 1],
     ["新しいファイルの種類を足す行は、一緒に変えてよい", "", 'kinds: "docs/new": "spec"\n', 0],
   ] as const) {
@@ -447,13 +481,41 @@ test("分類の行を実装と一緒に変えてよいかは、比較元のコ�
       p.write("docs/new", "\n");
       p.write(tableFile, start + after);
       p.commit();
-      if (status) mixedFix(p);
+      if (status === 2) mixedFix(p);
+      else if (status) assert.ok(splitOf(p));
       else {
         const run = p.check();
         assert.equal(run.status, 0, run.stdout + run.stderr);
       }
     });
   }
+});
+
+test("比較元のコミットの分類が壊れていても、直すだけの差分は検査に通り、実装を混ぜると違反になる", (t) => {
+  const rows = 'package ledger\npaths: {"ledger/": "contract", "ledger/paths.cue": "check", "src/": "impl", "mise.toml": "hard", "mise.lock": "hard", ".github/": "hard"}\n';
+  const p = project(t, { [tableFile]: rows + 'paths: "src/": "check"\n', "src/a.ts": "\n", "src/b.ts": "\n" });
+  p.write(tableFile, rows);
+  p.commit();
+  const fixed = p.check();
+  assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
+  // whyline route は、比較元の側がわからないので「全部読む」に入れる。
+  assert.deepEqual(inside(p, () => reviewChanges("refs/remotes/origin/main"))?.paths, [{ path: tableFile, classes: [undefined, "check"] }]);
+  // 消したファイルの側は比較元の分類で決めるので、読めない分類を空とみなすと見落とす。
+  unlinkSync(join(p.cwd, "src/b.ts"));
+  p.commit();
+  assert.match(splitOf(p), /直す変更だけを main に入れて/);
+});
+
+test("分類の行が ledger/ の別のファイルにあっても、通る順番を示す。そのファイルだけで読めなければ、順番を示さない", (t) => {
+  const p = project(t, { "ledger/more.cue": 'package ledger\npaths: "packages/": "impl"\n', "packages/a.ts": "1\n" });
+  p.git("mv", "packages", "lib");
+  p.write("ledger/more.cue", 'package ledger\npaths: "lib/": "impl"\n');
+  p.commit();
+  assert.match(splitOf(p), /^3 回.*1 回目：packages\/a\.ts。2 回目：ledger\/more\.cue。3 回目：lib\/a\.ts。$/);
+  p.write("ledger/more.cue", 'package ledger\npaths: (_lib): "impl"\n');
+  p.write("ledger/name.cue", 'package ledger\n_lib: "lib/"\n');
+  p.commit();
+  assert.match(splitOf(p), /ledger\/ の分類の行（paths と kinds）の変更だけを main に入れて/);
 });
 
 test("ファイルの移動と分類の行を 1 回の編集で変えるときも、分類を先に直してコミットしていないときも、guard は止めない", (t) => {
@@ -522,7 +584,7 @@ test("検査側のファイルをその分類の行と一緒に消すと、消�
 
 test("分類の行を変えると、whyline route は全部読むと判定し、paths と kinds の変更を理由の先頭に出す", (t) => {
   const initial = 'package ledger\npaths: {"ledger/": "contract", "mise.toml": "hard", "mise.lock": "hard", ".github/": "hard"}\n';
-  const p = project(t, { [tableFile]: initial });
+  const p = project(t, { [tableFile]: initial, "package.json": "null\n" }); // JSON として正しいので、タスクがないものとして読む。
   const route = () => JSON.parse(execFileSync(process.execPath, [cli, "route"], { cwd: p.cwd, encoding: "utf8" }));
   p.write(tableFile, initial + 'paths: "pkg/": "impl"\nkinds: "pkg/": "product"\n');
   p.write("pkg/a.ts", "\n");

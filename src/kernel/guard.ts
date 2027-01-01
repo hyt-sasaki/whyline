@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { notifyBeforeTool } from "../external/agent-hook.ts";
+import { notifyBeforeTool, workingFolder } from "../external/agent-hook.ts";
 import { disableLazyFetch, filesAt, requireBase, uncommittedChanges } from "../external/git.ts";
-import { basePolicy } from "../external/opa.ts";
+import { basePolicy, hasPolicy } from "../external/opa.ts";
 import { deny, hookTargets, readPreToolUse } from "./edit-hook.ts";
 import { ledgerFiles } from "./ledger-files.ts";
 import {
@@ -18,11 +18,12 @@ function branchPaths() {
   return paths;
 }
 
-async function guardCommand(cwd: string, command: string) {
+async function guardCommand(folder: unknown, command: string) {
   let base: string | undefined;
   try {
     base = requireBase();
-    if (!filesAt(base, "policy/").some(({ path }) => path.endsWith(".rego"))) return;
+    if (!hasPolicy(filesAt(base, "policy"))) return;
+    const cwd = workingFolder(folder);
     const [denials, { shellInput }] = await Promise.all([basePolicy(base), import("../external/shell.ts")]);
     const input = shellInput(command, cwd);
     if (!input.commands.length && input.problems.length) throw new Error(input.problems.join("\n"));

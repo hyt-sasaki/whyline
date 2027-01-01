@@ -50,6 +50,9 @@ export function exportExpression(files: string[], expression: string, { input, c
   });
 }
 
+/** CUE が、渡したファイルの誤りを知らせたか。cue がない、途中で止まったなどは含めない。 */
+export const isCueDiagnostic = (error: unknown) => error instanceof Error && "status" in error && error.status === 1;
+
 export async function exportPaths(files: string[]): Promise<Record<string, string>> {
   const { stdout } = await run("cue", exportArgs(files, "paths"), output);
   return JSON.parse(stdout);
