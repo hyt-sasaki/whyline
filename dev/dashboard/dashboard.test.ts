@@ -17,7 +17,7 @@ import { weeks } from "./weeks.ts";
 import { generate } from "./dashboard.ts";
 import { now, earlier, fixture, mapFixture } from "./fixture.ts";
 
-const source = project();
+const source = { ...project(), goalStatus: mapFixture().project.goalStatus };
 const ids = (items: { number: number }[]) => items.map(i => i.number);
 const current = dashboard(fixture().api, now, source);
 const then = snapshot(dashboard(fixture(true).api, earlier, source));

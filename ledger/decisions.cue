@@ -746,3 +746,12 @@ nodes: "DEC-2z62": {
 	why:           "ソースを文字列として検索すると、代入、ログ、コメントに出る同じ語も拾い、比較と case の値だけに絞れない。名前の一覧を手で書くと、状態を足したときに直し忘れて見逃す。比べる相手の型や判別キーまで見るかは決めていない（SPEC-w3h1）"
 	depends_on:    ["REQ-47v0", "SPEC-bg32", "SPEC-w3h1", "REQ-26ed", "SPEC-85te"]
 }
+
+nodes: "DEC-q9tx": {
+	kind:          "Decision"
+	title:         "M1（GOAL-9bj3）の次は GOAL-m483 を始める。その要件と仕様に受け入れテストがそろうまで、GOAL-ajzv と GOAL-hnsk も含めて計画中のままにする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "GOAL を始めると、その要件と仕様のすべてに受け入れテストが要る（REQ-f8py）。GOAL-m483 はまだ 14 件にテストがなく、細かい仕様はこれから決める（DEC-h2vq）。GOAL-ajzv と GOAL-hnsk は、始める条件に当たる出来事があっても、同時に進めると手が分かれるので GOAL-m483 のあとに回す。準備が済むまで M1 を進行中のままにすると、M1 の残りと次の準備を見分けられない"
+	revisit_if:    "GOAL-m483 の要件と仕様に、受け入れテストがそろったとき"
+}

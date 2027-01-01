@@ -4,7 +4,7 @@
 // フックがどう whyline check を動かすかは、ここでは決めない。
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { AGENTS, hooksFor, runHook } from "./edit-hook.ts";
@@ -20,6 +20,9 @@ const ONE_TOOL_PER_AGENT = AGENTS.map(({ settings, edits: [tool] }) => ({ settin
 // 実装待ちにしたルール（REQ-f8py：受け入れテストのない要件を見つける）に当たる要件を 1 つ入れておく。
 // 実装待ちのルールが見つけたものは、違反ではないので、どの場面でもエージェントに知らせない。
 const kit = kitCopy(undefined, GOAL, `pending: "REQ-f8py": true`, reqWithoutTest("REQ-zzzz"));
+// 完了した GOAL の要件を実装待ちにすると違反になる（SPEC-7hcx）。複製では、完了した GOAL を進行中に戻す。
+const goals = join(kit, "ledger/goals.cue");
+writeFileSync(goals, readFileSync(goals, "utf8").replaceAll('"done"', '"active"'));
 
 // フックは、ツールの準備が済んでいないシェルで動くことが多い。mise はあるが、node と cue はない。
 const PATH_WITH_ONLY_MISE = pathWithoutCue("mise", "sh", "readlink");

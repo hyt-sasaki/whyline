@@ -18,6 +18,8 @@ export type Requirement = Spec & {
   state: "pending" | "manual" | "confirmed" | "tested" | "planned" | "untested";
 };
 export type Project = {
+  // テストだけが渡す。省くと定義ファイルの状態を使う。
+  goalStatus?: Record<string, string>;
   head: string;
   commands: string[];
   assignments: Assignments;
