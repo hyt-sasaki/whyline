@@ -16,7 +16,7 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
     delete process.env[name];
   }
   sandbox((dir) => {
-    const installed = moveToMise(dir);
+    using installed = moveToMise(dir);
     const bin = join(installed.root, "bin");
     const root = join(dir, "product with spaces");
     const files = readdirSync(dir);
@@ -102,7 +102,7 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
 
 test("the packed CLI and both hooks report an unsupported Node.js even if it rejects the hook options", () => {
   sandbox((root) => {
-    const installed = moveToMise(root);
+    using installed = moveToMise(root);
     const bin = join(installed.root, "bin");
     const manifest = join(installed.root, "package.json");
     const pkg = JSON.parse(readFileSync(manifest, "utf8"));

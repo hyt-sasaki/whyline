@@ -1,9 +1,9 @@
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CannotEvaluate } from "../external/cannot-evaluate.ts";
+import { kitVersion } from "../external/kit-package.ts";
 import { reportStop, unusableArgs } from "../kernel/evaluability.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
-import { kitVersion } from "../kernel/kit-version.ts";
 
 export const meta = { name: "init", category: "generate", usage: "whyline init [--ci github|none]" } as const satisfies ToolMeta;
 

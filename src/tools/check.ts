@@ -7,7 +7,7 @@ import type { Violation } from "../kernel/graph.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 import { changedDefinition, pathClasses, pathMismatches, trackedFiles } from "../kernel/changes.ts";
 import { committedChanges } from "../kernel/paths.ts";
-import { versionDrift } from "../kernel/kit-version.ts";
+import { versionDrift } from "../kernel/version-drift.ts";
 import { reportChecks, ledgerViolations, type CheckEntry } from "../kernel/check-output.ts";
 
 export const meta = { name: "check", category: "check", usage: "whyline check [--base <ref>]" } as const satisfies ToolMeta;

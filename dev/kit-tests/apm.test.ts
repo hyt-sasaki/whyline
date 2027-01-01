@@ -197,7 +197,7 @@ test("add a memo", () => {
 
 test("the packed kit guards edits before opt-in and only the chosen commands after opt-in", () => {
   sandbox((root) => {
-    const cli = moveToMise(root);
+    using cli = moveToMise(root);
     installSkills(root);
     appendFileSync(join(root, ".gitignore"), "\nnode_modules/\n");
     const git = (...args: string[]) => execFileSync("git", ["-c", "core.hooksPath=/dev/null", ...args], { cwd: root });
