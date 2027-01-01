@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 type Edit = { path: string; deletion?: boolean };
@@ -35,12 +35,15 @@ function edits(call: Hook): Edit[] {
   return targets;
 }
 
-export function readPreToolUse() {
+function readHook(event: string) {
   const call: Hook = JSON.parse(readFileSync(0, "utf8"));
   if (!call?.hook_event_name) throw new Error("missing hook event or tool name");
-  if (call.hook_event_name !== "PreToolUse") throw new Error("expected PreToolUse");
+  if (call.hook_event_name !== event) throw new Error(`expected ${event}`);
   return call;
 }
+
+export const readPreToolUse = () => readHook("PreToolUse");
+export const readPostToolUse = () => readHook("PostToolUse");
 
 /** 呼び出しが渡した作業フォルダー。ルールも編集の判定もこれを使うので、なければ判定できない。 */
 export function workingFolder(cwd: unknown): string {
@@ -77,9 +80,20 @@ export function beforeToolAnswer(output: string): { denied?: string; notice?: st
   return { denied: permissionDecisionReason, notice: additionalContext };
 }
 
-/** 同じ呼び出しを渡して、フックを別のフォルダーで動かす。args は Node.js への引数。 */
-export function runHook(cwd: string, args: string[], call: Hook) {
+/** notifyAfterEdit の出力を読む。 */
+export const afterEditAnswer = (output: string): string => JSON.parse(output).hookSpecificOutput.additionalContext;
+
+/** 同じ呼び出しを渡して、フックを別のフォルダーで動かし、標準出力を返す。args は Node.js への引数。timeout（ミリ秒）を過ぎたら止める。 */
+export function runHook(cwd: string, args: string[], call: Hook, timeout?: number) {
   // The compile cache can be outside the permissions in args.
   const env = { ...process.env, NODE_COMPILE_CACHE: undefined };
-  return spawnSync(process.execPath, args, { cwd, env, input: JSON.stringify(call), encoding: "utf8" });
+  return new Promise<string>((done, fail) => {
+    const { stdin } = execFile(process.execPath, args, { cwd, env, timeout, encoding: "utf8" }, (error, stdout, stderr) => {
+      if (!error) done(stdout);
+      else fail(new Error(error.killed ? "フックの制限時間に間に合いませんでした。" : stderr.trim() || error.message));
+    });
+    // A hook that stops early leaves its input unread. Its exit status already says why.
+    stdin?.on("error", () => {});
+    stdin?.end(JSON.stringify(call));
+  });
 }

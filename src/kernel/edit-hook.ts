@@ -1,15 +1,18 @@
-import { relative, sep } from "node:path";
-import { parseHook, type readPreToolUse } from "../external/agent-hook.ts";
-import { nestedRepository, worktrees } from "../external/git.ts";
+import { relative, resolve, sep } from "node:path";
+import { parseHook, type readPreToolUse, runHook } from "../external/agent-hook.ts";
+import { currentFolder, leaveHookRepository, nestedRepository, worktrees } from "../external/git.ts";
 import { physicalPath } from "../external/symlinks.ts";
+import { kitWithDependencies, nodePermissions } from "./permissions.ts";
 
 export { deny, readPreToolUse } from "../external/agent-hook.ts";
+
+type Call = ReturnType<typeof readPreToolUse>;
 
 /**
  * フックの入力を読む。編集するファイルは、リンクをたどった先がいまのフォルダーの中にあるものだけを、そこから見たパスで返す。
  * 同じリポジトリのほかの worktree を編集するときは、その場所を elsewhere に返す。
  */
-export function hookTargets(call: ReturnType<typeof readPreToolUse>) {
+export function hookTargets(call: Call) {
   const { cwd, edits = [], command } = parseHook(call);
   const project = process.cwd();
   const within = (folder: string, path: string) => path.startsWith(folder + sep);
@@ -27,4 +30,22 @@ export function hookTargets(call: ReturnType<typeof readPreToolUse>) {
     else if (within(project, path)) here.push({ path: relative(project, path).split(sep).join("/"), deletion });
   }
   return { cwd, command, edits: here, elsewhere: [...elsewhere] };
+}
+
+/** hookTargets が elsewhere に返した worktree だけを見るように、フックを動かし直すときの引数。 */
+export const ONLY_HERE = "--only-here";
+
+/**
+ * 別の worktree で、同じフックを動かし直す。Node の読み取りの許可は途中で広げられないので、別のプロセスにする。
+ * 返す at は、答えの前に付けて、どの worktree のことかを伝える。
+ */
+export async function runInWorktree(root: string, script: string, call: Call, { args = [], timeout }: { args?: string[]; timeout?: number } = {}) {
+  const project = resolve(root, currentFolder());
+  leaveHookRepository();
+  const flags = nodePermissions("guard", [project, kitWithDependencies]);
+  try {
+    return { at: `別の worktree（${project}）の編集：`, stdout: await runHook(project, [...flags, script, ONLY_HERE, ...args], call, timeout) };
+  } catch (error) {
+    throw new Error(`別の worktree（${project}）で判定できません。\n${error instanceof Error ? error.message : String(error)}`, { cause: error });
+  }
 }

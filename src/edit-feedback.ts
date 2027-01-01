@@ -1,27 +1,69 @@
 import { canStart } from "./kernel/check-node.ts";
 
-async function editFeedback() {
-  const { notifyAfterEdit } = await import("./external/agent-hook.ts");
+// The installed hooks stop after 2 seconds without a word. Finish the other worktrees before that, and say so.
+const ELSEWHERE_MS = 1_600;
+// Claude Code moves longer answers to a file and shows only the start.
+const LIMIT = 10_000;
+
+/** いまのフォルダーの違反を、limit 文字までにまとめる。なければ空文字。 */
+async function violationsHere(limit: number) {
   const { tuneCueForHook } = await import("./external/cue.ts");
-  const { disableLazyFetch, useHookProject } = await import("./external/git.ts");
   const { check } = await import("./tools/check.ts");
-  useHookProject();
-  disableLazyFetch();
   tuneCueForHook();
   const { entries } = await check([]);
   const violations = entries.filter(({ verdict }) => verdict === "violation");
-  if (violations.length) {
-    const summary = `whyline check で違反が ${violations.length} 件見つかりました。`;
-    let details = "";
-    for (const { rule, id, message, fix } of violations) {
-      const detail = `\n\n${id}（${rule}）\n${message}\n${fix}`;
-      // Keep each diagnostic with its fix within Claude Code's context limit.
-      if (summary.length + details.length + detail.length <= 10_000) details += detail;
-    }
-    const cli = import.meta.filename.endsWith(".ts") ? "node src/main.ts" : "./node_modules/.bin/whyline";
-    const additionalContext = summary + (details || `\n全件は mise exec -- ${cli} check で確認してください。`);
-    console.log(notifyAfterEdit(additionalContext));
+  if (!violations.length) return "";
+  const summary = `whyline check で違反が ${violations.length} 件見つかりました。`;
+  let details = "";
+  for (const { rule, id, message, fix } of violations) {
+    const detail = `\n\n${id}（${rule}）\n${message}\n${fix}`;
+    // Keep each diagnostic with its fix within Claude Code's context limit.
+    if (summary.length + details.length + detail.length <= limit) details += detail;
   }
+  const cli = import.meta.filename.endsWith(".ts") ? "node src/main.ts" : "./node_modules/.bin/whyline";
+  return summary + (details || `\n全件は mise exec -- ${cli} check で確認してください。`);
+}
+
+async function editFeedback() {
+  const { afterEditAnswer, notifyAfterEdit, parseHook, readPostToolUse } = await import("./external/agent-hook.ts");
+  const { disableLazyFetch, useHookProject } = await import("./external/git.ts");
+  const { ONLY_HERE, hookTargets, runInWorktree } = await import("./kernel/edit-hook.ts");
+  useHookProject();
+  disableLazyFetch();
+
+  // 別の worktree から動かし直されたときは、そこだけを調べる。
+  const [mode, limit] = process.argv.slice(2);
+  if (mode === ONLY_HERE) {
+    const found = await violationsHere(Number(limit));
+    if (found) console.log(notifyAfterEdit(found));
+    return;
+  }
+
+  let call: ReturnType<typeof readPostToolUse> | undefined;
+  try {
+    call = readPostToolUse();
+    parseHook(call);
+  } catch {
+    call = undefined; // どこを編集したか分からなくても、いまのフォルダーは調べられる。
+  }
+  const { edits, elsewhere } = call ? hookTargets(call) : { edits: [], elsewhere: [] };
+  const here = edits.length > 0 || !elsewhere.length;
+  // 2 か所以上を調べるときは、worktree の場所と、調べられなかった理由の分を空けておく。
+  const share = elsewhere.length ? Math.floor(LIMIT / (elsewhere.length + Number(here))) - 500 : LIMIT;
+  const answers = await Promise.allSettled([
+    ...elsewhere.map(async (root) => {
+      const { at, stdout } = await runInWorktree(root, import.meta.filename, call!, {
+        args: [String(share - root.length)], timeout: Math.max(1, Math.round(ELSEWHERE_MS - performance.now())),
+      });
+      return stdout && at + afterEditAnswer(stdout);
+    }),
+    here ? violationsHere(share) : "",
+  ]);
+  const found = answers.flatMap((answer) => answer.status === "fulfilled" && answer.value ? [answer.value] : []);
+  const failed = answers.flatMap((answer) => answer.status === "rejected" ? [answer.reason] : []);
+  // エージェントが読むのは標準出力だけなので、違反があれば、調べられなかった理由も一緒に出す。
+  if (found.length) console.log(notifyAfterEdit([...found, ...failed.map(({ message }) => message)].join("\n\n")));
+  else if (failed.length) throw failed.length === 1 ? failed[0] : new Error(failed.map(({ message }) => message).join("\n"));
 }
 
 if (await canStart("edit-feedback")) {
