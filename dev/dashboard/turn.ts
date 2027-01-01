@@ -9,6 +9,7 @@ type Turn = {
   kind: "closed" | "draft" | "author" | "checks" | "review" | "manager" | "unknown";
   active: boolean;
   label: string;
+  failed?: string[];
 };
 
 type Check = { __typename: "CheckRun"; name: string; status: string; conclusion: string | null }
@@ -101,11 +102,21 @@ function latestSummary(api: Api, number: number): Summary | undefined {
 export function turn(api: Api, pr: GitHubPull, required: ReturnType<typeof requiredSources>): Turn {
   const next = nextTurn(api, pr, required);
   if (next.kind === "closed" || pr.draft !== true) return next;
+  // 条件がそろっても manager にしない。管理者の対応待ちと自動マージは、下書きを外した PR だけを対象にする。
+  const ready = next.kind === "manager";
+  return { ...next, kind: ready ? "draft" : next.kind, label: withDraft(pr, ready ? "下書きを外せる" : next.label) };
+}
+
+// 下書きなら、待っている理由を「準備中」と最終更新日で包む。
+export function withDraft(pr: GitHubPull, reason: string) {
+  if (pr.draft !== true) return reason;
   const date = Date.parse(pr.updated_at);
   const updated = Number.isFinite(date) ? localDate(date) + " JST" : "確かめられない";
-  // 条件がそろっても manager にしない。管理者の番と自動マージは、下書きを外した PR だけを対象にする。
-  const ready = next.kind === "manager";
-  return { ...next, kind: ready ? "draft" : next.kind, label: `準備中（${ready ? "下書きを外せる" : next.label}、最終更新日 ${updated}）` };
+  return `準備中（${reason}、最終更新日 ${updated}）`;
+}
+
+export function stackPosition({ stack }: GitHubPull) {
+  return stack ? `（Stacked PR の ${stack.position}/${stack.size}。一番上からまとめてマージ）` : "";
 }
 
 function nextTurn(api: Api, pr: GitHubPull, required: ReturnType<typeof requiredSources>): Turn {
@@ -127,7 +138,10 @@ function nextTurn(api: Api, pr: GitHubPull, required: ReturnType<typeof required
   try {
     const facts = readHead(api, pr);
     if (!facts || !facts.state) return unknown("head と検査結果の一致を確認できない");
-    const waiting: Turn = { kind: "checks", active, label: "検査の成功待ち" };
+    const failed = facts.contexts.flatMap(item => item.__typename === "CheckRun"
+      ? item.status === "COMPLETED" && item.conclusion && !["SUCCESS", "SKIPPED", "NEUTRAL"].includes(item.conclusion) ? [item.name] : []
+      : ["FAILURE", "ERROR"].includes(item.state) ? [item.context] : []);
+    const waiting: Turn = { kind: "checks", active, label: "検査の成功待ち", failed: [...new Set(failed)] };
     if (facts.state !== "SUCCESS") return waiting;
     const missing = new Set(required.keys());
     for (const item of facts.contexts) {
@@ -216,8 +230,7 @@ function nextTurn(api: Api, pr: GitHubPull, required: ReturnType<typeof required
     if (current.mergeable !== true || !current.mergeable_state || current.mergeable_state === "unknown") return unknown("マージ可否が不明");
     // 下書きは、条件がそろっていても clean にならないことがある。
     if (!pr.draft && current.mergeable_state !== "clean") return { kind: "author", active, label: "マージできない状態" };
-    const position = stack ? `（Stacked PR の ${stack.position}/${stack.size}。一番上からまとめてマージ）` : "";
-    return { kind: "manager", active, label: `管理者のマージ待ち${position}` };
+    return { kind: "manager", active, label: `管理者のマージ待ち${stackPosition(pr)}` };
   } catch (error) {
     // gh のエラー本文や応答の値を公開ページに載せない。
     const status = error instanceof Error && /\bHTTP 403\b/.test(error.message) ? "、HTTP 403" : "";

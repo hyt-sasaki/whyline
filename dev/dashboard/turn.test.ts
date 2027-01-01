@@ -2,22 +2,25 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
 import type { Api } from "../github/api.ts";
-import { dashboard, references } from "./data.ts";
-import { december26, decemberFixture, fixture, inspectionFixture, now } from "./fixture.ts";
+import { references } from "../issue-pr/body.ts";
+import { dashboard } from "./data.ts";
+import { december26, decemberFixture, fixture, inspectionFixture, mapFixture, now } from "./fixture.ts";
 import { html } from "./html.ts";
-import { project } from "./progress.ts";
 import { snapshot } from "./state.ts";
 import { turn } from "./turn.ts";
 
-const source = project();
+const { project: source } = mapFixture();
 const ids = (items: { number: number }[]) => items.map(i => i.number);
 const text = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 
-test("12/26 17:35 JST の管理者の番は判断 #194 とマージ #189。#40 は作業中、下書き #103 は準備中", () => {
+const waiting = (page: string) => page.match(/<section id="requests">([^]*?)class="places"/)![1];
+
+test("12/26 17:35 JST の管理者の対応待ちは判断 #194 とマージ #189。#40 は作業中、下書き #103 は準備中", () => {
   const d = dashboard(decemberFixture().api, december26, source);
   assert.deepEqual(ids(d.decisions), [194]);
-  assert.deepEqual(ids(d.mergeable), [189]);
-  assert.deepEqual(d.lanes.map(l => ids(l.now)), [[195], [103, 188, 189], []]);
+  assert.deepEqual(ids(d.inPlace("管理者の対応待ち")), [189]);
+  assert.deepEqual(ids(d.inPlace("作業中")), [103, 195]);
+  assert.deepEqual(ids(d.inPlace("検査・レビュー中")), [188]);
   assert.deepEqual(d.linked(40).map(p => [p.number, p.closes, p.turn.label]), [[195, [], "現 head に explainer が不足"]]);
   assert.match(d.pulls.find(p => p.number === 188)!.turn.label, /古い head/);
   assert.deepEqual([...d.active].sort((a, b) => a - b), [40, 65, 127, 151]);
@@ -27,14 +30,12 @@ test("12/26 17:35 JST の管理者の番は判断 #194 とマージ #189。#40 �
   assert.ok(!d.ready.some(i => i.number === 65));
   for (const id of [4, 5, 6, 7, 40]) assert.ok(!snapshot(d).ready.includes(id));
   const page = html(d, null);
-  assert.match(text(page), /管理者の番 2 件 判断 1・マージ 1/);
-  const requests = page.match(/<section id="requests">([^]*?)<\/section>/)![1];
+  assert.match(text(page), /管理者の対応待ち 2 件 マージ 1・判断 1/);
+  const requests = waiting(page);
   assert.deepEqual([...requests.matchAll(/href="[^"]+\/(issues|pull)\/(\d+)"/g)].map(m => m.slice(1)), [["pull", "189"], ["issues", "194"]]);
-  assert.match(text(page), /PR #103 [^（]*準備中（下書きを外せる、最終更新日 2026-12-20 JST） ・ マージで閉じる #65/);
+  assert.match(text(page), /準備中（下書きを外せる、最終更新日 2026-12-20 JST）（開発者体験。#103）/);
   assert.match(text(page), /作業中 #40 .*PR #195/);
   assert.match(page, /data-issue="40"[^]*?作業中<\/span>/);
-  assert.match(text(page), /マージで閉じる #151/);
-  assert.doesNotMatch(text(page), /マージで閉じる #40/);
 });
 
 test("マージ待ちの条件を一つずつ外すと件数と一覧の両方から消え、外れた理由が読める", () => {
@@ -72,11 +73,11 @@ test("マージ待ちの条件を一つずつ外すと件数と一覧の両方�
     const f = decemberFixture();
     change(f);
     const d = dashboard(f.api, december26, source);
-    assert.deepEqual(ids(d.mergeable), [], name);
+    assert.deepEqual(ids(d.inPlace("管理者の対応待ち")), [], name);
     assert.match(d.pulls.find(p => p.number === 189)!.turn.label, expected, name);
     const page = html(d, null);
-    assert.match(text(page), /管理者の番 1 件 判断 1・マージ 0/, name);
-    assert.doesNotMatch(page.match(/<section id="requests">([^]*?)<\/section>/)![1], /pull\/189"/, name);
+    assert.match(text(page), /管理者の対応待ち 1 件 マージ 0・判断 1/, name);
+    assert.doesNotMatch(waiting(page), /pull\/189"/, name);
   }
 });
 
@@ -108,9 +109,10 @@ test("権限不足、読めない応答、取得途中の変更は該当 PR だ�
     assert.match(label, /^確かめられない/);
     assert.match(label, reason);
     assert.equal(d.active.has(151), true);
-    assert.deepEqual(ids(d.mergeable), []);
+    assert.deepEqual(ids(d.inPlace("管理者の対応待ち")), []);
     const page = html(d, null);
     assert.ok(page.includes(label));
+    assert.ok(ids(d.inPlace("検査・レビュー中")).includes(189));
     assert.doesNotMatch(page + JSON.stringify(snapshot(d)), /非公開の応答|<script>/);
   }
 });
@@ -170,7 +172,7 @@ test("検査、スレッド、変更ファイルの次ページを取りこぼ�
       }
       return changeDetail(api, { changed_files: 101 })(m, p, b);
     }, december26, source);
-    assert.deepEqual(ids(data.mergeable), mode === "成功" ? [189] : [], mode);
+    assert.deepEqual(ids(data.inPlace("管理者の対応待ち")), mode === "成功" ? [189] : [], mode);
     if (mode === "成功") assert.deepEqual(pages, ["c", "t", "pulls/189/files?per_page=100&page=1", "pulls/189/files?per_page=100&page=2"]);
   }
 });
@@ -187,16 +189,16 @@ test("必要な資料だけを調べる。署名の前の merge、ファイル�
     if (p.startsWith("pulls/189/artifacts?")) reads++;
     return f.api(m, p, b);
   };
-  assert.deepEqual(ids(dashboard(read, december26, source).mergeable), [189]);
+  assert.deepEqual(ids(dashboard(read, december26, source).inPlace("管理者の対応待ち")), [189]);
   assert.equal(reads, 0);
   Object.assign(target.files[0], { status: "renamed", previous_filename: "dev/example.ts" });
-  assert.deepEqual(ids(dashboard(read, december26, source).mergeable), []);
+  assert.deepEqual(ids(dashboard(read, december26, source).inPlace("管理者の対応待ち")), []);
   assert.equal(reads, 1);
   target.artifacts.push({ name: "explainer", commit_oid: f.pulls[2].head.sha });
-  assert.deepEqual(ids(dashboard(read, december26, source).mergeable), [189]);
+  assert.deepEqual(ids(dashboard(read, december26, source).inPlace("管理者の対応待ち")), [189]);
 });
 
-test("下書きは作業中のまま、下書きでないときと同じ理由を「準備中」に出し、管理者の番には入れない", () => {
+test("下書きは作業中のまま、下書きでないときと同じ理由を「準備中」に出し、管理者の対応待ちには入れない", () => {
   const cases: [string, (f: ReturnType<typeof decemberFixture>) => void, string, RegExp][] = [
     ["検査待ち", f => { f.evidence.get(189)!.node.statusCheckRollup.state = "PENDING"; }, "checks", /検査の成功待ち/],
     ["レビュー待ち", f => { f.evidence.get(189)!.reviews = []; }, "review", /レビュー待ち/],
@@ -219,11 +221,11 @@ test("下書きは作業中のまま、下書きでないときと同じ理由�
     assert.match(turn.label, /^準備中（.+、最終更新日 2026-12-20 JST）$/, name);
     assert.equal(d.active.has(151), true, name);
     assert.ok(!d.ready.some(i => i.number === 151), name);
-    assert.ok(ids(d.lanes[1].now).includes(189), name);
-    assert.deepEqual(ids(d.mergeable), [], name);
+    assert.ok(!ids(d.inPlace("ほかの作業待ち")).includes(189), name);
+    assert.deepEqual(ids(d.inPlace("管理者の対応待ち")), [], name);
     const page = text(html(d, null));
     assert.ok(page.includes(turn.label), name);
-    assert.match(page, /管理者の番 1 件 判断 1・マージ 0/, name);
+    assert.match(page, /管理者の対応待ち 1 件 マージ 0・判断 1/, name);
     assert.doesNotMatch(page, /止まっている下書き/, name);
   }
 });
@@ -242,7 +244,7 @@ test("別の PR の成功や一部しか読めない検査、コミット、ス�
     }
     return api(method, path, body);
   }, december26, source);
-  assert.deepEqual(ids(check({}).mergeable), [189]);
+  assert.deepEqual(ids(check({}).inPlace("管理者の対応待ち")), [189]);
   assert.equal(queries.length, 1);
   assert.doesNotMatch(queries[0], /reviews\(last: 1\)/);
   for (const change of [
@@ -251,7 +253,7 @@ test("別の PR の成功や一部しか読めない検査、コミット、ス�
     { reviewThreads: null }, { reviewThreads: { ...original.reviewThreads, nodes: [{ isResolved: null }] } },
   ]) {
     const data = check(change);
-    assert.deepEqual(ids(data.mergeable), []);
+    assert.deepEqual(ids(data.inPlace("管理者の対応待ち")), []);
     assert.match(data.pulls.find(p => p.number === 189)!.turn.label, /確かめられない/);
   }
 });
@@ -262,7 +264,7 @@ test("GraphQL を読めないときも PR ごとに理由を出し、週の集�
     if (path === "graphql") throw new Error("HTTP 403");
     return api(method, path, body);
   }, now, source);
-  assert.deepEqual(data.mergeable, []);
+  assert.deepEqual(data.inPlace("管理者の対応待ち"), []);
   assert.match(text(html(data, null)), /確かめられない.*検査とレビュー.*HTTP 403/);
   assert.deepEqual(data.weekly.map(w => w.average), [null, null, null, null]);
   assert.deepEqual(data.weekly.map(w => w.samples), [2, 1, 2, 1]);
@@ -280,10 +282,10 @@ test("Stacked PR は比較先が一つ下のブランチでも、main に入る 
   pr.base.ref = "previous";
   pr.stack = { id: 10, base: { ref: "main" }, position: 2, size: 3 };
   const d = dashboard(f.api, december26, source);
-  assert.deepEqual(ids(d.mergeable), [189]);
+  assert.deepEqual(ids(d.inPlace("管理者の対応待ち")), [189]);
   const page = html(d, null);
-  assert.match(page.match(/<section id="requests">([^]*?)<\/section>/)![1], /pull\/189"/);
-  assert.match(text(page), /管理者のマージ待ち（Stacked PR の 2\/3。一番上からまとめてマージ）/);
+  assert.match(waiting(page), /pull\/189"/);
+  assert.match(text(page), /マージ（Stacked PR の 2\/3。一番上からまとめてマージ）/);
 
   const facts = f.evidence.get(189)!;
   facts.node.statusCheckRollup.state = "PENDING";
@@ -328,8 +330,8 @@ test("検査の担当だけが書いた #216・#220 は指摘なしの要約で�
     return f.api(m, p, b);
   };
   const data = dashboard(api, december26, source);
-  assert.deepEqual(ids(data.mergeable), [216, 220]);
-  assert.match(text(html(data, null)), /管理者の番 2 件 判断 0・マージ 2/);
+  assert.deepEqual(ids(data.inPlace("管理者の対応待ち")), [216, 220]);
+  assert.match(text(html(data, null)), /管理者の対応待ち 2 件 マージ 2・判断 0/);
   const e = f.evidence.get(216)!;
   e.reviews.push({ ...f.evidence.get(220)!.reviews[0], commit_id: f.pulls[0].head.sha });
   assert.equal(classify(f, 216).kind, "manager");

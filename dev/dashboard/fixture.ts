@@ -18,7 +18,7 @@ function issue(number: number, title: string, stage = 1, body = "", labels: stri
 }
 function pull(number: number, title: string, body: string, merged_at: string | null = null, stage = 0): GitHubPull {
   return {
-    number, node_id: `PR_${number}`, title, body: `## 対象の Issue\n\n${body}`, updated_at: hour("12-20"), state: merged_at ? "closed" : "open", merged_at, milestone: milestone(stage), labels: [],
+    number, node_id: `PR_${number}`, title, body: `## 対象の Issue\n\n${body}\n\n## 判断してほしいこと\n\n- マージしてよいか：よい`, updated_at: hour("12-20"), state: merged_at ? "closed" : "open", merged_at, milestone: milestone(stage), labels: [],
     draft: false, head: { sha: hash(number) }, base: { ref: "main", sha: hash(0) },
   };
 }
@@ -74,7 +74,7 @@ export function fixture(prior = false) {
   return result;
 }
 
-// 管理者の番は判断 2 件とマージ 2 件。M2 は未完了と完了、M3 は完了のみ、M4 は Issue なし。
+// 管理者の対応待ちは判断 2 件とマージ 2 件。M2 は未完了と完了、M3 は完了のみ、M4 は Issue なし。
 export function mapFixture() {
   const f = fixture();
   f.evidence.get(101)!.node.statusCheckRollup.state = "SUCCESS";
@@ -178,6 +178,30 @@ export function decemberFixture() {
   result.evidence.get(189)!.files[0].filename = "dev/weekly-viewpoints.ts";
   result.evidence.get(195)!.files[0].filename = "src/tools/test.ts";
   result.evidence.get(195)!.artifacts = [];
+  return result;
+}
+
+// #548 の 2026-12-30 16 時ごろに開いていた 8 本。作業中の理由は #486 と #494 だけを写し、ほかは修正待ちで代える。
+export function december30Fixture() {
+  const parents = Array.from({ length: 9 }, (_, i) => issue(i + 8, `スライスの親 #${i + 8}`));
+  const pulls = [
+    pull(463, "配布ファイルも一緒にコミットする", "Refs #8"),
+    pull(465, "最初の検査が型エラーで止まらない設定を加える", "Refs #8"),
+    pull(484, "whyline init が PR ごとの検査を設定する", "Refs #8"),
+    pull(486, "週次の点検の記録を圧縮する", "Refs #8"),
+    pull(491, "編集の直後に違反と直し方を知らせる", "Refs #8"),
+    pull(494, "呼び出すファイルをシェルの構文どおりに読み取る", "Refs #8"),
+    pull(545, "確認の方法を test と manual だけにする", "Refs #8"),
+    pull(547, "GitHub Release から入れると決める", "Refs #8"),
+  ];
+  const at = (number: number) => pulls.find(p => p.number === number)!;
+  for (const number of [484, 486]) at(number).body = at(number).body!.replace("マージしてよいか：よい", "マージしてよいか：まだ");
+  at(484).body += "\n- 先に入れる PR：#463 と #465";
+  const result = responses(parents, pulls, Array.from({ length: 9 }, () => []), {}, {});
+  for (const number of [463, 465, 491]) result.evidence.get(number)!.reviews[0].state = "CHANGES_REQUESTED";
+  const failed = result.evidence.get(494)!.node.statusCheckRollup;
+  failed.state = "FAILURE";
+  failed.contexts.nodes[0].conclusion = "FAILURE";
   return result;
 }
 
