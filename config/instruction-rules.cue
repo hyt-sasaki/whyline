@@ -205,6 +205,13 @@ rules: "RULE-p6dn": {
 	broken:    []
 }
 
+rules: "RULE-w8hc": {
+	category:  "書き方"
+	assumes:   "project"
+	why_prose: "機械では決められない"
+	broken:    []
+}
+
 rules: "RULE-g8q2": {
 	category:  "正本"
 	assumes:   "project"
