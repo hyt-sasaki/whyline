@@ -1,8 +1,9 @@
 import { join } from "node:path";
-import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX } from "../kernel/evaluability.ts";
+import { CannotEvaluate } from "../external/cannot-evaluate.ts";
+import { reportStop, unusableArgs } from "../kernel/evaluability.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 
-export const meta = { name: "query", category: "query" } as const satisfies ToolMeta;
+export const meta = { name: "query", category: "query", usage: "whyline query impact <ID> | whyline query roadmap" } as const satisfies ToolMeta;
 
 const prefix = "PREFIX : <urn:harness:>\n";
 
@@ -50,20 +51,20 @@ async function query(args: string[]): Promise<void> {
   const isImpact = name === "impact" && args.length === 2 && from !== "";
   const isRoadmap = name === "roadmap" && args.length === 1;
   if (!isImpact && !isRoadmap) {
-    throw new Error("Usage: whyline query impact <ID> | whyline query roadmap");
+    throw unusableArgs(meta, args);
   }
   const { acceptanceTests, ledgerFiles, loadGraph, runRule } = await import("../kernel/graph.ts");
   const kit = join(import.meta.dirname, "../..");
   const schema = join(kit, "ledger/schema.cue");
   const graph = loadGraph(ledgerFiles(join(process.cwd(), "ledger"), schema));
-  if ("diagnostic" in graph) throw new Error(graph.diagnostic);
+  if ("diagnostic" in graph) throw new CannotEvaluate(`定義ファイル（ledger/）に誤りがあります。\n${graph.diagnostic}`, "上に出た場所を直し、whyline check で確かめてください。");
 
   let sparql = roadmap;
   if (isImpact) {
     const { literal, namedNode } = await import("oxigraph");
     // Only interpolate the ledger's RDF term, never the command-line argument.
     const [origin] = graph.store.match(null, namedNode("urn:harness:id"), literal(from));
-    if (!origin) throw new Error(`${from} は定義ファイルにありません`);
+    if (!origin) throw new CannotEvaluate(`${from} は定義ファイルにありません。`, "ledger/ に書いてある ID を付けて、whyline query impact <ID> を実行してください。");
     sparql = impact(origin.subject.toString());
   }
   const rows = graph.store.query(prefix + sparql);
@@ -94,7 +95,6 @@ if (import.meta.main) {
   try {
     await query(process.argv.slice(2));
   } catch (error) {
-    console.error(CANNOT_EVALUATE_PREFIX, error instanceof Error ? error.message : error);
-    process.exitCode = CANNOT_EVALUATE;
+    process.exitCode = reportStop(error);
   }
 }

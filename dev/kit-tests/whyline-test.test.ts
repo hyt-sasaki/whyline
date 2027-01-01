@@ -182,6 +182,37 @@ describe("registered", () => { it("assertion failed", () => assert.equal(1, 2));
   assert.doesNotMatch(failedTest.output, /"verdict":"violation"/);
 });
 
+test("まだないファイルを import するテストには、先に読み込めるようにする直し方を書き、そのとおりにすると実装待ちにできる", (t) => {
+  const root = fixture(t);
+  const other = "REQ-0004";
+  const marker = (id: string) => `ledger/pending/${id}.cue`;
+  const mark = (id: string) => put(root, marker(id), `package ledger\npending: "${id}": true\n`);
+  put(root, "ledger/other.cue", `package ledger\nnodes: "${other}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}\n`);
+  for (const id of [req, other]) {
+    put(root, `acceptance/${id}.total.test.ts`, `import assert from "node:assert/strict";
+import { test } from "node:test";
+import { total } from "../src/total.ts";
+test("total", () => assert.equal(total(), 2));
+`);
+  }
+  mark(other);
+  const before = whyline(root, "test");
+  assert.equal(before.status, 1, before.diagnostic);
+  const fixes = (id: string): string[] => before.output.trim().split("\n").map(line => JSON.parse(line))
+    .filter(row => row.id === id && row.message.includes("ERR_MODULE_NOT_FOUND")).map(({ fix }) => fix);
+  const [unmarked, ...more] = fixes(req);
+  const [marked, ...rest] = fixes(other);
+  assert.deepEqual([more, rest], [[], []], before.output);
+  for (const fix of [unmarked, marked]) assert.match(fix, /^上の理由を直し、.*中身のない関数を先に置いてください/);
+  assert.ok(unmarked.includes(marker(req)), unmarked);
+  assert.ok(!marked.includes(marker(other)), marked);
+
+  put(root, "src/total.ts", "export function total(): number { return 0; }\n");
+  mark(req);
+  const after = whyline(root, "test");
+  assert.equal(after.status, 0, after.diagnostic);
+});
+
 test("実装待ちのファイルに skip か todo のテストがあれば、ほかのテストが落ちていても違反にする", (t) => {
   const root = fixture(t);
   put(root, "ledger/pending/REQ-0003.cue", `package ledger\npending: "${req}": true\n`);

@@ -92,7 +92,7 @@ test("ledger/ に違反が残ったまま編集すると、導入した PostTool
     for (const { run } of agents) {
       const { status, stdout, stderr } = run();
       assert.deepEqual({ status, stdout }, { status: 1, stdout: "" });
-      assert.match(stderr, /cannot evaluate: git base not found/);
+      assert.match(stderr, /^cannot evaluate: 比べる元のコミットがありません/);
     }
   });
 });

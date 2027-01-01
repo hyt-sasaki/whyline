@@ -119,7 +119,7 @@ test("まとめて読んだ結果が大きすぎたときだけ 1 件ずつ読�
   assert.deepEqual(calls, [a + "\n" + b + "\n", a + "\n", b + "\n"]);
   assert.deepEqual([...result], [["x", Buffer.from("a")], ["y", Buffer.from("b")]]);
   assert.throws(() => git.readBlobs("HEAD", [["x", "d".repeat(64)]]), overflow);
-  assert.throws(() => git.readBlobs("HEAD", [["x", "c".repeat(64)], ["y", b]]), broken);
+  assert.throws(() => git.readBlobs("HEAD", [["x", "c".repeat(64)], ["y", b]]), { message: /^git が見つかりません/, cause: broken });
   assert.equal(calls.length, 5);
 });
 
@@ -133,5 +133,5 @@ test("コミットしたフックの設定が空なら評価できないとし�
   assert.match(run.stderr, /^cannot evaluate: HEAD:\.codex\/hooks\.json Unexpected end of JSON input/);
   const fork = git("rev-parse", "HEAD").trim();
   commit(dir, { [path]: "{}" });
-  assert.throws(() => reviewChanges(fork), { message: fork + ":" + path + " Unexpected end of JSON input" });
+  assert.throws(() => reviewChanges(fork), new RegExp(`^Error: ${RegExp.escape(`${fork}:${path} Unexpected end of JSON input\n次にすること：${path} の`)}`));
 });

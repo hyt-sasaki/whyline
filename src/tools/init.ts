@@ -1,42 +1,45 @@
 import { constants, copyFileSync, lstatSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX } from "../kernel/evaluability.ts";
+import { CannotEvaluate } from "../external/cannot-evaluate.ts";
+import { reportStop, unusableArgs } from "../kernel/evaluability.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 
-export const meta = { name: "init", category: "generate" } as const satisfies ToolMeta;
+export const meta = { name: "init", category: "generate", usage: "whyline init [--ci github|none]" } as const satisfies ToolMeta;
 
 const workflows = new Map([
   ["github", ["ci/github.yml", ".github/workflows/check.yml"]],
 ]);
 
+const again = (path: string) => `${path} を別の場所に移すか消してから、whyline init をもう一度実行してください。`;
+
 if (import.meta.main) {
   try {
     const args = process.argv.slice(2);
-    const choices = [...workflows.keys(), "none"].join("|");
     if (args.length !== 0 && (args.length !== 2 || args[0] !== "--ci")) {
-      throw new Error(`Usage: whyline init [--ci ${choices}]`);
+      throw unusableArgs(meta, args);
     }
     const ci = args[1] ?? "github";
     const workflow = workflows.get(ci);
-    if (!workflow && ci !== "none") throw new Error(`--ci ${JSON.stringify(ci)} は使えません。使える値: ${choices}`);
+    if (!workflow && ci !== "none") throw unusableArgs(meta, args);
 
     const directories = new Set<string>();
-    const missing = [
+    const targets = [
       ["mise.toml", "mise.toml"],
       ["mise.lock", "mise.lock"],
       ["project.cue", "ledger/project.cue"],
       ["paths.cue", "ledger/paths.cue"],
       ...(workflow ? [workflow] : []),
-    ].filter(([, target]) => {
+    ];
+    const missing = targets.filter(([, target]) => {
       let path = "";
       for (const part of target.split("/").slice(0, -1)) {
         path = join(path, part);
         const entry = lstatSync(path, { throwIfNoEntry: false });
-        if (entry && !entry.isDirectory()) throw new Error(`ディレクトリではありません: ${path}`);
+        if (entry && !entry.isDirectory()) throw new CannotEvaluate(`ディレクトリではありません: ${path}`, again(path));
         if (!entry) directories.add(path);
       }
       const entry = lstatSync(target, { throwIfNoEntry: false });
-      if (entry && !entry.isFile()) throw new Error(`通常のファイルではありません: ${target}`);
+      if (entry && !entry.isFile()) throw new CannotEvaluate(`通常のファイルではありません: ${target}`, again(target));
       return !entry;
     });
     for (const path of directories) mkdirSync(path);
@@ -44,8 +47,13 @@ if (import.meta.main) {
     for (const [source, target] of missing) {
       copyFileSync(join(template, source), target, constants.COPYFILE_EXCL);
     }
+    const created = missing.map(([, target]) => target);
+    console.log(JSON.stringify({
+      created,
+      kept: targets.map(([, target]) => target).filter((target) => !created.includes(target)),
+      next_step: "mise.toml の中身を確かめて mise trust と mise install を実行し、main に最初のコミットを作ってから、mise run check を実行してください。",
+    }));
   } catch (error) {
-    console.error(CANNOT_EVALUATE_PREFIX, error instanceof Error ? error.message : error);
-    process.exitCode = CANNOT_EVALUATE;
+    process.exitCode = reportStop(error);
   }
 }

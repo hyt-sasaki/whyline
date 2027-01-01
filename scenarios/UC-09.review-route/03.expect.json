@@ -1,1 +1,1 @@
-{"exit": 0, "route": "read-all"}
+{"exit": 0, "route": ["read-all", "diff"]}

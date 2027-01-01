@@ -78,6 +78,8 @@ jobs:
         with:
           install_args: node cue
           cache: false
+      # 行数を数える oxc-parser を入れる。トークンは渡さず、パッケージのスクリプトも動かさない。
+      - run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
       - run: node dev/dashboard/dashboard.ts
         env:
           GH_TOKEN: ${{ github.token }}

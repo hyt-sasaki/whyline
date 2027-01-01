@@ -31,7 +31,7 @@ test("引数を間違えると、各コマンドのファイルを直接動か�
     const direct = run(cwd, tool, arg);
     assert.equal(direct.status, 2, name);
     assert.equal(direct.stdout, "", name);
-    assert.ok(direct.stderr.startsWith(`cannot evaluate: Usage: whyline ${name}`), direct.stderr);
+    assert.ok(direct.stderr.startsWith(`cannot evaluate: この引数では実行できません: whyline ${name} ${arg}\n次にすること：次の形で実行してください。\nUsage: whyline ${name}`), direct.stderr);
     assert.deepEqual(run(cwd, link, arg), direct, name);
   }
 });
@@ -43,11 +43,12 @@ test("CLI の使い方の誤りと init の失敗は「cannot evaluate:」で始
   const usage = run(cwd, cli);
   assert.equal(usage.status, 2);
   assert.equal(usage.stdout, "");
-  assert.match(usage.stderr, /^cannot evaluate: Usage: whyline /);
-  assert.deepEqual(run(cwd, link, "unknown"), usage);
+  assert.match(usage.stderr, /^cannot evaluate: コマンドがありません。\n次にすること：.*\nUsage: whyline /);
+  const unknown = run(cwd, link, "unknown");
+  assert.deepEqual(unknown, { ...usage, stderr: usage.stderr.replace("コマンドがありません。", "使えないコマンドです: unknown") });
   writeFileSync(join(cwd, "ledger"), "");
   assert.deepEqual(run(cwd, cli, "init"), {
-    status: 2, stdout: "", stderr: "cannot evaluate: ディレクトリではありません: ledger\n",
+    status: 2, stdout: "", stderr: "cannot evaluate: ディレクトリではありません: ledger\n次にすること：ledger を別の場所に移すか消してから、whyline init をもう一度実行してください。\n",
   });
   assert.deepEqual(run(cwd, cli, "guard", "extra"), {
     status: 1, stdout: "", stderr: "whyline guard: Usage: whyline guard\n",
