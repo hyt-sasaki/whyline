@@ -244,8 +244,7 @@ rules: "RULE-m2p9": {
 rules: "RULE-s6y3": {
 	category:  "正本"
 	assumes:   "project"
-	why_prose: "検査をまだ書いていない"
-	next:      "置き換え関係の両端の状態と、置き換え先に depends_on がないことを検査する。"
+	why_prose: "機械では決められない"
 	broken:    [89]
 }
 

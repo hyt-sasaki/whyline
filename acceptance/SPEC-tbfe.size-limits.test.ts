@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { l1Categories, sourceLines } from "../dev/external/source-lines.ts";
+import { agentsLines, l1Categories, sizeLimits, sourceLines } from "../dev/external/source-lines.ts";
 import { KIT, makeRepo } from "./run.ts";
 
 const L1_LIMIT = 300;
@@ -28,8 +28,15 @@ test("マージを止めるコード（L1）と AGENTS.md は、行数の上限�
   assert.ok(total <= L1_LIMIT,
     `the L1 scripts have ${total} lines of code, over ${L1_LIMIT}: ${l1.map(path => `${path} ${files.get(path)}`).join(", ")}. Shorten them, or change the limit in SPEC-tbfe with a decision`);
 
-  const agents = readFileSync(join(KIT, "AGENTS.md"), "utf8").replace(/\n$/, "").split("\n").length;
+  const agents = agentsLines(readFileSync(join(KIT, "AGENTS.md"), "utf8"));
+  t.diagnostic(`AGENTS.md ${agents} / ${AGENTS_LIMIT} lines`);
   assert.ok(agents <= AGENTS_LIMIT, `AGENTS.md has ${agents} lines, over ${AGENTS_LIMIT}. Move details to the files it links to`);
+});
+
+test("公開ページが、このファイルから同じ上限を読める", () => {
+  const files = readdirSync(join(KIT, "acceptance")).map(file => `acceptance/${file}`);
+  const limits = sizeLimits(files, path => readFileSync(join(KIT, path), "utf8"));
+  assert.deepEqual(limits, { agents: AGENTS_LIMIT, l1: L1_LIMIT });
 });
 
 test("新しいフォルダーや TypeScript 以外のファイルがあっても、src/ の各ファイルの行数を 1 つの場所にだけ数える", () => {

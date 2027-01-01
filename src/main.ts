@@ -5,18 +5,19 @@ import type { ToolMeta } from "./kernel/permissions.ts";
 async function main([name, ...args]: string[]) {
   const { spawnSync } = await import("node:child_process");
   const path = await import("node:path");
+  const { CannotEvaluate } = await import("./external/cannot-evaluate.ts");
   const { repositoryRoot } = await import("./external/git.ts");
-  const { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX } = await import("./kernel/evaluability.ts");
+  const { CANNOT_EVALUATE, reportStop } = await import("./kernel/evaluability.ts");
   const { nodePermissions } = await import("./kernel/permissions.ts");
   const modules = await Promise.all([
-    import("./tools/check.ts"), import("./tools/guard.ts"), import("./tools/init.ts"),
-    import("./tools/query.ts"), import("./tools/route.ts"), import("./tools/test.ts"),
+    import("./tools/init.ts"), import("./tools/check.ts"), import("./tools/guard.ts"),
+    import("./tools/route.ts"), import("./tools/query.ts"), import("./tools/test.ts"),
   ]);
   const tools = modules.map(({ meta }) => meta) satisfies ToolMeta[];
   const tool = tools.find((entry) => entry.name === name);
   if (!tool) {
-    console.error(CANNOT_EVALUATE_PREFIX, "Usage: whyline init | whyline check [--base <ref>] | whyline guard | whyline route [--base <ref>] | whyline query impact <ID> | whyline query roadmap | whyline test");
-    return CANNOT_EVALUATE;
+    return reportStop(new CannotEvaluate(name === undefined ? "コマンドがありません。" : `使えないコマンドです: ${name}`,
+      `次のどれかを実行してください。\nUsage: ${tools.map(({ usage }) => usage).join(" | ")}`));
   }
   const kit = path.join(import.meta.dirname, "..");
   // A hook can start below the ledger. Its input still carries the original cwd.
@@ -26,8 +27,9 @@ async function main([name, ...args]: string[]) {
     path.join(import.meta.dirname, "tools", tool.name + path.extname(import.meta.filename)),
     ...args,
   ], { cwd, stdio: "inherit" });
-  if (error || signal) console.error(`${CANNOT_EVALUATE_PREFIX} ${error?.message ?? signal}`);
-  return status ?? (tool.category === "guard" ? 1 : CANNOT_EVALUATE);
+  if (!error && !signal) return status ?? CANNOT_EVALUATE;
+  const code = reportStop(error ?? signal);
+  return tool.category === "guard" ? 1 : code;
 }
 
 const args = process.argv.slice(2);

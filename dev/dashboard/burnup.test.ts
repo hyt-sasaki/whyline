@@ -8,6 +8,7 @@ import { readAssignments, tableFile } from "./assignments.ts";
 import { generate } from "./dashboard.ts";
 import { dashboard } from "./data.ts";
 import { burnupFixture, burnupTime } from "./fixture.ts";
+import { dailyCommits } from "./history.ts";
 import { html } from "./html.ts";
 import { progressHistory } from "./progress.ts";
 
@@ -69,7 +70,7 @@ test("第 1 親の #85 以降を日本時間で日ごとに数える。追加、
   const checked = commit("2026-12-26T01:00:00Z", [linked]);
   const head = commit("2026-12-26T15:00:00Z", [checked]);
   const assignments = readAssignments();
-  const history = progressHistory(head, assignments, dir.path);
+  const history = progressHistory(dailyCommits(head, dir.path), assignments, dir.path);
   assert.equal(history.date, "2026-12-27");
   assert.deepEqual(history.past.map(p => [p.date, p.goals?.get("goal") ?? null]), [
     ["2026-12-18", { counted: 1, reqTotal: 2 }], ["2026-12-19", { counted: 3, reqTotal: 4 }],
@@ -78,13 +79,13 @@ test("第 1 親の #85 以降を日本時間で日ごとに数える。追加、
     ["2026-12-25", { counted: 0, reqTotal: 2 }], ["2026-12-26", { counted: 2, reqTotal: 2 }],
   ]);
   assert.equal(history.past[4].goals, null);
-  assert.deepEqual(progressHistory(branch, assignments, dir.path), { date: "2026-12-17", past: [], truncated: true });
+  assert.deepEqual(progressHistory(dailyCommits(branch, dir.path), assignments, dir.path), { date: "2026-12-17", past: [], truncated: true });
 });
 
 test("ページの分数が最後の点になる。読めない日を挟む線と帯を分け、数値を比較用 JSON に残さない", () => {
   using dir = mkdtempDisposableSync(join(tmpdir(), "dashboard-burnup-"));
   const f = burnupFixture();
-  generate(dir.path, f.api, burnupTime, null, f.project);
+  generate(dir.path, f.api, burnupTime, f.project);
   const page = readFileSync(join(dir.path, "index.html"), "utf8");
   const m1 = row(page);
   assert.match(m1, /rm-track[^]*rm-delta[^]*<\/summary>\s*<figure class="burnup">[^]*<\/figure>\s*<div class="rm-drawer">/);
@@ -101,9 +102,7 @@ test("ページの分数が最後の点になる。読めない日を挟む線�
   assert.match(m1, /class="deadline"[^]*期日 [0-9]{2}\/[0-9]{2}[^]*<line/);
   assert.match(text(m1), /7 日間 確かめ済み \+1 全体 −2 残り −3/);
   assert.match(text(page), /第 1 親.*日本時間.*当時の check の結果は調べていません/);
-  assert.deepEqual(readdirSync(dir.path).sort(), ["index.html", "state.json"]);
-  assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(dir.path, "state.json"), "utf8"))),
-    ["version", "generatedAt", "closed", "merged", "ready"]);
+  assert.deepEqual(readdirSync(dir.path).sort(), ["index.html"]);
 });
 
 test("7 日前の点だけで増減を求め、点がない日や読めない日には近くの値を使わない", () => {
@@ -111,13 +110,13 @@ test("7 日前の点だけで増減を求め、点がない日や読めない日
   const d = dashboard(f.api, burnupTime, f.project);
   const then = d.history.past[1];
   then.goals!.set("GOAL-9bj3", { counted: 4, reqTotal: 9 });
-  assert.match(text(row(html(d, null))), /7 日間 確かめ済み −1 全体 0 残り \+1/);
+  assert.match(text(row(html(d))), /7 日間 確かめ済み −1 全体 0 残り \+1/);
   then.goals = null;
-  const missing = row(html(d, null));
+  const missing = row(html(d));
   assert.doesNotMatch(missing, /rm-delta/);
   assert.match(missing, /2 日分を読めませんでした/);
   d.history.past.splice(1, 1);
-  assert.doesNotMatch(row(html(d, null)), /rm-delta/);
+  assert.doesNotMatch(row(html(d)), /rm-delta/);
 });
 
 test("期日がある進行中の行だけを Issue がなくても開ける。check が成功していなければ合否を区別する", () => {
@@ -128,19 +127,19 @@ test("期日がある進行中の行だけを Issue がなくても開ける。c
   assert.equal(m1.total, 0);
   for (const status of ["失敗", "実行中", "結果待ち", "取得不可"] as const) {
     d.check.status = status;
-    const first = row(html(d, null));
+    const first = row(html(d));
     assert.match(first, /<details><summary[^]*推移を見る[^]*<figure class="burnup">/);
     assert.match(text(first), /7 日間 合否は未確認 \+1.*3 \/ 9 REQ.*全体 9 合否は未確認 3 残り 6/);
     assert.doesNotMatch(first, /確かめ済み|rm-drawer/);
   }
   m2.due = m1.due;
   m1.goal.status = "done";
-  assert.doesNotMatch(html(d, null), /<figure class="burnup"|class="rm-delta"/);
+  assert.doesNotMatch(html(d), /<figure class="burnup"|class="rm-delta"/);
   m2.goal.status = "active";
-  assert.match(html(d, null), /data-stage="M2"[^]*<figure class="burnup"/);
-  assert.doesNotMatch(html(d, null), /M2〜M6 の期日は未定です/);
+  assert.match(html(d), /data-stage="M2"[^]*<figure class="burnup"/);
+  assert.doesNotMatch(html(d), /M1\.5〜M6 の期日は未定です/);
   m2.due = "未定";
-  assert.doesNotMatch(html(d, null), /<figure class="burnup"/);
+  assert.doesNotMatch(html(d), /<figure class="burnup"/);
 });
 
 test("履歴が浅いときは最新の点と理由だけを示す。期日当日も 0 件を描ける", () => {
@@ -148,7 +147,7 @@ test("履歴が浅いときは最新の点と理由だけを示す。期日当�
   const d = dashboard(f.api, burnupTime, f.project);
   d.history = { date: d.board.stages[0].due, past: [], truncated: true };
   d.board.stages[0].counted = d.board.stages[0].reqTotal = 0;
-  const first = row(html(d, null));
+  const first = row(html(d));
   assert.match(first, /#85 のマージまで履歴をたどれない/);
   assert.match(text(first), /全体 0 確かめ済み 0 残り 0/);
   assert.equal(first.match(/<circle/g)?.length, 2);

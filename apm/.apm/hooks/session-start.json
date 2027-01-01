@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "MISE_AUTO_INSTALL=false MISE_OFFLINE=true mise run --quiet whyline:session-start -- ./session-start.cjs 2>/dev/null || printf '%s\\n' 'whyline の残りの計画を取得できませんでした。ルートで `mise exec -- ./node_modules/.bin/whyline query roadmap` を試してください。'",
+            "command": "MISE_AUTO_INSTALL=false MISE_OFFLINE=true mise run --quiet whyline:session-start -- ./session-start.mts 2>/dev/null || printf '%s\\n' 'whyline の残りの計画を取得できませんでした。ルートで `mise exec -- ./node_modules/.bin/whyline query roadmap` を試してください。'",
             "timeout": 5
           }
         ]

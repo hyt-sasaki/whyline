@@ -1,14 +1,12 @@
-import type { requiredSources } from "../../.github/workflows/required-checks.ts";
-import { neededArtifacts } from "../artifacts-needed.ts";
-import { list, repo, type Api } from "../github/api.ts";
-import { readPull, type GitHubPull } from "../github/responses.ts";
-import { localDate } from "./weeks.ts";
+import type { requiredSources } from "../../../.github/workflows/required-checks.ts";
+import { list, repo, type Api } from "../../github/api.ts";
+import { readPull, sha, type GitHubPull, type PullDetail } from "../../github/responses.ts";
+import { neededArtifacts } from "../issue-pr/public.ts";
 
-export const sha = /^[0-9a-f]{40}$/;
 // 別の AI がレビューするコミットの著者と、そのレビューの投稿者。
 export const aiEmail = "noreply@anthropic.com";
 export const reviewBot = "chatgpt-codex-connector[bot]";
-type Turn = {
+export type Turn = {
   kind: "closed" | "draft" | "author" | "checks" | "review" | "manager" | "unknown";
   active: boolean;
   label: string;
@@ -107,15 +105,14 @@ export function turn(api: Api, pr: GitHubPull, required: ReturnType<typeof requi
   if (next.kind === "closed" || pr.draft !== true) return next;
   // 条件がそろっても manager にしない。管理者の対応待ちと自動マージは、下書きを外した PR だけを対象にする。
   const ready = next.kind === "manager";
-  return { ...next, kind: ready ? "draft" : next.kind, label: withDraft(pr, ready ? "下書きを外せる" : next.label) };
+  return ready ? { ...next, kind: "draft", label: "下書きを外せる" } : next;
 }
 
-// 下書きなら、待っている理由を「準備中」と最終更新日で包む。
-export function withDraft(pr: GitHubPull, reason: string) {
-  if (pr.draft !== true) return reason;
-  const date = Date.parse(pr.updated_at);
-  const updated = Number.isFinite(date) ? localDate(date) + " JST" : "確かめられない";
-  return `準備中（${reason}、最終更新日 ${updated}）`;
+/** GitHub が答えた、マージの可否。blocked は、競合はないが、条件がそろわずマージできない状態。 */
+export function mergeAnswer({ mergeable, mergeable_state }: PullDetail): "clean" | "blocked" | "conflict" | "unknown" {
+  if (mergeable === false) return "conflict";
+  if (mergeable !== true || !mergeable_state || mergeable_state === "unknown") return "unknown";
+  return mergeable_state === "clean" ? "clean" : "blocked";
 }
 
 export function stackPosition({ stack }: GitHubPull) {
@@ -229,10 +226,11 @@ function nextTurn(api: Api, pr: GitHubPull, required: ReturnType<typeof required
       return { ...unknown("取得中に PR が変更された"), active: current.state === "open" };
     }
     if (current.changed_files !== files.length) return unknown("変更ファイルの件数が合わない");
-    if (current.mergeable === false) return { kind: "author", active, label: "競合の解消待ち" };
-    if (current.mergeable !== true || !current.mergeable_state || current.mergeable_state === "unknown") return unknown("マージ可否が不明");
+    const answer = mergeAnswer(current);
+    if (answer === "conflict") return { kind: "author", active, label: "競合の解消待ち" };
+    if (answer === "unknown") return unknown("マージ可否が不明");
     // 下書きは、条件がそろっていても clean にならないことがある。
-    if (!pr.draft && current.mergeable_state !== "clean") return { kind: "author", active, label: "マージできない状態" };
+    if (!pr.draft && answer !== "clean") return { kind: "author", active, label: "マージできない状態" };
     return { kind: "manager", active, label: `管理者のマージ待ち${stackPosition(pr)}` };
   } catch (error) {
     // gh のエラー本文や応答の値を公開ページに載せない。

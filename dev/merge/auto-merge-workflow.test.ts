@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { readYaml } from "../../.github/workflows/required-checks.ts";
-import { sha } from "../dashboard/turn.ts";
+import { sha } from "../github/responses.ts";
 import { repo } from "../github/api.ts";
 import { checkDashboardSource, checkMergeSource, checkRoadmapSource } from "../github/ci.ts";
 

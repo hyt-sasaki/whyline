@@ -1,7 +1,7 @@
-import { existsSync, readdirSync } from "node:fs";
+import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { checkPolicy } from "../external/opa.ts";
-import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX, baseFromArgs, checkLedger } from "../kernel/evaluability.ts";
+import { checkPolicy, hasPolicy } from "../external/opa.ts";
+import { baseFromArgs, checkLedger, reportStop } from "../kernel/evaluability.ts";
 import { ledgerFiles } from "../kernel/ledger-files.ts";
 import type { Violation } from "../kernel/graph.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
@@ -9,7 +9,7 @@ import { changedDefinition, pathClasses, pathMismatches, trackedFiles } from "..
 import { committedChanges } from "../kernel/paths.ts";
 import { reportChecks, ledgerViolations, type CheckEntry } from "../kernel/check-output.ts";
 
-export const meta = { name: "check", category: "check" } as const satisfies ToolMeta;
+export const meta = { name: "check", category: "check", usage: "whyline check [--base <ref>]" } as const satisfies ToolMeta;
 
 // パスの分類を使う検査。番号と名前は、違反にも、調べていないという知らせにも使う。
 const mixedCheck = { rule: "SPEC-2cmn", name: "検査側と実装側を同じ差分で変えていないか" };
@@ -17,7 +17,7 @@ const prefixCheck = { rule: "SPEC-8x8h", name: "分類や変更の種類に書�
 const unclassifiedCheck = { rule: "SPEC-zvpj", name: "分類のないファイルがないか" };
 
 export async function check(args: string[]) {
-  const base = baseFromArgs(meta.name, args);
+  const base = baseFromArgs(meta, args);
   const kit = join(import.meta.dirname, "../..");
   const dir = join(process.cwd(), "ledger");
   const files = ledgerFiles(dir, join(kit, "ledger", "schema.cue"));
@@ -47,7 +47,7 @@ export async function check(args: string[]) {
     for (const entry of violations) {
       if (entry.rule === mixedCheck.rule && split) entry.fix = split;
     }
-    const { unmatchedPrefixes, unclassified } = pathMismatches(ledger.paths, ledger.kinds, head.paths);
+    const { unmatchedPrefixes, unclassified } = pathMismatches(ledger.paths, { ...ledger.kinds, ...ledger.reads }, head.paths);
     for (const prefix of unmatchedPrefixes) {
       violations.push({
         rule: prefixCheck.rule, id: prefix,
@@ -87,12 +87,18 @@ export async function check(args: string[]) {
   return { entries, rules, range, skipped };
 }
 
+function policyFiles() {
+  const root = lstatSync("policy", { throwIfNoEntry: false });
+  if (!root?.isDirectory()) return root ? [{ path: "policy", type: root.isFile() ? "file" : "link" }] : [];
+  return readdirSync("policy", { recursive: true, withFileTypes: true }).filter((entry) => !entry.isDirectory())
+    .map((entry) => ({ path: join(entry.parentPath, entry.name), type: entry.isFile() ? "file" : "link" }));
+}
+
 export async function runCheck(args: string[]): Promise<number> {
   try {
     const { entries, rules, range, skipped } = await check(args);
-    const selected = existsSync("policy") && readdirSync("policy", { recursive: true, withFileTypes: true })
-      .some((file) => file.isFile() && file.name.endsWith(".rego"));
-    if (selected) await checkPolicy();
+    const policy = policyFiles();
+    if (hasPolicy(policy)) await checkPolicy(policy.map(({ path }) => path));
     else console.error("コマンドのルール（policy/）：なし");
     if (range) {
       console.error(`変更の検査は比較元のコミット ${range.fork} から HEAD ${range.head} までです。`
@@ -104,8 +110,7 @@ export async function runCheck(args: string[]): Promise<number> {
     }
     return reportChecks(entries, rules);
   } catch (error) {
-    console.error(CANNOT_EVALUATE_PREFIX, error instanceof Error ? error.message : error);
-    return CANNOT_EVALUATE;
+    return reportStop(error);
   }
 }
 
