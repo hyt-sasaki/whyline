@@ -197,9 +197,9 @@ test("依存が同じなら、「依存の変化なし」の 1 行か、空の J
 function copyKit(t: TestContext): string {
   const kit = mkdtempSync(join(tmpdir(), "whyline-cruise-kit-"));
   t.after(() => rmSync(kit, { recursive: true, force: true }));
-  mkdirSync(join(kit, "dev/external"), { recursive: true });
   mkdirSync(join(kit, "config"));
-  for (const file of ["dev/deps-diff.ts", "dev/external/git.ts", ".dependency-cruiser.mjs", "config/dependency-cruiser.cjs", "package.json"]) {
+  cpSync(join(KIT, "dev/external"), join(kit, "dev/external"), { recursive: true });
+  for (const file of ["dev/deps-diff.ts", ".dependency-cruiser.mjs", "config/dependency-cruiser.cjs", "package.json"]) {
     copyFileSync(join(KIT, file), join(kit, file));
   }
   return kit;
