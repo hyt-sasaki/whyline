@@ -2,11 +2,14 @@ import { defineConfig } from "oxlint";
 import tsconfig from "./tsconfig.json" with { type: "json" };
 
 export default defineConfig({
-  ignorePatterns: ["**/*", ...tsconfig.include.map((dir) => `!/${dir}/**/*.{ts,tsx,cts,mts}`),
-    "!/{src,dev}/external/**/*.{js,jsx,cjs,mjs}"],
+  ignorePatterns: ["**/*", "!/.dependency-cruiser.ts",
+    ...tsconfig.include.filter(path => !path.endsWith(".ts")).map(dir => `!/${dir}/**/*.{ts,tsx,cts,mts}`)],
   options: { typeAware: true, respectEslintDisableDirectives: false },
+  plugins: ["eslint", "typescript", "unicorn", "oxc", "import"],
   categories: { correctness: "error" },
   rules: {
+    "typescript/no-explicit-any": "error",
+    "import/no-commonjs": ["error", { allowConditionalRequire: false }],
     "no-restricted-imports": ["error", {
       patterns: [{
         regex: "(?:^|/)github/api(?:\\.[jt]s)?(?:[?#].*)?$",

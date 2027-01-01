@@ -2,7 +2,7 @@ import { statSync } from "node:fs";
 import { relative, sep } from "node:path";
 import { defineConfig } from "oxlint";
 
-export default function layers(folders) {
+export default function layers(folders: string[]) {
   const paths = folders.map((folder) => {
     if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
       throw new Error(`${folder} が見つかりません。oxlint.config.ts に指定したフォルダーを確認してください。`);

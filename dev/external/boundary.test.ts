@@ -113,7 +113,7 @@ test("変数、コマンド、API とパッケージを場所と直し方つき�
     ["src/run.ts", 'execFileSync("gh", args)', '"gh"', product],
     ["src/read.ts", 'fetch("https://api.github.com/repos/a/b")', "api.github.com", product],
     ["src/read.ts", 'import { Octokit } from "@octokit/rest"', "@octokit/rest", product],
-    ["apm/.apm/hooks/session-start.cjs", 'execSync("gh pr view")', "gh pr", product],
+    ["apm/.apm/hooks/session-start.mts", 'execSync("gh pr view")', "gh pr", product],
     ["src/template/mise.toml", 'run = "gh issue list"', "gh issue", product],
     ["acceptance/run.test.ts", '"gh"', '"gh"', product],
     ["src/external/new.ts", "process.env.GITHUB_TOKEN", "GITHUB_TOKEN", product],
@@ -310,7 +310,7 @@ test("check:deps と Oxlint が、外部の読み込みと再公開、フォル�
     writeFileSync(join(cwd, file), source);
   };
   for (const [file, source] of bad) put(file, source);
-  const indirect = ["src/external/again.ts", "dev/external/nested/again.ts", "dev/external/again.mjs"];
+  const indirect = ["src/external/again.ts", "dev/external/nested/again.ts", "dev/external/again.mts"];
   for (const file of indirect) put(file, 'import { parse } from "unbash"; export { parse };');
   put("src/external/type.ts", 'import type { SyntaxNode } from "unbash"; export type { SyntaxNode };');
   indirect.push("src/external/type.ts");
@@ -352,7 +352,7 @@ test("check:deps と Oxlint が、外部の読み込みと再公開、フォル�
   try {
     process.chdir(cwd);
     const { check }: { check: () => Promise<{ output: string; exitCode: number }> } =
-      await import(pathToFileURL(join(kit, ".dependency-cruiser.mjs")).href);
+      await import(pathToFileURL(join(kit, ".dependency-cruiser.ts")).href);
     const { output, exitCode } = await check();
     assert.notEqual(exitCode, 0, output);
     const reports = output.split(/^  error /m).slice(1);
