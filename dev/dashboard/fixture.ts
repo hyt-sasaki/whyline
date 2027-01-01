@@ -3,9 +3,8 @@ import type { GitHubPull } from "../github/responses.ts";
 import { readAssignments } from "./assignments.ts";
 import { requirements, type Project, type Requirement } from "./progress.ts";
 
-// 実データと混ざらないよう、2 回分の公開 API 応答を固定する。#108 のマージで #50 が空く。
+// 実データと混ざらないよう、公開 API の応答を固定する。#108 のマージで #54 が閉じ、#50 が空く。
 export const now = Date.parse("2026-12-22T03:00:00Z");
-export const earlier = Date.parse("2026-12-21T14:00:00Z");
 const hour = (date: string) => `2026-${date}T03:00:00Z`;
 const hash = (id: number) => id.toString(16).padStart(40, "0");
 const milestone = (number: number) => number ? { number, title: `M${number}`, due_on: null } : null;
@@ -23,7 +22,7 @@ function pull(number: number, title: string, body: string, merged_at: string | n
   };
 }
 
-export function fixture(prior = false) {
+export function fixture() {
   const children = [[17, 18], [19, 20, 21, 22], [23, 24], [25, 26], [], [27, 28, 29], [30], [31, 32], [33]];
   const names = ["立ち上げ", "変更を試す", "入力を読む", "差分を調べる", "参照を調べる", "判断を記録する", "変更を伝える", "計画を表示する", "週次点検"];
   const parents = names.map((name, i) => issue(8 + i, name, 1, "", [], hour("11-30"), i === 0 || i === 7 ? hour("12-18") : null));
@@ -47,7 +46,7 @@ export function fixture(prior = false) {
     issue(50, "検査時間の推移を表示する", 7, "Blocked by #54", ["priority:high"]),
     issue(51, "長い検査を調べる", 7, "Blocked by #50"),
     issue(52, "レビュー資料を見直す", 7),
-    issue(54, "検査時間を記録する", 7, "", ["from:seed"], "2026-12-20T15:00:00Z", prior ? null : "2026-12-21T15:00:00Z"),
+    issue(54, "検査時間を記録する", 7, "", ["from:seed"], "2026-12-20T15:00:00Z", "2026-12-21T15:00:00Z"),
     issue(55, "集計の順番を決める", 7, "", ["from:seed"], hour("12-21")),
     issue(60, "集計の対象を決める", 0, "## 結論\n\n週次点検に、保留中の検査も含めますか？\n\n次の段落は非表示。", ["kind:decision"], hour("12-05")),
     issue(61, "見直す資料を選ぶ", 0),
@@ -63,7 +62,7 @@ export function fixture(prior = false) {
     pull(105, "受け入れテストを足す", "Closes #19", hour("12-10")),
     pull(106, "目標を一覧にする", "Resolves #31", hour("12-15")),
     pull(107, "計画を表示する", "Fixes #32", hour("12-17")),
-    pull(108, "検査時間を記録する", "Closes #54", prior ? null : "2026-12-21T15:00:00Z"),
+    pull(108, "検査時間を記録する", "Closes #54", "2026-12-21T15:00:00Z"),
   ];
   const deps: Record<number, number[]> = { 22: [21], 24: [23], 26: [25], 27: [24], 28: [27], 29: [28], 30: [29], 33: [30], 43: [33, 22] };
   const reviews: Record<number, number[]> = { 104: [1, 1, 2], 105: [], 106: [3], 107: [4, 5], 108: [6] };
@@ -97,6 +96,12 @@ export function mapFixture() {
     // 実際の目的が完了しても、同じ例を使う。
     goalStatus: { "GOAL-9bj3": "active", "GOAL-m483": "planned" },
     history: { date: "2026-12-22", past: [], truncated: false },
+    limits: [
+      { name: "AGENTS.md", points: [
+        { date: "2026-12-18", value: 146 }, { date: "2026-12-20", value: 58, limit: 60 }, { date: "2026-12-22", value: 60, limit: 60 }] },
+      { name: "検査の判定ロジック（L1）", points: [
+        { date: "2026-12-18", value: 70 }, { date: "2026-12-20", value: 90, limit: 300 }, { date: "2026-12-22", value: 124, limit: 300 }] },
+    ],
     requirements: counts.flatMap(([goal, tested, length], stage) => Array.from({ length }, (_, i): Requirement => ({
       id: `REQ-${stage}${String(i).padStart(3, "0")}`, goal, statement: `M${stage + 1} の要件 ${i + 1}`,
       state: i < tested ? "tested" : stage ? "planned" : "untested",
