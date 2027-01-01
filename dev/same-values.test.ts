@@ -67,6 +67,10 @@ test("答えは、折りたたみの同じ 1 項目に、2 つのパスと、中
   for (const [html, answered] of [
     [details(`${paths}<br><b>結合：</b>②`), true],
     [details("別の組", `<code>src/b.json</code> と <code>dev/a.ts</code> ${reason}`), true],
+    [`<details><summary>補足</summary>${details(`${paths} ${reason}`)}</details>`, true],
+    [details("別の組").replace("</ul>", `</ul><details><summary>続き</summary><ul><li>${paths} ${reason}</li></ul></details>`), true],
+    [details("<details><summary>別の組</summary></details>", `${paths} ${reason}`), true],
+    [`<details><summary>補足</summary>${details("別の組")}<ul><li>${paths} ${reason}</li></ul></details>`, false],
     ["", false],
     [details(`${paths} 結合：`), false],
     [details(`${paths} <b>関係ない：</b> 。`), false],

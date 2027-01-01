@@ -115,12 +115,22 @@ export function samePairs(base: string, head: string): SamePair[] {
 
 const answerTitle = "同じ値を書いた場所";
 
+// 開いた <details> の中身を、対になる </details> まで返す。
+function untilClosed(content: string): string {
+  let depth = 1;
+  for (const { 0: tag, index } of content.matchAll(/<(\/?)details\b[^>]*>/gi)) {
+    depth += tag.startsWith("</") ? -1 : 1;
+    if (!depth) return content.slice(0, index);
+  }
+  return content;
+}
+
 // 題が「同じ値を書いた場所」の <details> から、項目ごとの文を読む。
 function answers(html: string): string[] {
   const body = html.replace(/<!--[^]*?-->/g, "");
-  const sections = [...body.matchAll(/<details\b[^>]*>\s*<summary\b[^>]*>([^]*?)<\/summary>([^]*?)<\/details>/gi)];
-  return sections.filter(([, title]) => title.includes(answerTitle))
-    .flatMap(([, , content]) => content.split(/<li\b[^>]*>/i).slice(1))
+  return [...body.matchAll(/<details\b[^>]*>\s*<summary\b[^>]*>([^]*?)<\/summary>/gi)]
+    .filter(([, title]) => title.includes(answerTitle))
+    .flatMap(({ 0: start, index }) => untilClosed(body.slice(index + start.length)).split(/<li\b[^>]*>/i).slice(1))
     .map(item => item.replace(/<\/li>[^]*$/i, "").replace(/<[^>]*>/g, " "));
 }
 
