@@ -59,7 +59,9 @@ test("1 つの ID に誤りがいくつあっても、型の違う値も含め�
 });
 
 test("2 つのファイルに別々の値を書くと、項目と両方の値を 1 件で知らせる", () => {
-  includes(only(twoValues).message, ["title", "家計簿", "日記"]);
+  const { message } = only(twoValues);
+  includes(message, ["title", "家計簿", "日記"]);
+  assert.doesNotMatch(message, /metric|budget/, "正しく書いた項目は並べない");
 });
 
 test("ID の先頭に合わない kind を書くと、kind の値を 1 件で知らせ、fix に合う kind を書く", () => {
