@@ -32,7 +32,7 @@ const run = check(makeRepo({
 
 function only(id: string): Violation {
   const found = violations(run).filter((row) => row.id === id);
-  assert.equal(found.length, 1, `${id} の違反は 1 件のはず\n${[run.stderr, ...run.lines].join("\n")}`);
+  assert.equal(found.length, 1, `${id} の違反は 1 件のはず\n${run.stderr}`);
   assert.equal(found[0].rule, "REQ-gcs4");
   return found[0];
 }
@@ -80,5 +80,5 @@ test("ID が分からない誤りは場所ごとに 1 件になり、ID ごと�
   const rest = violations(run).filter(({ id }) => !ids.includes(id));
 
   for (const path of paths) assert.equal(rest.filter(({ message }) => message.includes(`"${path}"`)).length, 1, path);
-  assert.equal(violations(run).length, ids.length + paths.length, run.lines.join("\n"));
+  assert.equal(violations(run).length, ids.length + paths.length);
 });
