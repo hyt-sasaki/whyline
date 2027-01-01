@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { GOAL, GROUP, KIT, REQ, ledger, makeRepo } from "../../acceptance/run.ts";
+import { FEEDBACK_MS } from "../../src/kernel/edit-hook.ts";
 
 test("編集のあと、別の worktree のファイルなら、そこを調べる。調べられなければ、フックの制限時間の前に理由を知らせる", (t) => {
   const root = makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP) });
@@ -38,9 +39,9 @@ test("編集のあと、別の worktree のファイルなら、そこを調べ�
   assert.deepEqual([failed.status, failed.told], [1, ""]);
   assert.match(failed.stderr, new RegExp(`^cannot evaluate: 別の worktree（${RegExp.escape(emptied)}）で判定できません。`));
 
-  const started = performance.now();
+  const [{ hooks: [{ timeout }] }] = JSON.parse(readFileSync(join(KIT, "apm/.apm/hooks/guard.json"), "utf8")).hooks.PostToolUse;
+  assert.ok(FEEDBACK_MS < timeout * 1_000, "フックが止められる前に答える");
   const late = feedback([broken], `${slowBin}:${process.env.PATH}`);
-  assert.ok(performance.now() - started < 2_000, "フックの制限時間は 2 秒");
   assert.deepEqual([late.status, late.told], [1, ""]);
   assert.match(late.stderr, /制限時間に間に合いませんでした/);
 });

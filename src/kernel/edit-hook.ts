@@ -32,6 +32,12 @@ export function hookTargets(call: Call) {
   return { cwd, command, edits: here, elsewhere: [...elsewhere] };
 }
 
+/**
+ * 編集のあとのフックが、別の worktree の答えを待つ長さ（ミリ秒）。
+ * フックの設定の timeout（2 秒）を過ぎると、エージェントは黙ってフックを止める。その前に打ち切り、理由を知らせる。
+ */
+export const FEEDBACK_MS = 1_800;
+
 /** hookTargets が elsewhere に返した worktree だけを見るように、フックを動かし直すときの引数。 */
 export const ONLY_HERE = "--only-here";
 

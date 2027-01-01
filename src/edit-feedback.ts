@@ -1,7 +1,5 @@
 import { canStart } from "./kernel/check-node.ts";
 
-// The installed hooks stop after 2 seconds without a word. Finish the other worktrees before that, and say so.
-const ELSEWHERE_MS = 1_600;
 // Claude Code moves longer answers to a file and shows only the start.
 const LIMIT = 10_000;
 
@@ -27,7 +25,7 @@ async function violationsHere(limit: number) {
 async function editFeedback() {
   const { afterEditAnswer, notifyAfterEdit, parseHook, readPostToolUse } = await import("./external/agent-hook.ts");
   const { disableLazyFetch, useHookProject } = await import("./external/git.ts");
-  const { ONLY_HERE, hookTargets, runInWorktree } = await import("./kernel/edit-hook.ts");
+  const { FEEDBACK_MS, ONLY_HERE, hookTargets, runInWorktree } = await import("./kernel/edit-hook.ts");
   useHookProject();
   disableLazyFetch();
 
@@ -53,7 +51,7 @@ async function editFeedback() {
   const answers = await Promise.allSettled([
     ...elsewhere.map(async (root) => {
       const { at, stdout } = await runInWorktree(root, import.meta.filename, call!, {
-        args: [String(share - root.length)], timeout: Math.max(1, Math.round(ELSEWHERE_MS - performance.now())),
+        args: [String(share - root.length)], timeout: Math.max(1, Math.round(FEEDBACK_MS - performance.now())),
       });
       return stdout && at + afterEditAnswer(stdout);
     }),
