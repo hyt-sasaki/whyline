@@ -492,14 +492,14 @@ test("row exemptions respect the full base ledger and every name left in HEAD", 
 });
 
 test("比較元のコミットの分類が壊れていても、直すだけの差分は検査に通り、実装を混ぜると違反になる", (t) => {
-  const rows = 'package ledger\npaths: {"ledger/": "contract", "ledger/paths.cue": "check", "src/": "impl", "mise.toml": "hard", "mise.lock": "hard", ".github/": "hard"}\n';
+  const rows = 'package ledger\npaths: {"ledger/": "contract", "ledger/paths.cue": "check", "src/": "impl", "mise.toml": "hard", "mise.lock": "hard", ".github/": "hard"}\nreads: "ledger/": "drift"\n';
   const p = project(t, { [tableFile]: rows + 'paths: "src/": "check"\n', "src/a.ts": "\n", "src/b.ts": "\n" });
   p.write(tableFile, rows);
   p.commit();
   const fixed = p.check();
   assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
-  // whyline route は、比較元の側がわからないので「全部読む」に入れる。
-  assert.deepEqual(inside(p, () => reviewChanges("refs/remotes/origin/main"))?.paths, [{ path: tableFile, classes: [undefined, "check"] }]);
+  // whyline route は、比較元の側がわからないので「差分を読む」に入れる。
+  assert.deepEqual(inside(p, () => reviewChanges("refs/remotes/origin/main"))?.paths, [{ path: tableFile, mode: "diff" }]);
   // 消したファイルの側は比較元の分類で決めるので、読めない分類を空とみなすと見落とす。
   unlinkSync(join(p.cwd, "src/b.ts"));
   p.commit();
@@ -515,7 +515,29 @@ test("分類の行が ledger/ の別のファイルにあっても、通る順�
   p.write("ledger/more.cue", 'package ledger\npaths: (_lib): "impl"\n');
   p.write("ledger/name.cue", 'package ledger\n_lib: "lib/"\n');
   p.commit();
-  assert.match(splitOf(p), /ledger\/ の分類の行（paths と kinds）の変更だけを main に入れて/);
+  assert.match(splitOf(p), /ledger\/ の分類の行（paths、kinds、reads）の変更だけを main に入れて/);
+});
+
+test("読み方（reads）の行があっても、新しい場所の分類は実装と一緒に足せる。読み方の行を変えると、移す前に消して、移したあとに足す順番を示す", (t) => {
+  const rows = (ui: string) => `package ledger\npaths: {"ledger/": "contract", "ledger/paths.cue": "check", "src/": "impl", "docs/": "free", "mise.toml": "hard", "mise.lock": "hard", ".github/": "hard"}\nreads: "src/${ui}/": "drift"\n`;
+  const initial = { [tableFile]: rows("ui"), "src/ui/a.ts": "1\n" };
+  const p = project(t, initial);
+  p.write(tableFile, rows("ui") + 'paths: "pkg/": "impl"\n');
+  p.write("pkg/a.ts", "\n");
+  p.commit();
+  const run = p.check();
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+
+  // 読み方の行は、新しい場所のものでも、一緒に足せる行に入らない。
+  p.write(tableFile, rows("ui") + 'paths: "pkg/": "impl"\nreads: "pkg/": "drift"\n');
+  p.commit();
+  assert.match(splitOf(p), /^2 回.*1 回目：ledger\/paths\.cue の「pkg\/」の行。2 回目：pkg\/a\.ts。$/);
+
+  const moved = project(t, initial);
+  moved.git("mv", "src/ui", "src/view");
+  moved.write(tableFile, rows("view"));
+  moved.commit();
+  assert.match(splitOf(moved), /^3 回.*1 回目：ledger\/paths\.cue の「src\/ui\/」の行。2 回目：src\/ui\/a\.ts、src\/view\/a\.ts。3 回目：ledger\/paths\.cue の「src\/view\/」の行。$/);
 });
 
 test("guard allows a move with its table in one patch, including an uncommitted table", (t) => {
@@ -590,13 +612,13 @@ test("route keeps table changes visible and puts both paths and kinds first", (t
   p.write("pkg/a.ts", "\n");
   p.commit();
   const added = route();
-  assert.equal(added.route, "read-all");
+  assert.equal(added.route, "diff");
   assert.match(added.reasons[0], /paths .*pkg\/.*impl/);
   assert.match(added.reasons[1], /kinds .*pkg\/.*product/);
   p.git("update-ref", "refs/remotes/origin/main", "HEAD");
   p.write(tableFile, initial + 'paths: "pkg/": "impl"\n');
   p.commit();
   const removed = route();
-  assert.equal(removed.route, "read-all");
+  assert.equal(removed.route, "diff");
   assert.match(removed.reasons[0], /ledger\/paths\.cue/);
 });
