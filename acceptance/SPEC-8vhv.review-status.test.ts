@@ -39,23 +39,25 @@ test("PR のコミットに区分と理由のステータスが付き、PR の�
   const long = `rules/${"x".repeat(180)}.rq`;
   // The last column is the labels before the run: the label of an earlier commit goes away, the same label stays,
   // and labels that people added are not touched.
-  const cases: [keyof typeof TITLES, string, Edits, string[]][] = [
+  const cases: [keyof typeof TITLES, string | undefined, Edits, string[]][] = [
     ["diff", "rules/x.rq", { "rules/x.rq": "b\n", "src/a.ts": "b\n" }, ["bug"]],
     // The reason alone is over GitHub's limit of 140 characters.
     ["diff", "rules/xxx", { [long]: "b\n" }, ["review:read-all", "bug"]],
     ["summary", "ledger/more.cue", { "ledger/more.cue": "package ledger\n" },
       ["bug", "review:auto-merge"]],
-    ["drift", "", { "src/a.ts": "b\n" }, ["review:read-all", "bug", "review:read-contract"]],
+    // 理由の文は区分の名前と一緒に変わるので、whyline route が出したものと比べる。
+    ["drift", undefined, { "src/a.ts": "b\n" }, ["review:read-all", "bug", "review:read-contract"]],
   ];
   for (const [mode, reason, edits, before] of cases) {
     const [output] = (await route(edits)).lines;
-    const { route: name } = JSON.parse(output) as { route: string };
+    const { route: name, reasons } = JSON.parse(output) as { route: string; reasons: string[] };
     const title = TITLES[mode][name];
     assert.ok(title, `${mode} の区分にならない: ${output}`);
     const pr = publish(t, output, before);
     assert.equal(pr.state, "success");
     assert.ok(pr.description.includes(title), `説明に区分「${title}」がない: ${pr.description}`);
-    assert.ok(pr.description.includes(reason), `説明に理由「${reason}」がない: ${pr.description}`);
+    const expected = reason ?? reasons[0];
+    assert.ok(expected && pr.description.includes(expected), `説明に理由「${expected}」がない: ${pr.description}`);
     assert.deepEqual(pr.labels, ["bug", `review:${name}`]);
   }
 
