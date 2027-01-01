@@ -1,19 +1,19 @@
 import { readFileSync } from "node:fs";
 import { marked } from "marked";
-import { exportExpression } from "../../src/external/cue.ts";
-import { disableLazyFetch, git } from "../../src/external/git.ts";
 import { baseCommit } from "../external/check-base.ts";
+import { exportCue } from "../external/cue.ts";
+import { gitOutput, noLazyFetch } from "../external/git.ts";
 import { openGoalIssues } from "../github/goal-issues.ts";
 
 const file = "ledger/goals.cue";
 
 function done(input: string): string[] {
   const expression = '[for id, g in nodes if g.kind == "Goal" && g.status == "done" { id }]';
-  return JSON.parse(exportExpression(["cue:"], expression, { input }));
+  return JSON.parse(exportCue(["cue:", "-", "-e", expression], { input, stdio: "pipe" }));
 }
 
 function completed(base: string): string[] {
-  const before = git("show", base + ":" + file);
+  const before = gitOutput(["show", base + ":" + file], { stdio: "pipe" });
   const current = readFileSync(file, "utf8");
   if (current === before) return [];
   const previous = new Set(done(before));
@@ -32,13 +32,13 @@ function unchecked(body: string | null): string[] {
 }
 
 function check() {
-  disableLazyFetch();
+  Object.assign(process.env, noLazyFetch);
   const base = baseCommit(process.cwd());
   const goals = completed(base);
   if (!goals.length) return [];
 
   // CI の仮マージや基点側のメッセージを点検の指定に使わない。
-  const messages = git("log", "--no-merges", "--format=%B", base + "..HEAD");
+  const messages = gitOutput(["log", "--no-merges", "--format=%B", base + "..HEAD"], { stdio: "pipe" });
   const closes = [...messages.matchAll(/\bCloses[ \t]+#([1-9]\d*)\b/gi)].map(m => Number(m[1]));
   const errors: string[] = [];
   if (closes.length > 1) {

@@ -2,9 +2,8 @@
 // exit code 0 as passed, so an implementation could pass by calling process.exit(0).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, REQ, GROUP, assertClean, ledger, makeRepo, pendingMarker, runTests, violations } from "./run.ts";
+import { GOAL, GROUP, REQ, TESTED, assertClean, ledger, makeRepo, pendingMarker, runTests, violations } from "./run.ts";
 
-const TREQ = `nodes: "REQ-0003": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}`;
 const priceTest = (path: string) => `import assert from "node:assert/strict";
 import { test } from "node:test";
 import { price } from "../${path}";
@@ -15,7 +14,7 @@ test("second", async () => { await 0; assert.equal(price(2), 2); });
 type Example = [name: string, body: { price: string } | { test: string }];
 
 function run(examples: Example[], pending = false) {
-  const files: Record<string, string> = { "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, TREQ) };
+  const files: Record<string, string> = { "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, TESTED) };
   if (pending) files["ledger/pending/REQ-0003.cue"] = pendingMarker("REQ-0003");
   // Node runs the files in separate processes. An early exit must not hide the next example.
   const cases = examples.map(([name, body]) => {

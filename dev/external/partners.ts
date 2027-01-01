@@ -29,7 +29,7 @@ export const partners: Partner[] = [
   ] },
   { name: "GitHub Pages", places: ["dev/dashboard/state.ts"] },
   { name: "CUE", commands: ["cue"], places: [
-    workflows + "required-checks.ts", workflows + "review-route.yml",
+    workflows + "required-checks.ts", workflows + "review-route.yml", "fixtures/id-body.test.ts",
   ] },
   { name: "git", commands: ["git"], places: [
     workflows + "ruleset-apply.ts", workflows + "review-route.yml", policy,
@@ -37,7 +37,7 @@ export const partners: Partner[] = [
   { name: "フック", places: ["apm/.apm/hooks/"] },
   { name: "OPA", commands: ["opa"], places: [policy] },
   { name: "mise", commands: ["mise"], places: [
-    "dev/agents/hooks.cue", "dev/skill-commands.ts", "dev/artifacts-put.ts", "dev/audit-weekly.ts", "src/kernel/guard-env.sh",
+    "dev/agents/hooks.cue", "dev/skill-commands.ts", "dev/artifacts-put.ts", "dev/audit-weekly.ts", "dev/check-once.ts", "src/kernel/guard-env.sh",
     "apm/.apm/hooks/", ".codex/", ".github/",
   ] },
   { name: "npm", commands: ["npm", "npx"], places: ["dev/sandbox.ts"] },
