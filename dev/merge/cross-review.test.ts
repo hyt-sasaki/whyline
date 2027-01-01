@@ -56,7 +56,7 @@ const ways: [string, string | undefined, (s: ReturnType<typeof pull>["state"], s
   ["検査の担当のレビュー", "t@example.invalid", (s, sha) => s.reviews.push(inspected(sha))],
 ];
 for (const [name, author, add] of ways) {
-  test(`${name}は、いまの head か、差分が同じコミットのものだけを数える`, () => {
+  test(`${name}は、いまの head か、main を取り込む前で差分が同じコミットのものだけを数える`, () => {
     const { state, missing } = pull(author);
     const moved = file("@@ -99,2 +120,2 @@ function f() {\n-old\n+new\n same");
     assert.match(missing(), /のレビューはなし。/);
@@ -64,9 +64,8 @@ for (const [name, author, add] of ways) {
     state.files[after] = [moved];
     assert.equal(missing(), "", "main を取り込んだだけ");
     state.commits[1].parents.pop();
-    assert.notEqual(missing(), "", "ふつうのコミットで、同じ文が並ぶ別の場所へ移した");
     state.files[after] = [change];
-    assert.equal(missing(), "", "ふつうのコミットを足しても、差分も場所も同じ");
+    assert.notEqual(missing(), "", "差分がまったく同じでも、ふつうのコミットがある");
     state.commits[1].parents.push({ sha: id("f") });
     state.files[after] = [file("@@ -10,2 +10,2 @@ function f() {\n-old\n+fixed\n same")];
     assert.match(missing(), /^.+の担当のレビューは aaaaaaa まで。.*(?:@codex review|「検査の担当のレビュー」)/, "競合を直した");
@@ -81,10 +80,9 @@ for (const [name, author, add] of ways) {
   });
 }
 
-test("行番号のずれを無視するのは、レビューしたコミットより前になく、マージでもないコミットがないときだけ", () => {
+test("差分を比べるのは、レビューしたコミットより前になく、マージでもないコミットがないときだけ", () => {
   const { state, missing } = pull();
   const other = (sha: string, parent: string) => ({ ...state.commits[0], sha, parents: [{ sha: parent }] });
-  state.files[after] = [file("@@ -99,2 +120,2 @@ function f() {\n-old\n+new\n same")];
   state.comments.push(summary(before));
   state.pr.commits = 3;
   state.commits = [other(id("d"), id("e")), other(before, id("d")), state.commits[1]];
@@ -123,7 +121,8 @@ test("main を取り込んだコミットの著者は、要るレビューを決
 test("両方の著者がいれば両方のレビューが要り、足りない分を GitHub の上限の 140 文字までで書く", () => {
   const { api, state, missing } = pull();
   state.commits[0].commit.author.email = "t@example.invalid";
-  state.commits.splice(1, 0, { ...state.commits[0], sha: id("d"), parents: [{ sha: id("e") }], commit: { author: { email: aiEmail } } });
+  state.commits[0].parents = [{ sha: id("d") }];
+  state.commits.unshift({ ...state.commits[0], sha: id("d"), parents: [{ sha: id("e") }], commit: { author: { email: aiEmail } } });
   state.pr.commits = 3;
   state.reviews.push(inspected(before));
   state.comments.push(summary(before));
@@ -161,6 +160,8 @@ test("中身が返らないファイルは ID で比べ、300 件以上の差分
   assert.equal(diffContent([{ ...change, sha: id("2") }]), diffContent([change]), "main の変更でファイル全体は変わっても、差分は同じ");
   assert.notEqual(diffContent([{ ...change, filename: "src/b.ts" }]), diffContent([change]));
   assert.notEqual(diffContent([{ ...change, patch: change.patch + "\n+@@ -1 +1 @@" }]), diffContent([{ ...change, patch: change.patch + "\n+@@ -2 +1 @@" }]));
+  const twice = (line: number) => diffContent([file(`@@ -${line} +${line} @@\n+x\n@@ -${line + 9} +${line + 10} @@\n+y`)]);
+  assert.equal(twice(1), twice(5), "離れた 2 か所の行番号がずれた");
   const { state, missing } = pull();
   state.comments.push(summary(before));
   state.files = { [before]: Array(300).fill(change), [after]: Array(300).fill(change) };

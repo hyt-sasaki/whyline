@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { after, test, type TestContext } from "node:test";
 import { changedDefinition } from "../../src/kernel/changes.ts";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
 import { committedChanges, losesPaths } from "../../src/kernel/paths.ts";
@@ -11,6 +11,12 @@ import { nodePermissions } from "../../src/kernel/permissions.ts";
 
 const cli = join(import.meta.dirname, "../../src/main.ts");
 const mixedRule = "SPEC-2cmn";
+
+// whyline init は 1 回だけ動かし、テストごとに写して使う。
+const initialized = mkdtempSync(join(tmpdir(), "whyline-changes-init-"));
+after(() => rmSync(initialized, { recursive: true, force: true }));
+execFileSync("git", ["init", "-qb", "main"], { cwd: initialized });
+execFileSync(process.execPath, [cli, "init"], { cwd: initialized });
 
 function project(t: TestContext, files: Record<string, string>) {
   const cwd = mkdtempSync(join(tmpdir(), "whyline-changes-"));
@@ -24,13 +30,12 @@ function project(t: TestContext, files: Record<string, string>) {
     git("add", "-A");
     git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "fixture");
   };
-  const check = (entry = cli) => {
-    const result = spawnSync(process.execPath, [entry, "check"], { cwd, encoding: "utf8", timeout: 30_000 });
+  const check = (entry = cli, from = cwd) => {
+    const result = spawnSync(process.execPath, [entry, "check"], { cwd: from, encoding: "utf8", timeout: 30_000 });
     assert.ifError(result.error);
     return result;
   };
-  git("init", "-qb", "main");
-  execFileSync(process.execPath, [cli, "init"], { cwd });
+  cpSync(initialized, cwd, { recursive: true });
   write("ledger/project.cue", 'package ledger\n'
     + 'nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}\n'
     + 'nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}\n');
@@ -92,7 +97,8 @@ test("ledger/ の別のファイルにあった分類を消すと違反にして
   const repo = project(t, {
     [tableFile]: "package ledger\n",
     "ledger/names.cue": 'package ledger\n_source: "src/"\n',
-    "ledger/areas.cue": 'package ledger\npaths: (_source): "impl"\n',
+    "ledger/areas.cue": 'package ledger\npaths: {"ledger/": "contract", (_source): "impl"}\n',
+    "src/a.ts": "\n",
   });
   const base = repo.git("rev-parse", "HEAD").toString().trim();
   repo.write("ledger/names.cue", "package ledger\n");
@@ -104,12 +110,49 @@ test("ledger/ の別のファイルにあった分類を消すと違反にして
   assert.match(fix, new RegExp(`git show ${base}:ledger/areas.cue `));
   assert.doesNotMatch(fix, /paths\.cue|names\.cue/);
 
+  // 分類していた実装のファイルも一緒に消したら、分ける順番は示さない。どう分けても最後の回が違反になる。
+  unlinkSync(join(repo.cwd, "src/a.ts"));
+  repo.commit();
+  const mixed = violations(repo.check().stdout);
+  assert.deepEqual(new Set(mixed.map((v) => v.rule)), new Set([mixedRule, "SPEC-5tdj"]));
+  const split = mixed.find((v) => v.rule === mixedRule).fix;
+  assert.doesNotMatch(split, /回目/);
+  assert.match(split, /分類の行を 1 行以上戻して/);
+
   repo.write("ledger/areas.cue", 'package ledger\npaths: "src/": "unknown"\n');
   repo.commit();
   repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
   repo.write("ledger/areas.cue", "package ledger\n");
   const unreadable = repo.check();
   assert.equal(unreadable.status, 2, unreadable.stderr + unreadable.stdout);
+});
+
+test("Git のルートより下のフォルダーでも、差分がなければ whyline check を評価できる。差分があれば評価を止め、分類をなくせば違反にする", (t) => {
+  // 分類のない ledger/ だと、比較元のコミットに分類があったかを調べる。
+  const repo = project(t, { [tableFile]: "package ledger\n", "src/a.ts": "\n" });
+  repo.git("rm", "-rqf", "--cached", ".");
+  mkdirSync(join(repo.cwd, "app"));
+  for (const name of ["ledger", "src"]) renameSync(join(repo.cwd, name), join(repo.cwd, "app", name));
+  repo.commit();
+  repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+  const app = join(repo.cwd, "app");
+  const same = repo.check(cli, app);
+  assert.equal(same.status, 0, same.stderr + same.stdout);
+
+  // 差分のパスはルートから見たもので、分類に当たらない。違反なしとは答えずに止める。
+  unlinkSync(join(app, "src/a.ts"));
+  repo.commit();
+  const changed = repo.check(cli, app);
+  assert.equal(changed.status, 2, changed.stderr + changed.stdout);
+
+  // 分類をなくしたことと、その行を書いていたファイルは、下のフォルダーでもわかる。
+  repo.write("app/ledger/areas.cue", 'package ledger\npaths: "ledger/": "contract"\n');
+  repo.commit();
+  repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+  unlinkSync(join(app, "ledger/areas.cue"));
+  const [{ rule, fix }, ...others] = violations(repo.check(cli, app).stdout);
+  assert.deepEqual([rule, others], ["SPEC-5tdj", []]);
+  assert.match(fix, /^ledger\/areas\.cue に、比較元の/);
 });
 
 type Example = {
