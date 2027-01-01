@@ -225,7 +225,7 @@ test("例外を消すと使う場所で落ち、使わない例外は残せる",
   for (const [name, file, source] of [
     ["CUE", ".github/workflows/required-checks.ts", 'execFileSync("cue", args)'],
     ["git", "fixtures/policy.test.ts", "process.env.GIT_NO_LAZY_FETCH"],
-    ["フック", "dev/session-start.ts", "hook.tool_input"],
+    ["フック", "apm/.apm/hooks/session-start.cjs", "hook.tool_input"],
     ["GitHub", "dev/github/api.ts", 'execFileSync("gh", args)'],
   ]) {
     assert.deepEqual(inspect(file, source), []);

@@ -34,7 +34,7 @@ export const partners: Partner[] = [
   { name: "git", commands: ["git"], places: [
     workflows + "ruleset-apply.ts", workflows + "review-route.yml", policy,
   ] },
-  { name: "フック", places: ["dev/session-start.ts", "apm/.apm/hooks/"] },
+  { name: "フック", places: ["apm/.apm/hooks/"] },
   { name: "OPA", commands: ["opa"], places: [policy] },
   { name: "mise", commands: ["mise"], places: [
     "dev/agents/hooks.cue", "dev/skill-commands.ts", "dev/artifacts-put.ts", "dev/audit-weekly.ts", "src/kernel/guard-env.sh",
