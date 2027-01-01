@@ -34,17 +34,17 @@ export const partners: Partner[] = [
   { name: "git", commands: ["git"], places: [
     workflows + "ruleset-apply.ts", workflows + "review-route.yml", policy,
   ] },
-  { name: "フック", places: ["apm/.apm/hooks/"] },
+  { name: "フック", places: ["apm/.apm/hooks/", "dev/kit/bundle-smoke.ts"] },
   { name: "OPA", commands: ["opa"], places: [policy] },
   { name: "mise", commands: ["mise"], places: [
     "dev/agents/hooks.cue", "dev/skill-commands.ts", "dev/artifacts-put.ts", "dev/audit-weekly.ts", "dev/check-once.ts", "src/kernel/guard-env.sh",
     "apm/.apm/hooks/", ".codex/", ".github/",
   ] },
-  { name: "npm", commands: ["npm", "npx"], places: ["dev/sandbox.ts"] },
+  { name: "npm", commands: ["npm", "npx"], places: ["dev/sandbox.ts", "dev/kit/bundle.ts", "dev/kit/bundle-smoke.ts"] },
   { name: "tar", commands: ["tar"], places: [] },
   { name: "readlink", commands: ["readlink"], places: [] },
   { name: "シェル", commands: ["/bin/sh"], places: [] },
-  { name: "whyline", commands: ["./node_modules/.bin/whyline"], places: ["apm/.apm/hooks/session-start.cjs"] },
+  { name: "whyline", commands: ["./node_modules/.bin/whyline"], places: ["apm/.apm/hooks/"] },
   { name: "Oxlint", places: ["dev/check-lint-comments.ts", "mise.toml"] },
   { name: "dependency-cruiser", places: ["dev/deps-diff.ts", layers] },
 ];
