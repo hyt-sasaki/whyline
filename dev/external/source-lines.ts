@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, readlinkSync } from "node:fs";
+import { mkdtempDisposableSync, readFileSync, readdirSync, readlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { parseSync, type Program } from "oxc-parser";
+import { extractArchive, offlineGit } from "./git.ts";
 
 export const l1Categories: ReadonlySet<string> = new Set(["guard", "check"]);
 
@@ -53,4 +55,29 @@ export function sourceLines(root: string) {
     places.set(place, (places.get(place) ?? 0) + lines);
   }
   return { places, files, l1 };
+}
+
+/** あるコミットの src/ を、いまの数え方で数える。過去のコードは実行しない。 */
+export function sourceLinesAt(cwd: string, commit: string) {
+  using dir = mkdtempDisposableSync(join(tmpdir(), "whyline-src-"));
+  extractArchive(commit, ["src"], dir.path, { cwd, env: { ...process.env, ...offlineGit }, stdio: "pipe", timeout: 15_000 });
+  return sourceLines(dir.path);
+}
+
+export function agentsLines(text: string) {
+  return text.replace(/\n$/, "").split("\n").length;
+}
+
+/** 行数の上限を、受け入れテストの定数から読む。ファイルか定数がまだなければ undefined。 */
+export function sizeLimits(files: string[], read: (path: string) => string) {
+  const found = files.filter(file => /^acceptance\/[^/]+\.size-limits\.test\.ts$/.test(file));
+  assert.ok(found.length <= 1, `行数の上限を書いたテストが 2 つ以上あります: ${found.join(", ")}`);
+  const text = found.length ? read(found[0]) : "";
+  const limit = (name: string) => {
+    if (!new RegExp(`\\b${name}\\b`).test(text)) return;
+    const values = [...text.matchAll(new RegExp(`^const ${name} = (\\d+);$`, "gm"))];
+    assert.equal(values.length, 1, `${found[0]} の ${name} を読めません。公開ページが読めるように、\`const ${name} = 300;\` の形で 1 行に書いてください。`);
+    return Number(values[0][1]);
+  };
+  return { agents: limit("AGENTS_LIMIT"), l1: limit("L1_LIMIT") };
 }

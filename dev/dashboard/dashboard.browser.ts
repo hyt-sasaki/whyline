@@ -184,7 +184,7 @@ await withCheckPage(async page => {
       await measure();
       await burnupChecks(page, hasIssues);
       await measure();
-      await page.locator(".burnup").screenshot({ path: join(output, `${colorScheme}-${width}.png`) });
+      await page.locator(".rm-item .burnup").screenshot({ path: join(output, `${colorScheme}-${width}.png`) });
       console.log(`${colorScheme} ${width}px　Issue ${hasIssues ? "あり" : "なし"}　要件の推移を開閉、文字の重なり・横はみ出しなし`);
     }
   }

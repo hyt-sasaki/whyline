@@ -6,6 +6,7 @@ import { stackPosition } from "./turn.ts";
 import { styles, legend } from "./style.ts";
 import { capabilities } from "./capabilities.ts";
 import { burnup } from "./burnup.ts";
+import { limitChart, margin } from "./limit-chart.ts";
 import { remaining, type Requirement } from "./progress.ts";
 import { escape, inline } from "./markup.ts";
 
@@ -257,12 +258,18 @@ function health(d: Dashboard) {
     </section>`;
 }
 
+function limits({ limits }: Dashboard) {
+  return `<section id="limits"><p>各日の最後の <code>main</code> を、いまの数え方で数え直した値です。赤い破線は上限、間の帯は余裕です。上限を決めた日より前には、上限の線がありません。</p>
+    <div>${limits.map(limitChart).join("")}</div></section>`;
+}
+
 function details(d: Dashboard) {
   const { closed, merged, ready } = d.changes;
   const days = (n: number | null) => n === null ? "—" : `${n.toFixed(1)} 日`;
   const week = `マージまで ${days(d.weekly[3].days)}（先週 ${days(d.weekly[2].days)}）・main の検査は${d.check.status}`;
   return `<section id="deep" class="block"><h2>くわしく</h2>
     <details class="deep"><summary><b>週ごとの開発状況</b><span>${week}</span></summary>${health(d)}</details>
+    <details class="deep"><summary><b>適応度関数の推移</b><span>${d.limits.map(t => `${t.name} ${margin(t)}`).join("・")}</span></summary>${limits(d)}</details>
     <details class="deep" id="streams"><summary><b>次に始める Issue</b><span>本機能と開発者体験の、次・待ち</span></summary>${streams(d)}</details>
     <details class="deep"><summary><b>Issue の依存関係</b><span>どの Issue がほかを止めているか</span></summary>${dependencies(d)}</details>
     <details class="deep"><summary><b>24 時間の変化</b><span>閉じた Issue ${closed.length} 件・マージした PR ${merged.length} 本・始められるようになった Issue ${ready.length} 件</span></summary>${since(d)}</details>
@@ -295,6 +302,9 @@ function premises(d: Dashboard, hasMarker: boolean) {
     <p>開いている Issue のうち固定 Issue を除き、GitHub の blocked_by と本文の「Blocked by #番号」の行を合わせます。複数の親を持つ Issue は一度だけ表示し、待っている相手をすべて示します。</p>
     <p>この Issue の先で待っている Issue は、同じものを一度だけ数え、3 件以上の上位 5 件をボトルネックとします。同数なら番号の小さい順です。循環を除いた経路のうち、出口 #43 までの${legend.path}を 1 本示します。「いちばん長い」は順番に含まれる Issue の数で決め、日数は使いません。ほかの Issue が待っておらず M1 に属さないものは後回しにできます。</p>
     <p>開いている PR の「対象の Issue」に Closes や Refs で挙がる Issue を作業中とします。次は依存先がすべて閉じた Issue で、作業中・判断待ち・先送り・子のあるスライスを除き、進行中のマイルストーン、優先の印（priority:high）があるもの、番号の小さい順に並べます。進行中のマイルストーンは、目的（GOAL）の status が active のものです。待ちは作業中を除く依存先の完了待ちです。</p>
+    <h2>適応度関数の推移</h2>
+    <p>適応度関数は、コードが決めた状態から外れていないかを数で確かめる検査です。ここには、行数の上限（SPEC-tbfe）を載せます。AGENTS.md は全部の行を、L1 は空行とコメントを除いた行を数えます。L1 はマージを止めるコードで、入口の <code>src/main.ts</code> と、分類が <code>check</code> か <code>guard</code> のツールです。</p>
+    <p>要件の推移と同じ日のコミットに、最新のコミットを加えて数えます。値はどの日もいまの数え方で数え、上限はその日の受け入れテストから読みます。読めなかった日には点を置かず、前後の線をつなぎません。</p>
     <h2>24 時間の変化</h2>
     <p>集計の 24 時間前から集計までを、GitHub に記録された時刻で調べます。閉じた Issue は閉じた時刻、マージした PR はマージした時刻を使います。</p>
     <p>始められるようになった Issue は、「次に始める Issue」の「次」に並ぶもののうち、この 24 時間に作られたか、待っていた Issue がこの 24 時間に閉じたものです。ラベルを外しただけで始められるようになった Issue（判断が済んだものなど）は、時刻が GitHub の一覧にないため数えません。</p>

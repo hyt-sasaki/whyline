@@ -5,7 +5,7 @@ import { capabilities } from "./capabilities.ts";
 import { dashboard } from "./data.ts";
 import { capabilityFixture, fixture, mapFixture, now } from "./fixture.ts";
 import { html } from "./html.ts";
-import { count, mainCheck, project, remaining, requirements } from "./progress.ts";
+import { count, currentProject, mainCheck, remaining, requirements } from "./progress.ts";
 
 const text = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 
@@ -38,7 +38,7 @@ test("状態、管理者の対応待ち、6 つの目的、できること地図
   assert.deepEqual(links(more), [["issues", "63"]]);
   assert.match(text(places), /ほかの開いている PR 検査・レビュー中 1 本 開発の手順をそろえる（#103） .* 作業中 0 本 ほかの作業待ち 0 本$/);
   assert.deepEqual([...body.matchAll(/<details class="deep"[^>]*><summary><b>([^<]+)/g)].map(m => m[1]),
-    ["週ごとの開発状況", "次に始める Issue", "Issue の依存関係", "24 時間の変化"]);
+    ["週ごとの開発状況", "適応度関数の推移", "次に始める Issue", "Issue の依存関係", "24 時間の変化"]);
   assert.match(body, /id="weeks"[^]*class="lanes"[^]*id="slices"[^]*id="tree"[^]*id="changes"[^]*ページの前提と数え方/);
 });
 
@@ -270,9 +270,9 @@ test("定義ファイルと割り当て表の ID が一致し、全要件が地�
     ];
     if (errors.length) assert.fail(errors.join("\n"));
   };
-  const p = project();
+  const p = currentProject();
   check(new Set(p.requirements.map(r => r.id)), new Set(p.assignments.places.keys()));
-  const page = capabilities(dashboard(fixture().api, now, p)).body;
+  const page = capabilities(dashboard(fixture().api, now, { ...mapFixture().project, ...p })).body;
   assert.doesNotMatch(page, /<th scope="row">割り当てなし<\/th>/);
   const shown = [...page.matchAll(/<b>((?:REQ|SPEC)-\w+)<\/b>/g)].map(m => m[1]);
   assert.deepEqual(shown.sort(), p.requirements.map(r => r.id).sort());

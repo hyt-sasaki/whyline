@@ -6,7 +6,8 @@ import { git } from "../external/git.ts";
 import { whylineUsage } from "../external/whyline-usage.ts";
 import type { Api } from "../github/api.ts";
 import { readAssignments, tableFile, type Assignments } from "./assignments.ts";
-import { readHistory, type Counts, type History } from "./history.ts";
+import { dailyCommits, readHistory, type Counts, type DailyCommits, type History } from "./history.ts";
+import { limitTrends, type LimitTrend } from "./limits.ts";
 import { sha } from "./turn.ts";
 
 type Spec = { serves?: readonly string[]; mark?: "undecided" | "may" };
@@ -25,6 +26,7 @@ export type Project = {
   assignments: Assignments;
   requirements: Requirement[];
   history: History;
+  limits: LimitTrend[];
 };
 
 function verified(r: Requirement) {
@@ -64,8 +66,8 @@ function readLedger(files: string[]): Ledger {
 
 const evidence = (path: string) => /^acceptance\/.*\.test\.ts$|^rules\/[^/]+\.rq$/s.test(path);
 
-export function progressHistory(head: string, assignments: Assignments, cwd?: string) {
-  return readHistory(head, (ledger, paths) => {
+export function progressHistory(commits: DailyCommits, assignments: Assignments, cwd?: string) {
+  return readHistory(commits, (ledger, paths) => {
     // コマンドの有無は「未実装」と「未テスト」の区別に使う。どちらも分母だけに入る。
     const data = readLedger(ledger);
     const reqs = requirements(data, paths.filter(evidence), "", assignments);
@@ -75,7 +77,7 @@ export function progressHistory(head: string, assignments: Assignments, cwd?: st
 }
 
 // Pages の生成には Node と CUE だけがある。テストも規則も実行せず、同じ REQ の複数ファイルをまとめる。
-export function project(): Project {
+export function currentProject() {
   const head = git(process.cwd(), "rev-parse", "HEAD");
   const usage = whylineUsage(process.cwd());
   const commands = [...new Set(usage.map(command => command.split(" ")[1]))];
@@ -89,8 +91,14 @@ export function project(): Project {
     }
   }
   const assignments = readAssignments();
-  return { head, commands, assignments, requirements: requirements(ledger, files.filter(evidence), usage.join(" | "), assignments),
-    history: progressHistory(head, assignments) };
+  return { head, commands, assignments, requirements: requirements(ledger, files.filter(evidence), usage.join(" | "), assignments) };
+}
+
+// 履歴は 1 回だけたどり、要件と行数の推移の両方で使う。
+export function project(): Project {
+  const now = currentProject();
+  const commits = dailyCommits(now.head);
+  return { ...now, history: progressHistory(commits, now.assignments), limits: limitTrends(commits.days) };
 }
 
 type Ledger = {

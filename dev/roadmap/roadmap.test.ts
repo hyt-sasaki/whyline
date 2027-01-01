@@ -152,7 +152,7 @@ function condition(source: string) {
   };
 }
 
-type Step = { if?: string; with?: unknown; run?: string; uses?: string };
+type Step = { if?: string; with?: unknown; env?: unknown; run?: string; uses?: string };
 type Job = { if: string; permissions?: unknown; needs?: string; steps: Step[] };
 const main = { repository: "hyt-sasaki/whyline", ref: "refs/heads/main" };
 
@@ -166,13 +166,13 @@ function checkFailureHandling(jobs: Record<string, Job>) {
   }
 }
 
-function checkBuild(steps: Step[], script: string, checkout: object) {
+function checkBuild(steps: Step[], script: string, checkout: object, setup: string[] = []) {
   const actions = steps.filter(s => s.uses?.startsWith("actions/checkout@"));
   assert.deepEqual(actions.map(s => s.with), [{ ref: main.ref, "persist-credentials": false, ...checkout }]);
   assert.match(actions[0].uses!, /^actions\/checkout@[0-9a-f]{40}$/);
   // 版の表示には順番を求めない。生成コマンドの差し替えや別の処理の追加は拒む。
   const commands = steps.flatMap(s => s.run?.trim().split(/\r?\n/) ?? []).map(line => line.trim());
-  assert.deepEqual(commands.filter(line => !/^(?:(?:node|mise|git) --version|node -v|cue version)$/.test(line)), ["node " + script]);
+  assert.deepEqual(commands.filter(line => !/^(?:(?:node|mise|git) --version|node -v|cue version)$/.test(line)), [...setup, "node " + script]);
 }
 
 test("公開は相互レビュー後、main の check 完了後、Issue、main の push と dispatch、2 時間ごと。権限とコードは job ごとに分離する", () => {
@@ -263,7 +263,9 @@ test("公開は相互レビュー後、main の check 完了後、Issue、main �
   }
   assert.equal(build.needs, "source");
   assert.deepEqual(build.permissions, { contents: "read", issues: "read", "pull-requests": "read", statuses: "read", checks: "read" });
-  checkBuild(build.steps, "dev/dashboard/dashboard.ts", { "fetch-depth": 0 });
+  const install = "npm ci --omit=dev --ignore-scripts --no-audit --no-fund";
+  checkBuild(build.steps, "dev/dashboard/dashboard.ts", { "fetch-depth": 0 }, [install]);
+  assert.equal(build.steps.find(s => s.run === install)!.env, undefined);
   assert.deepEqual(build.steps.filter(s => s.uses?.startsWith("actions/upload-pages-artifact@")).map(s => s.with), [{ path: "_site" }]);
   assert.equal(deploy.needs, "build");
   assert.deepEqual(deploy.permissions, { pages: "write", "id-token": "write" });
