@@ -242,7 +242,8 @@ depends = ${JSON.stringify(depends)}
   const output = compare(root, ["HEAD"]);
   assert.match(output, /SPEC-m8kt\.one file\.test\.ts：[\d.]+ → [\d.]+/);
   assert.doesNotMatch(output, /見積もり|起動 回/);
-  assert.match(last(output)!, /^検査の時間：.*（SPEC-m8kt [^、]+、check:new \+0\.\d+）/);
+  assert.match(last(output)!, /^検査の時間：.*（SPEC-m8kt [^、]+、check:new [+\d.]+）/);
+  assert.match(output, /GitHub の検査 check:new：なし → \d/);
   assert.equal(readFileSync(join(root, "value"), "utf8"), "after");
   assert.equal(readFileSync(dependency, "utf8"), "original");
 });
