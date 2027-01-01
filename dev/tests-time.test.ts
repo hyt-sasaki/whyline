@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gitOutput, offlineGit } from "./external/git.ts";
 import { createRepo } from "./issue-pr/output-diff.ts";
-import { changedTests, compare, measuredMs, report } from "./tests-time.ts";
+import { changedTests, compare, measureChanges, measuredMs, report } from "./tests-time.ts";
 
 const path = "acceptance/SPEC-m8kt.linked-specs.test.ts";
 const last = (text: string) => text.split("\n").at(-1);
@@ -34,6 +34,27 @@ test("合計が 2 CPU 秒増えたときから短縮の欄を出し、ルール�
   assert.equal(exact.split("\n").at(-2), guidance);
   assert.doesNotMatch(exact, /ルール|M1|#498|#400|60 秒/);
   assert.equal(last(exact), "検査の時間：+2.0 CPU 秒（SPEC-m8kt +3.2、dev/b.test.ts -1.2）。同じ分の短縮：");
+});
+
+test("差が 2 CPU 秒以上のときだけ前後の順を入れ替えて測り直し、差が小さいほうを出す", () => {
+  for (const [name, results, expected, order] of [
+    ["1 回目だけ大きい", [[56_000, 60_890], [57_000, 56_700]], [57_000, 56_700], "前後後前"],
+    ["2 回目のほうが大きい", [[1000, 3000], [1000, 5000]], [1000, 3000], "前後後前"],
+    ["2 CPU 秒に届かない", [[1000, 2999]], [1000, 2999], "前後"],
+    ["減った", [[9000, 1000]], [9000, 1000], "前後"],
+  ] as const) {
+    let called = "";
+    const times = (side: "前" | "後") => () => {
+      const ms = results[Math.floor(called.length / 2)][side === "前" ? 0 : 1];
+      called += side;
+      return new Map([[path, { ms, pending: false }]]);
+    };
+    const { rows, note } = measureChanges([{ path, before: true, after: true }], times("前"), times("後"));
+    assert.deepEqual(rows, [{ path, before: expected[0], after: expected[1], pending: false }], name);
+    assert.equal(called, order, name);
+    assert.equal(note !== undefined, order.length === 4, name);
+    if (name === "1 回目だけ大きい") assert.match(note!, /1 回目 \+4\.89、2 回目 -0\.3 CPU 秒/);
+  }
 });
 
 test("実装待ちだけ起動回数の記入欄に替え、ほかのテストの増減も残す", () => {
