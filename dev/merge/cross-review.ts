@@ -5,16 +5,16 @@ import { readDiff, readPull, type ChangedFile, type Comment } from "../github/re
 type Commit = { sha: string; parents: { sha: string }[]; commit: { author: { email: string } | null } };
 type Review = Comment & { state: string; commit_id: string | null };
 
-/** 差分の中身を 1 つの文字列にする。place が true なら、変えた場所も含める。全部を読めないときは undefined。 */
-export function diffContent(files: ChangedFile[], place = false): string | undefined {
+/** 差分の中身を 1 つの文字列にする。main の変更でずれる行番号は含めない。全部を読めないときは undefined。 */
+export function diffContent(files: ChangedFile[]): string | undefined {
   if (files.length >= 300) return;
   // 中身が返らないファイルは、ファイルの ID が同じときだけ同じとみなす。
   return JSON.stringify(files.map(({ filename, previous_filename, status, additions, deletions, patch, sha }) =>
     [filename, previous_filename, status, additions, deletions,
-      patch === undefined || place ? { patch, sha } : patch.replace(/^@@ -[\d,]+ \+[\d,]+ @@/gm, "@@")]));
+      patch === undefined ? { sha } : patch.replace(/^@@ -[\d,]+ \+[\d,]+ @@/gm, "@@")]));
 }
 
-// 同じ文が並ぶファイルでは、直す場所を移しても行番号しか変わらない。行番号のずれを無視してよいのは、main を取り込んだだけのとき。
+// 差分の比べ方には、場所や実行の許可のような抜けがありうる。ふつうのコミットが 1 つでもあれば、比べずにレビューを受け直す。
 function onlyMerged(commits: Commit[], reviewed: string): boolean {
   const seen = new Set([reviewed]);
   for (const { sha, parents } of commits.toReversed()) if (seen.has(sha)) for (const parent of parents) seen.add(parent.sha);
@@ -35,7 +35,7 @@ function botCommits(body: string, commits: Commit[]): string[] {
   }
 }
 
-/** PR の著者ごとに要るレビューが、いまの差分を見ているか。足りないレビューと、頼み方を返す。 */
+/** PR の著者ごとに要るレビューが、いまのコミットか、main を取り込んだだけで差分が同じコミットを見ているか。足りないレビューと、頼み方を返す。 */
 export function crossReview(api: Api, number: number): { head: string; missing: string[] } {
   const pr = readPull(api, number);
   const head = pr.head.sha;
@@ -52,10 +52,9 @@ export function crossReview(api: Api, number: number): { head: string; missing: 
   };
   let current: ChangedFile[] | undefined;
   const same = (commit: string, now: ChangedFile[]) => {
-    const files = read(commit);
-    const place = !onlyMerged(commits, commit);
-    const content = files && diffContent(files, place);
-    return content !== undefined && content === diffContent(now, place);
+    const files = onlyMerged(commits, commit) ? read(commit) : undefined;
+    const content = files && diffContent(files);
+    return content !== undefined && content === diffContent(now);
   };
   const missing: string[] = [];
   const need = (who: string, reviewed: string[], ask: string) => {
