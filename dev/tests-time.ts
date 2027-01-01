@@ -5,7 +5,7 @@ import { basename, dirname, join, relative } from "node:path";
 import { ledgerFiles, ruleReq } from "../src/kernel/graph.ts";
 import { pendingMarkerId } from "../src/kernel/paths.ts";
 import { baseCommit } from "./external/check-base.ts";
-import { exportCue, offlineCue } from "./external/cue.ts";
+import { offlineCue, readCue } from "./external/cue.ts";
 import { changedFiles, extractArchive, filesAt, gitOutput, localGit, offlineGit } from "./external/git.ts";
 
 const options = { timeout: 30_000, maxBuffer: 32 * 1024 * 1024, stdio: "pipe" } as const;
@@ -120,8 +120,8 @@ function measure(root: string, commit: string, working: boolean, paths: string[]
   if (!paths.length) return times;
   using dir = mkdtempDisposableSync(join(tmpdir(), "whyline-tests-time-"));
   const { cwd, env } = prepare(root, realpathSync(dir.path), commit, working);
-  const pending: Record<string, boolean> = paths.some(id)
-    ? JSON.parse(exportCue([...ledgerFiles(join(cwd, "ledger")), "-e", "pending"], { cwd })) : {};
+  const pending = (paths.some(id)
+    ? readCue([...ledgerFiles(join(cwd, "ledger")), "-e", "pending"], { cwd }) : {}) as Record<string, boolean>;
   const reporter = import.meta.resolve("../src/tools/test.ts");
   for (const path of paths) {
     try {
