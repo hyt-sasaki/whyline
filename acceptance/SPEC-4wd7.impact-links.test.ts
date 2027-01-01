@@ -1,4 +1,4 @@
-// SPEC-4wd7: the impact list goes on from the nodes REQ-e3mf reaches, through `serves` and through the IDs a SPEC's text names.
+// SPEC-4wd7: the impact list goes on from the nodes SPEC-e3mf reaches, through `serves` and through the IDs a SPEC's text names.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { query, reqs } from "./query.ts";

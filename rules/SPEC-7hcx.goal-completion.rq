@@ -1,0 +1,49 @@
+PREFIX : <urn:harness:>
+# GOAL の完了条件（SPEC-gw3j、SPEC-m8kt、SPEC-r5ye）を満たさない理由を、done の GOAL ごとに 1 行で返す。
+SELECT ?id ?message ?fix WHERE {
+  ?goal a :Goal ; :id ?id ; :status "done" .
+  BIND(NOT EXISTS { ?goal :done_when ?req } AS ?missing)
+  BIND(EXISTS {
+    ?goal :done_when ?req .
+    FILTER NOT EXISTS { ?req a ?kind . FILTER(?kind IN (:Req, :Spec)) }
+  } AS ?undefined)
+  # serves をたどるのは、mark のない仕様だけ。未決の仕様は下で見る。
+  BIND(EXISTS {
+    { ?goal :done_when ?item } UNION
+    { ?goal :done_when ?req . ?item :serves ?req . FILTER NOT EXISTS { ?item :mark ?mark } }
+    ?marker :pending ?item .
+  } AS ?pending)
+  BIND(EXISTS {
+    { ?goal :done_when ?item } UNION
+    { ?goal :done_when ?req . ?item :serves ?req . FILTER NOT EXISTS { ?item :mark ?mark } }
+    ?item :verify "manual" .
+    FILTER NOT EXISTS { ?goal :confirmed ?item }
+  } AS ?unconfirmed)
+  OPTIONAL {
+    SELECT ?goal (GROUP_CONCAT(?line; SEPARATOR="、") AS ?undecided) WHERE {
+      SELECT DISTINCT ?goal ?line WHERE {
+        ?spec :mark "undecided" ; :id ?spec_id ; :issue ?issue .
+        { ?spec :goal ?goal } UNION { ?goal :done_when ?req . ?spec :serves ?req }
+        BIND(CONCAT(?spec_id, "（#", STR(?issue), "）") AS ?line)
+      } ORDER BY ?line
+    } GROUP BY ?goal
+  }
+  FILTER(?missing || ?undefined || ?pending || ?unconfirmed || BOUND(?undecided))
+
+  BIND(CONCAT(
+    IF(?missing, "done の GOAL に done_when がありません。", ""),
+    IF(?undefined, "done_when に未定義の REQ があります。", ""),
+    IF(?pending, "done_when の REQ か、それにつながる SPEC に、実装待ちのものがあります。", ""),
+    IF(?unconfirmed, "done_when の REQ か、それにつながる SPEC のうち、verify が manual のものがこの GOAL の confirmed にありません。", ""),
+    IF(BOUND(?undecided), "まだ決めていない SPEC があります。", "")
+  ) AS ?message)
+  BIND(CONCAT(
+    IF(?missing, "完了に必要な REQ の ID をこの GOAL の done_when に書いてください。", ""),
+    IF(?undefined, "この GOAL の done_when の ID を直すか、参照先の REQ を定義してください。", ""),
+    IF(?pending, "対象の REQ か SPEC を実装し、同じ変更で ledger/pending/ からその印を削除してください。", ""),
+    IF(?unconfirmed, "対象の REQ か SPEC を手動で確かめてから、この GOAL の confirmed にその ID を追加してください。", ""),
+    IF(BOUND(?undecided), CONCAT("次の SPEC を括弧の Issue で決め、文を直して mark を消してください：", ?undecided, "。"), ""),
+    "未完了なら ", ?id, " の status を active に戻してください。"
+  ) AS ?fix)
+}
+ORDER BY ?id

@@ -36,7 +36,7 @@ run = "node dev/issue-pr/check-goal-completion.ts"
 [tasks."check:ledger"]
 description = "Check the ledger, rule fixtures and CLI acceptance tests"
 # CHECK_BASE is the ref to compare with (default: main). CI sets it to the commit the PR merges into, because a PR
-# stacked on another one must not count the lower PR's files as its own (REQ-2cmn). Set it to the lower branch locally.
+# stacked on another one must not count the lower PR's files as its own (SPEC-2cmn). Set it to the lower branch locally.
 run = ["node src/main.ts check ${CHECK_BASE:+--base \"$CHECK_BASE\"}", "node --test 'fixtures/**/*.test.ts'", "node src/main.ts test"]
 
 [tasks."check:types"]

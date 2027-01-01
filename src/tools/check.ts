@@ -1,6 +1,5 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { checkPolicy } from "../external/opa.ts";
 import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX, baseFromArgs, checkLedger } from "../kernel/evaluability.ts";
 import { ledgerFiles } from "../kernel/ledger-files.ts";
@@ -31,8 +30,6 @@ export async function check(args: string[]) {
     const committed = committedChanges(base);
     range = { fork: committed.fork, head: committed.head };
     const head = trackedFiles(committed.head);
-    // The two path checks without .rq files follow the kit's mixed-change rule.
-    const pathRulePrefix = existsSync(join(kit, "rules/SPEC-2cmn.mixed-change.rq")) ? "SPEC" : "REQ";
     let split: string | undefined;
     const extra = changedDefinition(files, committed, head, Object.keys(ledger.paths).length > 0, (fix) => { split = fix; });
     const store = ledgerStore(files, extra, ledger.jsonld);
@@ -42,12 +39,12 @@ export async function check(args: string[]) {
     const names = readdirSync(rulesDir).filter((name) => name.endsWith(".rq")).sort();
     violations = names.flatMap((name) => runRule(store, join(rulesDir, name)));
     for (const entry of violations) {
-      if (entry.rule === `${pathRulePrefix}-2cmn` && split) entry.fix = split;
+      if (entry.rule === "SPEC-2cmn" && split) entry.fix = split;
     }
     const { unmatchedPrefixes, unclassified } = pathMismatches(ledger.paths, ledger.kinds, head.paths);
     for (const prefix of unmatchedPrefixes) {
       violations.push({
-        rule: `${pathRulePrefix}-8x8h`, id: prefix,
+        rule: "SPEC-8x8h", id: prefix,
         message: `先頭「${prefix}」は HEAD のどのファイルにも当たりません。`,
         fix: `ledger/paths.cue の「${prefix}」を HEAD にあるパスに直すか、削除してください。フォルダーの末尾には / を付けてください。`,
       });
@@ -55,7 +52,7 @@ export async function check(args: string[]) {
     for (const id of unclassified) {
       const kind = id.endsWith("/") ? "最初のフォルダー" : "ルートのファイル";
       violations.push({
-        rule: `${pathRulePrefix}-zvpj`, id,
+        rule: "SPEC-zvpj", id,
         message: `HEAD の${kind}「${id}」に分類がありません。`,
         fix: `ledger/paths.cue に paths: ${JSON.stringify(id)}: "impl" のように 1 行足してください。`
           + "実装は impl、規則や検査の道具は check、検査を動かす設定は hard、要求や受け入れテストは contract、どちらの側にも属さないものは free を選びます。",
@@ -87,6 +84,6 @@ export async function runCheck(args: string[]): Promise<number> {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   process.exitCode = await runCheck(process.argv.slice(2));
 }

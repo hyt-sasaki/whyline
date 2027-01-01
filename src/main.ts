@@ -15,7 +15,7 @@ async function main([name, ...args]: string[]) {
   const tools = modules.map(({ meta }) => meta) satisfies ToolMeta[];
   const tool = tools.find((entry) => entry.name === name);
   if (!tool) {
-    console.error("Usage: whyline init | whyline check [--base <ref>] | whyline guard | whyline route [--base <ref>] | whyline query impact <ID> | whyline query roadmap | whyline test");
+    console.error(CANNOT_EVALUATE_PREFIX, "Usage: whyline init | whyline check [--base <ref>] | whyline guard | whyline route [--base <ref>] | whyline query impact <ID> | whyline query roadmap | whyline test");
     return CANNOT_EVALUATE;
   }
   const kit = path.join(import.meta.dirname, "..");

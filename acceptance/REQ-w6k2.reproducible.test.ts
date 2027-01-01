@@ -21,7 +21,7 @@ const req = (id: string, goal = "GOAL-0001") =>
   `nodes: "${id}": {kind: "Req", goal: "${goal}", statement: "s", verify: "manual"}`;
 
 for (const withViolations of [false, true]) {
-  test(`check's raw output survives copying, reverse file creation and locale changes (${withViolations ? "violations" : "no violations"})`, (t) => {
+  test(`${withViolations ? "違反がある" : "違反がない"}とき、リポジトリの場所、ファイルを作る順番、言語、時間帯を変えても、check の出力は 1 バイトも変わらない`, (t) => {
     const files = {
       "ledger/goals.cue": ledger(GOAL),
       "ledger/specs.cue": ledger(GROUP),
@@ -56,7 +56,7 @@ for (const withViolations of [false, true]) {
   });
 }
 
-test("the check implementation does not read a clock or random numbers", () => {
+test("検査を実装したコードは、時刻と乱数を読まない", () => {
   const forbidden = /\b(?:Date\s*\.\s*now\s*\(|new\s+Date\s*\(|Math\s*\.\s*random\s*\(|performance\s*\.\s*now\s*\()/;
   for (const folder of ["src/kernel", "src/tools"]) {
     for (const name of readdirSync(join(KIT, folder), { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".ts"))) {

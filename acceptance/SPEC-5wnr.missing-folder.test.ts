@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cruise, lint, loaders, product } from "./product.ts";
 
-test("lint and the dependency check fail and name a folder that does not exist", (t) => {
+test("存在しないフォルダーを指定すると、lint と依存の検査がその名前を示して落ちる", (t) => {
   const dir = product(t, loaders("src/order", "src/gone"));
   for (const [name, run] of Object.entries({ lint, cruise })) {
     const { status, all } = run(dir);

@@ -2,7 +2,6 @@ import { execFile, type ExecFileOptionsWithStringEncoding } from "node:child_pro
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { TestEvent } from "node:test/reporters";
 import { ledgerViolations, reportChecks, type CheckEntry } from "../kernel/check-output.ts";
 import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX } from "../kernel/evaluability.ts";
@@ -161,7 +160,7 @@ async function test(args: string[]): Promise<number> {
   return reportChecks(results.flat(), 0);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   try {
     process.exitCode = await test(process.argv.slice(2));
   } catch (error) {

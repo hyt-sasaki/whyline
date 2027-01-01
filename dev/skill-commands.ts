@@ -104,7 +104,7 @@ async function missingTask(args: string[], where: string): Promise<string | unde
     execFile("mise", ["run", "--dry-run", "--no-deps", "--skip-tools", ...args], miseOptions, (error, _, stderr) => {
       if (!error) return resolve(undefined);
       // Missing dependencies also exit 1. Only accept mise's diagnostic for a named task.
-      const name = /^(?:mise ERROR | +0: )no (?:global |non-global )?task (.+) found$/m.exec(stderr)?.[1];
+      const name = /^(?:mise ERROR | +0: |error: )no (?:global |non-global )?task (.+) found$/m.exec(stderr)?.[1];
       if (error.code === 1 && name && !name.startsWith("-") && args.includes(name)) return resolve(name);
       reject(new Error(`${where}: mise run を検査できません: ${stderr.trim() || error.message}`));
     }).stdin?.end();

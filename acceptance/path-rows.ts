@@ -1,4 +1,4 @@
-// Helpers for the acceptance tests about rows of ledger/paths.cue (REQ-y9eb, REQ-695g, REQ-c8zs):
+// Helpers for the acceptance tests about rows of ledger/paths.cue (SPEC-y9eb, REQ-695g, SPEC-c8zs):
 // a small product whose table is written as an object, and one change on top of it.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

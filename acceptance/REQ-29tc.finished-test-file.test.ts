@@ -33,7 +33,7 @@ function run(examples: Example[], pending = false) {
   return { cases, result, output };
 }
 
-test("a test file that does not run to the end is a violation, even when it exits with 0", () => {
+test("テストファイルが最後まで動かずに終わると、終了コードが 0 でも違反になる", () => {
   const exits = (when: string) => ({ price: `export function price(n: number): number { if (${when}) process.exit(0); return n; }\n` });
   const unfinished: Example[] = [
     ["exits in the first test", exits("n === 1")],

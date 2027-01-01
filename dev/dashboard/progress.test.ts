@@ -74,7 +74,7 @@ test("M1〜M6 の進みは REQ、一覧は Issue を数え、期日と今日の�
       assert.doesNotMatch(row, /期日|今日|rm-due|rm-now|\d\d\/\d\d/);
     }
   }
-  const extra = { ...f.issues.find(i => i.number === 67)!, number: 69, milestone: { number: 1, due_on: null } };
+  const extra = { ...f.issues.find(i => i.number === 67)!, number: 69, milestone: { number: 1, title: "M1", due_on: null } };
   f.issues.push(extra);
   const changed = html(example(f), null);
   assert.match(text(changed), /19 \/ 39 REQ Issue 残り 21/);
@@ -198,7 +198,7 @@ test("印、手動、検査ファイル、目的と入口、未テストの順�
   const items = {
     M1: { kind: "Goal", status: "active" }, M2: { kind: "Goal", status: "planned" },
     waiting: { ...req, verify: "manual" }, manual: { ...req, verify: "manual" }, tested: req, planned: req,
-    "REQ-e3mf": active, "REQ-gw3j": active, "REQ-pjre": active, other: active,
+    "SPEC-e3mf": active, "SPEC-gw3j": active, "SPEC-pjre": active, other: active,
   } as const;
   const ledger = { items, waiting: { waiting: true } };
   const files = ["waiting.test.ts", "manual.test.ts", "tested.test.ts"];

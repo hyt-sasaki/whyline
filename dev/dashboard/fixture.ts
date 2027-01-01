@@ -1,5 +1,5 @@
 import { repo, repositoryUrl as repository_url, type Api } from "../github/api.ts";
-import type { GitHubPull } from "../roadmap/roadmap.ts";
+import type { GitHubPull } from "../github/responses.ts";
 import { readAssignments } from "./assignments.ts";
 import { requirements, type Project, type Requirement } from "./progress.ts";
 
@@ -8,7 +8,7 @@ export const now = Date.parse("2026-12-22T03:00:00Z");
 export const earlier = Date.parse("2026-12-21T14:00:00Z");
 const hour = (date: string) => `2026-${date}T03:00:00Z`;
 const hash = (id: number) => id.toString(16).padStart(40, "0");
-const milestone = (number: number) => number ? { number, due_on: null } : null;
+const milestone = (number: number) => number ? { number, title: `M${number}`, due_on: null } : null;
 
 function issue(number: number, title: string, stage = 1, body = "", labels: string[] = [], created_at = hour("12-01"), closed_at: string | null = null) {
   return {
@@ -18,7 +18,7 @@ function issue(number: number, title: string, stage = 1, body = "", labels: stri
 }
 function pull(number: number, title: string, body: string, merged_at: string | null = null, stage = 0): GitHubPull {
   return {
-    number, node_id: `PR_${number}`, title, body: `## 対象の Issue\n\n${body}`, updated_at: hour("12-20"), state: merged_at ? "closed" : "open", merged_at, milestone: milestone(stage),
+    number, node_id: `PR_${number}`, title, body: `## 対象の Issue\n\n${body}`, updated_at: hour("12-20"), state: merged_at ? "closed" : "open", merged_at, milestone: milestone(stage), labels: [],
     draft: false, head: { sha: hash(number) }, base: { ref: "main", sha: hash(0) },
   };
 }
@@ -114,7 +114,7 @@ export function capabilityFixture() {
     [active]: { kind: "Goal", status: "active", confirmed: ["REQ-bt3z", "REQ-qprx"] },
     [planned]: { kind: "Goal", status: "planned", confirmed: ["REQ-amv5"] },
     [empty]: { kind: "Goal", status: "planned" },
-    "REQ-2cmn": req("同じ差分で両方のパスを変えたことを検出する"),
+    "SPEC-2cmn": req("同じ差分で両方のパスを変えたことを検出する"),
     "REQ-mmw4": req("循環を検出する", active, "rule"),
     "REQ-26ed": req("状態遷移を読み取る", planned),
     "REQ-f8py": req("テストのない要件を検出する", active, "rule"),
@@ -127,7 +127,7 @@ export function capabilityFixture() {
     "REQ-zzzz": req("割り当てのない例 <script> & \"引用\""),
   } as const;
   f.project.requirements = requirements({ items, waiting: { "REQ-f8py": true, "REQ-qprx": true } }, [
-    "acceptance/REQ-2cmn.mixed-change.test.ts", "rules/REQ-2cmn.mixed-change.rq",
+    "acceptance/SPEC-2cmn.mixed-change.test.ts", "rules/SPEC-2cmn.mixed-change.rq",
     "rules/REQ-mmw4.decision-cycle.rq", "rules/REQ-f8py.unverified.rq",
   ], "Usage: whyline init | whyline check", f.project.assignments);
   return f;
@@ -160,7 +160,7 @@ export function decemberFixture() {
     issue(65, "要求とモジュールの対応表の点検", 7),
     issue(127, "ロードマップを生成し、GitHub Pages に出す", 7),
     issue(151, "レビューに観点の外の枠と観点の欄を足す", 7),
-    issue(194, "評価できない場合を一覧にして印を付ける（REQ-zdez）", 7, "着手の前に、管理者が印を確かめる。", ["kind:decision"], hour("12-26")),
+    issue(194, "評価できない場合を一覧にして印を付ける（SPEC-zdez）", 7, "着手の前に、管理者が印を確かめる。", ["kind:decision"], hour("12-26")),
   ];
   const pulls = [
     { ...pull(103, "要求と設計の対応を点検する Skill を追加する", "Closes #65"), draft: true,
@@ -169,7 +169,7 @@ export function decemberFixture() {
       head: { sha: "d8d190da145dd078fb8eb77ffeb975cb80fe8c83" } },
     { ...pull(189, "検査の担当のレビューに観点の外の節と観点の欄を必須にする", "Closes #151"),
       head: { sha: "af9f4e38458a3f5d1d4732c289509ba167ccfffd" } },
-    { ...pull(195, "ツールのカテゴリーと権限を7種にそろえる（REQ-ndrt）", "Refs #40（REQ-ndrt のみ。REQ-tbfe が残ります）"),
+    { ...pull(195, "ツールのカテゴリーと権限を7種にそろえる（REQ-ndrt）", "Refs #40（REQ-ndrt のみ。SPEC-tbfe が残ります）"),
       head: { sha: "d134732bbef71291e910608c86433983e3021055" } },
   ];
   const children = Array.from({ length: 9 }, (_, i) => i === 8 ? [40] : []);

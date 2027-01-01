@@ -29,7 +29,7 @@ function checkWorkflows(t: TestContext, files: Record<string, string>,
   return result;
 }
 
-test("the check job runs setup and check:ci once, in order", () => {
+test("check ジョブは、setup、check:ci の順に 1 回ずつ動かす", () => {
   const workflow = readYaml(join(import.meta.dirname, "check.yml"), "check.yml");
   const check = record(record(workflow.jobs, "jobs").check, "check");
   const steps = array(check.steps, "steps").map((step) => record(step, "step"));
@@ -39,7 +39,7 @@ test("the check job runs setup and check:ci once, in order", () => {
   assert.equal(record(steps.at(-1)?.env, "env").CHECK_BASE, "${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}");
 });
 
-test("the check job and both status publishers pass alongside dashboard and a push-only workflow", (t) => {
+test("check ジョブ、commit status を書く 2 つの workflow、dashboard、push だけで動く workflow がそろっていると、照合に通る", (t) => {
   // 実際の workflow 一式をコピーした上で、テスト用に push.yaml を 1 件足す。
   const count = readdirSync(import.meta.dirname).filter(name => name.endsWith(".yml") || name.endsWith(".yaml")).length;
   const result = checkWorkflows(t, {
@@ -49,20 +49,20 @@ test("the check job and both status publishers pass alongside dashboard and a pu
   assert.equal(result.stdout.trim(), `workflow の照合: ${count + 1} 件、違反 0 件`);
 });
 
-test("removing review-route from both the registry and the rules still reports its publisher", (t) => {
+test("review-route を登録簿と main の ruleset の両方から消しても、commit status を書くジョブが残っていれば、未登録と報告する", (t) => {
   const result = checkWorkflows(t, {}, { contexts: beforeReviewRoute, checks: registry.replace(/^review-route:.*$/m, "") });
   assert.equal(result.status, 1, result.stderr);
   assert.equal(result.stderr.trim(), `review-route.yml/publish-status: ${unlisted}`);
 });
 
-test("before the ruleset update only the missing review-route requirement fails", (t) => {
+test("ruleset を更新する前は、review-route が必須でないことだけを報告する", (t) => {
   const result = checkWorkflows(t, {}, { contexts: beforeReviewRoute });
   assert.equal(result.status, 1, result.stderr);
   assert.equal(result.stderr.trim(), "review-route: .github/required-checks.yml にありますが main の ruleset で必須ではありません。");
 });
 
 for (const [label, fields] of [["未指定", {}], ["42", { integration_id: 42 }]] as const) {
-  test(`a matching review-route with integration_id ${label} fails and explains how to fix it`, (t) => {
+  test(`review-route の integration_id が ${label} なら落ち、直し方を示す`, (t) => {
     const result = checkWorkflows(t, {}, { contexts: [...beforeReviewRoute, { context: "review-route", ...fields }] });
     assert.equal(result.status, 1, result.stderr);
     const message = result.stderr.trim();
@@ -73,7 +73,7 @@ for (const [label, fields] of [["未指定", {}], ["42", { integration_id: 42 }]
   });
 }
 
-test("a correct source cannot hide another requirement with the same name and a different source", (t) => {
+test("同じ名前の必須チェックが 2 件あれば、片方の発行元が正しくても、違うほうを報告する", (t) => {
   const result = checkWorkflows(t, {}, { contexts: [
     { context: "check", integration_id: null }, ...beforeReviewRoute,
     { context: "cross-review", integration_id: String(githubActionsId) }, reviewRoute,
@@ -85,7 +85,7 @@ test("a correct source cannot hide another requirement with the same name and a 
   assert.ok(messages[1].startsWith("cross-review: ") && messages[1].includes(`integration_id: "${githubActionsId}"`));
 });
 
-test("workflow_run inherits permissions only if the job omits them and uses the same diagnostic as a PR job", (t) => {
+test("workflow_run のジョブに permissions がなければ workflow 全体の権限で判定し、commit status を書けるのに未登録なら、PR のジョブと同じ文で報告する", (t) => {
   const result = checkWorkflows(t, {
     "extra.yml": `on: [push, workflow_run]
 permissions: { statuses: write }
@@ -107,7 +107,7 @@ jobs:
   ]);
 });
 
-test("a merge workflow reading statuses and a push-only writer need no registry entries", (t) => {
+test("commit status を読むだけの workflow と、push だけで書く workflow は、登録がなくても通る", (t) => {
   const result = checkWorkflows(t, {
     "merge.yml": `on: workflow_run
 jobs:
@@ -121,7 +121,7 @@ jobs:
   assert.equal(result.status, 0, result.stderr);
 });
 
-test("a listed workflow_run publisher needs status write access and must be listed as a commit status", (t) => {
+test("登録した workflow_run のジョブに書き込みの権限がないか、commit status として登録していないと落ちる", (t) => {
   const reader = checkWorkflows(t, {
     "review-route.yml": `on: workflow_run
 permissions: { statuses: write }
@@ -139,7 +139,7 @@ jobs:
   assert.match(asJob.stderr, /review-route: review-route\.yml\/publish-status .*commit_status_from/);
 });
 
-test("workflow_run keeps the continue-on-error ban and a PR trigger still restricts run", (t) => {
+test("workflow_run の workflow に continue-on-error があるか、PR でも動く workflow の run に許していないコマンドがあると落ちる", (t) => {
   const result = checkWorkflows(t, {
     "check.yml": "on: [workflow_run, pull_request]\njobs:\n  check:\n    steps:\n      - run: node check.ts\n",
     "review-route.yml": `on: workflow_run
@@ -160,7 +160,7 @@ jobs:
   assert.match(problems[2], /review-route\.yml: .*step 1 に continue-on-error/);
 });
 
-test("a PR job still needs its display name in the registry", (t) => {
+test("PR のジョブの表示名が登録と違えば落ちる", (t) => {
   const result = checkWorkflows(t, {
     "check.yml": "on: pull_request\njobs:\n  check: { name: renamed }\n",
   });
@@ -168,7 +168,7 @@ test("a PR job still needs its display name in the registry", (t) => {
   assert.match(result.stderr, /check: check\.yml\/check の表示名は renamed です/);
 });
 
-test("a direct check after check:ci reports the step and where to add the dependency", (t) => {
+test("check:ci のあとで検査を直接動かすと、その step と、検査を足す場所を示す", (t) => {
   const result = checkWorkflows(t, {
     "check.yml": `on: pull_request
 jobs:
@@ -183,7 +183,7 @@ jobs:
   assert.match(result.stderr, /check\.yml: job `check` の step 3 .*検査を足すときは mise\.toml の check:ci の depends に足してください/);
 });
 
-test("each PR run must be a single allowed command, even in the status publisher", (t) => {
+test("PR で動く run に、許したコマンド 1 つのほかを書くと、commit status を書くジョブでも落ちる", (t) => {
   const result = checkWorkflows(t, {
     "check.yml": `on: [push, pull_request_target]
 jobs:

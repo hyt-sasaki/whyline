@@ -10,8 +10,7 @@ import { committedChanges } from "../../src/kernel/paths.ts";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 
 const cli = join(import.meta.dirname, "../../src/main.ts");
-const pathRulePrefix = existsSync(join(import.meta.dirname, "../../rules/SPEC-2cmn.mixed-change.rq")) ? "SPEC" : "REQ";
-const mixedRule = `${pathRulePrefix}-2cmn`;
+const mixedRule = "SPEC-2cmn";
 
 function project(t: TestContext, files: Record<string, string>) {
   const cwd = mkdtempSync(join(tmpdir(), "whyline-changes-"));
@@ -58,7 +57,7 @@ test("whyline init classifies optional layer settings as hard before the files e
   assert.equal(result.status, 0, result.stderr + result.stdout);
 });
 
-test("unmatched and unclassified paths follow the kit's mixed-change rule prefix", (t) => {
+test("unmatched and unclassified paths are reported with their own rule IDs", (t) => {
   const repo = project(t, {
     "ledger/more.cue": 'package ledger\npaths: "pkg/missing/": "impl"\n',
     "pkg/a.ts": "\n",
@@ -66,8 +65,8 @@ test("unmatched and unclassified paths follow the kit's mixed-change rule prefix
   const result = repo.check();
   assert.equal(result.status, 1, result.stderr + result.stdout);
   assert.deepEqual(violations(result.stdout).map(({ rule, id }) => [rule, id]), [
-    [`${pathRulePrefix}-8x8h`, "pkg/missing/"],
-    [`${pathRulePrefix}-zvpj`, "pkg/"],
+    ["SPEC-8x8h", "pkg/missing/"],
+    ["SPEC-zvpj", "pkg/"],
   ]);
 });
 

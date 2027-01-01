@@ -5,7 +5,7 @@ import { parseSync, type Program } from "oxc-parser";
 
 export const l1Categories: ReadonlySet<string> = new Set(["guard", "check"]);
 
-// Never import code from an earlier report's commit. The REQ-tbfe test checks this reading of meta against the live tools.
+// Never import code from an earlier report's commit. The SPEC-tbfe test checks this reading of meta against the live tools.
 function isL1Tool(program: Program): boolean {
   for (const statement of program.body) {
     if (statement.type !== "ExportNamedDeclaration" || statement.declaration?.type !== "VariableDeclaration") continue;

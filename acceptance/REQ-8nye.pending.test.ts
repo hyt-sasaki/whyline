@@ -18,7 +18,7 @@ const base = ledger(GOAL, PLANNED, REQ, NWAZ, GROUP, DANGLING);
 const lines = (run: Run) => run.lines.map((l) => JSON.parse(l) as Record<string, unknown>);
 const summary = (run: Run) => lines(run).at(-1) as { rules: number; violations: number };
 
-test("a pending REQ's violation is reported as pending and the check passes", () => {
+test("実装待ちの印がある REQ の違反は、実装待ちとして表示され、検査は通る", () => {
   const run = check(makeRepo({ "ledger/ledger.cue": base, "ledger/pending/REQ-nwaz.cue": pendingMarker("REQ-nwaz") }));
   assert.equal(run.status, 0, `${run.stderr}\n${run.lines.join("\n")}`);
   const pending = lines(run).filter((l) => l.rule === "REQ-nwaz");
@@ -27,13 +27,13 @@ test("a pending REQ's violation is reported as pending and the check passes", ()
   assert.equal(summary(run).violations, 0);
 });
 
-test("without the marker the same violation counts and the check fails", () => {
+test("実装待ちの印がないと、同じ違反が数えられて検査が落ちる", () => {
   const run = check(makeRepo({ "ledger/ledger.cue": base }));
   assert.equal(run.status, 1, run.stderr);
   assert.ok(violations(run).some((v) => v.rule === "REQ-nwaz" && v.verdict === "violation"), run.lines.join("\n"));
 });
 
-test("a marker covers only its own REQ", () => {
+test("実装待ちの印があっても、別の REQ の違反は数えられて検査が落ちる", () => {
   // REQ-0002 is a test REQ of the active GOAL with no acceptance test: a REQ-f8py violation that the REQ-nwaz marker must not hide.
   const unverified = `nodes: "REQ-0002": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}`;
   const run = check(makeRepo({
@@ -58,24 +58,24 @@ const repoWith = (body: string, pending: boolean) => makeRepo({
   ...(pending ? { "ledger/pending/REQ-0003.cue": pendingMarker("REQ-0003") } : {}),
 });
 
-test("a pending test that fails is expected and passes", () => {
+test("実装待ちのテストが落ちたときは、予定どおりとして検査に通る", () => {
   const run = runTests(repoWith(failing, true));
   assert.equal(run.status, 0, `${run.stderr}\n${run.lines.join("\n")}`);
 });
 
-test("a pending test that passes is a REQ-8nye violation", () => {
+test("実装待ちのテストが通ってしまうと、REQ-8nye の違反になる", () => {
   const run = runTests(repoWith(passing, true));
   assert.equal(run.status, 1, run.stderr);
   assert.ok(violations(run).some((v) => v.rule === "REQ-8nye" && v.id === "REQ-0003" && v.verdict === "violation"), run.lines.join("\n"));
 });
 
-test("a pending test is still type-checked: a type error is a violation, not an expected failure", () => {
+test("実装待ちのテストに型の誤りがあると、予定どおりの失敗とはみなさず違反になる", () => {
   const run = runTests(repoWith(typeError, true));
   assert.equal(run.status, 1, run.stderr);
   assert.ok(violations(run).some((v) => v.id === "REQ-0003"), run.lines.join("\n"));
 });
 
-test("without the marker a failing test fails and a passing test passes", () => {
+test("実装待ちの印がなければ、落ちるテストは違反になり、通るテストは検査に通る", () => {
   const fail = runTests(repoWith(failing, false));
   assert.equal(fail.status, 1, fail.stderr);
   assert.ok(violations(fail).some((v) => v.id === "REQ-0003"), fail.lines.join("\n"));

@@ -12,7 +12,7 @@ function mise(cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env)
   return { status: r.status, stdout: r.stdout, out: `${r.stdout}\n${r.stderr}` };
 }
 
-test("mise run check stops on failing acceptance tests and leftover pending markers", (t) => {
+test("受け入れテストが落ちるか、実装待ちの印を消し忘れていると、mise run check が止まる", (t) => {
   assert.ok(which("mise"), "mise is not on PATH");
   const sandbox = mise(KIT, ["run", "sandbox", "--keep"]);
   assert.equal(sandbox.status, 0, sandbox.out);

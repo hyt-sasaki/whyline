@@ -49,7 +49,7 @@ function board() {
   return { api, issues, writes, body: () => body };
 }
 
-test("the roadmap shows only Issue progress for six milestones, all nine slices and development", () => {
+test("ロードマップには Issue の進みだけを、6 つのマイルストーン、9 つのスライス、開発者体験に分けて載せる", () => {
   const { api, body, writes } = board();
   updateRoadmap(api);
   const text = body();
@@ -68,7 +68,7 @@ test("the roadmap shows only Issue progress for six milestones, all nine slices 
   assert.deepEqual(writes, ["POST issues", "pin"]);
 });
 
-test("a pin failure is recoverable and the next refresh rewrites only the same bot Issue", () => {
+test("ロードマップの Issue のピン留めに失敗しても、次の更新でピン留めし直し、同じ Issue だけを書き換える", () => {
   const { api, issues, writes, body } = board();
   assert.throws(() => updateRoadmap((method, path, data) => {
     if (path === "graphql") throw new Error("pin unavailable");
@@ -81,7 +81,7 @@ test("a pin failure is recoverable and the next refresh rewrites only the same b
   assert.deepEqual(writes, ["POST issues", "PATCH issues/204", "pin", "PATCH issues/204"]);
 });
 
-test("an incomplete snapshot or ambiguous ownership never overwrites a roadmap", () => {
+test("親 Issue が足りないとき、書き換える Issue が 1 件に決まらないときは、何も書き込まない", () => {
   for (const problem of ["missing parent", "missing marker", "duplicate"]) {
     const { api, issues, writes } = board();
     const bot = { title: "ロードマップ", user: { login: "github-actions[bot]" }, body: "<!-- whyline:roadmap -->" };
@@ -93,7 +93,7 @@ test("an incomplete snapshot or ambiguous ownership never overwrites a roadmap",
   }
 });
 
-test("later Issue pages and the child list fallback exclude pull requests", () => {
+test("Issue の 2 ページ目も、別に取得した子の一覧も、PR を除いて数える", () => {
   const { api, issues, body } = board();
   issues[0] = { number: 8, state: "closed", milestone: { number: 1 } };
   while (issues.length < 100) issues.push({ number: 1000 + issues.length, state: "open", milestone: null });
@@ -109,7 +109,7 @@ test("later Issue pages and the child list fallback exclude pull requests", () =
   assert.ok(body().includes("| S0（#8） | 1 / 2 |"));
 });
 
-test("a bot PR with the same title and marker is never the target of an Issue update", () => {
+test("同じ題名と印を持つ bot の PR があっても、書き換えるのは Issue だけ", () => {
   const { api, issues, writes } = board();
   issues.push({ number: 440, pull_request: {}, state: "open", milestone: null,
     title: "ロードマップ", body: "<!-- whyline:roadmap -->", user: { login: "github-actions[bot]" } });
@@ -271,7 +271,7 @@ test("公開は相互レビュー後、main の check 完了後、Issue、main �
   assert.doesNotMatch(readFileSync(join(dir, file), "utf8"), /secrets\.|download-artifact|head_sha|head_ref|continue-on-error/);
 });
 
-test("main pushes, dispatches and the daily schedule can run the roadmap without pull request permissions", () => {
+test("ロードマップの workflow は、main への push、手動、毎日の定時だけで動き、PR の権限を持たない", () => {
   const dir = join(import.meta.dirname, "../../.github/workflows");
   const workflows = readdirSync(dir).filter(file => /\.ya?ml$/.test(file)
     && /dev\/roadmap\/|publish-roadmap/.test(readFileSync(join(dir, file), "utf8")));
@@ -297,7 +297,7 @@ test("main pushes, dispatches and the daily schedule can run the roadmap without
   checkBuild(job.steps, "dev/roadmap/issue.ts", {});
 });
 
-test("the CLI refuses PR events, other branches and other repositories before calling GitHub", () => {
+test("PR、別のブランチ、別のリポジトリから動かすと、GitHub を呼ぶ前に断る", () => {
   const env = { PATH: "", GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: repo, GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: "push" };
   for (const change of [{ GITHUB_EVENT_NAME: "pull_request" }, { GITHUB_EVENT_NAME: "pull_request_target" },
     { GITHUB_EVENT_NAME: "workflow_run" }, { GITHUB_REF: "refs/heads/other" }, { GITHUB_REPOSITORY: "other/fork" },

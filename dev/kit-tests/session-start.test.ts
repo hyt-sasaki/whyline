@@ -7,8 +7,45 @@ import { test } from "node:test";
 
 const kit = join(import.meta.dirname, "../..");
 const retry = "whyline の残りの計画を取得できませんでした。ルートで `mise exec -- ./node_modules/.bin/whyline query roadmap` を試してください。";
+const goal = 'nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}';
 
-test("the installed SessionStart commands pass the roadmap or a single explanation", () => {
+function checkQuery(cwd: string, args: string[], stdout: string, stderr: string) {
+  const result = spawnSync(process.execPath, [join(kit, "src/main.ts"), "query", ...args], {
+    cwd, encoding: "utf8", timeout: 5000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, stdout);
+  assert.equal(result.stderr, stderr);
+}
+
+test("query roadmap explains the visible rows on stderr and keeps stdout for JSON lines", () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), "whyline-roadmap-"));
+  mkdirSync(join(temp.path, "ledger"));
+  const note = "完了にできる GOAL、始められる GOAL、見直し条件のある決定を、1 行に 1 件で出します。完了条件を満たしていない進行中の GOAL と、実装待ちの要件は出ません。定義ファイル（ledger/）で確認してください。\n";
+  function check(extra: string, stdout: string, stderr: string) {
+    writeFileSync(join(temp.path, "ledger/project.cue"), `package ledger\n${goal}\n${extra}\n`);
+    checkQuery(temp.path, ["roadmap"], stdout, stderr);
+  }
+  // The active goal is a candidate, but has no completion criteria.
+  check("", "", note + "該当する項目は 0 件です。\n");
+  // An active goal with a confirmed completion criterion is listed as ready to finish.
+  check(`nodes: "GOAL-0001": {done_when: ["REQ-0001"], confirmed: ["REQ-0001"]}
+nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "r", verify: "manual"}`,
+    '{"next":"finish","id":"GOAL-0001"}\n', note);
+  check('nodes: "DEC-0001": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", revisit_if: "c"}',
+    '{"next":"revisit","id":"DEC-0001"}\n', note);
+});
+
+test("query impact stays silent when no requirements are affected, even if acceptance is a file", () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), "whyline-impact-"));
+  mkdirSync(join(temp.path, "ledger"));
+  writeFileSync(join(temp.path, "ledger/project.cue"), `package ledger\n${goal}\n`);
+  writeFileSync(join(temp.path, "acceptance"), "");
+  checkQuery(temp.path, ["impact", "GOAL-0001"], "", "");
+});
+
+test("the installed SessionStart commands pass the roadmap or a single explanation", async (t) => {
   using temp = mkdtempDisposableSync(join(tmpdir(), "whyline-session-"));
   const root = temp.path;
   const env: NodeJS.ProcessEnv = { ...process.env, MISE_TRUSTED_CONFIG_PATHS: root, CLAUDE_PROJECT_DIR: root };
@@ -44,20 +81,26 @@ test("the installed SessionStart commands pass the roadmap or a single explanati
       assert.equal(result.stdout, expected + "\n", file);
     }
   }
-  const context = (additionalContext: string) => JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext } });
+  const context = (output: string) => JSON.stringify({
+    hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: `whyline query roadmap の出力:\n${output}` },
+  });
   const cli = join(root, "node_modules/.bin/whyline");
   mkdirSync(join(root, "node_modules/.bin"), { recursive: true });
   function query(script: string) {
     writeFileSync(cli, '#!/bin/sh\n[ "$*" = "query roadmap" ] || exit 1\n' + script + "\n", { mode: 0o755 });
   }
 
-  query("exit 0");
-  check(context("whyline の残りの計画はありません。"));
+  await t.test("the hook sets NODE_NO_WARNINGS=1 even for a CLI that sends no explanation", () => {
+    query('[ "$NODE_NO_WARNINGS" = 1 ]');
+    check(context(""), { NODE_NO_WARNINGS: "0" });
+  });
   query("echo partial; echo 'invalid ledger' >&2; exit 2");
   check(retry);
-  const rows = '{"next":"start","id":"GOAL-0001"}\n{"next":"revisit","id":"DEC-0001"}\n';
-  query(`printf '%s' '${rows}'`);
-  check(context("whyline の残りの計画（whyline query roadmap の出力。1 行に 1 件）:\n" + rows));
+  await t.test("the hook passes stderr before stdout without changing either stream", () => {
+    const rows = '{"next":"start","id":"GOAL-0001"}\n{"next":"revisit","id":"DEC-0001"}\n';
+    query(`printf '%s' '${rows}'; printf 'note\\n' >&2`);
+    check(context("note\n" + rows));
+  });
 
   // The registered shell command must still work when mise cannot start Node.js.
   const bin = join(root, "bin");
