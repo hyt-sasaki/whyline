@@ -716,3 +716,12 @@ nodes: "DEC-w3nd": {
 	why:           "番号の先頭だけで、要件か仕様かが分かるようにするため（管理者が決めた）。ID は変えない決まりの 2 回目の例外で、これで終わりにする。4 文字の部分は残すので、REQ- で書かれた前の Issue や PR からもたどれる。前の番号は使い回さない。種類だけを変えたままにする案は、番号を見ても区別がつかず、例外の一覧もスキーマに残るので採らない"
 	depends_on: ["REQ-gcs4", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg", "SPEC-zs6k", "SPEC-zdez", "SPEC-fk92", "SPEC-e3mf", "SPEC-n2qg", "SPEC-3xr7", "SPEC-pjre", "SPEC-6edn", "SPEC-3aqd", "SPEC-8x8h", "SPEC-zvpj", "SPEC-2cmn", "SPEC-y9eb", "SPEC-c8zs", "SPEC-avk3", "SPEC-hq6t", "SPEC-k602", "SPEC-b8mt", "SPEC-p8th", "SPEC-tbfe", "SPEC-gw3j", "SPEC-d6aq", "SPEC-7hcx", "SPEC-8xgw"]
 }
+
+nodes: "DEC-9nqe": {
+	kind: "Decision"
+	title: "分類がなければ調べていない検査を知らせ、差分で分類をなくしたら違反にする"
+	status: "agreed"
+	reversibility: "easy"
+	why: "分類（paths）がないと、検査側と実装側を同じ差分で変えても違反 0 と出て、調べて問題がなかったと読まれる。はじめからないときは、使わないと決めたのか、書いていないだけかを区別できないので、違反にせず知らせる。差分でなくなったときは、それまで止めていた変更が通るようになるので、違反にする。評価できないとして止める案は、分類を使わないリポジトリで whyline check を使えなくするので選ばない。SPEC-zvpj の、分類が空なら違反にしないことは変えない"
+	depends_on: ["REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zvpj", "SPEC-3a8s"]
+}

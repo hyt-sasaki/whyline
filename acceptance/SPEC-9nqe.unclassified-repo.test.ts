@@ -1,0 +1,54 @@
+// SPEC-9nqe：パスの分類（paths）が 1 行もなければ、違反にせず、そのために調べていない検査を知らせる。
+// 防ぐ失敗：分類がないだけの「違反 0」が、検査側と実装側を混ぜていない（SPEC-2cmn）という意味に読まれる。
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { commit } from "./route.ts";
+import { GOAL, GROUP, REQ, assertClean, check, ledger, makeRepo } from "./run.ts";
+
+const TABLE = "ledger/paths.cue";
+const CLASSES = [`paths: "ledger/": "contract"`, `paths: "src/": "impl"`];
+const KINDS = `kinds: "src/": "product"`;
+
+test("分類のファイルがないと、違反にせず、調べていない検査 3 つの番号と名前を出す", () => {
+  const repo = makeRepo({
+    "ledger/ledger.cue": ledger(GOAL, REQ, GROUP),
+    "src/a.ts": "\n",
+  });
+
+  assert.deepEqual(unchecked(repo), ["SPEC-2cmn", "SPEC-8x8h", "SPEC-zvpj"]);
+});
+
+test("変更の種類（kinds）だけがあれば SPEC-8x8h は調べるので入れず、分類も書けば何も知らせない", () => {
+  // GIVEN 変更の種類だけが書いてある
+  const repo = makeRepo({
+    "ledger/ledger.cue": ledger(GOAL, REQ, GROUP),
+    [TABLE]: ledger(KINDS),
+    "src/a.ts": "\n",
+  });
+  // THEN 分類がないと調べられない 2 つだけを出す
+  assert.deepEqual(unchecked(repo), ["SPEC-2cmn", "SPEC-zvpj"]);
+
+  // WHEN 分類を書く
+  commit(repo, { [TABLE]: ledger(KINDS, ...CLASSES) });
+  // THEN 調べていない検査を出さない
+  assert.deepEqual(unchecked(repo), []);
+});
+
+// ---- 読み取り ----
+
+/** 違反がないことを確かめ、「調べていない」と知らせた検査の番号を返す。知らせがなければ空。 */
+function unchecked(repo: string): string[] {
+  const run = check(repo);
+  assertClean(run);
+
+  const lines = run.stderr.trimEnd().split("\n");
+  const range = lines.findIndex((line) => line.includes("コミットしていない変更")); // SPEC-3a8s の範囲
+  assert.notEqual(range, -1, run.stderr);
+  const notice = lines.slice(range + 1).join("\n");
+  if (notice === "") return [];
+
+  assert.ok(notice.includes(TABLE), `分類がないことを知らせていない：${notice}`);
+  const [, ...named] = notice.split(/(?=SPEC-[0-9a-z]{4})/);
+  for (const part of named) assert.match(part, /^SPEC-.{4}.*\p{Script=Han}{2}/u, `検査の名前がない：${part}`);
+  return named.map((part) => part.slice(0, "SPEC-2cmn".length)).sort();
+}

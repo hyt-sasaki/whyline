@@ -3,7 +3,7 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "SPEC-xwdv", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg"]
 }
 
 nodes: "SPEC-t6kc": {
@@ -85,6 +85,7 @@ nodes: "SPEC-zdez": {
 	statement: "cue を実行できない、cue vet が定義ファイルの誤りを示さずに失敗した、書き出しに失敗した、git の基準が取れない、知らないサブコマンドや不正な引数を渡した、ledger/ がない、規則が id・message・fix のいずれかを返さない、検査の処理がシグナルで止まり終了コードを返さない、Node.js が whyline の必要とするバージョンより古い（SPEC-46rd）、のいずれかの場合は、評価できない（SPEC-fk92 の 2）を返し、合格にしない"
 	verify:    "test"
 	category:  "function"
+	serves:    ["REQ-m6vq"]
 }
 
 nodes: "SPEC-46rd": {
@@ -93,6 +94,7 @@ nodes: "SPEC-46rd": {
 	statement: "Node.js が、whyline の package.json の engines に書いた下限より古いとき、whyline guard 以外のコマンドは、評価できない（SPEC-fk92 の 2）を返し、必要なバージョンといまのバージョンを標準エラーに出す。whyline guard は、どの編集もコマンドも止めずに終了コード 0 で終わり、同じ 2 つのバージョンをエージェントに毎回知らせる（フックの出力の additionalContext）。SPEC-avk3、SPEC-7dhv、SPEC-hq6t で何も出力しないとした場面でも、この場合は例外として知らせる。下限と同じバージョンなら、いつもどおり動く"
 	verify:    "test"
 	category:  "function"
+	serves:    ["REQ-m6vq"]
 }
 
 nodes: "SPEC-fk92": {
@@ -101,6 +103,7 @@ nodes: "SPEC-fk92": {
 	statement: "違反は 1 件を JSON 1 行（rule・verdict・id・message・fix）で出し、verdict は violation とする。終了コードが 0 か 1 のときは、最後に、評価した規則の数（rules）と違反の件数（violations）だけを持つ JSON 1 行を出す。終了コードは 0（見つからず）・1（違反）・2（評価できない）のほかは返さない"
 	verify:    "test"
 	category:  "interface"
+	serves:    ["REQ-m6vq"]
 }
 
 nodes: "REQ-h2vc": {
@@ -268,6 +271,7 @@ nodes: "SPEC-8x8h": {
 	statement: "paths.cue の paths か kinds に書いた先頭のうち、最初のフォルダーは HEAD にあるのに HEAD のどのファイルにも当たらないものは、先頭ごとに違反になる。最初のフォルダーがまだない先頭と、ルートのファイルを指す先頭は、当たらなくても違反にしない"
 	verify:    "test"
 	category:  "function"
+	serves:    ["REQ-m6vq"]
 }
 
 nodes: "SPEC-zvpj": {
@@ -276,6 +280,7 @@ nodes: "SPEC-zvpj": {
 	statement: "paths.cue の paths に 1 行でも書いてあるとき、HEAD のファイルのうち paths のどの先頭にも当たらないものは違反になる。違反は最初のフォルダーごとに 1 件、ルートのファイルはファイルごとに 1 件とし、paths に足す行と、5 つの分類の選び方を案内する。whyline init の雛形の paths は、README.md、.github/、package-lock.json など、多くのリポジトリにあるファイルを分類しておく"
 	verify:    "test"
 	category:  "function"
+	serves:    ["REQ-m6vq"]
 }
 
 nodes: "SPEC-2cmn": {
@@ -293,6 +298,7 @@ nodes: "SPEC-3a8s": {
 	statement: "whyline check は、定義ファイルを読めて評価できたとき、違反の有無によらず、コミットの範囲で調べる検査（SPEC-2cmn、SPEC-8x8h、SPEC-zvpj）が見た範囲を標準エラーに出す。範囲は、基点のコミットの ID と HEAD のコミットの ID で示し、コミットしていない変更はこの検査に入っていないことを添える。コミットしていない変更があるかどうかで、この文は変わらない"
 	verify:    "test"
 	category:  "interface"
+	serves:    ["REQ-m6vq"]
 }
 
 nodes: "REQ-2vgv": {
@@ -317,6 +323,7 @@ nodes: "SPEC-y9eb": {
 	statement: "SPEC-2cmn は、paths と kinds の行だけを書いた ledger/paths.cue の変更が次の行に限られるとき、検査側に数えない。(1) 足す行：基点でその場所に分類がないか free で、足しても基点のどのファイルの分類も変わらないもの。(2) 消す行：HEAD でその先頭に当たるファイルがないもの。消したファイルの側は、基点の分類で決める。whyline guard は ledger/paths.cue の編集をどちらの側にも数えず、止めない。whyline route の区分は変えず、足した行の先頭と分類を理由の一覧の最初に出す"
 	verify:    "test"
 	category:  "function"
+	serves:    ["REQ-8nye"]
 }
 
 nodes: "REQ-695g": {
@@ -333,6 +340,7 @@ nodes: "SPEC-c8zs": {
 	statement: "SPEC-2cmn は、ファイル名そのものを paths.cue に free と書いたファイルを、mise のタスク、package.json の scripts、受け入れテストから使われていても、検査側に数えない。docs/ のようなフォルダーの free に当たるファイルは、使われていれば検査側に数える"
 	verify:    "test"
 	category:  "function"
+	serves:    ["REQ-8nye"]
 }
 
 nodes: "SPEC-avk3": {
@@ -341,6 +349,7 @@ nodes: "SPEC-avk3": {
 	statement: "Claude Code と Codex の PreToolUse フックから呼ばれる whyline guard が、ブランチが検査側か実装側（SPEC-2cmn）の片方だけに触っているとき、逆の側のファイルの編集を実行の前に拒否し、パスと理由を返す。1 回の編集で両方の側に触るときも拒否する。触った側は、手元にある PR の基点からの差分と、コミットしていない変更から数え、基点を取りに行かない。パスはリンクをたどった実体で、paths.cue の分類だけから判定する。free のパス、分類のないパス、リポジトリの外、REQ-8nye で実装の PR に許す印の削除は止めない。ledger/paths.cue の編集は SPEC-y9eb に従う。判定して止めないときは何も出力しない"
 	verify:    "test"
 	category:  "function"
+	serves:    ["REQ-8nye"]
 }
 
 nodes: "SPEC-7dhv": {
@@ -349,6 +358,7 @@ nodes: "SPEC-7dhv": {
 	statement: "whyline guard は、PreToolUse の呼び出しを読み解けないか、編集を止めるか（SPEC-avk3）を判定できないとき、止めずに、終了コード 0 で、理由をエージェントに毎回知らせる（フックの出力の additionalContext）。許可や拒否の答えは付けない。判定が要らない編集（free のパス、分類のないパス、リポジトリの外）では、基点が手元になくても何も出力しない。標準入力が JSON でないなど PreToolUse の呼び出しと分からないときと、guard が途中で落ちたときは、理由を標準エラーに出して終了コード 1 を返す"
 	verify:    "test"
 	category:  "function"
+	serves:    ["REQ-m6vq"]
 }
 
 nodes: "REQ-j9tf": {
@@ -419,6 +429,7 @@ nodes: "SPEC-p8th": {
 	statement: "コマンドのルールを選んだのに、OPA がない、比較元のコミットが手元にない、ルールを評価できない、のいずれかのとき、whyline guard はコマンドを止めず、終了コード 0 で、理由をエージェントに毎回知らせる（フックの出力の additionalContext）。比較元のコミットが手元にないときは、作業フォルダーに policy/ があれば選んだものとして扱う。whyline check は、作業フォルダーの policy/ を評価できないか、キットにない推奨のルール（SPEC-b8mt）を選んでいれば、評価できない（SPEC-fk92 の 2）を返す"
 	verify:    "test"
 	category:  "function"
+	serves:    ["REQ-m6vq", "REQ-j9tf"]
 }
 
 nodes: "REQ-x7kd": {
@@ -811,6 +822,7 @@ nodes: "SPEC-8xgw": {
 	statement: "最初の親を辿ったマージが 20 件たまると、CI が review を実行し、上位 3 件の Issue が開く"
 	verify:    "manual"
 	category:  "function"
+	serves:    ["REQ-7ydd"]
 }
 
 nodes: "REQ-8z88": {
@@ -1081,4 +1093,30 @@ nodes: "REQ-rym2": {
 	statement: "レビュー 3 回のあいだ一度も赤くならなかった規則を、レビューに挙げる。外すには DEC が要る"
 	verify:    "test"
 	category:  "function"
+}
+
+nodes: "REQ-m6vq": {
+	kind:      "Req"
+	goal:      "GOAL-9bj3"
+	statement: "whyline は、検査していないものを、合格したように見せない"
+	verify:    "test"
+	category:  "quality"
+}
+
+nodes: "SPEC-9nqe": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "paths.cue の paths の行が、基点にも手元にも 1 つもないとき、whyline check は、それを違反にせず、分類がないことと、そのために調べていない検査の番号と名前を、SPEC-3a8s の範囲に続けて標準エラーに出す。調べていない検査は SPEC-2cmn と SPEC-zvpj で、kinds の行もなければ SPEC-8x8h を加える"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-m6vq"]
+}
+
+nodes: "SPEC-5tdj": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "paths.cue の paths の行が、基点には 1 つ以上あり、手元に 1 つもないとき、whyline check は違反を 1 件出し、直し方で、基点の行を戻すよう案内する。行だけを消しても、ledger/paths.cue ごと消しても、分類していたファイルを一緒に消しても、同じ違反にする"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-m6vq"]
 }
