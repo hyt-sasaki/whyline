@@ -6,6 +6,8 @@ import { readCue } from "./external/cue.ts";
 import { gitOutput, headCommand } from "./external/git.ts";
 import type { TestTime } from "./weekly-reporter.ts";
 
+export const weeklyHistory = "whyline-weekly.jsonl";
+
 // One JSON line per completed main check, including the two durations for #41.
 export type WeeklyRun = {
   version: 1;
@@ -332,7 +334,7 @@ async function audit(args: string[]): Promise<void> {
   }
   const previous = args.length ? readPrevious(args[1]) : undefined;
   const gitDir = gitOutput(["rev-parse", "--path-format=absolute", "--git-common-dir"]).trim();
-  const history = join(gitDir, "whyline-weekly.jsonl");
+  const history = join(gitDir, weeklyHistory);
   const dir = mkdtempSync(join(tmpdir(), "whyline-weekly-"));
   try {
     // Stamp the actual worktree revision just after setup, before check starts.
