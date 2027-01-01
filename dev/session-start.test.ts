@@ -20,7 +20,8 @@ for (const file of [".claude/settings.json", ".codex/hooks.json"]) {
     const cwd = join(root, "dev");
     mkdirSync(cwd);
     mkdirSync(join(root, "src"));
-    for (const path of ["mise.toml", "mise.lock", "dev/session-start.ts"]) {
+    mkdirSync(join(root, "apm/.apm/hooks"), { recursive: true });
+    for (const path of ["mise.toml", "mise.lock", "apm/.apm/hooks/session-start.cjs"]) {
       copyFileSync(join(kit, path), join(root, path));
     }
     const groups = JSON.parse(readFileSync(join(kit, file), "utf8")).hooks.SessionStart;
@@ -49,11 +50,10 @@ for (const file of [".claude/settings.json", ".codex/hooks.json"]) {
       assert.deepEqual(JSON.parse(run()), { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext } });
     }
 
-    check("", "whyline の残りの計画はありません。");
     writeFileSync(join(root, "src/main.ts"), 'console.log("partial"); console.error("invalid ledger"); process.exitCode = 2;');
     assert.equal(run(), retry + "\n");
     const rows = '{"next":"start","id":"GOAL-0001"}\n{"next":"revisit","id":"DEC-0001"}\n';
-    check(`process.stdout.write(${JSON.stringify(rows)});`, "whyline の残りの計画（whyline query roadmap の出力。1 行に 1 件）:\n" + rows);
+    check(`console.error("note"); process.stdout.write(${JSON.stringify(rows)});`, "whyline query roadmap の出力:\nnote\n" + rows);
 
     // Use real mise with no installed tools and no system Node.js to fall back to.
     const bin = join(root, "bin");

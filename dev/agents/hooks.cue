@@ -3,7 +3,7 @@ import "strings"
 _sessionStart: {
 	type: "command"
 	command: #"""
-		(root=$(git rev-parse --show-toplevel) && MISE_AUTO_INSTALL=false MISE_OFFLINE=true mise -C "$root" exec -- node dev/session-start.ts) 2>/dev/null || printf '%s\n' 'whyline の残りの計画を取得できませんでした。ルートで `mise exec -- node src/main.ts query roadmap` を試してください。'
+		(root=$(git rev-parse --show-toplevel) && MISE_AUTO_INSTALL=false MISE_OFFLINE=true mise -C "$root" exec -- node apm/.apm/hooks/session-start.cjs node src/main.ts) 2>/dev/null || printf '%s\n' 'whyline の残りの計画を取得できませんでした。ルートで `mise exec -- node src/main.ts query roadmap` を試してください。'
 		"""#
 	timeout: 5
 }
