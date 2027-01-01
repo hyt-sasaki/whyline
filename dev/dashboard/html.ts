@@ -3,6 +3,7 @@ import { base, pinnedIssue } from "../roadmap/roadmap.ts";
 import type { Dashboard } from "./data.ts";
 import { day, localDate, localTime } from "./weeks.ts";
 import { changes, type Previous } from "./state.ts";
+import { stackPosition } from "./turn.ts";
 import { styles, legend } from "./style.ts";
 import { capabilities } from "./capabilities.ts";
 import { burnup } from "./burnup.ts";
@@ -65,8 +66,7 @@ function requests(d: Dashboard) {
       const stage = d.board.stages.find(s => s.number === d.byId.get(id)?.milestone?.number);
       return `${stage ? "M" + stage.number + "。" : ""}#${id}${p.closes.includes(id) ? " が閉じる" : " が進む"}`;
     });
-    const stack = p.stack ? `（Stacked PR の ${p.stack.position}/${p.stack.size}。一番上からまとめてマージ）` : "";
-    return `<li class="turn-row">${link(p, "title")}<span class="why">マージ${stack}：${targets.join("、") || "main に反映"}（#${p.number}）</span></li>`;
+    return `<li class="turn-row">${link(p, "title")}<span class="why">マージ${stackPosition(p)}：${targets.join("、") || "main に反映"}（#${p.number}）</span></li>`;
   });
   const items = [...merge, ...decision];
   return `<section id="requests">

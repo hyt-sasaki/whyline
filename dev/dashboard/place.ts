@@ -1,6 +1,6 @@
 import type { Pull } from "../roadmap/roadmap.ts";
 import type { readDecision } from "../issue-pr/body.ts";
-import { waitingChecks, type turn } from "./turn.ts";
+import { withDraft, type turn } from "./turn.ts";
 
 export type Place = "管理者の対応待ち" | "検査・レビュー中" | "作業中" | "ほかの作業待ち";
 type Placed = { place: Place; reason: string; related: Pull[] };
@@ -27,9 +27,9 @@ function ownReason(p: OpenPull, all: Map<number, Pull>): Placed | undefined {
   if (kind === "author") return working(label);
   // cross-review は、レビューがまだないだけでも失敗になる。
   const broken = failed.filter(name => name !== "cross-review");
-  if (broken.length) return working(label.replace(waitingChecks, `検査 ${broken.map(name => `\`${name}\``).join("、")} が失敗`));
+  if (broken.length) return working(withDraft(p, `検査 ${broken.map(name => `\`${name}\``).join("、")} が失敗`));
   if (kind !== "manager" && kind !== "draft") {
-    return { place: "検査・レビュー中", reason: failed.length ? label.replace(waitingChecks, "レビュー待ち") : label, related: [] };
+    return { place: "検査・レビュー中", reason: failed.length ? withDraft(p, "レビュー待ち") : label, related: [] };
   }
   const before = p.before.flatMap(n => all.get(n) ?? []);
   if (before.some(other => other.state === "closed" && !other.merged_at)) return working("本文の直し待ち");
