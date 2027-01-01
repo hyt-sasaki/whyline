@@ -2,15 +2,23 @@ import { aiEmail, reviewBot, sha as fullSha } from "../dashboard/turn.ts";
 import { github, list, repo, type Api } from "../github/api.ts";
 import { readDiff, readPull, type ChangedFile, type Comment } from "../github/responses.ts";
 
-type Commit = { sha: string; parents: unknown[]; commit: { author: { email: string } | null } };
+type Commit = { sha: string; parents: { sha: string }[]; commit: { author: { email: string } | null } };
 type Review = Comment & { state: string; commit_id: string | null };
 
-/** 差分の中身を 1 つの文字列にする。行番号は含めない。全部を読めないときは undefined。 */
-export function diffContent(files: ChangedFile[]): string | undefined {
+/** 差分の中身を 1 つの文字列にする。place が true なら、変えた場所も含める。全部を読めないときは undefined。 */
+export function diffContent(files: ChangedFile[], place = false): string | undefined {
   if (files.length >= 300) return;
   // 中身が返らないファイルは、ファイルの ID が同じときだけ同じとみなす。
   return JSON.stringify(files.map(({ filename, previous_filename, status, additions, deletions, patch, sha }) =>
-    [filename, previous_filename, status, additions, deletions, patch?.replace(/^@@ -[\d,]+ \+[\d,]+ @@/gm, "@@") ?? { sha }]));
+    [filename, previous_filename, status, additions, deletions,
+      patch === undefined || place ? { patch, sha } : patch.replace(/^@@ -[\d,]+ \+[\d,]+ @@/gm, "@@")]));
+}
+
+// 同じ文が並ぶファイルでは、直す場所を移しても行番号しか変わらない。行番号のずれを無視してよいのは、main を取り込んだだけのとき。
+function onlyMerged(commits: Commit[], reviewed: string): boolean {
+  const seen = new Set([reviewed]);
+  for (const { sha, parents } of commits.toReversed()) if (seen.has(sha)) for (const parent of parents) seen.add(parent.sha);
+  return commits.every(({ sha, parents }) => seen.has(sha) || parents.length > 1);
 }
 
 // 見終えた記録は短い番号で書かれるので、PR のコミットから探す。やり直しが失敗すると状態は failed に上書きされるので、両方を読む。
@@ -40,14 +48,21 @@ export function crossReview(api: Api, number: number): { head: string; missing: 
     .filter(({ state }) => ["APPROVED", "COMMENTED", "CHANGES_REQUESTED"].includes(state));
 
   const read = (commit: string) => {
-    try { return diffContent(readDiff(api, pr.base.ref, commit)); } catch { return; }
+    try { return readDiff(api, pr.base.ref, commit); } catch { return; }
   };
-  let current: string | undefined;
+  let current: ChangedFile[] | undefined;
+  const same = (commit: string, now: ChangedFile[]) => {
+    const files = read(commit);
+    const place = !onlyMerged(commits, commit);
+    const content = files && diffContent(files, place);
+    return content !== undefined && content === diffContent(now, place);
+  };
   const missing: string[] = [];
   const need = (who: string, reviewed: string[], ask: string) => {
     if (reviewed.includes(head)) return;
     if (reviewed.length) current ??= read(head);
-    if (current !== undefined && [...new Set(reviewed)].reverse().some((commit) => read(commit) === current)) return;
+    const now = current;
+    if (now && [...new Set(reviewed)].reverse().some((commit) => same(commit, now))) return;
     const last = commits.findLast(({ sha }) => reviewed.includes(sha))?.sha ?? reviewed.at(-1);
     missing.push(`${who}のレビューは${last ? ` ${last.slice(0, 7)} まで` : "なし"}。${ask}`);
   };
