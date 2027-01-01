@@ -114,7 +114,7 @@ test("GitHub で動く検査を読み取れない書き方があれば、増え�
       ({ message }) => message.includes("check.yml から読み取れません：" + line) && message.includes("`mise run <名前>`"), line);
   }
   const ci = (text: string) => mise.replace('depends = ["check:deps"]', text);
-  for (const [text, place] of [['file = "ci.sh"', "file"], ['extends = "base"', "extends"], ['depends_post = ["check:deps"]', "depends_post"],
+  for (const [text, place] of [['file = "ci.sh"', "file"], ['extends = "base"', "extends"], ['run = "node a.ts"\ndepends_post = ["check:deps"]', "depends_post"],
     ['run = [{ task = "check:deps" }]', "run か depends"], ['run = "mise run check:deps"', "run か depends"], ['description = "検査"', "run か depends"]]) {
     assert.throws(() => checkTasks(check, ci(text)), ({ message }) => message.includes("check:ci の " + place) && message.includes("読める書き方は"), text);
   }
