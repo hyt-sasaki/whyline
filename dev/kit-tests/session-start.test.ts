@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, unlinkSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { roadmapNote } from "../../src/tools/query.ts";
 import { openInput } from "./hook-input.ts";
 
 const kit = join(import.meta.dirname, "../..");
@@ -23,7 +24,7 @@ function checkQuery(cwd: string, args: string[], stdout: string, stderr: string)
 test("query roadmap explains the visible rows on stderr and keeps stdout for JSON lines", () => {
   using temp = mkdtempDisposableSync(join(tmpdir(), "whyline-roadmap-"));
   mkdirSync(join(temp.path, "ledger"));
-  const note = "完了にできる GOAL、始められる GOAL、見直し条件のある決定を、1 行に 1 件で出します。完了条件を満たしていない進行中の GOAL と、実装待ちの要件は出ません。定義ファイル（ledger/）で確認してください。\n";
+  const note = roadmapNote + "\n";
   function check(extra: string, stdout: string, stderr: string) {
     writeFileSync(join(temp.path, "ledger/project.cue"), `package ledger\n${goal}\n${extra}\n`);
     checkQuery(temp.path, ["roadmap"], stdout, stderr);

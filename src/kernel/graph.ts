@@ -8,11 +8,15 @@ export type Violation = { rule: string; id: string; message: string; fix: string
 
 export { ledgerFiles } from "./ledger-files.ts";
 
-export function loadGraph(files: string[]): { store: Store } | { diagnostic: string } {
+/** nodes は、グラフに入れる前の、定義ファイルに書いた形のままの 1 件ずつ。 */
+export function loadGraph(files: string[]): { store: Store; nodes: LedgerNode[] } | { diagnostic: string } {
   const diagnostic = vetLedger(files);
   if (diagnostic !== undefined) return { diagnostic };
-  return { store: ledgerStore(files) };
+  const jsonld = JSON.parse(exportExpression(files, "jsonld")) as { "@graph": LedgerNode[] };
+  return { store: ledgerStore(files, undefined, jsonld), nodes: jsonld["@graph"] };
 }
+
+type LedgerNode = Record<string, unknown>;
 
 export function ledgerStore(files: string[], extra?: string, exported?: unknown): Store {
   // Reuse the initial export unless the committed diff adds facts to the graph.
