@@ -3,6 +3,9 @@ import type { GitHubPull } from "../github/responses.ts";
 import { readAssignments } from "./assignments.ts";
 import { requirements, type Project, type Requirement } from "./progress.ts";
 
+// 実際の目的が完了しても、同じ例を使う。
+export const goalStatus = { "GOAL-9bj3": "active", "GOAL-m483": "planned" };
+
 // 実データと混ざらないよう、2 回分の公開 API 応答を固定する。#108 のマージで #50 が空く。
 export const now = Date.parse("2026-12-22T03:00:00Z");
 export const earlier = Date.parse("2026-12-21T14:00:00Z");
@@ -93,7 +96,7 @@ export function mapFixture() {
   ];
   const project: Project = {
     head: hash(205), commands: ["init", "check", "query", "test"],
-    assignments: readAssignments(),
+    assignments: readAssignments(), goalStatus,
     history: { date: "2026-12-22", past: [], truncated: false },
     requirements: counts.flatMap(([goal, tested, length], stage) => Array.from({ length }, (_, i): Requirement => ({
       id: `REQ-${stage}${String(i).padStart(3, "0")}`, goal, statement: `M${stage + 1} の要件 ${i + 1}`,
