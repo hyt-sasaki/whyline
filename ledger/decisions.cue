@@ -640,6 +640,16 @@ nodes: "DEC-a9pd": {
 	depends_on:    ["REQ-7rj7", "GOAL-9bj3"]
 }
 
+nodes: "DEC-b5hx": {
+	kind:          "Decision"
+	title:         "使われ方と次の方向は GOAL に書き、whyline query roadmap で作業の前に渡す"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "方針と合わずに閉じた PR 6 本のうち 5 本（#463 など）は、管理者の考える使われ方が書かれておらず、1 本（#490）は、次の GOAL で変えにくくなる作り方だった。GOAL に書けば、要件から必ずたどれ、変えるときに承認を通る。need を長くする案は困りごとと前提が 1 文に混ざり、別の文書にする案は GOAL や決定と同じことを 2 か所に書き、AGENTS.md に書く案はどの要件に関わるかが分からないので選ばない。使う手順は書かない。書いても見つかる問題が増えなかった（#455）。次の方向は、同じ要件を満たす 2 つの作り方から選ぶときだけに使い、機能を足す理由にはしない"
+	revisit_if:    "書き足したあとの 4 週間に、レビューで指摘した「頼まれていない追加」と「まだない要件のための作り込み」の件数が、前の 4 週間より増えたとき。次の方向を渡すのを止め、管理者に見せる"
+	depends_on:    ["REQ-t5kd", "SPEC-m3vy", "SPEC-h7cn", "DEC-a9pd"]
+}
+
 nodes: "DEC-gdf6": {
 	kind:          "Decision"
 	title:         "PR の検査は mise run ci にまとめ、CI の設定はサービスごとにそれを呼ぶだけにする。付けなければ GitHub 用を置く"
