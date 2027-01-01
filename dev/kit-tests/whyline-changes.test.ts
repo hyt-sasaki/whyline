@@ -88,6 +88,7 @@ const tasks = [
   "FOO=1 node dev/a.ts", "env X=1 node dev/a.ts", "mise exec -- node dev/a.ts", "timeout 5 node dev/a.ts",
   "(node dev/a.ts)", "if true; then node dev/a.ts; fi", "$(node dev/a.ts)", "npx tsx dev/a.ts",
   "bash -c 'node dev/a.ts'", "env X=1 sh -c 'node dev/a.ts'", "node --import=./tools/y.mjs dev/a.ts",
+  "mise x -- node dev/a.ts", "mise exec -c 'node dev/a.ts'", "eval 'node dev/a.ts'", "nice -n 5 node dev/a.ts",
 ].map((name, i) => {
   const path = `tools/task-${i}.ts`;
   return { name, path, run: name.replace("dev/a.ts", path), check: true };
