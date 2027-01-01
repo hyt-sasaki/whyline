@@ -115,6 +115,8 @@ test("mise のタスクから呼ばれるファイルは、コマンドの書き
 
   const dir = makeRepo({
     ...BASE,
+    // 検査側に数えなければ「ずれだけ見る」になるので、区分の理由には出ない。
+    "ledger/reads.cue": ledger(`reads: "tools/": "drift"`),
     ...write("// before\n"),
     "mise.toml": `[tasks.lint]\nrun = ${JSON.stringify([...Object.values(called), ...Object.values(notCalled)])}\n`,
   });

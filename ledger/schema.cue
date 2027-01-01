@@ -113,6 +113,12 @@ pending: #Pending
 paths: [string]:       #PathClass
 paths: [=~#BadPrefix]: error(#PrefixHint)
 
+// 読み方（SPEC-pjre）。paths と同じ書き方と当て方で、担当を分ける paths とは別に書く。diff は差分を読む、
+// summary は要点を読む、drift はずれだけ見る。どの先頭にも当たらないパスは diff になる。
+#ReadMode: "diff" | "summary" | "drift"
+reads: [string]:       #ReadMode
+reads: [=~#BadPrefix]: error(#PrefixHint)
+
 // 変更の種類の分け方（SPEC-3aqd）。paths と同じ書き方と当て方で、レビューの区分とは別に書く。
 // どちらにも当たらないパスは「開発」になるので、書くのは product（配る物）と spec（仕様）だけ。
 #ChangeKind: "product" | "spec"

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { test } from "node:test";
-import { commit, whyline, type Edits } from "./route.ts";
+import { READ_DIFF, commit, whyline, type Edits } from "./route.ts";
 import { GOAL, REQ, GROUP, assertClean, ledger, makeRepo, violations } from "./run.ts";
 
 const hooks = (...commands: object[]) => ({ hooks: { PreToolUse: [{ matcher: "Bash", hooks: commands.map((c) => ({ type: "command", ...c })) }] } });
@@ -51,7 +51,7 @@ test("whyline check と whyline route は、フックが呼ぶファイルを検
   assert.match(violations(unhooked).find((v) => v.rule === "SPEC-2cmn")?.message ?? "", /docs\/codex\.py/);
 
   const { route } = JSON.parse((await changed({ "docs/shell.sh": edit }, "route")).lines[0]);
-  assert.equal(route, "read-all");
+  assert.match(route, READ_DIFF);
 
   // An impl file stays on the implementation side, and a file no hook runs stays free.
   assertClean(await changed({ "src/hook.ts": edit, "src/a.ts": edit }), "impl");

@@ -1,1 +1,1 @@
-{"exit": 0, "route": "auto-merge"}
+{"exit": 0, "route": ["auto-merge", "drift"]}
