@@ -4,9 +4,11 @@ import extractTSConfig from "dependency-cruiser/config-utl/extract-ts-config";
 import { parseSync } from "oxc-parser";
 import shared from "./config/dependency-cruiser.cjs";
 import { gitOutput } from "./dev/external/git.ts";
+import { eitherExternal, noNetwork, useExternal } from "./dev/external/partners.ts";
 
 const { options: sharedOptions } = await shared;
-const excluded = /^(?:acceptance\/|\.agents\/|\.claude\/|dev\/.*\.test\.ts$)/;
+// fixtures/project/ は利用者のリポジトリのサンプルなので、whyline 自身の規則を当てない。
+const excluded = /^(?:\.agents\/|\.claude\/|fixtures\/project\/)/;
 const options = {
   ...sharedOptions,
   exclude: { path: excluded.source },
@@ -19,7 +21,7 @@ const workflows = ".github/workflows/";
 const exceptions = {
   "node:child_process": [
     "src/main.ts", "src/kernel/changes.ts", "src/tools/test.ts", "dev/", "apm/.apm/hooks/", "config/layers/",
-    "fixtures/policy.test.ts", workflows + "required-checks.ts", workflows + "ruleset-apply.ts",
+    "fixtures/id-body.test.ts", "fixtures/policy.test.ts", workflows + "required-checks.ts", workflows + "ruleset-apply.ts",
     workflows + "check-workflows.test.ts", workflows + "ruleset-apply.test.ts",
   ],
   "node:module": ["dev/deps-diff.ts"],
@@ -31,21 +33,81 @@ const exceptions = {
   oxlint: ["oxlint.config.ts", "config/layers/oxlint.mjs"],
   "dependency-cruiser": [".dependency-cruiser.mjs", "config/dependency-cruiser.cjs"],
 };
+// src/ で Node.js の機能を使う場所を増やさない（#131）。src/external/ の中では使ってよい。
+const nodeExceptions = {
+  fs: [
+    "src/kernel/graph.ts", "src/kernel/guard.ts", "src/kernel/ledger-files.ts", "src/kernel/node-version.ts",
+    "src/kernel/paths.ts", "src/kernel/source-paths.ts",
+    "src/tools/check.ts", "src/tools/init.ts", "src/tools/query.ts", "src/tools/test.ts",
+  ],
+  os: ["src/kernel/changes.ts", "src/tools/test.ts"],
+  crypto: ["src/kernel/changes.ts"],
+  "test/reporters": ["src/tools/test.ts"],
+};
+const at = places => places.map(place => "^" + RegExp.escape(place) + (place.endsWith("/") ? "" : "$"));
+// 場所ごとに、使ってよい相手を並べる（#535）。どちらも配下を含み、配下が別の行にあればその行に従う。一覧にない組はすべて落とす。
+const directions = {
+  "src/external/": [],
+  "src/kernel/": ["src/external/"],
+  "src/tools/": ["src/kernel/", "src/external/"],
+  "src/": ["src/"],
+  "config/": [],
+  "apm/": [],
+  [workflows]: [],
+  "dev/external/": [],
+  "dev/kit-tests/": ["dev/", "src/"],
+  "dev/": ["dev/external/", "src/kernel/", workflows],
+  "fixtures/": ["src/kernel/"],
+  "acceptance/": ["dev/", "src/"],
+};
+const testFile = "\\.test\\.ts$";
+const move = "両方で使う処理は、どちらからも使える場所に移す。";
+const directionRules = Object.entries(directions).map(([place, allowed]) => {
+  const inside = Object.keys(directions).filter(other => other !== place && other.startsWith(place));
+  const own = "^" + RegExp.escape(place) + (inside.length ? "(?!" + inside.map(other => RegExp.escape(other.slice(place.length))).join("|") + ")" : "");
+  return {
+    name: "from-" + place,
+    severity: "error",
+    comment: `${place} から使ってよいのは${allowed.length ? " " + allowed.join("、") : "同じ場所の中だけ"}。${move}`,
+    from: { path: own },
+    // ルート直下の設定ファイルは対象にしない。*.test.ts は no-test-import が調べる。
+    to: { path: "/", pathNot: [own, ...at(allowed), testFile, ...(place.startsWith("dev/") ? ["^acceptance/"] : [])], dependencyTypes: ["local"] },
+  };
+});
+const unlisted = { name: "unlisted-place", severity: "error" };
+// 外部の相手の規則は、受け入れテストと dev/ のテストには当てない。
+const tests = "^(?:acceptance/|dev/.*" + testFile + ")";
 const external = "^(?:src|dev)/external/";
 const packages = "(?:^|/)node_modules/";
 const reexport = { name: "no-external-reexport", severity: "error" };
-const reexportTarget = new RegExp(packages + "|^(?:node:)?(?:child_process|module)$");
+const nodeModule = names => "^(?:node:)?(?:" + names.join("|") + ")(?:/|$)";
+const nodeNames = [...Object.keys(exceptions).filter(name => name.startsWith("node:")).map(name => name.slice(5)), ...Object.keys(nodeExceptions)];
+const reexportTarget = new RegExp(packages + "|" + nodeModule(nodeNames));
 const network = "^(?:node:)?(?:http2?|https|tls|net|dgram|dns|quic)(?:/|$)";
 const undeclared = ["npm-no-pkg", "npm-unknown"];
 const notImport = [...undeclared, "unknown", "export"];
 const declare = "この読み込みを外し、新しいライブラリが必要なら先に package.json に加える PR を出す。";
-const fix = "このファイルで直接使うのをやめ、src/ なら src/external/、dev/ なら dev/external/ の関数を使う。なければ足す。";
+const fix = useExternal(eitherExternal);
+const nodeRule = (name, places, to) => ({
+  name: "node-" + name,
+  severity: "error",
+  comment: "この import を外し、src/external/ に用途に合った関数を作って使う（例：ファイルを読む、一覧を作る）。",
+  from: { path: "^src/", pathNot: [external, ...at(places)] },
+  to: { dependencyTypes: ["core"], ...to },
+});
+const nodeImports = [
+  ...Object.entries(nodeExceptions).map(([name, places]) => nodeRule(name, places, { path: nodeModule([name]), dependencyTypesNot: ["export"] })),
+  // 文字列を計算するだけの path と url は限らない。child_process、module、通信は別の規則が調べる。
+  nodeRule("others", [], {
+    pathNot: [nodeModule([...nodeNames, "path", "url"]), network],
+  }),
+];
 // 未宣言の依存と再公開は、場所によらず専用の規則だけで報告する。
 const imports = Object.entries(exceptions).map(([name, places]) => ({
   name: "external-" + name.replace("node:", ""),
   severity: "error",
   comment: fix,
-  from: { pathNot: [external, ...places.map(place => "^" + RegExp.escape(place) + (place.endsWith("/") ? "" : "$"))] },
+  from: { pathNot: [external, tests, ...at(places)] },
   to: {
     path: name.startsWith("node:") ? "^(?:node:)?" + name.slice(5) + "$" : packages + RegExp.escape(name) + "/",
     dependencyTypesNot: notImport,
@@ -54,12 +116,28 @@ const imports = Object.entries(exceptions).map(([name, places]) => ({
 const ruleSet = {
   options,
   forbidden: [
+    ...directionRules,
+    // dev/ のテストは、準備の関数を移すまで acceptance/ を使える。移したら、この規則と上の ^acceptance/ を消す（#535 の作業 2）。
     {
-      name: "kernel-independence",
+      name: "from-dev-to-acceptance",
       severity: "error",
-      comment: "この import を外し、共通の型や処理を src/kernel/ に移してください。",
-      from: { path: "^src/kernel/" },
-      to: { path: "^src/(tools/|main\\.ts$)" },
+      comment: "acceptance/ は dev/ から使わない。" + move,
+      from: { path: "^dev/", pathNot: testFile },
+      to: { path: "^acceptance/", pathNot: testFile },
+    },
+    {
+      name: "no-test-import",
+      severity: "error",
+      comment: "*.test.ts を import すると、そのテストまで一緒に動く。使う処理を、テストではないファイルに移す。",
+      from: {},
+      to: { path: testFile, dependencyTypes: ["local"] },
+    },
+    // ファイルが何も import していなくても落とすため、場所は check() で調べる。ここには説明の文だけを置く。
+    {
+      ...unlisted,
+      comment: "この場所は、使ってよい相手の一覧にない。.dependency-cruiser.mjs の directions に場所と相手を足す。",
+      from: { path: "^$" },
+      to: {},
     },
     {
       name: "independent-tools",
@@ -85,17 +163,18 @@ const ruleSet = {
       to: { path: "^dev/", circular: true },
     },
     ...imports,
+    ...nodeImports,
     {
       name: "other-packages",
       severity: "error",
       comment: fix,
-      from: { pathNot: external },
+      from: { pathNot: [external, tests] },
       to: { path: packages, pathNot: imports.map(rule => rule.to.path), dependencyTypesNot: notImport },
     },
     {
       ...reexport,
       comment: "そのまま再公開するのをやめ、src/ なら src/external/、dev/ なら dev/external/ に用途に合った関数を作って公開する。",
-      from: {},
+      from: { pathNot: tests },
       to: { path: reexportTarget.source, dependencyTypes: ["export"], dependencyTypesNot: undeclared },
     },
     {
@@ -116,8 +195,8 @@ const ruleSet = {
     {
       name: "no-network",
       severity: "error",
-      comment: "ここでの通信をやめ、先に通信する場所を決める PR を出す。",
-      from: {},
+      comment: noNetwork,
+      from: { pathNot: tests },
       to: { path: network },
     },
   ],
@@ -129,12 +208,14 @@ export default ruleSet;
 // 許可された import に限って再公開の有無を補う。export { name } は Oxlint が調べる。
 function checkCombinedExports({ modules, summary }) {
   for (const { source, dependencies } of modules) {
+    if (new RegExp(tests).test(source)) continue;
     const allowed = dependencies.filter(d => d.valid && d.dependencyTypes.includes("import") && reexportTarget.test(d.resolved));
     if (!allowed.length) continue;
     const { program } = parseSync(source, readFileSync(source, "utf8"));
     for (const node of program.body) {
       if (node.type !== "ExportAllDeclaration" && node.type !== "ExportNamedDeclaration") continue;
-      const match = allowed.find(d => d.module === node.source?.value);
+      // module は node: が付かないことがある（protocol に分かれる）。
+      const match = allowed.find(d => d.module.replace(/^node:/, "") === node.source?.value.replace(/^node:/, ""));
       if (!match || summary.violations.some(v => v.from === source && v.to === match.resolved)) continue;
       match.valid = false;
       match.rules = [reexport];
@@ -157,6 +238,11 @@ export async function check() {
     }
   }
   checkCombinedExports(output);
+  for (const module of output.modules) {
+    if (!files.includes(module.source) || !module.source.includes("/") || Object.keys(directions).some(place => module.source.startsWith(place))) continue;
+    module.valid = false;
+    module.rules = [unlisted];
+  }
   return format(output, { outputType: "err-long" });
 }
 

@@ -11,6 +11,8 @@ export type Issue = {
   issue_dependencies_summary?: { blocked_by: number; total_blocked_by: number };
 };
 
+export type Comment = { user: { login: string } | null; body: string | null; created_at: string };
+
 export type GitHubPull = Pick<Issue, "number" | "node_id" | "title" | "state" | "milestone" | "body" | "labels"> & {
   draft: boolean; updated_at: string; merged_at: string | null; head: { sha: string }; base: { ref: string; sha: string };
   stack?: { id: number; base: { ref: string }; position: number; size: number } | null;
@@ -19,7 +21,12 @@ export type Repository = { id: number; full_name: string };
 // changed_files と mergeable は、一覧の応答にはなく、1 件ずつ読んだときだけ付く。
 export type PullDetail = GitHubPull & {
   head: { repo: Repository | null }; base: { repo: Repository };
-  changed_files: number; mergeable: boolean | null; mergeable_state: string;
+  commits: number; changed_files: number; mergeable: boolean | null; mergeable_state: string;
+};
+
+// patch は、バイナリのファイルと大きいファイルには付かない。
+export type ChangedFile = {
+  filename: string; previous_filename?: string; status: string; sha: string; additions: number; deletions: number; patch?: string;
 };
 
 export function validId(n: unknown): n is number {
@@ -28,4 +35,9 @@ export function validId(n: unknown): n is number {
 
 export function readPull(api: Api, number: number | string) {
   return api("GET", `pulls/${number}`) as PullDetail;
+}
+
+// base から分かれたあとの変更だけを返す。ファイルは 300 件までしか返らない。
+export function readDiff(api: Api, base: string, commit: string) {
+  return (api("GET", `compare/${encodeURIComponent(base)}...${commit}`) as { files: ChangedFile[] }).files;
 }

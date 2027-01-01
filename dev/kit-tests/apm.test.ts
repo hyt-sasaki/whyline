@@ -13,7 +13,9 @@ import { promisify } from "node:util";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as guard } from "../../src/tools/guard.ts";
 import { exportCue } from "../external/cue.ts";
+import { copyForPack } from "../kit/pack-copy.ts";
 import { sandbox } from "../sandbox.ts";
+import { openInput } from "./hook-input.ts";
 
 const kit = join(import.meta.dirname, "../..");
 const source = join(kit, "apm");
@@ -156,7 +158,8 @@ test("whyline-start switches to ESM and runs a pending import.meta test after np
   }
 
   // Serve only the documented asset. Never execute Markdown or contact GitHub.
-  const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: kit, encoding: "utf8" });
+  using copy = copyForPack(kit);
+  const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: copy.path, encoding: "utf8" });
   const tarball = join(dir, packed.trim());
   const archive = readFileSync(tarball);
   const path = download.replace(placeholder, tag);
@@ -252,7 +255,7 @@ test("the packed kit guards edits before opt-in and only the chosen commands aft
       assert.equal(result.status, 0, result.stdout + result.stderr);
       return result.stdout + result.stderr;
     }
-    assert.match(check(), /コマンドの決まり：なし/);
+    assert.match(check(), /コマンドのルール（policy\/）：なし/);
 
     // Run the installed commands from below the root. Shell examples are hook input only.
     const cwd = join(root, "src");
@@ -286,11 +289,11 @@ exec "$REAL_NODE" "$@"
         const commands = matches.flatMap((group) => group.hooks);
         assert.equal(commands.length, 1, file + " " + tool_name);
         if (tool_name === "Bash") assert.equal(matches[0].matcher, "^Bash$");
-        const input = typeof tool_input === "string" ? tool_input
-          : JSON.stringify({ cwd: from, hook_event_name: "PreToolUse", tool_name, tool_input });
+        using input = openInput(typeof tool_input === "string" ? tool_input
+          : JSON.stringify({ cwd: from, hook_event_name: "PreToolUse", tool_name, tool_input }));
         const { stdout, stderr, status, error } = spawnSync("sh", ["-c", commands[0].command], {
           cwd: from, env: { ...env, CLAUDE_PROJECT_DIR, NODE_OPTIONS, PATH, REAL_NODE: process.execPath },
-          encoding: "utf8", timeout: 10_000, input,
+          encoding: "utf8", timeout: 10_000, stdio: [input.fd, "pipe", "pipe"],
         });
         assert.ifError(error);
         return { stdout, status, stderr };
@@ -345,7 +348,7 @@ exec "$REAL_NODE" "$@"
     writeFileSync(join(root, "policy/shell.rego"), chosen.join("\n") + "\n");
     git("add", "policy", "mise.toml", "mise.lock");
     commit();
-    assert.doesNotMatch(check(), /コマンドの決まり：なし/);
+    assert.doesNotMatch(check(), /コマンドのルール（policy\/）：なし/);
     // Like a submodule, the nested repository has a .git file. Git passes
     // its separate GIT_DIR to the alias, but the hook belongs to the parent.
     const nested = join(root, "vendor");

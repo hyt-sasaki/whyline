@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { basename, join, normalize } from "node:path";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
-import { exportCue } from "../external/cue.ts";
+import { readCue } from "../external/cue.ts";
 import { git } from "../external/git.ts";
 import type { Api } from "../github/api.ts";
 import { readAssignments, tableFile, type Assignments } from "./assignments.ts";
@@ -19,6 +19,8 @@ export type Requirement = Spec & {
   state: "pending" | "manual" | "confirmed" | "tested" | "planned" | "untested";
 };
 export type Project = {
+  // テストだけが渡す。省くと定義ファイルの状態を使う。
+  goalStatus?: Record<string, string>;
   head: string;
   commands: string[];
   assignments: Assignments;
@@ -57,9 +59,9 @@ export function count(reqs: Requirement[], goal?: string): Counts {
 }
 
 function readLedger(files: string[]): Ledger {
-  return JSON.parse(exportCue([...files, "-e", "{items: nodes, waiting: pending}"], {
+  return readCue([...files, "-e", "{items: nodes, waiting: pending}"], {
     stdio: ["ignore", "pipe", "pipe"],
-  }));
+  }) as Ledger;
 }
 
 const evidence = (path: string) => /^acceptance\/.*\.test\.ts$|^rules\/[^/]+\.rq$/s.test(path);

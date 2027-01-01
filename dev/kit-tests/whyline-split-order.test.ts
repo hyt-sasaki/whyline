@@ -129,3 +129,12 @@ test("do not recommend an invalid order when both retained sibling rows need the
   assert.doesNotMatch(fix, /回目/);
   assert.match(fix, /ledger\/paths\.cue.*whyline check/);
 });
+
+test("分類のファイルと、分類していたファイルを一緒に消したときは、分類を 0 行にする回を案内しない", () => {
+  const before = snapshot({ rows: { "ledger/": "contract", "src/": "impl" }, files: { "src/a": "o" } });
+  const after = { table: { paths: {}, kinds: {} }, files: new Set(["ledger/ledger.cue"]) };
+  const old = sideClassifier(prefixesOf(before.table.paths));
+  const fix = splitFix(new Map([["src/a", "impl"]]), rowChanges(before, after, false, new Set()), before, after, old);
+  assert.doesNotMatch(fix, /回目/);
+  assert.match(fix, /ledger\/paths\.cue.*whyline check/);
+});

@@ -1,7 +1,7 @@
 import { posix } from "node:path";
 import { readCueFile } from "../external/cue.ts";
 import { git } from "../external/git.ts";
-import { PATH_TABLE, type PathTable, type Side, classifier, matchesPrefix, pathMismatches, prefixesOf, sideClassifier } from "./paths.ts";
+import { PATH_TABLE, type PathTable, type Side, classifier, losesPaths, matchesPrefix, pathMismatches, prefixesOf, sideClassifier } from "./paths.ts";
 
 type Snapshot = { table: PathTable; files: Set<string> };
 type Addition = { key: keyof PathTable; prefix: string; value: string; safe: boolean };
@@ -143,6 +143,8 @@ export function splitFix(
         }
       }
     }
+    // SPEC-5tdj は分類を 0 行にする回を止めるので、その順は案内しない。
+    if (losesPaths(from.table.paths, next.table.paths)) return;
     const { unmatchedPrefixes, unclassified } = pathMismatches(next.table.paths, next.table.kinds, [...next.files]);
     if (unmatchedPrefixes.length || unclassified.size) return;
     const prev = from.table === before.table ? oldSide : sideClassifier(prefixesOf(from.table.paths), rows?.inferred);

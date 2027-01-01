@@ -9,8 +9,10 @@ import { autoRoute } from "./review-route.ts";
 
 const required = requiredSources();
 const other = "d".repeat(40);
-const after = ["check.yml", "dashboard.yml", "roadmap.yml"].map(name =>
-  ["POST", `actions/workflows/${name}/dispatches`, { ref: "main" }]);
+const start = (name: string) => ["POST", `actions/workflows/${name}/dispatches`, { ref: "main" }];
+const close = (number: number) => ["PATCH", `issues/${number}`, { state: "closed" }];
+// ページとロードマップは Issue の開閉を読むので、閉じたあとに起動する。
+const after = [start("check.yml"), close(30), start("dashboard.yml"), start("roadmap.yml")];
 
 function ready() {
   // 公開ページの「管理者の対応待ち」の例から始め、GitHub 上の 1 条件だけを変える。
@@ -42,12 +44,12 @@ function ready() {
   const state = {
     event, run: event.workflow_run, source, target, candidate, pull, facts, route, cross, statuses: [route, cross],
     open: [source], ref: { object: { sha: base } }, pending: 0, unmerged: 0, late: {}, result: { merged: true, sha: other },
-    writes: [] as unknown[][], fail: "",
+    issues: {} as Record<string, object>, writes: [] as unknown[][], fail: [""],
   };
   let reads = 0;
   const api: Api = (method, path, data) => {
     if (method !== "GET" && path !== "graphql") state.writes.push([method, path, data]);
-    if (path === state.fail) throw new Error("HTTP 403");
+    if (state.fail.includes(path)) throw new Error("HTTP 403");
     if (path === `pulls/${number}/merge`) return state.result;
     if (path === `pulls/${number}`) return ++reads >= 3 ? { ...pull, ...state.late } : structuredClone(pull);
     if (path === "pulls/101" || path === "pulls/103") {
@@ -59,6 +61,7 @@ function ready() {
     if (path === "pulls?state=open&base=main&per_page=100&page=1") return state.open;
     if (path === `commits/${head}/statuses?per_page=100&page=1`) return state.statuses;
     if (path.startsWith("actions/workflows/")) return;
+    if (path.startsWith("issues/") && path.split("/").length === 2) return { state: "open", ...state.issues[path.slice(7)] };
     return board.api(method, path, data);
   };
   return { api, state, attempt: () => merge(api, candidate, required) };
@@ -96,6 +99,9 @@ const apply: [string, (s: State) => void][] = [
   ["リンクのない判定", s => { s.route.target_url = ""; }],
   ["理由なし", s => { s.route.description = "読まずにマージ："; }],
   ["全部読む", s => { s.route.description = "全部読む：.github/"; }],
+  ["新しい名前で、理由なし", s => { s.route.description = "ずれだけ見る："; }],
+  ["新しい名前の、差分を読む", s => { s.route.description = "差分を読む：dev/kit-tests/"; }],
+  ["新しい名前の、要点を読む", s => { s.route.description = "要点を読む：src/"; }],
   ["要求とテスト", s => { s.route.description = "要求とテストの差分だけ読む：ledger/"; }],
   ["必須の check がない", s => { s.facts.node.statusCheckRollup.contexts.nodes.shift(); }],
   ["相互レビューがない", s => { s.facts.node.statusCheckRollup.contexts.nodes.pop(); }],
@@ -126,7 +132,7 @@ for (const [name, change] of apply) {
   });
 }
 
-test("ラベルにかかわらず、判定した head だけをマージしてから main を 3 回更新する", async () => {
+test("ラベルにかかわらず、判定した head だけをマージしてから Issue を閉じ、main の検査と更新を起動する", async () => {
   const { api, state, attempt } = ready();
   assert.deepEqual(await select(api, state.event), state.target);
   assert.match(attempt(), /マージし/);
@@ -202,6 +208,8 @@ test("ステータスの次のページを読み、名前が同じ最新の失�
   const { state: s } = ready();
   const api: Api = (_, path) => path.endsWith("page=1") ? Array(100).fill(s.cross) : s.statuses;
   assert.equal(autoRoute(api, s.target), "auto-merge");
+  s.route.description = "ずれだけ見る：README.md";
+  assert.equal(autoRoute(api, s.target), "auto-merge", "新しい名前");
   s.statuses.unshift({ ...s.route, context: "REVIEW-ROUTE", state: "failure" });
   assert.equal(autoRoute(api, s.target), "stop");
 });
@@ -211,7 +219,7 @@ test("判定中に API が失敗したらマージを要求しない", () => {
   for (const path of ["pulls/102", "graphql", "pulls/101", "git/ref/heads/main", `commits/${head}/statuses?per_page=100&page=1`,
     `pulls/102/artifacts?commit_oid=${head}`, "pulls/102/reviews?per_page=100&page=1"]) {
     const { state, attempt } = ready();
-    state.fail = path;
+    state.fail = [path];
     if (path === "graphql" || path.startsWith("pulls/102/")) assert.match(attempt(), /確かめられない/);
     else assert.throws(attempt, /403/);
     assert.deepEqual(state.writes, [], path);
@@ -219,7 +227,7 @@ test("判定中に API が失敗したらマージを要求しない", () => {
 });
 
 test("マージを拒否されたとき、結果が不明なときは起動しない。再送もしない", () => {
-  for (const change of [{ fail: "pulls/102/merge" }, { result: { merged: false } }, { result: { merged: true } }]) {
+  for (const change of [{ fail: ["pulls/102/merge"] }, { result: { merged: false } }, { result: { merged: true } }]) {
     const { state, attempt } = ready();
     Object.assign(state, change);
     assert.throws(attempt);
@@ -227,9 +235,18 @@ test("マージを拒否されたとき、結果が不明なときは起動し�
   }
 });
 
-test("マージ後の 1 件が失敗しても残りを起動し、起動できなかった workflow を知らせる", () => {
+test("マージ後の作業が失敗しても残りを続け、終わらなかった workflow と Issue をすべて知らせる", () => {
   const { state, attempt } = ready();
-  state.fail = "actions/workflows/dashboard.yml/dispatches";
-  assert.throws(attempt, /dashboard\.yml/);
-  assert.deepEqual(state.writes.slice(1), after);
+  state.pull.body += "\nCloses #31";
+  state.fail = ["actions/workflows/dashboard.yml/dispatches", "issues/30"];
+  assert.throws(attempt, /：#30 を閉じる、dashboard\.yml の起動。$/);
+  assert.deepEqual(state.writes.slice(1), [after[0], close(31), ...after.slice(2)]);
+});
+
+test("マージ後に閉じるのは、同じリポジトリの開いている Issue のうち Closes に書いたものだけ", () => {
+  const { state, attempt } = ready();
+  state.pull.body += "\nFixes #31\nRefs #32\nCloses other/repo#33\nCloses #34\nResolves #35";
+  state.issues = { 34: { pull_request: { merged_at: null } }, 35: { state: "closed" } };
+  assert.match(attempt(), /マージし/);
+  assert.deepEqual(state.writes.slice(1), [after[0], close(30), close(31), ...after.slice(2)]);
 });

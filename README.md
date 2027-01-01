@@ -24,12 +24,12 @@ whyline は、エージェント主導の開発で「なぜ作るのか（Goal�
 2. プロジェクトのルートで、`<タグ>` を新しいタグ名（先頭の `v` を含む）に置き換えて、スキルとフック、CLI を同じタグにします。
 
    ```sh
-   apm install "hyt-sasaki/whyline/apm#<タグ>" --target claude,codex
-   npm install --save-dev "https://github.com/hyt-sasaki/whyline/releases/download/<タグ>/whyline-kit.tgz"
+   mise exec -- apm install "hyt-sasaki/whyline/apm#<タグ>" --target claude,codex
+   mise exec -- npm install --save-dev "https://github.com/hyt-sasaki/whyline/releases/download/<タグ>/whyline-kit.tgz"
    ```
 
 3. 手順 1 で読んだとおりに直します。
-4. `./node_modules/.bin/whyline check` と `./node_modules/.bin/whyline test` を実行し、違反が出たら `fix` の案内に従って直します。
+4. `mise exec -- ./node_modules/.bin/whyline check` と `mise exec -- ./node_modules/.bin/whyline test` を実行し、違反が出たら `fix` の案内に従って直します。
 
 うまく動かないときは、手順 2 を前のタグでもう一度実行し、手順 3 と 4 で直した所も元に戻します。
 

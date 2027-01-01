@@ -93,6 +93,8 @@ export function mapFixture() {
   const project: Project = {
     head: hash(205), commands: ["init", "check", "query", "test"],
     assignments: readAssignments(),
+    // 実際の目的が完了しても、同じ例を使う。
+    goalStatus: { "GOAL-9bj3": "active", "GOAL-m483": "planned" },
     history: { date: "2026-12-22", past: [], truncated: false },
     limits: [
       { name: "AGENTS.md", points: [

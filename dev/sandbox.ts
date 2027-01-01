@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CANNOT_EVALUATE } from "../src/kernel/evaluability.ts";
 import { gitOutput } from "./external/git.ts";
+import { copyForPack } from "./kit/pack-copy.ts";
 
 const kit = join(import.meta.dirname, "..");
 
@@ -16,7 +17,8 @@ function initialized(): string {
   const dir = mkdtempSync(join(tmpdir(), "whyline-sandbox-template-"));
   process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
   const git = (...args: string[]) => gitOutput(args, { cwd: dir, stdio: "pipe" });
-  const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: kit, encoding: "utf8" });
+  using copy = copyForPack(kit);
+  const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: copy.path, encoding: "utf8" });
   const tarball = join(dir, packed.trim());
   execFileSync("npm", ["install", "--no-save", "--no-package-lock", "--no-audit", "--no-fund", tarball], {
     cwd: dir, stdio: "pipe",
@@ -25,7 +27,8 @@ function initialized(): string {
   git("init", "-q", "-b", "main");
   execFileSync(join(dir, "node_modules", ".bin", "whyline"), ["init"], { cwd: dir, stdio: "pipe" });
   git("add", "-A", "--", ".", ":!node_modules");
-  git("-c", "user.name=Whyline Sandbox", "-c", "user.email=sandbox@example.invalid",
+  // コミットのあとに裏で動く git の掃除は、.git のファイルを作っては消す。すぐ後のコピーが読む途中で消えると落ちる。
+  git("-c", "user.name=Whyline Sandbox", "-c", "user.email=sandbox@example.invalid", "-c", "maintenance.auto=false",
     "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-qm", "whyline init");
   return template = dir;
 }

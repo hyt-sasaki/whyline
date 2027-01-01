@@ -4,10 +4,11 @@ nodes: "GOAL-9bj3": {
 	kind:      "Goal"
 	title:     "定義ファイルと検査で開発を進められる"
 	need:      "AI に実装を任せる個人の開発者が、作った理由とコードのつながりを追えず困る。食い違いを、全部読まずに見つけたい。"
-	status:    "active"
+	status:    "done"
 	metric:    "この GOAL の REQ がすべて合格し、空のリポジトリで立ち上げから最初の変更までを 3 つのレビューの区分すべてで流せて、不整合の週次件数が出る"
 	budget:    "5 週間と L1 の実行スクリプト 300 行"
 	due:       "2027-01-09"
+	done_when: ["REQ-gcs4", "REQ-mmw4", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-h2vc", "REQ-wfs3", "REQ-29tc", "REQ-w6k2", "REQ-w3ny", "REQ-kkd8", "REQ-2vgv", "REQ-8nye", "REQ-695g", "REQ-j9tf", "REQ-x7kd", "REQ-ndrt", "REQ-amv5", "REQ-vvf7", "REQ-mvyg", "REQ-csb2", "REQ-d5fk", "REQ-pap6", "REQ-w9qt", "REQ-tv22", "REQ-bt3z", "REQ-v7k2", "REQ-7rj7", "REQ-qprx", "REQ-m6vq"]
 	confirmed: ["REQ-vvf7", "REQ-qprx", "REQ-amv5", "REQ-bt3z", "REQ-kkd8"]
 }
 
@@ -20,6 +21,7 @@ nodes: "GOAL-m483": {
 	budget: "入口で決める"
 	after:  ["GOAL-9bj3"]
 	entry:  "GOAL-9bj3 が done。製品側の .ts を import できることを実測した"
+	deferred_by: "DEC-q9tx"
 }
 
 nodes: "GOAL-1vh3": {
@@ -42,6 +44,7 @@ nodes: "GOAL-ajzv": {
 	budget: "入口で決める"
 	after:  ["GOAL-9bj3"]
 	entry:  "GOAL-9bj3 が done。inconsistency の Issue が 5 件たまった、または用語のずれを 1 件見つけた"
+	deferred_by: "DEC-q9tx"
 }
 
 nodes: "GOAL-wcvg": {
@@ -64,6 +67,7 @@ nodes: "GOAL-hnsk": {
 	budget: "入口で決める"
 	after:  ["GOAL-9bj3"]
 	entry:  "次の条件のどれか 1 つが満たされた。満たした条件の REQ から作る。REQ-ne7m：性質かモデルで確かめたい REQ が 1 件出た。REQ-nq55：並行や順序の誤りが inconsistency に 2 件出た。REQ-p048：テストが通るのに漏れた不整合が 2 件出た。REQ-qk5y：エージェントがテストに合わせ込んだ実装を 1 件見つけた。REQ-qqvf：クエリで、種類の階層を辿る必要が出た。REQ-qw61：モジュールどうしの連携が 3 か所を超えた。REQ-qyk0：複数のエージェントを並行で動かし始めた。REQ-rym2：レビューを 3 回終えた"
+	deferred_by: "DEC-q9tx"
 }
 
 nodes: "GOAL-4k7m": {

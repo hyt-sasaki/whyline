@@ -2,10 +2,10 @@ package ledger
 
 nodes: "DEC-cn3m": {
 	kind:          "Decision"
-	title:         "基準の型名を #Req にし、ID は REQ- に統一する"
-	status:        "provisional"
+	title:         "要件の型名は #Req、ID は REQ- にする"
+	status:        "agreed"
 	reversibility: "easy"
-	why:           "ボードは #Criterion、アーキテクチャの文書は REQ と呼んでいて、同じものに名前が 2 つあった"
+	why:           "ボードは #Criterion、アーキテクチャの文書は REQ と呼んでいて、同じものに名前が 2 つあった。仕様は別の種類で、型名は #Spec、ID は SPEC- にする（DEC-n5tq、DEC-w3nd）"
 }
 
 nodes: "DEC-t7ys": {
@@ -18,8 +18,8 @@ nodes: "DEC-t7ys": {
 
 nodes: "DEC-51z1": {
 	kind:          "Decision"
-	title:         "規則と受け入れテストはファイル名の先頭に REQ の ID を持ち、抽出は中身を解析しない"
-	status:        "provisional"
+	title:         "規則と受け入れテストはファイル名の先頭に REQ か SPEC の ID を持ち、グラフに加えるときは中身を解析しない"
+	status:        "agreed"
 	reversibility: "costly"
 	why:           "テストと規則はコードが正本で、グラフには受け入れテストだけを、毎回ファイル名から抽出して加える。中身を解析しなければ抽出が単純で速い。戻すとファイル名の付け方がすべて変わる"
 }
@@ -34,16 +34,16 @@ nodes: "DEC-d2a0": {
 
 nodes: "DEC-ey9c": {
 	kind:          "Decision"
-	title:         "権限フラグは入口がカテゴリーから付け、package.json には書かない"
-	status:        "provisional"
+	title:         "権限フラグは、ツールのカテゴリーごとに 1 か所で決め、package.json には書かない"
+	status:        "agreed"
 	reversibility: "easy"
-	why:           "宣言が 1 か所になり、package.json との食い違いが起きない"
+	why:           "宣言が 1 か所になり、package.json との食い違いが起きない。配布するフックは入口（src/main.ts）を通らずにツールを起動するが、同じ宣言（src/kernel/permissions.json）を読む"
 }
 
 nodes: "DEC-2236": {
 	kind:          "Decision"
 	title:         "npm の配布物は JavaScript に変換し、リポジトリ内ではビルドしない"
-	status:        "provisional"
+	status:        "agreed"
 	reversibility: "easy"
 	why:           "Node.js は node_modules の中の .ts を実行しない（実測）。キットのリポジトリ内ではビルドなしで .ts を動かす"
 }
@@ -59,7 +59,7 @@ nodes: "DEC-3cs0": {
 nodes: "DEC-wqjw": {
 	kind:          "Decision"
 	title:         "後の段階は planned の GOAL として定義ファイルに入れ、見送るには DEC を必須にする"
-	status:        "provisional"
+	status:        "agreed"
 	reversibility: "easy"
 	why:           "計画が文書だけにあると、最初のリリースの後に読まれなくなる"
 }
@@ -67,7 +67,7 @@ nodes: "DEC-wqjw": {
 nodes: "DEC-jgwv": {
 	kind:          "Decision"
 	title:         "GOAL-4k7m（エージェント試行の受け入れ検査）を dropped にする"
-	status:        "provisional"
+	status:        "agreed"
 	reversibility: "easy"
 	why:           "定義ファイルの 2 段階目が仕様の 2 段階目（GOAL-m483 状態遷移を宣言して検査できる）と食い違っていた。ID は使い回さないので、GOAL-4k7m は dropped にして仕様の 6 つの GOAL に合わせる"
 }
@@ -316,7 +316,7 @@ nodes: "DEC-f007": {
 nodes: "DEC-7rgt": {
 	kind:          "Decision"
 	title:         "whyline guard は paths.cue の編集を止めず、足した分類は whyline route が最初に見せる"
-	status:        "provisional"
+	status:        "agreed"
 	reversibility: "easy"
 	why:           "whyline guard が paths.cue を検査側に数えると、行と実装を 1 回にまとめる前にエージェントが止まる。行の中身を編集の前に読み取るのは難しいので、whyline check に任せる。止めない代わりに、足した分類が大きな差分に埋もれないよう、whyline route の理由の最初に出す"
 	depends_on:    ["SPEC-y9eb", "SPEC-avk3", "SPEC-6edn"]
@@ -325,7 +325,7 @@ nodes: "DEC-7rgt": {
 nodes: "DEC-v61g": {
 	kind:          "Decision"
 	title:         "ファイル名そのものを free と書いた行は、使われ方から推測した検査側より優先する"
-	status:        "provisional"
+	status:        "agreed"
 	reversibility: "easy"
 	why:           "受け入れテストが一時フォルダーに作る README.md を、リポジトリの README.md と取り違え、README とスキルを一緒に変えた差分が違反になった。DEC-1pgg の impl と同じく、人が書いた分類を推測より優先する。フォルダーの free まで優先すると、docs/ の下に置いた検査の入力を見逃すので、名前を書いたファイルだけにする"
 	depends_on:    ["SPEC-c8zs", "SPEC-2cmn"]
@@ -352,9 +352,9 @@ nodes: "DEC-9wq4": {
 nodes: "DEC-rn4d": {
 	kind:          "Decision"
 	title:         "whyline guard は触った側と逆の側の編集だけを止め、判定できないときは止めない"
-	status:        "provisional"
+	status:        "agreed"
 	reversibility: "easy"
-	why:           "判定できないときに SPEC-zdez の 2 を返すと、どちらのフックも編集を止めるので、壊れた paths.cue を直す編集までできなくなる。両方の側に触ったブランチを止めると、元に戻す編集もできない。どちらも whyline check が CI で止める。テストやタスクから参照されるファイルをたどると 1 回 100 ms に収まらないので、分類だけを見る。止めないときに許可を返すと、利用者への確認まで飛ばしてしまう。破壊的なコマンドは止め方が別の話なので SPEC-hq6t に分けた"
+	why:           "判定できないときに SPEC-zdez の 2 を返すと、どちらのフックも編集を止めるので、壊れた paths.cue を直す編集までできなくなる。両方の側に触ったブランチを止めると、元に戻す編集もできない。どちらも whyline check が CI で止める。テストやタスクから参照されるファイルまではたどらず、分類だけを見る。編集のたびに待つ時間を短くするため。時間の上限は DEC-n9wd に書く。止めないときに許可を返すと、利用者への確認まで飛ばしてしまう。破壊的なコマンドは止め方が別の話なので SPEC-hq6t に分けた"
 	revisit_if:    "guard が止めなかった編集で whyline check が落ちた例が 3 件たまったとき"
 	depends_on:    ["SPEC-avk3", "SPEC-hq6t", "SPEC-2cmn", "REQ-8nye", "SPEC-zdez"]
 }
@@ -380,7 +380,7 @@ nodes: "DEC-dm5c": {
 nodes: "DEC-ja5k": {
 	kind:          "Decision"
 	title:         "アーキテクチャ特性は性能効率性、相互作用能力、保守性を優先し、柔軟性は諦める"
-	status:        "provisional"
+	status:        "agreed"
 	reversibility: "costly"
 	why:           "whyline は、push 前の検査の速さ、エージェントが出力だけで直せること、検査のスクリプトを小さく保つことを作りで優先する。管理者が単純さと実行時間を重視しており、この 3 つは後から作りを変えないと取り戻せないため。ほかの特性は REQ とテストで守る。柔軟性は優先せず、既存のコードへの導入が当面やりにくいことを受け入れる。"
 	revisit_if:    "GOAL-wcvg を始めるとき。push 前の検査を、短くする作業をしても 60 秒以内に戻せないとき"
@@ -399,7 +399,7 @@ nodes: "DEC-1hpg": {
 nodes: "DEC-v8cr": {
 	kind:          "Decision"
 	title:         "whyline init の雛形の check で受け入れテストも走らせ、TypeScript は雛形にもキットの依存にも入れない"
-	status:        "provisional"
+	status:        "agreed"
 	reversibility: "easy"
 	why:           "雛形の check が whyline check だけを呼ぶと、受け入れテストが失敗しても、実装待ちの印を消し忘れても終了コード 0 で通る。REQ-8nye の「CI とローカルは同じ検査を呼ぶ」が、導入先では守られない。TypeScript は実装待ちのテストがあるときだけ要るので、すべての導入先には入れず、足りないときに入れるコマンドを出す"
 	revisit_if:    "TypeScript を使わない導入先で受け入れテストを書くとき"
@@ -439,10 +439,11 @@ nodes: "DEC-w4rn": {
 
 nodes: "DEC-h2vq": {
 	kind:          "Decision"
-	title:         "仕様と設計はボード全体を先に書き、段階は作る順番だけを決める"
-	status:        "provisional"
+	title:         "要件は最後のマイルストーンまで先に書き、細かい仕様と設計はそのマイルストーンを始めるときに決める。マイルストーンは作る順番だけを決める"
+	status:        "agreed"
 	reversibility: "easy"
-	why:           "DEC-t7ys のうち、DEC-w4rn が変えない部分を引き継ぐ。段階ごとに仕様を書き足すと、後の段階で作り直しになりやすい。3 層の骨格を最初の段階に含めることだけをやめる"
+	why:           "DEC-t7ys のうち、DEC-w4rn が変えない部分を、要件に限って引き継ぐ。要件をマイルストーンごとに書き足すと、後のマイルストーンで作り直しになりやすい。細かい仕様と設計まで先に書くと、作る前に古くなるので、そのマイルストーンを始めるときに決める。3 層の骨格を最初のマイルストーンに含めることもやめる"
+	revisit_if:    "マイルストーンを始めるときの読み直しで、その要件の半分以上を書き直したとき"
 	supersedes:    ["DEC-t7ys"]
 }
 
@@ -452,6 +453,7 @@ nodes: "DEC-p6zk": {
 	status:        "provisional"
 	reversibility: "costly"
 	why:           "DEC-3cs0 のうち、DEC-w4rn が変えない部分を引き継ぐ。コピーすると製品ごとに規則が古びる。戻すと製品側の全ファイルに手が入る。lint・依存・型の設定は、雛形には入れず、使う製品だけが読み込む"
+	revisit_if:    "whyline の CLI を mise で入れる形に切り替えるとき"
 	depends_on:    ["REQ-w9qt"]
 	supersedes:    ["DEC-3cs0"]
 }
@@ -463,6 +465,16 @@ nodes: "DEC-7qhm": {
 	reversibility: "easy"
 	why:           "フォルダーの名前を変えたり書き間違えたりすると、検査の対象が 0 件になり、違反があっても通る。製品はそれに気づけない。警告だけ出して通す案は、終了コードしか見ない CI で見落とすので選ばない"
 	depends_on:    ["SPEC-5wnr"]
+}
+
+nodes: "DEC-eh3s": {
+	kind:          "Decision"
+	title:         "止まったときと失敗したときは、起きたことと次にすることを書く。標準出力は JSON だけにそろえる"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "空のリポジトリから立ち上げた 4 つのエージェントは、init が何も出さないので、4 つとも、何ができたかを別のコマンドで調べた。最初のコミットの前の check は、英語の内部の名前だけで止まった（#446）。うまくいったときや違反が出たときにも、次にすることを標準エラーに文で出す案は、標準エラーを捨てると手順も消え、2 つを混ぜて受け取る道具では JSON を読めなくなるので採らない"
+	revisit_if:    "人が出力を直接読む場面で、JSON では読みにくくて困った例が出たとき"
+	depends_on:    ["REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31"]
 }
 
 nodes: "DEC-54cd": {
@@ -724,4 +736,32 @@ nodes: "DEC-9nqe": {
 	reversibility: "easy"
 	why: "分類（paths）がないと、検査側と実装側を同じ差分で変えても違反 0 と出て、調べて問題がなかったと読まれる。はじめからないときは、使わないと決めたのか、書いていないだけかを区別できないので、違反にせず知らせる。差分でなくなったときは、それまで止めていた変更が通るようになるので、違反にする。評価できないとして止める案は、分類を使わないリポジトリで whyline check を使えなくするので選ばない。SPEC-zvpj の、分類が空なら違反にしないことは変えない"
 	depends_on: ["REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zvpj", "SPEC-3a8s"]
+}
+
+nodes: "DEC-v0x4": {
+	kind:          "Decision"
+	title:         "ワークフローの run: 行から呼ばれるファイルは、それだけでは検査側に数えない"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "数えるには、ワークフローを読み解く実装が要る。シェルの書き方には幅があり、読み違えると正しい PR を違反にする（管理者が決めた）。呼ばれるファイルは、paths.cue に検査側と書けば数えられ、分類がなければ SPEC-zvpj の違反になる。free のフォルダーに置いて run: 行からだけ呼ぶファイルは、残る見逃し"
+	revisit_if:    "run: 行からだけ呼ばれるファイルを、製品の変更と一緒に緩めた PR が見つかったとき"
+	depends_on:    ["SPEC-4vjv", "SPEC-2cmn"]
+}
+
+nodes: "DEC-2z62": {
+	kind:          "Decision"
+	title:         "状態名や種類名の直書きは lint の規則で見つけ、規則に渡す名前は抽出結果から組み立てる"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "ソースを文字列として検索すると、代入、ログ、コメントに出る同じ語も拾い、比較と case の値だけに絞れない。名前の一覧を手で書くと、状態を足したときに直し忘れて見逃す。比べる相手の型や判別キーまで見るかは決めていない（SPEC-w3h1）"
+	depends_on:    ["REQ-47v0", "SPEC-bg32", "SPEC-w3h1", "REQ-26ed", "SPEC-85te"]
+}
+
+nodes: "DEC-q9tx": {
+	kind:          "Decision"
+	title:         "M1（GOAL-9bj3）の次は GOAL-m483 を始める。その要件と仕様に受け入れテストがそろうまで、GOAL-ajzv と GOAL-hnsk も含めて計画中のままにする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "GOAL を始めると、その要件と仕様のすべてに受け入れテストが要る（REQ-f8py）。GOAL-m483 はまだ 14 件にテストがなく、細かい仕様はこれから決める（DEC-h2vq）。GOAL-ajzv と GOAL-hnsk は、始める条件に当たる出来事があっても、同時に進めると手が分かれるので GOAL-m483 のあとに回す。準備が済むまで M1 を進行中のままにすると、M1 の残りと次の準備を見分けられない"
+	revisit_if:    "GOAL-m483 の要件と仕様に、受け入れテストがそろったとき"
 }

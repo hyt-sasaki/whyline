@@ -4,7 +4,8 @@ import { devNull } from "node:os";
 type Options = Pick<ExecFileSyncOptions, "cwd" | "env" | "stdio" | "timeout" | "maxBuffer">;
 
 export const noGitPrompt = { GIT_TERMINAL_PROMPT: "0" };
-export const localGit = { GIT_CONFIG_NOSYSTEM: "1", GIT_NO_LAZY_FETCH: "1", GIT_ALLOW_PROTOCOL: "file" };
+export const noLazyFetch = { GIT_NO_LAZY_FETCH: "1" };
+export const localGit = { ...noLazyFetch, GIT_CONFIG_NOSYSTEM: "1", GIT_ALLOW_PROTOCOL: "file" };
 export const offlineGit = { ...localGit, GIT_CONFIG_GLOBAL: devNull, GIT_ALLOW_PROTOCOL: "" };
 export const headCommand = "git rev-parse HEAD";
 
@@ -15,6 +16,46 @@ export function gitOutput(args: string[], options: Options = {}) {
 
 export function git(cwd: string, ...args: string[]): string {
   return gitOutput(args, { cwd, timeout: 15_000 }).trim();
+}
+
+export function originBranches(names: string[], options: Options) {
+  const prefix = "refs/heads/";
+  const output = gitOutput(["ls-remote", "--refs", "origin", ...names.map(name => prefix + name)], options);
+  const branches = new Map<string, string>();
+  for (const line of output.split("\n")) {
+    const [sha, ref] = line.split("\t");
+    if (ref?.startsWith(prefix)) branches.set(ref.slice(prefix.length), sha);
+  }
+  return branches;
+}
+
+// 着手時に origin と照合した SHA だけを送る。空の lease で既存ブランチへの更新を禁じる。
+export function createOriginBranch(name: string, sha: string, options: Options) {
+  const target = "refs/heads/" + name;
+  const refspec = `${sha}^{commit}:${target}`;
+  const output = gitOutput(["push", "--porcelain", "--no-verify", "--no-follow-tags", "--recurse-submodules=no",
+    `--force-with-lease=${target}:`, "origin", refspec], options);
+  // 同じ SHA で先に作られていても終了 0 になるので、新規作成の印を確かめる。
+  return output.split("\n").some(line => line.startsWith(`*\t${refspec}\t`));
+}
+
+// ブランチ名のない状態では空文字を返す。
+export function currentBranch(options: Options) {
+  return gitOutput(["branch", "--show-current"], options).trim();
+}
+
+export function upstreamRef(branch: string, options: Options) {
+  return gitOutput(["for-each-ref", "--format=%(upstream)", "refs/heads/" + branch], options).trim();
+}
+
+/** いまの位置までに、published のどこにもないコミットがあるか。手元に届いていないコミットは比べない。 */
+export function hasCommitsOutside(published: string[], options: Options) {
+  return gitOutput(["rev-list", "--max-count=1", "--ignore-missing", "HEAD", "--not", ...published], options) !== "";
+}
+
+/** rebase の途中だけにあるフォルダー。リポジトリのルートからの相対パスか、絶対パス。 */
+export function rebaseFolders(options: Options) {
+  return gitOutput(["rev-parse", "--git-path", "rebase-merge", "--git-path", "rebase-apply"], options).trimEnd().split("\n");
 }
 
 export function extractArchive(commit: string, paths: string[], destination: string, options: Options = {}) {
@@ -45,10 +86,18 @@ export function filesAt(options: Options, commit?: string, ...paths: string[]) {
   return fileList([...args, "--", ...paths], options);
 }
 
+/** コミットにある通常のファイルを、パスから中身の ID への対応で返す。 */
+export function blobsAt(options: Options, commit: string, ...paths: string[]) {
+  return new Map(fileList(["ls-tree", "-rz", commit, "--", ...paths], options).flatMap(entry => {
+    const [, blob, path] = /^100(?:644|755) blob ([0-9a-f]+)\t(.+)$/s.exec(entry) ?? [];
+    return path ? [[path, blob] as const] : [];
+  }));
+}
+
 type FileChange = { before: boolean; after: boolean } | { unsupported: string };
 
 export function changedFiles(options: Options, base: string, head?: string) {
-  const files = fileList(["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-status", "-z",
+  const files = fileList(["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--ignore-submodules=none", "--name-status", "-z",
     base, ...(head ? [head] : []), "--"], options);
   const changes = new Map<string, FileChange>();
   for (let i = 0; i < files.length; i += 2) {

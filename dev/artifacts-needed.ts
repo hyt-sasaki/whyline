@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { gitOutput } from "./external/git.ts";
+import { changedFiles, mergeBase } from "./external/git.ts";
 
 const explainerPaths = /^(?:(?:src|dev|acceptance|rules|fixtures|ledger|config|\.github\/workflows)\/|(?:mise\.toml|package\.json)$)/;
 
@@ -68,7 +68,7 @@ if (import.meta.main) {
   try {
     const [body, ...extra] = process.argv.slice(2);
     if (!body || extra.length) throw new Error("使い方: mise run artifacts:needed -- <PR 本文のファイル>");
-    const paths = gitOutput(["diff", "--no-renames", "--name-only", "-z", "origin/main...HEAD"]).split("\0");
+    const paths = [...changedFiles({}, mergeBase("origin/main", "HEAD"), "HEAD").keys()];
     for (const name of neededArtifacts(paths, readFileSync(body, "utf8"))) console.log(name);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
