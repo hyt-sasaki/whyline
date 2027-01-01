@@ -70,7 +70,7 @@ test("unmatched and unclassified paths are reported with their own rule IDs", (t
   ]);
 });
 
-test("基点にも分類がなければ、定義ファイルを変えても、分類をなくした差分とはみなさない", () => {
+test("比較元のコミットにも分類がなければ、定義ファイルを変えても、分類をなくした差分とはみなさない", () => {
   assert.equal(losesPaths({}, {}), false);
 });
 
@@ -87,7 +87,7 @@ test("ledger/ に足したファイルが分類をすべて無効にしたら、
   assert.match(fix, /^ledger\/disable\.cue を足したか/);
 });
 
-test("ledger/ の別のファイルにあった分類を消すと違反にして、そのファイルを示す。基点の定義を読めなければ評価できない", (t) => {
+test("ledger/ の別のファイルにあった分類を消すと違反にして、そのファイルを示す。比較元のコミットの定義を読めなければ評価できない", (t) => {
   // areas.cue は names.cue の定義を使うので、1 つだけでは読めない。
   const repo = project(t, {
     [tableFile]: "package ledger\n",

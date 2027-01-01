@@ -25,7 +25,8 @@ function initialized(): string {
   git("init", "-q", "-b", "main");
   execFileSync(join(dir, "node_modules", ".bin", "whyline"), ["init"], { cwd: dir, stdio: "pipe" });
   git("add", "-A", "--", ".", ":!node_modules");
-  git("-c", "user.name=Whyline Sandbox", "-c", "user.email=sandbox@example.invalid",
+  // コミットのあとに裏で動く git の掃除は、.git のファイルを作っては消す。すぐ後のコピーが読む途中で消えると落ちる。
+  git("-c", "user.name=Whyline Sandbox", "-c", "user.email=sandbox@example.invalid", "-c", "maintenance.auto=false",
     "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-qm", "whyline init");
   return template = dir;
 }
