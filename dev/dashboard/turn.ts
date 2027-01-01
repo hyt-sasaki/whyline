@@ -5,6 +5,9 @@ import { readPull, type GitHubPull } from "../github/responses.ts";
 import { localDate } from "./weeks.ts";
 
 export const sha = /^[0-9a-f]{40}$/;
+// 別の AI がレビューするコミットの著者と、そのレビューの投稿者。
+export const aiEmail = "noreply@anthropic.com";
+export const reviewBot = "chatgpt-codex-connector[bot]";
 type Turn = {
   kind: "closed" | "draft" | "author" | "checks" | "review" | "manager" | "unknown";
   active: boolean;
@@ -88,7 +91,7 @@ function verdict(body: string) {
 function latestSummary(api: Api, number: number): Summary | undefined {
   let latest: string[] = [];
   for (const { user, body } of list<Comment>(api, `issues/${number}/comments`)) {
-    if (user?.login && user.login !== "chatgpt-codex-connector[bot]") continue;
+    if (user?.login && user.login !== reviewBot) continue;
     if (typeof body !== "string") throw new Error();
     const markers = body.split(/\r?\n/).filter(line => /^<!--[ \t]*codex-review-state\b/.test(line));
     if (markers.length) latest = user?.login ? markers : [];
@@ -156,7 +159,7 @@ function nextTurn(api: Api, pr: GitHubPull, required: ReturnType<typeof required
     }
     if (missing.size) return unknown(`必須の検査 ${[...missing].join("、")} の結果がない`);
 
-    // cross-review.yml と同じく非マージコミットの作者を使う。API の取得上限で一部しか読めない場合も除く。
+    // cross-review.ts と同じく非マージコミットの作者を使う。API の取得上限で一部しか読めない場合も除く。
     source = "コミット一覧";
     const commits = [...list<Commit>(api, `${path}/commits`)];
     if (commits.length !== facts.commitCount) return unknown("コミットの件数が合わない");
@@ -166,7 +169,7 @@ function nextTurn(api: Api, pr: GitHubPull, required: ReturnType<typeof required
     }
     const authors = commits.filter(c => c.parents.length < 2).map(c => c.commit.author?.email);
     if (!authors.length || authors.some(email => typeof email !== "string" || !email.trim())) return unknown("コミットの作者が不明");
-    if (authors.every(email => email === "noreply@anthropic.com")) {
+    if (authors.every(email => email === aiEmail)) {
       source = "自動レビューの要約";
       const summary = latestSummary(api, pr.number);
       if (!summary || typeof summary.status !== "string" || !summary.status.trim()) return unknown("自動レビューの要約が不明");

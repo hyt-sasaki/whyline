@@ -7,7 +7,8 @@ import { gitOutput } from "./dev/external/git.ts";
 import { eitherExternal, noNetwork, useExternal } from "./dev/external/partners.ts";
 
 const { options: sharedOptions } = await shared;
-const excluded = /^(?:acceptance\/|\.agents\/|\.claude\/|dev\/.*\.test\.ts$)/;
+// fixtures/project/ は利用者のリポジトリのサンプルなので、whyline 自身の規則を当てない。
+const excluded = /^(?:\.agents\/|\.claude\/|fixtures\/project\/)/;
 const options = {
   ...sharedOptions,
   exclude: { path: excluded.source },
@@ -20,7 +21,7 @@ const workflows = ".github/workflows/";
 const exceptions = {
   "node:child_process": [
     "src/main.ts", "src/kernel/changes.ts", "src/tools/test.ts", "dev/", "apm/.apm/hooks/", "config/layers/",
-    "fixtures/policy.test.ts", workflows + "required-checks.ts", workflows + "ruleset-apply.ts",
+    "fixtures/id-body.test.ts", "fixtures/policy.test.ts", workflows + "required-checks.ts", workflows + "ruleset-apply.ts",
     workflows + "check-workflows.test.ts", workflows + "ruleset-apply.test.ts",
   ],
   "node:module": ["dev/deps-diff.ts"],
@@ -43,6 +44,39 @@ const nodeExceptions = {
   crypto: ["src/kernel/changes.ts"],
   "test/reporters": ["src/tools/test.ts"],
 };
+const at = places => places.map(place => "^" + RegExp.escape(place) + (place.endsWith("/") ? "" : "$"));
+// 場所ごとに、使ってよい相手を並べる（#535）。どちらも配下を含み、配下が別の行にあればその行に従う。一覧にない組はすべて落とす。
+const directions = {
+  "src/external/": [],
+  "src/kernel/": ["src/external/"],
+  "src/tools/": ["src/kernel/", "src/external/"],
+  "src/": ["src/"],
+  "config/": [],
+  "apm/": [],
+  [workflows]: [],
+  "dev/external/": [],
+  "dev/kit-tests/": ["dev/", "src/"],
+  "dev/": ["dev/external/", "src/kernel/", workflows],
+  "fixtures/": ["src/kernel/"],
+  "acceptance/": ["dev/", "src/"],
+};
+const testFile = "\\.test\\.ts$";
+const move = "両方で使う処理は、どちらからも使える場所に移す。";
+const directionRules = Object.entries(directions).map(([place, allowed]) => {
+  const inside = Object.keys(directions).filter(other => other !== place && other.startsWith(place));
+  const own = "^" + RegExp.escape(place) + (inside.length ? "(?!" + inside.map(other => RegExp.escape(other.slice(place.length))).join("|") + ")" : "");
+  return {
+    name: "from-" + place,
+    severity: "error",
+    comment: `${place} から使ってよいのは${allowed.length ? " " + allowed.join("、") : "同じ場所の中だけ"}。${move}`,
+    from: { path: own },
+    // ルート直下の設定ファイルは対象にしない。*.test.ts は no-test-import が調べる。
+    to: { path: "/", pathNot: [own, ...at(allowed), testFile, ...(place.startsWith("dev/") ? ["^acceptance/"] : [])], dependencyTypes: ["local"] },
+  };
+});
+const unlisted = { name: "unlisted-place", severity: "error" };
+// 外部の相手の規則は、受け入れテストと dev/ のテストには当てない。
+const tests = "^(?:acceptance/|dev/.*" + testFile + ")";
 const external = "^(?:src|dev)/external/";
 const packages = "(?:^|/)node_modules/";
 const reexport = { name: "no-external-reexport", severity: "error" };
@@ -54,7 +88,6 @@ const undeclared = ["npm-no-pkg", "npm-unknown"];
 const notImport = [...undeclared, "unknown", "export"];
 const declare = "この読み込みを外し、新しいライブラリが必要なら先に package.json に加える PR を出す。";
 const fix = useExternal(eitherExternal);
-const at = places => places.map(place => "^" + RegExp.escape(place) + (place.endsWith("/") ? "" : "$"));
 const nodeRule = (name, places, to) => ({
   name: "node-" + name,
   severity: "error",
@@ -74,7 +107,7 @@ const imports = Object.entries(exceptions).map(([name, places]) => ({
   name: "external-" + name.replace("node:", ""),
   severity: "error",
   comment: fix,
-  from: { pathNot: [external, ...at(places)] },
+  from: { pathNot: [external, tests, ...at(places)] },
   to: {
     path: name.startsWith("node:") ? "^(?:node:)?" + name.slice(5) + "$" : packages + RegExp.escape(name) + "/",
     dependencyTypesNot: notImport,
@@ -83,12 +116,28 @@ const imports = Object.entries(exceptions).map(([name, places]) => ({
 const ruleSet = {
   options,
   forbidden: [
+    ...directionRules,
+    // dev/ のテストは、準備の関数を移すまで acceptance/ を使える。移したら、この規則と上の ^acceptance/ を消す（#535 の作業 2）。
     {
-      name: "kernel-independence",
+      name: "from-dev-to-acceptance",
       severity: "error",
-      comment: "この import を外し、共通の型や処理を src/kernel/ に移してください。",
-      from: { path: "^src/kernel/" },
-      to: { path: "^src/(tools/|main\\.ts$)" },
+      comment: "acceptance/ は dev/ から使わない。" + move,
+      from: { path: "^dev/", pathNot: testFile },
+      to: { path: "^acceptance/", pathNot: testFile },
+    },
+    {
+      name: "no-test-import",
+      severity: "error",
+      comment: "*.test.ts を import すると、そのテストまで一緒に動く。使う処理を、テストではないファイルに移す。",
+      from: {},
+      to: { path: testFile, dependencyTypes: ["local"] },
+    },
+    // ファイルが何も import していなくても落とすため、場所は check() で調べる。ここには説明の文だけを置く。
+    {
+      ...unlisted,
+      comment: "この場所は、使ってよい相手の一覧にない。.dependency-cruiser.mjs の directions に場所と相手を足す。",
+      from: { path: "^$" },
+      to: {},
     },
     {
       name: "independent-tools",
@@ -119,13 +168,13 @@ const ruleSet = {
       name: "other-packages",
       severity: "error",
       comment: fix,
-      from: { pathNot: external },
+      from: { pathNot: [external, tests] },
       to: { path: packages, pathNot: imports.map(rule => rule.to.path), dependencyTypesNot: notImport },
     },
     {
       ...reexport,
       comment: "そのまま再公開するのをやめ、src/ なら src/external/、dev/ なら dev/external/ に用途に合った関数を作って公開する。",
-      from: {},
+      from: { pathNot: tests },
       to: { path: reexportTarget.source, dependencyTypes: ["export"], dependencyTypesNot: undeclared },
     },
     {
@@ -147,7 +196,7 @@ const ruleSet = {
       name: "no-network",
       severity: "error",
       comment: noNetwork,
-      from: {},
+      from: { pathNot: tests },
       to: { path: network },
     },
   ],
@@ -159,6 +208,7 @@ export default ruleSet;
 // 許可された import に限って再公開の有無を補う。export { name } は Oxlint が調べる。
 function checkCombinedExports({ modules, summary }) {
   for (const { source, dependencies } of modules) {
+    if (new RegExp(tests).test(source)) continue;
     const allowed = dependencies.filter(d => d.valid && d.dependencyTypes.includes("import") && reexportTarget.test(d.resolved));
     if (!allowed.length) continue;
     const { program } = parseSync(source, readFileSync(source, "utf8"));
@@ -188,6 +238,11 @@ export async function check() {
     }
   }
   checkCombinedExports(output);
+  for (const module of output.modules) {
+    if (!files.includes(module.source) || !module.source.includes("/") || Object.keys(directions).some(place => module.source.startsWith(place))) continue;
+    module.valid = false;
+    module.rules = [unlisted];
+  }
   return format(output, { outputType: "err-long" });
 }
 
