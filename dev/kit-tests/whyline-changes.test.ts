@@ -97,7 +97,8 @@ test("ledger/ の別のファイルにあった分類を消すと違反にして
   const repo = project(t, {
     [tableFile]: "package ledger\n",
     "ledger/names.cue": 'package ledger\n_source: "src/"\n',
-    "ledger/areas.cue": 'package ledger\npaths: (_source): "impl"\n',
+    "ledger/areas.cue": 'package ledger\npaths: {"ledger/": "contract", (_source): "impl"}\n',
+    "src/a.ts": "\n",
   });
   const base = repo.git("rev-parse", "HEAD").toString().trim();
   repo.write("ledger/names.cue", "package ledger\n");
@@ -108,6 +109,15 @@ test("ledger/ の別のファイルにあった分類を消すと違反にして
   assert.deepEqual([rule, others], ["SPEC-5tdj", []]);
   assert.match(fix, new RegExp(`git show ${base}:ledger/areas.cue `));
   assert.doesNotMatch(fix, /paths\.cue|names\.cue/);
+
+  // 分類していた実装のファイルも一緒に消したら、分ける順番は示さない。どう分けても最後の回が違反になる。
+  unlinkSync(join(repo.cwd, "src/a.ts"));
+  repo.commit();
+  const mixed = violations(repo.check().stdout);
+  assert.deepEqual(new Set(mixed.map((v) => v.rule)), new Set([mixedRule, "SPEC-5tdj"]));
+  const split = mixed.find((v) => v.rule === mixedRule).fix;
+  assert.doesNotMatch(split, /回目/);
+  assert.match(split, /分類の行を 1 行以上戻して/);
 
   repo.write("ledger/areas.cue", 'package ledger\npaths: "src/": "unknown"\n');
   repo.commit();

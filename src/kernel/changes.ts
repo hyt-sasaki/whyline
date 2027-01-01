@@ -206,9 +206,13 @@ export function changedDefinition(
     if (side) changed.push([path, side]);
   }
   if (onMixed && mixed([...sides.values()], diff.rows)) {
+    const table = readTable(files);
     // Even an unchanged table can have an empty nested row that needs its first file.
-    const start = diff.rows ? diff.before : { ...diff.before, table: readTable(files) };
-    onMixed(splitFix(sides, diff.rows, start, diff.after, oldSide));
+    const start = diff.rows ? diff.before : { ...diff.before, table };
+    // 分類を 1 行も残さない差分は、どう分けても最後の回が SPEC-5tdj の違反になるので、順番を出さない。
+    onMixed(losesPaths(diff.before.table.paths, table.paths)
+      ? "分類を 1 行も残さない差分は、分けても main に入れられません。先に、比較元のコミットにあった分類の行を 1 行以上戻してから、whyline check をもう一度実行してください。"
+      : splitFix(sides, diff.rows, start, diff.after, oldSide));
   }
   return changed.length ? `package ledger\nchanged: ${JSON.stringify(Object.fromEntries(changed))}\n` : "";
 }
