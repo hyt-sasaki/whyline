@@ -38,6 +38,20 @@ export function checkTasks(workflow: string | undefined, mise: string | undefine
   if (workflow === undefined || mise === undefined) return found;
   const read = (type: string, input: string) => readCue([type, "-", "--out", "json"], { input });
   const { jobs } = read("yaml:", workflow) as { jobs: Record<string, Job> };
+  const started: [name: string, when: string][] = [];
+  // needs のジョブが動かなければ、そのジョブも動かない。
+  const jobWhen = (name: string): unknown[] => [jobs[name].if, ...list(jobs[name].needs).map(jobWhen)];
+  for (const [id, job] of Object.entries(jobs)) {
+    const wrong = unknownKey("job", job);
+    if (wrong) throw unreadable("check.yml", `${id} の ${wrong}`, `ジョブに ${readableKeys.job.join("、")} だけを書く形`);
+    for (const step of list(job.steps)) {
+      const wrong = unknownKey("step", step) ?? (step.uses?.startsWith(".") ? "uses: " + step.uses : undefined);
+      if (wrong) throw unreadable("check.yml", `${id} のステップの ${wrong}`, `ステップに ${readableKeys.step.join("、")} だけを書き、uses にほかのリポジトリのものを書く形`);
+      for (const line of (step.run ?? "").split("\n").filter(line => line.trim() && !isCondition(line))) {
+        for (const name of readCommand(line, job.strategy?.matrix)) started.push([name, JSON.stringify([step.if, jobWhen(id)])]);
+      }
+    }
+  }
   const { tasks = {}, vars = {} } = read("toml:", mise) as { tasks?: Record<string, string | Task>; vars?: Record<string, string> };
   const seen = new Set<string>();
   const add = (name: string, when: string) => {
@@ -60,18 +74,6 @@ export function checkTasks(workflow: string | undefined, mise: string | undefine
     }
     for (const other of next) add(other, when);
   };
-  // needs のジョブが動かなければ、そのジョブも動かない。
-  const jobWhen = (name: string): unknown[] => [jobs[name].if, ...list(jobs[name].needs).map(jobWhen)];
-  for (const [id, job] of Object.entries(jobs)) {
-    const wrong = unknownKey("job", job);
-    if (wrong) throw unreadable("check.yml", `${id} の ${wrong}`, `ジョブに ${readableKeys.job.join("、")} だけを書く形`);
-    for (const step of list(job.steps)) {
-      const wrong = unknownKey("step", step) ?? (step.uses?.startsWith(".") ? "uses: " + step.uses : undefined);
-      if (wrong) throw unreadable("check.yml", `${id} のステップの ${wrong}`, `ステップに ${readableKeys.step.join("、")} だけを書き、uses にほかのリポジトリのものを書く形`);
-      for (const line of (step.run ?? "").split("\n").filter(line => line.trim() && !isCondition(line))) {
-        for (const name of readCommand(line, job.strategy?.matrix)) add(name, JSON.stringify([step.if, jobWhen(id)]));
-      }
-    }
-  }
+  for (const [name, when] of started) add(name, when);
   return found;
 }

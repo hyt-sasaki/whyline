@@ -106,30 +106,27 @@ test("GitHub で動くようになった検査、動かなくなった検査、�
 });
 
 test("止めてあった検査を動かす条件に変えると、前は動いていなかった検査として拾う", () => {
-  const before = (job: string) => changedTasks(job, 'if: false, steps: [{ run: "mise run check:deps" }]');
-  const row = (before: boolean) => [{ path: "check:deps", before, after: true, task: true }];
-  // ジョブの if、ステップの if、先に動くジョブの if の順。
-  assert.deepEqual(before('if: true, steps: [{ run: "mise run check:deps" }]'), row(false));
-  assert.deepEqual(before('if: false, steps: [{ if: "always()", run: "mise run check:deps" }]'), row(false));
-  const needs = (condition: string) => [`if: ${condition}, steps: []`, 'needs: [job0], steps: [{ run: "mise run check:deps" }]'];
-  assert.deepEqual(changedTasks(needs("true"), needs("false")), row(false));
-  // 条件が同じなら拾わない。同じ検査を動かす場所が増え、条件が違えば拾う。
-  assert.deepEqual(before('if: false, name: deps, steps: [{ run: "mise run check:deps" }]'), []);
-  const twice = ['if: false, steps: [{ run: "mise run check:deps" }]', 'steps: [{ run: "mise run check:deps" }]'];
-  assert.deepEqual(changedTasks(twice, twice[0]), row(false));
-  assert.deepEqual(changedTasks([twice[0].replace("false", "true"), twice[1]], twice), row(false));
-  // 動かなくなった検査は、消えた検査として拾う。
-  assert.deepEqual(before("if: false, steps: []"), [{ path: "check:deps", before: true, after: false, task: true }]);
-});
-
-/** ジョブを before から after に変えたときに、拾う検査。 */
-function changedTasks(after: string | string[], before: string | string[]) {
   using tmp = mkdtempDisposableSync(join(tmpdir(), "whyline-tasks-"));
   const root = join(tmp.path, "repo");
-  const files = (jobs: string | string[]) => ({ ".github/workflows/check.yml": workflow(...[jobs].flat()), "mise.toml": tasks({ ci: [] }) });
-  createRepo(root, { base: files(before), change: files(after) });
-  return changedChecks(root, "HEAD^", "HEAD");
-}
+  const run = (name: string, condition = "") => `steps: [{ ${condition}run: mise run ${name} }]`;
+  const off = "if: false, ", on = "if: true, ";
+  const jobs = [
+    [off + run("job"), on + run("job")],
+    [off + run("step"), off + run("step", "if: always(), ")],
+    ["needs: [job0], " + run("needs"), "needs: [job0], " + run("needs")],
+    [off + run("same"), "name: same, " + off + run("same")],
+    // 同じ検査を動かす 2 つのジョブの、片方の条件だけが変わる。
+    [off + run("twice"), on + run("twice")], [run("twice"), run("twice")],
+    // 同じ検査を動かす場所が、別の条件で増える。
+    [off + run("more"), off + run("more")], [on + run("same-too"), on + "steps: [{ run: mise run same-too }, { if: always(), run: mise run more }]"],
+    [off + run("gone"), off + "steps: []"],
+  ];
+  const mise = "[tasks]\n" + ["job", "step", "needs", "same", "twice", "more", "same-too", "gone"].map(name => `${name} = "node a.ts"\n`).join("");
+  createRepo(root, { base: { ".github/workflows/check.yml": workflow(...jobs.map(([before]) => before)), "mise.toml": mise },
+    change: { ".github/workflows/check.yml": workflow(...jobs.map(([, after]) => after)) } });
+  assert.deepEqual(changedChecks(root, "HEAD^", "HEAD").map(({ path, before, after }) => [path, before, after]), [
+    ...["job", "step", "needs", "twice", "more"].map(name => [name, false, true]), ["gone", true, false]]);
+});
 
 test("GitHub で動く検査を読み取れない書き方があれば、増えていないと取り違えずに、読めなかった所と読める書き方を出して止まる", () => {
   const check = workflow(steps("check:ci"), "steps: [{ run: '[[ \"${{ needs.a.result }}\" == success ]]' }]");
