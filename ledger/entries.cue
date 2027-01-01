@@ -62,6 +62,7 @@ capabilityMap: {
 		{id: "SPEC-eqx7", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "SPEC-v8wg", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "SPEC-zvpj", entry: "whyline check", condition: "拒否・エラー"},
+		{id: "SPEC-5tdj", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "REQ-f8py", entry: "whyline check", condition: "境界・状態"},
 		{id: "SPEC-c8zs", entry: "whyline check", condition: "境界・状態"},
 		{id: "SPEC-y9eb", entry: "whyline check", condition: "境界・状態"},
@@ -71,6 +72,8 @@ capabilityMap: {
 		{id: "REQ-w6k2", entry: "whyline check", condition: "出力・終了"},
 		{id: "REQ-695g", entry: "whyline check", condition: "出力・終了"},
 		{id: "SPEC-3a8s", entry: "whyline check", condition: "出力・終了"},
+		{id: "REQ-m6vq", entry: "whyline check", condition: "出力・終了"},
+		{id: "SPEC-9nqe", entry: "whyline check", condition: "出力・終了"},
 		{id: "SPEC-3xr7", entry: "whyline check", condition: "性能・制約"},
 
 		{id: "SPEC-e3mf", entry: "whyline query impact", condition: "正常系"},
