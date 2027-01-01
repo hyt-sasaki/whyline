@@ -202,7 +202,7 @@ nodes: "REQ-w6k2": {
 nodes: "GROUP-qv2f": {
 	kind:  "Group"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["SPEC-pjre", "SPEC-6edn", "SPEC-92k8", "REQ-w3ny", "SPEC-8vhv", "REQ-kkd8", "SPEC-2cmn", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "SPEC-avk3", "SPEC-7dhv", "REQ-j9tf", "SPEC-hq6t", "SPEC-k602", "SPEC-2g45", "SPEC-b8mt", "SPEC-p8th", "REQ-x7kd", "SPEC-3aqd", "SPEC-8x8h", "SPEC-zvpj", "SPEC-y9eb", "REQ-695g", "SPEC-c8zs"]
+	reqs:  ["SPEC-pjre", "SPEC-6edn", "SPEC-92k8", "REQ-w3ny", "SPEC-8vhv", "REQ-kkd8", "SPEC-2cmn", "SPEC-4vjv", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "SPEC-avk3", "SPEC-7dhv", "REQ-j9tf", "SPEC-hq6t", "SPEC-k602", "SPEC-2g45", "SPEC-b8mt", "SPEC-p8th", "REQ-x7kd", "SPEC-3aqd", "SPEC-8x8h", "SPEC-zvpj", "SPEC-y9eb", "REQ-695g", "SPEC-c8zs"]
 }
 
 nodes: "SPEC-pjre": {
@@ -286,10 +286,19 @@ nodes: "SPEC-zvpj": {
 nodes: "SPEC-2cmn": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "検査側のパスと実装側のパスを同じ差分で触ると違反になる。検査側は paths.cue の check・hard・contract に当たるパスで、「全部読む」と「要求とテストの差分だけ読む」の両方のレビューの区分を含む。mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルも検査側に数える。ただし、paths.cue で impl に当たるファイルは、そこから使われても実装側のまま数える。どちらの側にも数えないものは SPEC-y9eb と SPEC-c8zs に書く。フックの設定から呼ばれるファイルは REQ-2vgv で数える。ワークフローの run: 行から呼ばれるファイルは保留"
+	statement: "検査側のパスと実装側のパスを同じ差分で触ると違反になる。検査側は paths.cue の check・hard・contract に当たるパスで、「全部読む」と「要求とテストの差分だけ読む」の両方のレビューの区分を含む。mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルも検査側に数える。ただし、paths.cue で impl に当たるファイルは、そこから使われても実装側のまま数える。どちらの側にも数えないものは SPEC-y9eb、SPEC-c8zs、SPEC-4vjv に書く。フックの設定から呼ばれるファイルは REQ-2vgv で数える"
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-8nye", "REQ-2vgv", "REQ-695g"]
+}
+
+nodes: "SPEC-4vjv": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "SPEC-2cmn は、ワークフローの run: 行から呼ばれるファイルを、それだけでは検査側に数えない。検査側に数えたいファイルは、paths.cue に check か hard と書く"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-8nye"]
 }
 
 nodes: "SPEC-3a8s": {
@@ -667,7 +676,7 @@ nodes: "REQ-qprx": {
 nodes: "GROUP-0439": {
 	kind:  "Group"
 	title: "宣言と抽出"
-	reqs:  ["REQ-0tke", "REQ-1rkk", "REQ-26ed", "REQ-2htc", "REQ-2sa6", "REQ-3k90", "REQ-3qw6", "REQ-5y0y", "REQ-629a"]
+	reqs:  ["REQ-0tke", "REQ-1rkk", "REQ-26ed", "SPEC-85te", "REQ-2htc", "REQ-2sa6", "REQ-3k90", "REQ-3qw6", "REQ-5y0y", "REQ-629a"]
 }
 
 nodes: "REQ-0tke": {
@@ -689,9 +698,20 @@ nodes: "REQ-1rkk": {
 nodes: "REQ-26ed": {
 	kind:      "Req"
 	goal:      "GOAL-m483"
-	statement: "whyline check は、defineWorkflow か defineExtensionPoint を使うモジュールの domain を読み込み、Workflow・State・Transition・ExtensionPoint・Variant をグラフに加える。抽出結果はリポジトリに保存しない。読み込みはリポジトリの読み取りだけを許した権限で走り、通信、書き込み、子プロセスの起動はできない。Node.js の権限フラグは通信を止めないので、通信の禁止は CI では OS の隔離（コンテナやネットワーク名前空間）で保証し、手元では新しい Node.js で止まるかを先に確かめる。製品の domain は型を剥がすだけで読めるよう、erasableSyntaxOnly と拡張子つきの相対 import で書く"
+	statement: "whyline check は、defineWorkflow か defineExtensionPoint を使うモジュールの domain を読み込み、Workflow・State・Transition・ExtensionPoint・Variant をグラフに加える。抽出結果はリポジトリに保存しない。読み込みはリポジトリの読み取りだけを許した権限で走り、通信、書き込み、子プロセスの起動はできない。Node.js の権限フラグは通信を止めないので、通信の禁止は CI では OS の隔離（コンテナやネットワーク名前空間）で保証する。製品の domain は型を剥がすだけで読めるよう、erasableSyntaxOnly と拡張子つきの相対 import で書く"
 	verify:    "test"
 	category:  "function"
+}
+
+nodes: "SPEC-85te": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "手元の実行でも、REQ-26ed の読み込みの通信を止めるか。止めるなら、Node.js の権限と OS の隔離のどちらを使うか"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-26ed"]
+	mark:      "undecided"
+	issue:     381
 }
 
 nodes: "REQ-2htc": {
@@ -745,7 +765,7 @@ nodes: "REQ-629a": {
 nodes: "GROUP-0d86": {
 	kind:  "Group"
 	title: "構造の規則"
-	reqs:  ["REQ-3rch", "REQ-43k0", "REQ-47v0"]
+	reqs:  ["REQ-3rch", "REQ-43k0", "REQ-47v0", "SPEC-bg32", "SPEC-w3h1"]
 }
 
 nodes: "REQ-3rch": {
@@ -767,9 +787,29 @@ nodes: "REQ-43k0": {
 nodes: "REQ-47v0": {
 	kind:      "Req"
 	goal:      "GOAL-m483"
-	statement: "あるモジュールの状態名や種類名を、別のモジュールが文字列で直書きすると落ちる。検査の対象は比較と case の値に現れる文字列に限り、代入やログは対象にしない。比較相手の型や判別キーまで見るかは GOAL-m483 で試す。lint の規則で見つけ、規則に渡す名前は抽出結果から組み立てる。ソースを文字列として検索しない"
+	statement: "あるモジュールの状態名や種類名を、別のモジュールが文字列で直書きすると落ちる"
 	verify:    "test"
 	category:  "function"
+}
+
+nodes: "SPEC-bg32": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "REQ-47v0 の検査は、比較と case の値に現れる文字列だけを対象にする。代入やログに現れる文字列は対象にしない"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-47v0"]
+}
+
+nodes: "SPEC-w3h1": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "REQ-47v0 の検査は、文字列と比べている値の型や判別キーまで見て、状態名と関係のない比較を外すか"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-47v0"]
+	mark:      "undecided"
+	issue:     381
 }
 
 nodes: "GROUP-0rab": {

@@ -725,3 +725,22 @@ nodes: "DEC-9nqe": {
 	why: "分類（paths）がないと、検査側と実装側を同じ差分で変えても違反 0 と出て、調べて問題がなかったと読まれる。はじめからないときは、使わないと決めたのか、書いていないだけかを区別できないので、違反にせず知らせる。差分でなくなったときは、それまで止めていた変更が通るようになるので、違反にする。評価できないとして止める案は、分類を使わないリポジトリで whyline check を使えなくするので選ばない。SPEC-zvpj の、分類が空なら違反にしないことは変えない"
 	depends_on: ["REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zvpj", "SPEC-3a8s"]
 }
+
+nodes: "DEC-v0x4": {
+	kind:          "Decision"
+	title:         "ワークフローの run: 行から呼ばれるファイルは、それだけでは検査側に数えない"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "数えるには、ワークフローを読み解く実装が要る。シェルの書き方には幅があり、読み違えると正しい PR を違反にする（管理者が決めた）。呼ばれるファイルは、paths.cue に検査側と書けば数えられ、分類がなければ SPEC-zvpj の違反になる。free のフォルダーに置いて run: 行からだけ呼ぶファイルは、残る見逃し"
+	revisit_if:    "run: 行からだけ呼ばれるファイルを、製品の変更と一緒に緩めた PR が見つかったとき"
+	depends_on:    ["SPEC-4vjv", "SPEC-2cmn"]
+}
+
+nodes: "DEC-2z62": {
+	kind:          "Decision"
+	title:         "状態名や種類名の直書きは lint の規則で見つけ、規則に渡す名前は抽出結果から組み立てる"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "ソースを文字列として検索すると、代入、ログ、コメントに出る同じ語も拾い、比較と case の値だけに絞れない。名前の一覧を手で書くと、状態を足したときに直し忘れて見逃す。比べる相手の型や判別キーまで見るかは決めていない（SPEC-w3h1）"
+	depends_on:    ["REQ-47v0", "SPEC-bg32", "SPEC-w3h1", "REQ-26ed", "SPEC-85te"]
+}
