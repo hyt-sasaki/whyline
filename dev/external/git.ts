@@ -38,6 +38,28 @@ export function createOriginBranch(name: string, sha: string, options: Options) 
   return output.split("\n").some(line => line.startsWith(`*\t${refspec}\t`));
 }
 
+// ブランチ名のない状態では空文字を返す。
+export function currentBranch(options: Options) {
+  return gitOutput(["branch", "--show-current"], options).trim();
+}
+
+export function upstreamRef(branch: string, options: Options) {
+  return gitOutput(["for-each-ref", "--format=%(upstream)", "refs/heads/" + branch], options).trim();
+}
+
+function hasCommitsOutside(published: string, options: Options) {
+  return gitOutput(["rev-list", "--max-count=1", "HEAD", "--not", published], options) !== "";
+}
+
+/** origin のどのブランチにもないコミットが、いまの位置までにあるか。手元に記録された origin と比べ、通信しない。 */
+export const hasLocalCommits = (options: Options) => hasCommitsOutside("--remotes=origin", options);
+export const isAheadOfMain = (options: Options) => hasCommitsOutside("refs/remotes/origin/main", options);
+
+/** rebase の途中だけにあるフォルダー。リポジトリのルートからの相対パスか、絶対パス。 */
+export function rebaseFolders(options: Options) {
+  return gitOutput(["rev-parse", "--git-path", "rebase-merge", "--git-path", "rebase-apply"], options).trimEnd().split("\n");
+}
+
 export function extractArchive(commit: string, paths: string[], destination: string, options: Options = {}) {
   const input = execFileSync("git", ["archive", commit, ...paths], { maxBuffer: 32 * 1024 * 1024, ...options });
   const { env, timeout, maxBuffer } = options;

@@ -21,6 +21,16 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "^(Edit|Write|NotebookEdit)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(root=$(git rev-parse --show-toplevel) && cd \"$root\" && MISE_AUTO_INSTALL=false MISE_OFFLINE=true exec mise exec -- node dev/agents/require-start.ts) || exit 1",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "PostToolUse": [

@@ -5,6 +5,7 @@ import { devNull, tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test, type TestContext } from "node:test";
 import { gitOutput, localGit, noGitPrompt } from "./external/git.ts";
+import { startReminder } from "./agents/require-start.ts";
 import { start as startBranch } from "./start.ts";
 
 const startCommand = execFileSync("mise", [
@@ -67,8 +68,8 @@ function fixture(t: TestContext) {
   function start(args: string[], error?: RegExp, extra: NodeJS.ProcessEnv = {}) {
     writeFileSync(trace, "");
     const runEnv = { ...env, ...extra, GIT_TRACE: trace };
-    // mise からの引数の受け渡しは既定値、オプション付き、番号なしの 3 例で確かめる。
-    if (!error || args.length === 0) {
+    // mise からの引数の受け渡しは既定値、オプション付き、番号なしの失敗の 3 例で確かめる。
+    if (args.length ? !error : error) {
       const result = spawnSync("mise", ["run", "start", "--", ...args], {
         cwd, encoding: "utf8", timeout: 15_000, env: runEnv,
       });
@@ -76,12 +77,15 @@ function fixture(t: TestContext) {
       assert.equal(result.status, error ? 1 : 0, result.stderr);
       if (error) assert.match(result.stderr, error);
     } else {
-      assert.throws(() => startBranch(args, cwd, runEnv), error);
+      const run = () => startBranch(args, cwd, runEnv);
+      if (error) assert.throws(run, error);
+      else run();
     }
     assert.equal(existsSync(checked), false);
     return readFileSync(trace, "utf8");
   }
-  return { git, origin, start, hook, cwd, checked, parent, main, local };
+  const reminder = (path = join(cwd, "a.ts")) => startReminder(cwd, [path], env);
+  return { git, origin, start, hook, reminder, env, cwd, checked, parent, main, local };
 }
 
 test("既定と指定した比較元から同じ SHA で作成し、初回の push だけ全検査を動かさない", t => {
@@ -151,7 +155,8 @@ test("切り替えた直後に送信先が変わるか、同じ内容のコミ�
   const before = origin("show-ref");
   git("init", "-q", "--bare", "--template=", "../other.git");
   const config = join(cwd, ".git", "redirect.inc");
-  writeFileSync(config, '[remote "origin"]\n  pushurl = ../other.git\n');
+  // 取得先と push 先がそろって変わるので、2 つを比べるだけでは気づけない。
+  writeFileSync(config, '[url "../other.git"]\n  insteadOf = ../origin.git\n');
   const trace = start(["512", "--name", "redirect"], /取得先と push 先/, {
     GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "includeIf.onbranch:redirect.path", GIT_CONFIG_VALUE_0: config,
   });
@@ -165,4 +170,88 @@ test("切り替えた直後に送信先が変わるか、同じ内容のコミ�
   assert.equal(origin("show-ref"), before);
   assert.equal(git("rev-parse", "HEAD"), local);
   assert.equal(git("rev-parse", "main"), local);
+});
+
+const stopsMain = /mise run start -- <Issue の番号>/;
+const stopsBranch = /mise run start` を引数なしで/;
+
+test("着手の時刻をいま GitHub に残せるときだけ、編集を止めて残し方を出す", t => {
+  const { git, reminder, cwd, main, local } = fixture(t);
+  // 準備した main には手元だけのコミットがある。それでも main では止める。
+  assert.match(reminder() ?? "", stopsMain);
+  assert.equal(reminder(join(cwd, "../outside.ts")), undefined, "リポジトリの外");
+
+  git("switch", "-q", "--detach", main);
+  assert.match(reminder() ?? "", stopsMain, "ブランチ名がなく、origin/main にあるコミット");
+  mkdirSync(join(cwd, ".git/rebase-merge"));
+  assert.equal(reminder(), undefined, "rebase の途中");
+  rmSync(join(cwd, ".git/rebase-merge"), { recursive: true });
+  git("switch", "-q", "--detach", local);
+  assert.equal(reminder(), undefined, "ブランチ名がなく、origin/main にないコミット");
+
+  git("switch", "-q", "--no-track", "-c", "work", main);
+  git("update-ref", "refs/remotes/origin/work", main);
+  assert.match(reminder() ?? "", stopsBranch, "追跡先がなければ、同じ名前の参照があっても止める");
+  git("branch", "-q", "--set-upstream-to=origin/main");
+  assert.match(reminder() ?? "", stopsBranch, "追跡先が別の名前");
+  git("branch", "-q", "--set-upstream-to=origin/work");
+  assert.equal(reminder(), undefined, "追跡先が同じ名前");
+  git("branch", "-q", "--unset-upstream");
+  git("commit", "--allow-empty", "-qm", "next");
+  assert.equal(reminder(), undefined, "手元だけのコミット");
+
+  git("switch", "-q", "main");
+  git("remote", "rename", "origin", "elsewhere");
+  assert.equal(reminder(), undefined, "origin がない");
+});
+
+test("引数なしの start は、変更を残したままいまのブランチを記録し、手元だけのコミットは送らない", t => {
+  const { git, origin, start, reminder, cwd, parent, main } = fixture(t);
+  git("switch", "-q", "--no-track", "-c", "work", main);
+  writeFileSync(join(cwd, "work.txt"), "作業中");
+  assert.match(reminder() ?? "", stopsBranch);
+  assert.throws(() => start([], undefined, { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "remote.origin.pushurl", GIT_CONFIG_VALUE_0: cwd }),
+    /取得先と push 先/);
+  assert.doesNotMatch(start([]), /git switch /);
+  assert.equal(origin("rev-parse", "refs/heads/work"), main);
+  assert.equal(readFileSync(join(cwd, "work.txt"), "utf8"), "作業中");
+  assert.equal(reminder(), undefined);
+
+  // origin に同じ名前のブランチがあれば、上書きせずに追跡先だけを設定する。
+  origin("update-ref", "refs/heads/taken", parent);
+  git("switch", "-q", "--no-track", "-c", "taken", main);
+  assert.doesNotMatch(start([]), /git push /);
+  assert.equal(origin("rev-parse", "refs/heads/taken"), parent);
+  assert.equal(git("rev-parse", "--abbrev-ref", "@{upstream}"), "origin/taken");
+
+  git("switch", "-q", "--no-track", "-c", "late", main);
+  git("commit", "--allow-empty", "-qm", "next");
+  const before = origin("show-ref");
+  assert.throws(() => start([]), /手元だけのコミット.*git push -u origin late/);
+  git("switch", "-q", "--detach");
+  assert.throws(() => start([]), /使い方/);
+  assert.equal(origin("show-ref"), before);
+});
+
+test("Claude Code と Codex の設定のコマンドが、記録のない編集を止める", t => {
+  const { git, cwd, env, main } = fixture(t);
+  git("switch", "-q", "--no-track", "-c", "work", main);
+  for (const [file, tool, input] of [
+    [".claude/settings.json", "Write", { file_path: join(cwd, "a.ts"), content: "" }],
+    [".codex/hooks.json", "apply_patch", { command: "*** Begin Patch\n*** Add File: a.ts\n+a\n*** End Patch" }],
+  ] as const) {
+    const groups: { matcher: string; hooks: { command: string }[] }[] =
+      JSON.parse(readFileSync(join(import.meta.dirname, "..", file), "utf8")).hooks.PreToolUse;
+    const commands = groups.filter(({ matcher }) => new RegExp(matcher).test(tool))
+      .flatMap(({ hooks }) => hooks.map(({ command }) => command)).filter(command => command.includes("require-start"));
+    assert.equal(commands.length, 1, file);
+    const result = spawnSync("/bin/sh", ["-c", commands[0]], {
+      cwd, env, encoding: "utf8", timeout: 15_000,
+      input: JSON.stringify({ cwd, hook_event_name: "PreToolUse", tool_name: tool, tool_input: input }),
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const { permissionDecision, permissionDecisionReason } = JSON.parse(result.stdout).hookSpecificOutput;
+    assert.equal(permissionDecision, "deny");
+    assert.match(permissionDecisionReason, stopsBranch);
+  }
 });
