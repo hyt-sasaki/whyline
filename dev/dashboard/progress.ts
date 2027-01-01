@@ -31,22 +31,29 @@ function verified(r: Requirement) {
   return r.mark !== "undecided" && (r.state === "tested" || r.state === "confirmed");
 }
 
-export function count(reqs: Requirement[], goal?: string): Counts {
+// 分数と「残りの要件」の両方が、ここで求めた残りを使う。own は、要件自身が残っているかどうか。
+function judge(reqs: Requirement[], goal?: string) {
   // 別の目的の仕様や、複数の要件に共通する仕様もある。目的で絞る前に、要件ごとにまとめる。
-  const allVerified = new Map<string, boolean>();
+  const specs = new Map<string, Requirement[]>();
   for (const spec of reqs) {
     if (spec.mark === "may") continue;
-    for (const id of spec.serves ?? []) {
-      allVerified.set(id, (allVerified.get(id) ?? true) && verified(spec));
-    }
+    for (const id of spec.serves ?? []) specs.set(id, [...specs.get(id) ?? [], spec]);
   }
   const units = reqs.filter(r => (goal === undefined || r.goal === goal) && !r.serves?.length && r.mark !== "may");
-  const counted = units.filter(r => {
+  const rest = units.flatMap(requirement => {
+    const linked = specs.get(requirement.id);
     // 仕様で確かめる要件には専用の検査ファイルを求めない。自身の実装待ちや手動確認は残る。
-    if (r.state === "pending" || r.state === "manual") return false;
-    return allVerified.get(r.id) ?? verified(r);
-  }).length;
-  return { reqTotal: units.length, counted };
+    const own = requirement.state === "pending" || requirement.state === "manual" || !linked && !verified(requirement);
+    const unfinished = (linked ?? []).filter(spec => !verified(spec));
+    return own || unfinished.length ? [{ requirement, own, specs: unfinished }] : [];
+  });
+  return { units, rest };
+}
+export const remaining = (reqs: Requirement[], goal: string) => judge(reqs, goal).rest;
+
+export function count(reqs: Requirement[], goal?: string): Counts {
+  const { units, rest } = judge(reqs, goal);
+  return { reqTotal: units.length, counted: units.length - rest.length };
 }
 
 function readLedger(files: string[]): Ledger {

@@ -7,7 +7,8 @@ export type Issue = {
   node_id: string; title: string; body: string | null; user: { login: string } | null;
   created_at: string; closed_at: string | null; labels: { name: string }[];
   repository_url: string; sub_issues_summary?: { total: number; completed: number };
-  issue_dependencies_summary?: { blocked_by: number };
+  // blocked_by は開いている相手だけ、total_blocked_by は閉じた相手も数える。
+  issue_dependencies_summary?: { blocked_by: number; total_blocked_by: number };
 };
 
 export type Comment = { user: { login: string } | null; body: string | null; created_at: string };

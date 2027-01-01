@@ -27,7 +27,6 @@ export const partners: Partner[] = [
   { name: "GitHub", places: [
     "dev/github/", ".github/", "src/template/ci/github.yml", "acceptance/SPEC-80xn.github-workflow.test.ts",
   ] },
-  { name: "GitHub Pages", places: ["dev/dashboard/state.ts"] },
   { name: "CUE", commands: ["cue"], places: [
     workflows + "required-checks.ts", workflows + "review-route.yml", "fixtures/id-body.test.ts",
   ] },
