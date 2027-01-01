@@ -301,3 +301,11 @@ rules: "RULE-n6d2": {
 	why_prose: "機械では決められない"
 	broken:    []
 }
+
+rules: "RULE-n5w2": {
+	category:  "進め方"
+	assumes:   "model"
+	tested_on: []
+	why_prose: "機械では決められない"
+	broken:    []
+}

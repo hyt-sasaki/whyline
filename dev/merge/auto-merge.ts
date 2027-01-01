@@ -1,10 +1,10 @@
 import { setTimeout } from "node:timers/promises";
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
-import { references } from "../dashboard/data.ts";
 import { sha, turn } from "../dashboard/turn.ts";
 import { readPull, validId, type PullDetail } from "../github/responses.ts";
 import { github, repo, type Api } from "../github/api.ts";
 import { checkMergeSource, readWorkflowEvent, writeWorkflowOutput } from "../github/ci.ts";
+import { readDecision } from "../issue-pr/body.ts";
 import { mergeTarget, validTarget, type Candidate, type Completion, type Target } from "./merge-target.ts";
 import { autoRoute } from "./review-route.ts";
 
@@ -30,19 +30,15 @@ function samePull(pr: PullDetail, target: Target) {
     Array.isArray(pr.labels) && pr.labels.every(label => typeof label.name === "string" && label.name.toLowerCase() !== "gate-override");
 }
 
+// 3 行がそろい、決めることが残っていないときだけ、自動でマージしてよい。
 function decisions(body: string | null) {
-  if (typeof body !== "string") return;
-  const sections = body.replace(/<!--[^]*?-->/g, "").split(/^##[ \t]+/m).slice(1)
-    .filter(section => /^判断してほしいこと[ \t]*\r?\n/.test(section));
-  if (sections.length !== 1) return;
-  const fields = sections[0].trim().split(/\r?\n/).slice(1).filter(line => line.trim());
-  const [merge, before, decision] = fields.map(line => line.replace(/^ {0,3}[-*+][ \t]+/, "").trimEnd());
-  if (fields.length !== 3 || !/^マージしてよいか[ \t]*[：:][ \t]*よい/.test(merge) ||
-      !/^決めてほしいこと(?:、後に回したこと)?[ \t]*[：:][ \t]*なし$/.test(decision) ||
-      !/^先に入れる[ \t]+PR[ \t]*[：:][ \t]*(?:なし|#[1-9]\d*)/.test(before)) return;
-  const ids = references(body, "before");
-  if (before.includes("#") && !ids.length) return;
-  return ids;
+  const { lines, merge, before } = readDecision(body);
+  const [, first, rest] = lines;
+  if (lines.length !== 3 || merge !== "よい" ||
+      !/^決めてほしいこと(?:、後に回したこと)?[ \t]*[：:][ \t]*なし$/.test(rest) ||
+      !/^先に入れる[ \t]+PR[ \t]*[：:][ \t]*(?:なし|#[1-9]\d*)/.test(first)) return;
+  if (first.includes("#") && !before.length) return;
+  return before;
 }
 
 class MergeError extends Error {}

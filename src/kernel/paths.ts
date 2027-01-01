@@ -11,6 +11,11 @@ export function matchesPrefix(path: string, prefix: string) {
   return prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix;
 }
 
+/** 分類が 1 行以上あったのに、1 行もなくなる変更か。 */
+export function losesPaths(before: Record<string, string>, after: Record<string, string>) {
+  return Object.keys(before).length > 0 && Object.keys(after).length === 0;
+}
+
 export function pathMismatches(paths: Record<string, string>, kinds: Record<string, string>, head: string[]) {
   const matches = (prefix: string) => head.some((path) => matchesPrefix(path, prefix));
   const unmatchedPrefixes = Object.keys({ ...paths, ...kinds }).filter((prefix) => {
