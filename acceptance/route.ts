@@ -14,7 +14,10 @@ export const paths = (rules: string) => ledger(
   `paths: "acceptance/": "contract"`,
   `paths: "src/": "impl"`,
   `paths: "docs/": "free"`,
+  `reads: {"ledger/": "summary", "src/": "drift", "src/auth/": "diff", "docs/": "drift"}`,
 );
+/** 人が差分を読む区分。read-all は、#640 の 3 本目で whyline route が出さなくなる古い名前で、4 本目で消す。 */
+export const READ_DIFF = /^(?:diff|read-all)$/;
 const BASE = {
   "ledger/ledger.cue": ledger(GOAL, REQ, GROUP),
   "ledger/paths.cue": paths("check"),
