@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, cpSync, mkdirSync, mkdtempDisposableSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -40,8 +40,10 @@ export function bundle(out: string): string {
   writeFileSync(join(kit, "THIRD_PARTY_LICENSES.txt"), licenses(modules, join(import.meta.dirname, "licenses")));
 
   mkdirSync(join(kit, "bin"));
-  symlinkSync("../dist/main.js", join(kit, "bin/whyline"));
-  chmodSync(join(kit, "dist/main.js"), 0o755);
+  for (const [command, file] of Object.entries<string>(JSON.parse(readFileSync(join(kit, "package.json"), "utf8")).bin)) {
+    symlinkSync(join("..", file), join(kit, "bin", command));
+    chmodSync(join(kit, file), 0o755);
+  }
   mkdirSync(out, { recursive: true });
   const file = join(out, name + ".tar.gz");
   writeFileSync(file, gzipSync(archive(temp.path, name), { level: 9 }));
