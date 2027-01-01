@@ -19,7 +19,7 @@ export const shipped: Row[] = [
   { prefix: "README.md", reason: "導入する人向けの案内。開発の手順は AGENTS.md に書いている。" },
   { prefix: "package.json", use: [{ file: "src/kernel/changes.ts", name: 'read("package.json")' }] },
   // 拡張子と、dist/ に移すかどうかは検査側の PR で決めるので、この一覧と一緒には直せない。どちらの場所でもよい。
-  { prefix: ["config/", "dist/config/"], files: "dependency-cruiser.*", use: [{ file: "dev/deps-diff.ts", name: "config/dependency-cruiser." }] },
+  { prefix: ["config/", "dist/config/", "apm/config/"], files: "dependency-cruiser.*", use: [{ file: "dev/deps-diff.ts", name: "config/dependency-cruiser." }] },
   { prefix: "dist/", use: [{ file: "mise.toml", name: "node src/main.ts check" }] },
   { prefix: "ledger/schema.cue", use: [{ file: "src/tools/test.ts", name: "ledger/schema.cue" }] },
   { prefix: "rules/", files: "*.rq", use: [
@@ -27,8 +27,8 @@ export const shipped: Row[] = [
     { file: "src/tools/check.ts", name: 'endsWith(".rq")' },
   ] },
   { prefix: "rules/policy/shell.rego", use: [{ file: "policy/shell.rego", name: "import data.whyline.shell" }] },
-  { prefix: "config/tsconfig.json", use: [{ file: "tsconfig.json", name: "./config/tsconfig.json" }] },
-  { prefix: "config/layers/", reason: "3 層の構成を選ぶ製品向けのサンプル。whyline 自身はこの構成を取らない（DEC-w4rn）。" },
+  { prefix: ["config/tsconfig.json", "apm/config/tsconfig.json"], use: [{ file: "tsconfig.json", name: "config/tsconfig.json" }] },
+  { prefix: ["config/layers/", "apm/config/layers/"], reason: "3 層の構成を選ぶ製品向けのサンプル。whyline 自身はこの構成を取らない（DEC-w4rn）。" },
   { prefix: "src/template/", reason: "新しいプロジェクトの初期化時にコピーする雛形。配布後の動作はシナリオで検査する。" },
   skill("whyline-upstream"),
   skill("whyline-change"),
