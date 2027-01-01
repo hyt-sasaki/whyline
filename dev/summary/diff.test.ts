@@ -54,6 +54,7 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
     ["文字列の中の、記号の隣の空白を変える", found({ [file]: {
       before: 'test("値", () => { assert.equal(run(), "a ,b"); });\n', after: 'test("値", () => { assert.equal(run(), "a,b"); });\n',
     } }), { changed: here("値") }],
+    ["正規表現の中の空白だけを変える", found({ [file]: { before: 'test("値", () => { assert.doesNotMatch(run(), /git push /); });\n', after: 'test("値", () => { assert.doesNotMatch(run(), /git push  /); });\n' } }), { changed: here("値") }],
     ["名前を受け取らない import を足す", edited(swap("const cases", 'import "./stub.ts";\nconst cases')),
       { shared: [`${file}（import "./stub.ts" を足した）`] }],
     ["名前を受け取らない import を消す", found({ [file]: { before: 'import "./setup.ts";\n' + source, after: source } }),
@@ -100,6 +101,7 @@ test("summary:diff は、公開する形、コマンド、要件の前後を出�
   const ledger = (statement: string) => `package ledger\nnodes: "REQ-0001": {kind: "Req", statement: "${statement}"}\n`;
   const marker = "ledger/pending/REQ-0001.cue";
   const main = (usage: string) => `console.error("${usage}");\nprocess.exitCode = 2;\n`;
+  const input = (type: string) => `import type { ${type} as Input } from "node:fs";\nexport function size(value: Input) { return String(value.size); }\n`;
   const author = ["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid"];
   createRepo(root, {
     base: {
@@ -107,12 +109,14 @@ test("summary:diff は、公開する形、コマンド、要件の前後を出�
       [marker]: "package ledger\n",
       "src/main.ts": main("cannot evaluate: Usage: whyline init | whyline check"),
       "src/a.ts": "export function kept(a: number) { return a; }\nexport function grown(a: string) { return a; }\nexport const gone = 1;\n",
+      "src/b.ts": input("Stats"),
       "apm/SKILL.md": "a\n",
     },
     change: {
       "ledger/reqs.cue": ledger("後の文"),
       "src/main.ts": main("cannot evaluate: Usage: whyline init | whyline check [--base <ref>]"),
       "src/a.ts": "export function kept(a: number) { return a + 1; }\nexport function grown(a: string, b = 1) { return a + b; }\n",
+      "src/b.ts": input("BigIntStats"),
       "apm/SKILL.md": "a\nb\n",
     },
   });
@@ -123,16 +127,17 @@ test("summary:diff は、公開する形、コマンド、要件の前後を出�
   assert.equal(status, 0, stdout + stderr);
   assert.match(stdout, /- 消したテストのファイル：0 件\n/);
   assert.match(stdout, /- なくなったもの：1 件\n {2}- src\/a\.ts の gone：/);
-  assert.match(stdout, /- 変わったもの：2 件\n {2}- コマンド whyline check\n {2}- src\/a\.ts の grown\n/);
+  assert.match(stdout, /- 変わったもの：3 件\n {2}- コマンド whyline check\n {2}- src\/a\.ts の grown\n {2}- src\/b\.ts の size\n/);
   assert.match(stdout, /^- .*grown\(a: string\): string;\n\+ .*grown\(a: string, b\?: number\): string;$/m);
+  assert.match(stdout, /^- .*（Input は node:fs の Stats）\n\+ .*（Input は node:fs の BigIntStats）$/m);
   assert.match(stdout, /apm\/SKILL\.md（\+1 −0 行）/);
   assert.match(stdout, /- 実装待ちの印が外れた要件と仕様：1 件\n {2}- REQ-0001：後の文\n/);
   assert.match(stdout, /REQ-0001 の statement\n\n```diff\n- 前の文\n\+ 後の文\n```/);
   assert.doesNotMatch(stdout, /kept|比べられない/);
   writeFileSync(join(root, "src/main.ts"), main("使い方を出さない"));
   gitOutput([...author, "commit", "-qam", "fixture"], { cwd: root });
-  const unreadable = run("origin/main", "HEAD");
+  const unreadable = run("HEAD", "HEAD");
   assert.equal(unreadable.status, 1, unreadable.stdout);
   assert.match(unreadable.stdout, /## インターフェース\n\n\*\*比べられない\*\*：whyline の使い方を読めません/);
-  assert.match(unreadable.stdout, /REQ-0001 の statement/);
+  assert.match(unreadable.stdout, /## 変わった要件と決定\n\n- 実装待ちの印が外れた要件と仕様：0 件/);
 });

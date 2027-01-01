@@ -26,21 +26,22 @@ const script = /\.[cm]?[jt]s$/;
 type Test = { name: string; top: boolean; flags: Set<string>; lines: number; text: string };
 type Parsed = { tests: Map<string, Test>; rest: string; imports: Map<string, string>; effects: Set<string> };
 
-/** コメントと、文字列の外の空白の違いを除く。 */
-function plain(source: string, skip: [number, number][], from: number, to: number) {
+type Part = { start: number; end: number; comment: boolean };
+
+/** コメントと、文字列や正規表現の外の空白の違いを除く。 */
+function plain(source: string, parts: Part[], from: number, to: number) {
   let text = "";
   let code = "";
   let at = from;
-  // 空白をそろえるのは文字列の外だけ。文字列の中の空白は、比べる値の違いになる。
+  // 空白をそろえるのは文字列と正規表現の外だけ。中の空白は、比べる値の違いになる。
   const flush = () => {
     text += code.replace(/\s+/g, " ").replace(/\s+([,)\]}])|([([{])\s+/g, "$1$2");
     code = "";
   };
-  for (const [start, end] of skip) {
+  for (const { start, end, comment } of parts) {
     if (start < at || end > to) continue;
     code += source.slice(at, start);
-    // 文字列はそのまま残し、コメントは消す。
-    if (/^["'`]/.test(source.slice(start, start + 1))) {
+    if (!comment) {
       flush();
       text += source.slice(start, end);
     }
@@ -61,13 +62,13 @@ function parse(path: string, source: string | undefined): Parsed {
   if (source === undefined || !script.test(path)) return { tests, imports, effects, rest: source ?? "" };
   const ast = parseScript(path, source);
   const { program, comments } = ast;
-  const kept: [number, number][] = comments.map(({ start, end }) => [start, end]);
+  const kept: Part[] = comments.map(({ start, end }) => ({ start, end, comment: true }));
   const calls: { start: number; title: number; end: number; test: Test }[] = [];
   const open: { start: number; test: Test }[] = [];
   const text = (node: { start: number; end: number }) => source.slice(node.start, node.end);
   visit(ast, {
-    Literal: node => { if (typeof node.value === "string") kept.push([node.start, node.end]); },
-    TemplateLiteral: node => { kept.push([node.start, node.end]); },
+    Literal: ({ start, end }) => { kept.push({ start, end, comment: false }); },
+    TemplateLiteral: ({ start, end }) => { kept.push({ start, end, comment: false }); },
     ImportDeclaration: node => {
       // 名前を受け取らない import は、読み込むだけでテストの動きを変えられる。
       if (!node.specifiers.length) effects.add(node.source.value);
@@ -101,7 +102,7 @@ function parse(path: string, source: string | undefined): Parsed {
     },
     "CallExpression:exit": node => { if (open.at(-1)?.start === node.start) open.pop(); },
   });
-  kept.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  kept.sort((a, b) => a.start - b.start || b.end - a.end);
   for (const { title, end, test } of calls) test.text = plain(source, kept, title, end);
   const outside: string[] = [];
   let at = 0;
