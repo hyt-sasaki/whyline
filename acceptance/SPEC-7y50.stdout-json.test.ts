@@ -17,7 +17,7 @@ test("受け入れテストが文を出しても、whyline test の標準出力�
 });
 
 test("whyline init がうまくいったとき、標準エラーには何も出さない", () => {
-  const run = cli(makeRepo({ "README.md": "# product\n" }), ["init"]);
+  const run = cli(makeRepo({ "README.md": "# product\n" }), ["init"], { env: { NODE_NO_WARNINGS: "1" } }); // Older Node.js versions print their own warnings there.
 
   assert.equal(run.status, 0, run.stderr);
   assert.equal(run.stderr, "");

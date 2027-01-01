@@ -137,7 +137,7 @@ export function assertClean(run: Run, context = "whyline check"): void {
 }
 
 /** Run `whyline <args>` with the repository as the working directory. */
-export function cli(cwd: string, args: string[], { input, env, kit = KIT }: { input?: string; env?: { PATH?: string }; kit?: string } = {}): Run {
+export function cli(cwd: string, args: string[], { input, env, kit = KIT }: { input?: string; env?: { PATH?: string; NODE_NO_WARNINGS?: string }; kit?: string } = {}): Run {
   const r = spawnSync(process.execPath, [join(kit, "src/main.ts"), ...args], {
     cwd,
     env: { ...process.env, ...env },

@@ -467,6 +467,16 @@ nodes: "DEC-7qhm": {
 	depends_on:    ["SPEC-5wnr"]
 }
 
+nodes: "DEC-eh3s": {
+	kind:          "Decision"
+	title:         "止まったときと失敗したときは、起きたことと次にすることを書く。標準出力は JSON だけにそろえる"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "空のリポジトリから立ち上げた 4 つのエージェントは、init が何も出さないので、4 つとも、何ができたかを別のコマンドで調べた。最初のコミットの前の check は、英語の内部の名前だけで止まった（#446）。次にすることを標準エラーに文で出す案は、標準エラーを捨てると手順も消え、2 つを混ぜて受け取る道具では JSON を読めなくなるので採らない"
+	revisit_if:    "人が出力を直接読む場面で、JSON では読みにくくて困った例が出たとき"
+	depends_on:    ["REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31"]
+}
+
 nodes: "DEC-54cd": {
 	kind:          "Decision"
 	title:         "whyline check は、変更の検査がどのコミットの範囲を見たかを毎回出す"
@@ -754,14 +764,4 @@ nodes: "DEC-q9tx": {
 	reversibility: "easy"
 	why:           "GOAL を始めると、その要件と仕様のすべてに受け入れテストが要る（REQ-f8py）。GOAL-m483 はまだ 14 件にテストがなく、細かい仕様はこれから決める（DEC-h2vq）。GOAL-ajzv と GOAL-hnsk は、始める条件に当たる出来事があっても、同時に進めると手が分かれるので GOAL-m483 のあとに回す。準備が済むまで M1 を進行中のままにすると、M1 の残りと次の準備を見分けられない"
 	revisit_if:    "GOAL-m483 の要件と仕様に、受け入れテストがそろったとき"
-}
-
-nodes: "DEC-eh3s": {
-	kind:          "Decision"
-	title:         "止まったときと失敗したときは、起きたことと次にすることを書く。標準出力は JSON だけにそろえる"
-	status:        "agreed"
-	reversibility: "easy"
-	why:           "空のリポジトリから立ち上げた 4 つのエージェントは、init が何も出さないので、4 つとも、何ができたかを別のコマンドで調べた。最初のコミットの前の check は、英語の内部の名前だけで止まった（#446）。次にすることを標準エラーに文で出す案は、標準エラーを捨てると手順も消え、2 つを混ぜて受け取る道具では JSON を読めなくなるので採らない"
-	revisit_if:    "人が出力を直接読む場面で、JSON では読みにくくて困った例が出たとき"
-	depends_on:    ["REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31"]
 }
