@@ -105,11 +105,38 @@ test("GitHub で動くようになった検査、動かなくなった検査、�
   assert.deepEqual(changedChecks(root, "HEAD"), [row("check:tests", true, true)]);
 });
 
+test("止めてあった検査を動かす条件に変えると、前は動いていなかった検査として拾う", () => {
+  const before = (job: string) => changedTasks(job, 'if: false, steps: [{ run: "mise run check:deps" }]');
+  const row = (before: boolean) => [{ path: "check:deps", before, after: true, task: true }];
+  // ジョブの if、ステップの if、先に動くジョブの if の順。
+  assert.deepEqual(before('if: true, steps: [{ run: "mise run check:deps" }]'), row(false));
+  assert.deepEqual(before('if: false, steps: [{ if: "always()", run: "mise run check:deps" }]'), row(false));
+  const needs = (condition: string) => [`if: ${condition}, steps: []`, 'needs: [job0], steps: [{ run: "mise run check:deps" }]'];
+  assert.deepEqual(changedTasks(needs("true"), needs("false")), row(false));
+  // 条件が同じなら拾わない。同じ検査を動かす場所が増え、条件が違えば拾う。
+  assert.deepEqual(before('if: false, name: deps, steps: [{ run: "mise run check:deps" }]'), []);
+  const twice = ['if: false, steps: [{ run: "mise run check:deps" }]', 'steps: [{ run: "mise run check:deps" }]'];
+  assert.deepEqual(changedTasks(twice, twice[0]), row(false));
+  assert.deepEqual(changedTasks([twice[0].replace("false", "true"), twice[1]], twice), row(false));
+  // 動かなくなった検査は、消えた検査として拾う。
+  assert.deepEqual(before("if: false, steps: []"), [{ path: "check:deps", before: true, after: false, task: true }]);
+});
+
+/** ジョブを before から after に変えたときに、拾う検査。 */
+function changedTasks(after: string | string[], before: string | string[]) {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), "whyline-tasks-"));
+  const root = join(tmp.path, "repo");
+  const files = (jobs: string | string[]) => ({ ".github/workflows/check.yml": workflow(...[jobs].flat()), "mise.toml": tasks({ ci: [] }) });
+  createRepo(root, { base: files(before), change: files(after) });
+  return changedChecks(root, "HEAD^", "HEAD");
+}
+
 test("GitHub で動く検査を読み取れない書き方があれば、増えていないと取り違えずに、読めなかった所と読める書き方を出して止まる", () => {
   const check = workflow(steps("check:ci"), "steps: [{ run: '[[ \"${{ needs.a.result }}\" == success ]]' }]");
   const mise = tasks({ ci: ["check:deps"] });
   assert.deepEqual([...checkTasks(check, mise).keys()], ["setup", "check:deps"]);
-  for (const line of ["mise run check:ci ::: check:lint", "mise run check:ci -- --all", "mise r check:ci", "mise check:ci", "node deps.ts", "[[ -f a ]] || node deps.ts"]) {
+  for (const line of ["mise run check:ci ::: check:lint", "mise run check:ci -- --all", "mise r check:ci", "mise check:ci", "node deps.ts", "[[ -f a ]] || node deps.ts",
+    "[[ -f a ]] && mise run check:lint && [[ -f b ]]", "[[ -f a ]]; mise run check:lint; [[ -f b ]]", "[[ $(mise run check:lint) == ok ]]"]) {
     assert.throws(() => checkTasks(workflow(steps("check:ci").replace("mise run check:ci", line)), mise),
       ({ message }) => message.includes("check.yml から読み取れません：" + line) && message.includes("`mise run <名前>`"), line);
   }
@@ -122,7 +149,11 @@ test("GitHub で動く検査を読み取れない書き方があれば、増え�
   const matrix = (text: string) => workflow(`strategy: { matrix: { ${text} } }, ${steps("${{ matrix.task }}")}`);
   assert.throws(() => checkTasks(matrix("name: [check:ci]"), mise), /matrix\.task/);
   assert.throws(() => checkTasks(matrix("task: [check:ci], include: [{ task: check:lint }]"), mise), /matrix\.task/);
-  assert.throws(() => checkTasks("jobs: { a: { uses: ./.github/workflows/b.yml } }\n", mise), /uses: /);
+  assert.throws(() => checkTasks(matrix("task: [check:ci], os: [a, b]"), mise), /matrix\.task/);
+  assert.throws(() => checkTasks("jobs: { a: { uses: ./.github/workflows/b.yml } }\n", mise), /a の uses\n読める書き方は/);
+  for (const [step, found] of [["uses: ./.github/actions/b", "uses: ./.github/actions/b"], ["run: mise run check:ci, shell: bash", "shell"]]) {
+    assert.throws(() => checkTasks(workflow(`steps: [{ ${step} }]`), mise), ({ message }) => message.includes("ステップの " + found + "\n読める書き方は"), step);
+  }
 });
 
 test("実装待ちだけ起動回数の記入欄に替え、ほかのテストの増減も残す", () => {

@@ -38,8 +38,12 @@ function changedTasks(root: string, base: string, head?: string): Change[] {
   const now = head ? filesIn(head)
     : checkTaskFiles.map(path => existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : undefined);
   const before = checkTasks(old[0], old[1]), after = checkTasks(now[0], now[1]);
-  return [...new Set([...before.keys(), ...after.keys()])].filter(name => before.get(name) !== after.get(name))
-    .map(path => ({ path, before: before.has(path), after: after.has(path), task: true }));
+  return [...new Set([...before.keys(), ...after.keys()])].flatMap(path => {
+    const [old, now] = [before.get(path), after.get(path)];
+    // 動かす条件が変わったら、前は動いていなかったとみなす。条件の中身は読まないので、少なく数えるよりは多く数える。
+    const ran = !!old && (!now || old.when === now.when);
+    return ran && old.command === now?.command ? [] : [{ path, before: ran, after: !!now, task: true }];
+  });
 }
 
 /** 測る物の一覧。変わったテストと、GitHub で動くかコマンドが変わった検査。 */
