@@ -3,7 +3,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { exportCue } from "./external/cue.ts";
-import { extractArchive, gitOutput, headCommand, offlineGit } from "./external/git.ts";
+import { gitOutput, headCommand } from "./external/git.ts";
 import type { TestTime } from "./weekly-reporter.ts";
 
 // One JSON line per completed main check, including the two durations for #41.
@@ -167,16 +167,12 @@ export function weeklyModelRules(commit: string, cwd = process.cwd()): Section {
 }
 
 async function countCommit(cwd: string, commit: string) {
-  const dir = mkdtempSync(join(tmpdir(), "whyline-src-"));
   try {
-    extractArchive(commit, ["src"], dir, { cwd, env: { ...process.env, ...offlineGit }, stdio: "pipe", timeout: 15_000 });
     // metrics が前回の記録だけを読むときは、行数を数える構文解析器を読み込まない。
-    const { sourceLines } = await import("./external/source-lines.ts");
-    return sourceLines(dir);
+    const { sourceLinesAt } = await import("./external/source-lines.ts");
+    return sourceLinesAt(cwd, commit);
   } catch {
     return undefined;
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
   }
 }
 

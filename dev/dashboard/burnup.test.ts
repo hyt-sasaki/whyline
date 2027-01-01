@@ -8,6 +8,7 @@ import { readAssignments, tableFile } from "./assignments.ts";
 import { generate } from "./dashboard.ts";
 import { dashboard } from "./data.ts";
 import { burnupFixture, burnupTime } from "./fixture.ts";
+import { dailyCommits } from "./history.ts";
 import { html } from "./html.ts";
 import { progressHistory } from "./progress.ts";
 
@@ -69,7 +70,7 @@ test("第 1 親の #85 以降を日本時間で日ごとに数える。追加、
   const checked = commit("2026-12-26T01:00:00Z", [linked]);
   const head = commit("2026-12-26T15:00:00Z", [checked]);
   const assignments = readAssignments();
-  const history = progressHistory(head, assignments, dir.path);
+  const history = progressHistory(dailyCommits(head, dir.path), assignments, dir.path);
   assert.equal(history.date, "2026-12-27");
   assert.deepEqual(history.past.map(p => [p.date, p.goals?.get("goal") ?? null]), [
     ["2026-12-18", { counted: 1, reqTotal: 2 }], ["2026-12-19", { counted: 3, reqTotal: 4 }],
@@ -78,7 +79,7 @@ test("第 1 親の #85 以降を日本時間で日ごとに数える。追加、
     ["2026-12-25", { counted: 0, reqTotal: 2 }], ["2026-12-26", { counted: 2, reqTotal: 2 }],
   ]);
   assert.equal(history.past[4].goals, null);
-  assert.deepEqual(progressHistory(branch, assignments, dir.path), { date: "2026-12-17", past: [], truncated: true });
+  assert.deepEqual(progressHistory(dailyCommits(branch, dir.path), assignments, dir.path), { date: "2026-12-17", past: [], truncated: true });
 });
 
 test("ページの分数が最後の点になる。読めない日を挟む線と帯を分け、数値を比較用 JSON に残さない", () => {

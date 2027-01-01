@@ -94,6 +94,12 @@ export function mapFixture() {
     head: hash(205), commands: ["init", "check", "query", "test"],
     assignments: readAssignments(),
     history: { date: "2026-12-22", past: [], truncated: false },
+    limits: [
+      { name: "AGENTS.md", points: [
+        { date: "2026-12-18", value: 146 }, { date: "2026-12-20", value: 58, limit: 60 }, { date: "2026-12-22", value: 60, limit: 60 }] },
+      { name: "検査の判定ロジック（L1）", points: [
+        { date: "2026-12-18", value: 70 }, { date: "2026-12-20", value: 90, limit: 300 }, { date: "2026-12-22", value: 124, limit: 300 }] },
+    ],
     requirements: counts.flatMap(([goal, tested, length], stage) => Array.from({ length }, (_, i): Requirement => ({
       id: `REQ-${stage}${String(i).padStart(3, "0")}`, goal, statement: `M${stage + 1} の要件 ${i + 1}`,
       state: i < tested ? "tested" : stage ? "planned" : "untested",

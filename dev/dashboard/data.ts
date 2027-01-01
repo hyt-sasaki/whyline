@@ -61,7 +61,7 @@ export function dashboard(api: Api, now: number, source?: Project) {
   if (issues.some(i => i.repository_url !== repositoryUrl)) throw new Error("Issue の公開元を確認できません。");
   const byId = new Map(issues.map(i => [i.number, i]));
   const roadmapData = roadmap(api, issues, true);
-  const { head, commands, assignments, requirements, history } = source ?? project();
+  const { head, commands, assignments, requirements, history, limits } = source ?? project();
   const check = mainCheck(api, head);
   const stages = roadmapData.stages.map(stage => {
     const assigned = issues.filter(i => i.milestone?.number === stage.number);
@@ -153,7 +153,7 @@ export function dashboard(api: Api, now: number, source?: Project) {
   const weekly = weeks(now, issues, pulls, merged => {
     try { return reviewAverage(api, merged); } catch { return null; }
   });
-  return { now, head, commands, check, assignments, requirements, history, issues, byId, pulls, board, slices, tree, ready, changes, lanes,
+  return { now, head, commands, check, assignments, requirements, history, limits, issues, byId, pulls, board, slices, tree, ready, changes, lanes,
     decisions, inPlace, category, linked, active, weekly };
 }
 export type Dashboard = ReturnType<typeof dashboard>;
