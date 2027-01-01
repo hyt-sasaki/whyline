@@ -1,13 +1,12 @@
 import { existsSync } from "node:fs";
-import { resolve, sep } from "node:path";
-import { deny, parseHook, readPreToolUse } from "../../src/external/agent-hook.ts";
-import { physicalPath } from "../../src/external/symlinks.ts";
+import { resolve } from "node:path";
+import { deny, hookTargets, readPreToolUse } from "../../src/kernel/edit-hook.ts";
 import { currentBranch, gitOutput, hasCommitsOutside, rebaseFolders, upstreamRef } from "../external/git.ts";
 
-/** 着手の時刻をいま GitHub に残せるのに残っていなければ、残し方を返す。手元の Git だけを読み、通信しない。 */
+/** 着手の時刻をいま GitHub に残せるのに残っていなければ、残し方を返す。paths は、リポジトリの中の編集するファイル。手元の Git だけを読み、通信しない。 */
 export function startReminder(root: string, paths: string[], env: NodeJS.ProcessEnv) {
   const options = { cwd: root, env, stdio: "pipe", timeout: 3_000 } as const;
-  if (!paths.some(path => path.startsWith(root + sep))) return;
+  if (!paths.length) return;
   if (!gitOutput(["remote"], options).split("\n").includes("origin")) return;
 
   const branch = currentBranch(options);
@@ -30,9 +29,8 @@ export function startReminder(root: string, paths: string[], env: NodeJS.Process
 
 if (import.meta.main) {
   try {
-    const { cwd, edits = [] } = parseHook(readPreToolUse());
-    const root = process.cwd();
-    const reason = startReminder(root, edits.map(({ path }) => physicalPath(cwd, path)), process.env);
+    const { edits } = hookTargets(readPreToolUse());
+    const reason = startReminder(process.cwd(), edits.map(({ path }) => path), process.env);
     if (reason) console.log(deny(reason));
   } catch (error) {
     // 終了 1 は編集を止めない。時間を測るための仕組みなので、判定できないときは通す。
