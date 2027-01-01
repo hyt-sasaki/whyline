@@ -441,7 +441,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:b11db7bed55adf44d85f5adcdef90dbb7a48c7fb2e7b3a3573bd54f04ed6caec
+  content_hash: sha256:2bffc59463dd99f0e678a2035dd187ecab7f43e05c6fbb9bf4a9745a152b7ee3
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/issue-writing/references/common.md
@@ -495,7 +495,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:d3c99e22f5d3e9ec990fc54eb70ab9ac9ae0168a4d1eefd88b5538eca91180b5
+  content_hash: sha256:ae106abcb84ccd02b27f366c31e96402063cf1029a959b723a885e3b226c9a78
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/release-notes
@@ -1269,7 +1269,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:b11db7bed55adf44d85f5adcdef90dbb7a48c7fb2e7b3a3573bd54f04ed6caec
+  content_hash: sha256:2bffc59463dd99f0e678a2035dd187ecab7f43e05c6fbb9bf4a9745a152b7ee3
 - kind: project-relative
   target: claude
   value: .claude/skills/issue-writing/references/common.md
@@ -1323,7 +1323,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:d3c99e22f5d3e9ec990fc54eb70ab9ac9ae0168a4d1eefd88b5538eca91180b5
+  content_hash: sha256:ae106abcb84ccd02b27f366c31e96402063cf1029a959b723a885e3b226c9a78
 - kind: project-relative
   target: claude
   value: .claude/skills/release-notes
@@ -2031,9 +2031,9 @@ local_deployed_file_hashes:
   .agents/skills/fix-by-structure/references/whyline.md: sha256:a2c3e682f494ec2ef4364e18052c4624d342d41c1589eecc1d3a1823fbf58220
   .agents/skills/issue-pr-artifacts/SKILL.md: sha256:6d7dd65e015ad6e20bf4b2423a80909eb57ed1f6d6d6f9836fa4c0d0ebdef1b5
   .agents/skills/issue-pr-artifacts/references/explainer.html: sha256:7b55ad0bf61b930545edc323c67b90fb7404182e5065d061d6345b89a5f24b89
-  .agents/skills/issue-writing/SKILL.md: sha256:b11db7bed55adf44d85f5adcdef90dbb7a48c7fb2e7b3a3573bd54f04ed6caec
+  .agents/skills/issue-writing/SKILL.md: sha256:2bffc59463dd99f0e678a2035dd187ecab7f43e05c6fbb9bf4a9745a152b7ee3
   .agents/skills/issue-writing/references/common.md: sha256:a21c128acfcaa84fff3c8cf83a515715b145f3cb118bd38bba20248a2234ccb6
-  .agents/skills/pr-writing/SKILL.md: sha256:d3c99e22f5d3e9ec990fc54eb70ab9ac9ae0168a4d1eefd88b5538eca91180b5
+  .agents/skills/pr-writing/SKILL.md: sha256:ae106abcb84ccd02b27f366c31e96402063cf1029a959b723a885e3b226c9a78
   .agents/skills/release-notes/SKILL.md: sha256:d82958107cc16530e44d9a54a8807c40dcf833795e032019ac6b1533d92eba48
   .agents/skills/test-audit/SKILL.md: sha256:21db5fe338c421a9a15f44af67c038ba5533701a12edbdb02d9841c3506707c6
   .agents/skills/test-audit/references/examples.md: sha256:3a9a4339c9b62c98f94b331bafb0170a1e2dc0c621ed4a2247311e42d09745ba
@@ -2047,9 +2047,9 @@ local_deployed_file_hashes:
   .claude/skills/fix-by-structure/references/whyline.md: sha256:a2c3e682f494ec2ef4364e18052c4624d342d41c1589eecc1d3a1823fbf58220
   .claude/skills/issue-pr-artifacts/SKILL.md: sha256:6d7dd65e015ad6e20bf4b2423a80909eb57ed1f6d6d6f9836fa4c0d0ebdef1b5
   .claude/skills/issue-pr-artifacts/references/explainer.html: sha256:7b55ad0bf61b930545edc323c67b90fb7404182e5065d061d6345b89a5f24b89
-  .claude/skills/issue-writing/SKILL.md: sha256:b11db7bed55adf44d85f5adcdef90dbb7a48c7fb2e7b3a3573bd54f04ed6caec
+  .claude/skills/issue-writing/SKILL.md: sha256:2bffc59463dd99f0e678a2035dd187ecab7f43e05c6fbb9bf4a9745a152b7ee3
   .claude/skills/issue-writing/references/common.md: sha256:a21c128acfcaa84fff3c8cf83a515715b145f3cb118bd38bba20248a2234ccb6
-  .claude/skills/pr-writing/SKILL.md: sha256:d3c99e22f5d3e9ec990fc54eb70ab9ac9ae0168a4d1eefd88b5538eca91180b5
+  .claude/skills/pr-writing/SKILL.md: sha256:ae106abcb84ccd02b27f366c31e96402063cf1029a959b723a885e3b226c9a78
   .claude/skills/release-notes/SKILL.md: sha256:d82958107cc16530e44d9a54a8807c40dcf833795e032019ac6b1533d92eba48
   .claude/skills/test-audit/SKILL.md: sha256:21db5fe338c421a9a15f44af67c038ba5533701a12edbdb02d9841c3506707c6
   .claude/skills/test-audit/references/examples.md: sha256:3a9a4339c9b62c98f94b331bafb0170a1e2dc0c621ed4a2247311e42d09745ba
