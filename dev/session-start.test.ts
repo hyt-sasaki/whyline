@@ -9,7 +9,7 @@ const kit = join(import.meta.dirname, "..");
 const retry = "whyline の残りの計画を取得できませんでした。ルートで `mise exec -- node src/main.ts query roadmap` を試してください。";
 
 for (const file of [".claude/settings.json", ".codex/hooks.json"]) {
-  test(`${file} passes the roadmap or a single explanation to SessionStart`, () => {
+  test(`作業を始めると、${file} の SessionStart が、残りの計画か、取得できなかったことの 1 文を AI に渡す`, () => {
     using temp = mkdtempDisposableSync(join(tmpdir(), "whyline-session-"));
     const root = temp.path;
     const env: NodeJS.ProcessEnv = { ...process.env, MISE_TRUSTED_CONFIG_PATHS: root };

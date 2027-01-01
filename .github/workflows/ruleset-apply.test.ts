@@ -36,14 +36,14 @@ function stub(checks: Record<string, unknown>[] = [check]) {
   return { log, calls, api, print: (line: string) => log.push(line) };
 }
 
-test("no changes are reported and even --yes does not write", () => {
+test("差分がなければそう伝え、--yes を付けても書き込まない", () => {
   const { api, calls, log, print } = stub();
   applyRequiredChecks(["check"], true, api, print, () => {});
   assert.deepEqual(log, ["必須チェックに差分はありません。"]);
   assert.deepEqual(calls.map(([method]) => method), ["GET", "GET"]);
 });
 
-test("dry run prints the additions and removals without a PUT", () => {
+test("--yes がなければ、足すものと消すものを表示するだけで書き込まない", () => {
   const { api, calls, log, print } = stub();
   applyRequiredChecks(["cross-review"], false, api, print, () => assert.fail("dry run checked write permission"));
   assert.ok(log.includes(`+ cross-review (integration_id: ${githubActionsId})`));
@@ -51,7 +51,7 @@ test("dry run prints the additions and removals without a PUT", () => {
   assert.deepEqual(calls.map(([method]) => method), ["GET", "GET"]);
 });
 
-test("--yes preserves the other rule and parameters and submits only the rules array", () => {
+test("--yes は、ほかのルールと設定を残し、rules だけを送る", () => {
   assert.equal(githubActionsId, 15368);
   const { api, calls, print } = stub();
   let confirmed = false;
@@ -68,7 +68,7 @@ test("--yes preserves the other rule and parameters and submits only the rules a
 });
 
 for (const [label, fields] of [["未指定", {}], ["42", { integration_id: 42 }]] as const) {
-  test(`an integration_id of ${label} alone is shown in preview and corrected by --yes`, () => {
+  test(`integration_id が ${label} なだけでも、下見で表示し、--yes で直す`, () => {
     const route = { context: "review-route", extra: "keep", ...fields };
     const names = ["check", "review-route"];
     const preview = stub([route, check]);
@@ -87,7 +87,7 @@ for (const [label, fields] of [["未指定", {}], ["42", { integration_id: 42 }]
   });
 }
 
-test("additions, removals and corrections are disjoint and keep unrelated check settings", () => {
+test("追加、削除、修正が同時にあれば、重ならないように分けて示し、ほかの設定は残す", () => {
   const kept = { ...check, extra: true };
   const { api, calls, log, print } = stub([kept, { context: "obsolete" }, { context: "cross-review", integration_id: 42 }]);
   applyRequiredChecks(["check", "cross-review", "review-route"], true, api, print, () => {});
@@ -102,7 +102,7 @@ test("additions, removals and corrections are disjoint and keep unrelated check 
   } }] }]);
 });
 
-test("ambiguity, edits during preview, and an empty registry do not permit a write", () => {
+test("ruleset が 1 件に決まらないとき、下見のあとに変わったとき、登録簿が空のときは、書き込まない", () => {
   const { api, calls, print } = stub();
   assert.throws(() => applyRequiredChecks([], true, api, print, () => {}), /空/);
   assert.equal(calls.length, 0);
@@ -115,7 +115,7 @@ test("ambiguity, edits during preview, and an empty registry do not permit a wri
   }, print, () => {}), /変わりました/);
 });
 
-test("a new PR check fails the real comparison until an administrator applies that PR head", (t) => {
+test("PR で足した必須チェックは、管理者がその PR の内容を main の ruleset に反映するまで照合に落ちる", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "whyline-ruleset-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const workflows = join(dir, ".github", "workflows");
