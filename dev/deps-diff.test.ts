@@ -92,10 +92,10 @@ test("dev/ のファイルを 1 つも解析できなければ、参照があっ
 for (const [name, sources, rule, fix] of [
   ["kernel から tools への型の import", {
     "src/kernel/a.ts": 'import type { Data } from "../tools/read.ts"; export type A = Data;',
-  }, "kernel-independence", "共通の型や処理を src/kernel/ に移して"],
+  }, "from-src/kernel/", "src/kernel/ から使ってよいのは src/external/。両方で使う処理は"],
   ["kernel から main への import", {
     "src/kernel/a.ts": 'import "../main.ts";',
-  }, "kernel-independence", "共通の型や処理を src/kernel/ に移して"],
+  }, "from-src/kernel/", "src/kernel/ から使ってよいのは src/external/。両方で使う処理は"],
   ["tools どうしの動的 import", {
     "src/tools/a.ts": 'export const load = () => import("./read.ts");',
   }, "independent-tools", "共通の処理を src/kernel/ に移して"],
@@ -126,7 +126,7 @@ test("違反が 256 件あり、件数をそのまま終了コードにすると
     [`src/kernel/file${i}.ts`, 'import "../main.ts";']));
   const { status, stdout, stderr } = checkDeps(t, sources);
   assert.equal(status, 1, stderr);
-  assert.equal(stdout.match(/kernel-independence/g)?.length, 256);
+  assert.equal(stdout.match(/from-src\/kernel\//g)?.length, 256);
 });
 
 test("コミットどうしの依存を型の import も含めて比べ、1 つ隣までを色付きの 2 つの図で示し、作業ツリーと index は変えない", (t) => {
@@ -197,9 +197,9 @@ test("依存が同じなら、「依存の変化なし」の 1 行か、空の J
 function copyKit(t: TestContext): string {
   const kit = mkdtempSync(join(tmpdir(), "whyline-cruise-kit-"));
   t.after(() => rmSync(kit, { recursive: true, force: true }));
-  mkdirSync(join(kit, "dev/external"), { recursive: true });
   mkdirSync(join(kit, "config"));
-  for (const file of ["dev/deps-diff.ts", "dev/external/git.ts", ".dependency-cruiser.mjs", "config/dependency-cruiser.cjs", "package.json"]) {
+  cpSync(join(KIT, "dev/external"), join(kit, "dev/external"), { recursive: true });
+  for (const file of ["dev/deps-diff.ts", ".dependency-cruiser.mjs", "config/dependency-cruiser.cjs", "package.json"]) {
     copyFileSync(join(KIT, file), join(kit, file));
   }
   return kit;

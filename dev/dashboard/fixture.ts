@@ -93,6 +93,8 @@ export function mapFixture() {
   const project: Project = {
     head: hash(205), commands: ["init", "check", "query", "test"],
     assignments: readAssignments(),
+    // 実際の目的が完了しても、同じ例を使う。
+    goalStatus: { "GOAL-9bj3": "active", "GOAL-m483": "planned" },
     history: { date: "2026-12-22", past: [], truncated: false },
     requirements: counts.flatMap(([goal, tested, length], stage) => Array.from({ length }, (_, i): Requirement => ({
       id: `REQ-${stage}${String(i).padStart(3, "0")}`, goal, statement: `M${stage + 1} の要件 ${i + 1}`,

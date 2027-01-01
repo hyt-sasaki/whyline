@@ -13,7 +13,7 @@ function skill(name: string): Row {
 }
 
 // 上から最初に当たる行を使う。個別のファイルはフォルダーより先に書く。
-// 末尾が / なら配下をまとめる。規則は CLI が読む直下の .rq だけを対象にする。
+// 末尾が / なら配下をまとめる。ルールは CLI が読む直下の .rq だけを対象にする。
 export const shipped: Row[] = [
   { prefix: "LICENSE", use: [{ file: "README.md", name: "(LICENSE)" }] },
   { prefix: "README.md", reason: "導入する人向けの案内。開発の手順は AGENTS.md に書いている。" },

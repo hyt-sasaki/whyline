@@ -1,4 +1,5 @@
-import { runGh } from "./api.ts";
+import { github, list, repo as ownRepo, runGh, type Api } from "./api.ts";
+import type { Comment, GitHubPull, Issue } from "./responses.ts";
 
 function run(args: string[], purpose: string, input?: string): string {
   try {
@@ -41,4 +42,15 @@ export function createIssue(repo: string, draft: Draft) {
     throw new Error("作成結果から Issue 番号を確認できません。再実行の前に GitHub を確認してください。");
   }
   return { url, number: Number(number) };
+}
+
+// だれでもコメントできるので、理由として読むのはリポジトリ所有者のコメントだけにする。
+export function readPriorityIssues(api: Api = github) {
+  const [owner] = ownRepo.split("/");
+  const issues = [...list<Pick<Issue, "number" | "title" | "pull_request">>(api, "issues?labels=priority:high&state=open")].filter(issue => !issue.pull_request)
+    .map(({ number, title }) => ({
+      number, title, comments: [...list<Comment>(api, `issues/${number}/comments`)].filter(({ user }) => user?.login === owner),
+    }));
+  const pulls = issues.length ? [...list<Pick<GitHubPull, "number" | "state" | "body" | "merged_at">>(api, "pulls?state=all&sort=created&direction=asc")] : [];
+  return { issues, pulls };
 }

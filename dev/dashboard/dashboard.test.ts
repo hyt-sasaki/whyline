@@ -16,7 +16,7 @@ import { weeks } from "./weeks.ts";
 import { generate } from "./dashboard.ts";
 import { now, fixture, mapFixture } from "./fixture.ts";
 
-const source = project();
+const source = { ...project(), goalStatus: mapFixture().project.goalStatus };
 const ids = (items: { number: number }[]) => items.map(i => i.number);
 const current = dashboard(fixture().api, now, source);
 const page = html(current);

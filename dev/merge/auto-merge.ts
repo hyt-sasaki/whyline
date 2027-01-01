@@ -1,10 +1,10 @@
 import { setTimeout } from "node:timers/promises";
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
 import { sha, turn } from "../dashboard/turn.ts";
-import { readPull, validId, type PullDetail } from "../github/responses.ts";
+import { readPull, validId, type Issue, type PullDetail } from "../github/responses.ts";
 import { github, repo, type Api } from "../github/api.ts";
 import { checkMergeSource, readWorkflowEvent, writeWorkflowOutput } from "../github/ci.ts";
-import { readDecision } from "../issue-pr/body.ts";
+import { readDecision, references } from "../issue-pr/body.ts";
 import { mergeTarget, validTarget, type Candidate, type Completion, type Target } from "./merge-target.ts";
 import { autoRoute } from "./review-route.ts";
 
@@ -16,7 +16,7 @@ export async function select(api: Api, event: Completion, wait = () => setTimeou
   for (let i = 0; ; i++) {
     const route = autoRoute(api, target);
     if (route === "auto-merge") return target;
-    if (route !== "missing" || i >= attempts) return "この PR と main に対する「読まずにマージ」の判定がありません。";
+    if (route !== "missing" || i >= attempts) return "この PR と main に対する、自動マージの候補という判定がありません。";
     await wait();
   }
 }
@@ -42,6 +42,13 @@ function decisions(body: string | null) {
 }
 
 class MergeError extends Error {}
+
+// 自動マージでは、本文に Closes があっても GitHub が Issue を閉じない（#692）。
+function close(api: Api, number: number) {
+  const issue = api("GET", `issues/${number}`) as Issue;
+  if (issue.pull_request || issue.state !== "open") return;
+  api("PATCH", `issues/${number}`, { state: "closed" });
+}
 
 export function merge(api: Api, target: Candidate, required: ReturnType<typeof requiredSources>): string {
   if (!validTarget(target) || typeof target.main !== "string" || !sha.test(target.main) || target.head === target.main || !required.size) {
@@ -72,14 +79,17 @@ export function merge(api: Api, target: Candidate, required: ReturnType<typeof r
     throw new MergeError("マージの結果を確認できません。再実行の前に PR を確認してください。");
   }
   const failed: string[] = [];
-  for (const file of ["check.yml", "dashboard.yml", "roadmap.yml"]) {
-    try {
-      api("POST", `actions/workflows/${file}/dispatches`, { ref: "main" });
-    } catch {
-      failed.push(file);
-    }
-  }
-  if (failed.length) throw new MergeError(`マージ後の起動を確認できません（${failed.join("、")}）。`);
+  const run = (name: string, step: () => void) => {
+    try { step(); } catch { failed.push(name); }
+  };
+  const start = (file: string) =>
+    run(`${file} の起動`, () => { api("POST", `actions/workflows/${file}/dispatches`, { ref: "main" }); });
+  // ページとロードマップは Issue の開閉を読むので、閉じたあとに起動する。
+  start("check.yml");
+  for (const number of references(pr.body, "closes")) run(`#${number} を閉じる`, () => close(api, number));
+  start("dashboard.yml");
+  start("roadmap.yml");
+  if (failed.length) throw new MergeError(`マージは済みました。次のことは、終わったか確認できません：${failed.join("、")}。`);
   return `PR #${target.number} をマージし、main の検査と更新を起動しました。`;
 }
 

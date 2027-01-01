@@ -20,6 +20,7 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    ```
 
    `Hook script not found for package 'apm'` が 2 行出ても、`apm install` が成功していれば手順 5 に進んでよい。
+   同じ 2 行は `mise run check` でも出るが、検査が通っていれば直さなくてよい。
 5. CLI を入れる前に、プロジェクトのルートにある `.npmrc` を開く。
    `.npmrc` がなければ作成する。
    既存の行はそのまま残し、次の行がなければ末尾に追加する。
@@ -46,8 +47,8 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    `mise run ci` は `mise run check` が通ったときだけレビューの区分と理由を出力する。生成した GitHub Actions の設定では、この出力が実行結果の要約に載る。
 
    推奨の四つ（強制 push、`git reset --hard`、`git clean`、作業フォルダーの外の `rm -rf`）のうち、実行前に止めたいものを利用者に聞く（複数可、なしでもよい）。
-   `git push --force-with-lease` と `git clean -n` は許すが、最後の決まりを選ぶと作業フォルダーの外にある `/tmp` のファイルを消す `rm -rf` も止める。
-   何も選ばなければ `policy/` を作らず、決まりを評価する OPA も追加しない。
+   `git push --force-with-lease` と `git clean -n` は許すが、最後のルールを選ぶと作業フォルダーの外にある `/tmp` のファイルを消す `rm -rf` も止める。
+   何も選ばなければ `policy/` を作らず、ルールを評価する OPA も追加しない。
 
    止めたい操作を一つでも選んだときだけ、新しいプロジェクトのルートで `mise use --path mise.toml aqua:open-policy-agent/opa@1.23` を実行し、`mise.toml` と `mise.lock` の両方に OPA が入ったことを確かめる。
    `policy/shell.rego` に次の `package` と `import` を書き、選んだ操作の `deny` 行だけを加える。
@@ -70,7 +71,9 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    deny contains msg if some msg in shell.rm_rf_outside
    ```
 
-8. `.gitignore` に `node_modules/` を追加する。
+8. 次の準備をする。まだコミットがなければ、準備が終わったら、定義を書く前に最初のコミットを作る。コミットがないと `whyline check` は比較元が見つからず止まる。
+
+   `.gitignore` に `node_modules/` を追加する。
 
    AI エージェントが守る約束を `AGENTS.md` に入れる。
 
@@ -95,7 +98,6 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 
    whyline のタグを上げたときは、`apm install` のあとに、この2つをもう一度実行する。実行しないと、`AGENTS.md` の約束が古いまま残る。
 
-   新しいプロジェクトにまだコミットがなければ、変更を検査するための比較元はなくてよい。
    すでにコミットがあれば、比較元の `origin/main` または `main` を確認する。
    `whyline guard` は `origin/main`（なければ `main`）の `policy/` を読むので、止めたい操作を選んだ場合は `policy/shell.rego`（分類は `check`）も最初のコミットに含める。
    最初のコミットを作る前に、`git status --short --untracked-files=all` でファイルの一覧を確認する。
@@ -106,10 +108,10 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    一覧に出たすべてのファイルを `main` の最初のコミットに含める。
    コミットしたら `mise exec -- ./node_modules/.bin/whyline check` を実行し、分類のないファイルが報告されたら `fix` に従って `ledger/paths.cue` を直す。
 
-   Claude Code と Codex の `PreToolUse` フックは、コマンドの決まりを選ばなくても、`src/` だけを変えたブランチで `policy/` を編集しようとすると止める。
+   Claude Code と Codex の `PreToolUse` フックは、コマンドのルール（`policy/`）を選ばなくても、`src/` だけを変えたブランチで `policy/` を編集しようとすると止める。
    Codex ではプロジェクトを信頼して開き直し、`/hooks` で `.codex/hooks.json` の `Bash` と `apply_patch` の起動コマンドを確認してから、それぞれを信頼する。
    Codex は信頼していないフックを実行しないので、更新で内容が変わったらもう一度確認する。
-   どちらのエージェントもフックの起動に失敗するとコマンドを止められず、OPA がないときや決まりを評価できないときも `whyline guard` は理由を知らせるだけで実行を止めない。
+   どちらのエージェントもフックの起動に失敗するとコマンドを止められず、OPA がないときやルールを評価できないときも `whyline guard` は理由を知らせるだけで実行を止めない。
 
 9. `node_modules/@whyline/kit/ledger/schema.cue` の `#ID` に従い、種類名に `-` と 4 文字を続けて各 ID を自分で決める。
    `ledger/project.cue` の `nodes` に最初の目的（GOAL）、要求の見出し（GROUP）、要求（REQ）を手順 10 の例のように書く。
