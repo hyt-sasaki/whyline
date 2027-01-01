@@ -528,6 +528,11 @@ test("読み方（reads）の行があっても、新しい場所の分類は実
   const run = p.check();
   assert.equal(run.status, 0, run.stdout + run.stderr);
 
+  // 読み方の行は、新しい場所のものでも、一緒に足せる行に入らない。
+  p.write(tableFile, rows("ui") + 'paths: "pkg/": "impl"\nreads: "pkg/": "drift"\n');
+  p.commit();
+  assert.match(splitOf(p), /^2 回.*1 回目：ledger\/paths\.cue の「pkg\/」の行。2 回目：pkg\/a\.ts。$/);
+
   const moved = project(t, initial);
   moved.git("mv", "src/ui", "src/view");
   moved.write(tableFile, rows("view"));
