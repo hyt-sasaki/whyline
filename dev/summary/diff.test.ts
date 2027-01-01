@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempDisposableSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempDisposableSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { gitOutput } from "../external/git.ts";
 import { createRepo } from "../issue-pr/output-diff.ts";
-import { weakened, type Change, type Weakened } from "./weakened.ts";
+import { readSource } from "./source.ts";
+import { display, weakened, type Change, type Weakened } from "./weakened.ts";
 
 const file = "dev/a.test.ts";
 const source = `import assert from "node:assert/strict";
@@ -67,6 +68,7 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
     ["動かない名前に変える", found({ [file]: { before: source }, "dev/a.ts": { after: source } }), {
       deletedFiles: [`${file}（dev/a.ts に移した）`],
       deletedTests: all,
+      settings: ["dev/a.ts"],
     }],
     ["別のファイルに移して中身を変える", found({
       [file]: { before: source }, "dev/b.test.ts": { after: swap("run(1), 2", "2, 2") },
@@ -91,6 +93,10 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
     }), { skipped: ["dev/b.test.ts「同じ」（skip、1 行）"] }],
     ["実装待ちの印を足す", found({ "ledger/pending/SPEC-0001.cue": { after: "" } }), { pending: ["SPEC-0001"] }],
     ["動かす検査を減らす", found({ "mise.toml": { before: "a", after: "b" } }), { settings: ["mise.toml"] }],
+    ["検査のスクリプトを緩める、消す", found({
+      "dev/check-lint-suppressions.ts": { before: "if (now > base) fail();\n", after: "if (now > base + 10) fail();\n" }, "dev/external/test-time.sh": { before: "a" },
+    }), { settings: ["dev/check-lint-suppressions.ts", "dev/external/test-time.sh"] }],
+    ["自動マージの判断に使う関数を変える", found({ "dev/dashboard/turn.ts": { before: "a", after: "b" } }), { settings: ["dev/dashboard/turn.ts"] }],
   ];
   for (const [name, actual, expected] of cases) await t.test(name, () => assert.deepEqual(actual, expected));
 });
@@ -99,7 +105,16 @@ test("コメント、字下げ、足しただけのテスト、移しただけ�
   const tidy = swap("  assert.equal(run(1), 2);", "    // 説明\n    assert.equal(\n      run(1), 2);");
   assert.deepEqual(edited(tidy + 'test("引き算", () => { assert.equal(run(0), /a/.test("a")); });\n'), {});
   assert.deepEqual(found({ [file]: { before: source }, "dev/b.test.ts": { after: source } }), { deletedFiles: [`${file}（dev/b.test.ts に移した）`] });
-  assert.deepEqual(found({ "src/a.ts": { before: "a", after: "b" }, "ledger/pending/SPEC-0001.cue": { before: "" } }), {});
+  assert.deepEqual(found({ "src/a.ts": { before: "a", after: "b" }, "dev/dashboard/html.ts": { before: "a", after: "b" }, "ledger/pending/SPEC-0001.cue": { before: "" } }), {});
+});
+
+test("合否を決めるコードは、一覧に載せない表示と集計のコードを import しない", () => {
+  const files = gitOutput(["ls-files", "--", "dev/*.ts", ".github/*.ts"]).split("\n").filter(path => path && !/\.test\.ts$|fixture/.test(path));
+  const used = files.filter(path => !display.test(path)).flatMap(path => {
+    const { imports, effects } = readSource(path, readFileSync(path, "utf8"));
+    return [...imports.values(), ...effects].filter(from => display.test(from.split(" ")[0])).map(from => `${path} → ${from}`);
+  });
+  assert.deepEqual(used, [], "使う側を表示だけのコードに移すか、weakened.ts の display から外してください。");
 });
 
 test("summary:diff は、公開する形、コマンド、要件の前後を出し、関数の中身だけの変更は出さない。読めない所は「比べられない」と出し、ほかの所は比べる", () => {

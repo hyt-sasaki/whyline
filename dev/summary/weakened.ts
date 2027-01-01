@@ -13,7 +13,7 @@ export const headings = {
   ignored: ".gitignore で隠したもの",
   changed: "中身を変えたテスト",
   shared: "テストの外側（準備のコード、例の一覧、import の相手）や、テストが使うファイルの変更",
-  settings: "検査の設定を変えたファイル",
+  settings: "検査の設定と、検査のコードを変えたファイル",
 };
 
 // mise.toml と whyline test が動かす場所。画面のテストなど、手で動かすものも入れる。
@@ -21,6 +21,10 @@ const runs = /^(?:acceptance|dev|fixtures|\.github\/workflows)\/(?:.*\/)?[^/]*(?
 const testSide = /^(?:acceptance|fixtures|scenarios|dev\/kit-tests)\/|\.(?:test|browser)\.ts$|fixture|\/fake-|\/sandbox\.ts$/;
 const settings = new RegExp("^(?:rules|policy|config|\\.github|\\.codex|\\.claude/settings)(?:/|\\.)|^ledger/(?:paths|schema)\\.cue$" +
   "|^(?:mise\\.(?:toml|lock)|hk\\.pkl|oxlint.*|\\.dependency-cruiser\\.mjs|tsconfig\\.json|package\\.json|\\.gitattributes)$");
+// dev/ は、合否を決めるコードと見分けられないものを全部載せる。除くのは、合否に関わらない表示と集計だけ。
+// turn.ts と、それが使う weeks.ts は、自動マージするかどうかの判断にも使うので除かない。
+export const display = /^dev\/(?:dashboard\/(?!(?:turn|weeks)\.ts$)|weekly-priority\.ts$)|\.md$/;
+const checkCode = (path: string) => path.startsWith("dev/") && !display.test(path) && !testSide.test(path);
 export const pendingMarker = /^ledger\/pending\/(.+)\.cue$/;
 const script = /\.[cm]?[jt]s$/;
 
@@ -88,7 +92,7 @@ export function weakened(changes: Map<string, Change>): Weakened {
   for (const [path, { before, after }] of changes) {
     const marker = pendingMarker.exec(path);
     if (marker && before === undefined) result.pending.push(marker[1]);
-    if (settings.test(path)) result.settings.push(path);
+    if (settings.test(path) || checkCode(path)) result.settings.push(path);
     if (/(?:^|\/)\.gitignore$/.test(path)) {
       const old = new Set(before?.split("\n"));
       const now = new Set(after?.split("\n"));
