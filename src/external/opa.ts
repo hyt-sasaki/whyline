@@ -18,11 +18,12 @@ async function findOpa() {
   }
 }
 
+// Read both the base and the working folder as an OPA bundle, so check never accepts a file that guard ignores.
 function run(opa: string, args: string[], snapshot?: Snapshot) {
-  const command = [...args, "-d", recommended];
+  const command = [opa, ...args, "-d", recommended];
   const result = snapshot
-    ? runWithArchive(snapshot.base, "policy/*.rego", [opa, ...command, "--stdin-input", "-b"], JSON.stringify(snapshot.input))
-    : spawnSync(opa, [...command, "-d", "policy"], { encoding: "utf8" });
+    ? runWithArchive(snapshot.base, "policy", [...command, "--stdin-input", "-b"], JSON.stringify(snapshot.input))
+    : spawnSync(command[0], [...command.slice(1), "-b", "policy"], { encoding: "utf8" });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(result.stderr.trim() || `OPA: ${result.signal ?? result.status}`);
   return result.stdout.trim() ? JSON.parse(result.stdout) : undefined;
@@ -38,6 +39,13 @@ function reasons(opa: string, snapshot?: Snapshot): string[] {
   return result[1];
 }
 
+/** プロジェクトがルールを選んでいるか。OPA は、リンクを作業フォルダーではたどり、コミットしたものではたどらないので、評価の前に断る。 */
+export function hasPolicy(entries: { path: string; type: string }[]) {
+  const links = entries.filter(({ type }) => type !== "file").map(({ path }) => path);
+  if (links.length) throw new Error(`${links.join("、")} は、リンクか別のリポジトリなので読めません。policy/ には、ファイルをそのまま置いてください。`);
+  return entries.some(({ path }) => path.endsWith(".rego"));
+}
+
 export async function basePolicy(base: string) {
   const opa = await findOpa();
   return (input: Snapshot["input"]) => reasons(opa, { base, input });
@@ -46,11 +54,16 @@ export async function basePolicy(base: string) {
 export async function checkPolicy() {
   const opa = await findOpa();
   reasons(opa);
-  // An unknown recommendation silently evaluates to undefined. OPA lists it as external data.
+  // An unknown recommendation or value silently evaluates to undefined. OPA lists both as external data.
   const deps: { base?: { value: string }[][] } = run(opa, ["deps", "-f", "json", deny]);
-  for (const path of deps.base ?? []) {
-    if (path[0]?.value === "data" && path[1]?.value === "whyline") {
-      throw new Error(`policy/ に書いた推奨のルール ${path.map((part) => part.value).join(".")} はキットにありません。`);
-    }
+  const names = (deps.base ?? []).filter(([root]) => root?.value === "data").map(([, ...path]) => path.map((part) => part.value));
+  const missing = names.find((name) => {
+    const value = "data" + name.map((part) => `[${JSON.stringify(part)}]`).join("");
+    return run(opa, ["eval", "-f", "values", value]) === undefined;
+  });
+  if (missing) {
+    const path = ["data", ...missing].join(".");
+    throw new Error(missing[0] === "whyline" ? `policy/ に書いた推奨のルール ${path} はキットにありません。`
+      : `policy/ のルールが使う ${path} が見つかりません。値は、policy/ の data.json、data.yaml、data.yml のどれかに書いてください。`);
   }
 }
