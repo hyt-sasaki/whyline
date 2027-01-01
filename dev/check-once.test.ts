@@ -36,20 +36,16 @@ test("検査を省くのは、同じコミットと比較元で、変更がな�
       cwd: repo, encoding: "utf8", env: { ...process.env, PATH: temp.path + delimiter + process.env.PATH },
     }).status;
   };
-  assert.equal(run(3), 3);
-  assert.equal(passed(repo), false, "検査が落ちた");
-
   assert.equal(pass(), 0);
   assert.equal(run(3, "--passed"), 0, "同じコミットの検査が通った");
-  assert.equal(readFileSync(calls, "utf8"), "run all-checks\n");
-
-  check(repo, () => 1);
-  assert.equal(passed(repo), false, "通ったあとにやり直して、検査が落ちた");
-  pass();
-
   git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
   assert.equal(passed(repo), false, "比較元のコミットが変わった");
   git(repo, "update-ref", "refs/remotes/origin/main", base);
+
+  assert.equal(run(3), 3);
+  assert.equal(readFileSync(calls, "utf8"), "run all-checks\n");
+  assert.equal(passed(repo), false, "通ったあとにやり直して、検査が落ちた");
+  pass();
 
   writeFileSync(join(repo, "new"), "");
   assert.equal(passed(repo), false, "追跡していないファイルがある");
