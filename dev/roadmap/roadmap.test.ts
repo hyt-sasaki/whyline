@@ -192,7 +192,7 @@ test("公開は相互レビュー後、main の check 完了後、Issue、main �
   assert.equal(cross.name, "相互レビューの判定");
   assert.equal(check.name, "check");
   assert.deepEqual(check.on, { push: { branches: ["main"] }, pull_request: null, workflow_dispatch: null });
-  const startsCheck = condition((check.jobs as Record<string, Job>).check.if);
+  const startsCheck = condition((check.jobs as Record<string, Job>).checks.if);
   const dispatch = { ...main, event_name: "workflow_dispatch" };
   assert.equal(startsCheck(dispatch), true);
   assert.equal(startsCheck({ ...dispatch, ref: "refs/heads/topic" }), false);

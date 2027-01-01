@@ -4,7 +4,10 @@ import { join } from "node:path";
 import { array, integrationDiff, readYaml, record, registry, repo as defaultRepo, requiredSources } from "./required-checks.ts";
 
 const guide = ".github/workflows/AGENTS.md";
-const prCommands = new Set(["mise run setup", "mise run check:ci"]);
+const prTasks = ["check:ci", "check:dev-tools"];
+const prCommands = new Set(["mise run setup", ...prTasks.map(task => `mise run ${task}`)]);
+// The step of a required job that passes only if every job in `needs` succeeded. Skipped and cancelled jobs fail it.
+const allSucceeded = `[[ "\${{ join(needs.*.result, '') }}" =~ ^(success)+$ ]]`;
 
 async function branchRules(args: string[]): Promise<unknown> {
   if (args.length === 2 && args[0] === "--rules" && args[1]) {
@@ -50,7 +53,25 @@ function canWriteStatus(permissions: unknown): boolean {
   return record(permissions ?? {}, "permissions").statuses === "write";
 }
 
-type SourceJobs = Map<string, { name: string; checksPr: boolean }>;
+type SourceJobs = Map<string, { name: string; checksPr: boolean; needs: string[] }>;
+
+const list = (value: unknown) => value === undefined ? [] : Array.isArray(value) ? value : [value];
+
+// GitHub counts a skipped required job as passed, and skips a job when one in its `needs` fails.
+function waitsForAll(job: Record<string, unknown>): boolean {
+  const steps = list(job.steps).map(step => record(step, "step"));
+  return job.if === "always()" && steps.length === 1 && Object.keys(steps[0]).join() === "run" &&
+    String(steps[0].run).trim() === allSucceeded;
+}
+
+function commands(run: string, job: Record<string, unknown>): string[] {
+  const command = run.trim();
+  if (command !== "mise run ${{ matrix.task }}") return [command];
+  const { task, ...rest } = record(record(job.strategy ?? {}, "strategy").matrix ?? {}, "matrix");
+  const tasks = list(task).map(name => `mise run ${String(name)}`);
+  // include and exclude could add or drop a task that this list does not show.
+  return tasks.length && !Object.keys(rest).length ? tasks : [command];
+}
 
 function inspectWorkflow(file: string, sourceJobs: SourceJobs): string[] {
   const workflow = readYaml(join(import.meta.dirname, file), file);
@@ -65,17 +86,24 @@ function inspectWorkflow(file: string, sourceJobs: SourceJobs): string[] {
     const location = `${file}: job \`${name}\``;
     // job に permissions があれば、workflow 全体の設定を丸ごと置き換える。
     if (checksPr || (events.includes("workflow_run") && canWriteStatus(job.permissions ?? workflow.permissions))) {
-      sourceJobs.set(`${file}/${id}`, { name, checksPr });
+      sourceJobs.set(`${file}/${id}`, { name, checksPr, needs: list(job.needs).map(need => `${file}/${String(need)}`) });
     }
     const reason = `に continue-on-error があります。必須の検査なら削除し、警告だけならPR の CI に置かないでください（${guide}）。`;
     if (Object.hasOwn(job, "continue-on-error")) problems.push(`${location} ${reason}`);
+    if (checksPr && job.needs !== undefined) {
+      if (!waitsForAll(job)) {
+        problems.push(`${location} は needs のジョブが失敗するとスキップされ、GitHub はスキップを合格と扱います。` +
+          `if: always() を付け、step は次の run 1 つだけにしてください: ${allSucceeded}`);
+      }
+      continue;
+    }
     array(job.steps ?? [], `${location} の steps`).forEach((rawStep, index) => {
       const where = `${location} の step ${index + 1}`;
       const step = record(rawStep, where);
       if (Object.hasOwn(step, "continue-on-error")) problems.push(`${where} ${reason}`);
       if (!checksPr || !Object.hasOwn(step, "run")) return;
-      if (typeof step.run !== "string" || !prCommands.has(step.run.trim())) {
-        problems.push(`${where} の run は mise run setup と mise run check:ci だけにしてください。` +
+      if (typeof step.run !== "string" || !commands(step.run, job).every(command => prCommands.has(command))) {
+        problems.push(`${where} の run は ${[...prCommands].join("、")} だけにしてください。` +
           `検査を足すときは mise.toml の check:ci の depends に足してください（${guide}）。`);
       }
     });
@@ -93,8 +121,8 @@ function compare(
     const diff = required.get(name);
     if (diff) problems.push(`${name}: main の ruleset で GitHub Actions の指定が必要です（${diff}）。` +
       "管理者が PR の head で mise run ruleset:apply -- --pr <番号> を実行し、差分を確認してから --yes を付けて反映してください。");
-    listedJobs.add(source);
     const job = sourceJobs.get(source);
+    for (const listed of [source, ...kind === "job" ? job?.needs ?? [] : []]) listedJobs.add(listed);
     if (!job) {
       const hint = kind === "commit_status_from" ? "workflow_run の出どころには statuses: write が必要です。" : "";
       problems.push(`${name}: ${source} が見つからないか、PR で動く job ではありません。${hint}`);
