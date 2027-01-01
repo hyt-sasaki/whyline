@@ -42,7 +42,7 @@
 -->
 
 ## 対象の Issue
-<!-- この PR で閉じる Issue ごとに Closes #番号 と書く。 -->
+<!-- この PR で閉じる Issue ごとに Closes #番号 と書く。Issue にせずにすぐ直した PR は「なし」と書く。 -->
 
 Closes #
 
