@@ -1,29 +1,11 @@
-import { repo, repositoryUrl as repository_url, type Api } from "../github/api.ts";
-import type { GitHubPull } from "../github/responses.ts";
+import { hash, hour, issue, pull, responses } from "../github/sample.ts";
 import { readAssignments } from "./assignments.ts";
 import { requirements, type Project, type Requirement } from "./progress.ts";
 
-// 実データと混ざらないよう、公開 API の応答を固定する。#108 のマージで #54 が閉じ、#50 が空く。
+// #108 のマージで #54 が閉じ、#50 が空く。
 export const now = Date.parse("2026-12-22T03:00:00Z");
-const hour = (date: string) => `2026-${date}T03:00:00Z`;
-const hash = (id: number) => id.toString(16).padStart(40, "0");
-const milestone = (number: number) => number ? { number, title: `M${number}`, due_on: null } : null;
-
-function issue(number: number, title: string, stage = 1, body = "", labels: string[] = [], created_at = hour("12-01"), closed_at: string | null = null) {
-  return {
-    number, title, repository_url, milestone: milestone(stage), body, labels: labels.map(name => ({ name })),
-    created_at, closed_at, state: closed_at ? "closed" : "open", node_id: `I_${number}`, user: { login: "owner" },
-  };
-}
-function pull(number: number, title: string, body: string, merged_at: string | null = null, stage = 0): GitHubPull {
-  return {
-    number, node_id: `PR_${number}`, title, body: `## 対象の Issue\n\n${body}\n\n## 判断してほしいこと\n\n- マージしてよいか：よい`, updated_at: hour("12-20"), state: merged_at ? "closed" : "open", merged_at, milestone: milestone(stage), labels: [],
-    draft: false, head: { sha: hash(number) }, base: { ref: "main", sha: hash(0) },
-  };
-}
-
 export function fixture() {
-  const children = [[17, 18], [19, 20, 21, 22], [23, 24], [25, 26], [], [27, 28, 29], [30], [31, 32], [33]];
+  const children = { 8: [17, 18], 9: [19, 20, 21, 22], 10: [23, 24], 11: [25, 26], 13: [27, 28, 29], 14: [30], 15: [31, 32], 16: [33] };
   const names = ["立ち上げ", "変更を試す", "入力を読む", "差分を調べる", "参照を調べる", "判断を記録する", "変更を伝える", "計画を表示する", "週次点検"];
   const parents = names.map((name, i) => issue(8 + i, name, 1, "", [], hour("11-30"), i === 0 || i === 7 ? hour("12-18") : null));
   const issues = [
@@ -181,8 +163,7 @@ export function decemberFixture() {
     { ...pull(195, "ツールのカテゴリーと権限を7種にそろえる（REQ-ndrt）", "Refs #40（REQ-ndrt のみ。SPEC-tbfe が残ります）"),
       head: { sha: "d134732bbef71291e910608c86433983e3021055" } },
   ];
-  const children = Array.from({ length: 9 }, (_, i) => i === 8 ? [40] : []);
-  const result = responses(issues, pulls, children, {}, {});
+  const result = responses(issues, pulls, { 16: [40] });
   result.evidence.get(188)!.reviews[0].commit_id = "851deba8adeadc9e423556fe66125eb5c803d28a";
   result.evidence.get(189)!.files[0].filename = "dev/weekly-viewpoints.ts";
   result.evidence.get(195)!.files[0].filename = "src/tools/test.ts";
@@ -206,7 +187,7 @@ export function december30Fixture() {
   const at = (number: number) => pulls.find(p => p.number === number)!;
   for (const number of [484, 486]) at(number).body = at(number).body!.replace("マージしてよいか：よい", "マージしてよいか：まだ");
   at(484).body += "\n- 先に入れる PR：#463 と #465";
-  const result = responses(parents, pulls, Array.from({ length: 9 }, () => []), {}, {});
+  const result = responses(parents, pulls);
   for (const number of [463, 465, 491]) result.evidence.get(number)!.reviews[0].state = "CHANGES_REQUESTED";
   const failed = result.evidence.get(494)!.node.statusCheckRollup;
   failed.state = "FAILURE";
@@ -226,7 +207,7 @@ export function inspectionFixture() {
     { ...pull(220, "whyline init した直後の検査に受け入れテストを足す", "Refs #218"),
       head: { sha: "4ff0de5365b6e75cacbd770b3cdc45240eda5591" } },
   ];
-  const result = responses(issues, pulls, Array.from({ length: 9 }, (_, i) => i === 2 ? [26] : []), {}, {});
+  const result = responses(issues, pulls, { 10: [26] });
   for (const { number, head } of pulls) {
     const e = result.evidence.get(number)!;
     const count = number === 216 ? 5 : 2;
@@ -240,84 +221,4 @@ export function inspectionFixture() {
     e.files[0].filename = "ledger/specs.cue";
   }
   return result;
-}
-
-function responses(issues: ReturnType<typeof issue>[], pulls: ReturnType<typeof pull>[], children: number[][],
-    deps: Record<number, number[]>, reviews: Record<number, number[]>) {
-  const evidence = new Map(pulls.map(pr => {
-    const oid = pr.head.sha;
-    const pageInfo = { hasNextPage: false, endCursor: null as string | null };
-    const node = {
-      number: pr.number, repository: { nameWithOwner: repo }, headRefOid: oid,
-      statusCheckRollup: {
-        state: "SUCCESS", commit: { oid }, contexts: { pageInfo: { ...pageInfo }, nodes: [
-          { __typename: "CheckRun", name: "check", status: "COMPLETED", conclusion: "SUCCESS" },
-          { __typename: "StatusContext", context: "cross-review", state: "SUCCESS" },
-          { __typename: "StatusContext", context: "review-route", state: "SUCCESS" },
-        ] },
-      },
-      commits: { totalCount: 1 },
-      reviewThreads: { pageInfo, nodes: [{ isResolved: true }] },
-    };
-    return [pr.number, {
-      node, files: [{ filename: "dev/dashboard/data.ts", status: "modified" }],
-      commits: [{ sha: oid, parents: [{}], commit: { author: { email: "author@example.invalid" } } }],
-      reviews: [{ state: "COMMENTED", commit_id: oid, user: { login: repo.split("/")[0] },
-        body: "検査の担当のレビュー\n\n<!-- review-verdict: merge -->" }],
-      comments: [] as { user: { login: string }; body: string }[],
-      artifacts: ["verification", "explainer"].map(name => ({ name, commit_oid: oid as string | null })),
-    }];
-  }));
-  const items = (ids: number[]) => ids.map(id => issues.find(i => i.number === id)!);
-  const checkRun = {
-    app: { slug: "github-actions" }, name: "check", status: "completed",
-    conclusion: "success", completed_at: "2026-12-22T02:18:00Z",
-  };
-  const api: Api = (method, path, input) => {
-    if (method === "POST" && path === "graphql") {
-      const { query, variables } = input as { query: string; variables: { ids: string[]; id?: string } };
-      if (!query.startsWith("query") || query.includes("mutation")) throw new Error("読み取り以外の GraphQL");
-      if (variables.id) {
-        const pr = pulls.find(p => p.node_id === variables.id)!;
-        return { data: { node: evidence.get(pr.number)!.node } };
-      }
-      return { data: { nodes: variables.ids.map(nodeId => {
-        const pr = pulls.find(p => p.node_id === nodeId)!;
-        return {
-          number: pr.number, repository: { nameWithOwner: repo },
-          reviews: { pageInfo: { hasNextPage: false }, nodes: reviews[pr.number].map(v => ({
-            state: "COMMENTED", commit: { oid: hash(v) }, submittedAt: pr.merged_at,
-          })) },
-        };
-      }) } };
-    }
-    if (method !== "GET") throw new Error(`読み取り以外の呼び出し ${method}`);
-    if (!path) return { full_name: repo, visibility: "public", private: false };
-    if (/^commits\/[0-9a-f]{40}\/check-runs\?check_name=check&filter=latest&per_page=100$/.test(path)) {
-      return { total_count: 1, check_runs: [{ ...checkRun, head_sha: path.split("/")[1] }] };
-    }
-    if (path === "issues?state=all&sort=created&direction=asc&per_page=100&page=1") {
-      return [...issues, ...pulls.map(p => ({ ...p, pull_request: {} }))];
-    }
-    if (path === "milestones?state=all&per_page=100&page=1") return Array.from({ length: 8 }, (_, i) => milestone(i + 1));
-    if (path === "pulls?state=all&sort=created&direction=asc&per_page=100&page=1") return pulls;
-    const id = Number(path.split("/")[1]);
-    if (path === `issues/${id}/sub_issues?per_page=100&page=1`) return items(children[id - 8]);
-    if (path === `issues/${id}/dependencies/blocked_by?per_page=100&page=1`) return items(deps[id] ?? []);
-    if (path === `issues/${id}/comments?per_page=100&page=1`) return evidence.get(id)!.comments;
-    if (reviews[id] && path === `pulls/${id}/reviews?per_page=100&page=1`) return reviews[id].map(v => ({
-      state: "COMMENTED", commit_id: hash(v), submitted_at: pulls.find(p => p.number === id)!.merged_at,
-    }));
-    const pr = pulls.find(p => p.number === id);
-    if (pr && path.startsWith("pulls/")) {
-      const state = evidence.get(id)!;
-      if (path === `pulls/${id}`) return { ...pr, mergeable_state: "clean", mergeable: true, changed_files: state.files.length };
-      if (path === `pulls/${id}/commits?per_page=100&page=1`) return state.commits;
-      if (path === `pulls/${id}/reviews?per_page=100&page=1`) return state.reviews;
-      if (path === `pulls/${id}/files?per_page=100&page=1`) return state.files;
-      if (path === `pulls/${id}/artifacts?commit_oid=${pr.head.sha}`) return state.artifacts;
-    }
-    throw new Error(`未定義の API ${path}`);
-  };
-  return { api, issues, pulls, deps, evidence, checkRun };
 }

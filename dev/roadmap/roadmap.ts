@@ -1,8 +1,7 @@
 import { readCue } from "../external/cue.ts";
-import { list, repo, repositoryUrl, type Api } from "../github/api.ts";
+import { list, repositoryUrl, type Api } from "../github/api.ts";
 import { validId, type GitHubPull, type Issue, type Milestone } from "../github/responses.ts";
 
-export const base = `https://github.com/${repo}`;
 export const pages = "https://hyt-sasaki.github.io/whyline/";
 export const development = 7;
 export const pinnedIssue = 182;

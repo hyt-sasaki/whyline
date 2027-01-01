@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { neededArtifacts } from "./artifacts-needed.ts";
+import { neededArtifacts } from "./artifacts.ts";
 
 const heading = "## 外から見える振る舞いが変わるか";
 const unchanged = "- [x] 変わらない";

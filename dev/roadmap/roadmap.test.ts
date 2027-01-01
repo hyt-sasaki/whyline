@@ -7,7 +7,9 @@ import { parseSync, type Expression } from "oxc-parser";
 import { readYaml, requiredSources } from "../../.github/workflows/required-checks.ts";
 import { readCue } from "../external/cue.ts";
 import { repo, type Api } from "../github/api.ts";
+import { hour, issue, responses } from "../github/sample.ts";
 import { updateRoadmap } from "./issue.ts";
+import { pages, pinnedIssue } from "./roadmap.ts";
 
 function board() {
   // #8〜#16 の Sub-issues。S2 は a、b、c の 3 件。
@@ -312,4 +314,27 @@ test("PR、別のブランチ、別のリポジトリから動かすと、GitHub
     assert.equal(result.status, 1);
     assert.match(result.stderr, /固定 Issue の更新は main の push、定時、workflow_dispatch/);
   }
+});
+
+test("固定 Issue は同じ集計を要約して Pages にリンクし、#182 以外には書き込まない", () => {
+  const parents = Array.from({ length: 9 }, (_, i) => issue(8 + i, `スライスの親 #${8 + i}`));
+  const children = [issue(17, "受け入れテストを足す", 1, "", [], hour("12-08"), hour("12-10")), issue(18, "差分の検査を実装する")];
+  const { api, issues } = responses([...parents, ...children,
+    { ...issue(182, "ロードマップ", 0, "<!-- whyline:roadmap -->"), user: { login: "github-actions[bot]" } }], [], { 9: [17, 18] });
+  const writes: string[] = [];
+  const fake: Api = (method, path, body) => {
+    if (method === "GET") return api(method, path);
+    if (path === "graphql") return { data: { node: { isPinned: true } } };
+    writes.push(`${method} ${path}`);
+    const markdown = (body as { body: string }).body;
+    assert.ok(markdown.startsWith(`[ロードマップを開く](${pages})`));
+    assert.ok(markdown.includes("M1 では 11 件のうち 1 件が閉じました。"));
+    assert.ok(markdown.includes("| S1（#9） | 1 / 2 |"));
+    assert.ok(markdown.endsWith("<!-- whyline:roadmap -->"));
+    return issues.at(-1);
+  };
+  updateRoadmap(fake, pinnedIssue);
+  issues.at(-1)!.number = 190;
+  assert.throws(() => updateRoadmap(fake, pinnedIssue), /特定できません/);
+  assert.deepEqual(writes, ["PATCH issues/182"]);
 });

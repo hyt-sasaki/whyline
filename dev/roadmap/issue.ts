@@ -1,7 +1,8 @@
 import { github, type Api } from "../github/api.ts";
 import { checkRoadmapSource } from "../github/ci.ts";
 import type { Issue } from "../github/responses.ts";
-import { base, development, pages, pinnedIssue, readIssues, roadmap } from "./roadmap.ts";
+import { webUrl } from "../github/web.ts";
+import { development, pages, pinnedIssue, readIssues, roadmap } from "./roadmap.ts";
 
 const title = "ロードマップ";
 const marker = "<!-- whyline:roadmap -->";
@@ -10,7 +11,7 @@ function render(api: Api, issues: Issue[]): string {
   const { stages, progress, open } = roadmap(api, issues);
   const m1 = stages[0];
   const rows = stages.map(({ id, code, number, goal, closed, total, due }) =>
-    `| [${code}](${base}/milestone/${number}) | ${goal.title}（${id}） | ${goal.status} | ${closed} / ${total} | ${due} |`);
+    `| [${code}](${webUrl}/milestone/${number}) | ${goal.title}（${id}） | ${goal.status} | ${closed} / ${total} | ${due} |`);
   const children = progress.map(({ name, parent, completed, total }) =>
     `| ${name}（#${parent.number}） | ${completed} / ${total} |`);
   return [
@@ -20,7 +21,7 @@ function render(api: Api, issues: Issue[]): string {
     "## 本機能", "",
     "| 段階 | GOAL | 状態 | 閉じた Issue / 全件 | 期日 |", "| --- | --- | --- | ---: | --- |", ...rows,
     "", "### M1 のスライス", "", "| 親 Issue | 閉じた子 Issue / 全件 |", "| --- | ---: |", ...children,
-    "", "## 開発者体験", "", `[開いている Issue](${base}/milestone/${development}) は ${open} 件です。`,
+    "", "## 開発者体験", "", `[開いている Issue](${webUrl}/milestone/${development}) は ${open} 件です。`,
     "", "</details>", "", "この本文は main の更新時と毎日、自動で書き直します。", "", marker,
   ].join("\n");
 }
@@ -51,7 +52,7 @@ export function updateRoadmap(api: Api, expected?: number): void {
     ? api("PATCH", `issues/${existing.number}`, { title, body, state: "open" }) as Issue
     : api("POST", "issues", { title, body }) as Issue;
   ensurePinned(api, issue.node_id);
-  console.log(`ロードマップを更新しました。${base}/issues/${issue.number}`);
+  console.log(`ロードマップを更新しました。${webUrl}/issues/${issue.number}`);
 }
 
 if (import.meta.main) {
