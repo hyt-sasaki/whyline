@@ -89,14 +89,14 @@ run = "node .dependency-cruiser.mjs"
 
 [tasks."check:ci"]
 description = "Checks that block merging a pull request"
-depends = ["check:skill-links", "check:ledger", "check:goal-completion", "check:types", "check:deps", "check:lint-suppressions", "scenarios", "check:skills", "check:workflows"]
+depends = ["check:skill-links", "check:ledger", "check:goal-completion", "check:types", "check:deps", "check:dev-tools", "check:lint-suppressions", "scenarios", "check:skills", "check:workflows"]
 # Measure the edit hook alone: this runs after depends and, in `mise run check`, after the other checks too.
 wait_for = ["check:*"]
 run = "node --test acceptance/edit-hook-time.ts"
 
 [tasks.check]
 description = "All checks; must pass before pushing"
-depends = ["check:ci", "check:instructions", "check:req-decisions", "check:dev-tools", "check:hooks", "check:skill-commands", "check:lint", "check:lint-comments"]
+depends = ["check:ci", "check:instructions", "check:req-decisions", "check:hooks", "check:skill-commands", "check:lint", "check:lint-comments"]
 
 [tasks."audit:weekly"]
 description = "Run all local checks on the last fetched origin/main in a temporary worktree"
