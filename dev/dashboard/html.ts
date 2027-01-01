@@ -171,7 +171,8 @@ function roadmap(d: Dashboard, { marker, due }: ReturnType<typeof milestoneDate>
   const numerator = passed ? "確かめ済みの要件（REQ）" : "人が確かめた要件と、テストか規則がある要件";
   const ratio = `「${numerator} / 全部の要件」`;
   const note = passed ? "人が確かめた要件も含めます。" : "テストと規則の合否だけが未確認です。";
-  const dates = d.board.stages.slice(1).every(s => s.due === "未定") ? "M1.5〜M6 の期日は未定です。" : "";
+  const later = d.board.stages.slice(1);
+  const dates = later.every(s => s.due === "未定") ? `${later[0].code}〜${later.at(-1)?.code} の期日は未定です。` : "";
   const order = marker ? "棒は先に終える目的ほど左にあり、M1 の赤い縦線は今日です。" : "棒は先に終える目的ほど左にあります。";
   return `<section id="roadmap" class="block"><div class="sec-top"><h2>ロードマップ</h2>
     <span>全ゴール（${d.board.reqTotal} REQ）</span></div>
