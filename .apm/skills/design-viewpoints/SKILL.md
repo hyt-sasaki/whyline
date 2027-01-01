@@ -8,6 +8,7 @@ description: 変更の設計を説明し、レビューの観点をそろえる�
 - [結合のバランス](viewpoints/VIEW-8q3d.coupling-balance.md)
 - [直し方だけで直せるか](viewpoints/VIEW-e6xz.actionable-fix.md)
 - [機能の独立](viewpoints/VIEW-p4k7.functional-independence.md)（[マイルストーンの終わりの点検手順](milestone-review.md)）
+- [ユーザーフロー](viewpoints/VIEW-p9xt.user-flow.md)
 
 ## 検査の担当のレビュー
 
