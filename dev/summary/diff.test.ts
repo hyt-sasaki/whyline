@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempDisposableSync, writeFileSync } from "node:fs";
+import { mkdtempDisposableSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -54,6 +54,10 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
     ["文字列の中の、記号の隣の空白を変える", found({ [file]: {
       before: 'test("値", () => { assert.equal(run(), "a ,b"); });\n', after: 'test("値", () => { assert.equal(run(), "a,b"); });\n',
     } }), { changed: here("値") }],
+    ["名前を受け取らない import を足す", edited(swap("const cases", 'import "./stub.ts";\nconst cases')),
+      { shared: [`${file}（import "./stub.ts" を足した）`] }],
+    ["名前を受け取らない import を消す", found({ [file]: { before: 'import "./setup.ts";\n' + source, after: source } }),
+      { shared: [`${file}（import "./setup.ts" を消した）`] }],
     ["題名だけを変える", edited(swap('"足し算"', '"たし算"')), { deletedTests: here("足し算", "（題名だけを「たし算」に変えた）") }],
     ["ファイルを消す", found({ [file]: { before: source } }), {
       deletedFiles: [`${file}（11 行）`],
@@ -94,10 +98,13 @@ test("summary:diff は、公開する形、コマンド、要件の前後を出�
   using tmp = mkdtempDisposableSync(join(tmpdir(), "whyline-summary-"));
   const root = join(tmp.path, "repo");
   const ledger = (statement: string) => `package ledger\nnodes: "REQ-0001": {kind: "Req", statement: "${statement}"}\n`;
+  const marker = "ledger/pending/REQ-0001.cue";
   const main = (usage: string) => `console.error("${usage}");\nprocess.exitCode = 2;\n`;
+  const author = ["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid"];
   createRepo(root, {
     base: {
       "ledger/reqs.cue": ledger("前の文"),
+      [marker]: "package ledger\n",
       "src/main.ts": main("cannot evaluate: Usage: whyline init | whyline check"),
       "src/a.ts": "export function kept(a: number) { return a; }\nexport function grown(a: string) { return a; }\nexport const gone = 1;\n",
       "apm/SKILL.md": "a\n",
@@ -109,6 +116,8 @@ test("summary:diff は、公開する形、コマンド、要件の前後を出�
       "apm/SKILL.md": "a\nb\n",
     },
   });
+  rmSync(join(root, marker));
+  gitOutput([...author, "commit", "-qam", "fixture"], { cwd: root });
   const run = (...args: string[]) => spawnSync(process.execPath, [join(import.meta.dirname, "diff.ts"), ...args], { cwd: root, encoding: "utf8", timeout: 60_000 });
   const { status, stdout, stderr } = run("origin/main", "HEAD");
   assert.equal(status, 0, stdout + stderr);
@@ -117,10 +126,11 @@ test("summary:diff は、公開する形、コマンド、要件の前後を出�
   assert.match(stdout, /- 変わったもの：2 件\n {2}- コマンド whyline check\n {2}- src\/a\.ts の grown\n/);
   assert.match(stdout, /^- .*grown\(a: string\): string;\n\+ .*grown\(a: string, b\?: number\): string;$/m);
   assert.match(stdout, /apm\/SKILL\.md（\+1 −0 行）/);
+  assert.match(stdout, /- 実装待ちの印が外れた要件と仕様：1 件\n {2}- REQ-0001：後の文\n/);
   assert.match(stdout, /REQ-0001 の statement\n\n```diff\n- 前の文\n\+ 後の文\n```/);
   assert.doesNotMatch(stdout, /kept|比べられない/);
   writeFileSync(join(root, "src/main.ts"), main("使い方を出さない"));
-  gitOutput(["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qam", "fixture"], { cwd: root });
+  gitOutput([...author, "commit", "-qam", "fixture"], { cwd: root });
   const unreadable = run("origin/main", "HEAD");
   assert.equal(unreadable.status, 1, unreadable.stdout);
   assert.match(unreadable.stdout, /## インターフェース\n\n\*\*比べられない\*\*：whyline の使い方を読めません/);

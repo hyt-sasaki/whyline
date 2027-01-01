@@ -20,11 +20,11 @@ const runs = /^(?:acceptance|dev|fixtures|\.github\/workflows)\/(?:.*\/)?[^/]*(?
 const testSide = /^(?:acceptance|fixtures|scenarios|dev\/kit-tests)\/|\.(?:test|browser)\.ts$|fixture|\/fake-|\/sandbox\.ts$/;
 const settings = new RegExp("^(?:rules|policy|config|\\.github|\\.codex|\\.claude/settings)(?:/|\\.)|^ledger/(?:paths|schema)\\.cue$" +
   "|^(?:mise\\.(?:toml|lock)|hk\\.pkl|oxlint.*|\\.dependency-cruiser\\.mjs|tsconfig\\.json|package\\.json|\\.gitattributes)$");
-const pendingMarker = /^ledger\/pending\/(.+)\.cue$/;
+export const pendingMarker = /^ledger\/pending\/(.+)\.cue$/;
 const script = /\.[cm]?[jt]s$/;
 
 type Test = { name: string; top: boolean; flags: Set<string>; lines: number; text: string };
-type Parsed = { tests: Map<string, Test>; rest: string; imports: Map<string, string> };
+type Parsed = { tests: Map<string, Test>; rest: string; imports: Map<string, string>; effects: Set<string> };
 
 /** コメントと、文字列の外の空白の違いを除く。 */
 function plain(source: string, skip: [number, number][], from: number, to: number) {
@@ -57,7 +57,8 @@ const flagOption = /\b(skip|todo|only)\b\s*(?::\s*(?!false\b)|[,}])/g;
 function parse(path: string, source: string | undefined): Parsed {
   const tests = new Map<string, Test>();
   const imports = new Map<string, string>();
-  if (source === undefined || !script.test(path)) return { tests, imports, rest: source ?? "" };
+  const effects = new Set<string>();
+  if (source === undefined || !script.test(path)) return { tests, imports, effects, rest: source ?? "" };
   const ast = parseScript(path, source);
   const { program, comments } = ast;
   const kept: [number, number][] = comments.map(({ start, end }) => [start, end]);
@@ -68,6 +69,8 @@ function parse(path: string, source: string | undefined): Parsed {
     Literal: node => { if (typeof node.value === "string") kept.push([node.start, node.end]); },
     TemplateLiteral: node => { kept.push([node.start, node.end]); },
     ImportDeclaration: node => {
+      // 名前を受け取らない import は、読み込むだけでテストの動きを変えられる。
+      if (!node.specifiers.length) effects.add(node.source.value);
       for (const specifier of node.specifiers) {
         // 同じ相手から、別の名前の関数を同じ名前で使う変更も見分ける。
         const name = specifier.type === "ImportSpecifier" ? ` の ${text(specifier.imported)}` : "";
@@ -108,7 +111,7 @@ function parse(path: string, source: string | undefined): Parsed {
     at = end;
   }
   outside.push(plain(source, kept, at, source.length));
-  return { tests, imports, rest: outside.filter(part => !/^[\s);]*$/.test(part)).join("\n") };
+  return { tests, imports, effects, rest: outside.filter(part => !/^[\s);]*$/.test(part)).join("\n") };
 }
 
 const lines = (text: string) => text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
@@ -152,9 +155,12 @@ export function weakened(changes: Map<string, Change>): Weakened {
     for (const [name, test] of old.tests) if (!now.tests.has(name)) gone.push({ path, test });
     if (before === undefined || after === undefined) continue;
     const swapped = [...old.imports].filter(([name, from]) => now.imports.has(name) && now.imports.get(name) !== from);
-    if (old.rest !== now.rest || swapped.length) {
-      result.shared.push(path + (swapped.length ? `（${swapped.map(([name, from]) => `${name} の import の相手を ${from} から ${now.imports.get(name)} に`).join("、")}）` : ""));
-    }
+    const notes = [
+      ...swapped.map(([name, from]) => `${name} の import の相手を ${from} から ${now.imports.get(name)} に`),
+      ...[...now.effects.difference(old.effects)].map(from => `import "${from}" を足した`),
+      ...[...old.effects.difference(now.effects)].map(from => `import "${from}" を消した`),
+    ];
+    if (old.rest !== now.rest || notes.length) result.shared.push(path + (notes.length ? `（${notes.join("、")}）` : ""));
   }
   // 別のファイルに移したテストと、題名だけを変えたテストを、消したテストと分ける。
   for (const { path, test } of gone) {

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { readCue } from "../external/cue.ts";
 import { changedFiles, extractArchive, gitOutput, mergeBase } from "../external/git.ts";
 import { compareEntries, interfaceOf, type Entries, type EntryDiff } from "./interface.ts";
-import { headings, weakened, type Change } from "./weakened.ts";
+import { headings, pendingMarker, weakened, type Change } from "./weakened.ts";
 
 // 利用者に渡す文、ひな型、ルール、共有の設定。中身の意味は機械では読めないので、変えた量だけを出す。
 const delivered = ["apm/", "src/template/", "rules/", "config/", "README.md"];
@@ -72,7 +72,15 @@ export function summary(base: string, head: string): string {
       "",
       "出力の形は `mise run output:diff -- <base> <head>` で比べる。",
     ]),
-    section("変わった要件と決定", () => pairs(compareEntries(nodes(before), nodes(after)))),
+    section("変わった要件と決定", () => {
+      const now = nodes(after);
+      // 実装する PR は台帳の文を変えない。何を実装したかは、外した印の ID から文を引いて見せる。
+      const done = [...changes].flatMap(([path, change]) => {
+        const id = change.after === undefined && pendingMarker.exec(path)?.[1];
+        return id ? [`${id}：${now.get(`${id} の statement`) ?? "台帳に文がない"}`] : [];
+      });
+      return [...list("実装待ちの印が外れた要件と仕様", done), ...pairs(compareEntries(nodes(before), now))];
+    }),
   ].join("\n\n");
 }
 
