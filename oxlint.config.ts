@@ -6,7 +6,9 @@ export default defineConfig({
     "!/{src,dev}/external/**/*.{js,jsx,cjs,mjs}"],
   options: { typeAware: true, respectEslintDisableDirectives: false },
   categories: { correctness: "error" },
+  jsPlugins: ["./dev/external/test-title-lint.ts"],
   rules: {
+    "whyline/japanese-test-title": "error",
     "no-restricted-imports": ["error", {
       patterns: [{
         regex: "(?:^|/)github/api(?:\\.[jt]s)?(?:[?#].*)?$",
