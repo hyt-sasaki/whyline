@@ -5,5 +5,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["src", "dev", "fixtures", "acceptance", "test-support", ".github/workflows"]
+  "include": ["src", "dev", "config", "fixtures", "acceptance", "test-support", "apm/.apm/hooks", ".github/workflows", ".dependency-cruiser.ts", "oxlint.config.ts"]
 }
