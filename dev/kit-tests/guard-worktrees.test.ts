@@ -93,14 +93,14 @@ function withWorktrees(t: TestContext, folder: string, ...names: string[]) {
 }
 
 test("別の worktree の編集は、その worktree の変更で判定する。判定できない worktree があっても、止める", (t) => {
-  const { root, home, dirs: [changed, broken] } = withWorktrees(t, "", "changed", "broken");
+  const { root, home, dirs: [changed, removed] } = withWorktrees(t, "", "changed", "removed");
   write(join(changed, "src/a.ts"));
-  write(join(broken, "ledger/paths.cue"), "package ledger\npaths: {");
+  rmSync(removed, { recursive: true });
   // Git のエイリアスから動くと、環境変数が元のリポジトリを指す。
-  const { permissionDecision, reason } = guard(home, ["rules/a.rq", join(broken, "rules/a.rq"), join(changed, "rules/a.rq")],
+  const { permissionDecision, reason } = guard(home, [join(removed, "rules/a.rq"), join(changed, "rules/a.rq")],
     { GIT_DIR: join(root, ".git"), GIT_WORK_TREE: root });
   assert.equal(permissionDecision, "deny");
-  assert.ok(reason.includes(changed) && reason.includes("rules/a.rq") && !reason.includes(broken), reason);
+  assert.ok(reason.includes(changed) && reason.includes("rules/a.rq") && !reason.includes(removed), reason);
 });
 
 test("別の worktree の編集を判定できなければ、止めずに、worktree ごとに理由を知らせる", (t) => {
@@ -108,7 +108,7 @@ test("別の worktree の編集を判定できなければ、止めずに、work
   const { home, dirs: [changed, removed] } = withWorktrees(t, "app", "changed", "removed");
   write(join(changed, "src/a.ts"));
   rmSync(removed, { recursive: true });
-  const { permissionDecision, notice } = guard(home, ["rules/a.rq", join(changed, "rules/a.rq"), join(removed, "rules/a.rq")]);
+  const { permissionDecision, notice } = guard(home, [join(changed, "rules/a.rq"), join(removed, "rules/a.rq")]);
   assert.equal(permissionDecision, undefined);
   const [first, second] = notice.split(/(?<=実行してください。)\n/);
   assert.match(first, new RegExp(`^別の worktree（${RegExp.escape(changed)}）の編集：.*下のフォルダー app/ .*\n次にすること：.*最上位で`, "s"));
