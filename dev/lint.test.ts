@@ -36,7 +36,7 @@ function project(t: TestContext, withTsgolint = true) {
   return { cwd, put, run };
 }
 
-test("型を使う 4 規則と correctness は見本ごとに指定の規則で落ち、直すと通る", (t) => {
+test("型を使う規則と correctness は見本ごとに指定の規則で落ち、直すと通る", (t) => {
   const { put, run } = project(t);
   const cases = [
     {
@@ -60,6 +60,18 @@ test("型を使う 4 規則と correctness は見本ごとに指定の規則で�
       bad: "// eslint-disable-next-line no-unused-vars\nconst unused = 1;",
       fixed: "export const used = 1;",
     },
+    // any と書かなくても、JSON.parse の戻り値をそのまま使うと落ちる（#572）。
+    ...[
+      { rule: "argument", bad: "Number.parseInt(JSON.parse(text));", fixed: "Number.parseInt(JSON.parse(text) as string);" },
+      { rule: "assignment", bad: "export const name: string = JSON.parse(text);", fixed: "export const name = JSON.parse(text) as string;" },
+      { rule: "call", bad: "JSON.parse(text)();", fixed: "(JSON.parse(text) as () => void)();" },
+      { rule: "member-access", bad: "export const kind = typeof JSON.parse(text).name;",
+        fixed: "export const kind = typeof (JSON.parse(text) as { name: unknown }).name;" },
+      { rule: "return", bad: "export const read = (): string => JSON.parse(text);", fixed: "export const read = () => JSON.parse(text) as string;" },
+    ].map(({ rule, bad, fixed }) => ({
+      file: `src/unsafe-${rule}.ts`, rule: `typescript(no-unsafe-${rule})`,
+      bad: `declare const text: string;\n${bad}`, fixed: `declare const text: string;\n${fixed}`,
+    })),
   ];
   // Batch the samples, but match each error to its own file as well as its rule.
   for (const { file, bad } of cases) put(file, bad);
