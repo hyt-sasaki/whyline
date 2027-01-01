@@ -1,5 +1,5 @@
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
-import { cpSync, lstatSync, mkdtempDisposableSync, readFileSync, realpathSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdtempDisposableSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { ledgerFiles, ruleReq } from "../src/kernel/graph.ts";
@@ -7,17 +7,20 @@ import { pendingMarkerId } from "../src/kernel/paths.ts";
 import type { TestReport } from "../src/kernel/test-report.ts";
 import { baseCommit } from "./external/check-base.ts";
 import { offlineCue, readCue } from "./external/cue.ts";
-import { changedFiles, extractArchive, filesAt, gitOutput, localGit, offlineGit } from "./external/git.ts";
-import { localMise } from "./external/mise.ts";
+import { blobsAt, changedFiles, extractArchive, filesAt, gitOutput, localGit, offlineGit } from "./external/git.ts";
+import { localMise, taskCommand } from "./external/mise.ts";
+import { checkTaskFiles, checkTasks } from "./github/check-tasks.ts";
 
 const options = { timeout: 30_000, maxBuffer: 32 * 1024 * 1024, stdio: "pipe" } as const;
 const id = (path: string) => path.startsWith("acceptance/") ? ruleReq(basename(path)) : undefined;
-type Change = { path: string; before: boolean; after: boolean };
-type Timing = { path: string; before?: number; after?: number; pending?: boolean };
+// A task is a check that GitHub runs, and its path is the task name.
+type Change = { path: string; before: boolean; after: boolean; task?: true };
+type Timing = { path: string; before?: number; after?: number; pending?: boolean; task?: true };
 type Times = Map<string, { ms: number; pending: boolean }>;
 
 export const timeLabel = "検査の時間：";
 export const savingsLabel = "同じ分の短縮：";
+export const separateJobLabel = "別のジョブの時間：";
 export const savingsThreshold = 2;
 
 // Match whyline test and check:dev-tools. A rename can cross their boundaries.
@@ -48,6 +51,22 @@ export function changedTests(root: string, base: string, head?: string): Change[
     }
   }
   return changes;
+}
+
+/** GitHub の検査で動くタスクのうち、増えた、消えた、コマンドが変わったもの。手元だけで動くタスクは含まない。 */
+export function changedTasks(root: string, base: string, head?: string): Change[] {
+  const gitOptions = { ...options, cwd: root };
+  const filesIn = (commit: string) => {
+    const blobs = blobsAt(gitOptions, commit, ...checkTaskFiles);
+    return checkTaskFiles.map(path => blobs.has(path) ? gitOutput(["cat-file", "blob", blobs.get(path)!], gitOptions) : undefined);
+  };
+  const old = filesIn(base);
+  const now = head ? filesIn(head)
+    : checkTaskFiles.map(path => existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : undefined);
+  if (old.every((text, i) => text === now[i])) return [];
+  const before = checkTasks(old[0], old[1]), after = checkTasks(now[0], now[1]);
+  return [...new Set([...before.keys(), ...after.keys()])].filter(name => before.get(name) !== after.get(name))
+    .map(path => ({ path, before: before.has(path), after: after.has(path), task: true }));
 }
 
 function copyWorkingTree(root: string, cwd: string) {
@@ -121,21 +140,34 @@ export function measuredMs(file: string, pending: boolean, run: Run) {
   return cpuMs(run.output[3] ?? "");
 }
 
-function measure(root: string, commit: string, working: boolean, paths: string[]): Times {
+export function taskMs(run: Run) {
+  if (run.error) throw run.error;
+  if (run.status !== 0) {
+    throw new Error("検査が終了コード " + (run.signal ?? run.status) + " で終わりました。\n" + (run.stdout + run.stderr).slice(-2000));
+  }
+  return cpuMs(run.output[3] ?? "");
+}
+
+function measure(root: string, commit: string, working: boolean, changes: Change[]): Times {
   const times: Times = new Map();
-  if (!paths.length) return times;
+  if (!changes.length) return times;
   using dir = mkdtempDisposableSync(join(tmpdir(), "whyline-tests-time-"));
   const { cwd, env } = prepare(root, realpathSync(dir.path), commit, working);
-  const pending = (paths.some(id)
+  const pending = (changes.some(change => id(change.path))
     ? readCue([...ledgerFiles(join(cwd, "ledger")), "-e", "pending"], { cwd }) : {}) as Record<string, boolean>;
   const reporter = import.meta.resolve("../src/tools/test.ts");
-  for (const path of paths) {
+  const run = (...command: string[]) => spawnSync(join(import.meta.dirname, "external/test-time.sh"), command, {
+    cwd, env, stdio: ["ignore", "pipe", "pipe", "pipe"], encoding: "utf8", maxBuffer: options.maxBuffer, timeout: 600_000,
+  });
+  for (const { path, task } of changes) {
     try {
+      if (task) {
+        times.set(path, { ms: taskMs(run(...taskCommand(path))), pending: false });
+        continue;
+      }
       const file = join(cwd, path);
       if (!lstatSync(file).isFile() || realpathSync(file) !== file) throw new Error("通常のファイルではありません。");
-      const result = spawnSync(join(import.meta.dirname, "external/test-time.sh"), [process.execPath, reporter, file], {
-        cwd, env, stdio: ["ignore", "pipe", "pipe", "pipe"], encoding: "utf8", maxBuffer: options.maxBuffer, timeout: 180_000,
-      });
+      const result = run(process.execPath, "--test", "--test-reporter", reporter, file);
       const req = id(path);
       const waiting = req !== undefined && pending[req] === true;
       times.set(path, { ms: measuredMs(file, waiting, result), pending: waiting });
@@ -154,8 +186,8 @@ const increase = (rows: Timing[]) => rows.reduce((sum, { before = 0, after = 0 }
 
 // 1 回だけの大きな揺れを、増えた分と取り違えない。先に動かす側も入れ替え、順番による差を避ける。
 export function measureChanges(changes: Change[], before: () => Times, after: () => Times) {
-  const rows = (old: Times, now: Times): Timing[] => changes.map(({ path }) => ({
-    path, before: old.get(path)?.ms, after: now.get(path)?.ms, pending: now.get(path)?.pending,
+  const rows = (old: Times, now: Times): Timing[] => changes.map(({ path, task }) => ({
+    path, ...task && { task }, before: old.get(path)?.ms, after: now.get(path)?.ms, pending: now.get(path)?.pending,
   }));
   const first = rows(before(), after());
   if (increase(first) < savingsThreshold * 1000) return { rows: first };
@@ -172,14 +204,18 @@ export function report(rows: Timing[]) {
   const estimate = rows.some(row => row.pending);
   const lines: string[] = [];
   const details: string[] = [];
-  for (const { path, before, after, pending } of rows) {
+  for (const { path, before, after, pending, task } of rows) {
     const delta = (after ?? 0) - (before ?? 0);
     const name = JSON.stringify(path).slice(1, -1).replace(/[\u2028\u2029]/g, " ");
-    lines.push(name + "：" + show(before) + " → " + show(after) + "（" + signed(delta) + " CPU 秒）");
+    lines.push((task ? "GitHub の検査 " : "") + name + "：" + show(before) + " → " + show(after) + "（" + signed(delta) + " CPU 秒）");
     details.push((id(path) ?? name) + " " + (pending ? "起動 回" : signed(delta)));
   }
   if (estimate) lines.push("実装待ちのテストは途中で止まった値なので、起動の回数 × 0.4 で見積もってください。");
   if (rows.length) lines.push("増えた時間の扱いは、スキル pr-writing を参照してください。");
+  if (Math.min(total, increase(rows.filter(row => row.task))) >= savingsThreshold * 1000) {
+    lines.push("GitHub の別のジョブで並べて動かすなら、「" + savingsLabel + "」を「" + separateJobLabel +
+      "」に替え、足した検査といちばん長い検査の、GitHub での 3 回の秒数を書けます（例：" + separateJobLabel + "check:a 80・82・79 秒、check:b 103・110・99 秒）。");
+  }
   lines.push(timeLabel + (estimate ? "見積もり +" : signed(total)) + " CPU 秒（" +
     (details.join("、") || "対象のテストに変更なし") + "）。" + (estimate || total >= savingsThreshold * 1000 ? savingsLabel : ""));
   return lines.join("\n");
@@ -191,14 +227,14 @@ export function compare(root: string, [from, to, ...extra]: string[]) {
     { ...options, cwd: root }).trim();
   const base = from ? resolve(from) : baseCommit(root);
   const head = resolve(to ?? "HEAD");
-  const changes = changedTests(root, base, to ? head : undefined);
+  const changes = [...changedTests(root, base, to ? head : undefined), ...changedTasks(root, base, to ? head : undefined)];
   const lines = ["比較元のコミット：" + base,
     "比較先：" + (to ? head : "手元（HEAD " + head + "、未コミットの変更と Git が無視しない未追跡ファイルを含む）")];
   const { rows, note } = measureChanges(changes,
-    () => measure(root, base, false, changes.filter(c => c.before).map(c => c.path)),
-    () => measure(root, head, !to, changes.filter(c => c.after).map(c => c.path)));
+    () => measure(root, base, false, changes.filter(c => c.before)),
+    () => measure(root, head, !to, changes.filter(c => c.after)));
   if (changes.length) lines.push(
-    "各コピーで Node.js " + process.version + " と手元の node_modules を使い、node --test で 1 本ずつ 1 回実行。",
+    "各コピーで Node.js " + process.version + " と手元の node_modules を使い、テストは node --test で、GitHub の検査は mise run で、1 つずつ 1 回実行。",
     "times の CPU 秒は子プロセスを含み、コピーの準備は含みません。",
   );
   if (note) lines.push(note);

@@ -5,8 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { gitOutput, offlineGit } from "./external/git.ts";
+import { checkTasks } from "./github/check-tasks.ts";
 import { createRepo } from "./issue-pr/output-diff.ts";
-import { changedTests, compare, measureChanges, measuredMs, report } from "./tests-time.ts";
+import { changedTasks, changedTests, compare, measureChanges, measuredMs, report, taskMs } from "./tests-time.ts";
 
 const path = "acceptance/SPEC-m8kt.linked-specs.test.ts";
 const last = (text: string) => text.split("\n").at(-1);
@@ -57,6 +58,55 @@ test("差が 2 CPU 秒以上のときだけ前後の順を入れ替えて測り�
   }
 });
 
+test("GitHub の検査を足すと、名前と、別のジョブで並べるときの書き方を出す", () => {
+  const added = report([{ path: "check:dev-tools", after: 171_400, task: true }, { path, before: 800, after: 700 }]);
+  assert.match(added, /GitHub の検査 check:dev-tools：なし → 171\.4/);
+  assert.match(added, /「同じ分の短縮：」を「別のジョブの時間：」に替え/);
+  assert.equal(last(added), "検査の時間：+171.3 CPU 秒（check:dev-tools +171.4、SPEC-m8kt -0.1）。同じ分の短縮：");
+  assert.doesNotMatch(report([{ path: "check:deps", after: 800, task: true }, { path, after: 7000 }]), /別のジョブ/);
+  assert.doesNotMatch(report([{ path: "check:deps", after: 800, task: true }]), /短縮|別のジョブ/);
+  assert.doesNotMatch(report([{ path: "check:ci", after: 5200, task: true }, { path, before: 9000, after: 4500 }]), /短縮|別のジョブ/);
+});
+
+const workflow = (...lines: string[]) => "jobs:\n" + lines.map((line, i) => `  job${i}: { runs-on: ubuntu-latest, ${line} }\n`).join("");
+const steps = (command: string) => `steps: [{ uses: actions/checkout@v7 }, { run: mise run setup }, { run: "mise run ${command}" }]`;
+const tasks = ({ ci, run = "", deps = "node deps.ts", node = "node --test" }: { ci: string[]; run?: string; deps?: string; node?: string }) => `[vars]
+node_test = "${node}"
+[tasks]
+setup = "npm ci"
+"check:deps" = "${deps}"
+"check:lint" = "node lint.ts"
+"check:types" = "tsc"
+[tasks."check:tests"]
+run = "{{vars.node_test}} 'dev/*.test.ts'"
+[tasks."check:ci"]
+depends = ${JSON.stringify(ci)}
+${run}
+[tasks.all-checks]
+depends = ["check:ci", "check:lint", "check:types", "check:tests"]
+`;
+
+test("GitHub で動くようになった検査、動かなくなった検査、コマンドが変わった検査を拾い、手元だけの検査と、ジョブに分けただけの検査は拾わない", () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), "whyline-tasks-"));
+  const root = join(tmp.path, "repo");
+  const check = ".github/workflows/check.yml";
+  const one = workflow(steps("check:ci"));
+  const matrix = workflow("strategy: { matrix: { task: [check:ci, check:tests] } }, " + steps("${{ matrix.task }}"));
+  const before = tasks({ ci: ["check:deps", "check:types"] }).replace('"check:lint" = "node lint.ts"\n', "").replace('"check:lint", ', "");
+  const after = { ci: ["check:deps"], deps: "node deps.ts --all", run: 'run = "node hook.ts"' };
+  createRepo(root, { base: { [check]: one, "mise.toml": before }, change: { [check]: matrix, "mise.toml": tasks(after) } });
+  const row = (path: string, before: boolean, after: boolean) => ({ path, before, after, task: true });
+  assert.deepEqual(changedTasks(root, "HEAD^", "HEAD"), [row("check:deps", true, true), row("check:types", true, false),
+    row("check:ci", false, true), row("check:tests", false, true)]);
+
+  // 1 つのジョブの定義で動かしていた 2 つの検査を別のジョブに分け、共通のコマンドを変える。
+  writeFileSync(join(root, check), workflow(steps("check:ci"), steps("check:tests")));
+  writeFileSync(join(root, "mise.toml"), tasks({ ...after, node: "node --test --test-concurrency=1" }));
+  assert.deepEqual(changedTasks(root, "HEAD"), [row("check:tests", true, true)]);
+  assert.throws(() => checkTasks(one, tasks({ ci: ["check:typo"] })), /mise\.toml に check:typo がない/);
+  assert.throws(() => checkTasks(matrix.replace("{ task:", "{ name:"), before), /matrix\.task から、GitHub で動く検査を読み取れません/);
+});
+
 test("実装待ちだけ起動回数の記入欄に替え、ほかのテストの増減も残す", () => {
   const output = report([{ path, after: 900, pending: true }, { path: "dev/a.test.ts", before: 450 }]);
   assert.match(output, /なし → 0\.9（\+0\.9 CPU 秒）/);
@@ -70,6 +120,10 @@ test("times の子プロセスの行を使い、起動エラーや途中終了�
   const run = { status: 0, signal: null, stdout: outcome("pass"), stderr: "0m9s 0m9s\n",
     output: [null, "", "", "0m0.001s 0m0.002s\n1m2.345s 2m3.005s\n"] };
   assert.equal(measuredMs(path, false, run), 185_350);
+  // 落ちた検査は途中で終わることがあり、本当の時間より短く出る。
+  assert.equal(taskMs(run), 185_350);
+  assert.throws(() => taskMs({ ...run, status: 1 }), /検査が終了コード 1/);
+  assert.throws(() => taskMs({ ...run, status: null, signal: "SIGTERM" }), /SIGTERM/);
   const pending = { ...run, status: 1, stdout: outcome("fail") };
   assert.equal(measuredMs(path, true, pending), 185_350);
   assert.throws(() => measuredMs(path, false, pending));
@@ -164,8 +218,17 @@ writeFileSync("value", "changed");
 writeFileSync(dep, "changed");
 test("implemented", () => assert.equal(value, "after"));
 `;
+  const check = (...depends: string[]) => `[tasks.setup]
+run = "true"
+[tasks."check:new"]
+run = "true"
+[tasks."check:ci"]
+depends = ${JSON.stringify(depends)}
+`;
   const version = execFileSync("mise", ["current", "cue"], { cwd: join(import.meta.dirname, ".."), encoding: "utf8" }).trim();
-  createRepo(root, { base: { ...files, [file]: body("before"), value: "before", "mise.toml": `[env]\nCHECK = "1"\n[tools]\ncue = "${version}"\n`,
+  const mise = `[env]\nCHECK = "1"\n[tools]\ncue = "${version}"\n`;
+  createRepo(root, { base: { ...files, [file]: body("before"), value: "before", "mise.toml": mise + check(),
+    ".github/workflows/check.yml": workflow(steps("check:ci")),
     "ledger/schema.cue": "package ledger\npending: {}\n", [marker]: 'package ledger\npending: "SPEC-m8kt": true\n' } });
   mkdirSync(join(tmp.path, "installed"));
   symlinkSync(join(tmp.path, "installed"), join(root, "node_modules"), "dir");
@@ -174,11 +237,12 @@ test("implemented", () => assert.equal(value, "after"));
   writeFileSync(join(root, ".env"), "ignored");
   writeFileSync(join(root, file), body("after"));
   writeFileSync(join(root, "value"), "after");
+  writeFileSync(join(root, "mise.toml"), mise + check("check:new"));
   unlinkSync(join(root, marker));
   const output = compare(root, ["HEAD"]);
   assert.match(output, /SPEC-m8kt\.one file\.test\.ts：[\d.]+ → [\d.]+/);
   assert.doesNotMatch(output, /見積もり|起動 回/);
-  assert.match(last(output)!, /^検査の時間：.*（SPEC-m8kt /);
+  assert.match(last(output)!, /^検査の時間：.*（SPEC-m8kt [^、]+、check:new \+0\.\d+）/);
   assert.equal(readFileSync(join(root, "value"), "utf8"), "after");
   assert.equal(readFileSync(dependency, "utf8"), "original");
 });
