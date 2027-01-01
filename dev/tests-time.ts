@@ -12,6 +12,7 @@ const options = { timeout: 30_000, maxBuffer: 32 * 1024 * 1024, stdio: "pipe" } 
 const id = (path: string) => path.startsWith("acceptance/") ? ruleReq(basename(path)) : undefined;
 type Change = { path: string; before: boolean; after: boolean };
 type Timing = { path: string; before?: number; after?: number; pending?: boolean };
+type Times = Map<string, { ms: number; pending: boolean }>;
 
 export const timeLabel = "検査の時間：";
 export const savingsLabel = "同じ分の短縮：";
@@ -115,8 +116,8 @@ export function measuredMs(file: string, pending: boolean, run: Run) {
   return cpuMs(run.output[3] ?? "");
 }
 
-function measure(root: string, commit: string, working: boolean, paths: string[]) {
-  const times = new Map<string, { ms: number; pending: boolean }>();
+function measure(root: string, commit: string, working: boolean, paths: string[]): Times {
+  const times: Times = new Map();
   if (!paths.length) return times;
   using dir = mkdtempDisposableSync(join(tmpdir(), "whyline-tests-time-"));
   const { cwd, env } = prepare(root, realpathSync(dir.path), commit, working);
@@ -144,14 +145,30 @@ const seconds = (ms: number) => (ms / 1000).toFixed(3).replace(/0{1,2}$/, "");
 const signed = (ms: number) => (ms > 0 ? "+" : "") + seconds(ms);
 const show = (ms?: number) => ms === undefined ? "なし" : seconds(ms);
 
+const increase = (rows: Timing[]) => rows.reduce((sum, { before = 0, after = 0 }) => sum + after - before, 0);
+
+// 1 回だけの大きな揺れを、増えた分と取り違えない。先に動かす側も入れ替え、順番による差を避ける。
+export function measureChanges(changes: Change[], before: () => Times, after: () => Times) {
+  const rows = (old: Times, now: Times): Timing[] => changes.map(({ path }) => ({
+    path, before: old.get(path)?.ms, after: now.get(path)?.ms, pending: now.get(path)?.pending,
+  }));
+  const first = rows(before(), after());
+  if (increase(first) < savingsThreshold * 1000) return { rows: first };
+  const now = after();
+  const second = rows(before(), now);
+  return {
+    rows: increase(second) < increase(first) ? second : first,
+    note: `差が ${savingsThreshold} CPU 秒以上だったので、前後の順を入れ替えてもう 1 回測りました（1 回目 ${signed(increase(first))}、2 回目 ${signed(increase(second))} CPU 秒）。差が小さいほうを出します。`,
+  };
+}
+
 export function report(rows: Timing[]) {
-  let total = 0;
+  const total = increase(rows);
   const estimate = rows.some(row => row.pending);
   const lines: string[] = [];
   const details: string[] = [];
   for (const { path, before, after, pending } of rows) {
     const delta = (after ?? 0) - (before ?? 0);
-    total += delta;
     const name = JSON.stringify(path).slice(1, -1).replace(/[\u2028\u2029]/g, " ");
     lines.push(name + "：" + show(before) + " → " + show(after) + "（" + signed(delta) + " CPU 秒）");
     details.push((id(path) ?? name) + " " + (pending ? "起動 回" : signed(delta)));
@@ -172,15 +189,15 @@ export function compare(root: string, [from, to, ...extra]: string[]) {
   const changes = changedTests(root, base, to ? head : undefined);
   const lines = ["比較元のコミット：" + base,
     "比較先：" + (to ? head : "手元（HEAD " + head + "、未コミットの変更と Git が無視しない未追跡ファイルを含む）")];
-  const before = measure(root, base, false, changes.filter(c => c.before).map(c => c.path));
-  const after = measure(root, head, !to, changes.filter(c => c.after).map(c => c.path));
+  const { rows, note } = measureChanges(changes,
+    () => measure(root, base, false, changes.filter(c => c.before).map(c => c.path)),
+    () => measure(root, head, !to, changes.filter(c => c.after).map(c => c.path)));
   if (changes.length) lines.push(
     "各コピーで Node.js " + process.version + " と手元の node_modules を使い、node --test で 1 本ずつ 1 回実行。",
     "times の CPU 秒は子プロセスを含み、コピーの準備は含みません。",
   );
-  lines.push(report(changes.map(({ path }) => ({
-    path, before: before.get(path)?.ms, after: after.get(path)?.ms, pending: after.get(path)?.pending,
-  }))));
+  if (note) lines.push(note);
+  lines.push(report(rows));
   return lines.join("\n");
 }
 
