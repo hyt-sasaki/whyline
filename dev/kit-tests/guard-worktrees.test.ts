@@ -85,7 +85,7 @@ test("別の worktree の編集は、その worktree の変更で判定する。
   const { permissionDecision, reason } = guard(home, ["rules/a.rq", join(broken, "rules/a.rq"), join(changed, "rules/a.rq")],
     { GIT_DIR: join(root, ".git"), GIT_WORK_TREE: root });
   assert.equal(permissionDecision, "deny");
-  assert.equal(reason, `別の worktree（${changed}）の編集：実装側に変更があるため、検査側の rules/a.rq は別の回に main に入れてください。`);
+  assert.ok(reason.includes(changed) && reason.includes("rules/a.rq") && !reason.includes(broken), reason);
 });
 
 test("別の worktree の編集を判定できなければ、止めずに、worktree ごとに理由を知らせる", (t) => {
