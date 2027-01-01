@@ -375,6 +375,20 @@ function mixedFix(repo: ReturnType<typeof project>): string {
   return hits[0].fix;
 }
 
+/** 混ぜた変更の直し方だけを、ルールを評価せずに読む。混ぜていなければ undefined。 */
+function splitOf(repo: ReturnType<typeof project>): string | undefined {
+  const original = process.cwd();
+  process.chdir(repo.cwd);
+  try {
+    let fix: string | undefined;
+    changedDefinition(ledgerFiles("ledger", join(import.meta.dirname, "../../ledger/schema.cue")), committedChanges("refs/remotes/origin/main"),
+      undefined, true, (text) => { fix = text; });
+    return fix;
+  } finally {
+    process.chdir(original);
+  }
+}
+
 test("the fix names every folder, and replaying it lands the same tree", (t) => {
   const target = project(t, {});
   const replay = project(t, {});
@@ -435,6 +449,7 @@ test("row exemptions respect the full base ledger and every name left in HEAD", 
     ["a longer prefix still covers a file under the removed row", child, "", 1],
     ["a requirement alongside an otherwise valid row", "", 'paths: "pkg/": "impl"\n'
       + 'nodes: "REQ-0002": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}\n', 1],
+    ["a constraint relaxed alongside an otherwise valid row", '#Req: {statement: !~"TODO", ...}\n', 'paths: "pkg/": "impl"\n', 1],
     ["a kind for a file that already exists", "", 'kinds: "docs/data": "product"\n', 1],
     ["a new kind for a new file", "", 'kinds: "docs/new": "spec"\n', 0],
   ] as const) {
@@ -447,13 +462,40 @@ test("row exemptions respect the full base ledger and every name left in HEAD", 
       p.write("docs/new", "\n");
       p.write(tableFile, start + after);
       p.commit();
-      if (status) mixedFix(p);
+      if (status) assert.ok(splitOf(p));
       else {
         const run = p.check();
         assert.equal(run.status, 0, run.stdout + run.stderr);
       }
     });
   }
+});
+
+test("比較元のコミットの分類が壊れていても、直すだけの差分は検査に通り、実装を混ぜると違反になる", (t) => {
+  const rows = 'package ledger\npaths: {"ledger/": "contract", "ledger/paths.cue": "check", "src/": "impl", "mise.toml": "hard", "mise.lock": "hard", ".github/": "hard"}\n';
+  const p = project(t, { [tableFile]: rows + 'paths: "src/": "check"\n', "src/a.ts": "\n", "src/b.ts": "\n" });
+  p.write(tableFile, rows);
+  p.commit();
+  const fixed = p.check();
+  assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
+  const route = spawnSync(process.execPath, [cli, "route"], { cwd: p.cwd, encoding: "utf8" });
+  assert.deepEqual(JSON.parse(route.stdout).reasons, ["ledger/paths.cue は比較元のコミットで「未分類」、HEAD で「check」です。"], route.stderr);
+  // 消したファイルの側は比較元の分類で決めるので、読めない分類を空とみなすと見落とす。
+  unlinkSync(join(p.cwd, "src/b.ts"));
+  p.commit();
+  assert.match(mixedFix(p), /直す変更だけを main に入れて/);
+});
+
+test("分類の行が ledger/ の別のファイルにあっても、通る順番を示す。そのファイルだけで読めなければ、順番を示さない", (t) => {
+  const p = project(t, { "ledger/more.cue": 'package ledger\npaths: "packages/": "impl"\n', "packages/a.ts": "1\n" });
+  p.git("mv", "packages", "lib");
+  p.write("ledger/more.cue", 'package ledger\npaths: "lib/": "impl"\n');
+  p.commit();
+  assert.match(splitOf(p) ?? "", /^3 回.*1 回目：packages\/a\.ts。2 回目：ledger\/more\.cue。3 回目：lib\/a\.ts。$/);
+  p.write("ledger/more.cue", 'package ledger\npaths: (_lib): "impl"\n');
+  p.write("ledger/name.cue", 'package ledger\n_lib: "lib/"\n');
+  p.commit();
+  assert.match(splitOf(p) ?? "", /ledger\/ の分類の行（paths と kinds）の変更だけを main に入れて/);
 });
 
 test("guard allows a move with its table in one patch, including an uncommitted table", (t) => {

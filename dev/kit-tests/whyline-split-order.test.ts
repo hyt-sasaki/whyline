@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pathMismatches } from "../../src/kernel/changes.ts";
-import { rowChanges, splitFix } from "../../src/kernel/path-rows.ts";
+import { onlyRowEdits, rowChanges, splitFix } from "../../src/kernel/path-rows.ts";
 import { PATH_TABLE, type PathTable, prefixesOf, sideClassifier } from "../../src/kernel/paths.ts";
 
 type Tree = { rows: PathTable["paths"]; files: Record<string, string> };
@@ -137,4 +137,64 @@ test("分類のファイルと、分類していたファイルを一緒に消�
   const fix = splitFix(new Map([["src/a", "impl"]]), rowChanges(before, after, false, new Set()), before, after, old);
   assert.doesNotMatch(fix, /回目/);
   assert.match(fix, /ledger\/paths\.cue.*whyline check/);
+});
+
+test("ledger/paths.cue は、行の足し引きのほかに何か変わると、行だけの変更とみなさない", () => {
+  const edits = (before: string, after: string, rows: PathTable["paths"] = { "pkg/": "impl" }, kinds = {}) => {
+    const old: PathTable["paths"] = { "src/": "impl", "docs/": "free" };
+    return onlyRowEdits({ text: "package ledger\n" + before, table: { paths: old, kinds: {} } },
+      { text: "package ledger\n" + after, table: { paths: { ...old, ...rows }, kinds } });
+  };
+  const start = 'paths: {\n\t"src/": "impl"\n\t"docs/": "free"\n}\n';
+  const added = 'paths: {\n\t// 分類\n\t"src/":  "impl"\n\t"pkg/":  "impl" // 新しい\n\t"docs/": "free"\n}\n';
+  for (const [name, before, after] of [
+    ["並びとコメントをそろえ直す", start, added],
+    ["1 行ずつ書く", start, start + 'paths: "pkg/": "impl"\n'],
+    ["{} の中に続けて書く", 'paths: {"src/": "impl", "docs/": "free"}\n', 'paths: {"src/": "impl", "docs/": "free", "pkg/": "impl"}\n'],
+  ]) assert.ok(edits(before, after), name);
+  assert.ok(edits(start, start + 'kinds: {\n\t"pkg/": "product"\n}\n', {}, { "pkg/": "product" }), "変更の種類");
+
+  const rule = '#Req: {statement: !~"TODO", ...}\n';
+  for (const [name, before, after] of [
+    ["制約を消す", start + rule, added], ["制約を緩める", start + rule, added + "#Req: {...}\n"],
+    ["隠れた値", start, added + "_h: 1\n"], ["省ける項目", start, added + "nodes?: {}\n"],
+    ["条件", start, added + "if false {nodes: a: 1}\n"], ["ほかの種類の項目", start, added + 'pending: "REQ-0001": true\n'],
+  ]) assert.ok(!edits(before, after), name);
+});
+
+test("分類の行が ledger/ の別のファイルにあれば、そのファイルを入れる回で行が変わるとみなし、ledger/paths.cue の行とは案内しない", () => {
+  const more = "ledger/more.cue";
+  const table = (paths: PathTable["paths"]): PathTable => ({ paths, kinds: {} });
+  const split = (a: Tree, b: Tree, own: { before: PathTable; after: PathTable }, rows = false) => {
+    const [before, after] = [a, b].map((tree) => ({ ...snapshot(tree), files: new Set([...snapshot(tree).files, more]) }));
+    const old = sideClassifier(prefixesOf(a.rows));
+    const now = sideClassifier(prefixesOf(b.rows));
+    const sides = new Map([more, ...keys(a.files, b.files)].map((p) => [p, after.files.has(p) ? now(p) : old(p)]));
+    return splitFix(sides, rows ? rowChanges(before, after, true, new Set()) : undefined, before, after, old, new Map([[more, own]]), new Set());
+  };
+  const moved = { before: table({ "packages/": "impl" }), after: table({ "lib/": "impl" }) };
+  assert.match(split({ rows: { ...fixed, "packages/": "impl" }, files: { "packages/a": "o" } },
+    { rows: { ...fixed, "lib/": "impl" }, files: { "lib/a": "n" } }, moved),
+  /^3 回.*1 回目：packages\/a。2 回目：ledger\/more\.cue。3 回目：lib\/a。$/);
+
+  const a: Tree = { rows: { ...fixed, "docs/": "free" }, files: { "docs/n": "o" } };
+  const b: Tree = { rows: { ...a.rows, "docs/site/": "impl", "lib/": "impl" }, files: { ...a.files, "docs/site/a": "n", "lib/a": "n" } };
+  const fix = split(a, b, { before: table({}), after: table({ "docs/site/": "impl" }) }, true);
+  assert.match(fix, /ledger\/paths\.cue の「lib\/」の行/);
+  assert.doesNotMatch(fix, /の「docs\/site\/」の行|ほかの変更/);
+
+  // 行が入る前の rules/lib/ は検査側なので、src/ と同じ回には入れられない。
+  assert.match(split({ rows: fixed, files: { "src/s": "o" } },
+    { rows: { ...fixed, "rules/lib/": "impl" }, files: { "src/s": "m", "rules/lib/s": "n" } }, { before: table({}), after: table({ "rules/lib/": "impl" }) }),
+  /1 回目：ledger\/more\.cue。2 回目：src\/s、rules\/lib\/s。$/);
+
+  // lib/ の行が実装に変わる前は、lib/a を実装の変更と一緒に入れられない。
+  assert.match(split({ rows: { ...fixed, "lib/": "check" }, files: { "src/s": "o", "src/t": "o", "lib/a": "o" } },
+    { rows: { ...fixed, "lib/": "impl" }, files: { "src/t": "o", "lib/a": "m" } }, { before: table({ "lib/": "check" }), after: table({ "lib/": "impl" }) }),
+  /1 回目：ledger\/more\.cue。2 回目：lib\/a、src\/s。$/);
+
+  // 同じ行が ledger/paths.cue にもあると、そのファイルの行を消しても分類は残るので、順番を示さない。
+  const twice: PathTable["paths"] = { ...fixed, "src/x/": "impl" };
+  assert.doesNotMatch(split({ rows: twice, files: { "src/x/a": "o" } }, { rows: twice, files: { "src/x/a": "m" } },
+    { before: table({ "src/x/": "impl" }), after: table({}) }), /回目/);
 });
