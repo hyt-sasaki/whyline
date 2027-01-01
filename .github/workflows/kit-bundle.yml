@@ -1,0 +1,75 @@
+name: npm なしで入れる配布ファイルを 6 つの環境で動かす
+
+# #633。公開はしない。手元には Linux x64 しかなく、ほかの環境のネイティブのファイルが動かないまま公開するのを防ぐ。
+# PR の必須の検査にはせず、配布ファイルの中身が変わる push だけで動かす。
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/kit-bundle.yml
+      - dev/kit/bundle.ts
+      - dev/kit/bundle-smoke.ts
+      - dev/kit/licenses.ts
+      - dev/kit/licenses/**
+      - dev/external/tar.ts
+      - package-lock.json
+
+permissions:
+  contents: read
+
+env:
+  MISE_LOCKED: "1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: node cue
+          cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: node dev/kit/bundle.ts "$RUNNER_TEMP/kit"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: whyline-kit
+          path: ${{ runner.temp }}/kit/whyline-kit.tar.gz
+          if-no-files-found: error
+
+  smoke:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+        libc: [""]
+        include:
+          - { os: ubuntu-latest, libc: musl }
+          - { os: ubuntu-24.04-arm, libc: musl }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: node cue
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: whyline-kit
+          path: ${{ runner.temp }}/kit
+          digest-mismatch: error
+      - run: tar -xzf "$RUNNER_TEMP/kit/whyline-kit.tar.gz" -C "$RUNNER_TEMP/kit"
+      - if: matrix.libc == ''
+        run: node dev/kit/bundle-smoke.ts "$RUNNER_TEMP/kit/whyline-kit/bin/whyline"
+      # Alpine では arm64 の actions が動かないので、コンテナーは手で起動する。cue は C のライブラリに頼らないので、外のものを使う。
+      - if: matrix.libc == 'musl'
+        run: |
+          docker run --rm -w /repo -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/kit/whyline-kit:/kit:ro" -v "$(mise which cue):/usr/local/bin/cue:ro" \
+            node:24-alpine sh -c 'apk add --no-cache git && node dev/kit/bundle-smoke.ts /kit/bin/whyline'
