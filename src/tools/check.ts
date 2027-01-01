@@ -61,7 +61,7 @@ export async function check(args: string[]) {
         rule: unclassifiedCheck.rule, id,
         message: `HEAD の${kind}「${id}」に分類がありません。`,
         fix: `ledger/paths.cue に paths: ${JSON.stringify(id)}: "impl" のように 1 行足してください。`
-          + "実装は impl、規則や検査の道具は check、検査を動かす設定は hard、要求や受け入れテストは contract、どちらの側にも属さないものは free を選びます。",
+          + "実装は impl、ルールや検査のツールは check、検査を動かす設定は hard、要求や受け入れテストは contract、どちらの側にも属さないものは free を選びます。",
       });
     }
     const classes = pathClasses(committed, ledger.paths);
@@ -93,9 +93,9 @@ export async function runCheck(args: string[]): Promise<number> {
     const selected = existsSync("policy") && readdirSync("policy", { recursive: true, withFileTypes: true })
       .some((file) => file.isFile() && file.name.endsWith(".rego"));
     if (selected) await checkPolicy();
-    else console.error("コマンドの決まり：なし");
+    else console.error("コマンドのルール（policy/）：なし");
     if (range) {
-      console.error(`変更の検査は基点 ${range.fork} から HEAD ${range.head} までです。`
+      console.error(`変更の検査は比較元のコミット ${range.fork} から HEAD ${range.head} までです。`
         + "コミットしていない変更はこの検査に含みません。定義ファイルとテストは手元から読みます。");
     }
     if (skipped.length) {

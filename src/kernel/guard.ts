@@ -41,7 +41,7 @@ async function guardCommand(cwd: string, command: string) {
   } catch (error) {
     if (!base && !existsSync("policy")) return;
     const reason = error instanceof Error ? error.message : String(error);
-    console.log(notifyBeforeTool(`コマンドの決まりを評価できないため、このコマンドは止めません。\n${reason}`));
+    console.log(notifyBeforeTool(`コマンドのルール（policy/）を評価できないため、このコマンドは止めません。\n${reason}`));
   }
 }
 

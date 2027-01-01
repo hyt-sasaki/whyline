@@ -252,7 +252,7 @@ test("the packed kit guards edits before opt-in and only the chosen commands aft
       assert.equal(result.status, 0, result.stdout + result.stderr);
       return result.stdout + result.stderr;
     }
-    assert.match(check(), /コマンドの決まり：なし/);
+    assert.match(check(), /コマンドのルール（policy\/）：なし/);
 
     // Run the installed commands from below the root. Shell examples are hook input only.
     const cwd = join(root, "src");
@@ -345,7 +345,7 @@ exec "$REAL_NODE" "$@"
     writeFileSync(join(root, "policy/shell.rego"), chosen.join("\n") + "\n");
     git("add", "policy", "mise.toml", "mise.lock");
     commit();
-    assert.doesNotMatch(check(), /コマンドの決まり：なし/);
+    assert.doesNotMatch(check(), /コマンドのルール（policy\/）：なし/);
     // Like a submodule, the nested repository has a .git file. Git passes
     // its separate GIT_DIR to the alias, but the hook belongs to the parent.
     const nested = join(root, "vendor");
