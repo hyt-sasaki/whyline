@@ -5,6 +5,7 @@ import { readDecision, references } from "../modules/issue-pr/public.ts";
 import { turn } from "../modules/merge/public.ts";
 import { development, localIssues, pinnedIssue, readIssues, roadmap, type Pull } from "../roadmap/public.ts";
 import { dependencyTree, mergeOrder } from "./graph.ts";
+import { urgent } from "./urgent.ts";
 import { place, withDraft, type Place } from "./place.ts";
 import { day } from "../github/dates.ts";
 import { isDeferred, labeled, needsDecision, weeks } from "./weeks.ts";
@@ -120,9 +121,17 @@ export function dashboard(api: Api, now: number, source?: Project) {
     blockers.set(issue.number, [...deps.filter(i => i.repository_url === repositoryUrl).map(i => i.number),
       ...references(issue.body, "blocked")]);
   }
+  // 開いている PR のマージを待つ Issue は、まだ始められない。
+  const pullsAhead = (i: (typeof open)[number]) => blockers.get(i.number)!.filter(n => isOpen.has(n));
+  for (const i of open) if (pullsAhead(i).length) occupied.add(i.number);
   const tree = dependencyTree(open, blockers, occupied);
   const underway = new Set<number | undefined>(stages.filter(s => s.goal.status === "active").map(s => s.number));
-  const rank = (i: (typeof open)[number]) => Number(underway.has(i.milestone?.number)) * 2 + Number(labeled(i, "priority:high"));
+  const goal = new Set<number | undefined>(stages.map(s => s.number));
+  // 進行中の目的、ほかの目的（M1〜M6）、それ以外の順。同じ段では優先の印を先にする。「次」と「管理者の対応待ち」の両方が使う。
+  const rank = (i: (typeof open)[number]) => (underway.has(i.milestone?.number) ? 4 : goal.has(i.milestone?.number) ? 2 : 0) +
+    Number(labeled(i, "priority:high"));
+  const queue = urgent(inPlace("管理者の対応待ち"), { open, blockers, pulls: openPulls },
+    targets => Math.max(0, ...targets.flatMap(n => byId.get(n) ?? []).map(rank)));
   const ready = open.filter(i => tree.nodes.get(i.number)!.ready)
     .sort((a, b) => rank(b) - rank(a) || a.number - b.number);
   // 前の状態は保存せず、GitHub の時刻だけで 24 時間の変化を決める。
@@ -135,7 +144,7 @@ export function dashboard(api: Api, now: number, source?: Project) {
     merged: pulls.filter(p => recent(p.merged_at)),
     ready: ready.filter(i => recent(i.created_at) || blockers.get(i.number)!.some(n => recent(byId.get(n)?.closed_at))),
   };
-  const waiting = open.filter(i => tree.nodes.get(i.number)!.blockedBy.length && !active.has(i.number));
+  const waiting = open.filter(i => (tree.nodes.get(i.number)!.blockedBy.length || pullsAhead(i).length) && !active.has(i.number));
 
   function stream(m?: number) {
     if (m === development) return "開発者体験";
@@ -156,7 +165,7 @@ export function dashboard(api: Api, now: number, source?: Project) {
   const weekly = weeks(now, issues, pulls, merged => {
     try { return reviewAverage(api, merged); } catch { return null; }
   });
-  return { now, head, commands, check, assignments, requirements, history, limits, issues, byId, pulls, board, slices, tree, ready, changes, lanes,
-    decisions, inPlace, category, linked, active, weekly };
+  return { now, head, commands, check, assignments, requirements, history, limits, issues, byId, pulls, board, slices, tree, pullsAhead, ready, changes, lanes,
+    decisions, queue, inPlace, category, linked, active, weekly };
 }
 export type Dashboard = ReturnType<typeof dashboard>;
