@@ -3,7 +3,7 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg", "REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31"]
 }
 
 nodes: "SPEC-t6kc": {
@@ -104,6 +104,68 @@ nodes: "SPEC-fk92": {
 	verify:    "test"
 	category:  "interface"
 	serves:    ["REQ-m6vq"]
+}
+
+nodes: "REQ-6v0f": {
+	kind:      "Req"
+	goal:      "GOAL-m483"
+	statement: "whyline のコマンドを実行した人や AI は、その出力だけを読んで、何が起きたかと、次に何をすればよいかが分かる"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "SPEC-7y50": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "whyline のどのコマンドも、標準出力には 1 行に 1 つの JSON だけを出す。ただし、人が読む文を引数で選んだとき（SPEC-92k8）は除く。標準エラーに文を出すのは、評価できないときの説明（SPEC-fxz3）と、補足の知らせだけにする。うまくいったときは、結果も次にすることも標準エラーに書かない"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-6v0f"]
+}
+
+nodes: "SPEC-fxz3": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "whyline が評価できない（SPEC-fk92 の 2）で止まるときは、標準エラーに、起きたことと、次にすることを出す。次にすることには、実行するコマンドか、直すファイルか、付ける引数のどれかを書く。知らないコマンドのときは、使えるコマンドを並べる。ledger/ がないときは、whyline init の実行を書く"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-6v0f"]
+}
+
+nodes: "SPEC-fg0f": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "whyline init は、作ったファイル（created）、すでにあって触らなかったファイル（kept）、次にすること（next_step）を持つ JSON 1 行を標準出力に出す。何も作らなかったときも 3 つとも出し、next_step には次に実行するコマンドを書く"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-6v0f"]
+}
+
+nodes: "SPEC-h6pv": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "受け入れテストのファイルを読み込めずに終わったときの違反は、message にファイルのパスと、実行環境が示した理由を書く"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-6v0f"]
+}
+
+nodes: "SPEC-32hr": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "REQ か SPEC に結び付く受け入れテストが失敗したときの違反は、message にその REQ か SPEC の文を入れる"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-6v0f"]
+}
+
+nodes: "SPEC-sp31": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "比べる元のコミットに、同じ ID のテストがあり、実装待ちの印がなければ、そのテストは実装済みとみなす。実装済みのテストが失敗したときは、fix に実装待ちの印の案内を出さない。実装済みでないときと、比べる元が分からないときは、fix に、まだ実装していなければ実装待ちの印を置くことを書く"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-6v0f"]
 }
 
 nodes: "REQ-h2vc": {
