@@ -65,7 +65,7 @@ jobs:
           name: whyline-kit
           path: ${{ runner.temp }}/kit
           digest-mismatch: error
-      - run: tar -xzf "$RUNNER_TEMP"/kit/*.tar.gz -C "$RUNNER_TEMP/kit" --strip-components=1
+      - run: tar -xf "$RUNNER_TEMP"/kit/* -C "$RUNNER_TEMP/kit" --strip-components=1
       - if: matrix.libc == ''
         run: node dev/kit/bundle-smoke.ts "$RUNNER_TEMP/kit/bin/whyline"
       # Alpine では arm64 の actions が動かないので、コンテナーは手で起動する。cue は C のライブラリに頼らないので、外のものを使う。
