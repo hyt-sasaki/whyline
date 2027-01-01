@@ -8,7 +8,7 @@ import { PATH_TABLE, type PathTable, prefixesOf, sideClassifier } from "../../sr
 type Tree = { rows: PathTable["paths"]; files: Record<string, string> };
 const fixed = { "ledger/": "contract", [PATH_TABLE]: "check", "src/": "impl", "rules/": "check" } as const;
 const snapshot = (tree: Tree) => ({
-  table: { paths: tree.rows, kinds: {} },
+  table: { paths: tree.rows, kinds: {}, reads: {} },
   files: new Set(["ledger/ledger.cue", PATH_TABLE, ...Object.keys(tree.files)]),
 });
 const keys = (a: Record<string, string>, b: Record<string, string>) =>
@@ -132,7 +132,7 @@ test("do not recommend an invalid order when both retained sibling rows need the
 
 test("分類のファイルと、分類していたファイルを一緒に消したときは、分類を 0 行にする回を案内しない", () => {
   const before = snapshot({ rows: { "ledger/": "contract", "src/": "impl" }, files: { "src/a": "o" } });
-  const after = { table: { paths: {}, kinds: {} }, files: new Set(["ledger/ledger.cue"]) };
+  const after = { table: { paths: {}, kinds: {}, reads: {} }, files: new Set(["ledger/ledger.cue"]) };
   const old = sideClassifier(prefixesOf(before.table.paths));
   const fix = splitFix(new Map([["src/a", "impl"]]), rowChanges(before, after, false, new Set()), before, after, old);
   assert.doesNotMatch(fix, /回目/);
@@ -140,10 +140,10 @@ test("分類のファイルと、分類していたファイルを一緒に消�
 });
 
 test("ledger/paths.cue は、行の足し引きのほかに何か変わると、行だけの変更とみなさない", () => {
-  const edits = (before: string, after: string, rows: PathTable["paths"] = { "pkg/": "impl" }, kinds = {}) => {
+  const edits = (before: string, after: string, rows: PathTable["paths"] = { "pkg/": "impl" }, kinds = {}, reads = {}) => {
     const old: PathTable["paths"] = { "src/": "impl", "docs/": "free" };
-    return onlyRowEdits({ text: "package ledger\n" + before, table: { paths: old, kinds: {} } },
-      { text: "package ledger\n" + after, table: { paths: { ...old, ...rows }, kinds } });
+    return onlyRowEdits({ text: "package ledger\n" + before, table: { paths: old, kinds: {}, reads: {} } },
+      { text: "package ledger\n" + after, table: { paths: { ...old, ...rows }, kinds, reads } });
   };
   const start = 'paths: {\n\t"src/": "impl"\n\t"docs/": "free"\n}\n';
   const added = 'paths: {\n\t// 分類\n\t"src/":  "impl"\n\t"pkg/":  "impl" // 新しい\n\t"docs/": "free"\n}\n';
@@ -153,6 +153,7 @@ test("ledger/paths.cue は、行の足し引きのほかに何か変わると、
     ["{} の中に続けて書く", 'paths: {"src/": "impl", "docs/": "free"}\n', 'paths: {"src/": "impl", "docs/": "free", "pkg/": "impl"}\n'],
   ]) assert.ok(edits(before, after, { "pkg/": "impl", pkg: "impl" }), name);
   assert.ok(edits(start, start + 'kinds: {\n\t"pkg/": "product"\n}\n', {}, { "pkg/": "product" }), "変更の種類");
+  assert.ok(edits(start, start + 'reads: "pkg/": "drift"\n', {}, {}, { "pkg/": "drift" }), "読み方");
 
   const rule = '#Req: {statement: !~"TODO", ...}\n';
   for (const [name, before, after] of [
@@ -182,7 +183,7 @@ test("ledger/paths.cue は、行の足し引きのほかに何か変わると、
 
 test("分類の行が ledger/ の別のファイルにあれば、そのファイルを入れる回で行が変わるとみなし、ledger/paths.cue の行とは案内しない", () => {
   const more = "ledger/more.cue";
-  const table = (paths: PathTable["paths"]): PathTable => ({ paths, kinds: {} });
+  const table = (paths: PathTable["paths"]): PathTable => ({ paths, kinds: {}, reads: {} });
   const split = (a: Tree, b: Tree, own: { before: PathTable; after: PathTable }, rows = false) => {
     const [before, after] = [a, b].map((tree) => ({ ...snapshot(tree), files: new Set([...snapshot(tree).files, more]) }));
     const old = sideClassifier(prefixesOf(a.rows));

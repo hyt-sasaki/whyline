@@ -3,12 +3,12 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { basename, extname, join, posix } from "node:path";
 import { isCueDiagnostic, readCueFile, readToml } from "../external/cue.ts";
-import { changedBytes, changedLines, changedNames, filesAt, git } from "../external/git.ts";
+import { changedNames, filesAt, git } from "../external/git.ts";
 import { hookArguments, possiblePaths, shellPaths } from "../external/shell.ts";
 import { ledgerFiles } from "./ledger-files.ts";
 import {
   PATH_TABLE, type PathTable, type Side, classifier, committedChanges,
-  longestMatch, losesPaths, prefixesOf, readPrefixes, readTable, sideClassifier,
+  longestMatch, losesPaths, prefixesOf, readModes, readPrefixes, readTable, sideClassifier,
 } from "./paths.ts";
 import { type RowFiles, mixed, onlyRowEdits, rowChanges, splitFix } from "./path-rows.ts";
 import { nodePermissions } from "./permissions.ts";
@@ -69,7 +69,6 @@ const isAcceptanceTest = (path: string) => path.startsWith("acceptance/") && pat
 
 export function trackedFiles(ref: string) {
   const regular = new Set<string>();
-  const gitlinks = new Set<string>();
   const paths: string[] = [];
   const sources: [path: string, oid: string][] = [];
   for (const { path, type, oid } of filesAt(ref)) {
@@ -79,9 +78,8 @@ export function trackedFiles(ref: string) {
       regular.add(path);
       if (settingFiles.has(path) || isAcceptanceTest(path)) sources.push([path, oid]);
     }
-    if (type === "gitlink") gitlinks.add(path);
   }
-  return { regular, paths, gitlinks, sources };
+  return { regular, paths, sources };
 }
 
 // Even an ignored file can shadow a committed one, so read the commit in its own worktree.
@@ -152,7 +150,7 @@ function inspectSnapshot<T extends PathTable | undefined>(
     for (const file of hookPaths(settings)) if (files.has(file)) check.add(file);
   }
   const tests = [...blobs.keys()].filter(isAcceptanceTest).map((path) => [path, read(path)]);
-  const empty: PathTable = { paths: {}, kinds: {} };
+  const empty: PathTable = { paths: {}, kinds: {}, reads: {} };
   if (!tests.length && !needTable) return { check, table: empty };
 
   return withWorktree(ref, (dir) => {
@@ -193,7 +191,6 @@ function changes(committed: CommittedChanges, after: ReturnType<typeof trackedFi
   const broken = !from.table;
   const to = inspectSnapshot(head, after, eitherRef, review || changedTable || broken, readTableIn, "HEAD");
   const check = new Set([...from.check, ...to.check]);
-  const gitlinks = new Set([...before.gitlinks, ...after.gitlinks]);
   // 壊れた分類の代わりに、直したあとの分類で側を決める。分類の変更は、行の足し引きだけでも検査側に数える。
   const baseSnapshot = { table: from.table ?? to.table, files: new Set(before.paths) };
   const headSnapshot = { table: to.table, files: headFiles };
@@ -214,17 +211,17 @@ function changes(committed: CommittedChanges, after: ReturnType<typeof trackedFi
       if (path === PATH_TABLE || posix.dirname(path) !== "ledger" || !path.endsWith(".cue")) continue;
       const read = (ref: string, regular: Set<string>) => {
         const text = regular.has(path) ? git("show", ref + ":" + path) : "";
-        const table = /\b(?:paths|kinds)\b/.test(text) ? readCueFile(text) : {};
-        return table && { paths: {}, kinds: {}, ...table } as PathTable;
+        const table = /\b(?:paths|kinds|reads)\b/.test(text) ? readCueFile(text) : {};
+        return table && { paths: {}, kinds: {}, reads: {}, ...table } as PathTable;
       };
       const [old, now] = [read(fork, before.regular), read(head, after.regular)];
       if (!old || !now) return;
-      if ([old, now].some(({ paths, kinds }) => Object.keys({ ...paths, ...kinds }).length)) found.set(path, { before: old, after: now });
+      if ([old, now].some(({ paths, kinds, reads }) => Object.keys({ ...paths, ...kinds, ...reads }).length)) found.set(path, { before: old, after: now });
     }
     return found;
   };
   const baseTable = () => withWorktree(fork, (dir) => readBaseTable(dir, before.regular));
-  return { fork, paths, check, gitlinks, broken, rowFiles, baseTable, before: baseSnapshot, after: headSnapshot, rows };
+  return { fork, paths, check, broken, rowFiles, baseTable, before: baseSnapshot, after: headSnapshot, rows };
 }
 
 function mixedFix(diff: NonNullable<ReturnType<typeof changes>>, sides: Map<string, Side | undefined>, table: PathTable) {
@@ -239,7 +236,7 @@ function mixedFix(diff: NonNullable<ReturnType<typeof changes>>, sides: Map<stri
   if (losesPaths(old.paths, table.paths)) {
     return "分類を 1 行も残さない差分は、分けても main に入れられません。先に、比較元のコミットにあった分類の行を 1 行以上戻してから、whyline check をもう一度実行してください。";
   }
-  if (!rowFiles) return "分ける順番を確認できません。先に、ledger/ の分類の行（paths と kinds）の変更だけを" + again;
+  if (!rowFiles) return "分ける順番を確認できません。先に、ledger/ の分類の行（paths、kinds、reads）の変更だけを" + again;
   return splitFix(sides, diff.rows, { ...diff.before, table: old }, { ...diff.after, table },
     sideClassifier(prefixesOf(old.paths), diff.check), rowFiles, diff.check);
 }
@@ -274,10 +271,18 @@ export function reviewChanges(base: string) {
   const committed = committedChanges(base);
   const diff = changes(committed, trackedFiles(committed.head), true);
   if (!diff) return;
-  const { fork, paths, check, gitlinks } = diff;
-  const from = diff.broken ? () => undefined : classifier(check, prefixesOf(diff.before.table.paths));
-  const to = classifier(check, prefixesOf(diff.after.table.paths));
-  // Review classes use both tables, but a kind only counts where the path exists.
+  const { paths, check } = diff;
+  const weights = [diff.before, diff.after].map(({ table }) => {
+    const prefixes = prefixesOf(table.reads);
+    const classify = classifier(check, prefixesOf(table.paths));
+    return (path: string) => {
+      const mode = longestMatch(path, prefixes)?.[1] ?? "diff";
+      return readModes.indexOf(mode === "drift" && check.has(path) && classify(path) === "check" ? "diff" : mode);
+    };
+  });
+  // 比較元のコミットの定義ファイルが読めなければ、軽く書き換えたかどうかが分からない。
+  const modeOf = (path: string) => diff.broken ? "diff" : readModes[Math.max(...weights.map((weight) => weight(path)))];
+  // A kind only counts where the path exists.
   const kinds = new Set<string>();
   for (const { table, files } of [diff.before, diff.after]) {
     const prefixes = prefixesOf(table.kinds);
@@ -286,34 +291,8 @@ export function reviewChanges(base: string) {
     }
   }
   return {
-    fork, gitlinks, added: diff.rows?.added ?? [],
-    paths: paths.map((path) => ({ path, classes: [from(path), to(path)] })),
+    added: diff.rows?.added ?? [],
+    paths: paths.map((path) => ({ path, mode: modeOf(path) })),
     kinds: ["product", "spec", "development"].filter((kind) => kinds.has(kind)),
   };
-}
-
-export async function implementationSize(fork: string, impl: Set<string>, gitlinks: Set<string>) {
-  // Both names were classified, but an exact move (even of a binary) contributes no size.
-  const added = { lines: 0, bytes: 0 };
-  const deleted = { lines: 0, bytes: 0 };
-  // A literal path also selects its children if a file replaced a directory or vice versa.
-  // Restrict each group to its own side of the replacement so free children do not add bytes.
-  const paths: Record<"AMT" | "DMT", string[]> = { AMT: [], DMT: [] };
-  for (const { path, lines } of changedLines(fork)) {
-    if (!impl.has(path)) continue;
-    // A gitlink records only a commit ID, not the change inside the submodule.
-    if (gitlinks.has(path) || !lines) return { unknown: path };
-    added.lines += lines.added;
-    deleted.lines += lines.deleted;
-    if (lines.added) paths.AMT.push(path);
-    else if (lines.deleted) paths.DMT.push(path);
-  }
-
-  for (const [filter, names] of Object.entries(paths)) {
-    if (!names.length) continue;
-    const bytes = await changedBytes(fork, filter, names);
-    added.bytes += bytes.added;
-    deleted.bytes += bytes.deleted;
-  }
-  return { added, deleted };
 }

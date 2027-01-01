@@ -12,7 +12,7 @@ import { committedChanges } from "../../src/kernel/paths.ts";
 function project(t: TestContext, files: Record<string, string>) {
   const original = process.cwd();
   const dir = makeRepo({
-    "ledger/project.cue": ledger(GOAL, REQ, GROUP, 'kinds: "data/": "product"'),
+    "ledger/project.cue": ledger(GOAL, REQ, GROUP, 'kinds: "data/": "product"\nreads: "data/": "drift"'),
     "ledger/paths.cue": ledger('paths: {"ledger/": "contract", "data/": "free", "acceptance/": "free"}'),
     ...files,
   });
@@ -53,13 +53,12 @@ test("route batches only tracked regular inputs, preserving paths, raw bytes and
   syncBuiltinESMExports();
   const diff = reviewChanges("origin/main")!;
   assert.deepEqual(diff.paths.filter(row => row.path.startsWith("data/")), [
-    { path: "data/free", classes: ["free", "free"] },
-    { path: "data/module.js", classes: ["check", "check"] },
-    { path: "data/old", classes: ["check", "check"] },
-    { path: "data/script.ts", classes: ["check", "check"] },
+    { path: "data/free", mode: "drift" },
+    { path: "data/module.js", mode: "diff" },
+    { path: "data/old", mode: "diff" },
+    { path: "data/script.ts", mode: "diff" },
   ]);
   assert.deepEqual(diff.kinds, ["product", "development"]);
-  assert.ok(diff.gitlinks.has("acceptance/sub.test.ts"));
   assert.deepEqual(read.mock.calls[1].result?.get(path), bytes);
   assert.deepEqual(read.mock.calls[1].result?.get(old), Buffer.alloc(0));
   const batches = spawn.mock.calls.filter(call => call.arguments[0] === "git");
