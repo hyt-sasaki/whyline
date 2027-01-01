@@ -8,6 +8,7 @@ nodes: "GOAL-9bj3": {
 	metric:    "この GOAL の REQ がすべて合格し、空のリポジトリで立ち上げから最初の変更までを 3 つのレビューの区分すべてで流せて、不整合の週次件数が出る"
 	budget:    "5 週間と L1 の実行スクリプト 300 行"
 	due:       "2027-01-09"
+	done_when: ["REQ-gcs4", "REQ-mmw4", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-h2vc", "REQ-wfs3", "REQ-29tc", "REQ-w6k2", "REQ-w3ny", "REQ-kkd8", "REQ-2vgv", "REQ-8nye", "REQ-695g", "REQ-j9tf", "REQ-x7kd", "REQ-ndrt", "REQ-amv5", "REQ-vvf7", "REQ-mvyg", "REQ-csb2", "REQ-d5fk", "REQ-pap6", "REQ-w9qt", "REQ-tv22", "REQ-bt3z", "REQ-v7k2", "REQ-7rj7", "REQ-qprx", "REQ-m6vq"]
 	confirmed: ["REQ-vvf7", "REQ-qprx", "REQ-amv5", "REQ-bt3z", "REQ-kkd8"]
 }
 
