@@ -2,10 +2,10 @@ package ledger
 
 nodes: "DEC-cn3m": {
 	kind:          "Decision"
-	title:         "要件の型名を #Req にし、要件の ID は REQ- で始める"
+	title:         "要件の型名は #Req、ID は REQ- にする"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "ボードは #Criterion、アーキテクチャの文書は REQ と呼んでいて、同じものに名前が 2 つあった"
+	why:           "ボードは #Criterion、アーキテクチャの文書は REQ と呼んでいて、同じものに名前が 2 つあった。仕様は別の種類で、型名は #Spec、ID は SPEC- にする（DEC-n5tq、DEC-w3nd）"
 }
 
 nodes: "DEC-t7ys": {
@@ -18,7 +18,7 @@ nodes: "DEC-t7ys": {
 
 nodes: "DEC-51z1": {
 	kind:          "Decision"
-	title:         "ルールと受け入れテストは、確かめる要件か仕様の ID をファイル名の先頭に持ち、抽出は中身を解析しない"
+	title:         "規則と受け入れテストはファイル名の先頭に REQ か SPEC の ID を持ち、グラフに加えるときは中身を解析しない"
 	status:        "agreed"
 	reversibility: "costly"
 	why:           "テストと規則はコードが正本で、グラフには受け入れテストだけを、毎回ファイル名から抽出して加える。中身を解析しなければ抽出が単純で速い。戻すとファイル名の付け方がすべて変わる"
@@ -34,19 +34,18 @@ nodes: "DEC-d2a0": {
 
 nodes: "DEC-ey9c": {
 	kind:          "Decision"
-	title:         "権限フラグは入口がカテゴリーから付け、package.json には書かない"
+	title:         "権限フラグは、ツールのカテゴリーごとに 1 か所で決め、package.json には書かない"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "宣言が 1 か所になり、package.json との食い違いが起きない"
+	why:           "宣言が 1 か所になり、package.json との食い違いが起きない。配布するフックは入口（src/main.ts）を通らずにツールを起動するが、同じ宣言（src/kernel/permissions.json）を読む"
 }
 
 nodes: "DEC-2236": {
 	kind:          "Decision"
 	title:         "npm の配布物は JavaScript に変換し、リポジトリ内ではビルドしない"
-	status:        "provisional"
+	status:        "agreed"
 	reversibility: "easy"
 	why:           "Node.js は node_modules の中の .ts を実行しない（実測）。キットのリポジトリ内ではビルドなしで .ts を動かす"
-	revisit_if:    "CLI を npm 以外から入れられるようにするとき"
 }
 
 nodes: "DEC-3cs0": {
@@ -353,9 +352,9 @@ nodes: "DEC-9wq4": {
 nodes: "DEC-rn4d": {
 	kind:          "Decision"
 	title:         "whyline guard は触った側と逆の側の編集だけを止め、判定できないときは止めない"
-	status:        "provisional"
+	status:        "agreed"
 	reversibility: "easy"
-	why:           "判定できないときに SPEC-zdez の 2 を返すと、どちらのフックも編集を止めるので、壊れた paths.cue を直す編集までできなくなる。両方の側に触ったブランチを止めると、元に戻す編集もできない。どちらも whyline check が CI で止める。テストやタスクから参照されるファイルをたどると 1 回 100 ms に収まらないので、分類だけを見る。止めないときに許可を返すと、利用者への確認まで飛ばしてしまう。破壊的なコマンドは止め方が別の話なので SPEC-hq6t に分けた"
+	why:           "判定できないときに SPEC-zdez の 2 を返すと、どちらのフックも編集を止めるので、壊れた paths.cue を直す編集までできなくなる。両方の側に触ったブランチを止めると、元に戻す編集もできない。どちらも whyline check が CI で止める。テストやタスクから参照されるファイルまではたどらず、分類だけを見る。編集のたびに待つ時間を短くするため。時間の上限は DEC-n9wd に書く。止めないときに許可を返すと、利用者への確認まで飛ばしてしまう。破壊的なコマンドは止め方が別の話なので SPEC-hq6t に分けた"
 	revisit_if:    "guard が止めなかった編集で whyline check が落ちた例が 3 件たまったとき"
 	depends_on:    ["SPEC-avk3", "SPEC-hq6t", "SPEC-2cmn", "REQ-8nye", "SPEC-zdez"]
 }
@@ -381,7 +380,7 @@ nodes: "DEC-dm5c": {
 nodes: "DEC-ja5k": {
 	kind:          "Decision"
 	title:         "アーキテクチャ特性は性能効率性、相互作用能力、保守性を優先し、柔軟性は諦める"
-	status:        "provisional"
+	status:        "agreed"
 	reversibility: "costly"
 	why:           "whyline は、push 前の検査の速さ、エージェントが出力だけで直せること、検査のスクリプトを小さく保つことを作りで優先する。管理者が単純さと実行時間を重視しており、この 3 つは後から作りを変えないと取り戻せないため。ほかの特性は REQ とテストで守る。柔軟性は優先せず、既存のコードへの導入が当面やりにくいことを受け入れる。"
 	revisit_if:    "GOAL-wcvg を始めるとき。push 前の検査を、短くする作業をしても 60 秒以内に戻せないとき"
@@ -400,7 +399,7 @@ nodes: "DEC-1hpg": {
 nodes: "DEC-v8cr": {
 	kind:          "Decision"
 	title:         "whyline init の雛形の check で受け入れテストも走らせ、TypeScript は雛形にもキットの依存にも入れない"
-	status:        "provisional"
+	status:        "agreed"
 	reversibility: "easy"
 	why:           "雛形の check が whyline check だけを呼ぶと、受け入れテストが失敗しても、実装待ちの印を消し忘れても終了コード 0 で通る。REQ-8nye の「CI とローカルは同じ検査を呼ぶ」が、導入先では守られない。TypeScript は実装待ちのテストがあるときだけ要るので、すべての導入先には入れず、足りないときに入れるコマンドを出す"
 	revisit_if:    "TypeScript を使わない導入先で受け入れテストを書くとき"
@@ -440,10 +439,11 @@ nodes: "DEC-w4rn": {
 
 nodes: "DEC-h2vq": {
 	kind:          "Decision"
-	title:         "仕様と設計はボード全体を先に書き、段階は作る順番だけを決める"
+	title:         "要件は最後のマイルストーンまで先に書き、細かい仕様と設計はそのマイルストーンを始めるときに決める。マイルストーンは作る順番だけを決める"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "DEC-t7ys のうち、DEC-w4rn が変えない部分を引き継ぐ。段階ごとに仕様を書き足すと、後の段階で作り直しになりやすい。3 層の骨格を最初の段階に含めることだけをやめる"
+	why:           "DEC-t7ys のうち、DEC-w4rn が変えない部分を、要件に限って引き継ぐ。要件をマイルストーンごとに書き足すと、後のマイルストーンで作り直しになりやすい。細かい仕様と設計まで先に書くと、作る前に古くなるので、そのマイルストーンを始めるときに決める。3 層の骨格を最初のマイルストーンに含めることもやめる"
+	revisit_if:    "マイルストーンを始めるときの読み直しで、その要件の半分以上を書き直したとき"
 	supersedes:    ["DEC-t7ys"]
 }
 
@@ -453,7 +453,7 @@ nodes: "DEC-p6zk": {
 	status:        "provisional"
 	reversibility: "costly"
 	why:           "DEC-3cs0 のうち、DEC-w4rn が変えない部分を引き継ぐ。コピーすると製品ごとに規則が古びる。戻すと製品側の全ファイルに手が入る。lint・依存・型の設定は、雛形には入れず、使う製品だけが読み込む"
-	revisit_if:    "CLI を npm 以外から入れられるようにするとき"
+	revisit_if:    "whyline の CLI を mise で入れる形に切り替えるとき"
 	depends_on:    ["REQ-w9qt"]
 	supersedes:    ["DEC-3cs0"]
 }
