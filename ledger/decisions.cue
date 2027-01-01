@@ -42,10 +42,10 @@ nodes: "DEC-ey9c": {
 
 nodes: "DEC-2236": {
 	kind:          "Decision"
-	title:         "npm の配布物は JavaScript に変換し、リポジトリ内ではビルドしない"
+	title:         "配布するファイルは JavaScript に変換し、whyline 自身のリポジトリ内ではビルドしない"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "Node.js は node_modules の中の .ts を実行しない（実測）。キットのリポジトリ内ではビルドなしで .ts を動かす"
+	why:           "mise で入れると node_modules の外に置かれるので .ts のままでも動くが、起動のたびに変換するぶん遅い（whyline check で 232 ms、変換しておくと 195 ms）。whyline 自身のリポジトリ内では、ビルドなしで .ts を動かす"
 }
 
 nodes: "DEC-3cs0": {
@@ -459,7 +459,7 @@ nodes: "DEC-h2vq": {
 nodes: "DEC-p6zk": {
 	kind:          "Decision"
 	title:         "キットが配る設定は npm パッケージに置き、製品にはコピーせず読み込ませる"
-	status:        "provisional"
+	status:        "superseded"
 	reversibility: "costly"
 	why:           "DEC-3cs0 のうち、DEC-w4rn が変えない部分を引き継ぐ。コピーすると製品ごとに規則が古びる。戻すと製品側の全ファイルに手が入る。lint・依存・型の設定は、雛形には入れず、使う製品だけが読み込む"
 	revisit_if:    "whyline の CLI を mise で入れる形に切り替えるとき"
@@ -640,6 +640,16 @@ nodes: "DEC-a9pd": {
 	depends_on:    ["REQ-7rj7", "GOAL-9bj3"]
 }
 
+nodes: "DEC-b5hx": {
+	kind:          "Decision"
+	title:         "使われ方と次の方向は GOAL に書き、whyline query roadmap で作業の前に渡す"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "方針と合わずに閉じた PR 6 本のうち 5 本（#463 など）は、管理者の考える使われ方が書かれておらず、1 本（#490）は、次の GOAL で変えにくくなる作り方だった。GOAL に書けば、要件から必ずたどれ、変えるときに承認を通る。need を長くする案は困りごとと前提が 1 文に混ざり、別の文書にする案は GOAL や決定と同じことを 2 か所に書き、AGENTS.md に書く案はどの要件に関わるかが分からないので選ばない。使う手順は書かない。書いても見つかる問題が増えなかった（#455）。次の方向は、同じ要件を満たす 2 つの作り方から選ぶときだけに使い、機能を足す理由にはしない"
+	revisit_if:    "書き足したあとの 4 週間に、レビューで指摘した「頼まれていない追加」と「まだない要件のための作り込み」の件数が、前の 4 週間より増えたとき。次の方向を渡すのを止め、管理者に見せる"
+	depends_on:    ["REQ-t5kd", "SPEC-m3vy", "SPEC-h7cn", "DEC-a9pd"]
+}
+
 nodes: "DEC-gdf6": {
 	kind:          "Decision"
 	title:         "PR の検査は mise run ci にまとめ、CI の設定はサービスごとにそれを呼ぶだけにする。付けなければ GitHub 用を置く"
@@ -653,7 +663,7 @@ nodes: "DEC-gdf6": {
 nodes: "DEC-r7wk": {
 	kind:          "Decision"
 	title:         "whyline の CLI は、GitHub Release に付けた配布ファイルを URL で指定して入れる。スキルとフックも同じタグで入れ、npm には公開しない"
-	status:        "agreed"
+	status:        "superseded"
 	reversibility: "easy"
 	why:           "配布元で作ったファイルのパスを指定すると、複製した先で npm ci が止まる。配布ファイルを利用者のリポジトリにコミットする案は、更新のたびに古いファイルが履歴に残り、利用者が whyline をビルドする手間もなくならないので選ばない。Git から直接入れる案は、利用者の手元でビルドが走るので選ばない。npm への公開は、公開用のアカウントと権限の管理が増えるので、今は選ばない。npm 12 は URL からの導入を初めの設定で断るので、利用者の .npmrc で許可する。CLI とスキルのタグをそろえると、利用者が選ぶバージョンは 1 つで済む"
 	revisit_if:    "npm が URL からの導入を設定でも許可できなくしたとき、または GitHub から取得できない環境で使いたい利用者が出たとき"
@@ -667,7 +677,7 @@ nodes: "DEC-v3ns": {
 	reversibility: "costly"
 	why:           "利用者が番号から知りたいのは、更新するだけで済むか。検査のツールでは、不具合の直しでも通っていたリポジトリが違反になるので、変更の種類でなく利用者の直しの有無で分ける。何を直しに数えるかは docs/versioning.md に書く。毎回マイナーバージョンを上げる案は、直しの要るリリースを番号で見分けられないので選ばない。違反が増えても不具合の直しならパッチバージョンだけを上げる案は、更新した人の CI が予告なく落ちるので選ばない"
 	revisit_if:    "1.0.0 を出すとき、または利用者が番号だけで更新を決めて CI を落としたとき"
-	depends_on:    ["REQ-amv5", "DEC-r7wk"]
+	depends_on:    ["REQ-amv5", "DEC-vey2"]
 }
 
 nodes: "DEC-h8tc": {
@@ -685,9 +695,9 @@ nodes: "DEC-q5bw": {
 	title:         "直すのは最新のバージョンだけにし、公開したものに不具合があれば、消さずに印を付けて次のバージョンを出す"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "管理者が 1 人なので、古いバージョンにも直しを入れると、検査と公開の手間が倍になる。公開した Release を消すと、その URL を指すリポジトリの npm ci が止まる。使わないほうがよいことは、題名と説明文の先頭に書く。消すのは、秘密の値のように公開し続けられないものが入ったときだけにする"
+	why:           "管理者が 1 人なので、古いバージョンにも直しを入れると、検査と公開の手間が倍になる。公開した Release を消すと、そのバージョンを指定したリポジトリで whyline を入れられなくなる。使わないほうがよいことは、題名と説明文の先頭に書く。消すのは、秘密の値のように公開し続けられないものが入ったときだけにする"
 	revisit_if:    "1.0.0 を出すとき、または最新に上げられない理由のある利用者が出たとき"
-	depends_on:    ["DEC-r7wk", "DEC-v3ns"]
+	depends_on:    ["DEC-vey2", "DEC-v3ns"]
 }
 
 nodes: "DEC-m2xg": {
@@ -794,4 +804,36 @@ nodes: "DEC-p6sd": {
 	why:           "実装だけの PR 48 本で見つかった動きの誤り 10 件のうち 6 件（#316、#337、#494）は、受け入れテストの例に書いていない組み合わせで起きた。「ファイルを足しても区分は軽くならない」のような性質を、機械の作った多数の入力で確認する。6 件を止められるというのは見立てなので、直す前のコードに同じテストを当てて、止まった数を記録する。要件ごとに検証の厚さを選ぶ仕組み（REQ-ne7m）は、GOAL-hnsk のまま動かさない。テストを足すだけなら、定義ファイルの形も利用者の使い方も変わらないため"
 	revisit_if:    "直す前のコードで止まった誤りが、6 件のうち 3 件に届かなかったとき"
 	depends_on:    ["SPEC-pjre", "SPEC-2cmn"]
+}
+
+nodes: "DEC-vey2": {
+	kind:          "Decision"
+	title:         "whyline の CLI は、GitHub Release の配布ファイルを mise で入れ、GitHub の証明がないファイルは入れない。スキルとフックは同じタグを APM で入れ、npm には公開しない"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "npm の URL で入れる形は、npm 12 で .npmrc の許可が要り、CLI の依存が利用者の package.json に混ざる。mise なら雛形がすでに使い、全 OS のハッシュを mise.lock に残せる。依存も入れた 1 つのファイルにし、入れるときに npm を使わない。証明は初めて入れるときに必ず確認し、2 回目からは mise.lock のハッシュで確認する。毎回証明を確認する案は、CI のたびに通信先が増えるので選ばない"
+	revisit_if:    "mise が証明を必須にする設定をなくしたとき、または mise を使えない利用者が出たとき"
+	depends_on:    ["REQ-amv5", "REQ-bet8"]
+	supersedes:    ["DEC-r7wk"]
+}
+
+nodes: "DEC-x5ka": {
+	kind:          "Decision"
+	title:         "whyline のバージョンは mise.toml と apm.yml の 2 か所に書き、食い違いは whyline check で違反にする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "mise.toml から apm.yml を読んで 1 か所にする案は、apm.yml が読めないと mise のコマンドがすべて止まり、直すための APM も動かせない（実測）ので選ばない。2 つのファイルを書き換えるコマンドを足す案は、使うのが更新のときだけなので選ばない。APM が apm.lock.yaml に書くバージョンと比べれば、設定を足さずに気づける"
+	revisit_if:    "APM が apm.lock.yaml にバージョンを書かなくなったとき、または更新でそろえ忘れる不便が 3 件出たとき"
+	depends_on:    ["REQ-38cs", "DEC-vey2"]
+}
+
+nodes: "DEC-3gmg": {
+	kind:          "Decision"
+	title:         "whyline が配る lint・依存・型の設定は APM のパッケージに入れ、利用者のリポジトリにはコピーせず apm_modules から読み込ませる"
+	status:        "provisional"
+	reversibility: "costly"
+	why:           "コピーすると利用者ごとにルールが古びる。CLI を npm で入れなくなるので、npm パッケージからは読めない。設定だけの npm パッケージを残す案は、バージョンを書く所が 3 つになり、.npmrc も残るので選ばない。apm_modules はコミットしないので、設定を使うリポジトリでは、検査の前に apm install を動かす。戻すと利用者の設定ファイルに手が入る"
+	revisit_if:    "APM が apm_modules の中の置き場所を変えたとき"
+	depends_on:    ["REQ-w9qt"]
+	supersedes:    ["DEC-p6zk"]
 }

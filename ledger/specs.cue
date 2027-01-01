@@ -522,7 +522,23 @@ nodes: "REQ-x7kd": {
 nodes: "GROUP-71xh": {
 	kind:  "Group"
 	title: "ツールの契約と配布"
-	reqs:  ["REQ-ndrt", "SPEC-q7vt", "SPEC-tbfe", "REQ-amv5"]
+	reqs:  ["REQ-ndrt", "SPEC-q7vt", "SPEC-tbfe", "REQ-amv5", "REQ-bet8", "REQ-38cs"]
+}
+
+nodes: "REQ-bet8": {
+	kind:      "Req"
+	goal:      "GOAL-m483"
+	statement: "whyline init が置く mise.toml は、init を実行した whyline と同じバージョンを、GitHub Release から入れるように指定する。whyline の Release で公開されたファイルだと GitHub の証明で確認できないものは、入れずに失敗する設定にする。この設定が使えない古い mise では、必要な mise のバージョンを示して止まる"
+	verify:    "test"
+	category:  "constraint"
+}
+
+nodes: "REQ-38cs": {
+	kind:      "Req"
+	goal:      "GOAL-m483"
+	statement: "実行した whyline のバージョンと、apm.lock.yaml に記録された whyline のスキルとフックのバージョンが違えば、whyline check の違反になる。違反には両方のバージョンと、そろえるために直すファイルを示す。apm.lock.yaml がないか、whyline の記録がなければ、違反にしない。apm.lock.yaml を読めなければ、評価できない（SPEC-fk92）"
+	verify:    "test"
+	category:  "function"
 }
 
 nodes: "REQ-ndrt": {
@@ -553,7 +569,7 @@ nodes: "SPEC-tbfe": {
 nodes: "REQ-amv5": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "別のリポジトリにバージョンを固定して入れると whyline check が動く。そのリポジトリを別の端末や CI に複製しても、npm ci で同じバージョンの whyline が入る。スキルとフックは APM の lockfile と一致しなければ落ちる"
+	statement: "別のリポジトリにバージョンを固定して入れると whyline check が動く。そのリポジトリを別の端末や CI に複製しても、リポジトリにコミットした内容だけで、同じバージョンの whyline を入れられる。スキルとフックは APM の lockfile と一致しなければ落ちる"
 	verify:    "manual"
 	category:  "function"
 }
@@ -640,7 +656,7 @@ nodes: "REQ-pap6": {
 nodes: "REQ-w9qt": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "キットが配る lint・依存・型の設定は、製品にコピーせず、npm パッケージの設定を読み込む薄いファイルで使う。どれを使うかは製品が選ぶ。キットの版を上げると、選んだ設定の規則が更新される"
+	statement: "whyline が配る lint・依存・型の設定は、利用者のリポジトリにコピーせず、配られた設定を読み込む薄いファイルで使う。どれを使うかは利用者が選ぶ。whyline のバージョンを上げると、選んだ設定のルールが更新される"
 	verify:    "test"
 	category:  "constraint"
 }
@@ -673,7 +689,7 @@ nodes: "REQ-bt3z": {
 nodes: "GROUP-ew8p": {
 	kind:  "Group"
 	title: "続きの計画"
-	reqs:  ["REQ-v7k2", "REQ-7rj7", "SPEC-gw3j", "SPEC-d6aq", "REQ-qprx", "SPEC-7hcx", "SPEC-m8kt", "SPEC-r5ye"]
+	reqs:  ["REQ-v7k2", "REQ-7rj7", "REQ-t5kd", "SPEC-m3vy", "SPEC-gw3j", "SPEC-h7cn", "SPEC-d6aq", "REQ-qprx", "SPEC-7hcx", "SPEC-m8kt", "SPEC-r5ye"]
 }
 
 nodes: "REQ-v7k2": {
@@ -733,6 +749,32 @@ nodes: "SPEC-r5ye": {
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-qprx"]
+}
+
+nodes: "REQ-t5kd": {
+	kind:      "Req"
+	goal:      "GOAL-m483"
+	statement: "GOAL に、要件の文から読み取れない使われ方と、次に増えるもの・増やさないものを書ける。書いたものは、作業を始める AI エージェントに渡る"
+	verify:    "test"
+	category:  "interface"
+}
+
+nodes: "SPEC-m3vy": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "GOAL の usage に使われ方を 4 件まで、direction に、その GOAL で増えるものと増やさないものを 3 件まで書ける。1 件は、文の text、出どころの source、人が確認したことを示す confirmed からなり、text と source は必ず書く。confirmed は true だけを書け、省いたものは未確認とみなす。usage も direction も、省いても違反にしない"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-t5kd"]
+}
+
+nodes: "SPEC-h7cn": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "whyline query roadmap は、SPEC-gw3j の一覧の前に、開発の前提を 1 行に 1 件の JSON で出す。next を \"context\"、id を GOAL の ID とし、active の GOAL は need・usage・direction、done の GOAL は usage、planned の GOAL は direction を、定義ファイルに書いた形のまま入れる。書いていないフィールドは省き、入れるものがない GOAL の行は出さない。行は ID の順に並べる"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-t5kd"]
 }
 
 nodes: "REQ-qprx": {

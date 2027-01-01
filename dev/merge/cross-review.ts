@@ -1,6 +1,6 @@
-import { aiEmail, reviewBot, sha as fullSha } from "../dashboard/turn.ts";
 import { github, list, repo, type Api } from "../github/api.ts";
-import { readDiff, readPull, type ChangedFile, type Comment } from "../github/responses.ts";
+import { readDiff, readPull, sha as fullSha, type ChangedFile, type Comment } from "../github/responses.ts";
+import { aiEmail, reviewBot } from "../modules/merge/public.ts";
 
 type Commit = { sha: string; parents: { sha: string }[]; commit: { author: { email: string } | null } };
 type Review = Comment & { state: string; commit_id: string | null };

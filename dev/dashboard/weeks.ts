@@ -1,10 +1,7 @@
+import { day, jst, localDate } from "../github/dates.ts";
 import type { Issue } from "../github/responses.ts";
-import type { Pull } from "../roadmap/roadmap.ts";
+import type { Pull } from "../roadmap/public.ts";
 
-export const day = 86_400_000;
-const jst = 9 * 3_600_000;
-export const localDate = (time: number) => new Date(time + jst).toISOString().slice(0, 10);
-export const localTime = (time: number) => new Date(time + jst).toISOString().slice(0, 16).replace("T", " ") + " JST";
 export const labeled = (issue: Issue, name: string) => issue.labels.some(label => label.name === name);
 export const isDeferred = (issue: Issue) => labeled(issue, "kind:deferred");
 // ラベルの付け替え中は、いまの判断にも過去の週の判断待ちにも先送りを含めない。

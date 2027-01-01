@@ -28,6 +28,7 @@ paths: {
 	".github/":      "hard"
 	"oxlint.config.ts":        "hard"
 	".dependency-cruiser.cjs": "hard"
+	".dependency-cruiser.ts":  "hard"
 	"tsconfig.json":           "hard"
 }
 

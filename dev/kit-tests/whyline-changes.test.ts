@@ -54,7 +54,7 @@ test("whyline init は、任意で足す設定ファイルを、まだなくて�
   const { cwd, check } = project(t, {});
   const paths = JSON.parse(execFileSync("cue", ["export", "ledger/paths.cue", "-e", "paths"], { cwd, encoding: "utf8" }));
   assert.ok(paths["package.json"]);
-  for (const file of ["oxlint.config.ts", ".dependency-cruiser.cjs", "tsconfig.json"]) {
+  for (const file of ["oxlint.config.ts", ".dependency-cruiser.cjs", ".dependency-cruiser.ts", "tsconfig.json"]) {
     assert.equal(paths[file], paths["package.json"], file);
     assert.equal(existsSync(join(cwd, file)), false, file);
   }

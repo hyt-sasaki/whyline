@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 import { array, readYaml, record } from "../../.github/workflows/required-checks.ts";
-import { aiEmail, reviewBot } from "../dashboard/turn.ts";
+import { aiEmail, reviewBot } from "../modules/merge/public.ts";
 import type { Api } from "../github/api.ts";
 import type { ChangedFile } from "../github/responses.ts";
 import { crossReview, diffContent, publish } from "./cross-review.ts";

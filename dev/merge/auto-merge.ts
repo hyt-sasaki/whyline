@@ -1,10 +1,10 @@
 import { setTimeout } from "node:timers/promises";
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
-import { sha, turn } from "../dashboard/turn.ts";
-import { readPull, validId, type Issue, type PullDetail } from "../github/responses.ts";
+import { readPull, sha, validId, type Issue, type PullDetail } from "../github/responses.ts";
 import { github, repo, type Api } from "../github/api.ts";
 import { checkMergeSource, readWorkflowEvent, writeWorkflowOutput } from "../github/ci.ts";
-import { readDecision, references } from "../issue-pr/body.ts";
+import { readDecision, references } from "../modules/issue-pr/public.ts";
+import { mergeAnswer, turn } from "../modules/merge/public.ts";
 import { mergeTarget, validTarget, type Candidate, type Completion, type Target } from "./merge-target.ts";
 import { autoRoute } from "./review-route.ts";
 
@@ -32,13 +32,8 @@ function samePull(pr: PullDetail, target: Target) {
 
 // 3 行がそろい、決めることが残っていないときだけ、自動でマージしてよい。
 function decisions(body: string | null) {
-  const { lines, merge, before } = readDecision(body);
-  const [, first, rest] = lines;
-  if (lines.length !== 3 || merge !== "よい" ||
-      !/^決めてほしいこと(?:、後に回したこと)?[ \t]*[：:][ \t]*なし$/.test(rest) ||
-      !/^先に入れる[ \t]+PR[ \t]*[：:][ \t]*(?:なし|#[1-9]\d*)/.test(first)) return;
-  if (first.includes("#") && !before.length) return;
-  return before;
+  const { merge, before, undecided, complete } = readDecision(body);
+  return complete && merge === "よい" && !undecided ? before : undefined;
 }
 
 class MergeError extends Error {}
@@ -60,7 +55,7 @@ export function merge(api: Api, target: Candidate, required: ReturnType<typeof r
   if (!before) return "PR 本文の判断欄が未確定です。";
 
   const next = turn(api, pr, required);
-  if (next.kind !== "manager") return next.label;
+  if (next.kind !== "manager") return pr.draft ? `準備中（${next.label}）` : next.label;
   for (const number of before) {
     const dependency = readPull(api, number);
     if (dependency.number !== number || !dependency.merged_at) return `先に入れる PR #${number} がマージされていません。`;
@@ -69,7 +64,7 @@ export function merge(api: Api, target: Candidate, required: ReturnType<typeof r
   const current = readPull(api, target.number);
   const main = api("GET", "git/ref/heads/main") as { object: { sha: string } };
   if (main.object.sha !== target.main || !samePull(current, target) || current.body !== pr.body ||
-      current.draft !== false || current.mergeable !== true || current.mergeable_state !== "clean") {
+      current.draft !== false || mergeAnswer(current) !== "clean") {
     return "確認中に main または PR の状態が変わりました。";
   }
 

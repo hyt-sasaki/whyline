@@ -1,5 +1,5 @@
 import type { Counts, History } from "./history.ts";
-import { day } from "./weeks.ts";
+import { day } from "../github/dates.ts";
 
 type Point = Counts & { date: string };
 type Stage = Counts & { id: string; goal: { status: string }; due: string };

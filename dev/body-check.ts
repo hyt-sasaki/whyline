@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { offlineCue } from "./external/cue.ts";
 import { gitOutput, localGit, mergeBase, noGitPrompt } from "./external/git.ts";
 import { graphql, isReplyUrl } from "./github/api.ts";
+import { sha } from "./github/responses.ts";
 import { idFormat } from "./id-format.ts";
 import { changedTests, savingsLabel, savingsThreshold, timeLabel } from "./tests-time.ts";
 
@@ -185,7 +186,6 @@ export function definedIds({ ledger, views }: Definitions): Set<string> {
 
 type Pull = { __typename: "PullRequest"; title: string; body: string; baseRefOid: string; headRefOid: string };
 type Item = { __typename: "Issue"; title: string; body: string } | Pull;
-const sha = /^[0-9a-f]{40}$/;
 const kindNames = new Map([["product", "製品"], ["spec", "仕様"], ["development", "開発"]]);
 
 const gitOptions = { stdio: "pipe", timeout: 15_000, env: { ...process.env, ...noGitPrompt } } as const;
