@@ -36,6 +36,7 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    初めて入れるときは、配布ファイルに GitHub の証明があるかを確かめるために `tuf-repo.github.com` に接続する。接続先を絞った環境では、このホストを許可する。
    証明を確かめられないと、mise は whyline を入れずに止まる。`attestations_since` を外して入れ直さない。
 
+   出力の `kept` に `mise.toml` があれば、前からあるファイルは書き換えていない。同じタグの `src/template/mise.toml` から、足りない `min_version`、`[tools]`、`[settings]`、`[tasks]` の行を写し、`<whyline のバージョン>` を手順 7 の `<バージョン>` と同じ値にする。
    `whyline init` は質問しない。生成された `mise.toml` の内容を確認してから `mise trust` を、続けて `mise install` を実行する。
    `mise install` は、入れたファイルのハッシュを `mise.lock` に書く。複製した先や CI では、このハッシュで同じファイルかを確かめる。
 
