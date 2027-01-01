@@ -1,12 +1,13 @@
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
 import { list, repo, repositoryUrl, type Api } from "../github/api.ts";
-import { validId, type GitHubPull } from "../github/responses.ts";
-import { development, localIssues, pinnedIssue, readIssues, roadmap, type Pull } from "../roadmap/roadmap.ts";
-import { readDecision, references } from "../issue-pr/body.ts";
+import { sha, validId, type GitHubPull } from "../github/responses.ts";
+import { readDecision, references } from "../modules/issue-pr/public.ts";
+import { turn } from "../modules/merge/public.ts";
+import { development, localIssues, pinnedIssue, readIssues, roadmap, type Pull } from "../roadmap/public.ts";
 import { dependencyTree, mergeOrder } from "./graph.ts";
-import { place, type Place } from "./place.ts";
+import { place, withDraft, type Place } from "./place.ts";
+import { day } from "../github/dates.ts";
 import { isDeferred, labeled, needsDecision, weeks } from "./weeks.ts";
-import { sha, turn } from "./turn.ts";
 import { count, mainCheck, project, type Project } from "./progress.ts";
 
 type Review = { state: string; commit_id: string | null; submitted_at: string | null };
@@ -61,7 +62,7 @@ export function dashboard(api: Api, now: number, source?: Project) {
   if (issues.some(i => i.repository_url !== repositoryUrl)) throw new Error("Issue の公開元を確認できません。");
   const byId = new Map(issues.map(i => [i.number, i]));
   const roadmapData = roadmap(api, issues, true);
-  const { head, commands, assignments, requirements, history } = source ?? project();
+  const { head, commands, assignments, requirements, history, limits } = source ?? project();
   const check = mainCheck(api, head);
   const stages = roadmapData.stages.map(stage => {
     const assigned = issues.filter(i => i.milestone?.number === stage.number);
@@ -79,7 +80,8 @@ export function dashboard(api: Api, now: number, source?: Project) {
     const body = typeof pr.body === "string" ? pr.body : null;
     const targets = references(body, "targets").filter(n => byId.has(n));
     const closes = references(body, "closes").filter(n => byId.has(n));
-    return { ...pr, targets, closes, turn: turn(api, pr, required) };
+    const next = turn(api, pr, required);
+    return { ...pr, targets, closes, turn: { ...next, label: withDraft(pr, next.label) } };
   });
   if (new Set(pulls.map(p => p.number)).size !== pulls.length) throw new Error("PR の番号が重複しています。再取得してください。");
   const current = pulls.filter(p => p.turn.active);
@@ -112,7 +114,8 @@ export function dashboard(api: Api, now: number, source?: Project) {
 
   const blockers = new Map<number, number[]>();
   for (const issue of open) {
-    const deps = issue.issue_dependencies_summary?.blocked_by === 0 ? [] :
+    // 閉じた相手も読み、24 時間の変化に使う。相手が 1 件もないときだけ取得を省く。
+    const deps = issue.issue_dependencies_summary?.total_blocked_by === 0 ? [] :
       localIssues(api, `issues/${issue.number}/dependencies/blocked_by`);
     blockers.set(issue.number, [...deps.filter(i => i.repository_url === repositoryUrl).map(i => i.number),
       ...references(issue.body, "blocked")]);
@@ -122,6 +125,16 @@ export function dashboard(api: Api, now: number, source?: Project) {
   const rank = (i: (typeof open)[number]) => Number(underway.has(i.milestone?.number)) * 2 + Number(labeled(i, "priority:high"));
   const ready = open.filter(i => tree.nodes.get(i.number)!.ready)
     .sort((a, b) => rank(b) - rank(a) || a.number - b.number);
+  // 前の状態は保存せず、GitHub の時刻だけで 24 時間の変化を決める。
+  const recent = (time: string | null | undefined) => {
+    const at = Date.parse(time ?? "");
+    return at >= now - day && at <= now;
+  };
+  const changes = {
+    closed: issues.filter(i => recent(i.closed_at)),
+    merged: pulls.filter(p => recent(p.merged_at)),
+    ready: ready.filter(i => recent(i.created_at) || blockers.get(i.number)!.some(n => recent(byId.get(n)?.closed_at))),
+  };
   const waiting = open.filter(i => tree.nodes.get(i.number)!.blockedBy.length && !active.has(i.number));
 
   function stream(m?: number) {
@@ -143,7 +156,7 @@ export function dashboard(api: Api, now: number, source?: Project) {
   const weekly = weeks(now, issues, pulls, merged => {
     try { return reviewAverage(api, merged); } catch { return null; }
   });
-  return { now, head, commands, check, assignments, requirements, history, issues, byId, pulls, board, slices, tree, ready, lanes,
+  return { now, head, commands, check, assignments, requirements, history, limits, issues, byId, pulls, board, slices, tree, ready, changes, lanes,
     decisions, inPlace, category, linked, active, weekly };
 }
 export type Dashboard = ReturnType<typeof dashboard>;

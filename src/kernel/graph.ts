@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { namedNode, quad, Store } from "oxigraph";
 import { exportExpression, vetLedger } from "../external/cue.ts";
+import { ID_BODY, TESTED_ID } from "./id.ts";
 
 export type Violation = { rule: string; id: string; message: string; fix: string };
 
@@ -28,8 +29,15 @@ export function pendingRules(store: Store): Set<string> {
     .map(({ object }) => object.value.slice(namespace.length)));
 }
 
+/** 要件と仕様などの文を、ID ごとに返す。 */
+export function statements(store: Store): Map<string, string> {
+  const namespace = "urn:harness:";
+  return new Map(store.match(null, namedNode(namespace + "statement"), null)
+    .map(({ subject, object }) => [subject.value.slice(namespace.length), object.value]));
+}
+
 export function ruleReq(filename: string): string | undefined {
-  return /^((?:REQ|SPEC)-[0-9a-hjkmnp-tv-z]{4})\./.exec(filename)?.[1];
+  return new RegExp(`^(${TESTED_ID})\\.`).exec(filename)?.[1];
 }
 
 export function acceptanceTests(root: string): { path: string; req: string | undefined }[] {
@@ -45,7 +53,7 @@ function addViewpoints(store: Store, root: string): void {
   const dir = join(root, ".apm", "skills", "design-viewpoints", "viewpoints");
   if (!existsSync(dir)) return;
   for (const file of readdirSync(dir, { withFileTypes: true })) {
-    const id = file.isFile() ? /^(VIEW-[0-9a-hjkmnp-tv-z]{4})\.[^.].*\.md$/.exec(file.name)?.[1] : undefined;
+    const id = file.isFile() ? new RegExp(`^(VIEW-${ID_BODY})\\.[^.].*\\.md$`).exec(file.name)?.[1] : undefined;
     if (!id) continue;
     store.add(quad(
       namedNode(`urn:harness:${id}`),

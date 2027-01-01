@@ -4,7 +4,8 @@ import { devNull } from "node:os";
 type Options = Pick<ExecFileSyncOptions, "cwd" | "env" | "stdio" | "timeout" | "maxBuffer">;
 
 export const noGitPrompt = { GIT_TERMINAL_PROMPT: "0" };
-export const localGit = { GIT_CONFIG_NOSYSTEM: "1", GIT_NO_LAZY_FETCH: "1", GIT_ALLOW_PROTOCOL: "file" };
+export const noLazyFetch = { GIT_NO_LAZY_FETCH: "1" };
+export const localGit = { ...noLazyFetch, GIT_CONFIG_NOSYSTEM: "1", GIT_ALLOW_PROTOCOL: "file" };
 export const offlineGit = { ...localGit, GIT_CONFIG_GLOBAL: devNull, GIT_ALLOW_PROTOCOL: "" };
 export const headCommand = "git rev-parse HEAD";
 
@@ -85,10 +86,18 @@ export function filesAt(options: Options, commit?: string, ...paths: string[]) {
   return fileList([...args, "--", ...paths], options);
 }
 
+/** コミットにある通常のファイルを、パスから中身の ID への対応で返す。 */
+export function blobsAt(options: Options, commit: string, ...paths: string[]) {
+  return new Map(fileList(["ls-tree", "-rz", commit, "--", ...paths], options).flatMap(entry => {
+    const [, blob, path] = /^100(?:644|755) blob ([0-9a-f]+)\t(.+)$/s.exec(entry) ?? [];
+    return path ? [[path, blob] as const] : [];
+  }));
+}
+
 type FileChange = { before: boolean; after: boolean } | { unsupported: string };
 
 export function changedFiles(options: Options, base: string, head?: string) {
-  const files = fileList(["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-status", "-z",
+  const files = fileList(["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--ignore-submodules=none", "--name-status", "-z",
     base, ...(head ? [head] : []), "--"], options);
   const changes = new Map<string, FileChange>();
   for (let i = 0; i < files.length; i += 2) {

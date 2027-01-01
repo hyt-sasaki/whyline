@@ -100,7 +100,7 @@ function prefix(name: string, argv: string[]): { end: number; dir?: string } {
       return options;
     }
     case "timeout": return { end: readOptions(argv, ["-s", "--signal", "-k", "--kill-after"]).end + 1 };
-    case "xargs": return readOptions(argv, ["-a", "--arg-file", "-d", "--delimiter", "-I", "-L", "-n", "--max-args", "-P", "--max-procs", "-s", "--max-chars"]);
+    case "xargs": return readOptions(argv, ["-a", "--arg-file", "-d", "--delimiter", "-E", "-I", "-J", "-R", "-S", "--process-slot-var", "-L", "-n", "--max-args", "-P", "--max-procs", "-s", "--max-chars"]);
     case "mise": {
       const { command = 0, dir } = miseExec(argv);
       return { end: command, dir };
@@ -173,22 +173,33 @@ function pathWord(word: CommandArgument) {
   return expansion && word.value.startsWith(root.text + "/") ? word.value.slice(root.text.length + 1) : word.value;
 }
 
-function taskFiles([program, ...args]: string[]): string[] {
+// The program is a file whenever it is written as a path, even if it is named like an interpreter.
+function taskFiles([program, ...args]: string[], stdin: string[]): string[] {
   const name = posix.basename(program);
-  if (name === "npx" && args[0] === "tsx") return taskFiles(args);
-  if (!/^(?:node|tsx|bun|bash|sh|python[23]?|ruby)$/.test(name)) return program.includes("/") ? [program] : [];
-  const paths: string[] = [];
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (!arg.startsWith("-")) {
-      paths.push(arg);
-      break;
+  const paths = program.includes("/") ? [program] : [];
+  if (name === "npx" && args[0] === "tsx") return [...paths, ...taskFiles(args, stdin)];
+  if (!/^(?:node|tsx|bun|bash|sh|python[23]?|ruby)$/.test(name)) return paths;
+  let option = false;
+  for (const arg of args) {
+    if (/^(-[cep]|--(?:eval|print))(?:=|$)/.test(arg)) return paths;
+    if (arg.startsWith("-")) {
+      const [flag, value] = splitLong(arg);
+      if (value !== undefined) paths.push(value);
+      option = value === undefined && flag !== "--";
+      continue;
     }
-    if (/^(-[cep]|--(?:eval|print))(?:=|$)/.test(arg)) break;
-    if (name === "node" && arg === "--import" && args[i + 1]) paths.push(args[++i]);
-    if (name === "node" && arg.startsWith("--import=")) paths.push(arg.slice("--import=".length));
+    paths.push(arg);
+    // The word after an option can be its value or the script, so look at the next word too.
+    if (!option && !args.includes("--test")) return paths;
+    option = false;
   }
-  return paths;
+  return [...paths, ...stdin];
+}
+
+/** 文の中の、ファイルの名前になりうる語をすべて返す。シェルの文として読めないときに、呼ばれるファイルを見落とさないために使う。 */
+export function possiblePaths(text: string) {
+  // $ROOT/tools/a.ts names tools/a.ts when the folder is the repository. Any other folder is not a tracked file.
+  return text.replace(/\$(?:\w+|\{\w+\})\//g, "").split(/[\s"'`()<>|&;{}[\],=$]+/).filter(Boolean).map((word) => posix.normalize(word));
 }
 
 // Hook arguments are already separate words. Never interpret their contents as shell syntax.
@@ -201,9 +212,18 @@ export function hookArguments(words: unknown[]) {
 export function shellPaths(text: string, source: "task" | "hook") {
   const { parse, forEachChild } = parser();
   const paths: string[] = [];
+  function read(text: string, expanded?: string[]) {
+    const tree = parse(text);
+    // The parser stops at the first error. Another language, such as a Python task, is not a shell script at all.
+    if (tree.errors?.length || /^\s*#!(?!.*\b(?:ba|da|k|z)?sh\b)/.test(text)) paths.push(...possiblePaths(text));
+    visit(tree, expanded);
+  }
   function visit(node: SyntaxNode, expanded?: string[]) {
     if (node.type === "CommandExpansion" && expanded?.includes(node.text)) return;
     if (source === "hook" && node.type === "Word") paths.push(pathWord(node));
+    // Any command can hand its input to a shell, so read the input as a script.
+    if (node.type === "HereDoc" && node.body) read(node.body.text);
+    if (node.type === "HereString" && node.target) read(node.target.value);
     forEachChild(node, child => visit(child, expanded));
     if (node.type !== "Command" || !node.name) return;
     const words = [node.name, ...node.args];
@@ -213,12 +233,14 @@ export function shellPaths(text: string, source: "task" | "hook") {
     const body = words.slice(words.length - argv.length);
     const inner = script(argv);
     if (inner) {
-      visit(parse(inner.text), substitutions(body.slice(inner.start, inner.end)));
+      if (source === "task" && argv[0].includes("/")) paths.push(argv[0]);
+      read(inner.text, substitutions(body.slice(inner.start, inner.end)));
     } else if (source === "task") {
-      paths.push(...taskFiles(argv));
+      const stdin = node.redirects.flatMap((r) => r.type === "Redirect" && r.operator === "<" && r.target ? [pathWord(r.target)] : []);
+      paths.push(...taskFiles(argv, stdin));
     }
   }
-  visit(parse(text));
+  read(text);
   return paths.map(path => posix.normalize(path));
 }
 

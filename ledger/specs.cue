@@ -3,7 +3,7 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "SPEC-ed56", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg", "REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31"]
 }
 
 nodes: "SPEC-t6kc": {
@@ -51,6 +51,14 @@ nodes: "SPEC-zs6k": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
 	statement: "agreed の決定から depends_on だけを辿り、agreed 以外の決定（superseded の決定も含む）に届くと違反になる。supersedes は辿らない"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "SPEC-ed56": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "決定の置き換えは、新しい決定の supersedes と古い決定の status（superseded）の両方に書く。片方だけなら違反にする。代わりの決定がなくやめるときも、やめた理由を書いた決定から supersedes で指す。supersedes で指した決定を、同じ決定の depends_on でも指すと違反にする"
 	verify:    "test"
 	category:  "function"
 }
@@ -104,6 +112,68 @@ nodes: "SPEC-fk92": {
 	verify:    "test"
 	category:  "interface"
 	serves:    ["REQ-m6vq"]
+}
+
+nodes: "REQ-6v0f": {
+	kind:      "Req"
+	goal:      "GOAL-m483"
+	statement: "whyline のコマンドを実行した人や AI は、その出力だけを読んで、何が起きたかと、次に何をすればよいかが分かる"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "SPEC-7y50": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "whyline のどのコマンドも、標準出力には 1 行に 1 つの JSON だけを出す。ただし、人が読む文を引数で選んだとき（SPEC-92k8）は除く。標準エラーに文を出すのは、評価できないときの説明（SPEC-fxz3）と、補足の知らせだけにする。うまくいったときは、結果も次にすることも標準エラーに書かない"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-6v0f"]
+}
+
+nodes: "SPEC-fxz3": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "whyline が評価できない（SPEC-fk92 の 2）で止まるときは、標準エラーに、起きたことと、次にすることを出す。次にすることには、実行するコマンドか、直すファイルか、付ける引数のどれかを書く。知らないコマンドのときは、使えるコマンドを並べる。ledger/ がないときは、whyline init の実行を書く"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-6v0f"]
+}
+
+nodes: "SPEC-fg0f": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "whyline init は、作ったファイル（created）、すでにあって触らなかったファイル（kept）、次にすること（next_step）を持つ JSON 1 行を標準出力に出す。何も作らなかったときも 3 つとも出し、next_step には次に実行するコマンドを書く"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-6v0f"]
+}
+
+nodes: "SPEC-h6pv": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "受け入れテストのファイルを読み込めずに終わったときの違反は、message にファイルのパスと、実行環境が示した理由を書く"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-6v0f"]
+}
+
+nodes: "SPEC-32hr": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "REQ か SPEC に結び付く受け入れテストが失敗したときの違反は、message にその REQ か SPEC の文を入れる"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-6v0f"]
+}
+
+nodes: "SPEC-sp31": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "比べる元のコミットに、同じ ID のテストがあり、実装待ちの印がなければ、そのテストは実装済みとみなす。実装済みのテストが失敗したときは、fix に実装待ちの印の案内を出さない。実装済みでないときと、比べる元が分からないときは、fix に、まだ実装していなければ実装待ちの印を置くことを書く"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-6v0f"]
 }
 
 nodes: "REQ-h2vc": {
@@ -202,34 +272,34 @@ nodes: "REQ-w6k2": {
 nodes: "GROUP-qv2f": {
 	kind:  "Group"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["SPEC-pjre", "SPEC-6edn", "SPEC-92k8", "REQ-w3ny", "SPEC-8vhv", "REQ-kkd8", "SPEC-2cmn", "SPEC-4vjv", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "SPEC-avk3", "SPEC-7dhv", "REQ-j9tf", "SPEC-hq6t", "SPEC-k602", "SPEC-2g45", "SPEC-b8mt", "SPEC-p8th", "REQ-x7kd", "SPEC-3aqd", "SPEC-8x8h", "SPEC-zvpj", "SPEC-y9eb", "REQ-695g", "SPEC-c8zs"]
+	reqs:  ["SPEC-pjre", "SPEC-6edn", "SPEC-92k8", "REQ-v6hr", "REQ-w3ny", "SPEC-8vhv", "REQ-kkd8", "SPEC-2cmn", "SPEC-4vjv", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "SPEC-avk3", "SPEC-7dhv", "REQ-j9tf", "SPEC-hq6t", "SPEC-k602", "SPEC-2g45", "SPEC-b8mt", "SPEC-p8th", "REQ-x7kd", "SPEC-3aqd", "SPEC-8x8h", "SPEC-r6pj", "SPEC-zvpj", "SPEC-y9eb", "REQ-695g", "SPEC-c8zs"]
 }
 
 nodes: "SPEC-pjre": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "whyline route は、基点から HEAD までの差分のパスと大きさだけから、レビューの区分を 1 つ決める。区分は重い順に「全部読む」「要求とテストの差分だけ読む」「読まずにマージ」で、差分が当てはまるうちのいちばん重いものにする。check・hard に当たるパス、SPEC-2cmn で検査側に加えるファイル、どの分類にも当たらないパスは「全部読む」、contract に当たるパスは「要求とテストの差分だけ読む」にする。impl の差分は、大きさが上限を超えるか行数が分からなければ「要求とテストの差分だけ読む」、そうでなければ「読まずにマージ」にする。大きさは行数とバイト数の両方で測り、削除は軽く数え、中身の変わらない移動は数えない。free のパスと、REQ-8nye で実装の PR に許す実装待ちの印の削除は数えない。同じ差分で paths.cue の分類を変えても、区分は軽くならない"
+	statement: "whyline route は、基点から HEAD までの差分のパスだけから、パスごとの読み方と、レビューの区分を 1 つ決める。読み方は重い順に「差分を読む」「要点を読む」「ずれだけ見る」で、paths.cue の reads に書いた先頭のうち、いちばん長く当たるものの値にする。どの先頭にも当たらないパスは「差分を読む」にする。SPEC-2cmn で検査側に加えるファイルは、「ずれだけ見る」に当たっても「差分を読む」にする。基点と HEAD の両方の reads で調べて重いほうを採り、移動は元と先の両方のパスを数える。レビューの区分は、パスごとの読み方のうちいちばん重いものにする。REQ-8nye で実装の PR に許す実装待ちの印の削除は数えない。数えるパスがなければ「ずれだけ見る」にする。差分の大きさでは変えない"
 	verify:    "test"
 	category:  "function"
-	serves:    ["REQ-w3ny", "REQ-kkd8"]
+	serves:    ["REQ-v6hr"]
 }
 
 nodes: "SPEC-6edn": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "whyline route は、区分を route、理由の一覧を reasons に入れた JSON 1 行だけを出し、終了コード 0 で終わる。区分は「全部読む」を read-all、「要求とテストの差分だけ読む」を read-contract、「読まずにマージ」を auto-merge とする。理由は、その区分になったもとのパスか、差分の大きさを含む文にする。基点は whyline check と同じく --base で指定でき、見つからなければ評価できない（終了コード 2）"
+	statement: "whyline route は、区分を route、理由の一覧を reasons、読み方ごとのパスを reads に入れた JSON 1 行だけを出し、終了コード 0 で終わる。区分は「差分を読む」を diff、「要点を読む」を summary、「ずれだけ見る」を drift とする。reads は diff、summary、drift の 3 つの配列を持ち、数えたパスを、その読み方の配列に 1 回ずつパスの順に入れる。理由は、その区分になったもとのパスを含む文にする。基点は whyline check と同じく --base で指定でき、見つからなければ評価できない（終了コード 2）"
 	verify:    "test"
 	category:  "interface"
-	serves:    ["REQ-w3ny"]
+	serves:    ["REQ-v6hr"]
 }
 
 nodes: "SPEC-92k8": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "whyline route に --text を付けると、SPEC-6edn の JSON の代わりに、レビューの区分の名前（「全部読む」「要求とテストの差分だけ読む」「読まずにマージ」のどれか 1 つ）と、JSON の reasons にある理由のすべてを、人が読む文で標準出力に出す。--base と一緒に使え、終了コードと、評価できないときの振る舞いは変わらない"
+	statement: "whyline route に --text を付けると、SPEC-6edn の JSON の代わりに、レビューの区分の名前（「差分を読む」「要点を読む」「ずれだけ見る」のどれか 1 つ）と、JSON の reasons にある理由のすべてを、人が読む文で標準出力に出す。--base と一緒に使え、終了コードと、評価できないときの振る舞いは変わらない"
 	verify:    "test"
 	category:  "interface"
-	serves:    ["REQ-d5fk"]
+	serves:    ["REQ-v6hr"]
 }
 
 nodes: "REQ-w3ny": {
@@ -252,7 +322,7 @@ nodes: "SPEC-8vhv": {
 nodes: "REQ-kkd8": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "レビューの区分が「読まずにマージ」で、検査がすべて合格した PR だけを自動でマージする。自動マージは区分を出したコミットにだけ効き、そのあとに push したコミットには効かない"
+	statement: "レビューの区分が「ずれだけ見る」で、検査がすべて合格し、意図のずれの候補が 1 件も残っていない PR だけを自動でマージする。自動マージは区分を出したコミットにだけ効き、そのあとに push したコミットには効かない"
 	verify:    "manual"
 	category:  "function"
 }
@@ -286,7 +356,7 @@ nodes: "SPEC-zvpj": {
 nodes: "SPEC-2cmn": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "検査側のパスと実装側のパスを同じ差分で触ると違反になる。検査側は paths.cue の check・hard・contract に当たるパスで、「全部読む」と「要求とテストの差分だけ読む」の両方のレビューの区分を含む。mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルも検査側に数える。ただし、paths.cue で impl に当たるファイルは、そこから使われても実装側のまま数える。どちらの側にも数えないものは SPEC-y9eb、SPEC-c8zs、SPEC-4vjv に書く。フックの設定から呼ばれるファイルは REQ-2vgv で数える"
+	statement: "検査側のパスと実装側のパスを同じ差分で触ると違反になる。検査側は paths.cue の check・hard・contract に当たるパス。mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルも検査側に数える。ただし、paths.cue で impl に当たるファイルは、そこから使われても実装側のまま数える。どちらの側にも数えないものは SPEC-y9eb、SPEC-c8zs、SPEC-4vjv に書く。フックの設定から呼ばれるファイルは REQ-2vgv で数える"
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-8nye", "REQ-2vgv", "REQ-695g"]
@@ -452,7 +522,23 @@ nodes: "REQ-x7kd": {
 nodes: "GROUP-71xh": {
 	kind:  "Group"
 	title: "ツールの契約と配布"
-	reqs:  ["REQ-ndrt", "SPEC-q7vt", "SPEC-tbfe", "REQ-amv5"]
+	reqs:  ["REQ-ndrt", "SPEC-q7vt", "SPEC-tbfe", "REQ-amv5", "REQ-bet8", "REQ-38cs"]
+}
+
+nodes: "REQ-bet8": {
+	kind:      "Req"
+	goal:      "GOAL-m483"
+	statement: "whyline init が置く mise.toml は、init を実行した whyline と同じバージョンを、GitHub Release から入れるように指定する。whyline の Release で公開されたファイルだと GitHub の証明で確認できないものは、入れずに失敗する設定にする。この設定が使えない古い mise では、必要な mise のバージョンを示して止まる"
+	verify:    "test"
+	category:  "constraint"
+}
+
+nodes: "REQ-38cs": {
+	kind:      "Req"
+	goal:      "GOAL-m483"
+	statement: "実行した whyline のバージョンと、apm.lock.yaml に記録された whyline のスキルとフックのバージョンが違えば、whyline check の違反になる。違反には両方のバージョンと、そろえるために直すファイルを示す。apm.lock.yaml がないか、whyline の記録がなければ、違反にしない。apm.lock.yaml を読めなければ、評価できない（SPEC-fk92）"
+	verify:    "test"
+	category:  "function"
 }
 
 nodes: "REQ-ndrt": {
@@ -483,7 +569,7 @@ nodes: "SPEC-tbfe": {
 nodes: "REQ-amv5": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "別のリポジトリにバージョンを固定して入れると whyline check が動く。そのリポジトリを別の端末や CI に複製しても、npm ci で同じバージョンの whyline が入る。スキルとフックは APM の lockfile と一致しなければ落ちる"
+	statement: "別のリポジトリにバージョンを固定して入れると whyline check が動く。そのリポジトリを別の端末や CI に複製しても、リポジトリにコミットした内容だけで、同じバージョンの whyline を入れられる。スキルとフックは APM の lockfile と一致しなければ落ちる"
 	verify:    "manual"
 	category:  "function"
 }
@@ -570,7 +656,7 @@ nodes: "REQ-pap6": {
 nodes: "REQ-w9qt": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "キットが配る lint・依存・型の設定は、製品にコピーせず、npm パッケージの設定を読み込む薄いファイルで使う。どれを使うかは製品が選ぶ。キットの版を上げると、選んだ設定の規則が更新される"
+	statement: "whyline が配る lint・依存・型の設定は、利用者のリポジトリにコピーせず、配られた設定を読み込む薄いファイルで使う。どれを使うかは利用者が選ぶ。whyline のバージョンを上げると、選んだ設定のルールが更新される"
 	verify:    "test"
 	category:  "constraint"
 }
@@ -603,7 +689,7 @@ nodes: "REQ-bt3z": {
 nodes: "GROUP-ew8p": {
 	kind:  "Group"
 	title: "続きの計画"
-	reqs:  ["REQ-v7k2", "REQ-7rj7", "SPEC-gw3j", "SPEC-d6aq", "REQ-qprx", "SPEC-7hcx", "SPEC-m8kt", "SPEC-r5ye"]
+	reqs:  ["REQ-v7k2", "REQ-7rj7", "REQ-t5kd", "SPEC-m3vy", "SPEC-gw3j", "SPEC-h7cn", "SPEC-d6aq", "REQ-qprx", "SPEC-7hcx", "SPEC-m8kt", "SPEC-r5ye"]
 }
 
 nodes: "REQ-v7k2": {
@@ -663,6 +749,32 @@ nodes: "SPEC-r5ye": {
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-qprx"]
+}
+
+nodes: "REQ-t5kd": {
+	kind:      "Req"
+	goal:      "GOAL-m483"
+	statement: "GOAL に、要件の文から読み取れない使われ方と、次に増えるもの・増やさないものを書ける。書いたものは、作業を始める AI エージェントに渡る"
+	verify:    "test"
+	category:  "interface"
+}
+
+nodes: "SPEC-m3vy": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "GOAL の usage に使われ方を 4 件まで、direction に、その GOAL で増えるものと増やさないものを 3 件まで書ける。1 件は、文の text、出どころの source、人が確認したことを示す confirmed からなり、text と source は必ず書く。confirmed は true だけを書け、省いたものは未確認とみなす。usage も direction も、省いても違反にしない"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-t5kd"]
+}
+
+nodes: "SPEC-h7cn": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "whyline query roadmap は、SPEC-gw3j の一覧の前に、開発の前提を 1 行に 1 件の JSON で出す。next を \"context\"、id を GOAL の ID とし、active の GOAL は need・usage・direction、done の GOAL は usage、planned の GOAL は direction を、定義ファイルに書いた形のまま入れる。書いていないフィールドは省き、入れるものがない GOAL の行は出さない。行は ID の順に並べる"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-t5kd"]
 }
 
 nodes: "REQ-qprx": {
@@ -984,7 +1096,7 @@ nodes: "REQ-ezm9": {
 nodes: "REQ-fad6": {
 	kind:      "Req"
 	goal:      "GOAL-ajzv"
-	statement: "規則ごとに、差分ごと・マージごと・定期のどれで回すかを設定でき、設定の変更は「全部読む」の区分になる"
+	statement: "規則ごとに、差分ごと・マージごと・定期のどれで回すかを設定でき、設定の変更は「差分を読む」の区分になる"
 	verify:    "test"
 	category:  "interface"
 }
@@ -1159,4 +1271,21 @@ nodes: "SPEC-5tdj": {
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-m6vq"]
+}
+
+nodes: "SPEC-r6pj": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "SPEC-8x8h の違反は、paths.cue の reads に書いた先頭にも同じ条件で出す"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-v6hr"]
+}
+
+nodes: "REQ-v6hr": {
+	kind:      "Req"
+	goal:      "GOAL-m483"
+	statement: "PR を見る人は、変えた場所ごとに、差分、要点、意図とのずれのどれを読めばよいかが分かる"
+	verify:    "test"
+	category:  "function"
 }

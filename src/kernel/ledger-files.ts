@@ -1,5 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join, posix } from "node:path";
+import { CannotEvaluate } from "../external/cannot-evaluate.ts";
 
 // Use the same two directories and schema for a working tree and for committed regular files.
 export function ledgerFiles(dir: string, schema = join(dir, "schema.cue"), tracked?: ReadonlySet<string>): string[] {
@@ -14,7 +15,7 @@ export function ledgerFiles(dir: string, schema = join(dir, "schema.cue"), track
     files = cueIn(dir);
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      throw new Error("ledger/ が見つかりません。定義ファイルのあるリポジトリの最上位で実行してください。");
+      throw new CannotEvaluate("ledger/ が見つかりません。", "定義ファイルのあるリポジトリの最上位で実行してください。whyline をこれから使い始めるなら、whyline init を実行してください。");
     }
     throw error;
   }

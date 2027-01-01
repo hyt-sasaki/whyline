@@ -33,7 +33,7 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    URL の `<タグ>` には、新しいプロジェクトの `apm.yml` で `hyt-sasaki/whyline/apm#` の後にあるタグ名をそのまま使う。
    GitHub で `hyt-sasaki/whyline` の同じタグを開き、`src/template/mise.toml` の `node` の値を確認する。`@types/node` は Node.js と同じメジャーバージョンを選ぶ。
    例えば Node.js 24 と npm が PATH にあれば、`npm install --save-dev "https://github.com/hyt-sasaki/whyline/releases/download/<タグ>/whyline-kit.tgz" typescript @types/node@24` で `@whyline/kit` の CLI と型検査に必要なパッケージを入れる。
-   `node` か `npm` が見つからない場合は、上の `npm install`、手順 6 の `npm pkg set`、手順 7 の `./node_modules/.bin/whyline init` の前に `mise exec "node@<Node.js のバージョン>" --` を付ける。
+   `node` か `npm` が見つからないか、`node --version` が先ほど確認したメジャーバージョンより古い場合は、上の `npm install`、手順 6 の `npm pkg set`、手順 7 の `./node_modules/.bin/whyline init` の前に `mise exec "node@<Node.js のバージョン>" --` を付ける。
    `<Node.js のバージョン>` には先ほど確認した `node` の値を引用符なしで使う。
    古い npm では、`allow-remote` が不明な設定だという警告が出ることがある。
    `npm install` が成功したら、この警告が出ても手順 6 に進んでよい。

@@ -1,10 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { exportCue } from "./external/cue.ts";
-import { extractArchive, gitOutput, headCommand, offlineGit } from "./external/git.ts";
+import { readCue } from "./external/cue.ts";
+import { gitOutput, headCommand } from "./external/git.ts";
+import { sha } from "./github/responses.ts";
 import type { TestTime } from "./weekly-reporter.ts";
+
+export const weeklyHistory = "whyline-weekly.jsonl";
 
 // One JSON line per completed main check, including the two durations for #41.
 export type WeeklyRun = {
@@ -29,7 +32,7 @@ function milliseconds(value: number): boolean {
 }
 
 function baseline({ ref, commit, startedAt }: Header, tests: TestTime[]): Previous {
-  if (ref !== "origin/main" || typeof commit !== "string" || !/^[0-9a-f]{40}$/.test(commit) ||
+  if (ref !== "origin/main" || typeof commit !== "string" || !sha.test(commit) ||
     typeof startedAt !== "string" || !Number.isFinite(Date.parse(startedAt)) ||
     new Date(startedAt).toISOString().replace(".000Z", "Z") !== startedAt.replace(".000Z", "Z") ||
     !Array.isArray(tests) || !tests.length) throw new Error("週次点検の記録が不正です");
@@ -145,8 +148,7 @@ export function weeklyModelRules(commit: string, cwd = process.cwd()): Section {
     // 点検中に origin/main が動いても、所要時間と同じ commit の一覧を読む。
     const options = { cwd, stdio: "pipe", timeout: 15_000 } as const;
     const input = gitOutput(["show", `${commit}:${config}`], options);
-    const json = exportCue(["cue:", "-", "-e", "_untested"], { ...options, input });
-    const missing: Record<string, string[]> = JSON.parse(json);
+    const missing = readCue(["cue:", "-", "-e", "_untested"], { ...options, input }) as Record<string, string[]>;
     const rows = Object.entries(missing).map(([id, models]) => `- ${code(id)}　${models.map(code).join("、")}`);
     if (!rows.length) return { summary: [], details: "" };
     const details = [
@@ -167,16 +169,12 @@ export function weeklyModelRules(commit: string, cwd = process.cwd()): Section {
 }
 
 async function countCommit(cwd: string, commit: string) {
-  const dir = mkdtempSync(join(tmpdir(), "whyline-src-"));
   try {
-    extractArchive(commit, ["src"], dir, { cwd, env: { ...process.env, ...offlineGit }, stdio: "pipe", timeout: 15_000 });
     // metrics が前回の記録だけを読むときは、行数を数える構文解析器を読み込まない。
-    const { sourceLines } = await import("./external/source-lines.ts");
-    return sourceLines(dir);
+    const { sourceLinesAt } = await import("./external/source-lines.ts");
+    return sourceLinesAt(cwd, commit);
   } catch {
     return undefined;
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
   }
 }
 
@@ -337,15 +335,19 @@ async function audit(args: string[]): Promise<void> {
   }
   const previous = args.length ? readPrevious(args[1]) : undefined;
   const gitDir = gitOutput(["rev-parse", "--path-format=absolute", "--git-common-dir"]).trim();
-  const history = join(gitDir, "whyline-weekly.jsonl");
+  const history = join(gitDir, weeklyHistory);
   const dir = mkdtempSync(join(tmpdir(), "whyline-weekly-"));
   try {
     // Stamp the actual worktree revision just after setup, before check starts.
     const setup = `mise run setup && ${headCommand} > "$WHYLINE_WEEKLY_DIR/commit"`;
     const { weeklyEnv } = await import("./weekly-reporter.ts");
+    // macOS の一時フォルダーはリンクなので、Linux の点検でもリンクにして、macOS でだけ落ちるテストに気づけるようにする。
+    mkdirSync(join(dir, "tmp"));
+    const link = join(dir, "tmp-link");
+    symlinkSync("tmp", link);
     const started = new Date();
-    const result = spawnSync("mise", ["run", "--at", "origin/main", "--at-setup", setup, "--continue-on-error", "check"], {
-      env: weeklyEnv(dir), stdio: ["inherit", 2, 2],
+    const result = spawnSync("mise", ["run", "--at", "origin/main", "--at-setup", setup, "--continue-on-error", "all-checks"], {
+      env: { ...weeklyEnv(dir), TMPDIR: link }, stdio: ["inherit", 2, 2],
     });
     const end = Date.now();
     if (result.error) throw result.error;
@@ -365,9 +367,10 @@ async function audit(args: string[]): Promise<void> {
       const whylineCheckMs = JSON.parse(readFileSync(join(dir, "whyline-ms"), "utf8"));
       const tests = readFileSync(join(dir, "tests.jsonl"), "utf8").trim().split("\n").flatMap(line => JSON.parse(line));
       const { weeklyViewpoints } = await import("./weekly-viewpoints.ts");
+      const { weeklyPriority } = await import("./weekly-priority.ts");
       report = await recordWeekly(history, {
         version: 1, ref: "origin/main", commit, startedAt, checkMs, whylineCheckMs, tests,
-      }, result.status === 0, previous, weeklyViewpoints(commit), weeklyModelRules(commit));
+      }, result.status === 0, previous, weeklyPriority(end), weeklyViewpoints(commit), weeklyModelRules(commit));
     } catch (error) {
       if (result.status === 0) throw error;
       // 検査が計測の途中で止まっても、次回と比べられないことを明記する。

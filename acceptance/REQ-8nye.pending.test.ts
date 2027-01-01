@@ -5,7 +5,7 @@
 // `whyline check` handles the ledger and rules; `whyline test` runs the acceptance tests. CI and local call the same commands.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, REQ, GROUP, check, ledger, makeRepo, pendingMarker, runTests, violations, type Run } from "./run.ts";
+import { GOAL, GROUP, REQ, TESTED, check, failing, ledger, makeRepo, pendingMarker, runTests, violations, type Run } from "./run.ts";
 
 // A violation needs a REQ whose rule exists in the kit. REQ-nwaz (dangling references) is used:
 // the product ledger names it, and a Group points to a missing REQ so that the rule fires.
@@ -46,14 +46,12 @@ test("実装待ちの印があっても、別の REQ の違反は数えられて
 
 // ---- acceptance tests under `whyline test` ----
 
-const TREQ = `nodes: "REQ-0003": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}`;
 const passing = `import { test } from "node:test";\ntest("passes", () => {});\n`;
-const failing = `import assert from "node:assert/strict";\nimport { test } from "node:test";\ntest("fails", () => { assert.equal(1, 2); });\n`;
 // Fails when run, and also has a type error that only a type check finds.
 const typeError = `import assert from "node:assert/strict";\nimport { test } from "node:test";\nconst n: number = "not a number";\ntest("fails", () => { assert.equal(n, 2); });\n`;
 
 const repoWith = (body: string, pending: boolean) => makeRepo({
-  "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, TREQ),
+  "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, TESTED),
   "acceptance/REQ-0003.behaviour.test.ts": body,
   ...(pending ? { "ledger/pending/REQ-0003.cue": pendingMarker("REQ-0003") } : {}),
 });

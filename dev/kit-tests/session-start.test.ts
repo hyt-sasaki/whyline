@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, unlinkSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { openInput } from "./hook-input.ts";
 
 const kit = join(import.meta.dirname, "../..");
 const retry = "whyline の残りの計画を取得できませんでした。ルートで `mise exec -- ./node_modules/.bin/whyline query roadmap` を試してください。";
@@ -71,9 +72,10 @@ test("the installed SessionStart commands pass the roadmap or a single explanati
   });
   function check(expected: string, extra: NodeJS.ProcessEnv = {}) {
     for (const { file, command, timeout } of commands) {
+      using input = openInput(JSON.stringify({ cwd, hook_event_name: "SessionStart", source: "startup" }));
       const result = spawnSync("/bin/sh", ["-c", command], {
         cwd, env: { ...env, ...extra }, encoding: "utf8", timeout: timeout * 1000,
-        input: JSON.stringify({ cwd, hook_event_name: "SessionStart", source: "startup" }),
+        stdio: [input.fd, "pipe", "pipe"],
       });
       assert.ifError(result.error);
       assert.equal(result.status, 0, file + result.stderr);

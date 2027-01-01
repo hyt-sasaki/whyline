@@ -1,8 +1,7 @@
-import { exportCue } from "../external/cue.ts";
-import { list, repo, repositoryUrl, type Api } from "../github/api.ts";
+import { readCue } from "../external/cue.ts";
+import { list, repositoryUrl, type Api } from "../github/api.ts";
 import { validId, type GitHubPull, type Issue, type Milestone } from "../github/responses.ts";
 
-export const base = `https://github.com/${repo}`;
 export const pages = "https://hyt-sasaki.github.io/whyline/";
 export const development = 7;
 export const pinnedIssue = 182;
@@ -28,7 +27,7 @@ export function readIssues(api: Api): Issue[] {
 }
 
 export function roadmap(api: Api, issues: Issue[], withChildren = false) {
-  const nodes: Record<string, Goal> = JSON.parse(exportCue(["ledger/goals.cue", "-e", "nodes"]));
+  const nodes = readCue(["ledger/goals.cue", "-e", "nodes"]) as Record<string, Goal>;
   const milestones = [...list<Milestone>(api, "milestones?state=all")];
   if (!milestones.some(m => m.number === development)) throw new Error("開発者体験のマイルストーンを確認してください。");
   const stages = goals.map((id, index) => {

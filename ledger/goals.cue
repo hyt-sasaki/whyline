@@ -4,6 +4,12 @@ nodes: "GOAL-9bj3": {
 	kind:      "Goal"
 	title:     "定義ファイルと検査で開発を進められる"
 	need:      "AI に実装を任せる個人の開発者が、作った理由とコードのつながりを追えず困る。食い違いを、全部読まずに見つけたい。"
+	usage: [
+		{text: "実装は AI がする。開発者はコードの行をほとんど読まず、PR ができるたびにマージを決める", source: "#641 と #644", confirmed: true},
+		{text: "同じリポジトリを、別の端末、CI、クラウドの作業環境に複製して使い、複数の AI が同時に変える", source: "#441 と #644", confirmed: true},
+		{text: "使う AI エージェントは Claude Code と Codex の両方。AI のツールと、コードを置くサービス（いまは GitHub）は、あとで替えることがある", source: "REQ-qprx と #644", confirmed: true},
+		{text: "続けて使う人は、当面は whyline の管理者だけ", source: "docs/versioning.md の「1.0.0 を出す条件」", confirmed: true},
+	]
 	status:    "done"
 	metric:    "この GOAL の REQ がすべて合格し、空のリポジトリで立ち上げから最初の変更までを 3 つのレビューの区分すべてで流せて、不整合の週次件数が出る"
 	budget:    "5 週間と L1 の実行スクリプト 300 行"
@@ -16,6 +22,10 @@ nodes: "GOAL-m483": {
 	kind:   "Goal"
 	title:  "状態遷移を宣言して検査できる"
 	need:   "状態を持つ機能を AI に直させる開発者が、起きてはいけない遷移が入っても気づけず困る。許した遷移だけが起きると確かめたい。"
+	direction: [
+		{text: "増える：定義ファイルの種類と、グラフに載るもの（状態と遷移）", source: "GOAL-m483 の題名", confirmed: true},
+		{text: "増やさない：利用者が書いたルールの実行", source: "#454", confirmed: true},
+	]
 	status: "planned"
 	metric: "この GOAL の REQ がすべて合格し、小さな新規アプリ 1 つで状態遷移のあるモジュールを 1 つ作れた"
 	budget: "入口で決める"

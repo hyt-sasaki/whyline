@@ -56,7 +56,8 @@ test("check が記録した PR の base を使い、fork の同名ブランチ�
 });
 
 function send(t: TestContext, output?: string) {
-  const initial = ["bug", "review:manual", "review:auto-merge", "review:read-all", "review:read-contract"];
+  const initial = ["bug", "review:manual", "review:auto-merge", "review:read-all", "review:read-contract",
+    "review:diff", "review:summary"];
   const gh = fakeGitHub(t, { number: 7, head: sha, labels: initial, statuses: [] });
   const file = join(gh.bin, "route.json");
   if (output !== undefined) writeFileSync(file, output);
@@ -70,6 +71,9 @@ test("最初の理由だけを 1 行にし、補助文字を途中で切らず�
   const result = send(t, JSON.stringify({ route: "read-all", reasons: ["a\nb", "二番目"] }));
   assert.equal(result.statuses[0].description, "全部読む：a b");
   assert.deepEqual(result.labels, ["bug", "review:manual", "review:read-all"]);
+  const renamed = send(t, JSON.stringify({ route: "drift", reasons: ["docs/"] }));
+  assert.equal(renamed.statuses[0].description, "ずれだけ見る：docs/");
+  assert.deepEqual(renamed.labels, ["bug", "review:manual", "review:drift"]);
   const long = send(t, JSON.stringify({ route: "read-all", reasons: ["𠮷".repeat(150)] }));
   assert.equal(long.statuses[0].description, "全部読む：" + "𠮷".repeat(135));
 });

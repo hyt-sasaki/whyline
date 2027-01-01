@@ -5,9 +5,8 @@ import { join } from "node:path";
 import { answerGuide, formatPair, samePairs, unansweredPairs } from "./same-values.ts";
 import { gitOutput, mergeBase } from "./external/git.ts";
 import { github, pullShas, putArtifact, repo } from "./github/api.ts";
-import { readPull, type GitHubPull } from "./github/responses.ts";
+import { readPull, sha, type GitHubPull } from "./github/responses.ts";
 
-const sha = /^[0-9a-f]{40}$/;
 const maxUrlBytes = 150;
 
 function checkUrls(body: string): void {

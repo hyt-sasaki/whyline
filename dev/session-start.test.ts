@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, globSync, mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -21,7 +21,7 @@ for (const file of [".claude/settings.json", ".codex/hooks.json"]) {
     mkdirSync(cwd);
     mkdirSync(join(root, "src"));
     mkdirSync(join(root, "apm/.apm/hooks"), { recursive: true });
-    for (const path of ["mise.toml", "mise.lock", "apm/.apm/hooks/session-start.cjs"]) {
+    for (const path of ["mise.toml", "mise.lock", ...globSync("apm/.apm/hooks/session-start.?[jt]s", { cwd: kit })]) {
       copyFileSync(join(kit, path), join(root, path));
     }
     const groups = JSON.parse(readFileSync(join(kit, file), "utf8")).hooks.SessionStart;

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
-import { fixture } from "../dashboard/fixture.ts";
 import { repo, type Api } from "../github/api.ts";
+import { pull as openPull, responses } from "../github/sample.ts";
 import { merge, select } from "./auto-merge.ts";
 import { mergeTarget, type Completion } from "./merge-target.ts";
 import { autoRoute } from "./review-route.ts";
@@ -15,9 +15,9 @@ const close = (number: number) => ["PATCH", `issues/${number}`, { state: "closed
 const after = [start("check.yml"), close(30), start("dashboard.yml"), start("roadmap.yml")];
 
 function ready() {
-  // 公開ページの「管理者の対応待ち」の例から始め、GitHub 上の 1 条件だけを変える。
-  const board = fixture();
-  const pr = board.pulls[1];
+  // 検査とレビューが済んだ PR から始め、GitHub 上の 1 条件だけを変える。
+  const pr = openPull(102, "レビュー資料を見直す", "Fixes #52");
+  const board = responses([], [pr]);
   const { number, head: { sha: head }, base: { sha: base } } = pr;
   const target = { number, head };
   const candidate = { ...target, main: base };
@@ -99,6 +99,9 @@ const apply: [string, (s: State) => void][] = [
   ["リンクのない判定", s => { s.route.target_url = ""; }],
   ["理由なし", s => { s.route.description = "読まずにマージ："; }],
   ["全部読む", s => { s.route.description = "全部読む：.github/"; }],
+  ["新しい名前で、理由なし", s => { s.route.description = "ずれだけ見る："; }],
+  ["新しい名前の、差分を読む", s => { s.route.description = "差分を読む：dev/kit-tests/"; }],
+  ["新しい名前の、要点を読む", s => { s.route.description = "要点を読む：src/"; }],
   ["要求とテスト", s => { s.route.description = "要求とテストの差分だけ読む：ledger/"; }],
   ["必須の check がない", s => { s.facts.node.statusCheckRollup.contexts.nodes.shift(); }],
   ["相互レビューがない", s => { s.facts.node.statusCheckRollup.contexts.nodes.pop(); }],
@@ -205,6 +208,8 @@ test("ステータスの次のページを読み、名前が同じ最新の失�
   const { state: s } = ready();
   const api: Api = (_, path) => path.endsWith("page=1") ? Array(100).fill(s.cross) : s.statuses;
   assert.equal(autoRoute(api, s.target), "auto-merge");
+  s.route.description = "ずれだけ見る：README.md";
+  assert.equal(autoRoute(api, s.target), "auto-merge", "新しい名前");
   s.statuses.unshift({ ...s.route, context: "REVIEW-ROUTE", state: "failure" });
   assert.equal(autoRoute(api, s.target), "stop");
 });

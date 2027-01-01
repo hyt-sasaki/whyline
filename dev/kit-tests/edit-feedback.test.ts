@@ -8,6 +8,7 @@ import { GROUP, KIT, REQ, ledger, pathWithoutCue } from "../../acceptance/run.ts
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as check } from "../../src/tools/check.ts";
 import { sandbox } from "../sandbox.ts";
+import { openInput } from "./hook-input.ts";
 
 test("the installed PostToolUse hooks return fixes without blocking edits", () => {
   for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).trim().split("\n")) {
@@ -46,10 +47,11 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
         const hooks = commands(tool_name);
         assert.equal(hooks.length, 1, file + " " + tool_name);
         assert.equal(hooks[0].timeout, 2);
+        using input = openInput(JSON.stringify({ cwd: from, hook_event_name: "PostToolUse", tool_name, tool_input: {} }));
         const { status, stdout, stderr, error } = spawnSync("sh", ["-c", hooks[0].command], {
           cwd: from, encoding: "utf8", timeout: 10_000,
           env: { ...process.env, PATH, MISE_TRUSTED_CONFIG_PATHS: root, CLAUDE_PROJECT_DIR, ...extra },
-          input: JSON.stringify({ cwd: from, hook_event_name: "PostToolUse", tool_name, tool_input: {} }),
+          stdio: [input.fd, "pipe", "pipe"],
         });
         assert.ifError(error);
         return { status, stdout, stderr };
@@ -90,7 +92,7 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
     for (const { run } of agents) {
       const { status, stdout, stderr } = run();
       assert.deepEqual({ status, stdout }, { status: 1, stdout: "" });
-      assert.match(stderr, /cannot evaluate: git base not found/);
+      assert.match(stderr, /^cannot evaluate: 比べる元のコミットがありません/);
     }
   });
 });
