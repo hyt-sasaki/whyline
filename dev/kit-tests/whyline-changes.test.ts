@@ -201,9 +201,12 @@ const groups: Record<string, Example[]> = {
     { path: "tools/comment.ts", check: false },
     { path: "tools/argument.ts", check: false },
   ],
-  "mise tasks count every way to name the command, and templates before they are filled in": [
-    ...["short", "steps", "windows", "parallel", "file", "root", "exec", "branch"].map(name => ({ name, path: `tools/mise-${name}.ts`, check: true })),
-    { name: "text beside a template", path: "tools/mise-echo.ts", check: false },
+  "mise のタスクが、どの書き方やテンプレートで呼んだファイルでも、検査側に数える": [
+    ...Object.entries({
+      short: "[tasks] に 1 行で書く", steps: "[tasks] に配列で書く", windows: "run_windows に書く", parallel: "parallel に書く", file: "file に書く",
+      root: "{{config_root}} から書く", exec: "{{exec(…)}} の中で呼ぶ", branch: "{% if … %} の中で呼ぶ",
+    }).map(([id, form]) => ({ name: `${form}と、数える`, path: `tools/mise-${id}.ts`, check: true })),
+    { name: "テンプレートの横の文字に名前があるだけなら、数えない", path: "tools/mise-echo.ts", check: false },
   ],
   "tasks count local wrappers as well as the scripts they run": [
     { path: "tools/rtk", check: true },
