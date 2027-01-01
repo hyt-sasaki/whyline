@@ -47,13 +47,10 @@ export function upstreamRef(branch: string, options: Options) {
   return gitOutput(["for-each-ref", "--format=%(upstream)", "refs/heads/" + branch], options).trim();
 }
 
-function hasCommitsOutside(published: string, options: Options) {
-  return gitOutput(["rev-list", "--max-count=1", "HEAD", "--not", published], options) !== "";
+/** いまの位置までに、published のどこにもないコミットがあるか。手元に届いていないコミットは比べない。 */
+export function hasCommitsOutside(published: string[], options: Options) {
+  return gitOutput(["rev-list", "--max-count=1", "--ignore-missing", "HEAD", "--not", ...published], options) !== "";
 }
-
-/** origin のどのブランチにもないコミットが、いまの位置までにあるか。手元に記録された origin と比べ、通信しない。 */
-export const hasLocalCommits = (options: Options) => hasCommitsOutside("--remotes=origin", options);
-export const isAheadOfMain = (options: Options) => hasCommitsOutside("refs/remotes/origin/main", options);
 
 /** rebase の途中だけにあるフォルダー。リポジトリのルートからの相対パスか、絶対パス。 */
 export function rebaseFolders(options: Options) {

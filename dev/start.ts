@@ -1,5 +1,5 @@
 import {
-  createOriginBranch, currentBranch, gitOutput, hasLocalCommits, noGitPrompt, originBranches,
+  createOriginBranch, currentBranch, gitOutput, hasCommitsOutside, noGitPrompt, originBranches,
 } from "./external/git.ts";
 
 const usage = "使い方: mise run start -- <Issue の番号> [--base <ブランチ>] [--name <ブランチ名>]\n" +
@@ -56,13 +56,14 @@ export function start(args: string[], cwd: string, env: NodeJS.ProcessEnv) {
     const current = tryGit(inspect, () => currentBranch(settings));
     if (!current || current === "main") throw new Error(usage);
     checkDestination();
-    if (tryGit(remote, () => originBranches([current], settings)).has(current)) {
-      const ref = `refs/heads/${current}:refs/remotes/origin/${current}`;
-      git(remote, "fetch", "--no-tags", "--recurse-submodules=no", "origin", "+" + ref);
+    git(remote, "fetch", "--no-tags", "--recurse-submodules=no", "origin", "+refs/heads/*:refs/remotes/origin/*");
+    const heads = tryGit(remote, () => originBranches(["*"], settings));
+    if (heads.has(current)) {
       track(current);
       return `origin にある ${current} を追跡先に設定しました。`;
     }
-    if (tryGit(inspect, () => hasLocalCommits(settings))) {
+    // refs/remotes/origin/ には GitHub にないものもある。origin が答えた SHA だけを送信済みとみなす。
+    if (tryGit(inspect, () => hasCommitsOutside([...heads.values()], settings))) {
       throw new Error(`手元だけのコミットがあるため、push しませんでした。git push -u origin ${current} で、検査を通してから送ってください。`);
     }
     const head = git(inspect, "rev-parse", "HEAD");

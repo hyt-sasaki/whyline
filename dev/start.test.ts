@@ -205,37 +205,10 @@ test("着手の時刻をいま GitHub に残せるときだけ、編集を止め
   assert.equal(reminder(), undefined, "origin がない");
 });
 
-test("引数なしの start は、変更を残したままいまのブランチを記録し、手元だけのコミットは送らない", t => {
-  const { git, origin, start, reminder, cwd, parent, main } = fixture(t);
+test("Claude Code と Codex の設定のコマンドが記録のない編集を止め、引数なしの start で記録すると通る。手元だけのコミットは送らない", t => {
+  const { git, origin, start, reminder, env, cwd, parent, main } = fixture(t);
   git("switch", "-q", "--no-track", "-c", "work", main);
   writeFileSync(join(cwd, "work.txt"), "作業中");
-  assert.match(reminder() ?? "", stopsBranch);
-  assert.throws(() => start([], undefined, { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "remote.origin.pushurl", GIT_CONFIG_VALUE_0: cwd }),
-    /取得先と push 先/);
-  assert.doesNotMatch(start([]), /git switch /);
-  assert.equal(origin("rev-parse", "refs/heads/work"), main);
-  assert.equal(readFileSync(join(cwd, "work.txt"), "utf8"), "作業中");
-  assert.equal(reminder(), undefined);
-
-  // origin に同じ名前のブランチがあれば、上書きせずに追跡先だけを設定する。
-  origin("update-ref", "refs/heads/taken", parent);
-  git("switch", "-q", "--no-track", "-c", "taken", main);
-  assert.doesNotMatch(start([]), /git push /);
-  assert.equal(origin("rev-parse", "refs/heads/taken"), parent);
-  assert.equal(git("rev-parse", "--abbrev-ref", "@{upstream}"), "origin/taken");
-
-  git("switch", "-q", "--no-track", "-c", "late", main);
-  git("commit", "--allow-empty", "-qm", "next");
-  const before = origin("show-ref");
-  assert.throws(() => start([]), /手元だけのコミット.*git push -u origin late/);
-  git("switch", "-q", "--detach");
-  assert.throws(() => start([]), /使い方/);
-  assert.equal(origin("show-ref"), before);
-});
-
-test("Claude Code と Codex の設定のコマンドが、記録のない編集を止める", t => {
-  const { git, cwd, env, main } = fixture(t);
-  git("switch", "-q", "--no-track", "-c", "work", main);
   for (const [file, tool, input] of [
     [".claude/settings.json", "Write", { file_path: join(cwd, "a.ts"), content: "" }],
     [".codex/hooks.json", "apply_patch", { command: "*** Begin Patch\n*** Add File: a.ts\n+a\n*** End Patch" }],
@@ -254,4 +227,28 @@ test("Claude Code と Codex の設定のコマンドが、記録のない編集�
     assert.equal(permissionDecision, "deny");
     assert.match(permissionDecisionReason, stopsBranch);
   }
+  assert.throws(() => start([], undefined, { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "remote.origin.pushurl", GIT_CONFIG_VALUE_0: cwd }),
+    /取得先と push 先/);
+  // 手元の main が古くても、取得し直して記録する。
+  origin("update-ref", "refs/heads/main", origin("commit-tree", main + "^{tree}", "-p", main, "-m", "newer"));
+  assert.doesNotMatch(start([]), /git switch /);
+  assert.equal(origin("rev-parse", "refs/heads/work"), main);
+  assert.equal(readFileSync(join(cwd, "work.txt"), "utf8"), "作業中");
+  assert.equal(reminder(), undefined);
+
+  // origin に同じ名前のブランチがあれば、上書きせずに追跡先だけを設定する。
+  origin("update-ref", "refs/heads/taken", parent);
+  git("switch", "-q", "--no-track", "-c", "taken", main);
+  assert.doesNotMatch(start([]), /git push /);
+  assert.equal(origin("rev-parse", "refs/heads/taken"), parent);
+  assert.equal(git("rev-parse", "--abbrev-ref", "@{upstream}"), "origin/taken");
+
+  git("switch", "-q", "--no-track", "-c", "late", main);
+  git("commit", "--allow-empty", "-qm", "next");
+  git("update-ref", "refs/remotes/origin/late", "HEAD");
+  const before = origin("show-ref");
+  assert.throws(() => start([]), /手元だけのコミット.*git push -u origin late/);
+  git("switch", "-q", "--detach");
+  assert.throws(() => start([]), /使い方/);
+  assert.equal(origin("show-ref"), before);
 });
