@@ -149,7 +149,7 @@ export function worktrees() {
   const { status, signal, stdout, stderr, error } = spawnSync("git", ["worktree", "list", "--porcelain", "-z"],
     { ...output, env: { ...process.env, LC_ALL: "C" } });
   if (error) throw cannotStart("git", error);
-  // リンクの切れた .git は「not a git repository: <場所>」になるので、リポジトリがないときだけに当たる。
+  // リポジトリがないときだけに当たる。.git が壊れたときの文は Git のバージョンで違うが、どれも「(or any 」は付かない。
   if (stderr.startsWith("fatal: not a git repository (or any ")) return [];
   if (status !== 0) throw new CannotEvaluate(`worktree の一覧を読めません。\n${stderr.trim() || signal}`, fsck);
   return stdout.split("\0\0").map((entry) => entry.split("\0"))

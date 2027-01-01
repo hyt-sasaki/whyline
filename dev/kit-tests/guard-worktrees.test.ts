@@ -80,7 +80,7 @@ test("プロジェクトの外を編集したとき、Git のリポジトリが�
 
   assert.deepEqual(outside(), []);
   writeFileSync(join(dir, ".git"), "gitdir: /missing\n");
-  assert.throws(outside, /worktree の一覧を読めません。\nfatal: not a git repository: /);
+  assert.throws(outside, /worktree の一覧を読めません。\nfatal: /);
 });
 
 /** 元のフォルダーは変えず、worktree を names の数だけ足す。 */
