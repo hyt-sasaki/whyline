@@ -1,9 +1,9 @@
-import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { basename, join, normalize } from "node:path";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
 import { readCue } from "../external/cue.ts";
 import { git } from "../external/git.ts";
+import { whylineUsage } from "../external/whyline-usage.ts";
 import type { Api } from "../github/api.ts";
 import { readAssignments, tableFile, type Assignments } from "./assignments.ts";
 import { dailyCommits, readHistory, type Counts, type DailyCommits, type History } from "./history.ts";
@@ -79,10 +79,8 @@ export function progressHistory(commits: DailyCommits, assignments: Assignments,
 // Pages の生成には Node と CUE だけがある。テストも規則も実行せず、同じ REQ の複数ファイルをまとめる。
 export function currentProject() {
   const head = git(process.cwd(), "rev-parse", "HEAD");
-  const usage = spawnSync(process.execPath, ["src/main.ts"], { encoding: "utf8", timeout: 15_000 });
-  if (usage.error || usage.signal || usage.status !== 2) throw new Error("whyline の使い方を取得できません。");
-  const commands = [...new Set([...usage.stderr.matchAll(/\bwhyline ([\w-]+)/g)].map(m => m[1]))];
-  if (!commands.length) throw new Error("whyline の使い方からコマンドを読み取れません。");
+  const usage = whylineUsage(process.cwd());
+  const commands = [...new Set(usage.map(command => command.split(" ")[1]))];
   // 割り当て表は readAssignments で一度だけ読む。
   const definitions = ledgerFiles("ledger").filter(file => file !== normalize(tableFile));
   const ledger = readLedger(definitions);
@@ -93,7 +91,7 @@ export function currentProject() {
     }
   }
   const assignments = readAssignments();
-  return { head, commands, assignments, requirements: requirements(ledger, files.filter(evidence), usage.stderr, assignments) };
+  return { head, commands, assignments, requirements: requirements(ledger, files.filter(evidence), usage.join(" | "), assignments) };
 }
 
 // 履歴は 1 回だけたどり、要件と行数の推移の両方で使う。
