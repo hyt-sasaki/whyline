@@ -1,13 +1,20 @@
 import { readFileSync } from "node:fs";
 import { github, repo, type Api } from "../github/api.ts";
 import { isWorkflowRun, readWorkflowEvent } from "../github/ci.ts";
+import { readPull } from "../github/responses.ts";
 import { latest, runTarget, type Target } from "./merge-target.ts";
 
+// 初めの 3 つは古い名前。whyline route が新しい名前だけを返すようになったら消す（#640）。
 const titles = new Map([
   ["auto-merge", "読まずにマージ"],
   ["read-contract", "要求とテストの差分だけ読む"],
   ["read-all", "全部読む"],
+  ["drift", "ずれだけ見る"],
+  ["summary", "要点を読む"],
+  ["diff", "差分を読む"],
 ]);
+// 自動マージの候補にしてよい区分。
+export const mergeableRoutes = ["auto-merge", "drift"];
 const labels = [...titles.keys()].map((route) => `review:${route}`);
 
 // 同じ head に対しても、異なる PR や行き先で付いたステータスは使えない。
@@ -18,10 +25,10 @@ function comparison({ head, number }: Target) {
 export function autoRoute(api: Api, target: Target) {
   const status = latest(api, target.head, "review-route");
   if (!status) return "missing";
-  const prefix = titles.get("auto-merge") + "：";
+  const prefix = mergeableRoutes.map((route) => titles.get(route) + "：").find((name) => status.description?.startsWith(name));
   return status.state === "success" && status.creator.login === "github-actions[bot]" &&
-    status.target_url === comparison(target) && status.description?.startsWith(prefix) &&
-    status.description.slice(prefix.length).trim() ? "auto-merge" : "stop";
+    status.target_url === comparison(target) && prefix &&
+    status.description?.slice(prefix.length).trim() ? "auto-merge" : "stop";
 }
 
 function readRoute(file: string) {
@@ -38,7 +45,6 @@ function readRoute(file: string) {
 }
 
 type Label = { name: string };
-type Pull = { state: string; head: { sha: string }; labels: Label[] };
 
 export function publish(api: Api, number: string, sha: string, file: string, target?: Target): void {
   if (!/^[1-9]\d*$/.test(number) || !/^[0-9a-f]{40}$/.test(sha) || !file) {
@@ -55,7 +61,7 @@ export function publish(api: Api, number: string, sha: string, file: string, tar
   // 人が途中で付けたラベルを消さないように、区分ごとに追加・削除する。
   const path = `issues/${number}/labels`;
   const currentLabels = () => {
-    const pr = api("GET", `pulls/${number}`) as Pull;
+    const pr = readPull(api, number);
     if (pr.state === "open" && pr.head.sha === sha) return new Set(pr.labels.map(({ name }) => name));
   };
   let current = currentLabels();

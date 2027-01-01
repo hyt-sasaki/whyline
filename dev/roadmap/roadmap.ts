@@ -1,5 +1,6 @@
-import { exportCue } from "../external/cue.ts";
+import { readCue } from "../external/cue.ts";
 import { list, repo, repositoryUrl, type Api } from "../github/api.ts";
+import { validId, type GitHubPull, type Issue, type Milestone } from "../github/responses.ts";
 
 export const base = `https://github.com/${repo}`;
 export const pages = "https://hyt-sasaki.github.io/whyline/";
@@ -9,25 +10,8 @@ const slices = ["S0", "S1", "S2a", "S2b", "S2c", "S3", "S4", "S5", "S6"];
 // GitHub のマイルストーン番号は、表示名を変更しても変わらない。
 const goals = ["GOAL-9bj3", "GOAL-m483", "GOAL-1vh3", "GOAL-ajzv", "GOAL-wcvg", "GOAL-hnsk"];
 
-type Milestone = { number: number; due_on: string | null };
 type Goal = { status: string; title: string; due?: string };
-export type Issue = {
-  number: number; state: "open" | "closed"; milestone: Milestone | null; pull_request?: unknown;
-  node_id: string; title: string; body: string | null; user: { login: string } | null;
-  created_at: string; closed_at: string | null; labels: { name: string }[];
-  repository_url: string; sub_issues_summary?: { total: number; completed: number };
-  issue_dependencies_summary?: { blocked_by: number };
-};
-
-export type GitHubPull = Pick<Issue, "number" | "node_id" | "title" | "state" | "milestone" | "body"> & {
-  draft: boolean; updated_at: string; merged_at: string | null; head: { sha: string }; base: { ref: string; sha: string };
-  stack?: { id: number; base: { ref: string }; position: number; size: number } | null;
-};
 export type Pull = GitHubPull & { targets: number[]; closes: number[] };
-
-export function validId(n: unknown): n is number {
-  return typeof n === "number" && Number.isSafeInteger(n) && n > 0;
-}
 
 // Issues API には PR が混ざる。別のリポジトリの子や依存を同じ番号の Issue と取り違えない。
 export function localIssues(api: Api, path: string): Issue[] {
@@ -44,7 +28,7 @@ export function readIssues(api: Api): Issue[] {
 }
 
 export function roadmap(api: Api, issues: Issue[], withChildren = false) {
-  const nodes: Record<string, Goal> = JSON.parse(exportCue(["ledger/goals.cue", "-e", "nodes"]));
+  const nodes = readCue(["ledger/goals.cue", "-e", "nodes"]) as Record<string, Goal>;
   const milestones = [...list<Milestone>(api, "milestones?state=all")];
   if (!milestones.some(m => m.number === development)) throw new Error("開発者体験のマイルストーンを確認してください。");
   const stages = goals.map((id, index) => {

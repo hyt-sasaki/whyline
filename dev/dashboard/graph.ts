@@ -1,4 +1,4 @@
-import type { Issue } from "../roadmap/roadmap.ts";
+import type { Issue } from "../github/responses.ts";
 
 const byNumber = (a: number, b: number) => a - b;
 
@@ -14,7 +14,7 @@ function reachable(start: number[], next: (id: number) => number[]) {
   return seen;
 }
 
-// 管理者の番にない PR は「先に #番号」にだけ残し、行の順番はマージできる PR の間で決める。
+// 先に入れる PR を上に置く。循環している PR には印を付ける。
 export function mergeOrder<T extends { number: number; before: number[] }>(pulls: T[]) {
   const direct = new Map(pulls.map(p => [p.number, p.before]));
   const allBefore = new Map(pulls.map(p => [p.number, reachable(p.before, n => direct.get(n) ?? [])]));

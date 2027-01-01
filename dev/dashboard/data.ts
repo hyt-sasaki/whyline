@@ -1,61 +1,13 @@
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
 import { list, repo, repositoryUrl, type Api } from "../github/api.ts";
-import { development, localIssues, pinnedIssue, readIssues, roadmap, validId, type GitHubPull, type Pull } from "../roadmap/roadmap.ts";
+import { validId, type GitHubPull } from "../github/responses.ts";
+import { development, localIssues, pinnedIssue, readIssues, roadmap, type Pull } from "../roadmap/roadmap.ts";
+import { readDecision, references } from "../issue-pr/body.ts";
 import { dependencyTree, mergeOrder } from "./graph.ts";
+import { place, type Place } from "./place.ts";
 import { isDeferred, labeled, needsDecision, weeks } from "./weeks.ts";
 import { sha, turn } from "./turn.ts";
 import { count, mainCheck, project, type Project } from "./progress.ts";
-
-// 本文をコマンドや URL として使わない。自リポジトリの番号だけを、該当する行の先頭から読む。
-export function references(body: string | null, kind: "targets" | "closes" | "blocked" | "before") {
-  const prefix = kind === "blocked" ? /^blocked\s+by\b:?\s*/i : /^(?:refs|close[sd]?|fix(?:es|ed)?|resolve[sd]?)\b:?\s*/i;
-  let level = 0;
-  const numbers = new Set<number>();
-  let fence = "";
-  for (const line of (body ?? "").replace(/<!--[^]*?(?:-->|$)/g, "").split(/\r?\n/)) {
-    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-    if (fence) {
-      if (marker?.startsWith(fence) && marker === line.trim()) fence = "";
-      continue;
-    }
-    if (marker) { fence = marker; continue; }
-    if (kind === "targets") {
-      const heading = /^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/.exec(line);
-      if (heading) {
-        if (heading[1].length <= level) level = 0;
-        if (/^対象の[ \t]*Issue$/i.test(heading[2])) level = heading[1].length;
-        continue;
-      }
-      if (!level) continue;
-    }
-    let rest = line.replace(/^ {0,3}(?:[-*+] )?/, "");
-    if (kind === "before") {
-      if (!/^先に入れる[ \t]+PR[ \t]*[：:]/.test(rest)) continue;
-      // 理由を挟んで複数の番号が並ぶ。別のリポジトリの owner/repo#番号 は拾わない。
-      for (const [, digits] of rest.matchAll(/(?<![\w./#-])#([1-9]\d*)(?!\w)/g)) {
-        const id = Number(digits);
-        if (validId(id)) numbers.add(id);
-      }
-      continue;
-    }
-    if (!prefix.test(rest)) continue;
-    let closes = false;
-    while (rest) {
-      const word = prefix.exec(rest)?.[0];
-      if (word) {
-        closes = !/^refs/i.test(word);
-        rest = rest.slice(word.length);
-      }
-      const match = /^(?:(?:([\w.-]+\/[\w.-]+)?#)|https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/)([1-9]\d*)(?=$|[\s,、。;()（）]|\.$)/i.exec(rest);
-      if (!match) break;
-      const owner = match[1] ?? match[2] ?? repo;
-      const id = Number(match[3]);
-      if (owner.toLowerCase() === repo && validId(id) && (kind !== "closes" || closes)) numbers.add(id);
-      rest = rest.slice(match[0].length).replace(/^[\s,、;]+/, "");
-    }
-  }
-  return [...numbers];
-}
 
 type Review = { state: string; commit_id: string | null; submitted_at: string | null };
 type ReviewNode = {
@@ -114,7 +66,8 @@ export function dashboard(api: Api, now: number, source?: Project) {
   const stages = roadmapData.stages.map(stage => {
     const assigned = issues.filter(i => i.milestone?.number === stage.number);
     const { after = [], budget = "" } = stage.goal as { after?: string[]; budget?: string };
-    return { ...stage, after, budget, assigned, ...count(requirements, stage.id) };
+    const goal = { ...stage.goal, status: source?.goalStatus?.[stage.id] ?? stage.goal.status };
+    return { ...stage, goal, after, budget, assigned, ...count(requirements, stage.id) };
   });
   const board = { ...roadmapData, stages, reqTotal: stages.reduce((sum, s) => sum + s.reqTotal, 0) };
   const open = issues.filter(i => i.state === "open" && i.number !== pinnedIssue);
@@ -130,16 +83,19 @@ export function dashboard(api: Api, now: number, source?: Project) {
   });
   if (new Set(pulls.map(p => p.number)).size !== pulls.length) throw new Error("PR の番号が重複しています。再取得してください。");
   const current = pulls.filter(p => p.turn.active);
-  const drafts = pulls.filter(p => p.turn.kind === "draft");
+  const openPulls = pulls.filter(p => p.state === "open").map(p => {
+    const { merge, before } = readDecision(p.body);
+    return { ...p, merge, before: before.filter(n => n !== p.number) };
+  });
+  const placed = place(openPulls, new Map(pulls.map(p => [p.number, p])));
+  const isOpen = new Set(openPulls.map(p => p.number));
+  const ordered = mergeOrder(openPulls.map(p => ({ ...p, before: p.before.filter(n => isOpen.has(n)) })))
+    .map(p => ({ ...p, ...placed.get(p.number)! }));
+  const inPlace = (name: Place) => ordered.filter(p => p.place === name);
   const linked = (id: number) => pulls.filter(p => p.targets.includes(id));
   const active = new Set(current.flatMap(p => p.targets));
   const decisions = open.filter(needsDecision).sort((a, b) => a.number - b.number);
   const deferred = open.filter(isDeferred);
-  const openPulls = new Set(pulls.filter(p => p.state === "open" && !p.merged_at).map(p => p.number));
-  const mergeable = mergeOrder(current.filter(p => p.turn.kind === "manager").map(p => ({
-    ...p, before: references(p.body, "before").filter(n => n !== p.number && openPulls.has(n)).sort((a, b) => a - b),
-  })));
-  const otherOpen = pulls.filter(p => p.state === "open" && p.turn.kind !== "manager").length;
   const occupied = new Set([...active, ...decisions.map(i => i.number), ...deferred.map(i => i.number)]);
   const slices = board.progress.map(slice => {
     const children = slice.children.map(i => {
@@ -162,8 +118,10 @@ export function dashboard(api: Api, now: number, source?: Project) {
       ...references(issue.body, "blocked")]);
   }
   const tree = dependencyTree(open, blockers, occupied);
+  const underway = new Set<number | undefined>(stages.filter(s => s.goal.status === "active").map(s => s.number));
+  const rank = (i: (typeof open)[number]) => Number(underway.has(i.milestone?.number)) * 2 + Number(labeled(i, "priority:high"));
   const ready = open.filter(i => tree.nodes.get(i.number)!.ready)
-    .sort((a, b) => Number(labeled(b, "priority:high")) - Number(labeled(a, "priority:high")) || a.number - b.number);
+    .sort((a, b) => rank(b) - rank(a) || a.number - b.number);
   const waiting = open.filter(i => tree.nodes.get(i.number)!.blockedBy.length && !active.has(i.number));
 
   function stream(m?: number) {
@@ -171,13 +129,14 @@ export function dashboard(api: Api, now: number, source?: Project) {
     if (m && board.stages.some(s => s.number === m)) return "本機能";
     return "未設定";
   }
-  function pullStream(pr: Pull) {
-    const inferred = new Set(pr.targets.map(n => stream(byId.get(n)?.milestone?.number)));
-    return inferred.size === 1 && !inferred.has("未設定") ? [...inferred][0] : stream(pr.milestone?.number);
+  // 対象の Issue の分類を優先し、なければ PR のマイルストーンを使う。
+  function category(pr: Pull) {
+    const name = (m?: number) => m === development ? "開発者体験" : m && board.stages.some(s => s.number === m) ? `M${m}` : "";
+    const targets = new Set(pr.targets.map(n => name(byId.get(n)?.milestone?.number)).filter(Boolean));
+    return [...targets].join("・") || name(pr.milestone?.number);
   }
   const lanes = (["本機能", "開発者体験", "未設定"] as const).map(name => ({
-    name, now: current.filter(p => pullStream(p) === name),
-    next: ready.filter(i => stream(i.milestone?.number) === name),
+    name, next: ready.filter(i => stream(i.milestone?.number) === name),
     waiting: waiting.filter(i => stream(i.milestone?.number) === name),
   }));
   // 同じ GraphQL が読めなくても、PR ごとの理由は載せ、往復の平均だけを欠測にする。
@@ -185,6 +144,6 @@ export function dashboard(api: Api, now: number, source?: Project) {
     try { return reviewAverage(api, merged); } catch { return null; }
   });
   return { now, head, commands, check, assignments, requirements, history, issues, byId, pulls, board, slices, tree, ready, lanes,
-    decisions, mergeable, otherOpen, drafts, linked, active, weekly };
+    decisions, inPlace, category, linked, active, weekly };
 }
 export type Dashboard = ReturnType<typeof dashboard>;

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createRepo, markdown, normalize, scenes } from "./output-diff.ts";
 
-test("output:diff keeps the base commit, meaningful differences and unavailable runs distinct", (t) => {
+test("output:diff は、元のコミットと比べ、意味のある違いと比べられない実行だけを示し、時間や置き場所の違いは出さない", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "whyline-report-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   let changed = 0;

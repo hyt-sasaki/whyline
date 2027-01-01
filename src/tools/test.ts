@@ -4,6 +4,7 @@ import { availableParallelism, tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
 import type { TestEvent } from "node:test/reporters";
 import { ledgerViolations, reportChecks, type CheckEntry } from "../kernel/check-output.ts";
+import { PENDING_DIR, pendingMarker } from "../kernel/paths.ts";
 import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX } from "../kernel/evaluability.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 import type { TestReport } from "../kernel/test-report.ts";
@@ -131,17 +132,18 @@ async function test(args: string[]): Promise<number> {
         entries.push({
           id, rule: "SPEC-v6tn", verdict: "violation",
           message: `${name}: テスト「${outcome.name}」が ${outcome.result} になっています`,
-          fix: `${outcome.result} を外し、テストが動く環境で whyline test を実行してください。未実装なら ledger/pending/ に実装待ちの印を付けてください`,
+          fix: `${outcome.result} を外し、テストが動く環境で whyline test を実行してください。未実装なら ${PENDING_DIR} に実装待ちの印を付けてください`,
         });
       } else if (interrupted) {
         continue;
       } else if (outcome.result === "pass") {
-        if (waiting) row(`実装待ちのテスト「${outcome.name}」が通りました`, `実装済みなら ledger/pending/${id}.cue を削除し、未実装ならテストを直してください`);
+        if (waiting) row(`実装待ちのテスト「${outcome.name}」が通りました`, `実装済みなら ${pendingMarker(id).path} を削除し、未実装ならテストを直してください`);
       } else if (outcome.result === "fail" && waiting && typeError === undefined) {
         row(`実装待ちのテスト「${outcome.name}」が失敗しました: ${outcome.detail}`, "実装でテストを通し、実装待ちの印を外してください", "pending");
       } else if (outcome.result === "error" || !waiting) {
-        const fix = outcome.result === "fail" && req !== undefined
-          ? `${req} の振る舞いをまだ実装していなければ、ledger/pending/${req}.cue に「package ledger」と「pending: "${req}": true」の 2 行を書き、実装待ちにしてください。実装済みなら印は置かず、失敗の原因を直してください`
+        const marker = req === undefined ? undefined : pendingMarker(req);
+        const fix = outcome.result === "fail" && marker
+          ? `${req} の振る舞いをまだ実装していなければ、${marker.path} に${marker.lines.map(line => `「${line}」`).join("と")}の ${marker.lines.length} 行を書き、実装待ちにしてください。実装済みなら印は置かず、失敗の原因を直してください`
           : "テストの失敗を確認し、原因を直してください";
         row(`テスト「${outcome.name}」が失敗しました: ${outcome.detail}`, fix);
       }

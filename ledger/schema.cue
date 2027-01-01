@@ -6,7 +6,12 @@ import (
 )
 
 // ID は、一度付けたら変えない。使わなくなっても、別のものに使い回さない。古い Issue やコミットに書かれた ID から、同じものをたどれるようにするため。
-#ID:      =~"^(GOAL|GROUP|REQ|SPEC|DEC|VIEW|CHAR)-[0-9a-hjkmnp-tv-z]{4}$"
+#ID:       =~"^(\(#IDPrefix))-\(#IDBody)$"
+#IDPrefix: "GOAL|GROUP|REQ|SPEC|DEC|VIEW|CHAR"
+
+// 接頭辞のあとの 4 文字。src/kernel/id.ts と同じにする。
+#IDBody: "[0-9a-hjkmnp-tv-z]{4}"
+
 #GoalID:  #ID & =~"^GOAL-"
 #GroupID: #ID & =~"^GROUP-"
 #ReqID:   #ID & =~"^REQ-"
@@ -123,7 +128,7 @@ kinds: [=~#BadPrefix]: error(#PrefixHint)
 #Side: "check" | "impl"
 changed: [string]: #Side
 
-#Mention: "(REQ|SPEC)-[0-9a-hjkmnp-tv-z]{4}"
+#Mention: "(REQ|SPEC)-\(#IDBody)"
 
 jsonld: {
 	"@context": {

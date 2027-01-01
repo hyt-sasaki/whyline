@@ -1,6 +1,10 @@
+import { ID_BODY } from "../src/kernel/id.ts";
+
+const viewpointFile = new RegExp(String.raw`^\.apm/skills/design-viewpoints/viewpoints/(VIEW-${ID_BODY})\.[^./][^/]*\.md$`);
+
 export function viewId(path = "", mode = "") {
   if (mode !== "100644" && mode !== "100755") return;
-  return /^\.apm\/skills\/design-viewpoints\/viewpoints\/(VIEW-[0-9a-hjkmnp-tv-z]{4})\.[^./][^/]*\.md$/.exec(path)?.[1];
+  return viewpointFile.exec(path)?.[1];
 }
 
 export function reviewFields(body = "") {

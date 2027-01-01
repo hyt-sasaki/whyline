@@ -51,7 +51,7 @@ git.readBlobs = (ref: string, files: [path: string, oid: string][]) => {
   return blobs;
 };
 
-export const nulList = (value: string) => value.split("\0").filter(Boolean);
+const nulList = (value: string) => value.split("\0").filter(Boolean);
 
 export function requireBase(refs = ["refs/remotes/origin/main", "refs/heads/main"]) {
   for (const ref of refs) {
@@ -85,8 +85,70 @@ export function runWithArchive(ref: string, pattern: string, command: string[], 
   return spawnSync("/bin/sh", ["-c", script, "whyline", ref, pattern, ...command], { ...output, input });
 }
 
-export async function streamDiff(args: string[], read: (chunk: string) => void) {
-  const patch = spawn("git", args, { stdio: ["ignore", "pipe", "inherit"] });
-  patch.stdout.setEncoding("latin1").on("data", read);
+type TreeFile = { path: string; oid: string; type: "file" | "gitlink" | "other" };
+const fileTypes: Record<string, TreeFile["type"]> = { 100644: "file", 100755: "file", 160000: "gitlink" };
+
+// Custom %(path) can quote non-ASCII names even with -z. The default format preserves them.
+export function filesAt(ref: string, ...paths: string[]): TreeFile[] {
+  return nulList(git("ls-tree", "-rz", ref, "--", ...paths)).map((entry) => {
+    const tab = entry.indexOf("\t");
+    const [mode, , oid] = entry.slice(0, tab).split(" ");
+    return { path: entry.slice(tab + 1), oid, type: fileTypes[mode] ?? "other" };
+  });
+}
+
+export function changedSince(base: string) {
+  const head = git("rev-parse", "HEAD").trim();
+  const fork = git("merge-base", base, head).trim();
+  const diff = nulList(git("diff", "--name-status", "--no-renames", "--ignore-submodules=none", "-z", fork, head, "--"));
+  const changes: { path: string; deleted: boolean }[] = [];
+  for (let i = 0; i < diff.length; i += 2) changes.push({ path: diff[i + 1], deleted: diff[i] === "D" });
+  return { fork, head, changes };
+}
+
+export function uncommittedChanges() {
+  return nulList(git("--no-optional-locks", "status", "--porcelain=v1", "--no-renames", "--ignore-submodules=none", "-uall", "-z"))
+    .map((entry) => ({ path: entry.slice(3), deleted: [" D", "D "].includes(entry.slice(0, 2)) }));
+}
+
+// git diff leaves out new files that are not committed yet. Names are relative to the current folder.
+export function changedNames(fork: string, folder: string) {
+  return [...nulList(git("diff", "--relative", "--name-only", "--no-renames", "-z", fork, "--", folder)),
+    ...nulList(git("ls-files", "--others", "-z", "--", folder))];
+}
+
+const diffOptions = ["--no-ext-diff", "--no-textconv", "--no-color", "--ignore-submodules=none"];
+
+// An exact move is left out. A binary file has no line counts.
+export function changedLines(fork: string) {
+  const stats = nulList(git("diff", ...diffOptions, "--find-renames=100%", "--numstat", "-z", fork, "HEAD", "--"));
+  const files: { path: string; lines?: { added: number; deleted: number } }[] = [];
+  for (let i = 0; i < stats.length; i++) {
+    const [, plus, minus, path] = /^(\d+|-)\t(\d+|-)\t(.*)$/s.exec(stats[i])!;
+    if (!path) { i += 2; continue; } // -z emits a separate old and new name for renames.
+    files.push({ path, lines: plus === "-" || minus === "-" ? undefined : { added: Number(plus), deleted: Number(minus) } });
+  }
+  return files;
+}
+
+// Stream raw bytes so a long line cannot overflow a buffer. Distinct indicators exclude ---/+++ headers.
+export async function changedBytes(fork: string, filter: string, names: string[]) {
+  const bytes = { added: 0, deleted: 0 };
+  let start = true;
+  let side: keyof typeof bytes | undefined;
+  const patch = spawn("git", [
+    "--literal-pathspecs", "diff", ...diffOptions, "--no-renames", "--unified=0", "--diff-filter=" + filter,
+    "--output-indicator-new=>", "--output-indicator-old=<", fork, "HEAD", "--", ...names,
+  ], { stdio: ["ignore", "pipe", "inherit"] });
+  patch.stdout.setEncoding("latin1").on("data", (chunk: string) => {
+    for (const byte of chunk) {
+      if (start) {
+        if (byte === "\\" && side) bytes[side]--; // Git inserted a newline before its missing-LF notice.
+        side = byte === ">" ? "added" : byte === "<" ? "deleted" : undefined;
+      } else if (side) bytes[side]++;
+      start = byte === "\n";
+    }
+  });
   if ((await once(patch, "close"))[0] !== 0) throw new Error("実装の差分を取得できません。");
+  return bytes;
 }
