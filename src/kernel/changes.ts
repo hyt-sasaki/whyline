@@ -102,14 +102,16 @@ export function pathClasses({ fork }: Pick<CommittedChanges, "fork">, paths: Rec
   if (Object.keys(paths).length) return { state: "present" };
   // 足しただけのファイルも、ほかのファイルの行を無効にできる。変わったファイルの種類からは、比較元のコミットに行があったかを推測しない。
   const { regular } = trackedFiles(fork);
-  if (!losesPaths(withWorktree(fork, (dir) => readTableIn(dir, regular)).paths, paths)) return { state: "absent" };
+  // ls-tree はいまのフォルダーから見たパスを返すので、読む所もそろえる。
+  const folder = git("rev-parse", "--show-prefix").trimEnd();
+  if (!losesPaths(withWorktree(fork, (dir) => readTableIn(join(dir, folder), regular)).paths, paths)) return { state: "absent" };
   // まだコミットしていない新しいファイルは git diff に出ない。
-  const changed = [...nulList(git("diff", "--name-only", "--no-renames", "-z", fork, "--", "ledger")),
+  const changed = [...nulList(git("diff", "--relative", "--name-only", "--no-renames", "-z", fork, "--", "ledger")),
     ...nulList(git("ls-files", "--others", "-z", "--", "ledger"))].filter((file) => file.endsWith(".cue"));
   // ほかのファイルの定義を使うファイルは単独で読めないので、候補に残す。
   const rows = changed.filter((file) => {
     if (!regular.has(file)) return false;
-    const table = readCueFile(git("show", fork + ":" + file));
+    const table = readCueFile(git("show", fork + ":./" + file));
     return !table || Object.keys(table.paths ?? {}).length > 0;
   });
   return { state: "removed", rows, changed };
