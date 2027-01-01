@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { deny, notifyBeforeTool, parseHook, readPreToolUse } from "../external/agent-hook.ts";
-import { disableLazyFetch, git, nulList, requireBase } from "../external/git.ts";
+import { disableLazyFetch, filesAt, requireBase, uncommittedChanges } from "../external/git.ts";
 import { basePolicy } from "../external/opa.ts";
 import { physicalPath } from "../external/symlinks.ts";
 import { ledgerFiles } from "./ledger-files.ts";
@@ -18,12 +18,8 @@ function localPath(cwd: string, path: string): string | undefined {
 function branchPaths() {
   const { paths } = committedChanges(requireBase());
   // Keep committed work even when an unstaged edit reverts it. Do not refresh the index on every hook.
-  const entries = git("--no-optional-locks", "status", "--porcelain=v1", "--no-renames", "--ignore-submodules=none", "-uall", "-z");
-  for (const entry of nulList(entries)) {
-    const path = entry.slice(3);
-    const status = entry.slice(0, 2);
-    if ((status === " D" || status === "D ") && isPendingMarker(path, "HEAD")) continue;
-    paths.push(path);
+  for (const { path, deleted } of uncommittedChanges()) {
+    if (!(deleted && isPendingMarker(path, "HEAD"))) paths.push(path);
   }
   return paths;
 }
@@ -32,8 +28,7 @@ async function guardCommand(cwd: string, command: string) {
   let base: string | undefined;
   try {
     base = requireBase();
-    const files = nulList(git("ls-tree", "-rz", base, "--", "policy/"));
-    if (!files.some((file) => file.endsWith(".rego"))) return;
+    if (!filesAt(base, "policy/").some(({ path }) => path.endsWith(".rego"))) return;
     const [denials, { shellInput }] = await Promise.all([basePolicy(base), import("../external/shell.ts")]);
     const input = shellInput(command, cwd);
     if (!input.commands.length && input.problems.length) throw new Error(input.problems.join("\n"));

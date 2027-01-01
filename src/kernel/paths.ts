@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { TESTED_ID } from "./id.ts";
 import { exportExpression, exportPaths, matchesPendingMarker } from "../external/cue.ts";
-import { git, nulList } from "../external/git.ts";
+import { changedSince, git } from "../external/git.ts";
 
 export type Side = "check" | "impl";
 type PathClass = Side | "hard" | "contract" | "free";
@@ -54,12 +54,9 @@ export function isPendingMarker(path: string, ref?: string) {
 }
 
 export function committedChanges(base: string) {
-  const head = git("rev-parse", "HEAD").trim();
-  const fork = git("merge-base", base, head).trim();
-  const diff = nulList(git("diff", "--name-status", "--no-renames", "--ignore-submodules=none", "-z", fork, head, "--"));
+  const { fork, head, changes } = changedSince(base);
   // REQ-8nye permits implementation to remove a pending marker, but not add or edit it.
-  const paths = diff.filter((path, i) =>
-    i % 2 === 1 && !(diff[i - 1] === "D" && isPendingMarker(path, fork)));
+  const paths = changes.filter(({ path, deleted }) => !(deleted && isPendingMarker(path, fork))).map(({ path }) => path);
   return { fork, head, paths };
 }
 
