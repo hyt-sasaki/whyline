@@ -737,7 +737,7 @@ nodes: "SPEC-r5ye": {
 
 nodes: "REQ-t5kd": {
 	kind:      "Req"
-	goal:      "GOAL-m483"
+	goal:      "GOAL-d61y"
 	statement: "GOAL に、要件の文から読み取れない使われ方と、次に増えるもの・増やさないものを書ける。書いたものは、作業を始める AI エージェントに渡る"
 	verify:    "test"
 	category:  "interface"
@@ -745,7 +745,7 @@ nodes: "REQ-t5kd": {
 
 nodes: "SPEC-m3vy": {
 	kind:      "Spec"
-	goal:      "GOAL-m483"
+	goal:      "GOAL-d61y"
 	statement: "GOAL の usage に使われ方を 4 件まで、direction に、その GOAL で増えるものと増やさないものを 3 件まで書ける。1 件は、文の text、出どころの source、人が確認したことを示す confirmed からなり、text と source は必ず書く。confirmed は true だけを書け、省いたものは未確認とみなす。usage も direction も、省いても違反にしない"
 	verify:    "test"
 	category:  "interface"
@@ -754,7 +754,7 @@ nodes: "SPEC-m3vy": {
 
 nodes: "SPEC-h7cn": {
 	kind:      "Spec"
-	goal:      "GOAL-m483"
+	goal:      "GOAL-d61y"
 	statement: "whyline query roadmap は、SPEC-gw3j の一覧の前に、開発の前提を 1 行に 1 件の JSON で出す。next を \"context\"、id を GOAL の ID とし、active の GOAL は need・usage・direction、done の GOAL は usage、planned の GOAL は direction を、定義ファイルに書いた形のまま入れる。書いていないフィールドは省き、入れるものがない GOAL の行は出さない。行は ID の順に並べる"
 	verify:    "test"
 	category:  "function"

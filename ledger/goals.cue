@@ -26,7 +26,7 @@ nodes: "GOAL-d61y": {
 	metric:    "この GOAL の REQ がすべて合格し、whyline とは別のリポジトリにある小さな新規アプリ 1 つの開発を、人がマージを決めながら続けられた"
 	budget:    "始めてから 4 週間たったら、続けるかを見直す"
 	after:     ["GOAL-9bj3"]
-	done_when: ["REQ-at3w", "REQ-6v0f"]
+	done_when: ["REQ-at3w", "REQ-6v0f", "REQ-t5kd", "REQ-v6hr"]
 }
 
 nodes: "GOAL-m483": {
