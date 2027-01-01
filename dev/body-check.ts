@@ -305,8 +305,9 @@ async function check([number, ...extra]: string[]): Promise<void> {
       const changes = base ? changedChecks(process.cwd(), base, ref) : [];
       const warning = changes.length && await timeWarning(item.body, new Date(), changes.filter(c => c.task && c.after).map(c => c.path));
       if (warning) console.warn(warning);
-    } catch {
-      console.warn("検査の時間を確認できませんでした。PR の両コミットを取得し、mise run tests:time で対象のテストを確認してください。");
+    } catch (error) {
+      console.warn(`検査の時間を確認できませんでした。${error instanceof Error ? error.message + "\n" : ""}`
+        + "PR の両コミットを取得し、mise run tests:time で対象のテストを確認してください。");
     }
   }
   const { rules, warnings } = readWordRules();

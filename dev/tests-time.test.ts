@@ -103,25 +103,26 @@ test("GitHub で動くようになった検査、動かなくなった検査、�
   writeFileSync(join(root, check), workflow(steps("check:ci"), steps("check:tests")));
   writeFileSync(join(root, "mise.toml"), tasks({ ...after, node: "node --test --test-concurrency=1" }));
   assert.deepEqual(changedChecks(root, "HEAD"), [row("check:tests", true, true)]);
-  // run のほかにも、タスクを動かす書き方がある。run の中のタスクは、親の時間に入るので一覧に出さない。
-  const ways = `[tasks]
-"check:ci" = { file = "ci.sh", depends_post = ["after"], run = [{ task = "one" }, { tasks = ["two", "three"] }] }
-after = { file = "after.sh" }
-one = "node one.ts"
-two = { run = "node two.ts", depends = ["ready", "three"] }
-three = { run = ["node three.ts", { task = "one" }] }
-ready = "node ready.ts"
-setup = "npm ci"
-`;
-  const expected = { setup: "npm ci", "check:ci": "file: ci.sh\nnode one.ts\nnode two.ts\nnode three.ts\nnode one.ts", after: "file: after.sh",
-    ready: "node ready.ts", three: "node three.ts\nnode one.ts" };
-  assert.deepEqual(Object.fromEntries(checkTasks(one, ways)), expected, "ほかのタスクの depends からも動く three は、一覧に残す");
-  // 中のタスクだけを変えたときは、そのコマンドを含む親の時間を測る。
-  const child = ways.replace("node one.ts", "node one.ts --all");
-  assert.deepEqual([...checkTasks(one, child)].filter(([name, command]) => Object(expected)[name] !== command).map(([name]) => name), ["check:ci", "three"]);
-  assert.throws(() => checkTasks(one, ways.replace('{ file = "after.sh" }', '{ extends = "base" }')), /after が動かすものを読み取れません/);
-  assert.throws(() => checkTasks(one, tasks({ ci: ["check:typo"] })), /mise\.toml に check:typo がない/);
-  assert.throws(() => checkTasks(matrix.replace("{ task:", "{ name:"), before), /matrix\.task から、GitHub で動く検査を読み取れません/);
+});
+
+test("GitHub で動く検査を読み取れない書き方があれば、増えていないと取り違えずに、読めなかった所と読める書き方を出して止まる", () => {
+  const check = workflow(steps("check:ci"), "steps: [{ run: '[[ \"${{ needs.a.result }}\" == success ]]' }]");
+  const mise = tasks({ ci: ["check:deps"] });
+  assert.deepEqual([...checkTasks(check, mise).keys()], ["setup", "check:deps"]);
+  for (const line of ["mise run check:ci ::: check:lint", "mise run check:ci -- --all", "mise r check:ci", "mise check:ci", "node deps.ts", "[[ -f a ]] || node deps.ts"]) {
+    assert.throws(() => checkTasks(workflow(steps("check:ci").replace("mise run check:ci", line)), mise),
+      ({ message }) => message.includes("check.yml から読み取れません：" + line) && message.includes("`mise run <名前>`"), line);
+  }
+  const ci = (text: string) => mise.replace('depends = ["check:deps"]', text);
+  for (const [text, place] of [['file = "ci.sh"', "file"], ['extends = "base"', "extends"], ['depends_post = ["check:deps"]', "depends_post"],
+    ['run = [{ task = "check:deps" }]', "run か depends"], ['run = "mise run check:deps"', "run か depends"], ['description = "検査"', "run か depends"]]) {
+    assert.throws(() => checkTasks(check, ci(text)), ({ message }) => message.includes("check:ci の " + place) && message.includes("読める書き方は"), text);
+  }
+  assert.throws(() => checkTasks(check, tasks({ ci: ["check:typo"] })), /mise\.toml に check:typo がない/);
+  const matrix = (text: string) => workflow(`strategy: { matrix: { ${text} } }, ${steps("${{ matrix.task }}")}`);
+  assert.throws(() => checkTasks(matrix("name: [check:ci]"), mise), /matrix\.task/);
+  assert.throws(() => checkTasks(matrix("task: [check:ci], include: [{ task: check:lint }]"), mise), /matrix\.task/);
+  assert.throws(() => checkTasks("jobs: { a: { uses: ./.github/workflows/b.yml } }\n", mise), /uses: /);
 });
 
 test("実装待ちだけ起動回数の記入欄に替え、ほかのテストの増減も残す", () => {
