@@ -1,5 +1,5 @@
 import { repo, repositoryUrl as repository_url, type Api } from "../github/api.ts";
-import type { GitHubPull } from "../roadmap/roadmap.ts";
+import type { GitHubPull } from "../github/responses.ts";
 import { readAssignments } from "./assignments.ts";
 import { requirements, type Project, type Requirement } from "./progress.ts";
 
@@ -8,7 +8,7 @@ export const now = Date.parse("2026-12-22T03:00:00Z");
 export const earlier = Date.parse("2026-12-21T14:00:00Z");
 const hour = (date: string) => `2026-${date}T03:00:00Z`;
 const hash = (id: number) => id.toString(16).padStart(40, "0");
-const milestone = (number: number) => number ? { number, due_on: null } : null;
+const milestone = (number: number) => number ? { number, title: `M${number}`, due_on: null } : null;
 
 function issue(number: number, title: string, stage = 1, body = "", labels: string[] = [], created_at = hour("12-01"), closed_at: string | null = null) {
   return {
@@ -18,7 +18,7 @@ function issue(number: number, title: string, stage = 1, body = "", labels: stri
 }
 function pull(number: number, title: string, body: string, merged_at: string | null = null, stage = 0): GitHubPull {
   return {
-    number, node_id: `PR_${number}`, title, body: `## 対象の Issue\n\n${body}`, updated_at: hour("12-20"), state: merged_at ? "closed" : "open", merged_at, milestone: milestone(stage),
+    number, node_id: `PR_${number}`, title, body: `## 対象の Issue\n\n${body}`, updated_at: hour("12-20"), state: merged_at ? "closed" : "open", merged_at, milestone: milestone(stage), labels: [],
     draft: false, head: { sha: hash(number) }, base: { ref: "main", sha: hash(0) },
   };
 }

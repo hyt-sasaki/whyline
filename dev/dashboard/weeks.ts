@@ -1,4 +1,5 @@
-import type { Issue, Pull } from "../roadmap/roadmap.ts";
+import type { Issue } from "../github/responses.ts";
+import type { Pull } from "../roadmap/roadmap.ts";
 
 export const day = 86_400_000;
 const jst = 9 * 3_600_000;

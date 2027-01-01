@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { github, repo, type Api } from "../github/api.ts";
 import { isWorkflowRun, readWorkflowEvent } from "../github/ci.ts";
+import { readPull } from "../github/responses.ts";
 import { latest, runTarget, type Target } from "./merge-target.ts";
 
 const titles = new Map([
@@ -38,7 +39,6 @@ function readRoute(file: string) {
 }
 
 type Label = { name: string };
-type Pull = { state: string; head: { sha: string }; labels: Label[] };
 
 export function publish(api: Api, number: string, sha: string, file: string, target?: Target): void {
   if (!/^[1-9]\d*$/.test(number) || !/^[0-9a-f]{40}$/.test(sha) || !file) {
@@ -55,7 +55,7 @@ export function publish(api: Api, number: string, sha: string, file: string, tar
   // 人が途中で付けたラベルを消さないように、区分ごとに追加・削除する。
   const path = `issues/${number}/labels`;
   const currentLabels = () => {
-    const pr = api("GET", `pulls/${number}`) as Pull;
+    const pr = readPull(api, number);
     if (pr.state === "open" && pr.head.sha === sha) return new Set(pr.labels.map(({ name }) => name));
   };
   let current = currentLabels();
