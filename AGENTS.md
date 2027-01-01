@@ -31,20 +31,20 @@ TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファ�
 | 要求と決定を整理して検査の PR を出す | [whyline-upstream](apm/.apm/skills/whyline-upstream/SKILL.md) |
 | Issue を検査の PR と実装の PR に分けて進める | [whyline-change](apm/.apm/skills/whyline-change/SKILL.md) |
 | マージ後に見つけた不整合と、見逃した検査を記録する | [whyline-inconsistency](apm/.apm/skills/whyline-inconsistency/SKILL.md) |
-| Issue や PR を書く、PR をレビューする | [pr-writing](.apm/skills/pr-writing/SKILL.md) |
+| 作業中に不具合や負債に気づく、Issue を書く、優先の印（`priority:high`）を付けるか外すかを決める | [issue-writing](.apm/skills/issue-writing/SKILL.md) |
+| PR を書く、レビューする | [pr-writing](.apm/skills/pr-writing/SKILL.md) |
 | Issue や PR を出す前、push のあと、レビューの最初に資料を確かめる | [issue-pr-artifacts](.apm/skills/issue-pr-artifacts/SKILL.md) |
 | 設計を説明する、レビューする | [design-viewpoints](.apm/skills/design-viewpoints/SKILL.md)。新しい依存は [結合のバランス](.apm/skills/design-viewpoints/viewpoints/VIEW-8q3d.coupling-balance.md) に従う |
 | 機能を足す・動きを変える計画（Issue）を書く、コードや手順書を変える、検査やテストを足す・直す | [tidy-first](.apm/skills/tidy-first/SKILL.md)・[fix-by-structure](.apm/skills/fix-by-structure/SKILL.md)・[test-audit](.apm/skills/test-audit/SKILL.md) |
-| GOAL を始める、REQ を変える、マイルストーンを終える | [計画で影響する REQ と決定を調べる](.apm/skills/pr-writing/SKILL.md#計画で影響する-req-と決定を調べる)・[機能の独立を点検する](.apm/skills/design-viewpoints/milestone-review.md) |
+| GOAL を始める、REQ を変える、マイルストーンを終える | [計画で影響する REQ と決定を調べる](.apm/skills/issue-writing/SKILL.md#計画で影響する-req-と決定を調べる)・[機能の独立を点検する](.apm/skills/design-viewpoints/milestone-review.md) |
 
 whyline 自身の開発では、スキルに出てくる `./node_modules/.bin/whyline` は `node src/main.ts` に、`node_modules/@whyline/kit/ledger/schema.cue` は `ledger/schema.cue` に読み替える。
 
 ## 進め方
 
-作業は 1 単位を 1 つの GitHub Issue にし、マイルストーンごとにまとめる。
+計画した作業は 1 単位を 1 つの GitHub Issue にし、マイルストーンごとにまとめる。作業中に気づいた不具合と負債は、Issue にせずにすぐ直す。Issue にしてよい条件は [issue-writing](.apm/skills/issue-writing/SKILL.md#気づいたことをすぐ直すかissue-にするか) にある。 <!-- RULE-n5w2 -->
 仕様や計画の文書をリポジトリに一時的に置くときは、冒頭に正本は定義ファイルと Issue だと書き、消す作業を Issue にする。
-検査側（定義ファイル、規則、受け入れテスト、フィクスチャ）と実装側（`src/` など）は、別の担当が受け持つ。
-パスごとの分類は `ledger/paths.cue` にある。1 つの PR で両方の側を変えると、`whyline check` が違反にする。
+検査側（定義ファイル、規則、受け入れテスト、フィクスチャ）と実装側（`src/` など）は、別の担当が受け持つ。パスごとの分類は `ledger/paths.cue` にある。1 つの PR で両方の側を変えると、`whyline check` が違反にする。
 `dev/` は検査側に分類するが、書くのは実装の担当。`src/` の変更とは別の PR にする。
 
 1. 検査の担当がフィクスチャを含む検査の PR を出し、管理者が読んでマージする。

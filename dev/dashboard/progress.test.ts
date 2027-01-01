@@ -20,7 +20,7 @@ function example(f: ReturnType<typeof mapFixture>) {
   return data;
 }
 
-test("状態、管理者の番、6 つの目的、できること地図、くわしく、前提の順に並べ、4 件目から畳む", () => {
+test("状態、管理者の対応待ち、6 つの目的、できること地図、くわしく、前提の順に並べ、4 件目から畳む", () => {
   const page = html(example(mapFixture()), null);
   assert.match(page, /content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"/);
   assert.doesNotMatch(page, /<script|<details[^>]*\sopen\b/);
@@ -28,15 +28,17 @@ test("状態、管理者の番、6 つの目的、できること地図、くわ
   assert.match(body, /class="top-strip"[^]*id="requests"[^]*id="roadmap"[^]*id="capabilities"[^]*できること地図[^]*id="deep"[^]*id="premises"/);
   assert.match(text(body), /M1 進行中 動く：init \/ check \/ query \/ test main check 成功 11:18/);
   const section = body.match(/<section id="requests">([^]*?)<\/section>/)![1];
-  assert.match(text(section), /^管理者の番 4 件 判断 2・マージ 2 ほかの開いている PR 1 本/);
+  assert.match(text(section), /^管理者の対応待ち 4 件 マージ 2・判断 2 /);
   const [shown, rest] = section.split('<details class="more">');
   const links = (s: string) => [...s.matchAll(/href="[^"]+\/(issues|pull)\/(\d+)"/g)].map(m => m.slice(1));
   assert.deepEqual(links(shown), [["pull", "101"], ["pull", "102"], ["issues", "60"]]);
   assert.match(text(shown), /マージ：M1。#20 が閉じる（#101）/);
   assert.match(text(rest), /^ほか 1 件/);
-  assert.deepEqual(links(rest), [["issues", "63"]]);
+  const [more, places] = rest.split('class="places"');
+  assert.deepEqual(links(more), [["issues", "63"]]);
+  assert.match(text(places), /ほかの開いている PR 検査・レビュー中 1 本 開発の手順をそろえる（#103） .* 作業中 0 本 ほかの作業待ち 0 本$/);
   assert.deepEqual([...body.matchAll(/<details class="deep"[^>]*><summary><b>([^<]+)/g)].map(m => m[1]),
-    ["週ごとの開発状況", "動いているもの", "Issue の依存関係", "前回からの変化"]);
+    ["週ごとの開発状況", "次に始める Issue", "Issue の依存関係", "前回からの変化"]);
   assert.match(body, /id="weeks"[^]*class="lanes"[^]*id="slices"[^]*id="tree"[^]*id="changes"[^]*ページの前提と数え方/);
 });
 
@@ -74,7 +76,7 @@ test("M1〜M6 の進みは REQ、一覧は Issue を数え、期日と今日の�
       assert.doesNotMatch(row, /期日|今日|rm-due|rm-now|\d\d\/\d\d/);
     }
   }
-  const extra = { ...f.issues.find(i => i.number === 67)!, number: 69, milestone: { number: 1, due_on: null } };
+  const extra = { ...f.issues.find(i => i.number === 67)!, number: 69, milestone: { number: 1, title: "M1", due_on: null } };
   f.issues.push(extra);
   const changed = html(example(f), null);
   assert.match(text(changed), /19 \/ 39 REQ Issue 残り 21/);
@@ -267,7 +269,7 @@ test("main の check は生成対象のコミットに一致する結果だけ�
   const page = html(data, null);
   assert.doesNotMatch(page, /公開しない応答|main check 成功/);
   assert.match(text(page), /main check 取得不可.*テストと規則の合否だけが未確認です。/);
-  assert.deepEqual(data.mergeable.map(p => p.number), [101, 102]);
+  assert.deepEqual(data.inPlace("管理者の対応待ち").map(p => p.number), [101, 102]);
 });
 
 test("main の検査が成功していないときも分数と棒は変えず、テストと規則の合否だけを未確認と書く", () => {

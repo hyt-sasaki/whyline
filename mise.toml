@@ -29,6 +29,10 @@ run = "node dev/check-req-decisions.ts"
 description = "Install tools, npm packages and the pre-push hook"
 run = ["npm ci --no-audit --no-fund", "hk install --mise"]
 
+[tasks.start]
+description = "Create and push an issue branch before the first commit"
+run = "node dev/start.ts"
+
 [tasks."check:goal-completion"]
 description = "Check open milestone issues only when a GOAL becomes done"
 run = "node dev/issue-pr/check-goal-completion.ts"
@@ -46,6 +50,14 @@ run = "node node_modules/typescript/bin/tsc -p ."
 [tasks."check:skills"]
 description = "Skills in .claude/ and .agents/ match apm.lock.yaml (network)"
 run = "apm audit --ci"
+
+[tasks."hooks:write"]
+description = "Write the hooks from dev/agents/hooks.cue to the Claude Code and Codex settings"
+run = "node dev/agents/hooks.ts"
+
+[tasks."check:hooks"]
+description = "Check that the Claude Code and Codex hooks match dev/agents/hooks.cue"
+run = "node dev/agents/hooks.ts --check"
 
 [tasks."check:skill-links"]
 description = "Check skill links and read the shared skills through both agent directories"
@@ -84,7 +96,7 @@ run = "node --test acceptance/edit-hook-time.ts"
 
 [tasks.check]
 description = "All checks; must pass before pushing"
-depends = ["check:ci", "check:instructions", "check:req-decisions", "check:dev-tools", "check:skill-commands", "check:lint", "check:lint-comments"]
+depends = ["check:ci", "check:instructions", "check:req-decisions", "check:dev-tools", "check:hooks", "check:skill-commands", "check:lint", "check:lint-comments"]
 
 [tasks."audit:weekly"]
 description = "Run all local checks on the last fetched origin/main in a temporary worktree"
@@ -117,6 +129,10 @@ run = "node --test dev/explainer-check.browser.ts"
 description = "Compare src import dependencies in two commits"
 run = "node dev/deps-diff.ts"
 
+[tasks."same-values"]
+description = "List values that a change copied into two files"
+run = "node dev/same-values.ts"
+
 [tasks."output:diff"]
 description = "Compare whyline output for two trusted local commits"
 run = "node dev/issue-pr/output-diff.ts"
@@ -141,10 +157,6 @@ run = "node dev/artifacts-put.ts"
 [tasks."ruleset:apply"]
 description = "Preview main's required checks; administrators apply locally with --yes"
 run = "node .github/workflows/ruleset-apply.ts"
-
-[tasks."ideas:triage"]
-description = "Prepare idea triage, or preview the Issues selected for publication"
-run = "node dev/idea-seeds.ts"
 
 [tasks."autolinks:apply"]
 description = "Preview ID autolinks; administrators apply locally on main with --yes"

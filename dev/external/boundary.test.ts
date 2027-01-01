@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { parseSync, Visitor } from "oxc-parser";
 import oxlint from "../../oxlint.config.ts";
 import { git, gitOutput } from "./git.ts";
-import { names, partners } from "./partners.ts";
+import { eitherExternal, names, noNetwork as network, partners, useExternal } from "./partners.ts";
 
 function targets(paths: string[]): string[] {
   const files = paths.filter(file => file &&
@@ -22,14 +22,13 @@ function targets(paths: string[]): string[] {
 const workflow = "workflow の env で一般の名前に移して渡す（例：CHECK_BASE）";
 const dev = "dev/github/ の関数を使う。なければ足す";
 const product = "製品は GitHub を直接知らない。読み出し先は差し替えられる形にする（DEC-m3kv）";
-const network = "ここでの通信をやめ、先に通信する場所を決める PR を出す。";
 
 function fix(file: string, name?: string) {
   if (name === "GitHub") return file === "mise.toml" ? workflow : file.startsWith("dev/") ? dev : product;
   if (name === "GitHub Pages") return network;
   const side = file.match(/^(src|dev)\//)?.[0];
-  const gateway = side ? side + "external/" : "src/ なら src/external/、dev/ なら dev/external/";
-  return `このファイルで直接使うのをやめ、${gateway} の関数を使う。なければ足す。`;
+  const gateway = side ? side + "external/" : eitherExternal;
+  return useExternal(gateway);
 }
 
 // コメントと正規表現内の見本を除く。位置は元の文字列のままにする。
@@ -225,7 +224,7 @@ test("例外を消すと使う場所で落ち、使わない例外は残せる",
   for (const [name, file, source] of [
     ["CUE", ".github/workflows/required-checks.ts", 'execFileSync("cue", args)'],
     ["git", "fixtures/policy.test.ts", "process.env.GIT_NO_LAZY_FETCH"],
-    ["フック", "dev/session-start.ts", "hook.tool_input"],
+    ["フック", "apm/.apm/hooks/session-start.cjs", "hook.tool_input"],
     ["GitHub", "dev/github/api.ts", 'execFileSync("gh", args)'],
   ]) {
     assert.deepEqual(inspect(file, source), []);
@@ -240,6 +239,7 @@ test("例外を消すと使う場所で落ち、使わない例外は残せる",
 test("check:deps と Oxlint が外部の読み込みと再公開をファイルごとに 1 回だけ示す", async () => {
   const direct = "src/ なら src/external/、dev/ なら dev/external/ の関数を使う。なければ足す";
   const declare = "先に package.json に加える PR を出す";
+  const node = "この import を外し、src/external/ に用途に合った関数を作って使う（例：ファイルを読む、一覧を作る）。";
   const reexport = "そのまま再公開するのをやめ";
   const bad = [
     ["src/kernel/read.ts", 'import { parse } from "unbash"', direct],
@@ -275,6 +275,14 @@ test("check:deps と Oxlint が外部の読み込みと再公開をファイル�
     ["dev/external/http.ts", 'require("http")', network],
     ["dev/external/net.ts", 'import("node:net")', network],
     ["src/kernel/dns.ts", 'import "node:dns/promises"', network],
+    ["src/kernel/files.ts", 'import { readFileSync } from "node:fs"', node],
+    ["src/kernel/promises.ts", 'import { readFile } from "fs/promises"', node],
+    ["src/kernel/reporters.ts", 'import type { spec } from "node:test/reporters"', node],
+    ["src/kernel/worker.ts", 'import { Worker } from "node:worker_threads"', node],
+    ["src/tools/files.ts", 'export { readFileSync } from "node:fs"', reexport],
+    ["src/external/files.ts", 'export { readFileSync } from "node:fs"', reexport],
+    ["src/external/files-mixed.ts", 'import { readFileSync } from "node:fs"; export * from "node:fs"; readFileSync("a")', reexport],
+    ["src/tools/worker.ts", 'export { Worker } from "node:worker_threads"', node],
   ];
   using dir = mkdtempDisposableSync(join(tmpdir(), "whyline-external-"));
   const cwd = dir.path;
@@ -291,6 +299,8 @@ test("check:deps と Oxlint が外部の読み込みと再公開をファイル�
   put("src/external/use.ts", 'import { parse } from "unbash"; export function read(s: string) { return parse(s); }');
   put("dev/external/use.ts", 'import "typescript"; import "node:module"; import "node:child_process";');
   put("src/local.ts", 'import { join } from "node:path"; export { join };');
+  put("src/tools/paths.ts", 'import "node:path"; import "node:url";');
+  put("src/external/node.ts", 'import "node:fs"; import "fs/promises"; import type {} from "node:test/reporters"; import "node:worker_threads";');
   put("src/external/load.ts", 'import "node:module"; const parser: typeof import("unbash") = require("unbash");');
   put("src/kernel/changes.ts", 'import "node:child_process"');
   put("src/kernel/graph.ts", 'import "oxigraph"');

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-test("比較元だけに入った規則を実装の差分には数えない", (t) => {
+test("比較元だけに入ったルールを実装の差分には数えない", (t) => {
   const repo = mkdtempSync(join(tmpdir(), "whyline-change-base-"));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
   const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });

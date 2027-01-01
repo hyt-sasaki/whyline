@@ -34,10 +34,10 @@ export const partners: Partner[] = [
   { name: "git", commands: ["git"], places: [
     workflows + "ruleset-apply.ts", workflows + "review-route.yml", policy,
   ] },
-  { name: "フック", places: ["dev/session-start.ts", "apm/.apm/hooks/"] },
+  { name: "フック", places: ["apm/.apm/hooks/"] },
   { name: "OPA", commands: ["opa"], places: [policy] },
   { name: "mise", commands: ["mise"], places: [
-    "dev/skill-commands.ts", "dev/artifacts-put.ts", "dev/audit-weekly.ts", "src/kernel/guard-env.sh",
+    "dev/agents/hooks.cue", "dev/skill-commands.ts", "dev/artifacts-put.ts", "dev/audit-weekly.ts", "src/kernel/guard-env.sh",
     "apm/.apm/hooks/", ".codex/", ".github/",
   ] },
   { name: "npm", commands: ["npm", "npx"], places: ["dev/sandbox.ts"] },
@@ -48,3 +48,7 @@ export const partners: Partner[] = [
   { name: "Oxlint", places: ["dev/check-lint-comments.ts", "mise.toml"] },
   { name: "dependency-cruiser", places: ["dev/deps-diff.ts", layers] },
 ];
+
+export const useExternal = (gateway: string) => `このファイルで直接使うのをやめ、${gateway} の関数を使う。なければ足す。`;
+export const eitherExternal = "src/ なら src/external/、dev/ なら dev/external/";
+export const noNetwork = "ここでの通信をやめ、先に通信する場所を決める PR を出す。";

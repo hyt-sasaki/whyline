@@ -1,7 +1,9 @@
-import { base, pinnedIssue, validId, type Issue } from "../roadmap/roadmap.ts";
+import { validId, type Issue } from "../github/responses.ts";
+import { base, pinnedIssue } from "../roadmap/roadmap.ts";
 import type { Dashboard } from "./data.ts";
 import { day, localDate, localTime } from "./weeks.ts";
 import { changes, type Previous } from "./state.ts";
+import { stackPosition } from "./turn.ts";
 import { styles, legend } from "./style.ts";
 import { capabilities } from "./capabilities.ts";
 import { burnup } from "./burnup.ts";
@@ -15,12 +17,6 @@ function link(item: Item, format: "full" | "number" | "title" = "full") {
   const title = inline(item.title);
   const label = format === "number" ? number : format === "title" ? title : `${number} ${title}`;
   return `<a href="${base}/${pr ? "pull" : "issues"}/${item.number}">${label}</a>`;
-}
-
-function withTurn(item: Item) {
-  if (!("turn" in item) || item.turn.kind === "closed") return link(item);
-  const closes = item.closes.map(n => `#${n}`).join("、");
-  return `${link(item)}<small>${escape(item.turn.label)}${closes ? ` ・ マージで閉じる ${closes}` : ""}</small>`;
 }
 
 function list(items: string[]) {
@@ -43,8 +39,8 @@ function headline(d: Dashboard) {
 function laneRow(label: string, items: Item[], unit: string) {
   const summary = `<span>${label}</span><b>${items.length} ${unit}</b>`;
   if (!items.length) return `<div class="empty">${summary}</div>`;
-  return `<details><summary>${summary}<span class="first">#${items[0].number} ${inline(items[0].title)}</span></summary>
-    ${list(items.map(withTurn))}</details>`;
+  return `<details><summary>${summary}<span class="first">${titled(items[0])}</span></summary>
+    ${list(items.map(i => link(i)))}</details>`;
 }
 
 function status(d: Dashboard) {
@@ -65,22 +61,36 @@ function requests(d: Dashboard) {
       .find(p => !/^#{1,6}\s+[^\n]+$/.test(p));
     return `<li class="turn-row">${link(i, "title")}<span class="why">判断：${inline(first || "本文なし")}（#${i.number}）</span></li>`;
   });
-  const merge = d.mergeable.map(p => {
+  const merge = d.inPlace("管理者の対応待ち").map(p => {
     const targets = p.targets.map(id => {
       const stage = d.board.stages.find(s => s.number === d.byId.get(id)?.milestone?.number);
       return `${stage ? "M" + stage.number + "。" : ""}#${id}${p.closes.includes(id) ? " が閉じる" : " が進む"}`;
     });
-    const before = p.before.map(n => ` ・ 先に #${n}`).join("");
-    const cycle = p.cycle ? ' <strong class="badge cycle">先に入れる PR が循環している</strong>' : "";
-    return `<li class="turn-row">${link(p, "title")}<span class="why">マージ：${targets.join("、") || "main に反映"}（#${p.number}）${before}${cycle}</span></li>`;
+    return `<li class="turn-row">${link(p, "title")}<span class="why">マージ${stackPosition(p)}：${targets.join("、") || "main に反映"}（#${p.number}）</span></li>`;
   });
   const items = [...merge, ...decision];
   return `<section id="requests">
-    <div class="turn-head"><h2>管理者の番 ${items.length} 件</h2><span>判断 ${decision.length}・マージ ${merge.length}</span>
-    <span class="other">ほかの開いている PR ${d.otherOpen} 本</span></div>
+    <div class="turn-head"><h2>管理者の対応待ち ${items.length} 件</h2><span>マージ ${merge.length}・判断 ${decision.length}</span></div>
     ${items.length ? `<ul>${items.slice(0, 3).join("")}</ul>` : ""}
     ${items.length > 3 ? `<details class="more"><summary>ほか ${items.length - 3} 件</summary><ul>${items.slice(3).join("")}</ul></details>` : ""}
+    <div class="places"><p>ほかの開いている PR</p>${others.map(name => placeRow(d, name)).join("")}</div>
     </section>`;
+}
+
+const others = ["検査・レビュー中", "作業中", "ほかの作業待ち"] as const;
+const titled = (item: Item) => `${inline(item.title)}（#${item.number}）`;
+
+function placeRow(d: Dashboard, name: (typeof others)[number]) {
+  const pulls = d.inPlace(name);
+  const summary = `<span>${name}</span><b>${pulls.length} 本</b>`;
+  if (!pulls.length) return `<div class="empty">${summary}</div>`;
+  const rows = pulls.map(p => {
+    const related = p.related.map(other => `「${inline(other.title)}」（#${other.number}）`).join("、");
+    const cycle = p.cycle ? ' <strong class="badge cycle">先に入れる PR が循環している</strong>' : "";
+    const category = d.category(p);
+    return `<li class="turn-row">${link(p, "title")}<span class="why">${inline(p.reason)}${related ? "：" + related : ""}（${category ? category + "。" : ""}#${p.number}）${cycle}</span></li>`;
+  });
+  return `<details><summary>${summary}<span class="first">${titled(pulls[0])}</span></summary><ul>${rows.join("")}</ul></details>`;
 }
 
 type Stage = Dashboard["board"]["stages"][number];
@@ -154,15 +164,12 @@ function roadmap(d: Dashboard, { marker, due }: ReturnType<typeof milestoneDate>
 
 function streams(d: Dashboard) {
   const lanes = d.lanes.slice(0, 2).map(lane => `<article class="lane"><h2>${lane.name}</h2>
-    ${laneRow("いま", lane.now, "PR")}${laneRow("次", lane.next, "件")}${laneRow("待ち", lane.waiting, "件")}
+    ${laneRow("次", lane.next, "件")}${laneRow("待ち", lane.waiting, "件")}
     </article>`);
   const unassigned = d.lanes[2];
-  const rest = [...unassigned.now, ...unassigned.next, ...unassigned.waiting];
-  const unknown = d.pulls.filter(p => !p.turn.active && p.turn.kind === "unknown");
+  const rest = [...unassigned.next, ...unassigned.waiting];
   return `<section class="lanes" aria-label="2 本の流れ">${lanes.join("")}</section>
-    ${rest.length ? `<details class="note"><summary>マイルストーン未設定　${rest.length} 件</summary>${list(rest.map(withTurn))}</details>` : ""}
-    ${d.drafts.length ? `<details class="note"><summary>止まっている下書き　${d.drafts.length} 件</summary>${list(d.drafts.map(withTurn))}</details>` : ""}
-    ${unknown.length ? `<details class="note"><summary>状態を確かめられない PR　${unknown.length} 件</summary>${list(unknown.map(withTurn))}</details>` : ""}
+    ${rest.length ? `<details class="note"><summary>マイルストーン未設定　${rest.length} 件</summary>${list(rest.map(i => link(i)))}</details>` : ""}
     ${sliceRows(d)}`;
 }
 
@@ -243,7 +250,7 @@ function details(d: Dashboard, before: Previous) {
   const week = `マージまで ${days(d.weekly[3].days)}（先週 ${days(d.weekly[2].days)}）・main の検査は${d.check.status}`;
   return `<section id="deep" class="block"><h2>くわしく</h2>
     <details class="deep"><summary><b>週ごとの開発状況</b><span>${week}</span></summary>${health(d)}</details>
-    <details class="deep" id="streams"><summary><b>動いているもの</b><span>本機能と開発者体験の、いま・次・待ち</span></summary>${streams(d)}</details>
+    <details class="deep" id="streams"><summary><b>次に始める Issue</b><span>本機能と開発者体験の、次・待ち</span></summary>${streams(d)}</details>
     <details class="deep"><summary><b>Issue の依存関係</b><span>どの Issue がほかを止めているか</span></summary>${dependencies(d)}</details>
     <details class="deep"><summary><b>前回からの変化</b><span>閉じた Issue・マージした PR・始められるようになった Issue</span></summary>${since(d, before)}</details>
     </section>`;
@@ -266,17 +273,18 @@ function premises(d: Dashboard, hasMarker: boolean) {
     <p>実装待ちの印があるものを除くと、<code>manual</code> のうち所属する GOAL の <code>confirmed</code> にあるものは「人が確かめた」、残りは「手動確認」です。</p>
     <p>テストか規則がある要件や仕様の色と文言は、ページを作った <code>main</code> のコミットの <code>check</code> の結果で決めます。main の検査が失敗しても、どの要件や仕様で失敗したかは分かりません。検査ファイルがない test と rule は、目的が進行中でないかコマンドがなければ未実装、それ以外は未テストです。</p>
     <p>状態が混じるマスでは、未テスト、実装待ち、手動確認、テストか規則あり、人が確かめた、未実装の順に優先し、その状態の件数を合計に添えます。</p>
-    <h2>管理者の番</h2>
-    <p>main に競合なくマージでき、現 head の検査とレビューが通り、未解決のスレッドがなく、必須の資料がそろった PR を表示します。ほかの開いている PR には下書きも含みます。</p>
-    <p>マージを判断より上に並べます。本文の「先に入れる PR」に挙がった PR が開いている間は「先に #番号」と表示し、両方がマージできるときは先に入れるほうを上に置きます。順番が決まらないときや循環しているときは番号の小さい順です。</p>
+    <h2>開いている PR の分け方</h2>
+    <p>開いている PR を、「管理者の対応待ち」「検査・レビュー中」「作業中」「ほかの作業待ち」のどれか 1 つに入れます。「管理者の対応待ち」には、管理者がいまマージできる PR と、判断が要る Issue だけが入ります。マージを判断より上に並べます。</p>
+    <p>修正待ち、検査の失敗、競合、資料の不足があるものと、本文の「マージしてよいか」が「よい」でないものは「作業中」です。検査やレビューの結果を待つものと、状態を確かめられないものは「検査・レビュー中」です。本文の「先に入れる PR」が開いているものと、一緒にマージする Stacked PR の準備がまだのものは「ほかの作業待ち」です。</p>
+    <p>下書きは、まだマージできない PR なので「準備中」と表示します。条件がそろっていれば「作業中」に「下書きを外せる」と出します。前の PR をマージしたあと、次の PR が「管理者の対応待ち」に移るのは、ページを作り直したあとです。</p>
     <h2>依存と着手の数え方</h2>
     <p>開いている Issue のうち固定 Issue を除き、GitHub の blocked_by と本文の「Blocked by #番号」の行を合わせます。複数の親を持つ Issue は一度だけ表示し、待っている相手をすべて示します。</p>
     <p>この Issue の先で待っている Issue は、同じものを一度だけ数え、3 件以上の上位 5 件をボトルネックとします。同数なら番号の小さい順です。循環を除いた経路のうち、出口 #43 までの${legend.path}を 1 本示します。「いちばん長い」は順番に含まれる Issue の数で決め、日数は使いません。ほかの Issue が待っておらず M1 に属さないものは後回しにできます。</p>
-    <p>「いま」は開いている下書き以外の PR です。その「対象の Issue」に Closes や Refs で挙がる Issue を作業中とします。次は依存先がすべて閉じた Issue で、作業中・判断待ち・先送り・子のあるスライスを除き、priority:high を先に並べます。待ちは作業中を除く依存先の完了待ちです。PR は対象 Issue の分類が一致すればそれに従い、それ以外は PR のマイルストーンを使います。</p>
+    <p>開いている PR の「対象の Issue」に Closes や Refs で挙がる Issue を作業中とします。次は依存先がすべて閉じた Issue で、作業中・判断待ち・先送り・子のあるスライスを除き、進行中のマイルストーン、優先の印（priority:high）があるもの、番号の小さい順に並べます。進行中のマイルストーンは、目的（GOAL）の status が active のものです。待ちは作業中を除く依存先の完了待ちです。</p>
     <h2>週ごとの 4 指標とペースの数え方</h2>
       <p>PR 本文の「対象の Issue」にある Closes・Fixes・Resolves・Refs で指定した同じリポジトリの Issue を関連付けます。Issue の作成から最初のマージまでの経過日数を、マージした週に 1 件ずつ数えます。</p>
       <p>その週にマージした PR ごとに、マージまでに承認・コメント・変更要求のレビューが付いたコミットを 1 往復ずつ数えます。レビューがない PR は 0 回です。コミットや提出時刻が不明なら、その週の平均は欠測です。</p>
-      <p>「管理者の番」の判断と週ごとの判断待ちには kind:decision の付いた Issue を数えます。kind:deferred（先送り）も付いている場合は除きます。</p>
+      <p>「管理者の対応待ち」の判断と週ごとの判断待ちには kind:decision の付いた Issue を数えます。kind:deferred（先送り）も付いている場合は除きます。</p>
       <p>「判断待ち 最長」は各週末に判断を待っていた最も古い Issue の作成からの経過日数です。現在のラベルと作成・終了時刻を使うため、ラベルの変更や再開前の期間は再現できません。</p>
       <p>「種の Issue」は <a href="${base}/issues/126">#126</a> による昇格の印 from:seed を持つ Issue を作成週に数え、そのうち生成時までに関連 PR がマージされた割合を示します。印のない週は未計測です。</p>
       <p>経過日数は 24 時間を 1 日とします。M1 のスライスのペースは開いている親の件数を今日から期日までの日付の差で割り、小数第 1 位に切り上げます。</p>

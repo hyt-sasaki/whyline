@@ -6,12 +6,11 @@ import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { changedDefinition } from "../../src/kernel/changes.ts";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
-import { committedChanges } from "../../src/kernel/paths.ts";
+import { committedChanges, losesPaths } from "../../src/kernel/paths.ts";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 
 const cli = join(import.meta.dirname, "../../src/main.ts");
-const pathRulePrefix = existsSync(join(import.meta.dirname, "../../rules/SPEC-2cmn.mixed-change.rq")) ? "SPEC" : "REQ";
-const mixedRule = `${pathRulePrefix}-2cmn`;
+const mixedRule = "SPEC-2cmn";
 
 function project(t: TestContext, files: Record<string, string>) {
   const cwd = mkdtempSync(join(tmpdir(), "whyline-changes-"));
@@ -58,7 +57,7 @@ test("whyline init classifies optional layer settings as hard before the files e
   assert.equal(result.status, 0, result.stderr + result.stdout);
 });
 
-test("unmatched and unclassified paths follow the kit's mixed-change rule prefix", (t) => {
+test("unmatched and unclassified paths are reported with their own rule IDs", (t) => {
   const repo = project(t, {
     "ledger/more.cue": 'package ledger\npaths: "pkg/missing/": "impl"\n',
     "pkg/a.ts": "\n",
@@ -66,9 +65,51 @@ test("unmatched and unclassified paths follow the kit's mixed-change rule prefix
   const result = repo.check();
   assert.equal(result.status, 1, result.stderr + result.stdout);
   assert.deepEqual(violations(result.stdout).map(({ rule, id }) => [rule, id]), [
-    [`${pathRulePrefix}-8x8h`, "pkg/missing/"],
-    [`${pathRulePrefix}-zvpj`, "pkg/"],
+    ["SPEC-8x8h", "pkg/missing/"],
+    ["SPEC-zvpj", "pkg/"],
   ]);
+});
+
+test("比較元のコミットにも分類がなければ、定義ファイルを変えても、分類をなくした差分とはみなさない", () => {
+  assert.equal(losesPaths({}, {}), false);
+});
+
+test("ledger/ に足したファイルが分類をすべて無効にしたら、コミットする前でも違反にして、足したファイルを示す", (t) => {
+  const repo = project(t, {
+    [tableFile]: 'package ledger\nenabled: *true | bool\nif enabled {paths: {"ledger/": "contract"}}\n',
+  });
+  repo.write("ledger/disable.cue", "package ledger\nenabled: false\n");
+  repo.write("ledger/notes.md", "\n");
+  const result = repo.check();
+  assert.equal(result.status, 1, result.stderr + result.stdout);
+  const [{ rule, fix }, ...others] = violations(result.stdout);
+  assert.deepEqual([rule, others], ["SPEC-5tdj", []]);
+  assert.match(fix, /^ledger\/disable\.cue を足したか/);
+});
+
+test("ledger/ の別のファイルにあった分類を消すと違反にして、そのファイルを示す。比較元のコミットの定義を読めなければ評価できない", (t) => {
+  // areas.cue は names.cue の定義を使うので、1 つだけでは読めない。
+  const repo = project(t, {
+    [tableFile]: "package ledger\n",
+    "ledger/names.cue": 'package ledger\n_source: "src/"\n',
+    "ledger/areas.cue": 'package ledger\npaths: (_source): "impl"\n',
+  });
+  const base = repo.git("rev-parse", "HEAD").toString().trim();
+  repo.write("ledger/names.cue", "package ledger\n");
+  unlinkSync(join(repo.cwd, "ledger/areas.cue"));
+  const removed = repo.check();
+  assert.equal(removed.status, 1, removed.stderr + removed.stdout);
+  const [{ rule, fix }, ...others] = violations(removed.stdout);
+  assert.deepEqual([rule, others], ["SPEC-5tdj", []]);
+  assert.match(fix, new RegExp(`git show ${base}:ledger/areas.cue `));
+  assert.doesNotMatch(fix, /paths\.cue|names\.cue/);
+
+  repo.write("ledger/areas.cue", 'package ledger\npaths: "src/": "unknown"\n');
+  repo.commit();
+  repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+  repo.write("ledger/areas.cue", "package ledger\n");
+  const unreadable = repo.check();
+  assert.equal(unreadable.status, 2, unreadable.stderr + unreadable.stdout);
 });
 
 type Example = {
@@ -89,6 +130,7 @@ const tasks = [
   "FOO=1 node dev/a.ts", "env X=1 node dev/a.ts", "mise exec -- node dev/a.ts", "timeout 5 node dev/a.ts",
   "(node dev/a.ts)", "if true; then node dev/a.ts; fi", "$(node dev/a.ts)", "npx tsx dev/a.ts",
   "bash -c 'node dev/a.ts'", "env X=1 sh -c 'node dev/a.ts'", "node --import=./tools/y.mjs dev/a.ts",
+  "mise x -- node dev/a.ts", "mise exec -c 'node dev/a.ts'", "eval 'node dev/a.ts'", "nice -n 5 node dev/a.ts",
 ].map((name, i) => {
   const path = `tools/task-${i}.ts`;
   return { name, path, run: name.replace("dev/a.ts", path), check: true };

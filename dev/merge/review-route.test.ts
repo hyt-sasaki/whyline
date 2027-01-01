@@ -10,7 +10,8 @@ import { reviewTarget } from "./review-target.ts";
 
 const sha = "a".repeat(40);
 const base = "b".repeat(40);
-const pull = { number: 7, head: { ref: "topic", repo: { id: 1 } }, base: { sha: base } };
+const repo = { id: 1 };
+const pull = { number: 7, head: { ref: "topic", sha, repo }, base: { ref: "main", sha: base, repo } };
 const run = { head_sha: sha, head_branch: pull.head.ref, head_repository: pull.head.repo, pull_requests: [pull] };
 
 test("check の完了後、PR を読む job は書き込み権限も checkout の認証情報も持たない", () => {

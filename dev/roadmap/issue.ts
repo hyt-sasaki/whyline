@@ -1,6 +1,7 @@
 import { github, type Api } from "../github/api.ts";
 import { checkRoadmapSource } from "../github/ci.ts";
-import { base, development, pages, pinnedIssue, readIssues, roadmap, type Issue } from "./roadmap.ts";
+import type { Issue } from "../github/responses.ts";
+import { base, development, pages, pinnedIssue, readIssues, roadmap } from "./roadmap.ts";
 
 const title = "ロードマップ";
 const marker = "<!-- whyline:roadmap -->";
@@ -13,7 +14,7 @@ function render(api: Api, issues: Issue[]): string {
   const children = progress.map(({ name, parent, completed, total }) =>
     `| ${name}（#${parent.number}） | ${completed} / ${total} |`);
   return [
-    `[ロードマップを開く](${pages}) — 管理者の番、次に着手できる Issue、依存と週ごとの指標`,
+    `[ロードマップを開く](${pages}) — 管理者の対応待ち、次に着手できる Issue、依存と週ごとの指標`,
     "", `M1 では ${m1.total} 件のうち ${m1.closed} 件が閉じました。期日は ${m1.due} です。開発者体験は残り ${open} 件です。`,
     "", "<details><summary>段階とスライスの集計</summary>", "",
     "## 本機能", "",

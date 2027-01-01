@@ -7,7 +7,7 @@ import { git } from "./external/git.ts";
 const root = realpathSync(join(import.meta.dirname, ".."));
 const config = "config/instruction-rules.cue";
 const legacyConfig = "config/instruction-rules.json";
-const marker = /<!-- (RULE-[a-z0-9]{4}) -->$/;
+const marker = /<!-- (RULE-\S+) -->$/;
 const workflowGuide = ".github/workflows/AGENTS.md";
 const bullet = /^[-*+]\s+/;
 const unwritten = "検査をまだ書いていない";

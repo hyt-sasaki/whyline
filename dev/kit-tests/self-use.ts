@@ -13,7 +13,7 @@ function skill(name: string): Row {
 }
 
 // 上から最初に当たる行を使う。個別のファイルはフォルダーより先に書く。
-// 末尾が / なら配下をまとめる。規則は CLI が読む直下の .rq だけを対象にする。
+// 末尾が / なら配下をまとめる。ルールは CLI が読む直下の .rq だけを対象にする。
 export const shipped: Row[] = [
   { prefix: "LICENSE", use: [{ file: "README.md", name: "(LICENSE)" }] },
   { prefix: "README.md", reason: "導入する人向けの案内。開発の手順は AGENTS.md に書いている。" },
@@ -35,11 +35,12 @@ export const shipped: Row[] = [
   { prefix: "apm/.apm/skills/whyline-check/", reason: "開発時の検査手順は AGENTS.md 冒頭の数行で足りる（#312）。" },
   { prefix: "apm/.apm/skills/whyline-start/", reason: "新しいプロジェクトにキットを導入するための手順（#312）。" },
   { prefix: "apm/.apm/hooks/", reason: "配るフックは npm で入れた CLI を呼ぶ。開発時は手元のソースを直接呼ぶ。" },
+  { prefix: "apm/.apm/instructions/", reason: "導入先の AI エージェントに渡す約束。whyline 自身では AGENTS.md に書いている。" },
 ];
 
 export const viewpoints = ".apm/skills/design-viewpoints/viewpoints/";
 export const localOnly: (Reason & { prefix: string })[] = [
   { prefix: "src/kernel/guard-env.sh", reason: "このリポジトリの編集前後のフックで Node.js と CUE の実行環境を整える。" },
   { prefix: "src/tsconfig.build.json", reason: "npm パッケージを作るときだけコンパイラに渡す設定。" },
-  { prefix: viewpoints, reason: "src/kernel/graph.ts が読む場所は REQ-t6kc で定めている。設計の観点をまとめたスキルは開発用に別途用意する。" },
+  { prefix: viewpoints, reason: "src/kernel/graph.ts が読む場所は SPEC-t6kc で定めている。設計の観点をまとめたスキルは開発用に別途用意する。" },
 ];

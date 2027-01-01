@@ -13,13 +13,13 @@ const dec = { ...req, key_prefix: "DEC-", url_template: "https://example.com/dec
 const previous = { ...req, id: 7, is_alphanumeric: false };
 const outside = { ...req, id: 8, key_prefix: "OTHER-" };
 
-test("autolinks match #ID and search for each full ID in this repository", () => {
+test("どの接頭辞のリンクも、接頭辞を含む ID の全体で、このリポジトリの中を検索する URL になる", () => {
   for (const link of configuredLinks()) {
     assert.deepEqual(link, { ...req, key_prefix: link.key_prefix, url_template: req.url_template.replace("REQ-", link.key_prefix) });
   }
 });
 
-test("schema drift names the prefixes to add and remove, and the local command", () => {
+test("接頭辞が ID の形の定義と違えば、足すもの、消すもの、手元で動かすコマンドを示す", () => {
   const config = Object.fromEntries(idFormat().prefixes.map((prefix) => [prefix, req.url_template]));
   assert.throws(() => configuredLinks({ ...config, "REQ-": "https://example.org/" }), /REQ-.*<num>/);
   delete config["GROUP-"];
@@ -38,14 +38,14 @@ function stub(current = [previous, outside]) {
   return { api, calls, lines, print: (line: string) => lines.push(line) };
 }
 
-test("preview only reads, and distinguishes replacements from unmanaged links", () => {
+test("--yes がなければ読むだけで、置き換えるリンクと、管理外で残すリンクを分けて示す", () => {
   const { api, calls, lines, print } = stub();
   applyAutolinks([req, dec], false, api, print, () => assert.fail("checked write access"));
   assert.deepEqual(calls, [["GET", endpoint]]);
   assert.match(lines.join("\n"), /管理外（残す） OTHER-.*\n- REQ-.*数字.*\n\+ REQ-.*英数字.*\n\+ DEC-.*\n.*--yes/);
 });
 
-test("--yes only replaces matching prefixes and adds missing ones, without resending IDs", () => {
+test("--yes は、同じ接頭辞のリンクを置き換え、ないものを足し、送る内容に id を含めない", () => {
   const old = { ...dec, id: 3, url_template: "https://example.org/old/<num>" };
   const { api, calls, print } = stub([previous, outside, old]);
   const group = { key_prefix: "GROUP-", url_template: "https://example.org/group/<num>", is_alphanumeric: true };
@@ -60,14 +60,14 @@ test("--yes only replaces matching prefixes and adds missing ones, without resen
   ]);
 });
 
-test("matching and unmanaged links alone never cause a write", () => {
+test("設定どおりのリンクと管理外のリンクだけなら、--yes でも書き込まない", () => {
   const { api, calls, print, lines } = stub([{ ...req, id: 7 }, outside]);
   applyAutolinks([req], true, api, print, () => assert.fail("nothing to apply"));
   assert.deepEqual(calls, [["GET", endpoint]]);
   assert.match(lines[0], /管理外.*OTHER-/);
 });
 
-test("ambiguous or changed remote state stops the first write", () => {
+test("GitHub の一覧が不正か、下見のあとに変わったときは、1 件も書き込まずに止まる", () => {
   for (const current of [[previous, previous], [previous, { ...outside, id: 7 }], [{ ...previous, id: -1 }]]) {
     const { api, calls, print } = stub(current);
     assert.throws(() => applyAutolinks([req], true, api, print, () => {}), /不正/);
@@ -79,7 +79,7 @@ test("ambiguous or changed remote state stops the first write", () => {
   assert.deepEqual(calls, [["GET", endpoint], ["GET", endpoint]]);
 });
 
-test("only the unedited registry on the current GitHub main is eligible", () => {
+test("GitHub の main の最新で、設定を編集していないときだけ、適用に進める", () => {
   const sha = "a".repeat(40);
   const api: Api = (method, path) => {
     assert.deepEqual([method, path], ["GET", root + "/git/ref/heads/main"]);

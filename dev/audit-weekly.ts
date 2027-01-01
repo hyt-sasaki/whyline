@@ -352,7 +352,8 @@ async function audit(args: string[]): Promise<void> {
     if (result.status === null) throw new Error(`週次点検が中断されました: ${result.signal}`);
     process.exitCode = result.status;
     const stamp = join(dir, "commit");
-    const start = existsSync(stamp) ? statSync(stamp).mtime : started;
+    // mtime rounds to the nearest millisecond but Date.now truncates, so a fast check could end before it started.
+    const start = existsSync(stamp) ? new Date(Math.floor(statSync(stamp).mtimeMs)) : started;
     const startedAt = start.toISOString();
     let report;
     try {
@@ -364,9 +365,10 @@ async function audit(args: string[]): Promise<void> {
       const whylineCheckMs = JSON.parse(readFileSync(join(dir, "whyline-ms"), "utf8"));
       const tests = readFileSync(join(dir, "tests.jsonl"), "utf8").trim().split("\n").flatMap(line => JSON.parse(line));
       const { weeklyViewpoints } = await import("./weekly-viewpoints.ts");
+      const { weeklyPriority } = await import("./weekly-priority.ts");
       report = await recordWeekly(history, {
         version: 1, ref: "origin/main", commit, startedAt, checkMs, whylineCheckMs, tests,
-      }, result.status === 0, previous, weeklyViewpoints(commit), weeklyModelRules(commit));
+      }, result.status === 0, previous, weeklyPriority(end), weeklyViewpoints(commit), weeklyModelRules(commit));
     } catch (error) {
       if (result.status === 0) throw error;
       // 検査が計測の途中で止まっても、次回と比べられないことを明記する。

@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { readPrevious, type WeeklyRun } from "./audit-weekly.ts";
 import { gitOutput } from "./external/git.ts";
 import { github, list, repo } from "./github/api.ts";
+import type { Issue } from "./github/responses.ts";
 
-type Issue = { number: number; created_at: string; pull_request?: { merged_at: string | null } };
 type Timing = Pick<WeeklyRun, "commit" | "startedAt" | "checkMs" | "whylineCheckMs">;
 const week = 7 * 24 * 60 * 60 * 1000;
 const requiredLabels = ["inconsistency", "gate-override"] as const;
@@ -47,7 +47,7 @@ function counts(label: typeof requiredLabels[number]): Map<number, number> {
   const seen = new Map<number, number>();
   const weeks = new Map<number, number>();
   // Issues API は PR も返す。PR の日時にはマージした時刻だけを使う。
-  for (const item of list<Issue>(github, path)) {
+  for (const item of list<Pick<Issue, "number" | "created_at" | "pull_request">>(github, path)) {
     const number = item.number;
     if (!Number.isSafeInteger(number) || number < 1) throw new Error(`${label} の番号が不正です。`);
     if (Object.hasOwn(item, "pull_request") !== merged) continue;

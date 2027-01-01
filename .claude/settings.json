@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "(root=$(git rev-parse --show-toplevel) && MISE_AUTO_INSTALL=false MISE_OFFLINE=true mise -C \"$root\" exec -- node dev/session-start.ts) 2>/dev/null || printf '%s\\n' 'whyline の残りの計画を取得できませんでした。ルートで `mise exec -- node src/main.ts query roadmap` を試してください。'",
+            "command": "(root=$(git rev-parse --show-toplevel) && MISE_AUTO_INSTALL=false MISE_OFFLINE=true mise -C \"$root\" exec -- node apm/.apm/hooks/session-start.cjs node src/main.ts) 2>/dev/null || printf '%s\\n' 'whyline の残りの計画を取得できませんでした。ルートで `mise exec -- node src/main.ts query roadmap` を試してください。'",
             "timeout": 5
           }
         ]
@@ -18,6 +18,16 @@
           {
             "type": "command",
             "command": "(root=$(git rev-parse --show-toplevel) && cd \"$root\" && . ./src/kernel/guard-env.sh && exec node --permission --allow-fs-read=\"$root\" \"$@\" --allow-child-process --disable-warning=PERM0002 src/kernel/guard.ts) || exit 1",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "^(Edit|Write|NotebookEdit)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(root=$(git rev-parse --show-toplevel) && cd \"$root\" && MISE_AUTO_INSTALL=false MISE_OFFLINE=true exec mise exec -- node dev/agents/require-start.ts) || exit 1",
             "timeout": 5
           }
         ]

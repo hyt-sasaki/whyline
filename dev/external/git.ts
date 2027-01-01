@@ -17,6 +17,46 @@ export function git(cwd: string, ...args: string[]): string {
   return gitOutput(args, { cwd, timeout: 15_000 }).trim();
 }
 
+export function originBranches(names: string[], options: Options) {
+  const prefix = "refs/heads/";
+  const output = gitOutput(["ls-remote", "--refs", "origin", ...names.map(name => prefix + name)], options);
+  const branches = new Map<string, string>();
+  for (const line of output.split("\n")) {
+    const [sha, ref] = line.split("\t");
+    if (ref?.startsWith(prefix)) branches.set(ref.slice(prefix.length), sha);
+  }
+  return branches;
+}
+
+// 着手時に origin と照合した SHA だけを送る。空の lease で既存ブランチへの更新を禁じる。
+export function createOriginBranch(name: string, sha: string, options: Options) {
+  const target = "refs/heads/" + name;
+  const refspec = `${sha}^{commit}:${target}`;
+  const output = gitOutput(["push", "--porcelain", "--no-verify", "--no-follow-tags", "--recurse-submodules=no",
+    `--force-with-lease=${target}:`, "origin", refspec], options);
+  // 同じ SHA で先に作られていても終了 0 になるので、新規作成の印を確かめる。
+  return output.split("\n").some(line => line.startsWith(`*\t${refspec}\t`));
+}
+
+// ブランチ名のない状態では空文字を返す。
+export function currentBranch(options: Options) {
+  return gitOutput(["branch", "--show-current"], options).trim();
+}
+
+export function upstreamRef(branch: string, options: Options) {
+  return gitOutput(["for-each-ref", "--format=%(upstream)", "refs/heads/" + branch], options).trim();
+}
+
+/** いまの位置までに、published のどこにもないコミットがあるか。手元に届いていないコミットは比べない。 */
+export function hasCommitsOutside(published: string[], options: Options) {
+  return gitOutput(["rev-list", "--max-count=1", "--ignore-missing", "HEAD", "--not", ...published], options) !== "";
+}
+
+/** rebase の途中だけにあるフォルダー。リポジトリのルートからの相対パスか、絶対パス。 */
+export function rebaseFolders(options: Options) {
+  return gitOutput(["rev-parse", "--git-path", "rebase-merge", "--git-path", "rebase-apply"], options).trimEnd().split("\n");
+}
+
 export function extractArchive(commit: string, paths: string[], destination: string, options: Options = {}) {
   const input = execFileSync("git", ["archive", commit, ...paths], { maxBuffer: 32 * 1024 * 1024, ...options });
   const { env, timeout, maxBuffer } = options;
