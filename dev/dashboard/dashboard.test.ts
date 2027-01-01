@@ -30,7 +30,6 @@ test("M1〜M6 の Issue が完了のみでも 0 件でも、管理者の判断�
   ]);
   assert.deepEqual(ids(data.decisions), [60, 63]);
   assert.deepEqual(ids(data.mergeable), [101, 102]);
-  assert.deepEqual(ids(data.drafts), [103]);
 });
 
 test("先に入れる PR は指定の行だけから読み、重複、コメント、コード例、別のリポジトリを除く", () => {
@@ -117,13 +116,13 @@ test("見出し、2 レーンとマイルストーンのない Issue を表示�
   assert.match(text(html(dated, null)), /M1 の期日まであと 5 日 、 残り 7 スライスを終えるには 1 日 1.4 件/);
   assert.deepEqual(current.lanes.map(l => [l.name, ids(l.now), ids(l.next), ids(l.waiting)]), [
     ["本機能", [101], [21, 12], [22, 23, 24, 25, 26, 27, 28, 29, 30, 33, 43]],
-    ["開発者体験", [102], [50, 55], [51]], ["未設定", [], [61], []],
+    ["開発者体験", [102, 103], [50, 55], [51]], ["未設定", [], [61], []],
   ]);
-  assert.match(text(page), /本機能 いま 1 PR .* 次 2 件 .* 待ち 11 件 .* 開発者体験 いま 1 PR .* 次 2 件 .* 待ち 1 件 .* マイルストーン未設定 1 件/);
+  assert.match(text(page), /本機能 いま 1 PR .* 次 2 件 .* 待ち 11 件 .* 開発者体験 いま 2 PR .* 次 2 件 .* 待ち 1 件 .* マイルストーン未設定 1 件/);
   assert.match(text(page), /M1 の Issue は 27 件中 7 件が完了/);
   assert.equal(current.board.open, 4);
-  assert.deepEqual(ids(current.drafts), [103]);
-  assert.match(text(page), /止まっている下書き 1 件 PR #103 .*（最終更新日 2026-12-20 JST/);
+  assert.match(text(page), /PR #103 開発の手順をそろえる 準備中（検査の成功待ち、最終更新日 2026-12-20 JST）/);
+  assert.doesNotMatch(page, /止まっている下書き/);
   assert.match(text(html({ ...dated, now: Date.parse("2026-12-26T15:00Z") }, null)), /期日は今日/);
   assert.match(text(html({ ...dated, now: Date.parse("2026-12-27T15:00Z") }, null)), /期日を 1 日過ぎ/);
 });

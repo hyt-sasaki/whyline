@@ -99,13 +99,18 @@ function latestSummary(api: Api, number: number): Summary | undefined {
 }
 
 export function turn(api: Api, pr: GitHubPull, required: ReturnType<typeof requiredSources>): Turn {
+  const next = nextTurn(api, pr, required);
+  if (next.kind === "closed" || pr.draft !== true) return next;
+  const date = Date.parse(pr.updated_at);
+  const updated = Number.isFinite(date) ? localDate(date) + " JST" : "確かめられない";
+  // 条件がそろっても manager にしない。管理者の番と自動マージは、下書きを外した PR だけを対象にする。
+  const ready = next.kind === "manager";
+  return { ...next, kind: ready ? "draft" : next.kind, label: `準備中（${ready ? "下書きを外せる" : next.label}、最終更新日 ${updated}）` };
+}
+
+function nextTurn(api: Api, pr: GitHubPull, required: ReturnType<typeof requiredSources>): Turn {
   if (pr.state === "closed") return { kind: "closed", active: false, label: pr.merged_at ? "マージ済み" : "終了" };
-  if (pr.draft === true) {
-    const date = Date.parse(pr.updated_at);
-    const updated = Number.isFinite(date) ? localDate(date) + " JST" : "確かめられない";
-    return { kind: "draft", active: false, label: `止まっている下書き（最終更新日 ${updated}）` };
-  }
-  const active = pr.state === "open" && pr.draft === false;
+  const active = pr.state === "open" && typeof pr.draft === "boolean";
   const unknown = (reason: string): Turn => ({ kind: "unknown", active, label: `確かめられない（${reason}）` });
   if (!active) return unknown("PR の状態または下書きの区別が不明");
   if (!pr.base?.ref || !sha.test(pr.base.sha) || !sha.test(pr.head?.sha)) return unknown("base または head が不明");
@@ -201,15 +206,16 @@ export function turn(api: Api, pr: GitHubPull, required: ReturnType<typeof requi
     const currentStack = current.stack ?? null;
     const sameStack = stack === null ? currentStack === null :
       currentStack?.base?.ref === stack.base.ref && currentStack.position === stack.position && currentStack.size === stack.size;
-    if (current.number !== pr.number || current.state !== "open" || current.draft !== false ||
+    if (current.number !== pr.number || current.state !== "open" || current.draft !== pr.draft ||
         current.head.sha !== head || current.base.ref !== pr.base.ref || current.base.sha !== pr.base.sha ||
         !sameStack || current.body !== pr.body) {
-      return { ...unknown("取得中に PR が変更された"), active: current.state === "open" && current.draft === false };
+      return { ...unknown("取得中に PR が変更された"), active: current.state === "open" };
     }
     if (current.changed_files !== files.length) return unknown("変更ファイルの件数が合わない");
     if (current.mergeable === false) return { kind: "author", active, label: "競合の解消待ち" };
     if (current.mergeable !== true || !current.mergeable_state || current.mergeable_state === "unknown") return unknown("マージ可否が不明");
-    if (current.mergeable_state !== "clean") return { kind: "author", active, label: "マージできない状態" };
+    // 下書きは、条件がそろっていても clean にならないことがある。
+    if (!pr.draft && current.mergeable_state !== "clean") return { kind: "author", active, label: "マージできない状態" };
     const position = stack ? `（Stacked PR の ${stack.position}/${stack.size}。一番上からまとめてマージ）` : "";
     return { kind: "manager", active, label: `管理者のマージ待ち${position}` };
   } catch (error) {
