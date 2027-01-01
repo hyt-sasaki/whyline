@@ -21,7 +21,7 @@ const workflows = ".github/workflows/";
 const exceptions = {
   "node:child_process": [
     "src/main.ts", "src/kernel/changes.ts", "src/tools/test.ts", "dev/", "apm/.apm/hooks/", "config/layers/",
-    "fixtures/policy.test.ts", workflows + "required-checks.ts", workflows + "ruleset-apply.ts",
+    "fixtures/id-body.test.ts", "fixtures/policy.test.ts", workflows + "required-checks.ts", workflows + "ruleset-apply.ts",
     workflows + "check-workflows.test.ts", workflows + "ruleset-apply.test.ts",
   ],
   "node:module": ["dev/deps-diff.ts"],

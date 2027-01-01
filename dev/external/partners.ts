@@ -29,7 +29,7 @@ export const partners: Partner[] = [
   ] },
   { name: "GitHub Pages", places: ["dev/dashboard/state.ts"] },
   { name: "CUE", commands: ["cue"], places: [
-    workflows + "required-checks.ts", workflows + "review-route.yml",
+    workflows + "required-checks.ts", workflows + "review-route.yml", "fixtures/id-body.test.ts",
   ] },
   { name: "git", commands: ["git"], places: [
     workflows + "ruleset-apply.ts", workflows + "review-route.yml", policy,
