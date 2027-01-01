@@ -1,9 +1,9 @@
-// 例に書いていない組み合わせで、コマンドの読み取りが抜けるのを見つける（DEC-p6sd）。
+// 例に書いていない組み合わせで、コマンドの読み取りが抜けるのを見つける（#642）。
 // 前に付けるコマンドと、シェルに文字列で渡す書き方を、種から決めた順に重ねる。落ちたら、同じ組み合わせが必ず再現する。
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
-import { shellInput, shellPaths } from "../src/external/shell.ts";
+import { shellInput, shellPaths } from "../../src/external/shell.ts";
 
 const here = "/w/a/b/c/d/e/f";
 
