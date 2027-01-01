@@ -13,6 +13,7 @@ import { promisify } from "node:util";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as guard } from "../../src/tools/guard.ts";
 import { exportCue } from "../external/cue.ts";
+import { copyForPack } from "../kit/pack-copy.ts";
 import { sandbox } from "../sandbox.ts";
 
 const kit = join(import.meta.dirname, "../..");
@@ -156,7 +157,8 @@ test("whyline-start switches to ESM and runs a pending import.meta test after np
   }
 
   // Serve only the documented asset. Never execute Markdown or contact GitHub.
-  const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: kit, encoding: "utf8" });
+  using copy = copyForPack(kit);
+  const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: copy.path, encoding: "utf8" });
   const tarball = join(dir, packed.trim());
   const archive = readFileSync(tarball);
   const path = download.replace(placeholder, tag);
