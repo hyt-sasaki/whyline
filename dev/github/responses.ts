@@ -10,6 +10,8 @@ export type Issue = {
   issue_dependencies_summary?: { blocked_by: number };
 };
 
+export type Comment = { user: { login: string } | null; body: string | null; created_at: string };
+
 export type GitHubPull = Pick<Issue, "number" | "node_id" | "title" | "state" | "milestone" | "body" | "labels"> & {
   draft: boolean; updated_at: string; merged_at: string | null; head: { sha: string }; base: { ref: string; sha: string };
   stack?: { id: number; base: { ref: string }; position: number; size: number } | null;
