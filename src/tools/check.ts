@@ -72,9 +72,9 @@ export async function check(args: string[]) {
       const shown = rows.map((file) => `git show ${committed.fork}:${file}`).join("、");
       violations.push({
         rule: "SPEC-5tdj", id: "paths",
-        message: "基点にあったパスの分類（paths）が、手元に 1 行もありません。検査側と実装側を同じ差分で変えても、止まらなくなります。",
+        message: "比較元のコミットにあったパスの分類（paths）が、手元に 1 行もありません。検査側と実装側を同じ差分で変えても、止まらなくなります。",
         fix: rows.length
-          ? `${rows.join("、")} に、基点の paths の行を戻してください。基点の行は ${shown} で見られます。`
+          ? `${rows.join("、")} に、比較元のコミットの paths の行を戻してください。比較元のコミットの行は ${shown} で見られます。`
             + "当たるファイルがなくなった行は、ほかの行が 1 行でも残るなら消せます。"
           : `${changed.join("、")} を足したか変えたことで、paths の行がすべて無効になりました。行がまた有効になるように直してください。`,
       });
