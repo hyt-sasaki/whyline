@@ -48,6 +48,12 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
     ["ファイルの初めで終わらせる", edited(swap("const cases", "process.exit(0);\nconst cases")), { shared: [file] }],
     ["assert を別のものに替える", edited(swap('"node:assert/strict"', '"./fake.ts"')),
       { shared: [`${file}（assert の import の相手を node:assert/strict から ./fake.ts に）`] }],
+    ["assert の関数を、同じ名前のまま緩いものに替える", found({ [file]: {
+      before: 'import { deepStrictEqual as equal } from "node:assert";\n', after: 'import { deepEqual as equal } from "node:assert";\n',
+    } }), { shared: [`${file}（equal の import の相手を node:assert の deepStrictEqual から node:assert の deepEqual に）`] }],
+    ["文字列の中の、記号の隣の空白を変える", found({ [file]: {
+      before: 'test("値", () => { assert.equal(run(), "a ,b"); });\n', after: 'test("値", () => { assert.equal(run(), "a,b"); });\n',
+    } }), { changed: here("値") }],
     ["題名だけを変える", edited(swap('"足し算"', '"たし算"')), { deletedTests: here("足し算", "（題名だけを「たし算」に変えた）") }],
     ["ファイルを消す", found({ [file]: { before: source } }), {
       deletedFiles: [`${file}（11 行）`],

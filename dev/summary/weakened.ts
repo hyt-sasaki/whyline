@@ -29,15 +29,26 @@ type Parsed = { tests: Map<string, Test>; rest: string; imports: Map<string, str
 /** コメントと、文字列の外の空白の違いを除く。 */
 function plain(source: string, skip: [number, number][], from: number, to: number) {
   let text = "";
+  let code = "";
   let at = from;
+  // 空白をそろえるのは文字列の外だけ。文字列の中の空白は、比べる値の違いになる。
+  const flush = () => {
+    text += code.replace(/\s+/g, " ").replace(/\s+([,)\]}])|([([{])\s+/g, "$1$2");
+    code = "";
+  };
   for (const [start, end] of skip) {
     if (start < at || end > to) continue;
-    text += source.slice(at, start).replace(/\s+/g, " ");
+    code += source.slice(at, start);
     // 文字列はそのまま残し、コメントは消す。
-    if (/^["'`]/.test(source.slice(start, start + 1))) text += source.slice(start, end);
+    if (/^["'`]/.test(source.slice(start, start + 1))) {
+      flush();
+      text += source.slice(start, end);
+    }
     at = end;
   }
-  return (text + source.slice(at, to).replace(/\s+/g, " ")).replace(/\s+([,)\]}])|([([{])\s+/g, "$1$2").trim();
+  code += source.slice(at, to);
+  flush();
+  return text.trim();
 }
 
 const testCall = /^(?:(?:test|it|describe|suite)|[\w$]+\.(?:test|it|describe|suite))(?:\.(skip|todo|only))?$/;
@@ -57,7 +68,11 @@ function parse(path: string, source: string | undefined): Parsed {
     Literal: node => { if (typeof node.value === "string") kept.push([node.start, node.end]); },
     TemplateLiteral: node => { kept.push([node.start, node.end]); },
     ImportDeclaration: node => {
-      for (const { local } of node.specifiers) imports.set(local.name, node.source.value);
+      for (const specifier of node.specifiers) {
+        // 同じ相手から、別の名前の関数を同じ名前で使う変更も見分ける。
+        const name = specifier.type === "ImportSpecifier" ? ` の ${text(specifier.imported)}` : "";
+        imports.set(specifier.local.name, node.source.value + name);
+      }
     },
     CallExpression: node => {
       const callee = text(node.callee);
