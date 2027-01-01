@@ -65,7 +65,7 @@ function follow(a: Tree, b: Tree, fix: string, left: Set<string>) {
   return !left.size && !keys(current.rows, b.rows).length && !keys(current.files, b.files).length;
 }
 
-test("every mixed change of two rows, their files, a rule and an implementation has a working split", (t) => {
+test("分類の 2 行、そのファイル、ルール、実装をどう組み合わせて変えても、混ざった変更には、実際に通る分け方を案内する", (t) => {
   const classes = [undefined, "check", "impl", "free"] as const;
   const tables = classes.flatMap((parent) => classes.map((child) => ({
     ...fixed, ...(parent && { "p/": parent }), ...(child && { "p/a/": child }),
@@ -104,7 +104,7 @@ test("every mixed change of two rows, their files, a rule and an implementation 
   assert.deepEqual({ mixed, missing, stopped }, { mixed: 8005, missing: 0, stopped: 0 }, first);
 });
 
-test("all nested folders can land as checks before their new implementation rows", () => {
+test("検査側のフォルダーの下に実装側のフォルダーをいくつ足しても、ファイルを先に、分類の行を後に入れる分け方で通る", () => {
   const a: Tree = { rows: fixed, files: { "src/s": "o", "rules/r": "o" } };
   const b: Tree = { rows: { ...fixed }, files: { "src/s": "m", "rules/r": "m" } };
   for (let i = 0; i < 19; i++) {
@@ -117,7 +117,7 @@ test("all nested folders can land as checks before their new implementation rows
   assert.ok(follow(a, b, fix, new Set(d.sides.keys())), fix);
 });
 
-test("do not recommend an invalid order when both retained sibling rows need their only file", () => {
+test("分類の行を残したまま、その行のただ 1 つのファイルを両側で消したときは、通らない順番を案内しない", () => {
   const rows = { ...fixed, "p/app/": "impl", "p/test/": "check" } as const;
   const a: Tree = { rows, files: { "p/app/a": "o", "p/test/t": "o" } };
   const b: Tree = { rows, files: {} };
