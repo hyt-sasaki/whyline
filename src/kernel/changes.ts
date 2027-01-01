@@ -102,14 +102,16 @@ export function pathClasses({ fork }: Pick<CommittedChanges, "fork">, paths: Rec
   if (Object.keys(paths).length) return { state: "present" };
   // 足しただけのファイルも、ほかのファイルの行を無効にできる。変わったファイルの種類からは、比較元のコミットに行があったかを推測しない。
   const { regular } = trackedFiles(fork);
-  if (!losesPaths(withWorktree(fork, (dir) => readTableIn(dir, regular)).paths, paths)) return { state: "absent" };
+  // ls-tree はいまのフォルダーから見たパスを返すので、読む所もそろえる。
+  const folder = git("rev-parse", "--show-prefix").trimEnd();
+  if (!losesPaths(withWorktree(fork, (dir) => readTableIn(join(dir, folder), regular)).paths, paths)) return { state: "absent" };
   // まだコミットしていない新しいファイルは git diff に出ない。
-  const changed = [...nulList(git("diff", "--name-only", "--no-renames", "-z", fork, "--", "ledger")),
+  const changed = [...nulList(git("diff", "--relative", "--name-only", "--no-renames", "-z", fork, "--", "ledger")),
     ...nulList(git("ls-files", "--others", "-z", "--", "ledger"))].filter((file) => file.endsWith(".cue"));
   // ほかのファイルの定義を使うファイルは単独で読めないので、候補に残す。
   const rows = changed.filter((file) => {
     if (!regular.has(file)) return false;
-    const table = readCueFile(git("show", fork + ":" + file));
+    const table = readCueFile(git("show", fork + ":./" + file));
     return !table || Object.keys(table.paths ?? {}).length > 0;
   });
   return { state: "removed", rows, changed };
@@ -204,9 +206,13 @@ export function changedDefinition(
     if (side) changed.push([path, side]);
   }
   if (onMixed && mixed([...sides.values()], diff.rows)) {
+    const table = readTable(files);
     // Even an unchanged table can have an empty nested row that needs its first file.
-    const start = diff.rows ? diff.before : { ...diff.before, table: readTable(files) };
-    onMixed(splitFix(sides, diff.rows, start, diff.after, oldSide));
+    const start = diff.rows ? diff.before : { ...diff.before, table };
+    // 分類を 1 行も残さない差分は、どう分けても最後の回が SPEC-5tdj の違反になるので、順番を出さない。
+    onMixed(losesPaths(diff.before.table.paths, table.paths)
+      ? "分類を 1 行も残さない差分は、分けても main に入れられません。先に、比較元のコミットにあった分類の行を 1 行以上戻してから、whyline check をもう一度実行してください。"
+      : splitFix(sides, diff.rows, start, diff.after, oldSide));
   }
   return changed.length ? `package ledger\nchanged: ${JSON.stringify(Object.fromEntries(changed))}\n` : "";
 }
