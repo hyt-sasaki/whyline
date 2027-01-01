@@ -2,8 +2,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readCue } from "../external/cue.ts";
-import { parseScript } from "../external/script-ast.ts";
 import { whylineUsage } from "../external/whyline-usage.ts";
+import { readSource } from "./source.ts";
 
 const root = join(import.meta.dirname, "../..");
 
@@ -39,20 +39,16 @@ function declarations(dir: string): Entries {
   const files = readdirSync(out, { recursive: true, encoding: "utf8" }).filter(file => file.endsWith(".d.ts")).sort();
   for (const file of files) {
     const source = readFileSync(join(out, file), "utf8");
-    const { body } = parseScript(file, source).program;
-    // 同じ名前のまま別の型を import すると、宣言の文は変わらない。宣言が使う名前ごとに、import の相手を添える。
-    const imports = body.flatMap(node => node.type !== "ImportDeclaration" ? [] : node.specifiers.map(specifier => ({
-      local: specifier.local.name,
-      from: node.source.value + (specifier.type === "ImportSpecifier" ? ` の ${source.slice(specifier.imported.start, specifier.imported.end)}` : ""),
-    })));
-    for (const node of body) {
+    const path = `src/${file.replace(/\.d\.ts$/, ".ts")}`;
+    const { ast, plain, importsIn } = readSource(path, source);
+    for (const node of ast.program.body) {
       if (node.type === "ImportDeclaration") continue;
-      const text = source.slice(node.start, node.end).replace(/\s+/g, " ");
+      const text = plain(node.start, node.end);
       const name = /^(?:export )?(?:default )?(?:declare )?(?:async )?(?:abstract )?(?:function|const|let|class|interface|type|enum|namespace) ([\w$]+)/.exec(text)?.[1];
       if (!name && text === "export {};") continue;
-      const key = `src/${file.replace(/\.d\.ts$/, ".ts")} の ${name ?? "再公開"}`;
-      const words = new Set(text.match(/[\w$]+/g));
-      const used = imports.filter(({ local }) => words.has(local)).map(({ local, from }) => `${local} は ${from}`);
+      const key = `${path} の ${name ?? "再公開"}`;
+      // 宣言が使う名前ごとに、import の相手を添える。
+      const used = [...importsIn(text)].map(([name, from]) => `${name} は ${from}`);
       entries.set(key, [entries.get(key), text, used.length ? `（${used.join("、")}）` : ""].filter(Boolean).join(" "));
     }
   }

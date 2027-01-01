@@ -47,7 +47,7 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
     ["例を 1 行消す", edited(swap(', ["b", 2]', "")), { shared: [file] }],
     ["ファイルの初めで終わらせる", edited(swap("const cases", "process.exit(0);\nconst cases")), { shared: [file] }],
     ["assert を別のものに替える", edited(swap('"node:assert/strict"', '"./fake.ts"')),
-      { shared: [`${file}（assert の import の相手を node:assert/strict から ./fake.ts に）`] }],
+      { shared: [`${file}（assert の import の相手を node:assert/strict から dev/fake.ts に）`] }],
     ["assert の関数を、同じ名前のまま緩いものに替える", found({ [file]: {
       before: 'import { deepStrictEqual as equal } from "node:assert";\n', after: 'import { deepEqual as equal } from "node:assert";\n',
     } }), { shared: [`${file}（equal の import の相手を node:assert の deepStrictEqual から node:assert の deepEqual に）`] }],
@@ -56,9 +56,9 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
     } }), { changed: here("値") }],
     ["正規表現の中の空白だけを変える", found({ [file]: { before: 'test("値", () => { assert.doesNotMatch(run(), /git push /); });\n', after: 'test("値", () => { assert.doesNotMatch(run(), /git push  /); });\n' } }), { changed: here("値") }],
     ["名前を受け取らない import を足す", edited(swap("const cases", 'import "./stub.ts";\nconst cases')),
-      { shared: [`${file}（import "./stub.ts" を足した）`] }],
+      { shared: [`${file}（import "dev/stub.ts" を足した）`] }],
     ["名前を受け取らない import を消す", found({ [file]: { before: 'import "./setup.ts";\n' + source, after: source } }),
-      { shared: [`${file}（import "./setup.ts" を消した）`] }],
+      { shared: [`${file}（import "dev/setup.ts" を消した）`] }],
     ["題名だけを変える", edited(swap('"足し算"', '"たし算"')), { deletedTests: here("足し算", "（題名だけを「たし算」に変えた）") }],
     ["ファイルを消す", found({ [file]: { before: source } }), {
       deletedFiles: [`${file}（11 行）`],
@@ -71,6 +71,13 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
     ["別のファイルに移して中身を変える", found({
       [file]: { before: source }, "dev/b.test.ts": { after: swap("run(1), 2", "2, 2") },
     }), { deletedFiles: [`${file}（11 行）`], changed: ["dev/b.test.ts「足し算」"] }],
+    ["別のファイルに移して、assert を緩いものに替える", found({
+      [file]: { before: source }, "dev/c/b.test.ts": { after: swap('"node:assert/strict"', '"node:assert"').replace("./a.ts", "../a.ts") },
+    }), { deletedFiles: [`${file}（11 行）`], changed: ["足し算", "外側", "`例 ${name}`"]
+      .map(name => `dev/c/b.test.ts「${name}」（assert の import の相手を node:assert/strict から node:assert に）`) }],
+    ["別のファイルに移して、初めに終わらせる", found({
+      [file]: { before: source }, "dev/b.test.ts": { after: swap("const cases", "process.exit(0);\nconst cases") },
+    }), { deletedFiles: [`${file}（11 行）`], shared: ["dev/b.test.ts"] }],
     ["違反の例を消す", found({ "fixtures/SPEC-0001/bad.json": { before: "{}\n" } }), { deletedFiles: ["fixtures/SPEC-0001/bad.json（1 行）"] }],
     ["共通の準備を変える", found({ "acceptance/run.ts": { before: "a", after: "b" } }), { shared: ["acceptance/run.ts"] }],
     ["受け入れテストを .gitignore に足す", found({ ".gitignore": { before: "dist/\n", after: "dist/\n# 説明\nacceptance/*.test.ts\n" } }),
@@ -110,6 +117,7 @@ test("summary:diff は、公開する形、コマンド、要件の前後を出�
       "src/main.ts": main("cannot evaluate: Usage: whyline init | whyline check"),
       "src/a.ts": "export function kept(a: number) { return a; }\nexport function grown(a: string) { return a; }\nexport const gone = 1;\n",
       "src/b.ts": input("Stats"),
+      "src/c.ts": 'export type Mark = "a  b";\n',
       "apm/SKILL.md": "a\n",
     },
     change: {
@@ -117,6 +125,7 @@ test("summary:diff は、公開する形、コマンド、要件の前後を出�
       "src/main.ts": main("cannot evaluate: Usage: whyline init | whyline check [--base <ref>]"),
       "src/a.ts": "export function kept(a: number) { return a + 1; }\nexport function grown(a: string, b = 1) { return a + b; }\n",
       "src/b.ts": input("BigIntStats"),
+      "src/c.ts": 'export type Mark = "a b";\n',
       "apm/SKILL.md": "a\nb\n",
     },
   });
@@ -127,7 +136,7 @@ test("summary:diff は、公開する形、コマンド、要件の前後を出�
   assert.equal(status, 0, stdout + stderr);
   assert.match(stdout, /- 消したテストのファイル：0 件\n/);
   assert.match(stdout, /- なくなったもの：1 件\n {2}- src\/a\.ts の gone：/);
-  assert.match(stdout, /- 変わったもの：3 件\n {2}- コマンド whyline check\n {2}- src\/a\.ts の grown\n {2}- src\/b\.ts の size\n/);
+  assert.match(stdout, /- 変わったもの：4 件\n {2}- コマンド whyline check\n {2}- src\/a\.ts の grown\n {2}- src\/b\.ts の size\n {2}- src\/c\.ts の Mark\n/);
   assert.match(stdout, /^- .*grown\(a: string\): string;\n\+ .*grown\(a: string, b\?: number\): string;$/m);
   assert.match(stdout, /^- .*（Input は node:fs の Stats）\n\+ .*（Input は node:fs の BigIntStats）$/m);
   assert.match(stdout, /apm\/SKILL\.md（\+1 −0 行）/);

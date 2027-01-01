@@ -1,4 +1,5 @@
-import { parseScript, visit } from "../external/script-ast.ts";
+import { visit } from "../external/script-ast.ts";
+import { readSource, swapped } from "./source.ts";
 
 /** 1 つのファイルの前後の中身。なければ undefined。 */
 export type Change = { before?: string; after?: string };
@@ -23,61 +24,20 @@ const settings = new RegExp("^(?:rules|policy|config|\\.github|\\.codex|\\.claud
 export const pendingMarker = /^ledger\/pending\/(.+)\.cue$/;
 const script = /\.[cm]?[jt]s$/;
 
-type Test = { name: string; top: boolean; flags: Set<string>; lines: number; text: string };
+type Test = { name: string; top: boolean; flags: Set<string>; lines: number; text: string; imports: Map<string, string> };
 type Parsed = { tests: Map<string, Test>; rest: string; imports: Map<string, string>; effects: Set<string> };
-
-type Part = { start: number; end: number; comment: boolean };
-
-/** コメントと、文字列や正規表現の外の空白の違いを除く。 */
-function plain(source: string, parts: Part[], from: number, to: number) {
-  let text = "";
-  let code = "";
-  let at = from;
-  // 空白をそろえるのは文字列と正規表現の外だけ。中の空白は、比べる値の違いになる。
-  const flush = () => {
-    text += code.replace(/\s+/g, " ").replace(/\s+([,)\]}])|([([{])\s+/g, "$1$2");
-    code = "";
-  };
-  for (const { start, end, comment } of parts) {
-    if (start < at || end > to) continue;
-    code += source.slice(at, start);
-    if (!comment) {
-      flush();
-      text += source.slice(start, end);
-    }
-    at = end;
-  }
-  code += source.slice(at, to);
-  flush();
-  return text.trim();
-}
 
 const testCall = /^(?:(?:test|it|describe|suite)|[\w$]+\.(?:test|it|describe|suite))(?:\.(skip|todo|only))?$/;
 const flagOption = /\b(skip|todo|only)\b\s*(?::\s*(?!false\b)|[,}])/g;
 
 function parse(path: string, source: string | undefined): Parsed {
   const tests = new Map<string, Test>();
-  const imports = new Map<string, string>();
-  const effects = new Set<string>();
-  if (source === undefined || !script.test(path)) return { tests, imports, effects, rest: source ?? "" };
-  const ast = parseScript(path, source);
-  const { program, comments } = ast;
-  const kept: Part[] = comments.map(({ start, end }) => ({ start, end, comment: true }));
+  if (source === undefined || !script.test(path)) return { tests, imports: new Map(), effects: new Set(), rest: source ?? "" };
+  const { ast, imports, effects, plain, importsIn } = readSource(path, source);
   const calls: { start: number; title: number; end: number; test: Test }[] = [];
   const open: { start: number; test: Test }[] = [];
   const text = (node: { start: number; end: number }) => source.slice(node.start, node.end);
   visit(ast, {
-    Literal: ({ start, end }) => { kept.push({ start, end, comment: false }); },
-    TemplateLiteral: ({ start, end }) => { kept.push({ start, end, comment: false }); },
-    ImportDeclaration: node => {
-      // 名前を受け取らない import は、読み込むだけでテストの動きを変えられる。
-      if (!node.specifiers.length) effects.add(node.source.value);
-      for (const specifier of node.specifiers) {
-        // 同じ相手から、別の名前の関数を同じ名前で使う変更も見分ける。
-        const name = specifier.type === "ImportSpecifier" ? ` の ${text(specifier.imported)}` : "";
-        imports.set(specifier.local.name, node.source.value + name);
-      }
-    },
     CallExpression: node => {
       const callee = text(node.callee);
       const inside = open.at(-1)?.test;
@@ -95,23 +55,25 @@ function parse(path: string, source: string | undefined): Parsed {
       for (const option of node.arguments) {
         if (option.type === "ObjectExpression") for (const [, flag] of text(option).matchAll(flagOption)) flags.add(flag);
       }
-      const test = { name: key, top: open.length === 0, flags, lines: lines(text(node)), text: "" };
+      const test = { name: key, top: open.length === 0, flags, lines: lines(text(node)), text: "", imports };
       tests.set(key, test);
       open.push({ start: node.start, test });
       calls.push({ start: node.start, title: first.end, end: node.end, test });
     },
     "CallExpression:exit": node => { if (open.at(-1)?.start === node.start) open.pop(); },
   });
-  kept.sort((a, b) => a.start - b.start || b.end - a.end);
-  for (const { title, end, test } of calls) test.text = plain(source, kept, title, end);
+  for (const { title, end, test } of calls) {
+    test.text = plain(title, end);
+    test.imports = importsIn(test.text);
+  }
   const outside: string[] = [];
   let at = 0;
-  const cuts = [...program.body.filter(node => node.type === "ImportDeclaration"), ...calls.filter(call => call.test.top)];
+  const cuts = [...ast.program.body.filter(node => node.type === "ImportDeclaration"), ...calls.filter(call => call.test.top)];
   for (const { start, end } of cuts.sort((a, b) => a.start - b.start)) {
-    outside.push(plain(source, kept, at, start));
+    outside.push(plain(at, start));
     at = end;
   }
-  outside.push(plain(source, kept, at, source.length));
+  outside.push(plain(at, source.length));
   return { tests, imports, effects, rest: outside.filter(part => !/^[\s);]*$/.test(part)).join("\n") };
 }
 
@@ -122,6 +84,7 @@ export function weakened(changes: Map<string, Change>): Weakened {
   const result = Object.fromEntries(Object.keys(headings).map(key => [key, [] as string[]])) as Weakened;
   let added: { path: string; test: Test }[] = [];
   const gone: { path: string; test: Test }[] = [];
+  const files = new Map<string, { old: Parsed; now: Parsed }>();
   for (const [path, { before, after }] of changes) {
     const marker = pendingMarker.exec(path);
     if (marker && before === undefined) result.pending.push(marker[1]);
@@ -145,6 +108,7 @@ export function weakened(changes: Map<string, Change>): Weakened {
     }
     const old = parse(path, before);
     const now = parse(path, after);
+    files.set(path, { old, now });
     for (const [name, test] of now.tests) {
       const was = old.tests.get(name);
       if (!was) {
@@ -155,35 +119,41 @@ export function weakened(changes: Map<string, Change>): Weakened {
     }
     for (const [name, test] of old.tests) if (!now.tests.has(name)) gone.push({ path, test });
     if (before === undefined || after === undefined) continue;
-    const swapped = [...old.imports].filter(([name, from]) => now.imports.has(name) && now.imports.get(name) !== from);
-    const notes = [
-      ...swapped.map(([name, from]) => `${name} の import の相手を ${from} から ${now.imports.get(name)} に`),
-      ...[...now.effects.difference(old.effects)].map(from => `import "${from}" を足した`),
-      ...[...old.effects.difference(now.effects)].map(from => `import "${from}" を消した`),
-    ];
-    if (old.rest !== now.rest || notes.length) result.shared.push(path + (notes.length ? `（${notes.join("、")}）` : ""));
+    outside(path, old, now, swapped(old.imports, now.imports));
   }
   // 別のファイルに移したテストと、題名だけを変えたテストを、消したテストと分ける。
+  const renames = new Map<string, string>();
   for (const { path, test } of gone) {
     const same = added.find(other => other.test.name === test.name);
     if (same) {
       added = added.filter(other => other !== same);
-      compare(same.path, test, same.test);
+      compare(same.path, test, same.test, swapped(test.imports, same.test.imports));
+      if (changes.get(path)?.after === undefined && changes.get(same.path)?.before === undefined) renames.set(path, same.path);
       continue;
     }
-    const renamed = added.find(other => other.test.text === test.text);
+    const renamed = added.find(other => other.test.text === test.text && !swapped(test.imports, other.test.imports).length);
     result.deletedTests.push(`${path}「${test.name}」（${renamed ? `題名だけを「${renamed.test.name}」に変えた` : `${test.lines} 行`}）`);
     if (!renamed) continue;
     added = added.filter(other => other !== renamed);
     skips(renamed.path, renamed.test, renamed.test.flags.difference(test.flags));
   }
   for (const { path, test } of added) skips(path, test, test.flags);
+  for (const [from, to] of renames) outside(to, files.get(from)!.old, files.get(to)!.now, []);
   return result;
 
-  function compare(path: string, was: Test, test: Test) {
+  /** テストの外側。移したテストの import は、テストごとに比べるので、swaps に入れない。 */
+  function outside(path: string, old: Parsed, now: Parsed, swaps: string[]) {
+    const notes = [
+      ...swaps,
+      ...[...now.effects.difference(old.effects)].map(from => `import "${from}" を足した`),
+      ...[...old.effects.difference(now.effects)].map(from => `import "${from}" を消した`),
+    ];
+    if (old.rest !== now.rest || notes.length) result.shared.push(path + (notes.length ? `（${notes.join("、")}）` : ""));
+  }
+  function compare(path: string, was: Test, test: Test, swaps: string[] = []) {
     skips(path, test, test.flags.difference(was.flags));
     // 中のテストを変えると外側のテストも変わるので、外側だけを数える。
-    if (test.top && was.text !== test.text) result.changed.push(`${path}「${test.name}」`);
+    if (test.top && (was.text !== test.text || swaps.length)) result.changed.push(`${path}「${test.name}」${swaps.length ? `（${swaps.join("、")}）` : ""}`);
   }
   function skips(path: string, test: Test, flags: Set<string>) {
     if (flags.size) result.skipped.push(`${path}「${test.name}」（${[...flags].join("、")}、${test.lines} 行）`);
