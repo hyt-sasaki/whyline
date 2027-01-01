@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"list"
 	"regexp"
 	"strings"
 )
@@ -28,6 +29,10 @@ import (
 	title: string
 	// 誰が、何に困り、何を得たいか（REQ-7rj7）。要件の文にない場面をどちらに決めるかは、ここから選ぶ
 	need?:        string
+	// 要件の文から読み取れない使われ方と、この GOAL で増えるもの・増やさないもの（REQ-t5kd、SPEC-m3vy）。
+	// direction は、同じ要件を満たす 2 つの作り方から選ぶときだけに使う。機能を足す理由にはしない（DEC-b5hx）
+	usage?:       [#Premise, ...#Premise] & list.MaxItems(4)
+	direction?:   [#Premise, ...#Premise] & list.MaxItems(3)
 	status:       "planned" | "active" | "done" | "dropped"
 	metric:       string
 	budget:       string
@@ -41,6 +46,8 @@ import (
 	confirmed?: [...(#ReqID | #SpecID)]
 	if status == "planned" {after: [_, ...], entry: string}
 }
+// 開発の前提の 1 件。source は出どころ（ID、Issue の番号、ファイル）。confirmed は、人が確認したものだけに書く
+#Premise: {text: string, source: string, confirmed?: true}
 #Group: {kind: "Group", id: #GroupID, title: string, reqs: [...(#ReqID | #SpecID)]}
 #Req: {
 	kind:      "Req"
