@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { TESTED_ID } from "./id.ts";
 import { exportExpression, exportPaths, matchesPendingMarker } from "../external/cue.ts";
 import { git, nulList } from "../external/git.ts";
 
@@ -35,8 +36,15 @@ export function pathMismatches(paths: Record<string, string>, kinds: Record<stri
   return { unmatchedPrefixes, unclassified };
 }
 
+export const PENDING_DIR = "ledger/pending/";
+
+export function pendingMarker(id: string) {
+  return { path: `${PENDING_DIR}${id}.cue`, lines: ["package ledger", `pending: "${id}": true`] };
+}
+
 export function pendingMarkerId(path: string) {
-  return /^ledger\/pending\/((?:REQ|SPEC)-[0-9a-hjkmnp-tv-z]{4})\.cue$/.exec(path)?.[1];
+  if (!path.startsWith(PENDING_DIR)) return;
+  return new RegExp(`^(${TESTED_ID})\\.cue$`).exec(path.slice(PENDING_DIR.length))?.[1];
 }
 
 export function isPendingMarker(path: string, ref?: string) {
