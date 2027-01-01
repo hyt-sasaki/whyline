@@ -94,13 +94,13 @@ function readTableIn(dir: string, files: Set<string>) {
 }
 
 /**
- * パスの分類が、手元にあるか、差分でなくなったか、はじめからないか。なくなったときは、基点で行を書いていたファイル（rows）と、
+ * パスの分類が、手元にあるか、差分でなくなったか、はじめからないか。なくなったときは、比較元のコミットで行を書いていたファイル（rows）と、
  * ledger/ に足したか変えたファイル（changed）も返す。
  */
 export function pathClasses({ fork }: Pick<CommittedChanges, "fork">, paths: Record<string, string>):
   { state: "present" | "absent" } | { state: "removed"; rows: string[]; changed: string[] } {
   if (Object.keys(paths).length) return { state: "present" };
-  // 足しただけのファイルも、ほかのファイルの行を無効にできる。変わったファイルの種類からは、基点に行があったかを推測しない。
+  // 足しただけのファイルも、ほかのファイルの行を無効にできる。変わったファイルの種類からは、比較元のコミットに行があったかを推測しない。
   const { regular } = trackedFiles(fork);
   if (!losesPaths(withWorktree(fork, (dir) => readTableIn(dir, regular)).paths, paths)) return { state: "absent" };
   // まだコミットしていない新しいファイルは git diff に出ない。
