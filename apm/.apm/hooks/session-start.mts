@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 
 // Installed projects use the default. The repository can pass node src/main.ts.
-const [command = "./node_modules/.bin/whyline", ...args] = process.argv.slice(2);
+const [command = "whyline", ...args] = process.argv.slice(2);
 const { status, stdout, stderr } = spawnSync(command, [...args, "query", "roadmap"], {
   encoding: "utf8",
   timeout: 4000,

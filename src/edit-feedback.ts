@@ -18,7 +18,7 @@ async function editFeedback() {
       // Keep each diagnostic with its fix within Claude Code's context limit.
       if (summary.length + details.length + detail.length <= 10_000) details += detail;
     }
-    const cli = import.meta.filename.endsWith(".ts") ? "node src/main.ts" : "./node_modules/.bin/whyline";
+    const cli = import.meta.filename.endsWith(".ts") ? "node src/main.ts" : "whyline";
     const additionalContext = summary + (details || `\n全件は mise exec -- ${cli} check で確認してください。`);
     console.log(notifyAfterEdit(additionalContext));
   }

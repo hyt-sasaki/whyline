@@ -74,6 +74,12 @@ export function readToml(input: string): unknown {
   }));
 }
 
+export function readYaml(file: string): Promise<unknown> {
+  return run("cue", ["export", "yaml:", file, "--out", "json"], output).then(({ stdout }) => JSON.parse(stdout), (error) => {
+    throw isCueDiagnostic(error) ? new Error(error.stderr.trim(), { cause: error }) : cannotStart("cue", error);
+  });
+}
+
 // A diagnostic can mean the file needs other definitions from its package.
 export function readCueFile(input: string): Record<string, unknown> | undefined {
   const result = spawnSync("cue", ["export", "cue:", "-", "--out", "json"], { ...output, input });

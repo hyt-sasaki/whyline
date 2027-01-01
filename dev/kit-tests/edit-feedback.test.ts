@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { GROUP, KIT, REQ, ledger, pathWithoutCue } from "../../acceptance/run.ts";
@@ -9,12 +9,15 @@ import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as check } from "../../src/tools/check.ts";
 import { sandbox } from "../sandbox.ts";
 import { openInput } from "./hook-input.ts";
+import { fromPath, moveToMise } from "./mise-kit.ts";
 
 test("the installed PostToolUse hooks return fixes without blocking edits", () => {
   for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).trim().split("\n")) {
     delete process.env[name];
   }
   sandbox((dir) => {
+    const installed = moveToMise(dir);
+    const bin = join(installed.root, "bin");
     const root = join(dir, "product with spaces");
     const files = readdirSync(dir);
     mkdirSync(root);
@@ -26,12 +29,12 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
     mkdirSync(cwd);
     const nested = join(root, "vendor");
     execFileSync("git", ["init", "-q", "--separate-git-dir", join(root, ".git/vendor"), nested], { cwd: root });
-    const PATH = pathWithoutCue("mise", "sh", "dirname", "readlink");
-    const noCue = pathWithoutCue("node", "sh", "dirname");
+    const mise = fromPath(bin, pathWithoutCue("mise", "sh", "dirname", "readlink"));
+    const noCue = [bin, pathWithoutCue("node", "sh", "dirname", "readlink")].join(delimiter);
     const project = join(root, "ledger/project.cue");
     const script = join(root, ".git/args.mjs");
     writeFileSync(script, "console.error(JSON.stringify(process.execArgv));\n");
-    const flags = nodePermissions(check.category, [realpathSync(root), realpathSync(join(root, "node_modules/@whyline/kit"))]);
+    const flags = nodePermissions(check.category, [realpathSync(root), realpathSync(installed.root)]);
     const NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ""} --import=${pathToFileURL(script).href}`;
 
     const agents = [
@@ -50,7 +53,7 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
         using input = openInput(JSON.stringify({ cwd: from, hook_event_name: "PostToolUse", tool_name, tool_input: {} }));
         const { status, stdout, stderr, error } = spawnSync("sh", ["-c", hooks[0].command], {
           cwd: from, encoding: "utf8", timeout: 10_000,
-          env: { ...process.env, PATH, MISE_TRUSTED_CONFIG_PATHS: root, CLAUDE_PROJECT_DIR, ...extra },
+          env: { ...process.env, ...mise, MISE_TRUSTED_CONFIG_PATHS: root, CLAUDE_PROJECT_DIR, ...extra },
           stdio: [input.fd, "pipe", "pipe"],
         });
         assert.ifError(error);
@@ -68,7 +71,7 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
     });
 
     writeFileSync(project, ledger(REQ, GROUP));
-    const result = spawnSync(join(root, "node_modules/.bin/whyline"), ["check"], { cwd: root, encoding: "utf8" });
+    const result = spawnSync(join(bin, "whyline"), ["check"], { cwd: root, encoding: "utf8" });
     assert.equal(result.status, 1, result.stderr);
     const { rule, id, message, fix } = JSON.parse(result.stdout.split("\n")[0]);
     assert.equal(rule, "REQ-nwaz");
@@ -86,7 +89,7 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
     for (const { run } of agents) {
       const { status, stdout, stderr } = run();
       assert.deepEqual({ status, stderr }, { status: 0, stderr: "" });
-      assert.ok(JSON.parse(stdout).hookSpecificOutput.additionalContext.includes("mise exec -- ./node_modules/.bin/whyline check"));
+      assert.ok(JSON.parse(stdout).hookSpecificOutput.additionalContext.includes("mise exec -- whyline check"));
     }
     execFileSync("git", ["branch", "-m", "topic"], { cwd: root });
     for (const { run } of agents) {
@@ -99,10 +102,12 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
 
 test("the packed CLI and both hooks report an unsupported Node.js even if it rejects the hook options", () => {
   sandbox((root) => {
-    const manifest = join(root, "node_modules/@whyline/kit/package.json");
+    const installed = moveToMise(root);
+    const bin = join(installed.root, "bin");
+    const manifest = join(installed.root, "package.json");
     const pkg = JSON.parse(readFileSync(manifest, "utf8"));
     const requireNode = (node: unknown) => writeFileSync(manifest, JSON.stringify({ ...pkg, engines: { node } }));
-    const check = () => spawnSync(join(root, "node_modules/.bin/whyline"), ["check"], {
+    const check = () => spawnSync(join(bin, "whyline"), ["check"], {
       cwd: root, encoding: "utf8", timeout: 10_000,
     });
     const supported = check();
@@ -119,7 +124,7 @@ test("the packed CLI and both hooks report an unsupported Node.js even if it rej
     mkdirSync(hooks, { recursive: true });
     const script = join(hooks, "guard.sh");
     copyFileSync(join(KIT, "apm/.apm/hooks/guard.sh"), script);
-    const PATH = pathWithoutCue("cue", "sh");
+    const PATH = pathWithoutCue("cue", "sh", "readlink");
     writeFileSync(join(PATH, "node"), `#!/bin/sh
 case "$1" in -*) [ -z "$REJECT_OPTIONS" ] || exit "$REJECT_OPTIONS" ;; esac
 exec "$REAL_NODE" "$@"
@@ -127,8 +132,18 @@ exec "$REAL_NODE" "$@"
     function hook(reject: string, ...args: string[]) {
       return spawnSync("sh", [script, ...args], {
         cwd: root, encoding: "utf8", timeout: 10_000,
-        env: { ...process.env, PATH, REAL_NODE: process.execPath, REJECT_OPTIONS: reject },
+        env: { ...process.env, PATH: [bin, PATH].join(delimiter), REAL_NODE: process.execPath, REJECT_OPTIONS: reject },
       });
+    }
+
+    // mise は、入れていないツールの名前でも shim を置く。shim は mise へのリンクなので、CLI と取り違えない。
+    const shims = join(PATH, "shims");
+    mkdirSync(shims);
+    symlinkSync("/bin/sh", join(shims, "whyline"));
+    for (const args of [[], ["edit-feedback"]]) {
+      const missing = spawnSync("sh", [script, ...args], { cwd: root, encoding: "utf8", env: { ...process.env, PATH: [shims, PATH].join(delimiter) } });
+      assert.deepEqual({ status: missing.status, stdout: missing.stdout }, { status: 1, stdout: "" });
+      assert.match(missing.stderr, /mise install/);
     }
 
     // An unrelated option error must never start the real guard without restrictions.

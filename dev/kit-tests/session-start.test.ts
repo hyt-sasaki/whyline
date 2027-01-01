@@ -5,9 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { openInput } from "./hook-input.ts";
+import { fromPath } from "./mise-kit.ts";
 
 const kit = join(import.meta.dirname, "../..");
-const retry = "whyline の残りの計画を取得できませんでした。ルートで `mise exec -- ./node_modules/.bin/whyline query roadmap` を試してください。";
+const retry = "whyline の残りの計画を取得できませんでした。ルートで `mise exec -- whyline query roadmap` を試してください。";
 const goal = 'nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}';
 
 function checkQuery(cwd: string, args: string[], stdout: string, stderr: string) {
@@ -49,7 +50,8 @@ test("query impact stays silent when no requirements are affected, even if accep
 test("the installed SessionStart commands pass the roadmap or a single explanation", async (t) => {
   using temp = mkdtempDisposableSync(join(tmpdir(), "whyline-session-"));
   const root = temp.path;
-  const env: NodeJS.ProcessEnv = { ...process.env, MISE_TRUSTED_CONFIG_PATHS: root, CLAUDE_PROJECT_DIR: root };
+  const installed = join(root, ".git/cli");
+  const env: NodeJS.ProcessEnv = { ...process.env, ...fromPath(installed), MISE_TRUSTED_CONFIG_PATHS: root, CLAUDE_PROJECT_DIR: root };
   for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).trim().split("\n")) {
     delete env[name];
   }
@@ -86,8 +88,8 @@ test("the installed SessionStart commands pass the roadmap or a single explanati
   const context = (output: string) => JSON.stringify({
     hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: `whyline query roadmap の出力:\n${output}` },
   });
-  const cli = join(root, "node_modules/.bin/whyline");
-  mkdirSync(join(root, "node_modules/.bin"), { recursive: true });
+  const cli = join(installed, "whyline");
+  mkdirSync(installed);
   function query(script: string) {
     writeFileSync(cli, '#!/bin/sh\n[ "$*" = "query roadmap" ] || exit 1\n' + script + "\n", { mode: 0o755 });
   }
