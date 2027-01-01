@@ -202,34 +202,34 @@ nodes: "REQ-w6k2": {
 nodes: "GROUP-qv2f": {
 	kind:  "Group"
 	title: "変更のレビューの区分と `whyline guard`"
-	reqs:  ["SPEC-pjre", "SPEC-6edn", "SPEC-92k8", "REQ-w3ny", "SPEC-8vhv", "REQ-kkd8", "SPEC-2cmn", "SPEC-4vjv", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "SPEC-avk3", "SPEC-7dhv", "REQ-j9tf", "SPEC-hq6t", "SPEC-k602", "SPEC-2g45", "SPEC-b8mt", "SPEC-p8th", "REQ-x7kd", "SPEC-3aqd", "SPEC-8x8h", "SPEC-zvpj", "SPEC-y9eb", "REQ-695g", "SPEC-c8zs"]
+	reqs:  ["SPEC-pjre", "SPEC-6edn", "SPEC-92k8", "REQ-v6hr", "REQ-w3ny", "SPEC-8vhv", "REQ-kkd8", "SPEC-2cmn", "SPEC-4vjv", "SPEC-3a8s", "REQ-2vgv", "REQ-8nye", "SPEC-avk3", "SPEC-7dhv", "REQ-j9tf", "SPEC-hq6t", "SPEC-k602", "SPEC-2g45", "SPEC-b8mt", "SPEC-p8th", "REQ-x7kd", "SPEC-3aqd", "SPEC-8x8h", "SPEC-r6pj", "SPEC-zvpj", "SPEC-y9eb", "REQ-695g", "SPEC-c8zs"]
 }
 
 nodes: "SPEC-pjre": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "whyline route は、基点から HEAD までの差分のパスと大きさだけから、レビューの区分を 1 つ決める。区分は重い順に「全部読む」「要求とテストの差分だけ読む」「読まずにマージ」で、差分が当てはまるうちのいちばん重いものにする。check・hard に当たるパス、SPEC-2cmn で検査側に加えるファイル、どの分類にも当たらないパスは「全部読む」、contract に当たるパスは「要求とテストの差分だけ読む」にする。impl の差分は、大きさが上限を超えるか行数が分からなければ「要求とテストの差分だけ読む」、そうでなければ「読まずにマージ」にする。大きさは行数とバイト数の両方で測り、削除は軽く数え、中身の変わらない移動は数えない。free のパスと、REQ-8nye で実装の PR に許す実装待ちの印の削除は数えない。同じ差分で paths.cue の分類を変えても、区分は軽くならない"
+	statement: "whyline route は、基点から HEAD までの差分のパスだけから、パスごとの読み方と、レビューの区分を 1 つ決める。読み方は重い順に「差分を読む」「要点を読む」「ずれだけ見る」で、paths.cue の reads に書いた先頭のうち、いちばん長く当たるものの値にする。どの先頭にも当たらないパスは「差分を読む」にする。SPEC-2cmn で検査側に加えるファイルは、「ずれだけ見る」に当たっても「差分を読む」にする。基点と HEAD の両方の reads で調べて重いほうを採り、移動は元と先の両方のパスを数える。レビューの区分は、パスごとの読み方のうちいちばん重いものにする。REQ-8nye で実装の PR に許す実装待ちの印の削除は数えない。数えるパスがなければ「ずれだけ見る」にする。差分の大きさでは変えない"
 	verify:    "test"
 	category:  "function"
-	serves:    ["REQ-w3ny", "REQ-kkd8"]
+	serves:    ["REQ-v6hr"]
 }
 
 nodes: "SPEC-6edn": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "whyline route は、区分を route、理由の一覧を reasons に入れた JSON 1 行だけを出し、終了コード 0 で終わる。区分は「全部読む」を read-all、「要求とテストの差分だけ読む」を read-contract、「読まずにマージ」を auto-merge とする。理由は、その区分になったもとのパスか、差分の大きさを含む文にする。基点は whyline check と同じく --base で指定でき、見つからなければ評価できない（終了コード 2）"
+	statement: "whyline route は、区分を route、理由の一覧を reasons、読み方ごとのパスを reads に入れた JSON 1 行だけを出し、終了コード 0 で終わる。区分は「差分を読む」を diff、「要点を読む」を summary、「ずれだけ見る」を drift とする。reads は diff、summary、drift の 3 つの配列を持ち、数えたパスを、その読み方の配列に 1 回ずつパスの順に入れる。理由は、その区分になったもとのパスを含む文にする。基点は whyline check と同じく --base で指定でき、見つからなければ評価できない（終了コード 2）"
 	verify:    "test"
 	category:  "interface"
-	serves:    ["REQ-w3ny"]
+	serves:    ["REQ-v6hr"]
 }
 
 nodes: "SPEC-92k8": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "whyline route に --text を付けると、SPEC-6edn の JSON の代わりに、レビューの区分の名前（「全部読む」「要求とテストの差分だけ読む」「読まずにマージ」のどれか 1 つ）と、JSON の reasons にある理由のすべてを、人が読む文で標準出力に出す。--base と一緒に使え、終了コードと、評価できないときの振る舞いは変わらない"
+	statement: "whyline route に --text を付けると、SPEC-6edn の JSON の代わりに、レビューの区分の名前（「差分を読む」「要点を読む」「ずれだけ見る」のどれか 1 つ）と、JSON の reasons にある理由のすべてを、人が読む文で標準出力に出す。--base と一緒に使え、終了コードと、評価できないときの振る舞いは変わらない"
 	verify:    "test"
 	category:  "interface"
-	serves:    ["REQ-d5fk"]
+	serves:    ["REQ-v6hr"]
 }
 
 nodes: "REQ-w3ny": {
@@ -252,7 +252,7 @@ nodes: "SPEC-8vhv": {
 nodes: "REQ-kkd8": {
 	kind:      "Req"
 	goal:      "GOAL-9bj3"
-	statement: "レビューの区分が「読まずにマージ」で、検査がすべて合格した PR だけを自動でマージする。自動マージは区分を出したコミットにだけ効き、そのあとに push したコミットには効かない"
+	statement: "レビューの区分が「ずれだけ見る」で、検査がすべて合格し、意図のずれの候補が 1 件も残っていない PR だけを自動でマージする。自動マージは区分を出したコミットにだけ効き、そのあとに push したコミットには効かない"
 	verify:    "manual"
 	category:  "function"
 }
@@ -286,7 +286,7 @@ nodes: "SPEC-zvpj": {
 nodes: "SPEC-2cmn": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "検査側のパスと実装側のパスを同じ差分で触ると違反になる。検査側は paths.cue の check・hard・contract に当たるパスで、「全部読む」と「要求とテストの差分だけ読む」の両方のレビューの区分を含む。mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルも検査側に数える。ただし、paths.cue で impl に当たるファイルは、そこから使われても実装側のまま数える。どちらの側にも数えないものは SPEC-y9eb、SPEC-c8zs、SPEC-4vjv に書く。フックの設定から呼ばれるファイルは REQ-2vgv で数える"
+	statement: "検査側のパスと実装側のパスを同じ差分で触ると違反になる。検査側は paths.cue の check・hard・contract に当たるパス。mise のタスク、package.json の scripts から呼ばれるファイルと、受け入れテストが import したり読んだりするファイルも検査側に数える。ただし、paths.cue で impl に当たるファイルは、そこから使われても実装側のまま数える。どちらの側にも数えないものは SPEC-y9eb、SPEC-c8zs、SPEC-4vjv に書く。フックの設定から呼ばれるファイルは REQ-2vgv で数える"
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-8nye", "REQ-2vgv", "REQ-695g"]
@@ -984,7 +984,7 @@ nodes: "REQ-ezm9": {
 nodes: "REQ-fad6": {
 	kind:      "Req"
 	goal:      "GOAL-ajzv"
-	statement: "規則ごとに、差分ごと・マージごと・定期のどれで回すかを設定でき、設定の変更は「全部読む」の区分になる"
+	statement: "規則ごとに、差分ごと・マージごと・定期のどれで回すかを設定でき、設定の変更は「差分を読む」の区分になる"
 	verify:    "test"
 	category:  "interface"
 }
@@ -1159,4 +1159,21 @@ nodes: "SPEC-5tdj": {
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-m6vq"]
+}
+
+nodes: "SPEC-r6pj": {
+	kind:      "Spec"
+	goal:      "GOAL-9bj3"
+	statement: "SPEC-8x8h の違反は、paths.cue の reads に書いた先頭にも同じ条件で出す"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-v6hr"]
+}
+
+nodes: "REQ-v6hr": {
+	kind:      "Req"
+	goal:      "GOAL-m483"
+	statement: "PR を見る人は、変えた場所ごとに、差分、要点、意図とのずれのどれを読めばよいかが分かる"
+	verify:    "test"
+	category:  "function"
 }

@@ -99,7 +99,9 @@ capabilityMap: {
 		{id: "SPEC-q7vt", entry: "whyline test", condition: "出力・終了"},
 		{id: "SPEC-tbfe", entry: "whyline test", condition: "性能・制約"},
 
+		{id: "REQ-v6hr", entry: "whyline route", condition: "正常系"},
 		{id: "SPEC-pjre", entry: "whyline route", condition: "正常系"},
+		{id: "SPEC-r6pj", entry: "whyline route", condition: "境界・状態"},
 		{id: "SPEC-3aqd", entry: "whyline route", condition: "出力・終了"},
 		{id: "SPEC-6edn", entry: "whyline route", condition: "出力・終了"},
 		{id: "SPEC-92k8", entry: "whyline route", condition: "出力・終了"},

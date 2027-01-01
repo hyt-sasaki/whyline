@@ -45,6 +45,13 @@ paths: {
 	".gitignore": "free"
 }
 
+// 読み方（SPEC-pjre）。ここにない場所は「差分を読む」になる。
+reads: {
+	"docs/":     "drift"
+	"README.md": "drift"
+	"LICENSE":   "drift"
+}
+
 // 変更の種類（SPEC-3aqd）。ledger/schema.cue は ledger/ より長く一致する。残りは開発。
 kinds: {
 	"src/":                          "product"
