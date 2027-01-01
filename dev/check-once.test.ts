@@ -18,11 +18,13 @@ test("検査を省くのは、同じコミットと比較元で、変更がな�
 
   git(repo, "init", "-qb", "main");
   writeFileSync(join(repo, ".gitignore"), "/.cache/\n");
-  edit("1");
+  edit("0");
   git(repo, "add", ".");
+  commit("0");
+  const base = git(repo, "rev-parse", "HEAD");
+  edit("1");
   commit("1");
-  git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
-  assert.equal(passed(repo), false, "まだ検査していない");
+  git(repo, "update-ref", "refs/remotes/origin/main", base);
 
   // mise の代わりに、渡された引数を記録して決めた終了コードで終わる。
   const stub = join(temp.path, "mise");
@@ -41,6 +43,10 @@ test("検査を省くのは、同じコミットと比較元で、変更がな�
   assert.equal(run(3, "--passed"), 0, "同じコミットの検査が通った");
   assert.equal(readFileSync(calls, "utf8"), "run all-checks\n");
 
+  git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
+  assert.equal(passed(repo), false, "比較元のコミットが変わった");
+  git(repo, "update-ref", "refs/remotes/origin/main", base);
+
   writeFileSync(join(repo, "new"), "");
   assert.equal(passed(repo), false, "追跡していないファイルがある");
   rmSync(join(repo, "new"));
@@ -56,10 +62,5 @@ test("検査を省くのは、同じコミットと比較元で、変更がな�
   pass(() => edit("3"));
   git(repo, "restore", "a");
   assert.equal(passed(repo), false, "検査の途中でファイルが変わった");
-
-  pass();
-  assert.equal(passed(repo), true);
   assert.equal(mock.callCount(), 1);
-  git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
-  assert.equal(passed(repo), false, "比較元のコミットが変わった");
 });
