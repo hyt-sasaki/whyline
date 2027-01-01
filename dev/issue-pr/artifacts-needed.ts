@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { gitOutput } from "./external/git.ts";
+import { gitOutput } from "../external/git.ts";
 
 const explainerPaths = /^(?:(?:src|dev|acceptance|rules|fixtures|ledger|config|\.github\/workflows)\/|(?:mise\.toml|package\.json)$)/;
 

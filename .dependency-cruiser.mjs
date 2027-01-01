@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { cruise, format } from "dependency-cruiser";
 import extractTSConfig from "dependency-cruiser/config-utl/extract-ts-config";
 import { parseSync } from "oxc-parser";
@@ -7,7 +8,8 @@ import { gitOutput } from "./dev/external/git.ts";
 import { eitherExternal, noNetwork, useExternal } from "./dev/external/partners.ts";
 
 const { options: sharedOptions } = await shared;
-const excluded = /^(?:acceptance\/|\.agents\/|\.claude\/|dev\/.*\.test\.ts$)/;
+// fixtures/project/ と scenarios/ は利用者のリポジトリのサンプルなので、whyline 自身の規則を当てない。
+const excluded = /^(?:\.agents\/|\.claude\/|fixtures\/project\/|scenarios\/)/;
 const options = {
   ...sharedOptions,
   exclude: { path: excluded.source },
@@ -28,7 +30,7 @@ const exceptions = {
   "oxc-parser": ["src/kernel/source-paths.ts", "dev/check-lint-comments.ts", ".dependency-cruiser.mjs"],
   "oxc-resolver": ["src/kernel/source-paths.ts"],
   marked: ["dev/"],
-  "playwright-core": ["dev/check-browser.ts", "dev/dashboard/"],
+  "playwright-core": ["dev/dashboard/"],
   oxlint: ["oxlint.config.ts", "config/layers/oxlint.mjs"],
   "dependency-cruiser": [".dependency-cruiser.mjs", "config/dependency-cruiser.cjs"],
 };
@@ -43,6 +45,8 @@ const nodeExceptions = {
   crypto: ["src/kernel/changes.ts"],
   "test/reporters": ["src/tools/test.ts"],
 };
+// 外部の相手の規則は、受け入れテストと dev/ のテストには当てない。
+const tests = "^(?:acceptance/|dev/.*\\.test\\.ts$)";
 const external = "^(?:src|dev)/external/";
 const packages = "(?:^|/)node_modules/";
 const reexport = { name: "no-external-reexport", severity: "error" };
@@ -74,7 +78,7 @@ const imports = Object.entries(exceptions).map(([name, places]) => ({
   name: "external-" + name.replace("node:", ""),
   severity: "error",
   comment: fix,
-  from: { pathNot: [external, ...at(places)] },
+  from: { pathNot: [external, tests, ...at(places)] },
   to: {
     path: name.startsWith("node:") ? "^(?:node:)?" + name.slice(5) + "$" : packages + RegExp.escape(name) + "/",
     dependencyTypesNot: notImport,
@@ -119,13 +123,13 @@ const ruleSet = {
       name: "other-packages",
       severity: "error",
       comment: fix,
-      from: { pathNot: external },
+      from: { pathNot: [external, tests] },
       to: { path: packages, pathNot: imports.map(rule => rule.to.path), dependencyTypesNot: notImport },
     },
     {
       ...reexport,
       comment: "そのまま再公開するのをやめ、src/ なら src/external/、dev/ なら dev/external/ に用途に合った関数を作って公開する。",
-      from: {},
+      from: { pathNot: tests },
       to: { path: reexportTarget.source, dependencyTypes: ["export"], dependencyTypesNot: undeclared },
     },
     {
@@ -147,7 +151,7 @@ const ruleSet = {
       name: "no-network",
       severity: "error",
       comment: noNetwork,
-      from: {},
+      from: { pathNot: tests },
       to: { path: network },
     },
   ],
@@ -159,6 +163,7 @@ export default ruleSet;
 // 許可された import に限って再公開の有無を補う。export { name } は Oxlint が調べる。
 function checkCombinedExports({ modules, summary }) {
   for (const { source, dependencies } of modules) {
+    if (new RegExp(tests).test(source)) continue;
     const allowed = dependencies.filter(d => d.valid && d.dependencyTypes.includes("import") && reexportTarget.test(d.resolved));
     if (!allowed.length) continue;
     const { program } = parseSync(source, readFileSync(source, "utf8"));
@@ -173,6 +178,34 @@ function checkCombinedExports({ modules, summary }) {
   }
 }
 
+// フォルダーどうしが一周して使い合うと、片方を直すたびに残りも確かめることになる。保守性（CHAR-2dda）を守るため、テストも含めて止める（#511）。
+// 落ちたら、共通の部分を別のフォルダーに移す。例外の一覧は作らない。フォルダーを別々のパッケージに分け、循環を作れなくなったら外す。
+function folderCycles(modules) {
+  const uses = new Map();
+  for (const { source, dependencies } of modules) {
+    for (const { resolved } of dependencies) {
+      const [from, to] = [dirname(source), dirname(resolved)];
+      // ルート直下の設定ファイルは、1 つのまとまりではないので数えない。
+      if (from === to || from === "." || to === ".") continue;
+      if (!uses.has(from)) uses.set(from, new Map());
+      uses.get(from).set(to, [...uses.get(from).get(to) ?? [], `    ${source} → ${resolved}`]);
+    }
+  }
+  const reach = (folder, seen = new Set()) => {
+    for (const next of uses.get(folder)?.keys() ?? []) if (!seen.has(next)) reach(next, seen.add(next));
+    return seen;
+  };
+  const cycles = new Map();
+  for (const [from, targets] of [...uses].sort()) {
+    const loop = [...reach(from)].filter(folder => reach(folder).has(from)).sort().join("、");
+    for (const [to, imports] of [...targets].sort()) {
+      if (reach(to).has(from)) cycles.set(loop, [...cycles.get(loop) ?? [], `  ${from} → ${to}`, ...imports.sort()]);
+    }
+  }
+  return [...cycles].map(([loop, lines]) => `error folder-cycle: 次のフォルダーが、一周して使い合っている：${loop}\n${lines.join("\n")}\n` +
+    "  共通の部分を、どれからも使える別のフォルダーに移す。例外は足さない。\n").join("\n");
+}
+
 export async function check() {
   // ファイルを直接渡すと、解析の起点には exclude と doNotFollow が適用されない。
   const skip = new RegExp(options.doNotFollow.path);
@@ -181,14 +214,15 @@ export async function check() {
   if (!files.length) throw new Error("解析したモジュールが 0 件です。git ls-files と除外条件を確認してください。");
   const tsConfig = extractTSConfig(options.tsConfig.fileName);
   const { output } = await cruise(files, { ruleSet, validate: true }, {}, { tsConfig });
-  for (const root of ["src", "dev"]) {
-    // import 先として名前だけ載ったファイルは解析件数に含めない。
-    if (!output.modules.some(({ source, followable }) => followable !== false && source.startsWith(`${root}/`))) {
-      throw new Error(`解析したモジュールが 0 件です。${root}/ と解析の設定を確認してください。`);
-    }
-  }
+  // import 先として名前だけ載ったファイルは解析件数に含めない。
+  const empty = ["src/", "dev/", "acceptance/", workflows].filter(root =>
+    !output.modules.some(({ source, followable }) => followable !== false && source.startsWith(root)));
+  if (empty.length) throw new Error(`解析したモジュールが 0 件です。${empty.join("、")} と解析の設定を確認してください。`);
   checkCombinedExports(output);
-  return format(output, { outputType: "err-long" });
+  const result = await format(output, { outputType: "err-long" });
+  const cycles = folderCycles(output.modules);
+  // 違反がないときの「no dependency violations found」を、循環の上に出さない。
+  return cycles ? { output: (result.exitCode ? result.output : "") + cycles, exitCode: 1 } : result;
 }
 
 if (import.meta.main) {
