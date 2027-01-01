@@ -22,7 +22,7 @@ function read(issues: Work[0], pulls: Work[1], deps: Record<number, number[]> = 
   const shown = page.match(/<section id="requests">([^]*?)class="places"/)![1];
   const queue = [...shown.matchAll(/<li class="turn-row">[^]*?pull\/(\d+)"[^]*?<\/li>/g)].map(m => Number(m[1]));
   const row = (number: number) => page.match(new RegExp(`<li class="turn-row">(?:(?!</li>)[^])*?pull/${number}"[^]*?</li>`))![0].replace(/<[^>]*>/g, "");
-  return { queue, next: all("next"), waiting: all("waiting"), page, row };
+  return { queue, next: all("next"), waiting: all("waiting"), started: ids(d.changes.ready), page, row };
 }
 const stacked = (number: number, body: string, position: number) =>
   Object.assign(pull(number, `積んだ PR ${position}`, body), { stack: { id: 9, base: { ref: "main" }, position, size: 2 } });
@@ -82,4 +82,10 @@ test("開いている PR を待つ Issue は「待ち」と依存関係に出て
   const after = read(issues, [pull(101, "a", "Refs #30", merged)]);
   assert.deepEqual([after.next, after.waiting], [[30, 40], []]);
   assert.doesNotMatch(after.page, /のマージ待ち/);
+});
+
+test("PR だけを待っていた Issue は、PR が 24 時間以内にマージされたときだけ「始められるようになった」に出る", () => {
+  const issues = [issue(30, "先の作業", 2), issue(40, "PR を待つ", 2, "Blocked by #101")];
+  const started = (hours: number) => read(issues, [pull(101, "a", "Refs #30", new Date(now - hours * 3_600_000).toISOString())]).started;
+  assert.deepEqual([started(23), started(25)], [[40], []]);
 });

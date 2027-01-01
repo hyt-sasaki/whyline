@@ -139,10 +139,12 @@ export function dashboard(api: Api, now: number, source?: Project) {
     const at = Date.parse(time ?? "");
     return at >= now - day && at <= now;
   };
+  const closed = issues.filter(i => recent(i.closed_at));
+  const merged = pulls.filter(p => recent(p.merged_at));
+  const finished = new Set([...closed, ...merged].map(({ number }) => number));
   const changes = {
-    closed: issues.filter(i => recent(i.closed_at)),
-    merged: pulls.filter(p => recent(p.merged_at)),
-    ready: ready.filter(i => recent(i.created_at) || blockers.get(i.number)!.some(n => recent(byId.get(n)?.closed_at))),
+    closed, merged,
+    ready: ready.filter(i => recent(i.created_at) || blockers.get(i.number)!.some(n => finished.has(n))),
   };
   const waiting = open.filter(i => (tree.nodes.get(i.number)!.blockedBy.length || pullsAhead(i).length) && !active.has(i.number));
 
