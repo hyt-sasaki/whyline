@@ -57,7 +57,7 @@ nodes: "SPEC-zs6k": {
 
 nodes: "SPEC-ed56": {
 	kind:      "Spec"
-	goal:      "GOAL-m483"
+	goal:      "GOAL-d61y"
 	statement: "決定の置き換えは、新しい決定の supersedes と古い決定の status（superseded）の両方に書く。片方だけなら違反にする。代わりの決定がなくやめるときも、やめた理由を書いた決定から supersedes で指す。supersedes で指した決定を、同じ決定の depends_on でも指すと違反にする"
 	verify:    "test"
 	category:  "function"
@@ -116,7 +116,7 @@ nodes: "SPEC-fk92": {
 
 nodes: "REQ-6v0f": {
 	kind:      "Req"
-	goal:      "GOAL-m483"
+	goal:      "GOAL-d61y"
 	statement: "whyline のコマンドを実行した人や AI は、その出力だけを読んで、何が起きたかと、次に何をすればよいかが分かる"
 	verify:    "test"
 	category:  "function"
@@ -124,7 +124,7 @@ nodes: "REQ-6v0f": {
 
 nodes: "SPEC-7y50": {
 	kind:      "Spec"
-	goal:      "GOAL-m483"
+	goal:      "GOAL-d61y"
 	statement: "whyline のどのコマンドも、標準出力には 1 行に 1 つの JSON だけを出す。ただし、人が読む文を引数で選んだとき（SPEC-92k8）は除く。標準エラーに文を出すのは、評価できないときの説明（SPEC-fxz3）と、補足の知らせだけにする。うまくいったときは、結果も次にすることも標準エラーに書かない"
 	verify:    "test"
 	category:  "interface"
@@ -133,7 +133,7 @@ nodes: "SPEC-7y50": {
 
 nodes: "SPEC-fxz3": {
 	kind:      "Spec"
-	goal:      "GOAL-m483"
+	goal:      "GOAL-d61y"
 	statement: "whyline が評価できない（SPEC-fk92 の 2）で止まるときは、標準エラーに、起きたことと、次にすることを出す。次にすることには、実行するコマンドか、直すファイルか、付ける引数のどれかを書く。知らないコマンドのときは、使えるコマンドを並べる。ledger/ がないときは、whyline init の実行を書く"
 	verify:    "test"
 	category:  "function"
@@ -142,7 +142,7 @@ nodes: "SPEC-fxz3": {
 
 nodes: "SPEC-fg0f": {
 	kind:      "Spec"
-	goal:      "GOAL-m483"
+	goal:      "GOAL-d61y"
 	statement: "whyline init は、作ったファイル（created）、すでにあって触らなかったファイル（kept）、次にすること（next_step）を持つ JSON 1 行を標準出力に出す。何も作らなかったときも 3 つとも出し、next_step には次に実行するコマンドを書く"
 	verify:    "test"
 	category:  "interface"
@@ -151,7 +151,7 @@ nodes: "SPEC-fg0f": {
 
 nodes: "SPEC-h6pv": {
 	kind:      "Spec"
-	goal:      "GOAL-m483"
+	goal:      "GOAL-d61y"
 	statement: "受け入れテストのファイルを読み込めずに終わったときの違反は、message にファイルのパスと、実行環境が示した理由を書く"
 	verify:    "test"
 	category:  "function"
@@ -160,7 +160,7 @@ nodes: "SPEC-h6pv": {
 
 nodes: "SPEC-32hr": {
 	kind:      "Spec"
-	goal:      "GOAL-m483"
+	goal:      "GOAL-d61y"
 	statement: "REQ か SPEC に結び付く受け入れテストが失敗したときの違反は、message にその REQ か SPEC の文を入れる"
 	verify:    "test"
 	category:  "function"
@@ -169,7 +169,7 @@ nodes: "SPEC-32hr": {
 
 nodes: "SPEC-sp31": {
 	kind:      "Spec"
-	goal:      "GOAL-m483"
+	goal:      "GOAL-d61y"
 	statement: "比べる元のコミットに、同じ ID のテストがあり、実装待ちの印がなければ、そのテストは実装済みとみなす。実装済みのテストが失敗したときは、fix に実装待ちの印の案内を出さない。実装済みでないときと、比べる元が分からないときは、fix に、まだ実装していなければ実装待ちの印を置くことを書く"
 	verify:    "test"
 	category:  "function"
@@ -246,7 +246,7 @@ nodes: "REQ-29tc": {
 
 nodes: "SPEC-v6tn": {
 	kind:      "Spec"
-	goal:      "GOAL-m483"
+	goal:      "GOAL-d61y"
 	statement: "whyline test は、受け入れテストのファイルに飛ばしたテスト（Node.js の skip か todo）が 1 件でもあれば違反にし、ファイルとテストの名前を示す。describe ごと飛ばしたときは、describe の名前を示す。飛ばす理由が書いてあっても、実装待ちの印があっても違反にする。直し方には、テストを動かすことと、実装待ちなら ledger/pending に印を付けることを書く。決まった環境でしか動かないテストも飛ばさず、その環境で whyline test を実行する"
 	verify:    "test"
 	category:  "function"
@@ -373,7 +373,7 @@ nodes: "SPEC-4vjv": {
 
 nodes: "SPEC-3a8s": {
 	kind:      "Spec"
-	goal:      "GOAL-m483"
+	goal:      "GOAL-d61y"
 	statement: "whyline check は、定義ファイルを読めて評価できたとき、違反の有無によらず、コミットの範囲で調べる検査（SPEC-2cmn、SPEC-8x8h、SPEC-zvpj）が見た範囲を標準エラーに出す。範囲は、基点のコミットの ID と HEAD のコミットの ID で示し、コミットしていない変更はこの検査に入っていないことを添える。コミットしていない変更があるかどうかで、この文は変わらない"
 	verify:    "test"
 	category:  "interface"
@@ -433,7 +433,7 @@ nodes: "SPEC-avk3": {
 
 nodes: "SPEC-7dhv": {
 	kind:      "Spec"
-	goal:      "GOAL-m483"
+	goal:      "GOAL-d61y"
 	statement: "whyline guard は、PreToolUse の呼び出しを読み解けないか、編集を止めるか（SPEC-avk3）を判定できないとき、止めずに、終了コード 0 で、理由をエージェントに毎回知らせる（フックの出力の additionalContext）。許可や拒否の答えは付けない。判定が要らない編集（free のパス、分類のないパス、リポジトリの外）では、基点が手元になくても何も出力しない。標準入力が JSON でないなど PreToolUse の呼び出しと分からないときと、guard が途中で落ちたときは、理由を標準エラーに出して終了コード 1 を返す"
 	verify:    "test"
 	category:  "function"
@@ -477,7 +477,7 @@ nodes: "SPEC-k602": {
 
 nodes: "SPEC-2g45": {
 	kind:      "Spec"
-	goal:      "GOAL-m483"
+	goal:      "GOAL-d61y"
 	statement: "whyline guard は、引数が作業フォルダーの外を指すか（SPEC-k602 の outside）を、シンボリックリンクをたどった実体の場所で決める。途中のフォルダーがリンクなら、その先で見る。最後の要素がリンクで、末尾に / がなければ、消えるのはリンクだけなので、リンクの置き場所で見る。まだないパスは、ある所までたどって見る。作業フォルダーをリンクの名前で開いていても、実体で比べる"
 	verify:    "test"
 	category:  "function"
@@ -1242,8 +1242,16 @@ nodes: "SPEC-r6pj": {
 
 nodes: "REQ-v6hr": {
 	kind:      "Req"
-	goal:      "GOAL-m483"
+	goal:      "GOAL-d61y"
 	statement: "PR を見る人は、変えた場所ごとに、差分、要点、意図とのずれのどれを読めばよいかが分かる"
 	verify:    "test"
+	category:  "function"
+}
+
+nodes: "REQ-at3w": {
+	kind:      "Req"
+	goal:      "GOAL-d61y"
+	statement: "whyline とは別のリポジトリにある小さな新規アプリ 1 つで、whyline を使って PR を 10 件マージし、whyline を 2 回更新する。その間に困ったことは、1 件ずつ、直すか見送るかまで決まっている"
+	verify:    "manual"
 	category:  "function"
 }

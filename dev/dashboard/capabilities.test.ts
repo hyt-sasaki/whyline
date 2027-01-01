@@ -58,7 +58,7 @@ test("推定の印を出し、表にない REQ も 1 件ずつ、エスケープ
   assert.deepEqual(ids.sort(), f.project.requirements.map(r => r.id).sort());
   const stateOf = (state: Requirement["state"]) => f.project.requirements.filter(r => r.state === state).length;
   assert.deepEqual([stateOf("tested"), stateOf("confirmed"), stateOf("pending"), stateOf("manual"), stateOf("untested"), stateOf("planned")],
-    [2, 1, 2, 3, 2, 1]);
+    [2, 1, 2, 3, 2, 2]);
 });
 
 test("追加した入口の名前は行と詳細の両方でエスケープする", () => {

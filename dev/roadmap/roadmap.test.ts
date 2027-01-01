@@ -25,7 +25,7 @@ function board() {
     if (method === "GET") {
       const page = Number(new URLSearchParams(path.split("?")[1]).get("page"));
       if (path.startsWith("issues?")) return issues.slice(100 * (page - 1), 100 * page);
-      if (path.startsWith("milestones?")) return Array.from({ length: 7 }, (_, i) => ({ number: i + 1 }));
+      if (path.startsWith("milestones?")) return Array.from({ length: 8 }, (_, i) => ({ number: i + 1 }));
       assert.fail(`unexpected GET ${path}`);
     }
     if (path === "graphql") {
@@ -50,7 +50,7 @@ function board() {
   return { api, issues, writes, body: () => body };
 }
 
-test("ロードマップには Issue の進みだけを、6 つのマイルストーン、9 つのスライス、開発者体験に分けて載せる", () => {
+test("ロードマップには Issue の進みだけを、7 つのマイルストーン、9 つのスライス、開発者体験に分けて載せる", () => {
   const { api, body, writes } = board();
   updateRoadmap(api);
   const text = body();
@@ -59,7 +59,8 @@ test("ロードマップには Issue の進みだけを、6 つのマイルス�
   assert.ok(text.endsWith("<!-- whyline:roadmap -->"));
   const goal = readCue(["ledger/goals.cue", "-e", 'nodes["GOAL-9bj3"]']) as { status: string; due?: string };
   assert.ok(text.includes(`GOAL-9bj3） | ${goal.status} | 1 / 9 | ${goal.due ?? "未定"}`));
-  assert.equal(text.match(/\[M\d\]/g)?.length, 6);
+  assert.deepEqual([...text.matchAll(/\[(M[\d.]+)\]\(\S+\/milestone\/(\d)\)/g)].map(m => m.slice(1)),
+    [["M1", "1"], ["M1.5", "8"], ["M2", "2"], ["M3", "3"], ["M4", "4"], ["M5", "5"], ["M6", "6"]]);
   assert.doesNotMatch(text, /GOAL-4k7m/);
   assert.match(text, /開いている Issue.*は 1 件/);
   assert.deepEqual(text.split("\n").filter(s => s.startsWith("| S")), [

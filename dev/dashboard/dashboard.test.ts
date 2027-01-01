@@ -25,7 +25,7 @@ const text = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim
 test("M1〜M6 の Issue が完了のみでも 0 件でも、管理者の判断・マージと別に集計する", () => {
   const data = dashboard(mapFixture().api, now, source);
   assert.deepEqual(data.board.stages.map(s => [s.number, s.total, s.closed]), [
-    [1, 27, 7], [2, 2, 1], [3, 1, 1], [4, 0, 0], [5, 1, 0], [6, 1, 0],
+    [1, 27, 7], [8, 0, 0], [2, 2, 1], [3, 1, 1], [4, 0, 0], [5, 1, 0], [6, 1, 0],
   ]);
   assert.deepEqual(ids(data.decisions), [60, 63]);
   assert.deepEqual(ids(data.inPlace("管理者の対応待ち")), [101, 102]);
