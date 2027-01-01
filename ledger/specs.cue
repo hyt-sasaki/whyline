@@ -117,7 +117,7 @@ nodes: "REQ-6v0f": {
 nodes: "SPEC-7y50": {
 	kind:      "Spec"
 	goal:      "GOAL-m483"
-	statement: "whyline のどのコマンドも、標準出力には 1 行に 1 つの JSON だけを出す。ただし、人が読む文を引数で選んだとき（SPEC-92k8）は除く。標準エラーには、評価できない理由と補足の知らせだけを文で出し、うまくいったときの結果や次にすることは書かない"
+	statement: "whyline のどのコマンドも、標準出力には 1 行に 1 つの JSON だけを出す。ただし、人が読む文を引数で選んだとき（SPEC-92k8）は除く。標準エラーに文を出すのは、評価できないときの説明（SPEC-fxz3）と、補足の知らせだけにする。うまくいったときは、結果も次にすることも標準エラーに書かない"
 	verify:    "test"
 	category:  "interface"
 	serves:    ["REQ-6v0f"]
