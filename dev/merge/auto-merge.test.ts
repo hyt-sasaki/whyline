@@ -13,7 +13,7 @@ const after = ["check.yml", "dashboard.yml", "roadmap.yml"].map(name =>
   ["POST", `actions/workflows/${name}/dispatches`, { ref: "main" }]);
 
 function ready() {
-  // 公開ページの「管理者の番」の例から始め、GitHub 上の 1 条件だけを変える。
+  // 公開ページの「管理者の対応待ち」の例から始め、GitHub 上の 1 条件だけを変える。
   const board = fixture();
   const pr = board.pulls[1];
   const { number, head: { sha: head }, base: { sha: base } } = pr;

@@ -9,7 +9,10 @@ type Turn = {
   kind: "closed" | "draft" | "author" | "checks" | "review" | "manager" | "unknown";
   active: boolean;
   label: string;
+  failed?: string[];
 };
+
+export const waitingChecks = "検査の成功待ち";
 
 type Check = { __typename: "CheckRun"; name: string; status: string; conclusion: string | null }
   | { __typename: "StatusContext"; context: string; state: string };
@@ -103,7 +106,7 @@ export function turn(api: Api, pr: GitHubPull, required: ReturnType<typeof requi
   if (next.kind === "closed" || pr.draft !== true) return next;
   const date = Date.parse(pr.updated_at);
   const updated = Number.isFinite(date) ? localDate(date) + " JST" : "確かめられない";
-  // 条件がそろっても manager にしない。管理者の番と自動マージは、下書きを外した PR だけを対象にする。
+  // 条件がそろっても manager にしない。管理者の対応待ちと自動マージは、下書きを外した PR だけを対象にする。
   const ready = next.kind === "manager";
   return { ...next, kind: ready ? "draft" : next.kind, label: `準備中（${ready ? "下書きを外せる" : next.label}、最終更新日 ${updated}）` };
 }
@@ -127,7 +130,10 @@ function nextTurn(api: Api, pr: GitHubPull, required: ReturnType<typeof required
   try {
     const facts = readHead(api, pr);
     if (!facts || !facts.state) return unknown("head と検査結果の一致を確認できない");
-    const waiting: Turn = { kind: "checks", active, label: "検査の成功待ち" };
+    const failed = facts.contexts.flatMap(item => item.__typename === "CheckRun"
+      ? item.status === "COMPLETED" && item.conclusion && !["SUCCESS", "SKIPPED", "NEUTRAL"].includes(item.conclusion) ? [item.name] : []
+      : ["FAILURE", "ERROR"].includes(item.state) ? [item.context] : []);
+    const waiting: Turn = { kind: "checks", active, label: waitingChecks, failed: [...new Set(failed)] };
     if (facts.state !== "SUCCESS") return waiting;
     const missing = new Set(required.keys());
     for (const item of facts.contexts) {
