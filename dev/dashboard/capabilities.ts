@@ -1,7 +1,7 @@
 import type { Dashboard } from "./data.ts";
-import { escape } from "./markup.ts";
+import { escape } from "../github/markup.ts";
 import type { MainCheck, Requirement } from "./progress.ts";
-import { localTime } from "./weeks.ts";
+import { localTime } from "../github/dates.ts";
 
 type State = Requirement["state"];
 type Item = Requirement & { stage: string };

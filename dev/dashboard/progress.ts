@@ -5,10 +5,10 @@ import { readCue } from "../external/cue.ts";
 import { git } from "../external/git.ts";
 import { whylineUsage } from "../external/whyline-usage.ts";
 import type { Api } from "../github/api.ts";
+import { sha } from "../github/responses.ts";
 import { readAssignments, tableFile, type Assignments } from "./assignments.ts";
 import { dailyCommits, readHistory, type Counts, type DailyCommits, type History } from "./history.ts";
 import { limitTrends, type LimitTrend } from "./limits.ts";
-import { sha } from "./turn.ts";
 
 type Spec = { serves?: readonly string[]; mark?: "undecided" | "may" };
 export type Requirement = Spec & {

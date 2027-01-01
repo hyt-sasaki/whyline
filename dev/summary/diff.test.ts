@@ -96,7 +96,7 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
     ["検査のスクリプトを緩める、消す", found({
       "dev/check-lint-suppressions.ts": { before: "if (now > base) fail();\n", after: "if (now > base + 10) fail();\n" }, "dev/external/test-time.sh": { before: "a" },
     }), { settings: ["dev/check-lint-suppressions.ts", "dev/external/test-time.sh"] }],
-    ["自動マージの判断に使う関数を変える", found({ "dev/dashboard/turn.ts": { before: "a", after: "b" } }), { settings: ["dev/dashboard/turn.ts"] }],
+    ["自動マージの判断に使う関数を変える", found({ "dev/modules/merge/turn.ts": { before: "a", after: "b" } }), { settings: ["dev/modules/merge/turn.ts"] }],
   ];
   for (const [name, actual, expected] of cases) await t.test(name, () => assert.deepEqual(actual, expected));
 });

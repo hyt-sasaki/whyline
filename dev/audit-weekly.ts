@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { readCue } from "./external/cue.ts";
 import { gitOutput, headCommand } from "./external/git.ts";
+import { sha } from "./github/responses.ts";
 import type { TestTime } from "./weekly-reporter.ts";
 
 export const weeklyHistory = "whyline-weekly.jsonl";
@@ -31,7 +32,7 @@ function milliseconds(value: number): boolean {
 }
 
 function baseline({ ref, commit, startedAt }: Header, tests: TestTime[]): Previous {
-  if (ref !== "origin/main" || typeof commit !== "string" || !/^[0-9a-f]{40}$/.test(commit) ||
+  if (ref !== "origin/main" || typeof commit !== "string" || !sha.test(commit) ||
     typeof startedAt !== "string" || !Number.isFinite(Date.parse(startedAt)) ||
     new Date(startedAt).toISOString().replace(".000Z", "Z") !== startedAt.replace(".000Z", "Z") ||
     !Array.isArray(tests) || !tests.length) throw new Error("週次点検の記録が不正です");

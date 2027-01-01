@@ -24,22 +24,17 @@
       "count": 1
     }
   },
-  "dev/dashboard/fixture.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "dev/dashboard/progress.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "dev/dashboard/turn.ts": {
+  "dev/metrics.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "dev/metrics.ts": {
+  "dev/modules/merge/turn.ts": {
     "no-restricted-imports": {
       "count": 1
     }

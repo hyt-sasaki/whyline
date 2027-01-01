@@ -1,12 +1,13 @@
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
 import { list, repo, repositoryUrl, type Api } from "../github/api.ts";
-import { validId, type GitHubPull } from "../github/responses.ts";
-import { development, localIssues, pinnedIssue, readIssues, roadmap, type Pull } from "../roadmap/roadmap.ts";
-import { readDecision, references } from "../issue-pr/body.ts";
+import { sha, validId, type GitHubPull } from "../github/responses.ts";
+import { readDecision, references } from "../modules/issue-pr/public.ts";
+import { turn } from "../modules/merge/public.ts";
+import { development, localIssues, pinnedIssue, readIssues, roadmap, type Pull } from "../roadmap/public.ts";
 import { dependencyTree, mergeOrder } from "./graph.ts";
-import { place, type Place } from "./place.ts";
-import { day, isDeferred, labeled, needsDecision, weeks } from "./weeks.ts";
-import { sha, turn } from "./turn.ts";
+import { place, withDraft, type Place } from "./place.ts";
+import { day } from "../github/dates.ts";
+import { isDeferred, labeled, needsDecision, weeks } from "./weeks.ts";
 import { count, mainCheck, project, type Project } from "./progress.ts";
 
 type Review = { state: string; commit_id: string | null; submitted_at: string | null };
@@ -79,7 +80,8 @@ export function dashboard(api: Api, now: number, source?: Project) {
     const body = typeof pr.body === "string" ? pr.body : null;
     const targets = references(body, "targets").filter(n => byId.has(n));
     const closes = references(body, "closes").filter(n => byId.has(n));
-    return { ...pr, targets, closes, turn: turn(api, pr, required) };
+    const next = turn(api, pr, required);
+    return { ...pr, targets, closes, turn: { ...next, label: withDraft(pr, next.label) } };
   });
   if (new Set(pulls.map(p => p.number)).size !== pulls.length) throw new Error("PR の番号が重複しています。再取得してください。");
   const current = pulls.filter(p => p.turn.active);
