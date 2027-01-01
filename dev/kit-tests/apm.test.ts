@@ -23,6 +23,10 @@ const targets = [".claude/skills", ".agents/skills"];
 for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).trim().split("\n")) {
   delete process.env[name];
 }
+// 利用者の手元の手順を確かめるので、CI で動かしても手元と同じにする。
+// CI があると apm install はファイルを置き直さず、MISE_LOCKED があると mise は mise.lock にないツールを入れない。
+delete process.env.CI;
+delete process.env.MISE_LOCKED;
 
 function consumer(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), "whyline-apm-"));
