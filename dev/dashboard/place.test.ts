@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dashboard } from "./data.ts";
-import { december26, december30Fixture } from "./fixture.ts";
+import { december26, december30Fixture, mapFixture } from "./fixture.ts";
 import { html } from "./html.ts";
-import { project } from "./progress.ts";
 
-const source = project();
+const { project: source } = mapFixture();
 const places = ["管理者の対応待ち", "検査・レビュー中", "作業中", "ほかの作業待ち"] as const;
 type Example = ReturnType<typeof december30Fixture>;
 type Row = { place: string; reason: string; related: number[] };

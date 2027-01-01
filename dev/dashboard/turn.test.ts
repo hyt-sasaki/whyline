@@ -4,13 +4,12 @@ import { requiredSources } from "../../.github/workflows/required-checks.ts";
 import type { Api } from "../github/api.ts";
 import { references } from "../issue-pr/body.ts";
 import { dashboard } from "./data.ts";
-import { december26, decemberFixture, fixture, inspectionFixture, now } from "./fixture.ts";
+import { december26, decemberFixture, fixture, inspectionFixture, mapFixture, now } from "./fixture.ts";
 import { html } from "./html.ts";
-import { project } from "./progress.ts";
 import { snapshot } from "./state.ts";
 import { turn } from "./turn.ts";
 
-const source = project();
+const { project: source } = mapFixture();
 const ids = (items: { number: number }[]) => items.map(i => i.number);
 const text = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 
