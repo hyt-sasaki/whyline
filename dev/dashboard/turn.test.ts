@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
 import type { Api } from "../github/api.ts";
-import { references } from "../issue-pr/body.ts";
+import { references } from "../modules/issue-pr/public.ts";
+import { turn } from "../modules/merge/public.ts";
 import { dashboard } from "./data.ts";
 import { december26, decemberFixture, fixture, inspectionFixture, mapFixture, now } from "./fixture.ts";
 import { html } from "./html.ts";
-import { turn } from "./turn.ts";
 
 const { project: source } = mapFixture();
 const ids = (items: { number: number }[]) => items.map(i => i.number);

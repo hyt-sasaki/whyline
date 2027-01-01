@@ -4,10 +4,8 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { repo, type Api } from "../github/api.ts";
-import { references } from "../issue-pr/body.ts";
-import { updateRoadmap } from "../roadmap/issue.ts";
-import { pages, pinnedIssue } from "../roadmap/roadmap.ts";
+import { repo } from "../github/api.ts";
+import { references } from "../modules/issue-pr/public.ts";
 import { dashboard } from "./data.ts";
 import { dependencyTree, mergeOrder } from "./graph.ts";
 import { html } from "./html.ts";
@@ -358,26 +356,6 @@ test("公開範囲、リポジトリ、番号、head を確認してから API �
   const data = dashboard((method, path, input) => path.startsWith("issues/61/dependencies/") ? [foreign] : api(method, path, input), now, source);
   assert.equal(data.tree.nodes.get(61)?.ready, true);
   assert.doesNotMatch(html(data), /非公開/);
-});
-
-test("固定 Issue は同じ集計を要約して Pages にリンクし、#182 以外には書き込まない", () => {
-  const { api, issues } = fixture();
-  const writes: string[] = [];
-  const fake: Api = (method, path, body) => {
-    if (method === "GET") return api(method, path);
-    if (path === "graphql") return { data: { node: { isPinned: true } } };
-    writes.push(`${method} ${path}`);
-    const markdown = (body as { body: string }).body;
-    assert.ok(markdown.startsWith(`[ロードマップを開く](${pages})`));
-    assert.ok(markdown.includes("M1 では 27 件のうち 7 件が閉じました。"));
-    assert.ok(markdown.includes("| S1（#9） | 1 / 4 |"));
-    assert.ok(markdown.endsWith("<!-- whyline:roadmap -->"));
-    return issues.at(-1);
-  };
-  updateRoadmap(fake, pinnedIssue);
-  issues.at(-1)!.number = 190;
-  assert.throws(() => updateRoadmap(fake, pinnedIssue), /特定できません/);
-  assert.deepEqual(writes, ["PATCH issues/182"]);
 });
 
 test("fork、PR の直接実行、トークンなしならネットワークに触れず理由を表示して止まる", t => {

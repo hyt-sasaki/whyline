@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
-import { fixture } from "../dashboard/fixture.ts";
 import { repo, type Api } from "../github/api.ts";
+import { pull as openPull, responses } from "../github/sample.ts";
 import { merge, select } from "./auto-merge.ts";
 import { mergeTarget, type Completion } from "./merge-target.ts";
 import { autoRoute } from "./review-route.ts";
@@ -15,9 +15,9 @@ const close = (number: number) => ["PATCH", `issues/${number}`, { state: "closed
 const after = [start("check.yml"), close(30), start("dashboard.yml"), start("roadmap.yml")];
 
 function ready() {
-  // 公開ページの「管理者の対応待ち」の例から始め、GitHub 上の 1 条件だけを変える。
-  const board = fixture();
-  const pr = board.pulls[1];
+  // 検査とレビューが済んだ PR から始め、GitHub 上の 1 条件だけを変える。
+  const pr = openPull(102, "レビュー資料を見直す", "Fixes #52");
+  const board = responses([], [pr]);
   const { number, head: { sha: head }, base: { sha: base } } = pr;
   const target = { number, head };
   const candidate = { ...target, main: base };

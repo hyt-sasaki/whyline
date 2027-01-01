@@ -29,6 +29,9 @@ export type ChangedFile = {
   filename: string; previous_filename?: string; status: string; sha: string; additions: number; deletions: number; patch?: string;
 };
 
+// 短い番号は、別のコミットと重なりうるので認めない。
+export const sha = /^[0-9a-f]{40}$/;
+
 export function validId(n: unknown): n is number {
   return typeof n === "number" && Number.isSafeInteger(n) && n > 0;
 }
