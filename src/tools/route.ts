@@ -1,9 +1,9 @@
 import { implementationSize, reviewChanges } from "../kernel/changes.ts";
-import { baseFromArgs, CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX } from "../kernel/evaluability.ts";
+import { baseFromArgs, reportStop } from "../kernel/evaluability.ts";
 import { PATH_TABLE } from "../kernel/paths.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 
-export const meta = { name: "route", category: "derive" } as const satisfies ToolMeta;
+export const meta = { name: "route", category: "derive", usage: "whyline route [--base <ref>] [--text]" } as const satisfies ToolMeta;
 
 // DEC-km0x. Apply the weight once to the totals, never round individual files.
 const limits = { lines: 400, bytes: 32_000, deletionDivisor: 10 };
@@ -46,7 +46,7 @@ if (import.meta.main) {
     const args = process.argv.slice(2);
     const text = args[0] === "--text" || args.at(-1) === "--text";
     if (text) args.splice(args.indexOf("--text"), 1);
-    const diff = reviewChanges(baseFromArgs(meta.name, args));
+    const diff = reviewChanges(baseFromArgs(meta, args));
     const result = await route(diff);
     if (text) {
       console.log(`レビューの区分は「${names[result.route]}」です。\n`);
@@ -56,7 +56,6 @@ if (import.meta.main) {
       console.log(JSON.stringify({ ...result, kinds: diff?.kinds ?? [] }));
     }
   } catch (error) {
-    console.error(CANNOT_EVALUATE_PREFIX, error instanceof Error ? error.message : error);
-    process.exitCode = CANNOT_EVALUATE;
+    process.exitCode = reportStop(error);
   }
 }

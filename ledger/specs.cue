@@ -673,7 +673,7 @@ nodes: "REQ-bt3z": {
 nodes: "GROUP-ew8p": {
 	kind:  "Group"
 	title: "続きの計画"
-	reqs:  ["REQ-v7k2", "REQ-7rj7", "SPEC-gw3j", "SPEC-d6aq", "REQ-qprx", "SPEC-7hcx", "SPEC-m8kt", "SPEC-r5ye"]
+	reqs:  ["REQ-v7k2", "REQ-7rj7", "REQ-t5kd", "SPEC-m3vy", "SPEC-gw3j", "SPEC-h7cn", "SPEC-d6aq", "REQ-qprx", "SPEC-7hcx", "SPEC-m8kt", "SPEC-r5ye"]
 }
 
 nodes: "REQ-v7k2": {
@@ -733,6 +733,32 @@ nodes: "SPEC-r5ye": {
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-qprx"]
+}
+
+nodes: "REQ-t5kd": {
+	kind:      "Req"
+	goal:      "GOAL-m483"
+	statement: "GOAL に、要件の文から読み取れない使われ方と、次に増えるもの・増やさないものを書ける。書いたものは、作業を始める AI エージェントに渡る"
+	verify:    "test"
+	category:  "interface"
+}
+
+nodes: "SPEC-m3vy": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "GOAL の usage に使われ方を 4 件まで、direction に、その GOAL で増えるものと増やさないものを 3 件まで書ける。1 件は、文の text、出どころの source、人が確認したことを示す confirmed からなり、text と source は必ず書く。confirmed は true だけを書け、省いたものは未確認とみなす。usage も direction も、省いても違反にしない"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-t5kd"]
+}
+
+nodes: "SPEC-h7cn": {
+	kind:      "Spec"
+	goal:      "GOAL-m483"
+	statement: "whyline query roadmap は、SPEC-gw3j の一覧の前に、開発の前提を 1 行に 1 件の JSON で出す。next を \"context\"、id を GOAL の ID とし、active の GOAL は need・usage・direction、done の GOAL は usage、planned の GOAL は direction を、定義ファイルに書いた形のまま入れる。書いていないフィールドは省き、入れるものがない GOAL の行は出さない。行は ID の順に並べる"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-t5kd"]
 }
 
 nodes: "REQ-qprx": {

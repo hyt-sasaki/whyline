@@ -168,7 +168,7 @@ test("既存の直接 import だけを許し、新規・2 つ目・削除を検�
   assert.equal(increased.status, 1, increased.stderr);
   assert.match(increased.stderr, /1 件から 2 件/);
   assert.match(increased.stderr, /--suppress-all は使わず/);
-  assert.match(increased.stderr, /dev\/github\/ に用途の名前の関数を足し、それを import/);
+  assert.match(increased.stderr, /mise run check:lint が示す直し方に従って/);
 
   put(suppressions, original);
   put(file, "export const ok = 1;");

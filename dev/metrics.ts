@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { readPrevious, type WeeklyRun } from "./audit-weekly.ts";
+import { readPrevious, weeklyHistory, type WeeklyRun } from "./audit-weekly.ts";
 import { gitOutput } from "./external/git.ts";
 import { github, list, repo } from "./github/api.ts";
 import type { Issue } from "./github/responses.ts";
@@ -70,7 +70,7 @@ function* timings(files: string[]): Generator<Timing> {
   const dir = gitOutput(["rev-parse", "--git-common-dir"]).trim();
   let history: string;
   try {
-    history = readFileSync(join(dir, "whyline-weekly.jsonl"), "utf8");
+    history = readFileSync(join(dir, weeklyHistory), "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
     throw error;
@@ -84,7 +84,7 @@ function* timings(files: string[]): Generator<Timing> {
         throw new Error();
       }
     } catch {
-      throw new Error(`whyline-weekly.jsonl の ${index + 1} 行目が不正です。`);
+      throw new Error(`${weeklyHistory} の ${index + 1} 行目が不正です。`);
     }
     yield run;
   }

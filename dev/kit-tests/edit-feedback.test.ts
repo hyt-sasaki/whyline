@@ -92,7 +92,7 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
     for (const { run } of agents) {
       const { status, stdout, stderr } = run();
       assert.deepEqual({ status, stdout }, { status: 1, stdout: "" });
-      assert.match(stderr, /cannot evaluate: git base not found/);
+      assert.match(stderr, /^cannot evaluate: 比べる元のコミットがありません/);
     }
   });
 });
