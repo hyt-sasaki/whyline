@@ -7,31 +7,33 @@ whyline は、エージェント主導の開発で「なぜ作るのか（Goal�
 
 ## 動作環境
 
+- mise `2026.12.3` 以上（[公式のインストール手順](https://mise.jdx.dev/getting-started.html)）
 - Node.js `>=24.2.0`（npm と一緒に mise で用意できます）
-- mise（[公式のインストール手順](https://mise.jdx.dev/getting-started.html)）
 - 対応 OS は `linux` と `darwin`（macOS）のみ。Windows は非対応
 
 ## 新しいプロジェクトで使う
 
 [最新の GitHub Release](https://github.com/hyt-sasaki/whyline/releases/latest) から、先頭の `v` を含むタグ名をコピーします。
-[whyline-start](apm/.apm/skills/whyline-start/SKILL.md) に沿って、スキルとフックを入れるときも、CLI を入れるときも同じタグ名を指定します。
+[whyline-start](apm/.apm/skills/whyline-start/SKILL.md) に沿って、スキル、フック、CLI を同じバージョンで入れます。
 続く手順で、最初の目的（GOAL）、要求（REQ）とその見出し（GROUP）を書いて検査します。
 公開する場合は[公開リポジトリで使うときの手引き](docs/public-repositories.md)も確認してください。
 
 ## 新しいバージョンに更新する
 
 1. いま使っているバージョンより新しいものの「更新するときに直すこと」を、古い順に読みます。バージョンの一覧は [Release のページ](https://github.com/hyt-sasaki/whyline/releases) にあります。番号の見方は[リリースとバージョン](docs/versioning.md)にあります。
-2. プロジェクトのルートで、`<タグ>` を新しいタグ名（先頭の `v` を含む）に置き換えて、スキルとフック、CLI を同じタグにします。
+2. `mise.toml` の `github:hyt-sasaki/whyline` の `version` を、新しいバージョン（先頭の `v` は付けない）に書き換えます。プロジェクトのルートで次を実行し、スキルとフックも同じバージョンにします。`<タグ>` は、先頭の `v` を含むタグ名に置き換えます。
 
    ```sh
+   mise install
    mise exec -- apm install "hyt-sasaki/whyline/apm#<タグ>" --target claude,codex
-   mise exec -- npm install --save-dev "https://github.com/hyt-sasaki/whyline/releases/download/<タグ>/whyline-kit.tgz"
    ```
 
-3. 手順 1 で読んだとおりに直します。
-4. `mise exec -- ./node_modules/.bin/whyline check` と `mise exec -- ./node_modules/.bin/whyline test` を実行し、違反が出たら `fix` の案内に従って直します。
+   v0.3.x か、それより前のバージョンから上げるときは、手順が違います。v0.4.0 の「更新するときに直すこと」を先に読んでください。
 
-うまく動かないときは、手順 2 を前のタグでもう一度実行し、手順 3 と 4 で直した所も元に戻します。
+3. 手順 1 で読んだとおりに直します。
+4. `mise exec -- whyline check` と `mise exec -- whyline test` を実行し、違反が出たら `fix` の案内に従って直します。
+
+うまく動かないときは、手順 2 を前のバージョンでもう一度実行し、手順 3 と 4 で直した所も元に戻します。
 
 ## whyline 自体を開発する
 

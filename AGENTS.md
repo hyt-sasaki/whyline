@@ -38,7 +38,7 @@ TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファ�
 | 機能を足す・動きを変える計画（Issue）を書く、コードや手順書を変える、検査やテストを足す・直す | [tidy-first](.apm/skills/tidy-first/SKILL.md)・[fix-by-structure](.apm/skills/fix-by-structure/SKILL.md)・[test-audit](.apm/skills/test-audit/SKILL.md) |
 | GOAL を始める、REQ を変える、マイルストーンを終える | [計画で影響する REQ と決定を調べる](.apm/skills/issue-writing/SKILL.md#計画で影響する-req-と決定を調べる)・[機能の独立を点検する](.apm/skills/design-viewpoints/milestone-review.md) |
 
-whyline 自身の開発では、スキルに出てくる `./node_modules/.bin/whyline` は `node src/main.ts` に、`node_modules/@whyline/kit/ledger/schema.cue` は `ledger/schema.cue` に読み替える。
+whyline 自身の開発では、スキルに出てくる `whyline` のコマンドは `node src/main.ts` に、`mise where` が出すフォルダーの `ledger/schema.cue` は、このリポジトリの `ledger/schema.cue` に読み替える。
 
 ## 進め方
 
