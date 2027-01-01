@@ -9,10 +9,11 @@ job を足す前に、次の問いに答えます。CI には金額と時間が�
 | 決まり | 理由 | 守らせる所 |
 | --- | --- | --- |
 | CI に置くと決めた検査は、PR の差分で判定し、落ちたらマージを止める。 | 日次で変わる外部状態や傾向だけを追う観測で、PR と無関係にマージが止まるのを防ぐ。 | 人のレビュー |
-| 検査の置き場所は `mise.toml` の集約タスク（CI は `check:ci`、push 前は `check`、main の週次点検は `audit:weekly`）で決める。 | マージを止める検査を `check:ci` の `depends` で確認できる。 | `check:workflows` が PR で動く job の `run` を `mise run setup` と `mise run check:ci` に限る。 |
+| 検査の置き場所は `mise.toml` の集約タスク（CI は `check:ci` と `check:dev-tools`、push 前は `check`、main の週次点検は `audit:weekly`）で決める。 | マージを止める検査を `check:ci` の `depends` で確認できる。`check:dev-tools` は、同じ機械で動かすと CPU を取り合って遅くなるので、別の機械で並べて動かす。 | `check:workflows` が PR で動く job の `run` を `mise run setup` と、この 2 つのタスクに限る。 |
+| 並べて動かす job の結果は、必須の `check` が `needs` で受け取り、`if: always()` を付けて、全部が成功したときだけ合格にする。 | `if: always()` がないと、前の job が失敗したときに `check` がスキップされ、GitHub はスキップを合格と扱う。 | `check:workflows` |
 | job と step には `continue-on-error` を書かない（`false` も不可）。 | 警告だけの job があると、成功の表示から必要な検査が通ったか分からない。 | `check:workflows` |
 | PR の Artifacts の有無と見た目は CI で検査しない。手元で `artifacts:needed` と `artifacts:put` を使い、レビューでも確かめる。 <!-- RULE-z9j4 --> | Artifacts は判断を助けるもので、見逃しても致命的な欠陥にならず、CI の金額と時間に見合わない。 | 手元のタスクと人のレビュー |
-| PR で動く job と、`workflow_run` で動き `statuses: write` を持つ job は `.github/required-checks.yml` に出どころとして載せ、一覧の名前を `main` の ruleset で必須にする。 | 必須でない検査は落ちてもマージできる。 | `check:workflows` で照合。管理者は手元で `ruleset:apply` を使う |
+| PR で動く job と、`workflow_run` で動き `statuses: write` を持つ job は `.github/required-checks.yml` に出どころとして載せ、一覧の名前を `main` の ruleset で必須にする。必須の job が `needs` で結果を待つ job は載せない。 | 必須でない検査は落ちてもマージできる。 | `check:workflows` で照合。管理者は手元で `ruleset:apply` を使う |
 | Pages は main のコードだけで生成し、PR の更新は相互レビューの判定後に反映する。 | PR のコードや成果物を公開権限で実行せず、必須の検査を増やさない。 | `dashboard.yml` と手元のテスト |
 
 `.github/required-checks.yml` の必須チェックはどれも GitHub Actions が結果を書くため、`main` の ruleset で各チェックの `integration_id` に `15368` を指定します。
