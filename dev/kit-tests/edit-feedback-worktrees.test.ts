@@ -14,7 +14,10 @@ test("編集のあと、別の worktree のファイルなら、そこを調べ�
   t.after(() => { for (const dir of [broken, emptied, slowBin]) rmSync(dir, { recursive: true, force: true }); });
   for (const dir of [broken, emptied]) execFileSync("git", ["worktree", "add", "-q", "--detach", dir], { cwd: root });
   // 元のフォルダーにも違反がある。別の worktree だけを編集したときは、知らせない。
-  for (const [dir, id] of [[root, "REQ-zzz0"], [broken, "REQ-zzz1"]]) writeFileSync(join(dir, "ledger/wrong.cue"), ledger(`nodes: "${id}": {kind: "Req", goal: 1}`));
+  // どちらも、1 か所だけで上限の文字数を超える件数にする。
+  for (const [dir, id] of [[root, "REQ-zzz0"], [broken, "REQ-zzz1"]]) {
+    writeFileSync(join(dir, "ledger/wrong.cue"), ledger(...Array.from({ length: 5 }, (_, i) => `nodes: "${id.slice(0, -2)}${i}${id.at(-1)}": {kind: "Req", goal: 1}`)));
+  }
   rmSync(join(emptied, "ledger"), { recursive: true });
   writeFileSync(join(slowBin, "cue"), "#!/bin/sh\nexec sleep 30\n", { mode: 0o755 });
 
@@ -32,7 +35,8 @@ test("編集のあと、別の worktree のファイルなら、そこを調べ�
   assert.deepEqual([both.status, both.stderr], [0, ""]);
   const [there, here] = both.told.split(/(?=whyline check で違反が)/).slice(1);
   assert.ok(both.told.startsWith(`別の worktree（${broken}）の編集：whyline check`), both.told);
-  assert.deepEqual([there, here].map((text) => /REQ-zzz\d/.exec(text)?.[0]), ["REQ-zzz1", "REQ-zzz0"]);
+  assert.deepEqual([there, here].map((text) => /REQ-zz\d(\d)/.exec(text)?.[1]), ["1", "0"]);
+  assert.ok(both.told.length <= 10_000, `${both.told.length} 文字ある`);
   assert.match(both.told, new RegExp(`別の worktree（${RegExp.escape(emptied)}）で判定できません。\n.*ledger/ が見つかりません。`));
 
   const failed = feedback([emptied]);
