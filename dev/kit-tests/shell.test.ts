@@ -5,7 +5,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { shellInput } from "../../src/external/shell.ts";
+import { shellInput, shellPaths } from "../../src/external/shell.ts";
 
 test("同じ外のフォルダーを指す引数が増えても readlink の起動回数は増えない", (t) => {
   using temp = mkdtempDisposableSync(join(tmpdir(), "whyline-shell-"));
@@ -41,7 +41,7 @@ test("同じ外のフォルダーを指す引数が増えても readlink の起�
 test("短いオプションを 1 つの - にまとめて書いても、値をコマンドの名前と読み違えず、中のコマンドと動く場所を読む", () => {
   const here = [
     "exec -la label", "exec -lalabel", "sudo -nu root", "env -iu HOME", "env -uC", "timeout -vk 1 2", "timeout -vs KILL 5",
-    "xargs -0n 1", "xargs -rI{}", "nice -5", "mise x -qj 2 --",
+    "xargs -0n 1", "xargs -rI{}", "xargs -E end", "xargs -J %", "nice -5", "mise x -qj 2 --",
   ];
   const parent = ["env -iC ..", "env -iC..", "sudo -nD ..", "mise -qC .. x --"];
   const run = (command: string) => shellInput(command, "/w/a").commands.map(({ argv, cwd }) => [argv.join(" "), cwd]);
@@ -63,4 +63,23 @@ test("シェルに文字列で渡すスクリプトを、値をつなげて書�
   for (const command of ["bash script.sh -c 'git push'", "bash -- script.sh -c 'git push'"]) {
     assert.deepEqual(run(command), [[command.replaceAll("'", ""), "/w/a"]], command);
   }
+});
+
+test("/ を含む長い引数は、ファイルの名前として長すぎても、読み解けなかった理由に数えない", () => {
+  const { commands, problems } = shellInput(`git commit -m "${"長い文".repeat(100)}/続き"`, process.cwd());
+  assert.deepEqual([commands.length, problems], [1, []]);
+});
+
+test("タスクとフックの文から、呼ばれるファイルをすべて挙げる。シェルの文として読めなければ、名前になりうる語をすべて挙げる", () => {
+  const found = (text: string, source: "task" | "hook" = "task") => shellPaths(text, source);
+  for (const text of [
+    "print(f(1))\nnode tools/a.ts", "#!/usr/bin/env python3\nimport os\nos.system('tools/a.ts')", "#!/usr/bin/env ruby\nrequire './tools/a.ts'", "node tools/a.ts 'x", ') node "$ROOT/tools/a.ts"', ") node ${ROOT}/tools/a.ts",
+    "bash <<'EOF'\nnode tools/a.ts\nEOF", "cat <<EOF | sh\nnode tools/a.ts $X\nEOF", "bash <<< 'node tools/a.ts'", "sh < tools/a.ts",
+    "tools/a.ts -c 'echo hi'", "./tools/../tools/a.ts", "node --env-file .env tools/a.ts", "node --env-file=tools/a.ts -e 1",
+    "node --test x.ts y.ts tools/a.ts", "bash -c 'if true; then node tools/a.ts'",
+  ]) assert.ok(found(text).includes("tools/a.ts"), text);
+  for (const name of ["bash", "sh", "node", "python"]) assert.deepEqual(found(`./tools/${name} -c 'echo hi'`), [`tools/${name}`], name);
+  assert.deepEqual(found("./tools/npx tsx tools/a.ts"), ["tools/npx", "tools/a.ts"]);
+  assert.deepEqual(found("node tools/a.ts docs/out.md && cp docs/b.md dist/"), ["tools/a.ts"], "呼んだファイルへの引数は数えない");
+  assert.ok(found("bash <<'EOF'\nnode tools/a.ts\nEOF", "hook").includes("tools/a.ts"));
 });
