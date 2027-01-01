@@ -6,8 +6,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gitOutput } from "../external/git.ts";
 import { createRepo } from "../issue-pr/output-diff.ts";
+import { matchesPrefix } from "../../src/kernel/paths.ts";
 import { readSource } from "./source.ts";
-import { display, weakened, type Change, type Weakened } from "./weakened.ts";
+import { display, settings, weakened, type Change, type Weakened } from "./weakened.ts";
 
 const file = "dev/a.test.ts";
 const source = `import assert from "node:assert/strict";
@@ -108,6 +109,11 @@ test("コメント、字下げ、足しただけのテスト、移しただけ�
   assert.deepEqual(edited(tidy + 'test("引き算", () => { assert.equal(run(0), /a/.test("a")); });\n'), {});
   assert.deepEqual(found({ [file]: { before: source }, "dev/b.test.ts": { after: source } }), { deletedFiles: [`${file}（dev/b.test.ts に移した）`] });
   assert.deepEqual(found({ "src/a.ts": { before: "a", after: "b" }, "dev/dashboard/html.ts": { before: "a", after: "b" }, "ledger/pending/SPEC-0001.cue": { before: "" } }), {});
+});
+
+test("検査の設定の一覧には、今あるファイルの場所だけを書く", () => {
+  const files = gitOutput(["ls-files", "-z"]).split("\0");
+  assert.deepEqual(settings.filter(prefix => !files.some(path => matchesPrefix(path, prefix))), [], "移した先の場所を weakened.ts の settings に書いてください。");
 });
 
 test("合否を決めるコードは、一覧に載せない表示と集計のコードを import しない", () => {
