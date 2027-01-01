@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { baseCommit } from "./external/check-base.ts";
 import { git } from "./external/git.ts";
@@ -29,9 +29,11 @@ function runAll(cwd: string): number {
 export function check(cwd: string, run = runAll): number {
   const before = target(cwd);
   if (!before) console.error("コミットしていない変更があるので、push の前にもう一度検査します。検査を 1 回で済ませるには、先にコミットしてください。");
+  // 通ったコミットをやり直して落ちたとき、前の記録で省かないように、先に消す。
+  const file = join(cwd, record);
+  rmSync(file, { force: true });
   const status = run(cwd);
   if (status === 0 && before && target(cwd) === before) {
-    const file = join(cwd, record);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, before);
   }

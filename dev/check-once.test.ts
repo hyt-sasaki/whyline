@@ -43,6 +43,10 @@ test("検査を省くのは、同じコミットと比較元で、変更がな�
   assert.equal(run(3, "--passed"), 0, "同じコミットの検査が通った");
   assert.equal(readFileSync(calls, "utf8"), "run all-checks\n");
 
+  check(repo, () => 1);
+  assert.equal(passed(repo), false, "通ったあとにやり直して、検査が落ちた");
+  pass();
+
   git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
   assert.equal(passed(repo), false, "比較元のコミットが変わった");
   git(repo, "update-ref", "refs/remotes/origin/main", base);
