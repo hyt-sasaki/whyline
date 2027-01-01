@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, extname, join, posix } from "node:path";
 import { isCueDiagnostic, readCueFile, readToml } from "../external/cue.ts";
 import { changedBytes, changedLines, changedNames, filesAt, git } from "../external/git.ts";
-import { hookArguments, shellPaths } from "../external/shell.ts";
+import { hookArguments, possiblePaths, shellPaths } from "../external/shell.ts";
 import { ledgerFiles } from "./ledger-files.ts";
 import {
   PATH_TABLE, type PathTable, type Side, classifier, committedChanges,
@@ -15,22 +15,35 @@ import { nodePermissions } from "./permissions.ts";
 
 export { pathMismatches } from "./paths.ts";
 
+type Task = { run?: unknown; run_windows?: unknown; file?: unknown };
+
+// mise fills in {{…}} before the shell reads the line. A template can also run a command itself: {{exec(command="…")}}.
+function misePaths(text: string) {
+  const run = text.replace(/\{\{\s*(?:config_root|cwd)\s*\}\}\//g, "");
+  const inside = [...run.matchAll(/\{\{.*?\}\}/gs)].flatMap(([template]) => possiblePaths(template));
+  // {% if … %} can choose between whole commands, so its text is not one script.
+  if (run.includes("{%")) return [...inside, ...possiblePaths(run)];
+  return [...inside, ...shellPaths(run.replace(/\{\{.*?\}\}/gs, "_"), "task")];
+}
+
 // Inspect literal run strings and arrays of strings, never executing repository tasks.
 function taskPaths(mise: string, manifest: string, parse: (path: string, text: string) => unknown): string[] {
-  const commands: string[] = [];
+  const paths: string[] = [];
+  const isText = (item: unknown): item is string => typeof item === "string";
   if (mise) {
-    const config = parse("mise.toml", mise) as { tasks?: Record<string, { run?: unknown }> };
-    for (const task of Object.values(config.tasks ?? {})) {
-      const run = task?.run;
-      if (typeof run === "string") commands.push(run);
-      else if (Array.isArray(run)) commands.push(...run.filter((item): item is string => typeof item === "string"));
+    const config = parse("mise.toml", mise) as { tasks?: Record<string, unknown> };
+    for (const entry of Object.values(config.tasks ?? {})) {
+      // A task can be just its commands: build = "node tools/build.ts".
+      const task: Task = isText(entry) || Array.isArray(entry) ? { run: entry } : entry as Task ?? {};
+      const steps = [task.run, task.run_windows, task.file].flat() as (string | { parallel?: unknown } | undefined)[];
+      paths.push(...steps.flatMap((step) => isText(step) ? step : step?.parallel).filter(isText).flatMap(misePaths));
     }
   }
   if (manifest) {
-    const pkg = parse("package.json", manifest) as { scripts?: Record<string, unknown> };
-    commands.push(...Object.values(pkg.scripts ?? {}).filter((item): item is string => typeof item === "string"));
+    const pkg = parse("package.json", manifest) as { scripts?: Record<string, unknown> } | null;
+    paths.push(...Object.values(pkg?.scripts ?? {}).filter(isText).flatMap(command => shellPaths(command, "task")));
   }
-  return commands.flatMap(command => shellPaths(command, "task"));
+  return paths;
 }
 
 type Hook = { command?: unknown; args?: unknown };

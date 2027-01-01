@@ -201,6 +201,13 @@ const groups: Record<string, Example[]> = {
     { path: "tools/comment.ts", check: false },
     { path: "tools/argument.ts", check: false },
   ],
+  "mise のタスクが、どの書き方やテンプレートで呼んだファイルでも、検査側に数える": [
+    ...Object.entries({
+      short: "[tasks] に 1 行で書く", steps: "[tasks] に配列で書く", windows: "run_windows に書く", parallel: "parallel に書く", file: "file に書く",
+      root: "{{config_root}} から書く", exec: "{{exec(…)}} の中で呼ぶ", branch: "{% if … %} の中で呼ぶ",
+    }).map(([id, form]) => ({ name: `${form}と、数える`, path: `tools/mise-${id}.ts`, check: true })),
+    { name: "テンプレートの横の文字に名前があるだけなら、数えない", path: "tools/mise-echo.ts", check: false },
+  ],
   "tasks count local wrappers as well as the scripts they run": [
     { path: "tools/rtk", check: true },
     { path: "tools/env", check: true },
@@ -259,6 +266,11 @@ paths: {"src/work.ts": "impl", "ledger/": "contract", "mise.toml": "hard", "mise
     "mise.toml": '[tasks.string]\nrun = """\nnode tools/string.ts\n"""\n[tasks.array]\nrun = [\n "echo ignore",\n "node tools/array.ts",\n]\n'
       + `[tasks.commands]\nrun = ${JSON.stringify(tasks.map(task => task.run))}\n`
       + '[tasks.local]\nrun = ["./tools/rtk test", "./tools/env node dev/a.ts", "env ./tools/timeout 5 node tools/timed.ts"]\n'
+      + '[tasks]\nshort = "node tools/mise-short.ts"\nsteps = ["node tools/mise-steps.ts"]\n'
+      + '[tasks.windows]\nrun = "echo"\nrun_windows = "node tools/mise-windows.ts"\n'
+      + '[tasks.parallel]\nrun = [{ task = "other" }, { parallel = ["node tools/mise-parallel.ts"] }]\n'
+      + '[tasks.file]\nfile = "tools/mise-file.ts"\n'
+      + `[tasks.template]\nrun = ["node {{config_root}}/tools/mise-root.ts", "echo {{ exec(command='node tools/mise-exec.ts') }} tools/mise-echo.ts", "{% if x %}node {{ config_root }}/tools/mise-branch.ts{% endif %}"]\n`
       + '[tasks.other]\nrun = "echo tools/example.ts && node tools/string.ts tools/argument.ts # node tools/comment.ts"\n',
     "package.json": JSON.stringify({ scripts: { test: "env X=1 node tools/package.ts" } }),
     ".codex/hooks.json": JSON.stringify({ hooks: { PreToolUse: [{ hooks: [
@@ -572,7 +584,7 @@ test("deleting a nested check and its row keeps the old side and a usable first 
 
 test("route keeps table changes visible and puts both paths and kinds first", (t) => {
   const initial = 'package ledger\npaths: {"ledger/": "contract", "mise.toml": "hard", "mise.lock": "hard", ".github/": "hard"}\n';
-  const p = project(t, { [tableFile]: initial });
+  const p = project(t, { [tableFile]: initial, "package.json": "null\n" }); // JSON として正しいので、タスクがないものとして読む。
   const route = () => JSON.parse(execFileSync(process.execPath, [cli, "route"], { cwd: p.cwd, encoding: "utf8" }));
   p.write(tableFile, initial + 'paths: "pkg/": "impl"\nkinds: "pkg/": "product"\n');
   p.write("pkg/a.ts", "\n");
