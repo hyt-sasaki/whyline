@@ -171,7 +171,7 @@ nodes: "SPEC-sp31": {
 nodes: "SPEC-rjm1": {
 	kind:      "Spec"
 	goal:      "GOAL-m483"
-	statement: "whyline check と whyline test は、実装待ちの行、違反の行、件数をまとめた最後の 1 行（SPEC-fk92）の順に出す。最後の 1 行は、違反の行の数（violations）と、実装待ちの行の数（pending）を持つ。ほかに持つのは、whyline check では評価した規則の数（rules）、whyline test では結果が出たテストの数（tests）だけにする。数が 0 でも項目は出す。テストをまとめるグループと、飛ばしたテストは、tests に数えない"
+	statement: "whyline check と whyline test は、実装待ちの行、違反の行、件数をまとめた最後の 1 行（SPEC-fk92）の順に出す。最後の 1 行は、違反の行の数（violations）と、実装待ちの行の数（pending）を持つ。ほかに持つのは、whyline check では評価したルールの数（rules）、whyline test では結果が出たテストの数（tests）だけにする。数が 0 でも項目は出す。テストをまとめるグループと、飛ばしたテストは、tests に数えない"
 	verify:    "test"
 	category:  "interface"
 	serves:    ["REQ-6v0f"]
