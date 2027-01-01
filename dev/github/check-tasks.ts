@@ -28,18 +28,28 @@ export function checkTasks(workflow: string | undefined, mise: string | undefine
   const read = (type: string, input: string) => readCue([type, "-", "--out", "json"], { input });
   const { jobs } = read("yaml:", workflow) as { jobs: Record<string, Job> };
   const { tasks = {}, vars = {} } = read("toml:", mise) as { tasks?: Record<string, string | Task>; vars?: Record<string, string> };
+  const taskOf = (name: string): Task => {
+    if (!Object.hasOwn(tasks, name)) throw new Error("mise.toml に " + name + " がないため、GitHub で動く検査を確認できません。");
+    const task = tasks[name];
+    return typeof task === "string" ? { run: task } : task;
+  };
   const seen = new Set<string>();
   const add = (name: string) => {
     if (seen.has(name)) return;
     seen.add(name);
-    if (!Object.hasOwn(tasks, name)) throw new Error("mise.toml に " + name + " がないため、GitHub で動く検査を確認できません。");
-    const task = tasks[name];
-    const { run, file, depends, depends_post }: Task = typeof task === "string" ? { run: task } : task;
-    const commands = [...file ? ["file: " + file] : [], ...list(run).filter(step => typeof step === "string")]
-      .map(line => line.replace(/\{\{\s*vars\.([\w-]+)\s*\}\}/g, (text, key: string) => vars[key] ?? text));
-    const next = [...list(depends), ...list(depends_post),
-      ...list(run).flatMap(step => typeof step === "string" ? [] : [...list(step.task), ...list(step.tasks)])];
-    if ([run, file, depends, depends_post].every(way => way === undefined)) throw new Error("mise.toml の " + name + " が動かすものを読み取れません。");
+    const next: string[] = [];
+    // run の中のタスクは、親の時間を測ると一緒に動く。一覧に入れると 2 回数えるので、コマンドだけを親に含める。
+    // depends と depends_post のタスクは、測るときに動かないので一覧に入れる。
+    const commandsOf = (name: string, parents: string[]): string[] => {
+      const { run, file, depends, depends_post } = taskOf(name);
+      if ([run, file, depends, depends_post].every(way => way === undefined)) throw new Error("mise.toml の " + name + " が動かすものを読み取れません。");
+      next.push(...list(depends), ...list(depends_post));
+      return [...file ? ["file: " + file] : [], ...list(run).flatMap(step => typeof step === "string"
+        ? step.replace(/\{\{\s*vars\.([\w-]+)\s*\}\}/g, (text, key: string) => vars[key] ?? text)
+        : [...list(step.task), ...list(step.tasks)].filter(child => !parents.includes(child))
+          .flatMap(child => commandsOf(child, [...parents, child])))];
+    };
+    const commands = commandsOf(name, [name]);
     if (commands.length) found.set(name, commands.join("\n"));
     for (const other of next) add(other);
   };

@@ -103,17 +103,22 @@ test("GitHub で動くようになった検査、動かなくなった検査、�
   writeFileSync(join(root, check), workflow(steps("check:ci"), steps("check:tests")));
   writeFileSync(join(root, "mise.toml"), tasks({ ...after, node: "node --test --test-concurrency=1" }));
   assert.deepEqual(changedChecks(root, "HEAD"), [row("check:tests", true, true)]);
-  // run のほかにも、タスクを動かす書き方がある。
+  // run のほかにも、タスクを動かす書き方がある。run の中のタスクは、親の時間に入るので一覧に出さない。
   const ways = `[tasks]
 "check:ci" = { file = "ci.sh", depends_post = ["after"], run = [{ task = "one" }, { tasks = ["two", "three"] }] }
 after = { file = "after.sh" }
 one = "node one.ts"
-two = "node two.ts"
-three = "node three.ts"
+two = { run = "node two.ts", depends = ["ready", "three"] }
+three = { run = ["node three.ts", { task = "one" }] }
+ready = "node ready.ts"
 setup = "npm ci"
 `;
-  assert.deepEqual([...checkTasks(one, ways)], [["setup", "npm ci"], ["check:ci", "file: ci.sh"], ["after", "file: after.sh"],
-    ["one", "node one.ts"], ["two", "node two.ts"], ["three", "node three.ts"]]);
+  const expected = { setup: "npm ci", "check:ci": "file: ci.sh\nnode one.ts\nnode two.ts\nnode three.ts\nnode one.ts", after: "file: after.sh",
+    ready: "node ready.ts", three: "node three.ts\nnode one.ts" };
+  assert.deepEqual(Object.fromEntries(checkTasks(one, ways)), expected, "ほかのタスクの depends からも動く three は、一覧に残す");
+  // 中のタスクだけを変えたときは、そのコマンドを含む親の時間を測る。
+  const child = ways.replace("node one.ts", "node one.ts --all");
+  assert.deepEqual([...checkTasks(one, child)].filter(([name, command]) => Object(expected)[name] !== command).map(([name]) => name), ["check:ci", "three"]);
   assert.throws(() => checkTasks(one, ways.replace('{ file = "after.sh" }', '{ extends = "base" }')), /after が動かすものを読み取れません/);
   assert.throws(() => checkTasks(one, tasks({ ci: ["check:typo"] })), /mise\.toml に check:typo がない/);
   assert.throws(() => checkTasks(matrix.replace("{ task:", "{ name:"), before), /matrix\.task から、GitHub で動く検査を読み取れません/);
