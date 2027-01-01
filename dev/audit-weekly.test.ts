@@ -445,7 +445,7 @@ test("別の作業ツリーからも共通の Git ディレクトリに保存し
 set -eu
 echo "$*" >> calls
 case "$6" in
-  */issues\\?labels=*) echo '[]' ;;
+  */issues\\?labels=* | */issues\\?state=all*) echo '[]' ;;
   */git/trees/*) echo '{"tree":[],"truncated":false}' ;;
   */pulls\\?*) echo '[{"number":3,"merged_at":"2026-12-20T00:00:00Z"}]' ;;
   */pulls/3/reviews\\?*) printf '%s\\n' '${JSON.stringify(reviews)}' ;;
@@ -488,7 +488,7 @@ echo '${JSON.stringify([timing("a", 1500)])}' > "$WHYLINE_WEEKLY_DIR/tests.jsonl
   assert.match(details, /欄の抜け 1 件（#3）/);
   assert.doesNotMatch(ok.stdout + ok.stderr + details, /\bgh (?:issue|pr|api)\b|Artifacts|Issue に/);
   const calls = readFileSync(join(worktree, "calls"), "utf8").trimEnd().split("\n");
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 5);
   for (const call of calls) assert.match(call, /^api --hostname github\.com --method GET \S+$/);
 });
 

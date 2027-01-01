@@ -366,9 +366,10 @@ async function audit(args: string[]): Promise<void> {
       const tests = readFileSync(join(dir, "tests.jsonl"), "utf8").trim().split("\n").flatMap(line => JSON.parse(line));
       const { weeklyViewpoints } = await import("./weekly-viewpoints.ts");
       const { weeklyPriority } = await import("./weekly-priority.ts");
+      const { weeklyIssues } = await import("./weekly-issues.ts");
       report = await recordWeekly(history, {
         version: 1, ref: "origin/main", commit, startedAt, checkMs, whylineCheckMs, tests,
-      }, result.status === 0, previous, weeklyPriority(end), weeklyViewpoints(commit), weeklyModelRules(commit));
+      }, result.status === 0, previous, weeklyPriority(end), weeklyIssues(end), weeklyViewpoints(commit), weeklyModelRules(commit));
     } catch (error) {
       if (result.status === 0) throw error;
       // 検査が計測の途中で止まっても、次回と比べられないことを明記する。
