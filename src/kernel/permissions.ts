@@ -1,4 +1,10 @@
+import { basename, join } from "node:path";
 import options from "./permissions.json" with { type: "json" };
+
+const kit = join(import.meta.dirname, "../..");
+const dependencies = join(kit, "../..");
+/** キットと、その依存先の両方を含むフォルダー。npm は、依存先をキットの外に並べて置くことがある。 */
+export const kitWithDependencies = basename(dependencies) === "node_modules" ? dependencies : kit;
 
 // Like the packed hook, substitute only the trailing placeholder, never part of a path.
 const readOnly = ([project, kit]: string[]) => options.guard.map((flag) =>

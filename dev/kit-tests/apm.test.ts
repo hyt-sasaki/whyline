@@ -404,6 +404,8 @@ exec "$REAL_NODE" "$@"
       const edited = /"deny".*rules\/example\.rego/;
       assert.match(from(root, inner, "PreToolUse", "Edit", { file_path: "../rules/example.rego" }), edited);
       assert.match(from(root, ready, "PreToolUse", "Edit", { file_path: "rules/example.rego" }), edited);
+      // An absolute path reaches another worktree from a session in the original checkout.
+      assert.match(from(root, cwd, "PreToolUse", "Edit", { file_path: join(ready, "rules/example.rego") }), edited);
       const removed = /"deny".*rm -rf/;
       assert.match(from(root, bare, "PreToolUse", "Bash", { command: `rm -rf ${cwd}` }), removed);
       assert.equal(from(root, ready, "PreToolUse", "Bash", { command: "rm -rf ./src" }), "");

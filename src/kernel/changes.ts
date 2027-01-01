@@ -1,10 +1,10 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
-import { basename, extname, join, posix } from "node:path";
+import { extname, join, posix } from "node:path";
 import { CannotEvaluate } from "../external/cannot-evaluate.ts";
 import { isCueDiagnostic, readCueFile, readToml } from "../external/cue.ts";
-import { changedBytes, changedLines, changedNames, filesAt, git } from "../external/git.ts";
+import { changedBytes, changedLines, changedNames, currentFolder, filesAt, git } from "../external/git.ts";
 import { hookArguments, possiblePaths, shellPaths } from "../external/shell.ts";
 import { ledgerFiles } from "./ledger-files.ts";
 import {
@@ -12,7 +12,7 @@ import {
   longestMatch, losesPaths, prefixesOf, readPrefixes, readTable, sideClassifier,
 } from "./paths.ts";
 import { type RowFiles, mixed, onlyRowEdits, rowChanges, splitFix } from "./path-rows.ts";
-import { nodePermissions } from "./permissions.ts";
+import { kitWithDependencies, nodePermissions } from "./permissions.ts";
 
 export { pathMismatches } from "./paths.ts";
 
@@ -120,7 +120,7 @@ export function pathClasses({ fork }: Pick<CommittedChanges, "fork">, paths: Rec
   // 足しただけのファイルも、ほかのファイルの行を無効にできる。変わったファイルの種類からは、比較元のコミットに行があったかを推測しない。
   const { regular } = trackedFiles(fork);
   // ls-tree はいまのフォルダーから見たパスを返すので、読む所もそろえる。
-  const folder = git("rev-parse", "--show-prefix").trimEnd();
+  const folder = currentFolder();
   if (!losesPaths(withWorktree(fork, (dir) => readTableIn(join(dir, folder), regular)).paths, paths)) return { state: "absent" };
   const changed = changedNames(fork, "ledger").filter((file) => file.endsWith(".cue"));
   // ほかのファイルの定義を使うファイルは単独で読めないので、候補に残す。
@@ -162,12 +162,8 @@ function inspectSnapshot<T extends PathTable | undefined>(
 
     // Only this kit-owned process loads the native parser and resolver, never project code.
     const worker = join(import.meta.dirname, "source-paths" + extname(import.meta.filename));
-    const kit = join(import.meta.dirname, "../..");
-    const dependencies = join(kit, "../..");
-    // npm may hoist the published kit's native bindings alongside the scoped package.
-    const kitRoot = basename(dependencies) === "node_modules" ? dependencies : kit;
     const scanned = spawnSync(process.execPath, [
-      ...nodePermissions("scan", [dir, kitRoot]), worker, dir,
+      ...nodePermissions("scan", [dir, kitWithDependencies]), worker, dir,
     ], {
       input: JSON.stringify({ tests, files: [...files] }), encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
     });
