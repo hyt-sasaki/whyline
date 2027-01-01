@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
-  appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync,
+  appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { after, test, type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
@@ -32,13 +32,26 @@ function consumer(t: TestContext) {
   return cwd;
 }
 
-function installSkills(cwd: string, dir = dirname(cwd)) {
-  const install = spawnSync("apm", ["install", source, "--target", "claude,codex"], {
+function apm(cwd: string, args: string[]) {
+  const dir = dirname(cwd);
+  const result = spawnSync("apm", args, {
     cwd, encoding: "utf8", timeout: 30_000,
     env: { ...process.env, HOME: dir, APM_HOME: join(dir, "apm-home") },
   });
-  assert.ifError(install.error);
-  assert.equal(install.status, 0, `apm install failed:\n${install.stdout}${install.stderr}`);
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, `apm ${args.join(" ")} failed:\n${result.stdout}${result.stderr}`);
+}
+
+// APM で入れるのは 1 回だけにし、各テストは入れたあとのファイルを写して使う。
+const base = mkdtempSync(join(tmpdir(), "whyline-apm-base-"));
+after(() => rmSync(base, { recursive: true, force: true }));
+const installed = join(base, "consumer");
+function installSkills(cwd: string) {
+  if (!existsSync(installed)) {
+    execFileSync("git", ["init", "-q", installed]);
+    apm(installed, ["install", source, "--target", "claude,codex"]);
+  }
+  cpSync(installed, cwd, { recursive: true, filter: path => path !== join(installed, ".git") });
 }
 
 test("apm/ installs only whyline and its five skills for Claude Code and Codex", (t) => {
@@ -59,6 +72,48 @@ test("apm/ installs only whyline and its five skills for Claude Code and Codex",
       assert.equal(readFileSync(join(cwd, path, file), "utf8"), expected, `wrong ${file} in ${path}`);
     }
   }
+});
+
+test("導入手順 8 のとおりに動かすと、約束の文が AGENTS.md に入り、版を上げると替わり、利用者の文は残る", (t) => {
+  const cwd = consumer(t);
+  const promises = ".apm/instructions/whyline.instructions.md";
+  const step = readFileSync(join(source, ".apm/skills/whyline-start/SKILL.md"), "utf8").split("\n8. ")[1].split("\n9. ")[0];
+  const block = (language: string) => step.match(new RegExp("^ {3}```" + language + "\\n([^]*?)^ {3}```$", "m"))?.[1].replace(/^ {3}/gm, "")
+    ?? assert.fail(`手順 8 に ${language} の例がない`);
+  const markers = block("markdown");
+  // 説明の文には頼らず、コードの書式で書かれた行、パス、コマンドだけを読む。
+  const codes = [...step.matchAll(/`([^`\n]+)`/g)].map(m => m[1]);
+  const importLine = codes.find(code => code.startsWith("@")) ?? assert.fail("手順 8 に CLAUDE.md へ足す行がない");
+  const rule = codes.find(code => code.startsWith(".claude/")) ?? assert.fail("手順 8 に、なくなるはずのファイルがない");
+  const [first, second, upgrade, ...others] = codes.flatMap(code => code.match(/^(?:mise exec -- )?apm (.+)$/)?.[1] ?? []);
+  assert.deepEqual(others, [], "手順 8 に apm のコマンドが増えたら、ここでも動かす");
+  const read = (path: string) => readFileSync(join(cwd, path), "utf8");
+
+  installSkills(cwd);
+  assert.ok(existsSync(join(cwd, rule)), "APM が置く場所が変わったら、手順 8 のパスも直す");
+  appendFileSync(join(cwd, "apm.yml"), block("yaml"));
+  writeFileSync(join(cwd, "AGENTS.md"), `前の文\n${markers}後の文\n`);
+  writeFileSync(join(cwd, "CLAUDE.md"), importLine + "\n");
+  for (const command of [first, second]) apm(cwd, [command]);
+  const check = (kit: string) => {
+    const agents = read("AGENTS.md");
+    assert.ok(agents.includes(readFileSync(join(kit, promises), "utf8").trim()));
+    assert.match(agents, /^前の文\n[^]*\n後の文\n$/);
+    assert.equal(read("CLAUDE.md"), importLine + "\n");
+    assert.ok(!existsSync(join(cwd, rule)), "同じ文を 2 か所に置かない");
+  };
+  check(source);
+
+  // apm.yml のタグを上げる代わりに、文の違う別のフォルダーを指す。
+  const next = join(dirname(cwd), "apm");
+  cpSync(source, next, { recursive: true });
+  writeFileSync(join(next, promises), "- 新しい版の約束\n");
+  const manifest = read("apm.yml");
+  assert.ok(manifest.includes(source));
+  writeFileSync(join(cwd, "apm.yml"), manifest.replace(source, next));
+  for (const command of [upgrade, first, second]) apm(cwd, [command]);
+  check(next);
+  assert.doesNotMatch(read("AGENTS.md"), /whyline route/);
 });
 
 test("whyline-start switches to ESM and runs a pending import.meta test after npm ci in a fresh clone", async (t) => {
@@ -181,7 +236,7 @@ test("add a memo", () => {
 
 test("the packed kit guards edits before opt-in and only the chosen commands after opt-in", () => {
   sandbox((root) => {
-    installSkills(root, join(root, ".git"));
+    installSkills(root);
     appendFileSync(join(root, ".gitignore"), "\nnode_modules/\n");
     const git = (...args: string[]) => execFileSync("git", ["-c", "core.hooksPath=/dev/null", ...args], { cwd: root });
     const commit = () => git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "fixture");
