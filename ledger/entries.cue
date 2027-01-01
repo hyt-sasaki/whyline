@@ -53,6 +53,7 @@ capabilityMap: {
 		{id: "REQ-gcs4", entry: "whyline check", condition: "正常系"},
 		{id: "REQ-mmw4", entry: "whyline check", condition: "正常系"},
 		{id: "SPEC-zs6k", entry: "whyline check", condition: "正常系"},
+		{id: "SPEC-ed56", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "SPEC-2cmn", entry: "whyline check", condition: "正常系"},
 		{id: "REQ-26ed", entry: "whyline check", condition: "正常系"},
 		{id: "SPEC-85te", entry: "whyline check", condition: "性能・制約"},
