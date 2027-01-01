@@ -164,6 +164,15 @@ nodes: "DEC-r8t3": {
 	depends_on:    ["SPEC-zs6k"]
 }
 
+nodes: "DEC-dxrg": {
+	kind:          "Decision"
+	title:         "決定の置き換えが片方にしか書かれていなければ違反にする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "仕様の追加。片方を書き忘れると、やめた決定が有効に見えるか、何に置き換わったか分からなくなる。supersedes から status を計算して 1 か所に書く案は、古い決定だけを読んだ人やエージェントが、やめた決定だと気づけないので選ばない。代わりのない決定をやめるときも決定を書かせるのは、やめた理由を残すため。"
+	depends_on:    ["SPEC-ed56"]
+}
+
 nodes: "DEC-x7j4": {
 	kind:          "Decision"
 	title:         "置き換え済みの決定を見送りとして数えない"

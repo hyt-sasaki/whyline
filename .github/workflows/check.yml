@@ -10,12 +10,16 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  checks:
     if: >-
       github.event_name != 'workflow_dispatch' ||
       (github.repository == 'hyt-sasaki/whyline' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      matrix:
+        # Run on separate machines: on one machine the two tasks compete for the same four cores.
+        task: ["check:ci", "check:dev-tools"]
     env:
       MISE_LOCKED: "1"
     steps:
@@ -26,9 +30,20 @@ jobs:
           fetch-depth: 0
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       - run: mise run setup
-      - run: mise run check:ci
+      - run: mise run ${{ matrix.task }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
           # A PR is checked out as a merge commit, and its first parent is what the PR merges into. In a GitHub Stack that
           # includes the lower PRs, while github.base_ref is main. Empty on main (push or dispatch): use the default base.
           CHECK_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+
+  # The only required check of this workflow. GitHub counts a skipped required job as passed, and a job whose `needs`
+  # failed is skipped. So always run, and pass only if the tasks above succeeded.
+  check:
+    if: always()
+    needs: [checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          [[ "${{ join(needs.*.result, '') }}" =~ ^(success)+$ ]]

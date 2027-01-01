@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, matchesGlob, relative } from "node:path";
-import { test, type TestContext } from "node:test";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join, matchesGlob } from "node:path";
+import { test } from "node:test";
 import { matchesPrefix } from "../../src/kernel/paths.ts";
 import { distribution, filesUnder } from "../kit/distribution.ts";
+import { copyForPack } from "../kit/pack-copy.ts";
 import { localOnly, shipped, viewpoints, type Row } from "./self-use.ts";
 
 const table = "dev/kit-tests/self-use.ts";
@@ -46,36 +46,24 @@ function compare(files: string[], rows: Row[], section: "shipped" | "localOnly")
   return errors;
 }
 
-// prepack は古い dist/ を残す。ほかのテストが使う dist/ には触れず、手元の変更も含めてコピーする。
-function copyForPack(t: TestContext, root: string) {
-  const dir = mkdtempSync(join(tmpdir(), "whyline-pack-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const skip = new Set(["dist", ".git", ".cache", "node_modules", "apm_modules"]);
-  cpSync(root, dir, {
-    recursive: true, verbatimSymlinks: true,
-    filter: file => !skip.has(relative(root, file)),
-  });
-  symlinkSync(join(root, "node_modules"), join(dir, "node_modules"), "junction");
-  return dir;
-}
-
-function packed(t: TestContext, root: string) {
+function packed(root: string) {
+  using copy = copyForPack(root);
   const output = execFileSync("npm", ["pack", "--dry-run", "--json"], {
-    cwd: copyForPack(t, root), encoding: "utf8", stdio: "pipe", timeout: 60_000,
+    cwd: copy.path, encoding: "utf8", stdio: "pipe", timeout: 60_000,
   });
   const [pack] = JSON.parse(output);
   return distribution(pack.files);
 }
 
 // #402・#403 mise run check のたびに、その時点の npm pack と apm/.apm/ の中身を調べる。
-// 手元と CI で条件は同じで、結果は機械によらない。PR の CI は check:ci だけを実行するため、このテストは動かない。
+// 手元と CI で条件は同じで、結果は機械によらない。
 // 理由のない違いが 1 件でもあれば失敗。自分でも使うか、使わない理由を 1 行書く。
 // 理由がなければ配布をやめることも検討する。配布物をそのまま使い、差が生じなくなったらこの検査をやめる。
 test("配布物を使う場所か使わない理由と、ソースを配らない理由が揃っている", async t => {
   // tsconfig.json の参照を消すと prepack も失敗する。先に参照の直し方を出す。
   const broken = references();
   if (broken.length) assert.fail(broken.join("\n"));
-  const { npm, apm, sources } = packed(t, process.cwd());
+  const { npm, apm, sources } = packed(process.cwd());
   const src = filesUnder("src");
   const missing = src.filter(file => !sources.has(file));
   const views = filesUnder(viewpoints).filter(path => !sources.has("apm/" + path));
@@ -86,12 +74,13 @@ test("配布物を使う場所か使わない理由と、ソースを配らな�
   if (errors.length) assert.fail(errors.join("\n"));
   t.diagnostic(`npm ${npm.length} 件、APM ${apm.length} 件、src/ ${src.length} 件のうち未配布 ${missing.length} 件。理由のない違い 0 件。`);
 
-  await t.test("別のブランチで作った dist/ のファイルを消さずに、同じ配布一覧を得る", t => {
-    const root = copyForPack(t, process.cwd());
+  await t.test("別のブランチで作った dist/ のファイルを消さずに、同じ配布一覧を得る", () => {
+    using copy = copyForPack(process.cwd());
+    const root = copy.path;
     mkdirSync(join(root, "dist"));
     const stale = join(root, "dist", "old.js");
     writeFileSync(stale, "// old");
-    assert.deepEqual(packed(t, root).npm, npm);
+    assert.deepEqual(packed(root).npm, npm);
     assert.equal(readFileSync(stale, "utf8"), "// old");
   });
 });

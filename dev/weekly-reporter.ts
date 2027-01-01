@@ -1,21 +1,20 @@
 import { appendFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
-import type { TestEvent } from "node:test/reporters";
+import { spec, type TestEvent } from "node:test/reporters";
 
 export type TestTime = {
   id: [file: string, names: string[], occurrence: number];
   durationMs: number;
 };
 
-// Node pairs reporters and destinations in order. The first writes its own file;
-// the second keeps either Node's usual display or whyline test's JSON on stdout.
-const reporter = `--test-reporter=${import.meta.url} --test-reporter-destination=stderr --test-reporter-destination=stdout`;
+// This reporter writes its own file. Its stdout carries Node's usual display only when the command names no reporter.
+const reporter = `--test-reporter=${import.meta.url} --test-reporter-destination=stdout`;
 
 export function weeklyEnv(dir: string) {
   const original = process.env.NODE_OPTIONS ?? "";
   return {
     ...process.env, WHYLINE_WEEKLY_DIR: dir, WHYLINE_NODE_OPTIONS: original,
-    NODE_OPTIONS: `${original} --import=${import.meta.url} ${reporter} --test-reporter=spec`,
+    NODE_OPTIONS: `${original} --import=${import.meta.url} ${reporter}`,
   };
 }
 
@@ -26,8 +25,8 @@ if (dir) {
   const original = process.env.WHYLINE_NODE_OPTIONS ?? "";
   const command = process.argv[1] === resolve("src/main.ts") ? process.argv[2] : undefined;
   if (command === "test") {
-    // src/tools/test.ts supplies its own second reporter for each acceptance file.
-    process.env.NODE_OPTIONS = `${original} ${reporter}`;
+    // src/tools/test.ts names a reporter without a destination. Node pairs them in order, so add its stdout here.
+    process.env.NODE_OPTIONS = `${original} ${reporter} --test-reporter-destination=stdout`;
   } else {
     if (original) process.env.NODE_OPTIONS = original;
     else delete process.env.NODE_OPTIONS;
@@ -44,8 +43,12 @@ export default async function* timings(events: AsyncIterable<TestEvent>): AsyncG
   const parents: string[] = [];
   const seen = new Map<string, number>();
   const tests: TestTime[] = [];
+  const display = process.execArgv.some((arg) => arg.startsWith("--test-reporter")) ? undefined : new spec();
   // start/pass/fail arrive in declaration order, even for concurrent tests.
-  for await (const { type, data } of events) {
+  for await (const event of events) {
+    display?.write(event);
+    for (let out; (out = display?.read()); ) yield String(out);
+    const { type, data } = event;
     if (type === "test:start") parents[data.nesting] = data.name;
     if (type !== "test:pass" && type !== "test:fail") continue;
     if (data.details.type !== "test" || data.skip || data.todo) continue;
@@ -59,5 +62,7 @@ export default async function* timings(events: AsyncIterable<TestEvent>): AsyncG
     seen.set(key, occurrence);
     tests.push({ id: [file, names, occurrence], durationMs: data.details.duration_ms });
   }
+  display?.end();
+  for await (const out of display ?? []) yield String(out);
   appendFileSync(join(dir, "tests.jsonl"), JSON.stringify(tests) + "\n");
 }

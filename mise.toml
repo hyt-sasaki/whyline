@@ -17,6 +17,10 @@ NODE_OPTIONS = "${NODE_OPTIONS:-} --disable-warning=UNDICI-EHPA"
 # Reuse the code Node compiles. Entries are keyed by the source and the Node version, so an edited file is compiled again.
 NODE_COMPILE_CACHE = "{{config_root}}/.cache/node"
 
+[vars]
+# Show the usual output and fail when a test is skipped: node --test alone exits 0 (RULE-d7s6).
+node_test = "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./dev/no-skipped-tests.ts --test-reporter-destination=stderr"
+
 [tasks."check:instructions"]
 description = "Check rule markers and how instruction files are enforced"
 run = "node dev/check-instructions.ts"
@@ -41,7 +45,7 @@ run = "node dev/issue-pr/check-goal-completion.ts"
 description = "Check the ledger, rule fixtures and CLI acceptance tests"
 # CHECK_BASE is the ref to compare with (default: main). CI sets it to the commit the PR merges into, because a PR
 # stacked on another one must not count the lower PR's files as its own (SPEC-2cmn). Set it to the lower branch locally.
-run = ["node src/main.ts check ${CHECK_BASE:+--base \"$CHECK_BASE\"}", "node --test 'fixtures/**/*.test.ts'", "node src/main.ts test"]
+run = ["node src/main.ts check ${CHECK_BASE:+--base \"$CHECK_BASE\"}", "{{vars.node_test}} 'fixtures/**/*.test.ts'", "node src/main.ts test"]
 
 [tasks."check:types"]
 description = "Type-check TypeScript (no emit)"
@@ -69,7 +73,8 @@ run = "node dev/skill-commands.ts .apm/skills"
 
 [tasks."check:dev-tools"]
 description = "Run tests for development tools"
-run = "node --test 'dev/**/*.test.ts' '.github/workflows/*.test.ts'"
+# Same conditions here and on GitHub: these two variables change what apm and mise do inside the tests.
+run = "env -u CI -u MISE_LOCKED {{vars.node_test}} 'dev/**/*.test.ts' '.github/workflows/*.test.ts'"
 
 [tasks."check:lint"]
 description = "Lint the repository's TypeScript with type-aware Oxlint rules"
@@ -96,7 +101,7 @@ run = "node --test acceptance/edit-hook-time.ts"
 
 [tasks.all-checks]
 description = "Run every check now, even if this commit already passed"
-depends = ["check:ci", "check:instructions", "check:req-decisions", "check:dev-tools", "check:hooks", "check:skill-commands", "check:lint", "check:lint-comments"]
+depends = ["check:ci", "check:dev-tools", "check:instructions", "check:req-decisions", "check:hooks", "check:skill-commands", "check:lint", "check:lint-comments"]
 
 [tasks.check]
 description = "All checks; must pass before pushing (skipped when this commit already passed here; --force runs them again)"
@@ -141,6 +146,10 @@ run = "node dev/same-values.ts"
 [tasks."output:diff"]
 description = "Compare whyline output for two trusted local commits"
 run = "node dev/issue-pr/output-diff.ts"
+
+[tasks."summary:diff"]
+description = "List weakened checks, interface changes and changed requirements between two trusted local commits"
+run = "node dev/summary/diff.ts"
 
 [tasks."tests:time"]
 # By default use CHECK_BASE or the common ancestor with origin/main, and include local edits.
