@@ -2,10 +2,10 @@
 // 防ぐ失敗：分類がないだけの「違反 0」が、検査側と実装側を混ぜていない（SPEC-2cmn）という意味に読まれる。
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { TABLE } from "./path-rows.ts";
 import { commit } from "./route.ts";
 import { GOAL, GROUP, REQ, assertClean, check, ledger, makeRepo } from "./run.ts";
 
-const TABLE = "ledger/paths.cue";
 const CLASSES = [`paths: "ledger/": "contract"`, `paths: "src/": "impl"`];
 const KINDS = `kinds: "src/": "product"`;
 
@@ -42,7 +42,7 @@ function unchecked(repo: string): string[] {
   assertClean(run);
 
   const lines = run.stderr.trimEnd().split("\n");
-  const range = lines.findIndex((line) => line.includes("コミットしていない変更")); // SPEC-3a8s の範囲
+  const range = lines.findIndex((line) => line.match(/\b[0-9a-f]{40}\b/g)?.length === 2); // SPEC-3a8s の範囲
   assert.notEqual(range, -1, run.stderr);
   const notice = lines.slice(range + 1).join("\n");
   if (notice === "") return [];

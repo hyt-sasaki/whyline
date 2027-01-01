@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { TABLE } from "./path-rows.ts";
 import { commit, whyline, type Edits } from "./route.ts";
 import { GOAL, GROUP, REQ, ledger, makeRepo, violations } from "./run.ts";
 
-const TABLE = "ledger/paths.cue";
 const LEDGER_ROW = `paths: "ledger/": "contract"`;
 const SRC_ROW = `paths: "src/": "impl"`;
 const NEW_KINDS_ROW = `kinds: "ledger/": "spec"`;
