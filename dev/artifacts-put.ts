@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { answerGuide, formatPair, samePairs, unansweredPairs } from "./same-values.ts";
 import { gitOutput, mergeBase } from "./external/git.ts";
 import { github, pullShas, putArtifact, repo } from "./github/api.ts";
 import { readPull, type GitHubPull } from "./github/responses.ts";
@@ -71,6 +72,13 @@ function checkHtml(snapshot: string, base: string, head: string): string[] {
   return JSON.parse(readFileSync(fixes, "utf8"));
 }
 
+function checkSameValues(html: string, base: string, head: string): void {
+  const missing = unansweredPairs(html, samePairs(base, head));
+  if (!missing.length) return;
+  throw new Error(`同じ値を 2 つのファイルに書いた組のうち、explainer に答えのないものが ${missing.length} 件あるため、載せませんでした。\n` +
+    `${missing.map(formatPair).join("\n")}\n${answerGuide}`);
+}
+
 function put([pr, name, file, ...extra]: string[]): void {
   if (!/^[1-9][0-9]*$/.test(pr) || !/^[a-z0-9][a-z0-9-]*$/.test(name) || !file || extra.length) {
     throw new Error("使い方: mise run artifacts:put -- <PR 番号> <名前> <ファイル>");
@@ -87,6 +95,7 @@ function put([pr, name, file, ...extra]: string[]): void {
     const snapshot = join(dir, explainer ? "explainer.html" : "artifact.md");
     writeFileSync(snapshot, body);
     if (explainer) {
+      checkSameValues(body, base, head);
       const fixes = checkHtml(snapshot, base, head);
       const checked = readFileSync(snapshot, "utf8");
       if (checked !== body) checkUrls(checked);

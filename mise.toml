@@ -117,6 +117,10 @@ run = "node --test dev/explainer-check.browser.ts"
 description = "Compare src import dependencies in two commits"
 run = "node dev/deps-diff.ts"
 
+[tasks."same-values"]
+description = "List values that a change copied into two files"
+run = "node dev/same-values.ts"
+
 [tasks."output:diff"]
 description = "Compare whyline output for two trusted local commits"
 run = "node dev/issue-pr/output-diff.ts"

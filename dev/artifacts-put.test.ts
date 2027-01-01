@@ -5,19 +5,23 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
+import { git } from "./external/git.ts";
+import { createRepo } from "./issue-pr/output-diff.ts";
 
 const head = "a".repeat(40);
 const base = "b".repeat(40);
 const cli = fileURLToPath(new URL("./artifacts-put.ts", import.meta.url));
 
 type Report = { fixes: string[]; pulls: Record<number, unknown> };
+type Repo = { cwd: string; base: string; head: string };
 
-function run(t: TestContext, name: string, body: string, checkExit = "0", report?: Report) {
+function run(t: TestContext, name: string, body: string, checkExit = "0", report?: Report, repo?: Repo) {
   const dir = mkdtempSync(join(tmpdir(), "whyline-artifacts-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const stub = (command: string, script: string) => writeFileSync(join(dir, command), "#!/bin/sh\nset -eu\n" + script,
     { mode: 0o700 });
-  stub("git", 'printf "%s\\n" "$TEST_HEAD"');
+  // rev-parse のほかは空を返し、差分のない PR とする。
+  if (!repo) stub("git", '[ "$1" != rev-parse ] || printf "%s\\n" "$TEST_HEAD"');
   for (const [number, pull] of Object.entries(report?.pulls ?? {})) {
     writeFileSync(join(dir, "pull-" + number), JSON.stringify(pull));
   }
@@ -46,9 +50,9 @@ done`);
   const file = join(dir, name === "explainer" ? "explainer.html" : "artifact.md");
   writeFileSync(file, body);
   const { status, stderr } = spawnSync(process.execPath, [cli, "1", name, file], {
-    encoding: "utf8",
+    cwd: repo?.cwd, encoding: "utf8",
     env: { ...process.env, PATH: dir + ":" + process.env.PATH, TEST_DIR: dir,
-      TEST_HEAD: head, TEST_BASE: base, TEST_CHECK_EXIT: checkExit, TEST_FIXES: JSON.stringify(report?.fixes ?? []) },
+      TEST_HEAD: repo?.head ?? head, TEST_BASE: repo?.base ?? base, TEST_CHECK_EXIT: checkExit, TEST_FIXES: JSON.stringify(report?.fixes ?? []) },
   });
   return { status, stderr, dir, file };
 }
@@ -169,4 +173,22 @@ test("長い data: 画像を含む explainer も検査して載せる", (t) => {
   const pass = run(t, "explainer", html);
   assert.equal(pass.status, 0, pass.stderr);
   assert.equal(readFileSync(join(pass.dir, "uploaded"), "utf8"), `${html}\n<!-- explainer-check: ok ${head} -->\n`);
+});
+
+test("同じ値を書いた組に答えがなければ、組と書き方を示して載せず、答えを書くと載せる", t => {
+  const dir = mkdtempSync(join(tmpdir(), "whyline-same-values-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cwd = join(dir, "repo");
+  createRepo(cwd, { base: { "src/a.json": '"dist/shared-name"' }, change: { "dev/b.ts": 'const name = "dist/shared-name";' } });
+  const repo = { cwd, base: git(cwd, "rev-parse", "origin/main"), head: git(cwd, "rev-parse", "HEAD") };
+  const fail = run(t, "explainer", "<p>説明</p>", "0", undefined, repo);
+  assert.equal(fail.status, 1, fail.stderr);
+  assert.match(fail.stderr, /dev\/b\.ts と src\/a\.json\n {2}dist\/shared-name\n/);
+  assert.match(fail.stderr, /載せませんでした[^]*<li>[^]*結合：②[^]*関係ない：/);
+  assert.doesNotMatch(readFileSync(join(fail.dir, "gh-calls"), "utf8"), /PUT/);
+
+  const answer = "<details><summary>同じ値を書いた場所</summary><ul><li>dev/b.ts と src/a.json 関係ない：別の物の名前</li></ul></details>";
+  const pass = run(t, "explainer", answer, "0", undefined, repo);
+  assert.equal(pass.status, 0, pass.stderr);
+  assert.match(readFileSync(join(pass.dir, "uploaded"), "utf8"), /同じ値を書いた場所/);
 });
