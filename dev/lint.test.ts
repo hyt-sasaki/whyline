@@ -13,7 +13,7 @@ const comments = join(import.meta.dirname, "check-lint-comments.ts");
 function project(t: TestContext, withTsgolint = true) {
   const cwd = mkdtempSync(join(tmpdir(), "whyline-lint-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  for (const file of ["package.json", "tsconfig.json", "config/tsconfig.json", "oxlint.config.ts"]) {
+  for (const file of ["package.json", "tsconfig.json", "apm/config/tsconfig.json", "oxlint.config.ts"]) {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
     copyFileSync(join(root, file), join(cwd, file));
   }

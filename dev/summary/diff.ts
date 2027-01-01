@@ -7,7 +7,7 @@ import { compareEntries, interfaceOf, type Entries, type EntryDiff } from "./int
 import { headings, pendingMarker, weakened, type Change } from "./weakened.ts";
 
 // 利用者に渡す文、ひな型、ルール、共有の設定。中身の意味は機械では読めないので、変えた量だけを出す。
-const delivered = ["apm/", "src/template/", "rules/", "config/", "README.md"];
+const delivered = ["apm/", "src/template/", "rules/", "README.md"];
 
 /** 要件、仕様、決定などを、ID と欄ごとに分ける。 */
 function nodes(dir: string): Entries {
