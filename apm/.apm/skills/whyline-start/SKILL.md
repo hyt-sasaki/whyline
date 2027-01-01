@@ -71,7 +71,7 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    deny contains msg if some msg in shell.rm_rf_outside
    ```
 
-8. 定義を書く前に、ここで最初のコミットを作る。コミットがないと `whyline check` は比較元が見つからず止まる。
+8. まだコミットがなければ、次の準備をしてから、定義を書く前に最初のコミットを作る。コミットがないと `whyline check` は比較元が見つからず止まる。
 
    `.gitignore` に `node_modules/` を追加する。
 
