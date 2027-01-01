@@ -1,5 +1,5 @@
 name: whyline
-version: 0.1.1
+version: 0.2.0
 description: Check a whyline project and show its roadmap at session start
 targets: [claude, codex]
 includes: auto
