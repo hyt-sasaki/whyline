@@ -37,7 +37,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: whyline-kit
-          path: ${{ runner.temp }}/kit/whyline-kit.tar.gz
+          path: ${{ runner.temp }}/kit/
           if-no-files-found: error
 
   smoke:
@@ -65,11 +65,11 @@ jobs:
           name: whyline-kit
           path: ${{ runner.temp }}/kit
           digest-mismatch: error
-      - run: tar -xzf "$RUNNER_TEMP/kit/whyline-kit.tar.gz" -C "$RUNNER_TEMP/kit"
+      - run: tar -xzf "$RUNNER_TEMP"/kit/*.tar.gz -C "$RUNNER_TEMP/kit" --strip-components=1
       - if: matrix.libc == ''
-        run: node dev/kit/bundle-smoke.ts "$RUNNER_TEMP/kit/whyline-kit/bin/whyline"
+        run: node dev/kit/bundle-smoke.ts "$RUNNER_TEMP/kit/bin/whyline"
       # Alpine では arm64 の actions が動かないので、コンテナーは手で起動する。cue は C のライブラリに頼らないので、外のものを使う。
       - if: matrix.libc == 'musl'
         run: |
-          docker run --rm -w /repo -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/kit/whyline-kit:/kit:ro" -v "$(mise which cue):/usr/local/bin/cue:ro" \
+          docker run --rm -w /repo -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/kit:/kit:ro" -v "$(mise which cue):/usr/local/bin/cue:ro" \
             node:24-alpine sh -c 'apk add --no-cache git && node dev/kit/bundle-smoke.ts /kit/bin/whyline'
