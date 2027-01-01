@@ -29,14 +29,16 @@ function checkWorkflows(t: TestContext, files: Record<string, string>,
   return result;
 }
 
-test("check ジョブは、setup、check:ci の順に 1 回ずつ動かす", () => {
-  const workflow = readYaml(join(import.meta.dirname, "check.yml"), "check.yml");
-  const check = record(record(workflow.jobs, "jobs").check, "check");
-  const steps = array(check.steps, "steps").map((step) => record(step, "step"));
+test("PR の検査は、setup のあとに check:ci と check:dev-tools を別々のジョブで動かし、check は両方の結果を待つ", () => {
+  const jobs = record(readYaml(join(import.meta.dirname, "check.yml"), "check.yml").jobs, "jobs");
+  const checks = record(jobs.checks, "checks");
+  const steps = array(checks.steps, "steps").map((step) => record(step, "step"));
   assert.deepEqual(steps.filter((step) => Object.hasOwn(step, "run")).map((step) => step.run),
-    ["mise run setup", "mise run check:ci"]);
+    ["mise run setup", "mise run ${{ matrix.task }}"]);
+  assert.deepEqual(record(checks.strategy, "strategy").matrix, { task: ["check:ci", "check:dev-tools"] });
   // Stack の上の PR では github.base_ref が main になり、下の PR の変更まで数えて落ちる（#621）。
   assert.equal(record(steps.at(-1)?.env, "env").CHECK_BASE, "${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}");
+  assert.deepEqual(record(jobs.check, "check").needs, ["checks"]);
 });
 
 test("check ジョブ、commit status を書く 2 つの workflow、dashboard、push だけで動く workflow がそろっていると、照合に通る", (t) => {
@@ -166,6 +168,47 @@ test("PR のジョブの表示名が登録と違えば落ちる", (t) => {
   });
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stderr, /check: check\.yml\/check の表示名は renamed です/);
+});
+
+test("結果をまとめるジョブが前の失敗で飛ばされるか失敗を見ない、分けて動かすタスクに許していないものがある、待つ一覧にないジョブがあるときは、どれも落ちる", (t) => {
+  const real = readFileSync(join(import.meta.dirname, "check.yml"), "utf8");
+  const gate = "if: always()\n    needs: [checks]";
+  const step = "=~ ^(success)+$ ]]";
+  const tasks = 'task: ["check:ci", "check:dev-tools"]';
+  assert.ok(real.includes(gate) && real.includes(step) && real.includes(tasks));
+  const ignoresFailure = [
+    real.replace(gate, "needs: [checks]"),
+    real.replace(gate, "if: success()\n    needs: [checks]"),
+    real.replace(gate, "if: '!cancelled()'\n    needs: [checks]"),
+    real.replace(step, step + " || true"),
+    real.replace(step, "=~ success ]]"),
+    real + "        if: failure()\n",
+    real + "      - run: mise run setup\n",
+  ];
+  const otherTasks = [
+    real.replace(tasks, 'task: ["check:ci", "check:lint"]'),
+    real.replace(tasks, "task: []"),
+    real.replace(tasks, tasks + '\n        exclude: [{ task: "check:dev-tools" }]'),
+  ];
+  // 起動を 1 回で済ませるため、書き方ごとに別の workflow として一度に調べる。元の check.yml にはジョブを 1 つ足す。
+  const result = checkWorkflows(t, {
+    "check.yml": real + "  extra:\n    steps:\n      - run: mise run check:ci\n",
+    ...Object.fromEntries(ignoresFailure.map((yaml, i) => [`gate-${i}.yml`, yaml])),
+    ...Object.fromEntries(otherTasks.map((yaml, i) => [`tasks-${i}.yml`, yaml])),
+  });
+  assert.equal(result.status, 1, result.stderr);
+  const messages = result.stderr.trim().split("\n");
+  for (const i of ignoresFailure.keys()) {
+    const found = messages.filter((line) => line.startsWith(`gate-${i}.yml: `));
+    assert.equal(found.length, 1, ignoresFailure[i]);
+    assert.match(found[0], /job `check` .*スキップを合格と扱います.*if: always\(\).*join\(needs\.\*\.result/);
+  }
+  for (const i of otherTasks.keys()) {
+    const found = messages.filter((line) => line.startsWith(`tasks-${i}.yml: `));
+    assert.equal(found.length, 1, otherTasks[i]);
+    assert.match(found[0], /job `checks` の step 4 の run は /);
+  }
+  assert.deepEqual(messages.filter((line) => line.startsWith("check.yml")), [`check.yml/extra: ${unlisted}`]);
 });
 
 test("check:ci のあとで検査を直接動かすと、その step と、検査を足す場所を示す", (t) => {
