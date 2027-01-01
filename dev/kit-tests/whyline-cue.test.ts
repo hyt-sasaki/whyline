@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, pendingMarker } from "../../acceptance/run.ts";
+import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, pendingMarker } from "../../test-support/run.ts";
 
 function implementation(t: TestContext, requirements: string[] = []) {
   const marker = "ledger/pending/REQ-0001.cue";
