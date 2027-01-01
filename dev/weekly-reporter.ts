@@ -7,15 +7,14 @@ export type TestTime = {
   durationMs: number;
 };
 
-// Node pairs reporters and destinations in order. The first writes its own file;
-// the second keeps either Node's usual display or whyline test's JSON on stdout.
-const reporter = `--test-reporter=${import.meta.url} --test-reporter-destination=stderr --test-reporter-destination=stdout`;
+// This reporter writes its own file. The checks in mise.toml name the reporters for their display.
+const reporter = `--test-reporter=${import.meta.url} --test-reporter-destination=stderr`;
 
 export function weeklyEnv(dir: string) {
   const original = process.env.NODE_OPTIONS ?? "";
   return {
     ...process.env, WHYLINE_WEEKLY_DIR: dir, WHYLINE_NODE_OPTIONS: original,
-    NODE_OPTIONS: `${original} --import=${import.meta.url} ${reporter} --test-reporter=spec`,
+    NODE_OPTIONS: `${original} --import=${import.meta.url} ${reporter}`,
   };
 }
 
@@ -26,8 +25,8 @@ if (dir) {
   const original = process.env.WHYLINE_NODE_OPTIONS ?? "";
   const command = process.argv[1] === resolve("src/main.ts") ? process.argv[2] : undefined;
   if (command === "test") {
-    // src/tools/test.ts supplies its own second reporter for each acceptance file.
-    process.env.NODE_OPTIONS = `${original} ${reporter}`;
+    // src/tools/test.ts names a reporter without a destination. Node pairs them in order, so add its stdout here.
+    process.env.NODE_OPTIONS = `${original} ${reporter} --test-reporter-destination=stdout`;
   } else {
     if (original) process.env.NODE_OPTIONS = original;
     else delete process.env.NODE_OPTIONS;

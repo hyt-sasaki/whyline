@@ -17,6 +17,10 @@ NODE_OPTIONS = "${NODE_OPTIONS:-} --disable-warning=UNDICI-EHPA"
 # Reuse the code Node compiles. Entries are keyed by the source and the Node version, so an edited file is compiled again.
 NODE_COMPILE_CACHE = "{{config_root}}/.cache/node"
 
+[vars]
+# Show the usual output and fail when a test is skipped: node --test alone exits 0 (RULE-d7s6).
+node_test = "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./dev/no-skipped-tests.ts --test-reporter-destination=stderr"
+
 [tasks."check:instructions"]
 description = "Check rule markers and how instruction files are enforced"
 run = "node dev/check-instructions.ts"
@@ -37,7 +41,7 @@ run = "node dev/issue-pr/check-goal-completion.ts"
 description = "Check the ledger, rule fixtures and CLI acceptance tests"
 # CHECK_BASE is the ref to compare with (default: main). CI sets it to the commit the PR merges into, because a PR
 # stacked on another one must not count the lower PR's files as its own (SPEC-2cmn). Set it to the lower branch locally.
-run = ["node src/main.ts check ${CHECK_BASE:+--base \"$CHECK_BASE\"}", "node --test 'fixtures/**/*.test.ts'", "node src/main.ts test"]
+run = ["node src/main.ts check ${CHECK_BASE:+--base \"$CHECK_BASE\"}", "{{vars.node_test}} 'fixtures/**/*.test.ts'", "node src/main.ts test"]
 
 [tasks."check:types"]
 description = "Type-check TypeScript (no emit)"
@@ -65,7 +69,7 @@ run = "node dev/skill-commands.ts .apm/skills"
 
 [tasks."check:dev-tools"]
 description = "Run tests for development tools"
-run = "node --test 'dev/**/*.test.ts' '.github/workflows/*.test.ts'"
+run = "{{vars.node_test}} 'dev/**/*.test.ts' '.github/workflows/*.test.ts'"
 
 [tasks."check:lint"]
 description = "Lint the repository's TypeScript with type-aware Oxlint rules"
@@ -88,7 +92,8 @@ description = "Checks that block merging a pull request"
 depends = ["check:skill-links", "check:ledger", "check:goal-completion", "check:types", "check:deps", "check:lint-suppressions", "scenarios", "check:skills", "check:workflows"]
 # Measure the edit hook alone: this runs after depends and, in `mise run check`, after the other checks too.
 wait_for = ["check:*"]
-run = "node --test acceptance/edit-hook-time.ts"
+# The weekly audit adds a reporter to node --test, so name the usual one here.
+run = "node --test --test-reporter=spec --test-reporter-destination=stdout acceptance/edit-hook-time.ts"
 
 [tasks.check]
 description = "All checks; must pass before pushing"

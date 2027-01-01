@@ -509,9 +509,9 @@ describe("suite", () => {
   const env: NodeJS.ProcessEnv = weeklyEnv(cwd);
   delete env.NODE_TEST_CONTEXT;
   const node = (...args: string[]) => spawnSync(process.execPath, args, { cwd, env, encoding: "utf8" });
-  const direct = node("--test", "one.test.ts");
+  const direct = node("--test", "--test-reporter=spec", "--test-reporter-destination=stdout", "one.test.ts");
   assert.equal(direct.status, 0, direct.stderr + direct.stdout);
-  assert.match(direct.stdout, /same/);
+  assert.equal(direct.stdout.match(/same/g)?.length, 1);
   const accepted = node("src/main.ts", "test");
   assert.equal(accepted.status, 0, accepted.stderr + accepted.stdout);
   assert.deepEqual(JSON.parse(accepted.stdout), { rules: 0, violations: 0 });
