@@ -67,7 +67,7 @@ function inspect(file: string, source: string, list = partners) {
     const lines = source.slice(0, index).split(/\r\n?|\n/);
     errors.push(`${file}:${lines.length}:${lines.at(-1)!.length + 1}: ${value}: ${advice}`);
   };
-  const acceptance = file.startsWith("acceptance/");
+  const acceptance = /^(?:acceptance|test-support)\//.test(file);
   const external = /^(?:src|dev)\/external\//.test(file);
   for (const [name, pattern] of Object.entries(names)) {
     if (acceptance && name !== "GitHub") continue;
@@ -296,8 +296,10 @@ test("check:deps と Oxlint が、外部の読み込みと再公開、フォル�
     ["dev/kit.test.ts", 'import "./kit-tests/use.ts"', only("dev/", " dev/external/、src/kernel/、.github/workflows/")],
     ["dev/kit-tests/up.test.ts", 'import "../../fixtures/use.ts"', only("dev/kit-tests/", " dev/、src/")],
     ["fixtures/up.test.ts", 'import "../src/external/use.ts"', only("fixtures/", " src/kernel/")],
-    ["acceptance/up.test.ts", 'import "../fixtures/use.ts"', only("acceptance/", " dev/、src/")],
-    ["dev/weekly.ts", 'import "../acceptance/run.ts"', "acceptance/ は dev/ から使わない。両方で使う処理は、どちらからも使える場所に移す。"],
+    ["acceptance/up.test.ts", 'import "../fixtures/use.ts"', only("acceptance/", " test-support/、dev/、src/")],
+    ["test-support/up.ts", 'import "../acceptance/run.ts"', only("test-support/", "同じ場所の中だけ")],
+    ["dev/weekly.ts", 'import "../acceptance/run.ts"', "acceptance/ は、dev/ のテストではないファイルから使わない。両方で使う処理は、どちらからも使える場所に移す。"],
+    ["dev/daily.ts", 'import "../test-support/run.ts"', "test-support/ は、dev/ のテストではないファイルから使わない。両方で使う処理は、どちらからも使える場所に移す。"],
     ["dev/suite.ts", 'import "./ignored.test.ts"', "使う処理を、テストではないファイルに移す"],
     ["fixtures/suite.ts", 'import "../dev/ignored.test.ts"', "使う処理を、テストではないファイルに移す"],
   ];
@@ -323,12 +325,12 @@ test("check:deps と Oxlint が、外部の読み込みと再公開、フォル�
   put("src/kernel/graph.ts", 'import "oxigraph"');
   put("dev/tool.ts", 'import "marked"; import "child_process";');
   put("apm/.apm/hooks/new.cjs", 'require("node:child_process")');
-  for (const file of ["acceptance/run.ts", ".agents/hook.mjs", ".claude/hook.cjs", "dev/ignored.test.ts"]) {
+  for (const file of ["acceptance/run.ts", "test-support/run.ts", ".agents/hook.mjs", ".claude/hook.cjs", "dev/ignored.test.ts"]) {
     put(file, 'import "node:https"; import "unbash"; import "node:child_process"; export * from "node:fs";');
   }
-  put("acceptance/use.test.ts", 'import "./run.ts"; import "../dev/external/use.ts"; import "../src/external/use.ts";');
+  put("acceptance/use.test.ts", 'import "./run.ts"; import "../test-support/run.ts"; import "../dev/external/use.ts"; import "../src/external/use.ts";');
   put("dev/kit-tests/use.ts", 'import "../tool.ts"; import "../external/use.ts"; import "../../src/external/use.ts";');
-  put("dev/kit-tests/run.test.ts", 'import "../../acceptance/run.ts"; import "../../root.ts";');
+  put("dev/kit-tests/run.test.ts", 'import "../../acceptance/run.ts"; import "../../test-support/run.ts"; import "../../root.ts";');
   put("dev/use.ts", 'import "./external/use.ts"; import "../src/kernel/graph.ts"; import "../.github/workflows/use.ts";');
   put("fixtures/use.ts", 'import "../src/kernel/graph.ts"');
   put(".github/workflows/use.ts", "export {};");
