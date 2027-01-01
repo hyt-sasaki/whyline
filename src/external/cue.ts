@@ -19,7 +19,7 @@ function diagnostic(command: string, result: Pick<SpawnSyncReturns<string>, "err
   const message = result.stderr.trim();
   if (result.status === 1 && message) return message;
   throw new CannotEvaluate(`cue ${command} が途中で終わりました（${result.signal ?? result.status}）。${message && `\n${message}`}`,
-    "cue version で、ledger/ を書いたときと同じ版かを確かめ、mise install で入れ直してください。");
+    "cue version で、ledger/ を書いたときと同じバージョンかを確かめ、mise install で入れ直してください。");
 }
 
 export function vetLedger(files: string[]) {

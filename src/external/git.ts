@@ -59,7 +59,7 @@ const nulList = (value: string) => value.split("\0").filter(Boolean);
 export function requireBase(chosen?: string) {
   const refs = chosen ? [chosen] : ["refs/remotes/origin/main", "refs/heads/main"];
   const next = chosen ? "git branch -a で名前を確かめ、--base <ブランチかコミット> を付け直してください。"
-    : "main に最初のコミットを作ってください。main のほかと比べるなら、--base <ブランチかコミット> を付けてください。";
+    : "main に最初のコミットを作ってください。main のほかと比べるなら、whyline check か whyline route に --base <ブランチかコミット> を付けてください。";
   for (const ref of refs) {
     const result = spawnSync("git", ["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`], output);
     if (result.error) throw cannotStart("git", result.error);

@@ -171,10 +171,11 @@ async function test(args: string[]): Promise<number> {
         implemented ??= implementedAtBase(ruleReq);
         const done = implemented.has(id);
         const statement = statementOf.get(id);
+        // 実装待ちでも、ファイルを読み込めなければ違反になる。印を置くより先に、読み込めるようにする。
+        const load = outcome.result === "error" && `上の理由を直し、${name} を読み込んで最後まで動かせるようにしてください。import する相手をまだ作っていなければ、中身のない関数を先に置いてください`;
+        const mark = marker && !waiting && `${req} の振る舞いをまだ実装していなければ、${marker.path} に${marker.lines.map(line => `「${line}」`).join("と")}の ${marker.lines.length} 行を書き、実装待ちにしてください。実装済みなら印は置かず、失敗の原因を直してください`;
         const fix = done ? `${id} は比べる元のコミットで実装済みです。この差分で変えた所を確かめ、失敗の原因を直してください`
-          : marker
-          ? `${req} の振る舞いをまだ実装していなければ、${marker.path} に${marker.lines.map(line => `「${line}」`).join("と")}の ${marker.lines.length} 行を書き、実装待ちにしてください。実装済みなら印は置かず、失敗の原因を直してください`
-          : "テストの失敗を確認し、原因を直してください";
+          : [load, mark].filter(Boolean).join("。そのうえで、") || "テストの失敗を確認し、原因を直してください";
         row(`テスト「${outcome.name}」が失敗しました${statement === undefined ? "" : `（${id}：${statement}）`}: ${outcome.detail}`, fix);
       }
     }
