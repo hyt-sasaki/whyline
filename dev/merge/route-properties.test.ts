@@ -29,7 +29,7 @@ const table = (readsOf: (one: Case) => [Row, Row]) => {
     `reads: ${JSON.stringify(Object.fromEntries(reads))}\n`;
 };
 
-test("PR が行をどう変えても、読み方は変える前と後の重いほうより軽くならず、ファイルを足しても軽くならない", (t) => {
+test("PR が行をどう変えても、読み方は変える前と後の重いほうになり、ファイルを足しても変わらない", (t) => {
   const original = process.cwd();
   const cwd = mkdtempSync(join(tmpdir(), "whyline-route-properties-"));
   t.after(() => {
@@ -47,15 +47,13 @@ test("PR が行をどう変えても、読み方は変える前と後の重い�
     return gitOutput(["rev-parse", "HEAD"]).trim();
   };
   const all = (text: string, name = (path: string) => path) => Object.fromEntries(cases.flatMap(files).map((path) => [name(path), text]));
-  const modes = (base: string) => new Map(reviewChanges(base)!.paths.map(({ path, mode }) => [path, weight(mode)]));
 
   gitOutput(["init", "-q", "-b", "main"]);
   const base = commit({ ...all("\n"), "ledger/paths.cue": table(({ outer, inner }) => [outer, inner]) });
-  commit({ ...all("// changed\n"), "ledger/paths.cue": table(({ newOuter, newInner }) => [newOuter, newInner]),
+  // 新しいファイルも一緒に足し、そのせいで前からあるファイルの読み方が変わらないことも見る。
+  commit({ ...all("// changed\n"), ...all("\n", (path) => path.replace(".ts", ".new.ts")), "README.md": "\n", "ledger/paths.cue": table(({ newOuter, newInner }) => [newOuter, newInner]),
     "mise.toml": `[tasks.check]\nrun = ${JSON.stringify(cases.filter(({ called }) => called).map((one) => `node ${files(one).join(" && node ")}`))}\n` });
-  const before = modes(base);
-  commit({ ...all("\n", (path) => path.replace(".ts", ".new.ts")), "README.md": "\n" });
-  const after = modes(base);
+  const modes = new Map(reviewChanges(base)!.paths.map(({ path, mode }) => [path, weight(mode)]));
 
   for (const one of cases) {
     const [outside, inside] = files(one);
@@ -63,8 +61,7 @@ test("PR が行をどう変えても、読み方は変える前と後の重い�
     for (const [path, both] of Object.entries(expected)) {
       // 検査側に加わったファイルは、ずれだけを見る場所にあっても、差分を読む。
       const heaviest = Math.max(...both.map((row) => weight(row === "drift" && one.called && one.side === "check" ? "diff" : row)));
-      assert.equal(before.get(path), heaviest, JSON.stringify({ ...one, path }));
-      assert.ok(after.get(path)! >= heaviest, JSON.stringify({ ...one, path, added: true }));
+      assert.equal(modes.get(path), heaviest, JSON.stringify({ ...one, path }));
     }
   }
 });
