@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -66,6 +66,21 @@ test("編集するファイルごとに、いちばん内側の worktree を選�
   // ファイルを取り出していないリポジトリのフォルダーは、worktree ではない。
   git("config", "core.bare", "true");
   assert.deepEqual(targets(inner, join(root, "rules/a.rq")), [[], []]);
+});
+
+test("プロジェクトの外を編集したとき、Git のリポジトリがなければ何も知らせず、.git が壊れていれば理由を知らせる", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "whyline-no-git-"));
+  const original = process.cwd();
+  t.after(() => {
+    process.chdir(original);
+    rmSync(dir, { recursive: true, force: true });
+  });
+  process.chdir(dir);
+  const outside = () => hookTargets(call(dir, ["a.ts", join(tmpdir(), "outside.txt")])).elsewhere;
+
+  assert.deepEqual(outside(), []);
+  writeFileSync(join(dir, ".git"), "gitdir: /missing\n");
+  assert.throws(outside, /worktree の一覧を読めません。\nfatal: not a git repository: /);
 });
 
 /** 元のフォルダーは変えず、worktree を names の数だけ足す。 */

@@ -144,9 +144,15 @@ export function uncommittedChanges() {
     .map((entry) => ({ path: entry.slice(3), deleted: [" D", "D "].includes(entry.slice(0, 2)) })));
 }
 
-/** このリポジトリの worktree の場所。最初のフォルダーも含み、bare は除く。 */
+/** このリポジトリの worktree の場所。最初のフォルダーも含み、bare は除く。Git のリポジトリの外では、1 つもない。 */
 export function worktrees() {
-  return git("worktree", "list", "--porcelain", "-z").split("\0\0").map((entry) => entry.split("\0"))
+  const { status, signal, stdout, stderr, error } = spawnSync("git", ["worktree", "list", "--porcelain", "-z"],
+    { ...output, env: { ...process.env, LC_ALL: "C" } });
+  if (error) throw cannotStart("git", error);
+  // リンクの切れた .git は「not a git repository: <場所>」になるので、リポジトリがないときだけに当たる。
+  if (stderr.startsWith("fatal: not a git repository (or any ")) return [];
+  if (status !== 0) throw new CannotEvaluate(`worktree の一覧を読めません。\n${stderr.trim() || signal}`, fsck);
+  return stdout.split("\0\0").map((entry) => entry.split("\0"))
     .filter((lines) => lines[0].startsWith("worktree ") && !lines.includes("bare")).map(([line]) => line.slice("worktree ".length));
 }
 
