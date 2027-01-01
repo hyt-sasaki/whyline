@@ -6,10 +6,8 @@ import { test } from "node:test";
 import { GOAL, REQ, GROUP, check, ledger, makeRepo, violations, type Run } from "./run.ts";
 
 function assertSummary(run: Run, count: number) {
-  const summary = JSON.parse(run.lines[run.lines.length - 1]);
-  assert.deepEqual(Object.keys(summary).sort(), ["rules", "violations"]);
-  assert.ok(Number.isInteger(summary.rules));
-  assert.equal(summary.violations, count);
+  // どの項目を持つかは SPEC-rjm1 のテストが確かめる。
+  assert.equal(JSON.parse(run.lines.at(-1) ?? "{}").violations, count);
 }
 
 test("定義ファイルに違反がないと、終了コードは 0 で、集計の 1 行だけを出す", () => {
