@@ -104,13 +104,13 @@ test("別の worktree の編集は、その worktree の変更で判定する。
 });
 
 test("別の worktree の編集を判定できなければ、止めずに、worktree ごとに理由を知らせる", (t) => {
-  // プロジェクトが下のフォルダーにあるので、変更があると分類できない。
-  const { home, dirs: [changed, removed] } = withWorktrees(t, "app", "changed", "removed");
-  write(join(changed, "src/a.ts"));
+  // 片方は worktree の中で判定に失敗し、片方は判定を始められない。
+  const { home, dirs: [emptied, removed] } = withWorktrees(t, "app", "emptied", "removed");
+  rmSync(join(emptied, "ledger"), { recursive: true });
   rmSync(removed, { recursive: true });
-  const { permissionDecision, notice } = guard(home, [join(changed, "rules/a.rq"), join(removed, "rules/a.rq")]);
+  const { permissionDecision, notice } = guard(home, [join(emptied, "rules/a.rq"), join(removed, "rules/a.rq")]);
   assert.equal(permissionDecision, undefined);
   const [first, second] = notice.split(/(?<=実行してください。)\n/);
-  assert.match(first, new RegExp(`^別の worktree（${RegExp.escape(changed)}）の編集：.*下のフォルダー app/ .*\n次にすること：.*最上位で`, "s"));
+  assert.match(first, new RegExp(`^別の worktree（${RegExp.escape(emptied)}）の編集：.*\nledger/ が見つかりません。\n次にすること：`, "s"));
   assert.ok(second.includes(`別の worktree（${removed}）で判定できません。`), second);
 });
