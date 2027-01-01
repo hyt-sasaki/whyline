@@ -4,17 +4,26 @@ import { availableParallelism, tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
 import type { TestEvent } from "node:test/reporters";
 import { ledgerViolations, reportChecks, type CheckEntry } from "../kernel/check-output.ts";
+import { CannotEvaluate } from "../external/cannot-evaluate.ts";
+import { filesAt, requireBase } from "../external/git.ts";
 import { PENDING_DIR, pendingMarker } from "../kernel/paths.ts";
-import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX } from "../kernel/evaluability.ts";
+import { reportStop, unusableArgs } from "../kernel/evaluability.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 import type { TestReport } from "../kernel/test-report.ts";
 
-export const meta = { name: "test", category: "glue" } as const satisfies ToolMeta;
+export const meta = { name: "test", category: "glue", usage: "whyline test" } as const satisfies ToolMeta;
+
+// The last error that Node printed, without its stack. A test can print lines of its own before it.
+function runtimeError(stderr: string) {
+  return [...stderr.matchAll(/^(?:Uncaught )?\w*Error\b.*(?:\n(?!\s+at |Node\.js v|\s*$).*)*/gm)].at(-1)?.[0].trim();
+}
 
 // As a Node test reporter, keep test output separate from whyline's JSON lines.
 export default async function* testReport(events: AsyncIterable<TestEvent>): AsyncGenerator<string> {
   let skippedSuite = false;
+  let stderr = "";
   for await (const { type, data } of events) {
+    if (type === "test:stderr") stderr += data.message;
     // A skipped suite counts as zero tests. Still require a per-file summary to rule out early exits.
     if (type === "test:summary" && data.file !== undefined && (data.counts.tests > 0 || skippedSuite)) {
       yield JSON.stringify({ file: data.file } satisfies TestReport) + "\n";
@@ -34,7 +43,9 @@ export default async function* testReport(events: AsyncIterable<TestEvent>): Asy
       // A suite registration failure can also be reported as testCodeFailure.
       const result = data.details.type === "test" && error.failureType === "testCodeFailure" &&
         error.exitCode === undefined ? "fail" : "error";
-      yield JSON.stringify({ name: data.name, result, detail: error.message }) + "\n";
+      // When a file cannot be loaded, Node only says "test failed" here. The reason is in what its process printed.
+      const reason = error.exitCode === undefined ? undefined : runtimeError(stderr);
+      yield JSON.stringify({ name: data.name, result, detail: reason ?? error.message }) + "\n";
     }
   }
 }
@@ -44,7 +55,7 @@ function runNode(label: string, args: string[], options: ExecFileOptionsWithStri
     execFile(process.execPath, args, options, (error, stdout, stderr) => {
       // A nonzero exit still carries test results or compiler diagnostics.
       const status = error ? error.code : 0;
-      if (error?.signal) reject(new Error(`${label}が終了しませんでした: ${error.signal}`));
+      if (error?.signal) reject(new CannotEvaluate(`${label}が終了しませんでした: ${error.signal}`, "メモリーの空きなど、途中で止められた原因を確かめて、whyline test をもう一度実行してください。"));
       else if (typeof status !== "number") reject(error);
       else resolve({ status, stdout, stderr });
     });
@@ -56,7 +67,7 @@ async function typeCheck(file: string, kit: string): Promise<string | undefined>
   // The project's compiler takes precedence for installed kits; the kit checkout has its own compiler.
   const local = join(project, "node_modules/typescript/bin/tsc");
   const compiler = existsSync(local) ? local : join(kit, "node_modules/typescript/bin/tsc");
-  if (!existsSync(compiler)) throw new Error("実装待ちのテストの型検査には TypeScript が必要です。npm i -D typescript @types/node を実行してください");
+  if (!existsSync(compiler)) throw new CannotEvaluate("実装待ちのテストの型検査に使う TypeScript がありません。", "npm i -D typescript @types/node を実行してください。");
   // Use an isolated config so TypeScript 7 checks this file regardless of the project's include list.
   const dir = mkdtempSync(join(tmpdir(), "whyline-typecheck-"));
   try {
@@ -72,7 +83,7 @@ async function typeCheck(file: string, kit: string): Promise<string | undefined>
     const result = await runNode("型検査", [compiler, "--project", config]);
     if (result.status !== 0) {
       const diagnostic = (result.stdout + result.stderr).trim();
-      if (!/\berror TS\d+:/.test(diagnostic)) throw new Error(`型検査を実行できません: ${diagnostic || result.status}`);
+      if (!/\berror TS\d+:/.test(diagnostic)) throw new CannotEvaluate(`型検査を実行できません: ${diagnostic || result.status}`, "npm i -D typescript @types/node を実行して、TypeScript を入れ直してください。");
       return diagnostic;
     }
   } finally {
@@ -97,14 +108,29 @@ async function execute(file: string) {
   return { finished, outcomes };
 }
 
+// 比べる元のコミットにテストがあり、実装待ちの印がない ID。比べる元が分からなければ、どれも実装済みとみなさない。
+function implementedAtBase(idOf: (filename: string) => string | undefined): Set<string> {
+  try {
+    const paths = filesAt(requireBase(), "acceptance/", PENDING_DIR).map(({ path }) => path);
+    const marked = new Set(paths.filter((path) => path.startsWith(PENDING_DIR)));
+    return new Set(paths.filter((path) => path.endsWith(".test.ts"))
+      .flatMap((path) => idOf(basename(path)) ?? []).filter((id) => !marked.has(pendingMarker(id).path)));
+  } catch {
+    return new Set();
+  }
+}
+
 async function test(args: string[]): Promise<number> {
-  if (args.length > 0) throw new Error("Usage: whyline test");
+  if (args.length > 0) throw unusableArgs(meta, args);
   const root = process.cwd();
   const kit = join(import.meta.dirname, "../..");
-  const { acceptanceTests, ledgerFiles, loadGraph, pendingRules } = await import("../kernel/graph.ts");
+  const { acceptanceTests, ledgerFiles, loadGraph, pendingRules, ruleReq, statements } = await import("../kernel/graph.ts");
   const graph = loadGraph(ledgerFiles(join(root, "ledger"), join(kit, "ledger/schema.cue")));
   if ("diagnostic" in graph) return reportChecks(ledgerViolations(graph.diagnostic), 0);
   const pending = pendingRules(graph.store);
+  const statementOf = statements(graph.store);
+  // Git runs only after a failure, and once.
+  let implemented: Set<string> | undefined;
   const files = acceptanceTests(root);
   async function runFile({ path: file, req }: typeof files[number]) {
     const entries: CheckEntry[] = [];
@@ -142,10 +168,15 @@ async function test(args: string[]): Promise<number> {
         row(`実装待ちのテスト「${outcome.name}」が失敗しました: ${outcome.detail}`, "実装でテストを通し、実装待ちの印を外してください", "pending");
       } else if (outcome.result === "error" || !waiting) {
         const marker = req === undefined ? undefined : pendingMarker(req);
-        const fix = outcome.result === "fail" && marker
-          ? `${req} の振る舞いをまだ実装していなければ、${marker.path} に${marker.lines.map(line => `「${line}」`).join("と")}の ${marker.lines.length} 行を書き、実装待ちにしてください。実装済みなら印は置かず、失敗の原因を直してください`
-          : "テストの失敗を確認し、原因を直してください";
-        row(`テスト「${outcome.name}」が失敗しました: ${outcome.detail}`, fix);
+        implemented ??= implementedAtBase(ruleReq);
+        const done = implemented.has(id);
+        const statement = statementOf.get(id);
+        // 実装待ちでも、ファイルを読み込めなければ違反になる。印を置くより先に、読み込めるようにする。
+        const load = outcome.result === "error" && `上の理由を直し、${name} を読み込んで最後まで動かせるようにしてください。import する相手をまだ作っていなければ、中身のない関数を先に置いてください`;
+        const mark = marker && !waiting && `${req} の振る舞いをまだ実装していなければ、${marker.path} に${marker.lines.map(line => `「${line}」`).join("と")}の ${marker.lines.length} 行を書き、実装待ちにしてください。実装済みなら印は置かず、失敗の原因を直してください`;
+        const fix = done ? `${id} は比べる元のコミットで実装済みです。この差分で変えた所を確かめ、失敗の原因を直してください`
+          : [load, mark].filter(Boolean).join("。そのうえで、") || "テストの失敗を確認し、原因を直してください";
+        row(`テスト「${outcome.name}」が失敗しました${statement === undefined ? "" : `（${id}：${statement}）`}: ${outcome.detail}`, fix);
       }
     }
     return entries;
@@ -166,7 +197,6 @@ if (import.meta.main) {
   try {
     process.exitCode = await test(process.argv.slice(2));
   } catch (error) {
-    console.error(CANNOT_EVALUATE_PREFIX, error instanceof Error ? error.message : error);
-    process.exitCode = CANNOT_EVALUATE;
+    process.exitCode = reportStop(error);
   }
 }
