@@ -2,10 +2,9 @@
 import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { test } from "node:test";
-import { GOAL, REQ, GROUP, ledger, makeRepo, pendingMarker, runTests, violations } from "./run.ts";
+import { GOAL, GROUP, REQ, TESTED, ledger, makeRepo, pendingMarker, runTests, violations } from "./run.ts";
 
 const FILE = "REQ-0003.behaviour.test.ts";
-const TREQ = `nodes: "REQ-0003": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}`;
 const HEAD = `import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 test("runs", () => {});
@@ -15,7 +14,7 @@ const FAILS = "() => { assert.equal(1, 2); }";
 test("飛ばした受け入れテストを、ファイルとテストの名前を示して違反にする", (t) => {
   const run = (body: string, pending = false) => {
     const dir = makeRepo({
-      "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, TREQ),
+      "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, TESTED),
       [`acceptance/${FILE}`]: HEAD + body,
       ...(pending ? { "ledger/pending/REQ-0003.cue": pendingMarker("REQ-0003") } : {}),
     });

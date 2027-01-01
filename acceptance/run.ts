@@ -136,29 +136,27 @@ export function assertClean(run: Run, context = "whyline check"): void {
   assert.equal(JSON.parse(run.lines[0]).violations, 0, output);
 }
 
-/** Run `whyline check` with the repository as the working directory. */
-export function check(cwd: string, env: { PATH?: string } = {}, kit = KIT): Run {
-  const r = spawnSync(process.execPath, [join(kit, "src/main.ts"), "check"], {
+/** Run `whyline <args>` with the repository as the working directory. */
+export function cli(cwd: string, args: string[], { input, env, kit = KIT }: { input?: string; env?: { PATH?: string; NODE_NO_WARNINGS?: string }; kit?: string } = {}): Run {
+  const r = spawnSync(process.execPath, [join(kit, "src/main.ts"), ...args], {
     cwd,
     env: { ...process.env, ...env },
-    encoding: "utf8",
-    timeout: 60_000,
-  });
-  const lines = r.stdout.split("\n").filter((l) => l.trim() !== "");
-  return { status: r.status, lines, stderr: r.stderr };
-}
-
-/** Run `whyline test` (the acceptance tests of the product repository, aware of the pending markers). */
-export function runTests(cwd: string, kit = KIT): Run {
-  const r = spawnSync(process.execPath, [join(kit, "src/main.ts"), "test"], {
-    cwd,
-    env: process.env,
+    input,
     encoding: "utf8",
     timeout: 120_000,
   });
   const lines = r.stdout.split("\n").filter((l) => l.trim() !== "");
   return { status: r.status, lines, stderr: r.stderr };
 }
+
+export const check = (cwd: string, env: { PATH?: string } = {}, kit = KIT): Run => cli(cwd, ["check"], { env, kit });
+
+/** Run `whyline test` (the acceptance tests of the product repository, aware of the pending markers). */
+export const runTests = (cwd: string, kit = KIT): Run => cli(cwd, ["test"], { kit });
+
+/** A REQ that needs an acceptance test, and a test that fails. */
+export const TESTED = `nodes: "REQ-0003": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}`;
+export const failing = `import assert from "node:assert/strict";\nimport { test } from "node:test";\ntest("fails", () => { assert.equal(1, 2); });\n`;
 
 /** The pending marker for one REQ, as a file of its own under ledger/pending/. */
 export const pendingMarker = (req: string) => ledger(`pending: "${req}": true`);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
-  appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync,
+  appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -13,7 +13,9 @@ import { promisify } from "node:util";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as guard } from "../../src/tools/guard.ts";
 import { exportCue } from "../external/cue.ts";
+import { copyForPack } from "../kit/pack-copy.ts";
 import { sandbox } from "../sandbox.ts";
+import { openInput } from "./hook-input.ts";
 
 const kit = join(import.meta.dirname, "../..");
 const source = join(kit, "apm");
@@ -160,7 +162,8 @@ test("whyline-start switches to ESM and runs a pending import.meta test after np
   }
 
   // Serve only the documented asset. Never execute Markdown or contact GitHub.
-  const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: kit, encoding: "utf8" });
+  using copy = copyForPack(kit);
+  const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: copy.path, encoding: "utf8" });
   const tarball = join(dir, packed.trim());
   const archive = readFileSync(tarball);
   const path = download.replace(placeholder, tag);
@@ -290,11 +293,11 @@ exec "$REAL_NODE" "$@"
         const commands = matches.flatMap((group) => group.hooks);
         assert.equal(commands.length, 1, file + " " + tool_name);
         if (tool_name === "Bash") assert.equal(matches[0].matcher, "^Bash$");
-        const input = typeof tool_input === "string" ? tool_input
-          : JSON.stringify({ cwd: from, hook_event_name: "PreToolUse", tool_name, tool_input });
+        using input = openInput(typeof tool_input === "string" ? tool_input
+          : JSON.stringify({ cwd: from, hook_event_name: "PreToolUse", tool_name, tool_input }));
         const { stdout, stderr, status, error } = spawnSync("sh", ["-c", commands[0].command], {
           cwd: from, env: { ...env, CLAUDE_PROJECT_DIR, NODE_OPTIONS, PATH, REAL_NODE: process.execPath },
-          encoding: "utf8", timeout: 10_000, input,
+          encoding: "utf8", timeout: 10_000, stdio: [input.fd, "pipe", "pipe"],
         });
         assert.ifError(error);
         return { stdout, status, stderr };
@@ -363,6 +366,53 @@ exec "$REAL_NODE" "$@"
         assert.match(run("Bash", reset, from), /git reset --hard/);
         assert.equal(run("Bash", { command: "git clean -fd" }, from), undefined);
       }
+    }
+
+    // Claude Code keeps calling the original checkout's script after it enters a worktree.
+    // A project in a subfolder keeps its place. One worktree has no node_modules, and the other has its own.
+    const app = join(root, "app");
+    cpSync(join(root, ".claude/hooks"), join(app, ".claude/hooks"), { recursive: true });
+    for (const dir of [root, app]) {
+      mkdirSync(join(dir, "policy"), { recursive: true });
+      writeFileSync(join(dir, "policy/shell.rego"), rows(example).join("\n") + "\n");
+    }
+    git("add", "policy", "app");
+    commit();
+    symlinkSync(join(root, "node_modules"), join(app, "node_modules"));
+    const settings = JSON.parse(read(".claude/settings.json")).hooks;
+    function from(project: string, cwd: string, event: string, tool_name: string, tool_input: object) {
+      const group = settings[event].find(({ matcher }: { matcher: string }) => new RegExp(matcher).test(tool_name));
+      const { status, stdout, stderr, error } = spawnSync("sh", ["-c", group.hooks[0].command], {
+        cwd, env: { ...env, CLAUDE_PROJECT_DIR: project }, encoding: "utf8", timeout: 10_000,
+        input: JSON.stringify({ cwd, hook_event_name: event, tool_name, tool_input }),
+      });
+      assert.ifError(error);
+      assert.deepEqual({ status, stderr }, { status: 0, stderr: "" });
+      return stdout;
+    }
+    const bare = join(root, ".claude/worktrees/task");
+    const ready = root + "-task";
+    try {
+      for (const worktree of [bare, ready]) {
+        git("worktree", "add", "-q", "--detach", worktree);
+        mkdirSync(join(worktree, "src"));
+        writeFileSync(join(worktree, "src/work.ts"), "// implementation\n");
+      }
+      symlinkSync(join(root, "node_modules"), join(ready, "node_modules"));
+      const inner = join(bare, "vendor");
+      git("init", "-q", "--separate-git-dir", join(root, ".git", "inner"), inner);
+      const edited = /"deny".*rules\/example\.rego/;
+      assert.match(from(root, inner, "PreToolUse", "Edit", { file_path: "../rules/example.rego" }), edited);
+      assert.match(from(root, ready, "PreToolUse", "Edit", { file_path: "rules/example.rego" }), edited);
+      const removed = /"deny".*rm -rf/;
+      assert.match(from(root, bare, "PreToolUse", "Bash", { command: `rm -rf ${cwd}` }), removed);
+      assert.equal(from(root, ready, "PreToolUse", "Bash", { command: "rm -rf ./src" }), "");
+      assert.match(from(app, join(bare, "app"), "PreToolUse", "Bash", { command: "rm -rf ../src" }), removed);
+      assert.equal(from(app, join(bare, "app"), "PreToolUse", "Bash", { command: "rm -rf ./src" }), "");
+      writeFileSync(join(bare, "ledger/project.cue"), "package ledger\nnodes: \"REQ-0001\": kind: \"Goal\"\n");
+      assert.match(from(root, bare, "PostToolUse", "Edit", {}), /whyline check で違反が/);
+    } finally {
+      rmSync(ready, { recursive: true, force: true });
     }
   });
 });
