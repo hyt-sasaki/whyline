@@ -87,18 +87,21 @@ function digestViolations(headings: string[]): string[] {
   }
   const errors = digest === sections[0] ? [] : ["見出し「要点」を、最初の節に移してください"];
   const found: string[] = [];
-  let empty = false;
+  const contents: string[] = [];
   for (let next = digest.nextElementSibling; next && !next.matches("h2"); next = next.nextElementSibling) {
-    if (!next.matches("h3")) continue;
-    found.push(text(next));
-    empty ||= !next.nextElementSibling || next.nextElementSibling.matches("h2, h3");
+    if (next.matches("h3")) {
+      found.push(text(next));
+      contents.push("");
+    } else if (contents.length) {
+      contents[contents.length - 1] += text(next);
+    }
   }
   // 「差分を読む」場所だけを変えた PR では、弱めた検査だけでよい。
   if (found.join() !== "弱めた検査" && found.join() !== headings.join()) {
     errors.push(`「要点」の見出しを、${headings.map((heading) => `「${heading}」`).join("")}の順に、省かずに置いてください` +
       `（いまは${found.map((heading) => `「${heading}」`).join("") || "ない"}）。差分を読む場所だけを変えた PR では「弱めた検査」だけにします`);
   }
-  if (empty) errors.push("「要点」の見出しの下に、中身を書いてください。当てはまるものがなければ「なし」と書きます");
+  if (contents.includes("")) errors.push("「要点」の見出しの下に、中身を書いてください。当てはまるものがなければ「なし」と書きます");
   return errors;
 }
 

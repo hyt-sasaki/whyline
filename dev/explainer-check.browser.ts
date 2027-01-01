@@ -72,7 +72,9 @@ test("「要点」を、コードの健康状態がある資料の最初に求�
   for (const wrong of [[], all.toReversed(), all.toSpliced(1, 1), ["変わった動き", "弱めた検査"]]) {
     assert.match(errorsOf(digest(...wrong) + health).join(), /順に、省かずに/, wrong.join());
   }
-  assert.match(errorsOf(digest(...all).replace("<p>なし</p>", "") + health).join(), /中身を書いて/);
+  for (const empty of ["", "<p> </p>", "<ul><li></li></ul><p></p>"]) {
+    assert.match(errorsOf(digest(...all).replace("<p>なし</p>", empty) + health).join(), /中身を書いて/, empty);
+  }
 
   for (const right of [digest(...all) + health, digest("弱めた検査") + health, ""]) {
     assert.deepEqual(errorsOf(right), [], right);
