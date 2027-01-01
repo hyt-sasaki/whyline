@@ -2,8 +2,8 @@ package ledger
 
 nodes: "DEC-cn3m": {
 	kind:          "Decision"
-	title:         "基準の型名を #Req にし、ID は REQ- に統一する"
-	status:        "provisional"
+	title:         "要件の型名を #Req にし、要件の ID は REQ- で始める"
+	status:        "agreed"
 	reversibility: "easy"
 	why:           "ボードは #Criterion、アーキテクチャの文書は REQ と呼んでいて、同じものに名前が 2 つあった"
 }
@@ -18,8 +18,8 @@ nodes: "DEC-t7ys": {
 
 nodes: "DEC-51z1": {
 	kind:          "Decision"
-	title:         "規則と受け入れテストはファイル名の先頭に REQ の ID を持ち、抽出は中身を解析しない"
-	status:        "provisional"
+	title:         "ルールと受け入れテストは、確かめる要件か仕様の ID をファイル名の先頭に持ち、抽出は中身を解析しない"
+	status:        "agreed"
 	reversibility: "costly"
 	why:           "テストと規則はコードが正本で、グラフには受け入れテストだけを、毎回ファイル名から抽出して加える。中身を解析しなければ抽出が単純で速い。戻すとファイル名の付け方がすべて変わる"
 }
@@ -35,7 +35,7 @@ nodes: "DEC-d2a0": {
 nodes: "DEC-ey9c": {
 	kind:          "Decision"
 	title:         "権限フラグは入口がカテゴリーから付け、package.json には書かない"
-	status:        "provisional"
+	status:        "agreed"
 	reversibility: "easy"
 	why:           "宣言が 1 か所になり、package.json との食い違いが起きない"
 }
@@ -46,6 +46,7 @@ nodes: "DEC-2236": {
 	status:        "provisional"
 	reversibility: "easy"
 	why:           "Node.js は node_modules の中の .ts を実行しない（実測）。キットのリポジトリ内ではビルドなしで .ts を動かす"
+	revisit_if:    "CLI を npm 以外から入れられるようにするとき"
 }
 
 nodes: "DEC-3cs0": {
@@ -59,7 +60,7 @@ nodes: "DEC-3cs0": {
 nodes: "DEC-wqjw": {
 	kind:          "Decision"
 	title:         "後の段階は planned の GOAL として定義ファイルに入れ、見送るには DEC を必須にする"
-	status:        "provisional"
+	status:        "agreed"
 	reversibility: "easy"
 	why:           "計画が文書だけにあると、最初のリリースの後に読まれなくなる"
 }
@@ -67,7 +68,7 @@ nodes: "DEC-wqjw": {
 nodes: "DEC-jgwv": {
 	kind:          "Decision"
 	title:         "GOAL-4k7m（エージェント試行の受け入れ検査）を dropped にする"
-	status:        "provisional"
+	status:        "agreed"
 	reversibility: "easy"
 	why:           "定義ファイルの 2 段階目が仕様の 2 段階目（GOAL-m483 状態遷移を宣言して検査できる）と食い違っていた。ID は使い回さないので、GOAL-4k7m は dropped にして仕様の 6 つの GOAL に合わせる"
 }
@@ -316,7 +317,7 @@ nodes: "DEC-f007": {
 nodes: "DEC-7rgt": {
 	kind:          "Decision"
 	title:         "whyline guard は paths.cue の編集を止めず、足した分類は whyline route が最初に見せる"
-	status:        "provisional"
+	status:        "agreed"
 	reversibility: "easy"
 	why:           "whyline guard が paths.cue を検査側に数えると、行と実装を 1 回にまとめる前にエージェントが止まる。行の中身を編集の前に読み取るのは難しいので、whyline check に任せる。止めない代わりに、足した分類が大きな差分に埋もれないよう、whyline route の理由の最初に出す"
 	depends_on:    ["SPEC-y9eb", "SPEC-avk3", "SPEC-6edn"]
@@ -325,7 +326,7 @@ nodes: "DEC-7rgt": {
 nodes: "DEC-v61g": {
 	kind:          "Decision"
 	title:         "ファイル名そのものを free と書いた行は、使われ方から推測した検査側より優先する"
-	status:        "provisional"
+	status:        "agreed"
 	reversibility: "easy"
 	why:           "受け入れテストが一時フォルダーに作る README.md を、リポジトリの README.md と取り違え、README とスキルを一緒に変えた差分が違反になった。DEC-1pgg の impl と同じく、人が書いた分類を推測より優先する。フォルダーの free まで優先すると、docs/ の下に置いた検査の入力を見逃すので、名前を書いたファイルだけにする"
 	depends_on:    ["SPEC-c8zs", "SPEC-2cmn"]
@@ -440,7 +441,7 @@ nodes: "DEC-w4rn": {
 nodes: "DEC-h2vq": {
 	kind:          "Decision"
 	title:         "仕様と設計はボード全体を先に書き、段階は作る順番だけを決める"
-	status:        "provisional"
+	status:        "agreed"
 	reversibility: "easy"
 	why:           "DEC-t7ys のうち、DEC-w4rn が変えない部分を引き継ぐ。段階ごとに仕様を書き足すと、後の段階で作り直しになりやすい。3 層の骨格を最初の段階に含めることだけをやめる"
 	supersedes:    ["DEC-t7ys"]
@@ -452,6 +453,7 @@ nodes: "DEC-p6zk": {
 	status:        "provisional"
 	reversibility: "costly"
 	why:           "DEC-3cs0 のうち、DEC-w4rn が変えない部分を引き継ぐ。コピーすると製品ごとに規則が古びる。戻すと製品側の全ファイルに手が入る。lint・依存・型の設定は、雛形には入れず、使う製品だけが読み込む"
+	revisit_if:    "CLI を npm 以外から入れられるようにするとき"
 	depends_on:    ["REQ-w9qt"]
 	supersedes:    ["DEC-3cs0"]
 }
