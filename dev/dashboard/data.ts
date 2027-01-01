@@ -131,7 +131,6 @@ export function dashboard(api: Api, now: number, source?: Project) {
   });
   if (new Set(pulls.map(p => p.number)).size !== pulls.length) throw new Error("PR の番号が重複しています。再取得してください。");
   const current = pulls.filter(p => p.turn.active);
-  const drafts = pulls.filter(p => p.turn.kind === "draft");
   const linked = (id: number) => pulls.filter(p => p.targets.includes(id));
   const active = new Set(current.flatMap(p => p.targets));
   const decisions = open.filter(needsDecision).sort((a, b) => a.number - b.number);
@@ -188,6 +187,6 @@ export function dashboard(api: Api, now: number, source?: Project) {
     try { return reviewAverage(api, merged); } catch { return null; }
   });
   return { now, head, commands, check, assignments, requirements, history, issues, byId, pulls, board, slices, tree, ready, lanes,
-    decisions, mergeable, otherOpen, drafts, linked, active, weekly };
+    decisions, mergeable, otherOpen, linked, active, weekly };
 }
 export type Dashboard = ReturnType<typeof dashboard>;

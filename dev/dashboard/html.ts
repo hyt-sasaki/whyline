@@ -162,7 +162,6 @@ function streams(d: Dashboard) {
   const unknown = d.pulls.filter(p => !p.turn.active && p.turn.kind === "unknown");
   return `<section class="lanes" aria-label="2 本の流れ">${lanes.join("")}</section>
     ${rest.length ? `<details class="note"><summary>マイルストーン未設定　${rest.length} 件</summary>${list(rest.map(withTurn))}</details>` : ""}
-    ${d.drafts.length ? `<details class="note"><summary>止まっている下書き　${d.drafts.length} 件</summary>${list(d.drafts.map(withTurn))}</details>` : ""}
     ${unknown.length ? `<details class="note"><summary>状態を確かめられない PR　${unknown.length} 件</summary>${list(unknown.map(withTurn))}</details>` : ""}
     ${sliceRows(d)}`;
 }
@@ -273,7 +272,7 @@ function premises(d: Dashboard, hasMarker: boolean) {
     <h2>依存と着手の数え方</h2>
     <p>開いている Issue のうち固定 Issue を除き、GitHub の blocked_by と本文の「Blocked by #番号」の行を合わせます。複数の親を持つ Issue は一度だけ表示し、待っている相手をすべて示します。</p>
     <p>この Issue の先で待っている Issue は、同じものを一度だけ数え、3 件以上の上位 5 件をボトルネックとします。同数なら番号の小さい順です。循環を除いた経路のうち、出口 #43 までの${legend.path}を 1 本示します。「いちばん長い」は順番に含まれる Issue の数で決め、日数は使いません。ほかの Issue が待っておらず M1 に属さないものは後回しにできます。</p>
-    <p>「いま」は開いている下書き以外の PR です。その「対象の Issue」に Closes や Refs で挙がる Issue を作業中とします。次は依存先がすべて閉じた Issue で、作業中・判断待ち・先送り・子のあるスライスを除き、進行中のマイルストーン、優先の印（priority:high）があるもの、番号の小さい順に並べます。進行中のマイルストーンは、目的（GOAL）の status が active のものです。待ちは作業中を除く依存先の完了待ちです。PR は対象 Issue の分類が一致すればそれに従い、それ以外は PR のマイルストーンを使います。</p>
+    <p>「いま」は開いている PR です。下書きは、まだマージできない PR なので「準備中」と表示します。その「対象の Issue」に Closes や Refs で挙がる Issue を作業中とします。次は依存先がすべて閉じた Issue で、作業中・判断待ち・先送り・子のあるスライスを除き、進行中のマイルストーン、優先の印（priority:high）があるもの、番号の小さい順に並べます。進行中のマイルストーンは、目的（GOAL）の status が active のものです。待ちは作業中を除く依存先の完了待ちです。PR は対象 Issue の分類が一致すればそれに従い、それ以外は PR のマイルストーンを使います。</p>
     <h2>週ごとの 4 指標とペースの数え方</h2>
       <p>PR 本文の「対象の Issue」にある Closes・Fixes・Resolves・Refs で指定した同じリポジトリの Issue を関連付けます。Issue の作成から最初のマージまでの経過日数を、マージした週に 1 件ずつ数えます。</p>
       <p>その週にマージした PR ごとに、マージまでに承認・コメント・変更要求のレビューが付いたコミットを 1 往復ずつ数えます。レビューがない PR は 0 回です。コミットや提出時刻が不明なら、その週の平均は欠測です。</p>

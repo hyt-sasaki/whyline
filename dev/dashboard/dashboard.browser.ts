@@ -63,17 +63,17 @@ await withCheckPage(async page => {
     await page.locator("#streams > summary").click();
     for (const lane of await page.locator(".lane").all()) await lane.locator("summary").first().click();
     assert.equal(await page.locator('.lane a[href$="/pull/195"]:visible').count(), 1);
-    assert.equal(await page.locator('.lane a[href$="/issues/40"], .lane a[href$="/pull/103"]').count(), 0);
-    await page.locator("summary").filter({ hasText: "止まっている下書き" }).click();
-    assert.ok(await page.locator('a[href$="/pull/103"]').isVisible());
-    assert.match(await page.locator('#streams > details.note[open]').innerText(), /最終更新日 2026-12-20 JST/);
+    assert.equal(await page.locator('.lane a[href$="/issues/40"]').count(), 0);
+    const draft = page.locator(".lane li").filter({ has: page.locator('a[href$="/pull/103"]') });
+    assert.ok(await draft.isVisible());
+    assert.match(await draft.innerText(), /準備中（下書きを外せる、最終更新日 2026-12-20 JST）/);
     await page.locator('[data-slice="S6"] summary').click();
     assert.match(await page.locator('[data-slice="S6"] li').innerText(), /作業中.*#40[^]*PR #195[^]*不足/);
     await page.locator("details.deep").filter({ has: page.locator("#tree") }).locator(":scope > summary").click();
     assert.match(await page.locator('#tree [data-issue="40"]').innerText(), /作業中/);
     await measure();
     await page.screenshot({ path: join(example, `dashboard-${width}.png`), fullPage: true });
-    console.log(`${width}px　12/26 の管理者の番 #189・#194、作業中 #40、止まっている下書き #103 を確認`);
+    console.log(`${width}px　12/26 の管理者の番 #189・#194、作業中 #40、準備中の下書き #103 を確認`);
   }
   const map = join(dir, "map");
   const f = mapFixture();
