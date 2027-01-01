@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, r
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test, type TestContext } from "node:test";
-import { changedDefinition } from "../../src/kernel/changes.ts";
+import { changedDefinition, reviewChanges } from "../../src/kernel/changes.ts";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
 import { committedChanges, losesPaths } from "../../src/kernel/paths.ts";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
@@ -375,18 +375,25 @@ function mixedFix(repo: ReturnType<typeof project>): string {
   return hits[0].fix;
 }
 
-/** 混ぜた変更の直し方だけを、ルールを評価せずに読む。混ぜていなければ undefined。 */
-function splitOf(repo: ReturnType<typeof project>): string | undefined {
+/** リポジトリの中で、プロセスを増やさずに動かす。 */
+function inside<T>({ cwd }: ReturnType<typeof project>, run: () => T): T {
   const original = process.cwd();
-  process.chdir(repo.cwd);
+  process.chdir(cwd);
   try {
-    let fix: string | undefined;
-    changedDefinition(ledgerFiles("ledger", join(import.meta.dirname, "../../ledger/schema.cue")), committedChanges("refs/remotes/origin/main"),
-      undefined, true, (text) => { fix = text; });
-    return fix;
+    return run();
   } finally {
     process.chdir(original);
   }
+}
+
+/** SPEC-2cmn の違反になる差分の直し方を、ルールを評価せずに読む。違反は、ルールが見る changed に両方の側があることで確かめる。 */
+function splitOf(repo: ReturnType<typeof project>): string {
+  let fix = "";
+  const definition = inside(repo, () => changedDefinition(ledgerFiles("ledger", join(import.meta.dirname, "../../ledger/schema.cue")),
+    committedChanges("refs/remotes/origin/main"), undefined, true, (text) => { fix = text; }));
+  const changed: Record<string, string> = JSON.parse(definition.slice(definition.indexOf("{")));
+  assert.deepEqual([...new Set(Object.values(changed))].sort(), ["check", "impl"]);
+  return fix;
 }
 
 test("the fix names every folder, and replaying it lands the same tree", (t) => {
@@ -449,7 +456,7 @@ test("row exemptions respect the full base ledger and every name left in HEAD", 
     ["a longer prefix still covers a file under the removed row", child, "", 1],
     ["a requirement alongside an otherwise valid row", "", 'paths: "pkg/": "impl"\n'
       + 'nodes: "REQ-0002": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}\n', 1],
-    ["a constraint relaxed alongside an otherwise valid row", '#Req: {statement: !~"TODO", ...}\n', 'paths: "pkg/": "impl"\n', 1],
+    ["a constraint relaxed alongside an otherwise valid row", '#Req: {statement: =~"^s{1}$", ...}\n', '#Req: {statement: =~"^s{1,}$", ...}\npaths: "pkg/": "impl"\n', 2],
     ["a kind for a file that already exists", "", 'kinds: "docs/data": "product"\n', 1],
     ["a new kind for a new file", "", 'kinds: "docs/new": "spec"\n', 0],
   ] as const) {
@@ -462,7 +469,8 @@ test("row exemptions respect the full base ledger and every name left in HEAD", 
       p.write("docs/new", "\n");
       p.write(tableFile, start + after);
       p.commit();
-      if (status) assert.ok(splitOf(p));
+      if (status === 2) mixedFix(p);
+      else if (status) assert.ok(splitOf(p));
       else {
         const run = p.check();
         assert.equal(run.status, 0, run.stdout + run.stderr);
@@ -478,12 +486,12 @@ test("比較元のコミットの分類が壊れていても、直すだけの�
   p.commit();
   const fixed = p.check();
   assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
-  const route = spawnSync(process.execPath, [cli, "route"], { cwd: p.cwd, encoding: "utf8" });
-  assert.deepEqual(JSON.parse(route.stdout).reasons, ["ledger/paths.cue は比較元のコミットで「未分類」、HEAD で「check」です。"], route.stderr);
+  // whyline route は、比較元の側がわからないので「全部読む」に入れる。
+  assert.deepEqual(inside(p, () => reviewChanges("refs/remotes/origin/main"))?.paths, [{ path: tableFile, classes: [undefined, "check"] }]);
   // 消したファイルの側は比較元の分類で決めるので、読めない分類を空とみなすと見落とす。
   unlinkSync(join(p.cwd, "src/b.ts"));
   p.commit();
-  assert.match(mixedFix(p), /直す変更だけを main に入れて/);
+  assert.match(splitOf(p), /直す変更だけを main に入れて/);
 });
 
 test("分類の行が ledger/ の別のファイルにあっても、通る順番を示す。そのファイルだけで読めなければ、順番を示さない", (t) => {
@@ -491,11 +499,11 @@ test("分類の行が ledger/ の別のファイルにあっても、通る順�
   p.git("mv", "packages", "lib");
   p.write("ledger/more.cue", 'package ledger\npaths: "lib/": "impl"\n');
   p.commit();
-  assert.match(splitOf(p) ?? "", /^3 回.*1 回目：packages\/a\.ts。2 回目：ledger\/more\.cue。3 回目：lib\/a\.ts。$/);
+  assert.match(splitOf(p), /^3 回.*1 回目：packages\/a\.ts。2 回目：ledger\/more\.cue。3 回目：lib\/a\.ts。$/);
   p.write("ledger/more.cue", 'package ledger\npaths: (_lib): "impl"\n');
   p.write("ledger/name.cue", 'package ledger\n_lib: "lib/"\n');
   p.commit();
-  assert.match(splitOf(p) ?? "", /ledger\/ の分類の行（paths と kinds）の変更だけを main に入れて/);
+  assert.match(splitOf(p), /ledger\/ の分類の行（paths と kinds）の変更だけを main に入れて/);
 });
 
 test("guard allows a move with its table in one patch, including an uncommitted table", (t) => {

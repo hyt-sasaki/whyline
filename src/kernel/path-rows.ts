@@ -15,26 +15,49 @@ function onlyRows(text: string) {
   return table !== undefined && Object.keys(table).every((key) => key === "paths" || key === "kinds");
 }
 
+// Comments and layout do not count: adding a longer row makes cue fmt realign every other row. A string literal is one
+// token, so its contents always do. A newline ends an item, as a comma does.
+function tokens(text: string) {
+  // CUE can nest strings inside \(…), and #"…"# can escape its own end. Keep such a file exactly as it is written.
+  if (/\\#*\(|\\#/.test(text)) return [text];
+  const found: string[] = [];
+  for (const [token] of text.matchAll(/\/\/.*|(#*)("""|'''|["'])(?:\\[^]|(?!\2\1)[^])*?\2\1|[\p{L}\p{N}_$#]+|\n|\S/gu)) {
+    const next = token === "\n" ? "," : token;
+    if (!next.startsWith("//") && !(next === "," && found.at(-1) === ",")) found.push(next);
+  }
+  return found;
+}
+
+function items(source: string[]) {
+  const found: string[][] = [[]];
+  let depth = 0;
+  for (const token of source) {
+    if (/^[{[(]$/.test(token)) depth++;
+    else if (/^[}\])]$/.test(token)) depth--;
+    if (token === "," && depth === 0) found.push([]);
+    else found.at(-1)?.push(token);
+  }
+  return found.filter((item) => item.length);
+}
+
 // An export omits definitions, hidden fields, constraints and conditions. Compare the source without the rows that
 // only this side has, so anything else that changed stays visible whatever CUE calls it.
 function withoutOwnRows({ text, table }: TableFile, other: PathTable) {
-  let rest = text;
-  for (const key of keys) {
-    for (const [prefix, value] of Object.entries(table[key])) {
-      if (Object.hasOwn(other[key], prefix)) continue;
-      const label = `(?:${RegExp.escape(JSON.stringify(prefix))}|(?<![\\w"])${RegExp.escape(prefix)})`;
-      rest = rest.replace(new RegExp(`(?:\\b${key}:\\s*)?${label}\\s*:\\s*${RegExp.escape(JSON.stringify(value))}(?:[ \\t]*,)?(?:[ \\t]*//.*)?`), "");
-    }
-  }
-  // Ignore comments and layout: adding a longer row makes cue fmt realign every other row.
-  return rest.replace(/^[ \t]*\/\/.*$/gm, "").replace(/,(?=\s*\})/g, "").replace(/\b(?:paths|kinds):\s*\{\s*\}/g, "")
-    .replace(/\s*([{}])\s*/g, " $1 ").replace(/\s+/g, " ").trim();
+  return items(tokens(text)).flatMap((item) => {
+    const key = keys.find((name) => name === item[0] && item[1] === ":");
+    if (!key) return [JSON.stringify(item)];
+    const rows = item[2] === "{" && item.at(-1) === "}" ? items(item.slice(3, -1)) : [item.slice(2)];
+    const kept = rows.filter(([label, colon, value, ...more]) => colon !== ":" || more.length
+      || !Object.entries(table[key]).some(([prefix, side]) => !Object.hasOwn(other[key], prefix)
+        && [prefix, JSON.stringify(prefix)].includes(label) && value === JSON.stringify(side)));
+    return kept.length ? [JSON.stringify([key, kept])] : [];
+  }).join("\n");
 }
 
 /** ledger/paths.cue の変更が、paths と kinds の行の足し引きだけか。 */
 export function onlyRowEdits(before: TableFile, after: TableFile) {
-  return onlyRows(before.text) && onlyRows(after.text)
-    && withoutOwnRows(before, after.table) === withoutOwnRows(after, before.table);
+  return withoutOwnRows(before, after.table) === withoutOwnRows(after, before.table)
+    && onlyRows(before.text) && onlyRows(after.text);
 }
 
 export function rowChanges(before: Snapshot, after: Snapshot, pure: boolean, inferred: Set<string>) {

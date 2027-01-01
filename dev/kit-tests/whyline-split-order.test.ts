@@ -149,9 +149,9 @@ test("ledger/paths.cue は、行の足し引きのほかに何か変わると、
   const added = 'paths: {\n\t// 分類\n\t"src/":  "impl"\n\t"pkg/":  "impl" // 新しい\n\t"docs/": "free"\n}\n';
   for (const [name, before, after] of [
     ["並びとコメントをそろえ直す", start, added],
-    ["1 行ずつ書く", start, start + 'paths: "pkg/": "impl"\n'],
+    ["1 行ずつ書く", start, start + 'paths: "pkg/": "impl"\n'], ["引用符を付けない", start, start + 'paths: pkg: "impl"\n'],
     ["{} の中に続けて書く", 'paths: {"src/": "impl", "docs/": "free"}\n', 'paths: {"src/": "impl", "docs/": "free", "pkg/": "impl"}\n'],
-  ]) assert.ok(edits(before, after), name);
+  ]) assert.ok(edits(before, after, { "pkg/": "impl", pkg: "impl" }), name);
   assert.ok(edits(start, start + 'kinds: {\n\t"pkg/": "product"\n}\n', {}, { "pkg/": "product" }), "変更の種類");
 
   const rule = '#Req: {statement: !~"TODO", ...}\n';
@@ -159,7 +159,25 @@ test("ledger/paths.cue は、行の足し引きのほかに何か変わると、
     ["制約を消す", start + rule, added], ["制約を緩める", start + rule, added + "#Req: {...}\n"],
     ["隠れた値", start, added + "_h: 1\n"], ["省ける項目", start, added + "nodes?: {}\n"],
     ["条件", start, added + "if false {nodes: a: 1}\n"], ["ほかの種類の項目", start, added + 'pending: "REQ-0001": true\n'],
+    ["行の値の書き方", start, start + 'paths: "pkg/": "impl" | "impl"\n'], ["paths のあとの式", 'paths: {"src/": "impl"} & #A\n#A: {...}\n#B: {...}\n', 'paths: {"src/": "impl"} & #B\n#A: {...}\n#B: {...}\n'],
+    ["もとからある、ほかの種類の項目", start + "nodes: {}\n", added + "nodes: {}\n"],
+    ["行の並べ替え", start, 'paths: {\n\t"docs/": "free"\n\t"src/": "impl"\n\t"pkg/": "impl"\n}\n'],
+    ["同じ行に続けた項目を分ける", start + "a?: 1 |\n-2\n", added + "a?: 1\n-2\n"],
+    ["別の場所の空の paths", start + "#D: {paths: {}}\n", added + "#D: {}\n"],
+    ["足した行と同じ文字の、別の場所の行", start, added + '#D: {paths: {"pkg/": "impl"}}\n'],
+    ["文字列に埋め込んだ式の空白", start + '#D: "\\("a  b")"\n', added + '#D: "\\("a b")"\n'],
   ]) assert.ok(!edits(before, after), name);
+
+  // 文字列の中は、空白や記号が 1 つ違うだけでも別の制約になる。
+  for (const [old, now] of [
+    ['"^A{2}$"', '"^A{2,}$"'], ['"a  b"', '"a b"'], ['"a { b"', '"a{b"'], ['"a\\"  b"', '"a\\" b"'], ["'a  b'", "'a b'"], ['#"a"  b"#', '#"a" b"#'],
+    ['"""\n\ta\n\t// b\n\tc\n\t"""', '"""\n\ta\n\tc\n\t"""'], ['"""\n\ta"  b\n\t"""', '"""\n\ta" b\n\t"""'],
+    ["'''\n\ta\n\n\tb\n\t'''", "'''\n\ta\n\tb\n\t'''"], ["'''\n\ta'  b\n\t'''", "'''\n\ta' b\n\t'''"],
+  ]) assert.ok(!edits(`${start}#Req: {statement: =~${old}, ...}\n`, `${added}#Req: {statement: =~${now}, ...}\n`), old);
+  const kept = '#Req: {statement: !~"TODO//{}", ...} // 理由\n';
+  assert.ok(edits(start + kept, added + kept.replace("理由", "別の理由")), "変えていない制約と、そのコメント");
+  const spread = '#Req: {\n\tstatement: !~"TODO"\n\t...\n}\n';
+  assert.ok(edits(start + spread, added + spread.replace("\t...", "\n\t// 理由\n\t...")), "制約の中の空の行とコメント");
 });
 
 test("分類の行が ledger/ の別のファイルにあれば、そのファイルを入れる回で行が変わるとみなし、ledger/paths.cue の行とは案内しない", () => {
