@@ -8,6 +8,7 @@ import { changedDefinition, reviewChanges } from "../../src/kernel/changes.ts";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
 import { committedChanges, losesPaths } from "../../src/kernel/paths.ts";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
+import { hookAnswer } from "../external/agent-hooks.ts";
 
 const cli = join(import.meta.dirname, "../../src/main.ts");
 const mixedRule = "SPEC-2cmn";
@@ -46,13 +47,13 @@ function project(t: TestContext, files: Record<string, string>) {
 }
 
 function violations(stdout: string) {
-  return stdout.trim().split("\n").map((line) => JSON.parse(line))
+  return stdout.trim().split("\n").map((line) => JSON.parse(line) as Record<"verdict" | "rule" | "id" | "fix", string>)
     .filter(({ verdict }) => verdict === "violation");
 }
 
 test("whyline init は、任意で足す設定ファイルを、まだなくても package.json と同じ分類にする", (t) => {
   const { cwd, check } = project(t, {});
-  const paths = JSON.parse(execFileSync("cue", ["export", "ledger/paths.cue", "-e", "paths"], { cwd, encoding: "utf8" }));
+  const paths = JSON.parse(execFileSync("cue", ["export", "ledger/paths.cue", "-e", "paths"], { cwd, encoding: "utf8" })) as Record<string, string>;
   assert.ok(paths["package.json"]);
   for (const file of ["oxlint.config.ts", ".dependency-cruiser.cjs", ".dependency-cruiser.ts", "tsconfig.json"]) {
     assert.equal(paths[file], paths["package.json"], file);
@@ -115,7 +116,7 @@ test("ledger/ の別のファイルにあった分類を消すと違反にして
   repo.commit();
   const mixed = violations(repo.check().stdout);
   assert.deepEqual(new Set(mixed.map((v) => v.rule)), new Set([mixedRule, "SPEC-5tdj"]));
-  const split = mixed.find((v) => v.rule === mixedRule).fix;
+  const split = mixed.find((v) => v.rule === mixedRule)?.fix ?? assert.fail(mixedRule);
   assert.doesNotMatch(split, /回目/);
   assert.match(split, /分類の行を 1 行以上戻して/);
 
@@ -331,8 +332,8 @@ paths: {"src/work.ts": "impl", "ledger/": "contract", "mise.toml": "hard", "mise
   try {
     process.chdir(repo.cwd);
     const definition = changedDefinition(ledgerFiles("ledger", join(import.meta.dirname, "../../ledger/schema.cue")), committedChanges("origin/main"));
-    const changed: Record<string, string> = JSON.parse(execFileSync("cue", ["export", "-", "-e", "changed"],
-      { input: definition, encoding: "utf8" }));
+    const changed = JSON.parse(execFileSync("cue", ["export", "-", "-e", "changed"],
+      { input: definition, encoding: "utf8" })) as Record<string, string>;
     assert.equal(changed["src/work.ts"], "impl");
     assert.equal(changed["acceptance/cross.test.ts"], undefined);
     const worktrees = repo.git("worktree", "list", "--porcelain").toString();
@@ -403,7 +404,7 @@ function splitOf(repo: ReturnType<typeof project>): string {
   let fix = "";
   const definition = inside(repo, () => changedDefinition(ledgerFiles("ledger", join(import.meta.dirname, "../../ledger/schema.cue")),
     committedChanges("refs/remotes/origin/main"), undefined, true, (text) => { fix = text; }));
-  const changed: Record<string, string> = JSON.parse(definition.slice(definition.indexOf("{")));
+  const changed = JSON.parse(definition.slice(definition.indexOf("{"))) as Record<string, string>;
   assert.deepEqual([...new Set(Object.values(changed))].sort(), ["check", "impl"]);
   return fix;
 }
@@ -536,7 +537,7 @@ test("guard allows a move with its table in one patch, including an uncommitted 
   assert.equal(after.status, 0, after.stderr);
   assert.equal(after.stdout, "");
   const denied = run([...move, ...table, "*** Update File: rules/x.rq", "@@", "-", "+x"]);
-  assert.equal(JSON.parse(denied.stdout).hookSpecificOutput.permissionDecision, "deny");
+  assert.equal(hookAnswer(denied.stdout).hookSpecificOutput.permissionDecision, "deny");
   assert.match(denied.stdout, /main に入れ/);
   assert.doesNotMatch(denied.stdout, /PR|プルリク/);
 });
@@ -585,7 +586,7 @@ test("deleting a nested check and its row keeps the old side and a usable first 
 test("route keeps table changes visible and puts both paths and kinds first", (t) => {
   const initial = 'package ledger\npaths: {"ledger/": "contract", "mise.toml": "hard", "mise.lock": "hard", ".github/": "hard"}\n';
   const p = project(t, { [tableFile]: initial, "package.json": "null\n" }); // JSON として正しいので、タスクがないものとして読む。
-  const route = () => JSON.parse(execFileSync(process.execPath, [cli, "route"], { cwd: p.cwd, encoding: "utf8" }));
+  const route = () => JSON.parse(execFileSync(process.execPath, [cli, "route"], { cwd: p.cwd, encoding: "utf8" })) as { route: string; reasons: string[] };
   p.write(tableFile, initial + 'paths: "pkg/": "impl"\nkinds: "pkg/": "product"\n');
   p.write("pkg/a.ts", "\n");
   p.commit();

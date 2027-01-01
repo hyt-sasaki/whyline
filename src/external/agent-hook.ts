@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 
 type Edit = { path: string; deletion?: boolean };
-type Hook = { cwd: string; hook_event_name: string; tool_name: string; tool_input: Record<string, string> };
+// Agents send this JSON, so every value stays unknown until it is checked.
+type Hook = { cwd?: unknown; hook_event_name?: unknown; tool_name?: unknown; tool_input?: Record<string, unknown> };
 
 function inputString({ tool_input }: Hook, name: string) {
   const value = tool_input?.[name];
@@ -35,7 +36,7 @@ function edits(call: Hook): Edit[] {
 }
 
 export function readPreToolUse() {
-  const call: Hook = JSON.parse(readFileSync(0, "utf8"));
+  const call = JSON.parse(readFileSync(0, "utf8")) as Hook | null;
   if (!call?.hook_event_name) throw new Error("missing hook event or tool name");
   if (call.hook_event_name !== "PreToolUse") throw new Error("expected PreToolUse");
   return call;
@@ -51,9 +52,7 @@ export function parseHook(call: Hook) {
   const { cwd, tool_name } = call;
   if (typeof tool_name !== "string" || !tool_name) throw new Error("tool_name がありません。");
   if (tool_name === "Bash") return { cwd, command: inputString(call, "command") };
-  const targets = edits(call);
-  if (targets.length) workingFolder(cwd);
-  return { cwd, edits: targets };
+  return { cwd, edits: edits(call) };
 }
 
 export function deny(permissionDecisionReason: string) {

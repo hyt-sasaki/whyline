@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { GROUP, KIT, REQ, ledger, pathWithoutCue } from "../../acceptance/run.ts";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as check } from "../../src/tools/check.ts";
+import { hookAnswer, hookGroups } from "../external/agent-hooks.ts";
 import { sandbox } from "../sandbox.ts";
 import { openInput } from "./hook-input.ts";
 
@@ -38,9 +39,8 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
       { file: ".claude/settings.json", tools: ["Edit", "Write", "NotebookEdit"] },
       { file: ".codex/hooks.json", tools: ["apply_patch"] },
     ].map(({ file, tools }) => {
-      const groups: { matcher: string; hooks: { command: string; timeout: number }[] }[] =
-        JSON.parse(readFileSync(join(root, file), "utf8")).hooks.PostToolUse ?? [];
-      const commands = (tool: string) => groups.filter(({ matcher }) => new RegExp(matcher).test(tool)).flatMap(g => g.hooks);
+      const groups = hookGroups(join(root, file), "PostToolUse");
+      const commands = (tool: string) => groups.filter(({ matcher = "" }) => new RegExp(matcher).test(tool)).flatMap(g => g.hooks);
       for (const other of ["Bash", "Read"]) assert.deepEqual(commands(other), [], file);
       const CLAUDE_PROJECT_DIR = file.startsWith(".claude/") ? root : undefined;
       function run(tool_name = tools[0], from = cwd, extra: NodeJS.ProcessEnv = {}) {
@@ -70,14 +70,14 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
     writeFileSync(project, ledger(REQ, GROUP));
     const result = spawnSync(join(root, "node_modules/.bin/whyline"), ["check"], { cwd: root, encoding: "utf8" });
     assert.equal(result.status, 1, result.stderr);
-    const { rule, id, message, fix } = JSON.parse(result.stdout.split("\n")[0]);
+    const { rule, id, message, fix } = JSON.parse(result.stdout.split("\n")[0]) as Record<"rule" | "id" | "message" | "fix", string>;
     assert.equal(rule, "REQ-nwaz");
     for (const { run, tools } of agents) {
       for (const tool of tools) {
         const { status, stdout, stderr } = run(tool, nested);
         assert.deepEqual({ status, stderr }, { status: 0, stderr: "" });
-        const response = JSON.parse(stdout);
-        const { additionalContext } = response.hookSpecificOutput;
+        const response = hookAnswer(stdout);
+        const { additionalContext = "" } = response.hookSpecificOutput;
         assert.deepEqual(response, { hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext } });
         for (const part of [rule, id, message, fix]) assert.ok(additionalContext.includes(part), stdout);
       }
@@ -86,7 +86,7 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
     for (const { run } of agents) {
       const { status, stdout, stderr } = run();
       assert.deepEqual({ status, stderr }, { status: 0, stderr: "" });
-      assert.ok(JSON.parse(stdout).hookSpecificOutput.additionalContext.includes("mise exec -- ./node_modules/.bin/whyline check"));
+      assert.ok(hookAnswer(stdout).hookSpecificOutput.additionalContext?.includes("mise exec -- ./node_modules/.bin/whyline check"));
     }
     execFileSync("git", ["branch", "-m", "topic"], { cwd: root });
     for (const { run } of agents) {
@@ -100,7 +100,7 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
 test("the packed CLI and both hooks report an unsupported Node.js even if it rejects the hook options", () => {
   sandbox((root) => {
     const manifest = join(root, "node_modules/@whyline/kit/package.json");
-    const pkg = JSON.parse(readFileSync(manifest, "utf8"));
+    const pkg = JSON.parse(readFileSync(manifest, "utf8")) as { engines: { node: string } };
     const requireNode = (node: unknown) => writeFileSync(manifest, JSON.stringify({ ...pkg, engines: { node } }));
     const check = () => spawnSync(join(root, "node_modules/.bin/whyline"), ["check"], {
       cwd: root, encoding: "utf8", timeout: 10_000,
@@ -141,8 +141,8 @@ exec "$REAL_NODE" "$@"
     for (const reject of ["", "9"]) {
       const before = hook(reject);
       assert.equal(before.status, 0, before.stderr);
-      const response = JSON.parse(before.stdout);
-      const { additionalContext } = response.hookSpecificOutput;
+      const response = hookAnswer(before.stdout);
+      const { additionalContext = "" } = response.hookSpecificOutput;
       assert.deepEqual(response, { hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext } });
       for (const version of [future, process.versions.node]) assert.ok(additionalContext.includes(version), before.stdout);
 

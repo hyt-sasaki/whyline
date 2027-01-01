@@ -57,7 +57,7 @@ function hookPaths(settings: unknown): string[] {
     for (const hook of group.hooks) {
       if (typeof hook?.command !== "string") continue;
       paths.push(...(Array.isArray(hook.args)
-        ? hookArguments([hook.command, ...hook.args])
+        ? hookArguments([hook.command, ...hook.args as unknown[]])
         : shellPaths(hook.command, "hook")));
     }
   }

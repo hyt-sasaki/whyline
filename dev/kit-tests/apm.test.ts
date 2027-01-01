@@ -12,6 +12,7 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as guard } from "../../src/tools/guard.ts";
+import { hookAnswer, hookGroups } from "../external/agent-hooks.ts";
 import { exportCue } from "../external/cue.ts";
 import { copyForPack } from "../kit/pack-copy.ts";
 import { sandbox } from "../sandbox.ts";
@@ -185,7 +186,7 @@ test("whyline-start switches to ESM and runs a pending import.meta test after np
   if (step(6).includes("`npm pkg set type=module`")) {
     execFileSync("npm", ["pkg", "set", "type=module"], { cwd });
   }
-  assert.equal(JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")).type, "module");
+  assert.equal((JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")) as { type?: string }).type, "module");
 
   execFileSync("./node_modules/.bin/whyline", ["init"], { cwd });
   appendFileSync(join(cwd, ".gitignore"), "\nnode_modules/\n");
@@ -197,10 +198,10 @@ test("whyline-start switches to ESM and runs a pending import.meta test after np
   const report = spawnSync("./node_modules/.bin/whyline", ["check"], { cwd, encoding: "utf8" });
   assert.ifError(report.error);
   assert.equal(report.status, 0, report.stdout + report.stderr);
-  assert.equal(JSON.parse(report.stdout).violations, 0);
-  const { nodes, paths }: { nodes: Record<string, { kind: string; verify?: string }>; paths: Record<string, string> } = JSON.parse(
+  assert.equal((JSON.parse(report.stdout) as { violations: number }).violations, 0);
+  const { nodes, paths } = JSON.parse(
     execFileSync("cue", ["export", "ledger/project.cue", "ledger/paths.cue"], { cwd, encoding: "utf8" }),
-  );
+  ) as { nodes: Record<string, { kind: string; verify?: string }>; paths: Record<string, string> };
   assert.equal(paths[".npmrc"], paths["package.json"] ?? assert.fail("missing package.json classification"));
   assert.deepEqual(Object.values(nodes).map((node) => node.kind).sort(), ["Goal", "Group", "Req"]);
 
@@ -285,11 +286,10 @@ exec "$REAL_NODE" "$@"
       const CLAUDE_PROJECT_DIR = file.startsWith(".claude/") ? root : undefined;
       // Copying the flags would also pass the runtime check until a category changes.
       assert.doesNotMatch(read(file) + readFileSync(script, "utf8"), /--permission|--allow-/);
-      const { hooks } = JSON.parse(read(file));
-      assert.equal(hooks.SessionStart.length, 1, file);
-      const groups: { matcher: string; hooks: { command: string }[] }[] = hooks.PreToolUse;
+      assert.equal(hookGroups(join(root, file), "SessionStart").length, 1, file);
+      const groups = hookGroups(join(root, file), "PreToolUse");
       function run(tool_name: string, tool_input: Record<string, string> | string, from = cwd) {
-        const matches = groups.filter(({ matcher }) => new RegExp(matcher).test(tool_name));
+        const matches = groups.filter(({ matcher = "" }) => new RegExp(matcher).test(tool_name));
         const commands = matches.flatMap((group) => group.hooks);
         assert.equal(commands.length, 1, file + " " + tool_name);
         if (tool_name === "Bash") assert.equal(matches[0].matcher, "^Bash$");
@@ -319,22 +319,22 @@ exec "$REAL_NODE" "$@"
         const { stdout, status, stderr } = run(tool_name, tool_input, from);
         assert.equal(status, 0, stderr);
         assert.equal(stderr, report, file + " " + tool_name);
-        if (!stdout) return;
-        const output = JSON.parse(stdout).hookSpecificOutput;
+        if (!stdout) return "";
+        const output = hookAnswer(stdout).hookSpecificOutput;
         assert.equal(output.hookEventName, "PreToolUse", stdout);
         assert.equal(output.permissionDecision, "deny", stdout);
-        return output.permissionDecisionReason;
+        return output.permissionDecisionReason || assert.fail(stdout);
       };
     }
     const claude = hook(".claude/settings.json");
     const codex = hook(".codex/hooks.json");
     const path = "../policy/shell.rego";
-    assert.equal(claude("Write", { file_path: "more.ts" }), undefined);
+    assert.equal(claude("Write", { file_path: "more.ts" }), "");
     for (const name of ["Edit", "Write"]) assert.match(claude(name, { file_path: path }), /policy\/shell.rego/);
     assert.match(claude("NotebookEdit", { notebook_path: path }), /policy\/shell.rego/);
     assert.match(codex("apply_patch", patch(path)), /policy\/shell.rego/);
     const reset = { command: "git reset --hard HEAD~1" };
-    for (const run of [claude, codex]) assert.equal(run("Bash", reset), undefined);
+    for (const run of [claude, codex]) assert.equal(run("Bash", reset), "");
 
     const skill = read(".agents/skills/whyline-start/SKILL.md");
     const example = skill.match(/```rego\n([\s\S]+?)```/)?.[1] ?? assert.fail("missing Rego example");
@@ -359,12 +359,12 @@ exec "$REAL_NODE" "$@"
     git("init", "-q", "--separate-git-dir", join(root, ".git", "vendor"), nested);
     assert.match(claude("Edit", { file_path: "../rules/example.rego" }, nested), /rules\/example.rego/);
     assert.match(codex("apply_patch", patch("../rules/example.rego"), nested), /rules\/example.rego/);
-    assert.equal(claude("Edit", { file_path: "../src/more.ts" }, nested), undefined);
-    assert.equal(codex("apply_patch", patch("../src/more.ts"), nested), undefined);
+    assert.equal(claude("Edit", { file_path: "../src/more.ts" }, nested), "");
+    assert.equal(codex("apply_patch", patch("../src/more.ts"), nested), "");
     for (const run of [claude, codex]) {
       for (const from of [cwd, nested]) {
         assert.match(run("Bash", reset, from), /git reset --hard/);
-        assert.equal(run("Bash", { command: "git clean -fd" }, from), undefined);
+        assert.equal(run("Bash", { command: "git clean -fd" }, from), "");
       }
     }
 
@@ -379,9 +379,9 @@ exec "$REAL_NODE" "$@"
     git("add", "policy", "app");
     commit();
     symlinkSync(join(root, "node_modules"), join(app, "node_modules"));
-    const settings = JSON.parse(read(".claude/settings.json")).hooks;
-    function from(project: string, cwd: string, event: string, tool_name: string, tool_input: object) {
-      const group = settings[event].find(({ matcher }: { matcher: string }) => new RegExp(matcher).test(tool_name));
+    function from(project: string, cwd: string, event: "PreToolUse" | "PostToolUse", tool_name: string, tool_input: object) {
+      const group = hookGroups(join(root, ".claude/settings.json"), event).find(({ matcher = "" }) => new RegExp(matcher).test(tool_name));
+      assert.ok(group, event + " " + tool_name);
       const { status, stdout, stderr, error } = spawnSync("sh", ["-c", group.hooks[0].command], {
         cwd, env: { ...env, CLAUDE_PROJECT_DIR: project }, encoding: "utf8", timeout: 10_000,
         input: JSON.stringify({ cwd, hook_event_name: event, tool_name, tool_input }),
