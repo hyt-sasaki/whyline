@@ -206,7 +206,6 @@ test("窓口の中の起動、Node.js 自身、説明、雛形、受け入れテ
     ["src/external/git.ts", 'spawnSync("git", args)'],
     ["src/external/new.ts", 'execFileSync("jq", args); spawnSync("readlink", args)'],
     ["dev/external/new.ts", 'spawnSync("mise", args); process.env.GOGC; hook.tool_input'],
-    ["dev/dashboard/state.ts", "function previous(request = fetch) {}"],
     ["scenarios/example.patch", '+import "execa";'],
     ["src/main.ts", 'import { spawnSync } from "node:child_process"; spawnSync(process.execPath, args)'],
     ["src/read.ts", '// execFileSync("cue", args)\n/* spawnSync("git", args) */'],

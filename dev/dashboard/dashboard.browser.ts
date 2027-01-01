@@ -4,15 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { withCheckPage } from "../check-browser.ts";
 import { generate } from "./dashboard.ts";
-import { burnupFixture, burnupTime, capabilityFixture, december26, decemberFixture, earlier, fixture, mapFixture, now } from "./fixture.ts";
+import { burnupFixture, burnupTime, capabilityFixture, december26, decemberFixture, fixture, mapFixture, now } from "./fixture.ts";
 import { axis, burnupChecks, capabilityChecks, compactRows, keyboard, readability, tableLines } from "./checks.browser.ts";
-import { previous } from "./state.ts";
 
 await withCheckPage(async page => {
   const dir = process.argv[2] ?? mkdtempSync(join(tmpdir(), "whyline-dashboard-"));
-  generate(dir, fixture(true).api, earlier, null);
-  const state = await previous(now, async () => new Response(readFileSync(join(dir, "state.json"), "utf8")));
-  generate(dir, fixture().api, now, state);
+  generate(dir, fixture().api, now);
   const html = readFileSync(join(dir, "index.html"), "utf8");
   async function measure() {
     const [screen, content] = await page.evaluate(() => [
@@ -53,7 +50,7 @@ await withCheckPage(async page => {
     console.log(`${width}px　初期 ${initial}px　全行展開 ${expanded}px　絞り込み ${Object.keys(counts).length} 種で横はみ出しなし`);
   }
   const example = join(dir, "december26");
-  generate(example, decemberFixture().api, december26, null);
+  generate(example, decemberFixture().api, december26);
   for (const width of [390, 1100]) {
     await page.setViewportSize({ width, height: 844 });
     await page.setContent(readFileSync(join(example, "index.html"), "utf8"));
@@ -78,13 +75,13 @@ await withCheckPage(async page => {
   const map = join(dir, "map");
   const f = mapFixture();
   f.pulls[0].body += "\n- 先に入れる PR：#102（手順を先に変える）";
-  generate(map, f.api, now, state, f.project);
+  generate(map, f.api, now, f.project);
   const htmlMap = readFileSync(join(map, "index.html"), "utf8");
   const unavailable = join(map, "unavailable");
   generate(unavailable, (method, path, input) => {
     if (path.includes("/check-runs?")) throw new Error("検査結果を取得できません");
     return f.api(method, path, input);
-  }, now, state, f.project);
+  }, now, f.project);
   const withoutCheck = readFileSync(join(unavailable, "index.html"), "utf8");
   for (const width of [390, 1100, 360]) {
     await page.setViewportSize({ width, height: 844 });
@@ -112,6 +109,8 @@ await withCheckPage(async page => {
       assert.equal(await page.locator('[data-stage="M4"] summary').count(), 0);
       const waiting = page.locator(".places details").filter({ hasText: "ほかの作業待ち" });
       await keyboard(page, waiting.locator("summary"), waiting.locator("li"));
+      const rest = page.locator('[data-stage="M1"] .rm-rest');
+      await keyboard(page, rest.locator("summary"), rest.locator("li").first());
       const m2 = page.locator('[data-stage="M2"]');
       await keyboard(page, m2.locator(".rm-top"), m2.locator(".rm-drawer"));
       await page.keyboard.press("Enter");
@@ -157,7 +156,7 @@ await withCheckPage(async page => {
   for (const status of ["成功", "失敗"] as const) {
     exampleMap.checkRun.conclusion = status === "成功" ? "success" : "failure";
     const output = status === "成功" ? capabilities : join(capabilities, "failure");
-    generate(output, exampleMap.api, now, state, exampleMap.project);
+    generate(output, exampleMap.api, now, exampleMap.project);
     for (const width of [390, 1100]) {
       await page.setViewportSize({ width, height: 844 });
       await page.setContent(readFileSync(join(output, "index.html"), "utf8"));
@@ -175,7 +174,7 @@ await withCheckPage(async page => {
       for (const issue of example.issues) if (issue.milestone?.number === 1) issue.milestone = null;
     }
     const output = join(dir, "burnup", hasIssues ? "issues" : "empty");
-    generate(output, example.api, burnupTime, null, example.project);
+    generate(output, example.api, burnupTime, example.project);
     const content = readFileSync(join(output, "index.html"), "utf8");
     for (const width of [360, 1200]) for (const colorScheme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height: 844 });

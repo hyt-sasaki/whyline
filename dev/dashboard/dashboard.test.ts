@@ -12,16 +12,14 @@ import { dashboard } from "./data.ts";
 import { dependencyTree, mergeOrder } from "./graph.ts";
 import { html } from "./html.ts";
 import { project } from "./progress.ts";
-import { changes, previous, snapshot } from "./state.ts";
 import { weeks } from "./weeks.ts";
 import { generate } from "./dashboard.ts";
-import { now, earlier, fixture, mapFixture } from "./fixture.ts";
+import { now, fixture, mapFixture } from "./fixture.ts";
 
 const source = project();
 const ids = (items: { number: number }[]) => items.map(i => i.number);
 const current = dashboard(fixture().api, now, source);
-const then = snapshot(dashboard(fixture(true).api, earlier, source));
-const page = html(current, then);
+const page = html(current);
 const text = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 
 test("M1〜M6 の Issue が完了のみでも 0 件でも、管理者の判断・マージと別に集計する", () => {
@@ -54,7 +52,7 @@ test("先に入れる PR が開いている間だけ「ほかの作業待ち」�
     return [ids(d.inPlace("管理者の対応待ち")), d.inPlace("ほかの作業待ち").map(p => [p.number, p.reason, ids(p.related)])];
   };
   assert.deepEqual(waiting(), [[102], [[101, "先に入れる PR", [102, 103]]]]);
-  assert.match(text(html(dashboard(f.api, now, f.project), null)),
+  assert.match(text(html(dashboard(f.api, now, f.project))),
     /ほかの作業待ち 1 本 check で 差分 を検査する（#101） check で 差分 を検査する 先に入れる PR：「レビュー資料を見直す」（#102）、「開発の手順をそろえる」（#103）（M1。#101）/);
   Object.assign(f.pulls[1], { state: "closed", merged_at: "2026-12-22T02:00:00Z" });
   assert.deepEqual(waiting(), [[], [[101, "先に入れる PR", [103]]]]);
@@ -98,7 +96,7 @@ test("循環している 2 本を番号順でページに残し、循環の外�
   f.pulls[2].body += "\n- 先に入れる PR：#102";
   const dir = mkdtempSync(join(tmpdir(), "dashboard-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  generate(dir, f.api, now, null, f.project);
+  generate(dir, f.api, now, f.project);
   const section = readFileSync(join(dir, "index.html"), "utf8").match(/<section id="requests">([^]*?)<\/section>/)![1];
   const rows = [...section.split('class="places"')[1].matchAll(/<li class="turn-row">([^]*?)<\/li>/g)].map(m => text(m[1]));
   assert.match(rows[0], /先に入れる PR：.*（#103）.*#102）.*先に入れる PR が循環している/);
@@ -112,7 +110,7 @@ test("見出し、2 レーンとマイルストーンのない Issue を表示�
   // 期日の表示を確かめる例なので、GOAL の実際の期日を直しても変わらない日付で確かめる。
   const [m1, ...rest] = current.board.stages;
   const dated = { ...current, board: { ...current.board, stages: [{ ...m1, due: "2026-12-27" }, ...rest] } };
-  assert.match(text(html(dated, null)), /M1 の期日まであと 5 日 、 残り 7 スライスを終えるには 1 日 1.4 件/);
+  assert.match(text(html(dated)), /M1 の期日まであと 5 日 、 残り 7 スライスを終えるには 1 日 1.4 件/);
   assert.deepEqual(current.lanes.map(l => [l.name, ids(l.next), ids(l.waiting)]), [
     ["本機能", [21, 12], [22, 23, 24, 25, 26, 27, 28, 29, 30, 33, 43]],
     ["開発者体験", [50, 55], [51]], ["未設定", [61], []],
@@ -122,8 +120,8 @@ test("見出し、2 レーンとマイルストーンのない Issue を表示�
   assert.equal(current.board.open, 4);
   assert.match(text(page), /検査・レビュー中 2 本 .*開発の手順をそろえる 準備中（検査の成功待ち、最終更新日 2026-12-20 JST）（開発者体験。#103）/);
   assert.doesNotMatch(page, /止まっている下書き/);
-  assert.match(text(html({ ...dated, now: Date.parse("2026-12-26T15:00Z") }, null)), /期日は今日/);
-  assert.match(text(html({ ...dated, now: Date.parse("2026-12-27T15:00Z") }, null)), /期日を 1 日過ぎ/);
+  assert.match(text(html({ ...dated, now: Date.parse("2026-12-26T15:00Z") })), /期日は今日/);
+  assert.match(text(html({ ...dated, now: Date.parse("2026-12-27T15:00Z") })), /期日を 1 日過ぎ/);
 });
 
 test("全 9 帯で閉じた子、作業中、未着手を分け、親と子、関連 PR をリンクする", () => {
@@ -138,61 +136,55 @@ test("全 9 帯で閉じた子、作業中、未着手を分け、親と子、�
   assert.match(rows[4][2], /子 Issue はありません/);
 });
 
-test("公開した JSON で次の生成を比較し、初回、変化なし、新たな着手を区別する", async t => {
+test("24 時間の変化は GitHub の時刻だけで決め、23 時間前は数え、25 時間前は数えない", () => {
+  const changed = (f: ReturnType<typeof fixture>) => Object.values(dashboard(f.api, now, source).changes).map(ids);
+  const hoursAgo = (hours: number) => new Date(now - hours * 3_600_000).toISOString();
+  const f = fixture();
+  const issue = (number: number) => f.issues.find(i => i.number === number)!;
+  const merged = f.pulls.find(p => p.number === 108)!;
+  // #50 は本文の Blocked by #54、#55 は作られた時刻で「始められるようになった」になる。
+  assert.deepEqual(changed(f), [[54], [108], [50, 55]]);
+  issue(54).closed_at = merged.merged_at = issue(55).created_at = hoursAgo(23);
+  assert.deepEqual(changed(f), [[54], [108], [50, 55]]);
+  issue(54).closed_at = merged.merged_at = issue(55).created_at = hoursAgo(25);
+  assert.deepEqual(changed(f), [[], [], []]);
+  issue(54).closed_at = merged.merged_at = issue(55).created_at = hoursAgo(-1);
+  assert.deepEqual(changed(f), [[], [], []]);
+  // #21 の待ち先は GitHub の依存だけにある。まだ待つ相手がある #24 は、#17 が閉じても始められない。
+  f.deps[21] = [17];
+  f.deps[24].push(17);
+  issue(17).closed_at = hoursAgo(23);
+  assert.deepEqual(changed(f), [[17], [], [21]]);
+});
+
+test("待っていた Issue がすべて閉じていても依存を読み、相手が 1 件もないときだけ省く", () => {
+  const f = fixture();
+  const closed = f.issues.find(i => i.number === 17)!;
+  f.deps[21] = [17];
+  closed.closed_at = new Date(now - 3_600_000).toISOString();
+  const read = (total_blocked_by: number) => {
+    Object.assign(f.issues.find(i => i.number === 21)!, { issue_dependencies_summary: { blocked_by: 0, total_blocked_by } });
+    let calls = 0;
+    const d = dashboard((method, path, input) => {
+      if (path.startsWith("issues/21/dependencies/")) calls++;
+      return f.api(method, path, input);
+    }, now, source);
+    return [calls, ids(d.changes.ready).includes(21)];
+  };
+  assert.deepEqual(read(1), [1, true]);
+  assert.deepEqual(read(0), [0, false]);
+});
+
+test("24 時間の変化は閉じたままでも 3 つの件数を出し、開くと題名と番号が読める", t => {
   const dir = mkdtempSync(join(tmpdir(), "dashboard-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const read = (file: string) => readFileSync(join(dir, file), "utf8");
-  const first = await previous(earlier, async () => new Response("", { status: 404 }));
-  generate(dir, fixture(true).api, earlier, first, source);
-  assert.match(read("index.html"), /前回の状態がありません/);
-  assert.doesNotMatch(read("index.html"), /今回は比較していません/);
-  assert.deepEqual(readdirSync(dir).sort(), ["index.html", "state.json"]);
-  const before = await previous(now, async (url, init) => {
-    assert.equal(url, `${pages}state.json?t=${now}`);
-    assert.equal(init?.redirect, "error");
-    assert.equal(init?.headers, undefined);
-    return new Response(read("state.json"));
-  });
-  assert.deepEqual(before, then);
-  generate(dir, fixture().api, now, before, source);
-  assert.equal(read("index.html"), page);
-  assert.deepEqual(Object.values(changes(current, then)).map(ids), [[54], [108], [50]]);
-  assert.match(text(page), /閉じた Issue 1 件 [^#]*（#54） .*マージした PR 1 件 [^#]*（#108） .*着手できるようになった Issue 1 件 [^#]*（#50）/);
-  const saved = JSON.parse(read("state.json"));
-  assert.deepEqual(Object.keys(saved), ["version", "generatedAt", "closed", "merged", "ready"]);
-  assert.deepEqual(Object.values(changes(current, saved)).map(ids), [[], [], []]);
-  assert.doesNotMatch(read("state.json"), /title|body|token|login|https|owner/i);
-});
-
-test("読めない前回データや不正な番号を初回扱いにせず、状態を作り直して次回から比較する", async t => {
-  const dir = mkdtempSync(join(tmpdir(), "dashboard-recovery-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const read = (file: string) => readFileSync(join(dir, file), "utf8");
-  const invalid = [
-    { version: 2 }, { generatedAt: "2050-01-01T00:00:00.000Z" }, { generatedAt: "不明" },
-    { generatedAt: "2026-02-31T00:00:00.000Z" }, { ready: ["#8"] }, { merged: [-1] }, { closed: {} },
-  ];
-  for (const body of ["{", "null", "", ...invalid.map(change => JSON.stringify({ ...then, ...change }))]) {
-    const broken = await previous(earlier, async () => new Response(body));
-    generate(dir, fixture(true).api, earlier, broken, source);
-    const section = read("index.html").match(/<section id="changes">([^]*?)<\/section>/);
-    assert.ok(section);
-    assert.equal(text(section[1]), "前回からの変化 前回の状態を読めなかったので、今回は比較していません。");
-    assert.deepEqual(JSON.parse(read("state.json")), then);
-    const repaired = await previous(now, async () => new Response(read("state.json")));
-    generate(dir, fixture().api, now, repaired, source);
-    assert.equal(read("index.html"), page);
-    assert.deepEqual(JSON.parse(read("state.json")), snapshot(current));
-  }
-});
-
-test("前回の状態の取得や応答の受信に失敗したときは生成を止める", async () => {
-  for (const status of [403, 500, 503]) {
-    await assert.rejects(() => previous(now, async () => new Response("", { status })), new RegExp(`HTTP ${status}`));
-  }
-  await assert.rejects(() => previous(now, async () => { throw new Error("通信失敗"); }), /通信失敗/);
-  const interrupted = new ReadableStream({ start(controller) { controller.error(new Error("受信中断")); } });
-  await assert.rejects(() => previous(now, async () => new Response(interrupted)), /受信中断/);
+  generate(dir, fixture().api, now, source);
+  assert.deepEqual(readdirSync(dir), ["index.html"]);
+  assert.equal(readFileSync(join(dir, "index.html"), "utf8"), page);
+  const [, summary, body] = page.match(/<summary><b>24 時間の変化<\/b>([^]*?)<\/summary><section id="changes">([^]*?)<\/section>/)!;
+  assert.equal(text(summary), "閉じた Issue 1 件・マージした PR 1 本・始められるようになった Issue 2 件");
+  assert.match(text(body), /^24 時間の変化 2026-12-21 12:00 JST から集計まで 閉じた Issue 1 件 [^#]*（#54） .*マージした PR 1 本 [^#]*（#108） .*始められるようになった Issue 2 件 [^#]*（#50）/);
+  assert.match(text(page), /ラベルを外しただけで始められるようになった Issue.*数えません。/);
 });
 
 test("依存の合流・輪と出口、上位 5 件の子孫を重複なく数える", () => {
@@ -265,7 +257,7 @@ test("先送りの Issue は依存先が閉じても「次」に入らず、ほ�
   assert.deepEqual(ids(data.lanes[1].next), [55]);
   assert.equal(data.tree.nodes.get(50)?.ready, false);
   assert.deepEqual(data.tree.nodes.get(51)?.blockedBy, [50]);
-  assert.deepEqual(changes(data, then).ready, []);
+  assert.deepEqual(ids(data.changes.ready), [55]);
 });
 
 test("ラベルの付け替え中は kind:decision と併存しても先送りを優先し、過去の週も判断待ちに数えない", () => {
@@ -275,7 +267,7 @@ test("ラベルの付け替え中は kind:decision と併存しても先送り�
   assert.deepEqual(data.decisions, []);
   assert.deepEqual(ids(data.lanes[2].next), [61]);
   assert.deepEqual(data.weekly.map(w => w.oldest), [null, null, null, null]);
-  const rendered = html(data, then);
+  const rendered = html(data);
   assert.match(text(rendered), /管理者の対応待ち 1 件 マージ 1・判断 0/);
   assert.doesNotMatch(rendered, /週次点検に、保留中の検査も含めますか？/);
 });
@@ -309,7 +301,7 @@ test("本文とタイトルをエスケープし、API から受け取った URL
   const attack = `"><img src='x' onerror=alert(1)>&<script>bad()</script>`;
   Object.assign(issues.find(i => i.number === 60)!, { body: attack, title: attack, html_url: "javascript:bad()" });
   Object.assign(pulls[1], { title: attack, body: `Fixes #52\n\n${attack}`, html_url: "https://evil.example/" });
-  const result = html(dashboard(api, now, source), then);
+  const result = html(dashboard(api, now, source));
   assert.doesNotMatch(result, /<script|<img|javascript:|evil\.example/);
   assert.match(result, /&quot;&gt;&lt;img src=&#39;x&#39; onerror=alert\(1\)&gt;&amp;&lt;script&gt;/);
   for (const [, url] of result.matchAll(/href="([^"]+)"/g)) {
@@ -320,7 +312,7 @@ test("本文とタイトルをエスケープし、API から受け取った URL
 
 test("管理者の対応待ちの段落、Issue・PR の題名と一覧の先頭はコードだけを装飾し、HTML は文字として残す", () => {
   const f = mapFixture();
-  const body = html(dashboard(f.api, now, f.project), then).split("<body>")[1];
+  const body = html(dashboard(f.api, now, f.project)).split("<body>")[1];
   assert.doesNotMatch(body, /\x60|\*\*|\]\(docs\)|<em>|<input>/);
   assert.match(body, /状態の <code>status<\/code> を必須にする/);
   assert.match(body, /判断：定義 の <code>status<\/code> を必須にしますか？（#63）/);
@@ -334,7 +326,7 @@ test("コード内の記号や識別子を残し、強調やリンクに含ま�
   const decision = f.issues.find(i => i.number === 63)!;
   decision.title = "a_b_c と __重要__ な *値* と _名前_ と `**そのまま** [a](b)`";
   decision.body = "[**`<b>&`**](https://example.invalid/a_(b)) と [説明](javascript:bad())";
-  const body = html(dashboard(f.api, now, f.project), null).split("<body>")[1];
+  const body = html(dashboard(f.api, now, f.project)).split("<body>")[1];
   assert.match(body, /a_b_c と 重要 な 値 と 名前 と <code>\*\*そのまま\*\* \[a\]\(b\)<\/code>/);
   assert.match(body, /判断：<code>&lt;b&gt;&amp;<\/code> と 説明（#63）/);
   assert.doesNotMatch(body, /example\.invalid|javascript:bad/);
@@ -365,7 +357,7 @@ test("公開範囲、リポジトリ、番号、head を確認してから API �
   const foreign = { number: 21, title: "非公開", repository_url: "https://api.github.com/repos/private/other" };
   const data = dashboard((method, path, input) => path.startsWith("issues/61/dependencies/") ? [foreign] : api(method, path, input), now, source);
   assert.equal(data.tree.nodes.get(61)?.ready, true);
-  assert.doesNotMatch(html(data, null), /非公開/);
+  assert.doesNotMatch(html(data), /非公開/);
 });
 
 test("固定 Issue は同じ集計を要約して Pages にリンクし、#182 以外には書き込まない", () => {
