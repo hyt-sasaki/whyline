@@ -32,6 +32,12 @@ paths: {
 	"tsconfig.json":           "hard"
 }
 
+// How a person reads a change: "diff" (the diff), "summary" (a summary of the change),
+// or "drift" (only differences from your intent). Paths not listed here are "diff".
+reads: {
+	// "docs/": "drift"
+}
+
 // Paths matching neither product nor spec are development changes.
 // If you keep specifications elsewhere, add that path as "spec".
 kinds: {
