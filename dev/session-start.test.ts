@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, globSync, mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, globSync, mkdirSync, mkdtempDisposableSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { hookGroups } from "./external/agent-hooks.ts";
 
 const kit = join(import.meta.dirname, "..");
 const retry = "whyline の残りの計画を取得できませんでした。ルートで `mise exec -- node src/main.ts query roadmap` を試してください。";
@@ -24,10 +25,10 @@ for (const file of [".claude/settings.json", ".codex/hooks.json"]) {
     for (const path of ["mise.toml", "mise.lock", ...globSync("apm/.apm/hooks/session-start.?[jt]s", { cwd: kit })]) {
       copyFileSync(join(kit, path), join(root, path));
     }
-    const groups = JSON.parse(readFileSync(join(kit, file), "utf8")).hooks.SessionStart;
+    const groups = hookGroups(join(kit, file), "SessionStart");
     assert.equal(groups.length, 1);
     assert.equal(groups[0].hooks.length, 1);
-    const { command, timeout, type } = groups[0].hooks[0];
+    const { command, timeout = 0, type } = groups[0].hooks[0];
     assert.equal(type, "command");
     assert.equal(timeout, 5);
     function run(extra: NodeJS.ProcessEnv = {}) {

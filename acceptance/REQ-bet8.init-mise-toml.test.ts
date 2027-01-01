@@ -19,7 +19,7 @@ let repo = "";
 
 before(() => {
   const kit = cliCopy();
-  const manifest = JSON.parse(readFileSync(join(KIT, "package.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(join(KIT, "package.json"), "utf8")) as object;
   writeFileSync(join(kit, "package.json"), JSON.stringify({ ...manifest, version: CLI }));
   repo = makeRepo({ "README.md": "\n" });
   const init = spawnSync(process.execPath, [join(kit, "src/main.ts"), "init"], { cwd: repo, encoding: "utf8", timeout: 60_000 });

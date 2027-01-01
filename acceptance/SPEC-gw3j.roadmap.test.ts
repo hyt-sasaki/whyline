@@ -40,7 +40,7 @@ const repo = makeRepo({
 test("query roadmap は、完了条件を満たした GOAL、着手できる GOAL、見直し条件を持つ決定を、この順に 1 行 1 件で出す", () => {
   const result = query(repo, "roadmap");
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(result.lines.map((l) => JSON.parse(l)), [
+  assert.deepEqual(result.lines.map((l) => JSON.parse(l) as unknown), [
     { next: "finish", id: "GOAL-0001" },
     { next: "start", id: "GOAL-0005" },
     { next: "revisit", id: "DEC-000a" },

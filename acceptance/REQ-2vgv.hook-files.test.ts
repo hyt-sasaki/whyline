@@ -50,7 +50,7 @@ test("whyline check と whyline route は、フックが呼ぶファイルを検
   const unhooked = await changed({ ".codex/hooks.json": null, "docs/codex.py": edit, "src/a.ts": edit });
   assert.match(violations(unhooked).find((v) => v.rule === "SPEC-2cmn")?.message ?? "", /docs\/codex\.py/);
 
-  const { route } = JSON.parse((await changed({ "docs/shell.sh": edit }, "route")).lines[0]);
+  const { route } = JSON.parse((await changed({ "docs/shell.sh": edit }, "route")).lines[0]) as { route: string };
   assert.match(route, READ_DIFF);
 
   // An impl file stays on the implementation side, and a file no hook runs stays free.
