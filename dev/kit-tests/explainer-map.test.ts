@@ -78,14 +78,30 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
     }],
     ["別のファイルに移して中身を変える", found({
       [file]: { before: source }, "dev/b.test.ts": { after: swap("run(1), 2", "2, 2") },
-    }), { deletedFiles: [`${file}（11 行）`], changed: ["dev/b.test.ts「足し算」"] }],
+    }), { deletedFiles: [`${file}（11 行）`], deletedTests: here("足し算", "（3 行。同じ題名のテストを dev/b.test.ts に足したが、中身が違う）") }],
+    ["テストを消し、中身の違う同じ題名のテストを、前からあるファイルに足す", found({
+      "dev/b.test.ts": { before: 'test("値", () => { check(); });\n', after: "" }, "dev/c.test.ts": { before: "", after: 'test("値", () => {});\n' },
+    }), { deletedTests: ["dev/b.test.ts「値」（1 行。同じ題名のテストを dev/c.test.ts に足したが、中身が違う）"] }],
     ["別のファイルに移して、assert を緩いものに替える", found({
       [file]: { before: source }, "dev/c/b.test.ts": { after: swap('"node:assert/strict"', '"node:assert"').replace("./a.ts", "../a.ts") },
-    }), { deletedFiles: [`${file}（11 行）`], changed: ["足し算", "外側", "`例 ${name}`"]
-      .map(name => `dev/c/b.test.ts「${name}」（assert の import の相手を node:assert/strict から node:assert に）`) }],
+    }), { deletedFiles: [`${file}（11 行）`], deletedTests: all
+      .map(text => text.replace(/）$/, "。同じ題名のテストを dev/c/b.test.ts に足したが、assert の import の相手を node:assert/strict から node:assert に）")) }],
     ["別のファイルに移して、初めに終わらせる", found({
       [file]: { before: source }, "dev/b.test.ts": { after: swap("const cases", "process.exit(0);\nconst cases") },
     }), { deletedFiles: [`${file}（11 行）`], shared: ["dev/b.test.ts"] }],
+    ["拡張子や名前を変えて、動かないようにする", found({
+      "tests/test_a.py": { before: "a\n" }, "tests/test_a.py.bak": { after: "a\n" }, "tests/test_b.py": { before: "b\n" }, "tests/b.py": { after: "b\n" },
+    }), { deletedFiles: ["tests/test_a.py（tests/test_a.py.bak に移した）", "tests/test_b.py（tests/b.py に移した）"],
+      unread: ["tests/test_a.py.bak", "tests/b.py"].map(path => `${path}（JavaScript と TypeScript のほかは読めない）`) }],
+    ["表を渡すテストを消す、飛ばす、表の行を消す", found({
+      "dev/a.test.ts": { before: 'test.each([1, 2])("消す %s", f);\ntest.concurrent.each([1])("飛ばす", f);\nit.each`a\n${1}`("表", f);\n', after: 'test.concurrent.skip.each([1])("飛ばす", f);\nit.each`a`("表", f);\n' },
+    }), { deletedTests: here("消す %s", "（1 行）"), skipped: here("飛ばす", "（skip、1 行）"), changed: here("表") }],
+    ["中で test.skip(条件, 理由) を呼ぶ", found({ [file]: { before: 'test("値", () => { run(); });\n', after: 'test("値", () => { test.skip(slow, "遅い"); run(); });\n' } }),
+      { skipped: here("値", "（skip、1 行）"), changed: here("値") }],
+    ["印を変数で付ける", edited(swap('"足し算", ()', '"足し算", { skip: slow }, ()')), { skipped: here("足し算", "（skip、3 行）"), changed: here("足し算") }],
+    ["改行で文を終わらせて、assert を動かなくする", found({ [file]: {
+      before: 'test("値", () => {\n  return assert.equal(run(), 1);\n});\n', after: 'test("値", () => {\n  return\n  assert.equal(run(), 1);\n});\n',
+    } }), { changed: here("値") }],
     ["違反の例を消す", found({ "tests/data/bad.json": { before: "{}\n" } }), { deletedFiles: ["tests/data/bad.json（1 行）"] }],
     ["共通の準備を変える", found({ "acceptance/run.ts": { before: "a", after: "b" }, "spec/help.js": { before: "<a/>", after: "<b/>" } }),
       { shared: ["acceptance/run.ts", "spec/help.js"] }],
@@ -110,6 +126,9 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
 
 test("コメント、字下げ、足しただけのテスト、移しただけのテスト、テストではないコードは、弱めた検査に入れない", () => {
   const tidy = swap("  assert.equal(run(1), 2);", "    // 説明\n    assert.equal(\n      run(1), 2);");
+  assert.deepEqual(edited(swap('"足し算", ()', '"足し算", { skip: false, todo: undefined }, ()')), { changed: here("足し算") });
+  assert.deepEqual(found({ [file]: { before: 'run()\ntest("値", () => { run() })\n', after: 'run();\n\ntest("値", () => {\n  run();\n});\n' } }), {});
+  assert.deepEqual(found({ ".gitignore": { before: "a\r\n!b\r\n", after: "a\n!b\n" } }), {});
   assert.deepEqual(edited(tidy + 'test("引き算", () => { assert.equal(run(0), /a/.test("a")); });\n'), {});
   assert.deepEqual(found({ [file]: { before: source }, "dev/b.test.ts": { after: source } }), { deletedFiles: [`${file}（dev/b.test.ts に移した）`] });
   assert.deepEqual(found({ "src/a.ts": { before: "a", after: "b" }, "src/latest.ts": { before: "a", after: "b" }, "ledger/pending/SPEC-0001.cue": { before: "" } }), {});
@@ -133,6 +152,24 @@ test("要点の図の枠は、消した、飛ばした、隠した検査の名�
   assert.match(found.html, /移したファイル、題名だけを変えたテスト：3 件/);
   assert.doesNotMatch(found.html, /消した・飛ばした・隠したテスト：なし/);
   assert.match(found.html, /この図にないファイル：2（docs\/away\.ts、docs\/fail\.json）</);
+});
+
+test("比べられないものがあれば、名前を示し、「なし」とも「変わらない」とも書かない。ほかのファイルは比べる", () => {
+  const wrapped = 'const check = (name, f) => test(name, f);\ncheck("値", () => { run(); });\ndescribe("組", () => { each(rows)("中", () => {}); });\n';
+  const odd = (after: string) => checks(new Map([[file, { before: wrapped, after }]]));
+  const cases: [ReturnType<typeof checks>, string[]][] = [
+    [odd(wrapped.replace('check("値", () => { run(); });\n', "")), [`${file}（読み方が分からない書き方のテストがある）`]],
+    [odd(wrapped.replace('each(rows)("中", () => {});', "")), [`${file}「組」（読み方が分からない書き方のテストがある）`]],
+    [checks(new Map([["tests/broken.js", { before: "a", after: "(" }]])), ["tests/broken.js の構文を読めません: "]],
+  ];
+  for (const [{ html, changed }, names] of cases) {
+    for (const name of names) assert.ok(changed.some(text => text.startsWith(name)), name + html);
+    assert.match(html, /比べられないもの（差分で確かめる）：1 件/);
+    assert.doesNotMatch(html, />なし<|：なし<|変わらない/);
+  }
+  assert.doesNotMatch(odd(wrapped + 'test("足す", () => {});\n').html, /比べられない/);
+  const both = checks(new Map([["tests/broken.js", { after: "(" }], [file, { before: source, after: swap('test("足し算"', 'test.skip("足し算"') }]]));
+  assert.deepEqual(both.gone, here("足し算", "（skip、3 行）"));
 });
 
 test("要点の図の枠は、足したテスト、中身を変えたテスト、消した設定を別の列に分け、どの段にも入らないファイルを最後に並べる", () => {
@@ -186,6 +223,12 @@ test("要件と決定は、足した、変えた、消した ID と、外れた�
   assert.deepEqual(["gone", "changed", "added"].map(name => side(body, name)), [["REQ-0003"], ["REQ-0001", "REQ-0002"], ["REQ-0004"]]);
   assert.match(html, /この図にないファイル：0</);
 
+  commit({ "ledger/reqs/a.cue": "package ledger\n" });
+  const other = levelsOf(map("HEAD~", "HEAD").html)["要件と決定"];
+  assert.deepEqual(side(other.body, "changed"), ["ledger/reqs/a.cue"]);
+  assert.match(other.body, /比べられないもの/);
+  assert.doesNotMatch(other.body, />なし<|変わらない/);
+
   commit({ "ledger/reqs.cue": "nodes: {" });
   const broken = map("HEAD~", "HEAD");
   assert.match(broken.unread.join(), /^要件と決定: ledger\/ を読めません/);
@@ -204,9 +247,8 @@ test("テストを見つけられなければ 0 件とせず、場所を渡す�
   const { html, checks } = map("HEAD~", "HEAD", ["checks"], ["./ci/"]);
   assert.deepEqual({ tests: checks.tests, settings: checks.settings }, { tests: 1, settings: 1 });
   const { body } = levelsOf(html)["検査"];
-  assert.match(body, /飛ばしていないかは、差分で確かめる/);
-  assert.deepEqual(side(body, "changed"), ["checks/one.py", "ci/run.sh"]);
-  assert.doesNotMatch(body, /隠したテスト：なし/);
+  assert.deepEqual(side(body, "changed"), ["ci/run.sh", "checks/one.py（JavaScript と TypeScript のほかは読めない）"]);
+  assert.doesNotMatch(body, /隠したテスト：なし|>なし</);
 });
 
 test("テストと検査の設定を、よくある名前で見分ける", () => {

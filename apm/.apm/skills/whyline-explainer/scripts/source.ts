@@ -13,9 +13,14 @@ export function parseScript(path: string, source: string) {
 export function readSource(path: string, source: string) {
   const { program, comments } = parseScript(path, source);
   const parts = comments.map(({ start, end }) => ({ start, end, comment: true }));
+  // セミコロンを省いた文は、改行の所で終わる。改行は空白にそろえるので、終わりを残す。
+  const closed = ({ end }: { end: number }) => { if (source[end - 1] !== ";") ends.push(end); };
+  const ends: number[] = [];
   const literal = ({ start, end }: { start: number; end: number }) => { parts.push({ start, end, comment: false }); };
-  new Visitor({ Literal: literal, TemplateLiteral: literal, TSTemplateLiteralType: literal }).visit(program);
+  new Visitor({ Literal: literal, TemplateLiteral: literal, TSTemplateLiteralType: literal,
+    ExpressionStatement: closed, VariableDeclaration: closed, ReturnStatement: closed, ThrowStatement: closed, BreakStatement: closed, ContinueStatement: closed, PropertyDefinition: closed }).visit(program);
   parts.sort((a, b) => a.start - b.start || b.end - a.end);
+  ends.sort((a, b) => a - b);
 
   // 名前ごとの import の相手。同じ名前のまま別のものを import しても、使う側の文は変わらない。
   const imports = new Map<string, string>();
@@ -37,20 +42,30 @@ export function readSource(path: string, source: string) {
     let text = "";
     let code = "";
     let at = from;
+    const marks = ends.filter(end => end >= from && end < to);
+    const take = (until: number) => {
+      while (marks.length && marks[0] <= until) {
+        const end = marks.shift()!;
+        if (end < at) continue;
+        code += source.slice(at, end) + ";";
+        at = end;
+      }
+      code += source.slice(at, until);
+    };
     const flush = () => {
       text += code.replace(/\s+/g, " ").replace(/\s+([,)\]}])|([([{])\s+/g, "$1$2");
       code = "";
     };
     for (const { start, end, comment } of parts) {
       if (start < at || end > to) continue;
-      code += source.slice(at, start);
+      take(start);
       if (!comment) {
         flush();
         text += source.slice(start, end);
       }
       at = end;
     }
-    code += source.slice(at, to);
+    take(to);
     flush();
     return text.trim();
   }

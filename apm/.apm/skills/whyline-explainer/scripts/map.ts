@@ -47,7 +47,7 @@ export function map(before: string, after: string, tests: string[] = [], checks:
       ...figure(changed, {
         checks: () => checksLevel(changes, files.after, found, where),
         decisions: () => {
-          if (![...files.before, ...files.after].some(path => path.startsWith("ledger/"))) return { line: "書く場所がない" };
+          if (![...files.before, ...files.after].some(path => /^ledger\/.*\.cue$/.test(path))) return { line: "書く場所がない" };
           const [was, is] = [nodes(old), nodes(now)];
           // 実装だけの PR は要件の文を変えない。何を実装したかは、外した実装待ちの印で見せる。
           const done = [...changes].flatMap(([path, change]) => change.after === undefined && pendingMarker.exec(path)?.[1] || []);
