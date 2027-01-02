@@ -1421,6 +1421,14 @@ nodes: "REQ-at3w": {
 	category:  "function"
 }
 
+nodes: "REQ-2qb6": {
+	kind:      "Req"
+	goal:      "GOAL-d61y"
+	statement: "PR をマージするかを決める人は、AI にその PR の解説を頼めば、コードを読まなくても、なぜ変えるかと、何がなくなり、何が変わり、何が増えるかが分かる。理由がどこにも書かれていなければ、推測で書かず、書かれていないと分かる。なくなるものには、アプリを使う人ができなくなることと、消した、飛ばした、隠したテストを 1 件ずつ入れ、代わりを足したものも省かない"
+	verify:    "manual"
+	category:  "function"
+}
+
 nodes: "REQ-cq9n": {
 	kind:      "Req"
 	goal:      "GOAL-d61y"
