@@ -67,7 +67,7 @@ function inspect(file: string, source: string, list = partners) {
     const lines = source.slice(0, index).split(/\r\n?|\n/);
     errors.push(`${file}:${lines.length}:${lines.at(-1)!.length + 1}: ${value}: ${advice}`);
   };
-  const acceptance = file.startsWith("acceptance/");
+  const acceptance = /^(?:acceptance|test-support)\//.test(file);
   const external = /^(?:src|dev)\/external\//.test(file);
   for (const [name, pattern] of Object.entries(names)) {
     if (acceptance && name !== "GitHub") continue;
@@ -113,7 +113,7 @@ test("変数、コマンド、API とパッケージを場所と直し方つき�
     ["src/run.ts", 'execFileSync("gh", args)', '"gh"', product],
     ["src/read.ts", 'fetch("https://api.github.com/repos/a/b")', "api.github.com", product],
     ["src/read.ts", 'import { Octokit } from "@octokit/rest"', "@octokit/rest", product],
-    ["apm/.apm/hooks/session-start.cjs", 'execSync("gh pr view")', "gh pr", product],
+    ["apm/.apm/hooks/session-start.mts", 'execSync("gh pr view")', "gh pr", product],
     ["src/template/mise.toml", 'run = "gh issue list"', "gh issue", product],
     ["acceptance/run.test.ts", '"gh"', '"gh"', product],
     ["src/external/new.ts", "process.env.GITHUB_TOKEN", "GITHUB_TOKEN", product],
@@ -205,7 +205,6 @@ test("窓口の中の起動、Node.js 自身、説明、雛形、受け入れテ
     ["src/external/git.ts", 'spawnSync("git", args)'],
     ["src/external/new.ts", 'execFileSync("jq", args); spawnSync("readlink", args)'],
     ["dev/external/new.ts", 'spawnSync("mise", args); process.env.GOGC; hook.tool_input'],
-    ["dev/dashboard/state.ts", "function previous(request = fetch) {}"],
     ["scenarios/example.patch", '+import "execa";'],
     ["src/main.ts", 'import { spawnSync } from "node:child_process"; spawnSync(process.execPath, args)'],
     ["src/read.ts", '// execFileSync("cue", args)\n/* spawnSync("git", args) */'],
@@ -236,10 +235,11 @@ test("例外を消すと使う場所で落ち、使わない例外は残せる",
   }
 });
 
-test("check:deps と Oxlint が外部の読み込みと再公開をファイルごとに 1 回だけ示す", async () => {
+test("check:deps と Oxlint が、外部の読み込みと再公開、フォルダーの間の逆向きの import を、ファイルごとに 1 回だけ示す", async () => {
   const direct = "src/ なら src/external/、dev/ なら dev/external/ の関数を使う。なければ足す";
   const declare = "先に package.json に加える PR を出す";
   const node = "この import を外し、src/external/ に用途に合った関数を作って使う（例：ファイルを読む、一覧を作る）。";
+  const only = (place: string, allowed: string) => `${place} から使ってよいのは${allowed}。両方で使う処理は、どちらからも使える場所に移す。`;
   const reexport = "そのまま再公開するのをやめ";
   const bad = [
     ["src/kernel/read.ts", 'import { parse } from "unbash"', direct],
@@ -258,8 +258,8 @@ test("check:deps と Oxlint が外部の読み込みと再公開をファイル�
     ["src/main.ts", 'import "unbash"', direct],
     ["dev/read.ts", 'import "module"', direct],
     [".github/workflows/new.ts", 'import "node:child_process"', direct],
-    ["new/tools/check.mjs", 'import "unbash"', direct],
-    ["new/external/other.mjs", 'import "typescript"', direct],
+    ["config/check.mjs", 'import "unbash"', direct],
+    ["fixtures/external/other.mjs", 'import "typescript"', direct],
     ["src/external/public.ts", 'export * from "unbash"', reexport],
     ["src/external/mixed.ts", 'import { parse } from "unbash"; export * from "unbash"; parse("ls")', reexport],
     ["dev/external/named.ts", 'import { parse } from "unbash"; export { parse } from "unbash"; parse("ls")', reexport],
@@ -283,6 +283,24 @@ test("check:deps と Oxlint が外部の読み込みと再公開をファイル�
     ["src/external/files.ts", 'export { readFileSync } from "node:fs"', reexport],
     ["src/external/files-mixed.ts", 'import { readFileSync } from "node:fs"; export * from "node:fs"; readFileSync("a")', reexport],
     ["src/tools/worker.ts", 'export { Worker } from "node:worker_threads"', node],
+    ["src/external/up.ts", 'import "../kernel/graph.ts"', only("src/external/", "同じ場所の中だけ")],
+    ["src/kernel/up.ts", 'import "../tools/paths.ts"', only("src/kernel/", " src/external/")],
+    ["src/tools/up.ts", 'import "../local.ts"', only("src/tools/", " src/kernel/、src/external/")],
+    ["src/up.ts", 'import "../dev/tool.ts"', only("src/", " src/")],
+    ["config/up.mjs", 'import "../dev/tool.ts"', only("config/", "同じ場所の中だけ")],
+    ["apm/.apm/hooks/up.cjs", 'require("../../../src/external/use.ts")', only("apm/", "同じ場所の中だけ")],
+    [".github/workflows/up.ts", 'import "../../dev/tool.ts"', only(".github/workflows/", "同じ場所の中だけ")],
+    ["dev/external/up.test.ts", 'import "../tool.ts"', only("dev/external/", "同じ場所の中だけ")],
+    ["dev/product.ts", 'import type {} from "../src/external/use.ts"', only("dev/", " dev/external/、src/kernel/、.github/workflows/")],
+    ["dev/kit.test.ts", 'import "./kit-tests/use.ts"', only("dev/", " dev/external/、src/kernel/、.github/workflows/")],
+    ["dev/kit-tests/up.test.ts", 'import "../../fixtures/use.ts"', only("dev/kit-tests/", " dev/、src/")],
+    ["fixtures/up.test.ts", 'import "../src/external/use.ts"', only("fixtures/", " src/kernel/")],
+    ["acceptance/up.test.ts", 'import "../fixtures/use.ts"', only("acceptance/", " test-support/、dev/、src/")],
+    ["test-support/up.ts", 'import "../acceptance/run.ts"', only("test-support/", "同じ場所の中だけ")],
+    ["dev/weekly.ts", 'import "../acceptance/run.ts"', "acceptance/ は、dev/ のテストではないファイルから使わない。両方で使う処理は、どちらからも使える場所に移す。"],
+    ["dev/daily.ts", 'import "../test-support/run.ts"', "test-support/ は、dev/ のテストではないファイルから使わない。両方で使う処理は、どちらからも使える場所に移す。"],
+    ["dev/suite.ts", 'import "./ignored.test.ts"', "使う処理を、テストではないファイルに移す"],
+    ["fixtures/suite.ts", 'import "../dev/ignored.test.ts"', "使う処理を、テストではないファイルに移す"],
   ];
   using dir = mkdtempDisposableSync(join(tmpdir(), "whyline-external-"));
   const cwd = dir.path;
@@ -292,7 +310,7 @@ test("check:deps と Oxlint が外部の読み込みと再公開をファイル�
     writeFileSync(join(cwd, file), source);
   };
   for (const [file, source] of bad) put(file, source);
-  const indirect = ["src/external/again.ts", "dev/external/nested/again.ts", "dev/external/again.mjs"];
+  const indirect = ["src/external/again.ts", "dev/external/nested/again.ts", "dev/external/again.mts"];
   for (const file of indirect) put(file, 'import { parse } from "unbash"; export { parse };');
   put("src/external/type.ts", 'import type { SyntaxNode } from "unbash"; export type { SyntaxNode };');
   indirect.push("src/external/type.ts");
@@ -304,11 +322,19 @@ test("check:deps と Oxlint が外部の読み込みと再公開をファイル�
   put("src/external/load.ts", 'import "node:module"; const parser: typeof import("unbash") = require("unbash");');
   put("src/kernel/changes.ts", 'import "node:child_process"');
   put("src/kernel/graph.ts", 'import "oxigraph"');
-  put("dev/tool.ts", 'import "marked"; import "child_process"; import "./ignored.test.ts";');
+  put("dev/tool.ts", 'import "marked"; import "child_process";');
   put("apm/.apm/hooks/new.cjs", 'require("node:child_process")');
-  for (const file of ["acceptance/run.ts", ".agents/hook.mjs", ".claude/hook.cjs", "dev/ignored.test.ts"]) {
-    put(file, 'import "node:https"');
+  for (const file of ["acceptance/run.ts", "test-support/run.ts", ".agents/hook.mjs", ".claude/hook.cjs", "dev/ignored.test.ts"]) {
+    put(file, 'import "node:https"; import "unbash"; import "node:child_process"; export * from "node:fs";');
   }
+  put("acceptance/use.test.ts", 'import "./run.ts"; import "../test-support/run.ts"; import "../dev/external/use.ts"; import "../src/external/use.ts";');
+  put("dev/kit-tests/use.ts", 'import "../tool.ts"; import "../external/use.ts"; import "../../src/external/use.ts";');
+  put("dev/kit-tests/run.test.ts", 'import "../../acceptance/run.ts"; import "../../test-support/run.ts"; import "../../root.ts";');
+  put("dev/use.ts", 'import "./external/use.ts"; import "../src/kernel/graph.ts"; import "../.github/workflows/use.ts";');
+  put("fixtures/use.ts", 'import "../src/kernel/graph.ts"');
+  put(".github/workflows/use.ts", "export {};");
+  put("root.ts", "export {};");
+  put("new/place.mjs", "export {};");
   git(cwd, "init", "-q", "--template=");
   git(cwd, "add", "-f", ".");
   put("untracked.mjs", 'import "node:https"');
@@ -326,15 +352,20 @@ test("check:deps と Oxlint が外部の読み込みと再公開をファイル�
   try {
     process.chdir(cwd);
     const { check }: { check: () => Promise<{ output: string; exitCode: number }> } =
-      await import(pathToFileURL(join(kit, ".dependency-cruiser.mjs")).href);
+      await import(pathToFileURL(join(kit, ".dependency-cruiser.ts")).href);
     const { output, exitCode } = await check();
     assert.notEqual(exitCode, 0, output);
     const reports = output.split(/^  error /m).slice(1);
-    assert.equal(reports.length, bad.length, output);
+    const place = reports.filter(line => /: new\/place\.mjs\n/.test(line));
+    assert.equal(place.length, 1, output);
+    assert.match(place[0], /使ってよい相手の一覧にない/);
+    git(cwd, "rm", "-q", "--cached", "new/place.mjs");
+    assert.equal(reports.length, bad.length + place.length, output);
     for (const [file, , advice] of bad) {
       const report = reports.filter(line => line.includes(`: ${file} → `));
       assert.equal(report.length, 1, file + "\n" + output);
-      assert.ok(report[0].includes(advice), report[0]);
+      // 長い直し方は、空白の所で折り返して表示される。
+      assert.ok(report[0].replace(/\s+/g, " ").includes(advice), report[0]);
       put(file, "");
     }
     // #494 で移したあとも、使わなくなった許可が検査を止めない。

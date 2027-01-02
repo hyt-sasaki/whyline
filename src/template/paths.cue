@@ -28,7 +28,14 @@ paths: {
 	".github/":      "hard"
 	"oxlint.config.ts":        "hard"
 	".dependency-cruiser.cjs": "hard"
+	".dependency-cruiser.ts":  "hard"
 	"tsconfig.json":           "hard"
+}
+
+// How a person reads a change: "diff" (the diff), "summary" (a summary of the change),
+// or "drift" (only differences from your intent). Paths not listed here are "diff".
+reads: {
+	// "docs/": "drift"
 }
 
 // Paths matching neither product nor spec are development changes.

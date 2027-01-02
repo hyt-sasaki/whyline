@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, pendingMarker } from "../../acceptance/run.ts";
+import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, pendingMarker } from "../../test-support/run.ts";
 
 function implementation(t: TestContext, requirements: string[] = []) {
   const marker = "ledger/pending/REQ-0001.cue";
@@ -20,14 +20,14 @@ function implementation(t: TestContext, requirements: string[] = []) {
   return cwd;
 }
 
-test("whyline check finishes with 2,500 extra requirements and more than 1 MiB of JSON-LD", (t) => {
+test("要件が 2,500 件増えて JSON-LD が 1 MiB を超えても、whyline check は違反なしで終わる", (t) => {
   const statement = "x".repeat(440);
   const requirements = Array.from({ length: 2500 }, (_, i) =>
     `nodes: "REQ-${1000 + i}": {kind: "Req", goal: "GOAL-0001", statement: "${statement}", verify: "manual"}`);
   assertClean(check(implementation(t, requirements)));
 });
 
-test("whyline check exits 2 if only the pending marker export is interrupted", (t) => {
+test("実装待ちの印の読み出しだけが途中で止まったときも、whyline check は終了コード 2 で終わる", (t) => {
   const cwd = implementation(t);
   assertClean(check(cwd));
   writeFileSync(join(cwd, "cue"), `#!/bin/sh

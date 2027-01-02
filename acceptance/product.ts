@@ -2,14 +2,15 @@
 // starting from the passing sample in fixtures/project.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { TestContext } from "node:test";
 import { KIT, makeRepo } from "./run.ts";
 
 /** The files a product writes to use the settings: each one loads them, and says which folders have the 3 layers. */
 export const loaders = (...folders: string[]) => ({
-  ".dependency-cruiser.cjs": `module.exports = require("@whyline/kit/config/layers/dependency-cruiser.cjs")(${JSON.stringify(folders)});\n`,
+  ".dependency-cruiser.ts": `import layers from "@whyline/kit/config/layers/dependency-cruiser.mjs";\n\nexport default await layers(${JSON.stringify(folders)});\n`,
   "oxlint.config.ts": `import layers from "@whyline/kit/config/layers/oxlint.mjs";\n\nexport default layers(${JSON.stringify(folders)});\n`,
 });
 const PRODUCT = {
@@ -18,13 +19,20 @@ const PRODUCT = {
 };
 
 /** The settings the npm package has. A file that is missing from package.json "files" is not there for a product. */
-let shipped: string[] | undefined;
-function shippedConfig(): string[] {
+let shipped: { root: string; files: string[] } | undefined;
+function shippedConfig() {
   if (!shipped) {
-    const r = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: KIT, encoding: "utf8", timeout: 60_000 });
+    // Build into a copy: other tests may be packing this repository at the same time.
+    const root = mkdtempSync(join(tmpdir(), "whyline-config-"));
+    process.once("exit", () => rmSync(root, { recursive: true, force: true }));
+    for (const file of ["package.json", "config"]) cpSync(join(KIT, file), join(root, file), { recursive: true });
+    const build = spawnSync(process.execPath, [join(KIT, "node_modules/typescript/bin/tsc"), "-p", join(KIT, "config/tsconfig.build.json"),
+      "--outDir", join(root, "dist/config")], { encoding: "utf8", timeout: 60_000 });
+    assert.equal(build.status, 0, build.stdout + build.stderr);
+    const r = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: root, encoding: "utf8", timeout: 60_000 });
     const [{ files }] = JSON.parse(r.stdout || assert.fail(r.stderr)) as [{ files: { path: string }[] }];
-    shipped = files.map(({ path }) => path).filter((path) => path.startsWith("config/"));
-    assert.ok(shipped.length > 0, "the npm package has no config/");
+    shipped = { root, files: files.map(({ path }) => path).filter((path) => /^(package\.json$|config\/|dist\/config\/)/.test(path)) };
+    assert.ok(shipped.files.length > 1, "the npm package has no config/");
   }
   return shipped;
 }
@@ -42,7 +50,8 @@ export function product(t: TestContext, changes: Changes = {}): string {
     if (name !== "@whyline") symlinkSync(join(KIT, "node_modules", name), join(modules, name));
   }
   // A copy, as in an installed kit: the rest of this repository is not there to lean on.
-  for (const file of shippedConfig()) cpSync(join(KIT, file), join(modules, "@whyline/kit", file));
+  const { root, files } = shippedConfig();
+  for (const file of files) cpSync(join(root, file), join(modules, "@whyline/kit", file));
   for (const [file, body] of Object.entries(changes)) {
     if (body === null) {
       rmSync(join(dir, file), { recursive: true, force: true });

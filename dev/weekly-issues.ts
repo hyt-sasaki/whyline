@@ -1,4 +1,4 @@
-import { day } from "./dashboard/weeks.ts";
+import { day } from "./github/dates.ts";
 import { readOpenedIssues } from "./github/issues.ts";
 
 const prefix = "Issue にする理由：";

@@ -1,12 +1,14 @@
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
 import { list, repo, repositoryUrl, type Api } from "../github/api.ts";
-import { validId, type GitHubPull } from "../github/responses.ts";
-import { development, localIssues, pinnedIssue, readIssues, roadmap, type Pull } from "../roadmap/roadmap.ts";
-import { readDecision, references } from "../issue-pr/body.ts";
+import { sha, validId, type GitHubPull } from "../github/responses.ts";
+import { readDecision, references } from "../modules/issue-pr/public.ts";
+import { turn } from "../modules/merge/public.ts";
+import { development, localIssues, pinnedIssue, readIssues, roadmap, type Pull } from "../roadmap/public.ts";
 import { dependencyTree, mergeOrder } from "./graph.ts";
-import { place, type Place } from "./place.ts";
+import { urgent } from "./urgent.ts";
+import { place, withDraft, type Place } from "./place.ts";
+import { day } from "../github/dates.ts";
 import { isDeferred, labeled, needsDecision, weeks } from "./weeks.ts";
-import { sha, turn } from "./turn.ts";
 import { count, mainCheck, project, type Project } from "./progress.ts";
 
 type Review = { state: string; commit_id: string | null; submitted_at: string | null };
@@ -61,7 +63,7 @@ export function dashboard(api: Api, now: number, source?: Project) {
   if (issues.some(i => i.repository_url !== repositoryUrl)) throw new Error("Issue の公開元を確認できません。");
   const byId = new Map(issues.map(i => [i.number, i]));
   const roadmapData = roadmap(api, issues, true);
-  const { head, commands, assignments, requirements, history } = source ?? project();
+  const { head, commands, assignments, requirements, history, limits } = source ?? project();
   const check = mainCheck(api, head);
   const stages = roadmapData.stages.map(stage => {
     const assigned = issues.filter(i => i.milestone?.number === stage.number);
@@ -79,7 +81,8 @@ export function dashboard(api: Api, now: number, source?: Project) {
     const body = typeof pr.body === "string" ? pr.body : null;
     const targets = references(body, "targets").filter(n => byId.has(n));
     const closes = references(body, "closes").filter(n => byId.has(n));
-    return { ...pr, targets, closes, turn: turn(api, pr, required) };
+    const next = turn(api, pr, required);
+    return { ...pr, targets, closes, turn: { ...next, label: withDraft(pr, next.label) } };
   });
   if (new Set(pulls.map(p => p.number)).size !== pulls.length) throw new Error("PR の番号が重複しています。再取得してください。");
   const current = pulls.filter(p => p.turn.active);
@@ -112,17 +115,38 @@ export function dashboard(api: Api, now: number, source?: Project) {
 
   const blockers = new Map<number, number[]>();
   for (const issue of open) {
-    const deps = issue.issue_dependencies_summary?.blocked_by === 0 ? [] :
+    // 閉じた相手も読み、24 時間の変化に使う。相手が 1 件もないときだけ取得を省く。
+    const deps = issue.issue_dependencies_summary?.total_blocked_by === 0 ? [] :
       localIssues(api, `issues/${issue.number}/dependencies/blocked_by`);
     blockers.set(issue.number, [...deps.filter(i => i.repository_url === repositoryUrl).map(i => i.number),
       ...references(issue.body, "blocked")]);
   }
+  // 開いている PR のマージを待つ Issue は、まだ始められない。
+  const pullsAhead = (i: (typeof open)[number]) => blockers.get(i.number)!.filter(n => isOpen.has(n));
+  for (const i of open) if (pullsAhead(i).length) occupied.add(i.number);
   const tree = dependencyTree(open, blockers, occupied);
   const underway = new Set<number | undefined>(stages.filter(s => s.goal.status === "active").map(s => s.number));
-  const rank = (i: (typeof open)[number]) => Number(underway.has(i.milestone?.number)) * 2 + Number(labeled(i, "priority:high"));
+  const goal = new Set<number | undefined>(stages.map(s => s.number));
+  // 進行中の目的、ほかの目的（M1〜M6）、それ以外の順。同じ段では優先の印を先にする。「次」と「管理者の対応待ち」の両方が使う。
+  const rank = (i: (typeof open)[number]) => (underway.has(i.milestone?.number) ? 4 : goal.has(i.milestone?.number) ? 2 : 0) +
+    Number(labeled(i, "priority:high"));
+  const queue = urgent(inPlace("管理者の対応待ち"), { open, blockers, pulls: openPulls },
+    targets => Math.max(0, ...targets.flatMap(n => byId.get(n) ?? []).map(rank)));
   const ready = open.filter(i => tree.nodes.get(i.number)!.ready)
     .sort((a, b) => rank(b) - rank(a) || a.number - b.number);
-  const waiting = open.filter(i => tree.nodes.get(i.number)!.blockedBy.length && !active.has(i.number));
+  // 前の状態は保存せず、GitHub の時刻だけで 24 時間の変化を決める。
+  const recent = (time: string | null | undefined) => {
+    const at = Date.parse(time ?? "");
+    return at >= now - day && at <= now;
+  };
+  const closed = issues.filter(i => recent(i.closed_at));
+  const merged = pulls.filter(p => recent(p.merged_at));
+  const finished = new Set([...closed, ...merged].map(({ number }) => number));
+  const changes = {
+    closed, merged,
+    ready: ready.filter(i => recent(i.created_at) || blockers.get(i.number)!.some(n => finished.has(n))),
+  };
+  const waiting = open.filter(i => (tree.nodes.get(i.number)!.blockedBy.length || pullsAhead(i).length) && !active.has(i.number));
 
   function stream(m?: number) {
     if (m === development) return "開発者体験";
@@ -131,7 +155,7 @@ export function dashboard(api: Api, now: number, source?: Project) {
   }
   // 対象の Issue の分類を優先し、なければ PR のマイルストーンを使う。
   function category(pr: Pull) {
-    const name = (m?: number) => m === development ? "開発者体験" : m && board.stages.some(s => s.number === m) ? `M${m}` : "";
+    const name = (m?: number) => m === development ? "開発者体験" : board.stages.find(s => s.number === m)?.code ?? "";
     const targets = new Set(pr.targets.map(n => name(byId.get(n)?.milestone?.number)).filter(Boolean));
     return [...targets].join("・") || name(pr.milestone?.number);
   }
@@ -143,7 +167,7 @@ export function dashboard(api: Api, now: number, source?: Project) {
   const weekly = weeks(now, issues, pulls, merged => {
     try { return reviewAverage(api, merged); } catch { return null; }
   });
-  return { now, head, commands, check, assignments, requirements, history, issues, byId, pulls, board, slices, tree, ready, lanes,
-    decisions, inPlace, category, linked, active, weekly };
+  return { now, head, commands, check, assignments, requirements, history, limits, issues, byId, pulls, board, slices, tree, pullsAhead, ready, changes, lanes,
+    decisions, queue, inPlace, category, linked, active, weekly };
 }
 export type Dashboard = ReturnType<typeof dashboard>;

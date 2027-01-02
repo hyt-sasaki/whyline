@@ -2,7 +2,35 @@
 set -eu
 # The nearest Git root can be a submodule. APM puts this script in
 # .claude/hooks/apm or .codex/hooks/apm under the project to guard.
+caller=$PWD
 CDPATH= cd -P "${0%/*}/../../.." || exit 1
+home=$PWD
+
+# Claude Code keeps calling the original checkout's script after it enters a
+# worktree, so guard the same project in the caller's worktree. A submodule or
+# another nested repository still belongs to the worktree around it.
+repository() {
+  # A Git alias can point Git at the submodule through the environment.
+  (unset $locals
+  git -C "$1" rev-parse --path-format=absolute "$2" --git-common-dir 2>/dev/null)
+}
+if [ "$caller" != "$home" ] && locals=$(git rev-parse --local-env-vars) && own=$(repository "$home" --show-prefix); then
+  prefix=${own%%"
+"*}
+  while found=$(repository "$caller" --show-toplevel); do
+    top=${found%%"
+"*}
+    if [ "${found#*"
+"}" = "${own#*"
+"}" ]; then
+      # Stay in the original when that branch does not have the project.
+      if [ -d "$top/$prefix" ]; then CDPATH= cd -P "$top/$prefix"; fi
+      break
+    fi
+    [ "$top" != / ] || break
+    caller=${top%/*}/
+  done
+fi
 export WHYLINE_GUARD_PROJECT=$PWD
 
 # Prefer the project's installed tools over incompatible versions on PATH.
@@ -18,7 +46,11 @@ EOF_BINS
   PATH=$prefix$PATH
 fi
 
-kit=$(cd ./node_modules/@whyline/kit && pwd -P) || exit 1
+# Git does not copy node_modules to a new worktree.
+modules=$PWD/node_modules
+[ -d "$modules/@whyline/kit" ] || modules=$home/node_modules
+kit=$(cd "$modules/@whyline/kit" && pwd -P) || exit 1
+modules=$(cd "$modules" && pwd -P)
 dist=$kit/dist
 # Keep stdin for the hook. Both checks use the CLI's read-only options.
 read_options() {
@@ -33,13 +65,16 @@ if [ "$hook" = edit-feedback ]; then
   }
 else
   # The CLI can still guard commands if CUE is unavailable.
-  options=$(read_options 2>/dev/null) || exec node node_modules/.bin/whyline guard
+  options=$(read_options 2>/dev/null) || exec node "$modules/.bin/whyline" guard
 fi
 set --
 while IFS= read -r option; do
   case "$option" in
     *'{project}') option=${option%'{project}'}$PWD ;;
-    *'{kit}') option=${option%'{kit}'}$kit ;;
+    *'{kit}')
+      # The kit loads its dependencies from the same node_modules.
+      case "$modules" in "$PWD"/*) ;; *) set -- "$@" "${option%'{kit}'}$modules" ;; esac
+      option=${option%'{kit}'}$kit ;;
   esac
   set -- "$@" "$option"
 done <<EOF_OPTIONS

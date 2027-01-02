@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { readPrevious, recordWeekly, weeklyModelRules, type WeeklyRun } from "./audit-weekly.ts";
 import { repo } from "./github/api.ts";
+import { readGetPath } from "./github/fake-github.ts";
 import { weeklyEnv, type TestTime } from "./weekly-reporter.ts";
 
 function temporary(t: TestContext): string {
@@ -443,8 +444,9 @@ test("別の作業ツリーからも共通の Git ディレクトリに保存し
   ];
   writeFileSync(join(cwd, "gh"), `#!/bin/sh
 set -eu
-echo "$*" >> calls
-case "$6" in
+${readGetPath}
+echo "$path" >> calls
+case "$path" in
   */issues\\?labels=* | */issues\\?state=all*) echo '[]' ;;
   */git/trees/*) echo '{"tree":[],"truncated":false}' ;;
   */pulls\\?*) echo '[{"number":3,"merged_at":"2026-12-20T00:00:00Z"}]' ;;
@@ -470,6 +472,8 @@ esac
   writeFileSync(mise, `#!/bin/sh
 set -eu
 echo 'check passed'
+test -L "$TMPDIR"
+touch "$TMPDIR/writable"
 echo '${current.commit}' > "$WHYLINE_WEEKLY_DIR/commit"
 echo 1 > "$WHYLINE_WEEKLY_DIR/whyline-ms"
 echo '${JSON.stringify([timing("a", 1500)])}' > "$WHYLINE_WEEKLY_DIR/tests.jsonl"
@@ -489,7 +493,6 @@ echo '${JSON.stringify([timing("a", 1500)])}' > "$WHYLINE_WEEKLY_DIR/tests.jsonl
   assert.doesNotMatch(ok.stdout + ok.stderr + details, /\bgh (?:issue|pr|api)\b|Artifacts|Issue に/);
   const calls = readFileSync(join(worktree, "calls"), "utf8").trimEnd().split("\n");
   assert.equal(calls.length, 5);
-  for (const call of calls) assert.match(call, /^api --hostname github\.com --method GET \S+$/);
 });
 
 test("node --test と whyline test の出力を保ち、ファイル・親・出現順で同名テストを区別する", (t) => {
@@ -510,14 +513,17 @@ describe("suite", () => {
   const env: NodeJS.ProcessEnv = weeklyEnv(cwd);
   delete env.NODE_TEST_CONTEXT;
   const node = (...args: string[]) => spawnSync(process.execPath, args, { cwd, env, encoding: "utf8" });
-  const direct = node("--test", "one.test.ts");
-  assert.equal(direct.status, 0, direct.stderr + direct.stdout);
-  assert.match(direct.stdout, /same/);
+  for (const display of [[], ["--test-reporter=spec", "--test-reporter-destination=stdout"]]) {
+    const direct = node("--test", ...display, "one.test.ts");
+    assert.equal(direct.status, 0, direct.stderr + direct.stdout);
+    assert.equal(direct.stdout.match(/same/g)?.length, 1, `表示の指定：${display.join(" ") || "なし"}`);
+  }
   const accepted = node("src/main.ts", "test");
   assert.equal(accepted.status, 0, accepted.stderr + accepted.stdout);
   assert.deepEqual(JSON.parse(accepted.stdout), { rules: 0, violations: 0 });
   const results: TestTime[] = readFileSync(join(cwd, "tests.jsonl"), "utf8").trim().split("\n").flatMap((line) => JSON.parse(line));
   assert.deepEqual(results.map(({ id }) => id), [
+    ["one.test.ts", ["same"], 1],
     ["one.test.ts", ["same"], 1],
     ["acceptance/two.test.ts", ["same"], 1],
     ["acceptance/two.test.ts", ["suite", "same"], 1],

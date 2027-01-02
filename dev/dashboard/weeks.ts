@@ -1,10 +1,7 @@
+import { day, jst, localDate } from "../github/dates.ts";
 import type { Issue } from "../github/responses.ts";
-import type { Pull } from "../roadmap/roadmap.ts";
+import type { Pull } from "../roadmap/public.ts";
 
-export const day = 86_400_000;
-const jst = 9 * 3_600_000;
-export const localDate = (time: number) => new Date(time + jst).toISOString().slice(0, 10);
-export const localTime = (time: number) => new Date(time + jst).toISOString().slice(0, 16).replace("T", " ") + " JST";
 export const labeled = (issue: Issue, name: string) => issue.labels.some(label => label.name === name);
 export const isDeferred = (issue: Issue) => labeled(issue, "kind:deferred");
 // ラベルの付け替え中は、いまの判断にも過去の週の判断待ちにも先送りを含めない。
@@ -37,8 +34,6 @@ export function weeks(now: number, issues: Issue[], pulls: Pull[], reviews: (mer
     const within = (t: number) => t >= start && t < end;
     const days: number[] = [];
     const pending: number[] = [];
-    let seeds = 0;
-    let converted = 0;
     for (const issue of issues) {
       const created = Date.parse(issue.created_at);
       const merged = firstMerge.get(issue.number);
@@ -48,16 +43,12 @@ export function weeks(now: number, issues: Issue[], pulls: Pull[], reviews: (mer
           (issue.state === "open" || (issue.closed_at && Date.parse(issue.closed_at) >= end))) {
         pending.push((end - 1 - created) / day);
       }
-      if (labeled(issue, "from:seed") && within(created)) {
-        seeds++;
-        if (merged !== undefined && created <= merged) converted++;
-      }
     }
     const merged = pulls.filter(p => p.merged_at && within(Date.parse(p.merged_at)));
     const average = reviews(merged);
     return {
       start: localDate(start), end: localDate(end - 1), days: median(days), samples: days.length,
-      average, pulls: merged.length, oldest: pending.length ? Math.max(...pending) : null, seeds, converted,
+      average, pulls: merged.length, oldest: pending.length ? Math.max(...pending) : null,
     };
   });
 }

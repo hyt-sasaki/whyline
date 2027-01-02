@@ -2,13 +2,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pathMismatches } from "../../src/kernel/changes.ts";
-import { rowChanges, splitFix } from "../../src/kernel/path-rows.ts";
+import { onlyRowEdits, rowChanges, splitFix } from "../../src/kernel/path-rows.ts";
 import { PATH_TABLE, type PathTable, prefixesOf, sideClassifier } from "../../src/kernel/paths.ts";
 
 type Tree = { rows: PathTable["paths"]; files: Record<string, string> };
 const fixed = { "ledger/": "contract", [PATH_TABLE]: "check", "src/": "impl", "rules/": "check" } as const;
 const snapshot = (tree: Tree) => ({
-  table: { paths: tree.rows, kinds: {} },
+  table: { paths: tree.rows, kinds: {}, reads: {} },
   files: new Set(["ledger/ledger.cue", PATH_TABLE, ...Object.keys(tree.files)]),
 });
 const keys = (a: Record<string, string>, b: Record<string, string>) =>
@@ -65,7 +65,7 @@ function follow(a: Tree, b: Tree, fix: string, left: Set<string>) {
   return !left.size && !keys(current.rows, b.rows).length && !keys(current.files, b.files).length;
 }
 
-test("every mixed change of two rows, their files, a rule and an implementation has a working split", (t) => {
+test("分類の 2 行、そのファイル、ルール、実装をどう組み合わせて変えても、混ざった変更には、実際に通る分け方を案内する", (t) => {
   const classes = [undefined, "check", "impl", "free"] as const;
   const tables = classes.flatMap((parent) => classes.map((child) => ({
     ...fixed, ...(parent && { "p/": parent }), ...(child && { "p/a/": child }),
@@ -104,7 +104,7 @@ test("every mixed change of two rows, their files, a rule and an implementation 
   assert.deepEqual({ mixed, missing, stopped }, { mixed: 8005, missing: 0, stopped: 0 }, first);
 });
 
-test("all nested folders can land as checks before their new implementation rows", () => {
+test("検査側のフォルダーの下に実装側のフォルダーをいくつ足しても、ファイルを先に、分類の行を後に入れる分け方で通る", () => {
   const a: Tree = { rows: fixed, files: { "src/s": "o", "rules/r": "o" } };
   const b: Tree = { rows: { ...fixed }, files: { "src/s": "m", "rules/r": "m" } };
   for (let i = 0; i < 19; i++) {
@@ -117,7 +117,7 @@ test("all nested folders can land as checks before their new implementation rows
   assert.ok(follow(a, b, fix, new Set(d.sides.keys())), fix);
 });
 
-test("do not recommend an invalid order when both retained sibling rows need their only file", () => {
+test("分類の行を残したまま、その行のただ 1 つのファイルを両側で消したときは、通らない順番を案内しない", () => {
   const rows = { ...fixed, "p/app/": "impl", "p/test/": "check" } as const;
   const a: Tree = { rows, files: { "p/app/a": "o", "p/test/t": "o" } };
   const b: Tree = { rows, files: {} };
@@ -132,9 +132,88 @@ test("do not recommend an invalid order when both retained sibling rows need the
 
 test("分類のファイルと、分類していたファイルを一緒に消したときは、分類を 0 行にする回を案内しない", () => {
   const before = snapshot({ rows: { "ledger/": "contract", "src/": "impl" }, files: { "src/a": "o" } });
-  const after = { table: { paths: {}, kinds: {} }, files: new Set(["ledger/ledger.cue"]) };
+  const after = { table: { paths: {}, kinds: {}, reads: {} }, files: new Set(["ledger/ledger.cue"]) };
   const old = sideClassifier(prefixesOf(before.table.paths));
   const fix = splitFix(new Map([["src/a", "impl"]]), rowChanges(before, after, false, new Set()), before, after, old);
   assert.doesNotMatch(fix, /回目/);
   assert.match(fix, /ledger\/paths\.cue.*whyline check/);
+});
+
+test("ledger/paths.cue は、行の足し引きのほかに何か変わると、行だけの変更とみなさない", () => {
+  const edits = (before: string, after: string, rows: PathTable["paths"] = { "pkg/": "impl" }, kinds = {}, reads = {}) => {
+    const old: PathTable["paths"] = { "src/": "impl", "docs/": "free" };
+    return onlyRowEdits({ text: "package ledger\n" + before, table: { paths: old, kinds: {}, reads: {} } },
+      { text: "package ledger\n" + after, table: { paths: { ...old, ...rows }, kinds, reads } });
+  };
+  const start = 'paths: {\n\t"src/": "impl"\n\t"docs/": "free"\n}\n';
+  const added = 'paths: {\n\t// 分類\n\t"src/":  "impl"\n\t"pkg/":  "impl" // 新しい\n\t"docs/": "free"\n}\n';
+  for (const [name, before, after] of [
+    ["並びとコメントをそろえ直す", start, added],
+    ["1 行ずつ書く", start, start + 'paths: "pkg/": "impl"\n'], ["引用符を付けない", start, start + 'paths: pkg: "impl"\n'],
+    ["{} の中に続けて書く", 'paths: {"src/": "impl", "docs/": "free"}\n', 'paths: {"src/": "impl", "docs/": "free", "pkg/": "impl"}\n'],
+  ]) assert.ok(edits(before, after, { "pkg/": "impl", pkg: "impl" }), name);
+  assert.ok(edits(start, start + 'kinds: {\n\t"pkg/": "product"\n}\n', {}, { "pkg/": "product" }), "変更の種類");
+  assert.ok(edits(start, start + 'reads: "pkg/": "drift"\n', {}, {}, { "pkg/": "drift" }), "読み方");
+
+  const rule = '#Req: {statement: !~"TODO", ...}\n';
+  for (const [name, before, after] of [
+    ["制約を消す", start + rule, added], ["制約を緩める", start + rule, added + "#Req: {...}\n"],
+    ["隠れた値", start, added + "_h: 1\n"], ["省ける項目", start, added + "nodes?: {}\n"],
+    ["条件", start, added + "if false {nodes: a: 1}\n"], ["ほかの種類の項目", start, added + 'pending: "REQ-0001": true\n'],
+    ["行の値の書き方", start, start + 'paths: "pkg/": "impl" | "impl"\n'], ["paths のあとの式", 'paths: {"src/": "impl"} & #A\n#A: {...}\n#B: {...}\n', 'paths: {"src/": "impl"} & #B\n#A: {...}\n#B: {...}\n'],
+    ["もとからある、ほかの種類の項目", start + "nodes: {}\n", added + "nodes: {}\n"],
+    ["行の並べ替え", start, 'paths: {\n\t"docs/": "free"\n\t"src/": "impl"\n\t"pkg/": "impl"\n}\n'],
+    ["同じ行に続けた項目を分ける", start + "a?: 1 |\n-2\n", added + "a?: 1\n-2\n"],
+    ["別の場所の空の paths", start + "#D: {paths: {}}\n", added + "#D: {}\n"],
+    ["足した行と同じ文字の、別の場所の行", start, added + '#D: {paths: {"pkg/": "impl"}}\n'],
+    ["文字列に埋め込んだ式の空白", start + '#D: "\\("a  b")"\n', added + '#D: "\\("a b")"\n'],
+  ]) assert.ok(!edits(before, after), name);
+
+  // 文字列の中は、空白や記号が 1 つ違うだけでも別の制約になる。
+  for (const [old, now] of [
+    ['"^A{2}$"', '"^A{2,}$"'], ['"a  b"', '"a b"'], ['"a { b"', '"a{b"'], ['"a\\"  b"', '"a\\" b"'], ["'a  b'", "'a b'"], ['#"a"  b"#', '#"a" b"#'],
+    ['"""\n\ta\n\t// b\n\tc\n\t"""', '"""\n\ta\n\tc\n\t"""'], ['"""\n\ta"  b\n\t"""', '"""\n\ta" b\n\t"""'],
+    ["'''\n\ta\n\n\tb\n\t'''", "'''\n\ta\n\tb\n\t'''"], ["'''\n\ta'  b\n\t'''", "'''\n\ta' b\n\t'''"],
+  ]) assert.ok(!edits(`${start}#Req: {statement: =~${old}, ...}\n`, `${added}#Req: {statement: =~${now}, ...}\n`), old);
+  const kept = '#Req: {statement: !~"TODO//{}", ...} // 理由\n';
+  assert.ok(edits(start + kept, added + kept.replace("理由", "別の理由")), "変えていない制約と、そのコメント");
+  const spread = '#Req: {\n\tstatement: !~"TODO"\n\t...\n}\n';
+  assert.ok(edits(start + spread, added + spread.replace("\t...", "\n\t// 理由\n\t...")), "制約の中の空の行とコメント");
+});
+
+test("分類の行が ledger/ の別のファイルにあれば、そのファイルを入れる回で行が変わるとみなし、ledger/paths.cue の行とは案内しない", () => {
+  const more = "ledger/more.cue";
+  const table = (paths: PathTable["paths"]): PathTable => ({ paths, kinds: {}, reads: {} });
+  const split = (a: Tree, b: Tree, own: { before: PathTable; after: PathTable }, rows = false) => {
+    const [before, after] = [a, b].map((tree) => ({ ...snapshot(tree), files: new Set([...snapshot(tree).files, more]) }));
+    const old = sideClassifier(prefixesOf(a.rows));
+    const now = sideClassifier(prefixesOf(b.rows));
+    const sides = new Map([more, ...keys(a.files, b.files)].map((p) => [p, after.files.has(p) ? now(p) : old(p)]));
+    return splitFix(sides, rows ? rowChanges(before, after, true, new Set()) : undefined, before, after, old, new Map([[more, own]]), new Set());
+  };
+  const moved = { before: table({ "packages/": "impl" }), after: table({ "lib/": "impl" }) };
+  assert.match(split({ rows: { ...fixed, "packages/": "impl" }, files: { "packages/a": "o" } },
+    { rows: { ...fixed, "lib/": "impl" }, files: { "lib/a": "n" } }, moved),
+  /^3 回.*1 回目：packages\/a。2 回目：ledger\/more\.cue。3 回目：lib\/a。$/);
+
+  const a: Tree = { rows: { ...fixed, "docs/": "free" }, files: { "docs/n": "o" } };
+  const b: Tree = { rows: { ...a.rows, "docs/site/": "impl", "lib/": "impl" }, files: { ...a.files, "docs/site/a": "n", "lib/a": "n" } };
+  const fix = split(a, b, { before: table({}), after: table({ "docs/site/": "impl" }) }, true);
+  assert.match(fix, /ledger\/paths\.cue の「lib\/」の行/);
+  assert.doesNotMatch(fix, /の「docs\/site\/」の行|ほかの変更/);
+
+  // 行が入る前の rules/lib/ は検査側なので、src/ と同じ回には入れられない。
+  assert.match(split({ rows: fixed, files: { "src/s": "o" } },
+    { rows: { ...fixed, "rules/lib/": "impl" }, files: { "src/s": "m", "rules/lib/s": "n" } }, { before: table({}), after: table({ "rules/lib/": "impl" }) }),
+  /1 回目：ledger\/more\.cue。2 回目：src\/s、rules\/lib\/s。$/);
+
+  // lib/ の行が実装に変わる前は、lib/a を実装の変更と一緒に入れられない。
+  assert.match(split({ rows: { ...fixed, "lib/": "check" }, files: { "src/s": "o", "src/t": "o", "lib/a": "o" } },
+    { rows: { ...fixed, "lib/": "impl" }, files: { "src/t": "o", "lib/a": "m" } }, { before: table({ "lib/": "check" }), after: table({ "lib/": "impl" }) }),
+  /1 回目：ledger\/more\.cue。2 回目：lib\/a、src\/s。$/);
+
+  // 同じ行が ledger/paths.cue にもあると、そのファイルの行を消しても分類は残るので、順番を示さない。
+  const twice: PathTable["paths"] = { ...fixed, "src/x/": "impl" };
+  assert.doesNotMatch(split({ rows: twice, files: { "src/x/a": "o" } }, { rows: twice, files: { "src/x/a": "m" } },
+    { before: table({ "src/x/": "impl" }), after: table({}) }), /回目/);
 });

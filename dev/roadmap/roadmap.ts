@@ -1,14 +1,18 @@
-import { exportCue } from "../external/cue.ts";
-import { list, repo, repositoryUrl, type Api } from "../github/api.ts";
+import { readCue } from "../external/cue.ts";
+import { list, repositoryUrl, type Api } from "../github/api.ts";
 import { validId, type GitHubPull, type Issue, type Milestone } from "../github/responses.ts";
 
-export const base = `https://github.com/${repo}`;
 export const pages = "https://hyt-sasaki.github.io/whyline/";
 export const development = 7;
 export const pinnedIssue = 182;
 const slices = ["S0", "S1", "S2a", "S2b", "S2c", "S3", "S4", "S5", "S6"];
-// GitHub のマイルストーン番号は、表示名を変更しても変わらない。
-const goals = ["GOAL-9bj3", "GOAL-m483", "GOAL-1vh3", "GOAL-ajzv", "GOAL-wcvg", "GOAL-hnsk"];
+// この順に表示する。number は GitHub のマイルストーンの番号で、表示名（code）とは別に決まり、あとから変わらない。
+const goals = [
+  { id: "GOAL-9bj3", code: "M1", number: 1 }, { id: "GOAL-d61y", code: "M1.5", number: 8 },
+  { id: "GOAL-m483", code: "M2", number: 2 }, { id: "GOAL-1vh3", code: "M3", number: 3 },
+  { id: "GOAL-ajzv", code: "M4", number: 4 }, { id: "GOAL-wcvg", code: "M5", number: 5 },
+  { id: "GOAL-hnsk", code: "M6", number: 6 },
+] as const;
 
 type Goal = { status: string; title: string; due?: string };
 export type Pull = GitHubPull & { targets: number[]; closes: number[] };
@@ -28,17 +32,16 @@ export function readIssues(api: Api): Issue[] {
 }
 
 export function roadmap(api: Api, issues: Issue[], withChildren = false) {
-  const nodes: Record<string, Goal> = JSON.parse(exportCue(["ledger/goals.cue", "-e", "nodes"]));
+  const nodes = readCue(["ledger/goals.cue", "-e", "nodes"]) as Record<string, Goal>;
   const milestones = [...list<Milestone>(api, "milestones?state=all")];
   if (!milestones.some(m => m.number === development)) throw new Error("開発者体験のマイルストーンを確認してください。");
-  const stages = goals.map((id, index) => {
-    const number = index + 1;
+  const stages = goals.map(({ id, code, number }) => {
     const milestone = milestones.find(m => m.number === number);
     const goal = nodes[id];
-    if (!goal || !milestone) throw new Error(`M${number} と ${id} の対応を確認してください。`);
+    if (!goal || !milestone) throw new Error(`${code} と ${id} の対応を確認してください。`);
     const assigned = issues.filter(i => i.milestone?.number === number);
     const due = goal.due ?? milestone.due_on?.slice(0, 10) ?? "未定";
-    return { id, number, goal, due, closed: assigned.filter(i => i.state === "closed").length, total: assigned.length };
+    return { id, code, number, goal, due, closed: assigned.filter(i => i.state === "closed").length, total: assigned.length };
   });
   const byId = new Map(issues.map(i => [i.number, i]));
   const progress = slices.map((name, index) => {

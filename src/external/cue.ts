@@ -1,5 +1,6 @@
-import { execFile, execFileSync, spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { execFile, execFileSync, spawnSync, type ExecFileSyncOptions, type SpawnSyncReturns } from "node:child_process";
 import { promisify } from "node:util";
+import { CannotEvaluate, cannotStart } from "./cannot-evaluate.ts";
 
 const output = { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 } as const;
 const run = promisify(execFile);
@@ -13,42 +14,54 @@ export function tuneCueForHook() {
 }
 
 function diagnostic(command: string, result: Pick<SpawnSyncReturns<string>, "error" | "status" | "signal" | "stderr">) {
-  if (result.error) throw result.error;
+  if (result.error) throw cannotStart("cue", result.error);
   if (result.status === 0) return;
   const message = result.stderr.trim();
   if (result.status === 1 && message) return message;
-  throw new Error(`cue ${command}: ${result.signal ?? result.status}${message ? `: ${message}` : ""}`);
+  throw new CannotEvaluate(`cue ${command} が途中で終わりました（${result.signal ?? result.status}）。${message && `\n${message}`}`,
+    "cue version で、ledger/ を書いたときと同じバージョンかを確かめ、mise install で入れ直してください。");
 }
 
 export function vetLedger(files: string[]) {
   return diagnostic("vet", spawnSync("cue", vetArgs(files), output));
 }
 
-type Ledger = { jsonld: unknown; paths: Record<string, string>; kinds: Record<string, string> };
+type Ledger = { jsonld: unknown; paths: Record<string, string>; kinds: Record<string, string>; reads: Record<string, string> };
 
 export async function checkLedger(files: string[]): Promise<Ledger | { diagnostic: string }> {
   // Both commands read the same files. A ledger diagnostic takes precedence over an export failure.
   const [vet, data] = await Promise.allSettled([
     run("cue", vetArgs(files), output),
-    run("cue", exportArgs(files, "[jsonld, paths, kinds]"), output),
+    run("cue", exportArgs(files, "[jsonld, paths, kinds, reads]"), output),
   ]);
   if (vet.status === "rejected") {
     const { code, signal, stderr } = vet.reason;
-    if (typeof code !== "number" && !signal) throw vet.reason;
+    if (typeof code !== "number" && !signal) throw cannotStart("cue", vet.reason);
     const message = diagnostic("vet", { status: code, signal, stderr });
     if (message !== undefined) return { diagnostic: message };
   }
   if (data.status === "rejected") throw data.reason;
-  const [jsonld, paths, kinds] = JSON.parse(data.value.stdout) as [unknown, Ledger["paths"], Ledger["kinds"]];
-  return { jsonld, paths, kinds };
+  const [jsonld, paths, kinds, reads] = JSON.parse(data.value.stdout) as [unknown, Ledger["paths"], Ledger["kinds"], Ledger["reads"]];
+  return { jsonld, paths, kinds, reads };
+}
+
+function runCue(args: string[], options: Pick<ExecFileSyncOptions, "cwd" | "input" | "stdio">) {
+  try {
+    return execFileSync("cue", args, { ...output, ...options });
+  } catch (error) {
+    throw cannotStart("cue", error);
+  }
 }
 
 // Once the ledger is valid, a failed export leaves no result to evaluate.
 export function exportExpression(files: string[], expression: string, { input, cwd }: { input?: string; cwd?: string } = {}) {
-  return execFileSync("cue", exportArgs(input ? [...files, "-"] : files, expression), {
-    ...output, cwd, input, stdio: [input ? "pipe" : "ignore", "pipe", "pipe"],
+  return runCue(exportArgs(input ? [...files, "-"] : files, expression), {
+    cwd, input, stdio: [input ? "pipe" : "ignore", "pipe", "pipe"],
   });
 }
+
+/** CUE が、渡したファイルの誤りを知らせたか。cue がない、途中で止まったなどは含めない。 */
+export const isCueDiagnostic = (error: unknown) => error instanceof Error && "status" in error && error.status === 1;
 
 export async function exportPaths(files: string[]): Promise<Record<string, string>> {
   const { stdout } = await run("cue", exportArgs(files, "paths"), output);
@@ -56,8 +69,8 @@ export async function exportPaths(files: string[]): Promise<Record<string, strin
 }
 
 export function readToml(input: string): unknown {
-  return JSON.parse(execFileSync("cue", ["export", "toml:", "-", "--out", "json"], {
-    ...output, input, stdio: ["pipe", "pipe", "pipe"],
+  return JSON.parse(runCue(["export", "toml:", "-", "--out", "json"], {
+    input, stdio: ["pipe", "pipe", "pipe"],
   }));
 }
 

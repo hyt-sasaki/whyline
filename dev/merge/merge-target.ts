@@ -1,5 +1,5 @@
-import { sha } from "../dashboard/turn.ts";
-import { validId, type Repository } from "../github/responses.ts";
+import { sha, validId, type PullDetail, type Repository } from "../github/responses.ts";
+import { webUrl } from "../github/web.ts";
 import { list, repo, type Api } from "../github/api.ts";
 
 // workflow_run に付く PR は、GitHubPull より項目が少ない。
@@ -21,6 +21,15 @@ export type Candidate = Target & { main: string };
 
 export function validTarget(t: Target): boolean {
   return validId(t.number) && typeof t.head === "string" && sha.test(t.head);
+}
+
+/** 検査やレビューの結果とは関係なく、自動ではマージしない PR。Stacked PR、行き先が main でない PR、フォークの PR、gate-override の付いた PR。 */
+export function alwaysManual({ stack, head, base, labels }: PullDetail): boolean {
+  // 一番下の PR も base は main。Stacked PR は管理者が一番上からまとめてマージする。
+  if (stack !== undefined && stack !== null) return true;
+  return base.ref !== "main" || base.repo.full_name !== repo || head.repo?.full_name !== repo ||
+    !validId(base.repo.id) || head.repo.id !== base.repo.id ||
+    !Array.isArray(labels) || labels.some(({ name }) => typeof name !== "string" || name.toLowerCase() === "gate-override");
 }
 
 // base.sha は PR が更新された時点の値。行き先だけを確かめ、比較元は再判定時の main から取る。
@@ -65,7 +74,7 @@ export function mergeTarget(api: Api, event: Completion): Target | undefined {
         pr.base.ref !== "main" || !validTarget(target)) continue;
     const status = latest(api, target.head, "cross-review");
     if (status?.state === "success" && status.creator.login === "github-actions[bot]" &&
-        status.target_url === `https://github.com/${repo}/actions/runs/${run.id}`) matches.push(target);
+        status.target_url === `${webUrl}/actions/runs/${run.id}`) matches.push(target);
   }
   if (matches.length !== 1) return;
   const [match] = matches;

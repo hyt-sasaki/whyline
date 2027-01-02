@@ -22,16 +22,16 @@ export async function axis(tracks: Locator) {
     const { left, right } = el.getBoundingClientRect();
     return [left, right];
   }));
-  assert.equal(boxes.length, 6);
+  assert.equal(boxes.length, 7);
   for (const [left, right] of boxes) {
     assert.ok(left < right, "棒の描画領域が空です");
     assert.ok(Math.abs(left - boxes[0][0]) < .5 && Math.abs(right - boxes[0][1]) < .5,
-      "6 行の軸が違います " + JSON.stringify(boxes));
+      "7 行の軸が違います " + JSON.stringify(boxes));
   }
   return boxes[0];
 }
 
-// 固定例では M1 が進行中、M2〜M6 は planned。表示された分数と実際に塗られた幅を比べる。
+// 固定例では M1 が進行中、M1.5〜M6 は planned。表示された分数と実際に塗られた幅を比べる。
 export async function compactRows(page: Page) {
   const [first, ...planned] = await page.locator(".rm-top").evaluateAll(rows => rows.map(row => {
     const rect = (selector: string) => row.querySelector(selector)!.getBoundingClientRect();
@@ -57,11 +57,13 @@ export async function compactRows(page: Page) {
   assert.ok(Math.abs(first.fill - first.expected) < .5, `M1 の塗り幅 ${first.fill}px（期待値 ${first.expected}px）`);
   assert.ok(first.nameAndCount && first.stacked, "M1 の名前と数、棒、期日とボタンが 3 段に分かれていません");
   assert.equal(await page.locator(".rm-now:visible").count(), 0);
-  assert.equal(planned.length, 5);
+  assert.equal(planned.length, 6);
+  const codes = await page.locator(".rm-code").allInnerTexts();
   for (const [i, row] of planned.entries()) {
-    assert.deepEqual(row.track, [0, 0], `M${i + 2} に棒が残っています`);
-    assert.ok(row.nameAndCount && row.countAndButton, `M${i + 2} の名前、数、Issue が同じ段にありません`);
-    if (page.viewportSize()!.width === 390) assert.equal(row.nameLines, 1, `M${i + 2} の名前が折り返しています`);
+    const code = codes[i + 1];
+    assert.deepEqual(row.track, [0, 0], `${code} に棒が残っています`);
+    assert.ok(row.nameAndCount && row.countAndButton, `${code} の名前、数、Issue が同じ段にありません`);
+    if (page.viewportSize()!.width === 390) assert.equal(row.nameLines, 1, `${code} の名前が折り返しています`);
   }
   assert.match(await page.locator('[data-stage="M2"] .rm-iss-btn').innerText(), /^Issue 1\s*▶$/);
   return first.track;
@@ -77,8 +79,8 @@ export async function tableLines(page: Page) {
     if (spacing) style.removeProperty("letter-spacing");
     return count;
   }), spacing);
-  assert.deepEqual(await lines("#weeks thead th"), [1, 2, 2, 2, 2], "週ごとの表の見出しが 2 行を超えています");
-  assert.equal(await page.locator("#weeks thead th:last-child").innerText(), "種の Issue\nマージ済み");
+  assert.deepEqual(await lines("#weeks thead th"), [1, 2, 2, 2], "週ごとの表の見出しが 2 行を超えています");
+  assert.equal(await page.locator("#weeks thead th:last-child").innerText(), "判断待ち\n最長（日）");
   const numbers = "#slices summary .muted";
   assert.deepEqual(await lines(numbers), Array(9).fill(1), "親 Issue の番号が折り返しています");
   // 文字幅の狭いフォントでは旧 2em の列でも収まるため、字間を広げた場合も確かめる。
@@ -186,7 +188,7 @@ export async function capabilityChecks(page: Page, status: "成功" | "失敗") 
   const bar = (await m1.locator(".rm-bar").boundingBox())!;
   const fill = (await m1.locator(".rm-fill").boundingBox())!;
   assert.ok(Math.abs(fill.width - bar.width * 3 / 9) < .5, "人が確かめた 1 件が棒に含まれていません");
-  assert.deepEqual(await totals(), ["11", "2", "2", "3", "2", "1", "1"]);
+  assert.deepEqual(await totals(), ["12", "2", "2", "3", "2", "1", "2"]);
   assert.equal(await check.textContent(), "3 件中 2 件 " + tested);
   assert.equal(await map.locator(".cap-empty:visible").count(), 0);
   const [outer, inner, moved, fixed] = await scroller.evaluate(el => {
@@ -259,7 +261,13 @@ export async function capabilityChecks(page: Page, status: "成功" | "失敗") 
   await map.locator("#cap-any + span").click();
   await page.locator('[data-stage="M4"] .rm-name').click();
   assert.equal(await map.locator(".cap-cell:visible").innerText(), "1 件 手動確認");
+  // 点を含む M1.5 でも、絞り込みが効く。
+  await page.locator('[data-stage="M1.5"] .rm-name').click();
+  assert.deepEqual(await totals(), ["1", "0", "0", "0", "0", "0", "1"]);
+  await map.locator(".cap-cell:visible").click();
+  assert.deepEqual(await ids(), ["REQ-6v0f"]);
+  await detail.locator("a").click();
   await map.locator("#cap-all + span").click();
-  assert.deepEqual(await totals(), ["11", "2", "2", "3", "2", "1", "1"]);
+  assert.deepEqual(await totals(), ["12", "2", "2", "3", "2", "1", "2"]);
   console.log(`${width}px　main 検査${status}　M1 3 / 9（人 1 件、テストか規則 2 件）　地図 ${inner}px / 枠 ${outer}px　目的・状態と両方の絞り込み、該当なし、割り当てなし、詳細への移動を確認`);
 }

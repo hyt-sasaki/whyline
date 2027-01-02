@@ -6,6 +6,20 @@ import { join } from "node:path";
 import type { TestContext } from "node:test";
 import { repo } from "../../.github/workflows/required-checks.ts";
 
+// 模擬の gh をシェルで書くテスト用。引数を順番ではなく名前で読み、GET のパスを $path に入れる。
+export const readGetPath = `api= host= method= path=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    api) api=1 ;;
+    --hostname) shift; host=$1 ;;
+    --method) shift; method=$1 ;;
+    repos/*) path=$1 ;;
+    *) exit 1 ;;
+  esac
+  shift
+done
+test "$api $host $method" = "1 github.com GET"`;
+
 export type Status = { sha: string; context: string; state: string; description: string };
 export type PullRequest = { number: number; head: string; labels: string[]; statuses: Status[] };
 
@@ -35,7 +49,8 @@ const issue = "issues/" + pr.number + "/labels";
 const labels = () => pr.labels.map((name) => ({ name }));
 let answer;
 if (route === "GET pulls/" + pr.number) {
-  answer = { number: pr.number, state: "open", head: { sha: pr.head }, labels: labels() };
+  const own = { id: 1, full_name: ${JSON.stringify(repo)} };
+  answer = { number: pr.number, state: "open", head: { sha: pr.head, repo: own }, base: { ref: "main", repo: own }, labels: labels() };
 } else if (route === "GET " + issue) answer = labels();
 else if (route === "POST " + issue || route === "PUT " + issue) {
   pr.labels = [...new Set([...(method === "PUT" ? [] : pr.labels), ...body.labels])];

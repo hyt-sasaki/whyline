@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { recordWeekly, type WeeklyRun } from "./audit-weekly.ts";
 import { repo } from "./github/api.ts";
+import { readGetPath } from "./github/fake-github.ts";
 
 const sunday = "2026-12-20T14:59:59Z";
 const monday = "2026-12-20T15:00:00Z";
@@ -47,15 +48,14 @@ function fixture(t: TestContext) {
   writeFileSync(join(dir, "clock.mjs"), 'Date.now = () => Date.parse("2026-12-22T00:00:00Z");');
   writeFileSync(join(dir, "gh"), `#!/bin/sh
 set -eu
-test "$#" = 6
-test "$1 $2 $3 $4 $5" = "api --hostname github.com --method GET"
-case "$6" in
+${readGetPath}
+case "$path" in
   'repos/${repo}/labels?per_page=100&page='*) key=labels ;;
   'repos/${repo}/issues?state=all&labels=inconsistency&'*'per_page=100&page='*) key=issues ;;
   'repos/${repo}/issues?state=closed&labels=gate-override&'*'per_page=100&page='*) key=prs ;;
   *) exit 1 ;;
 esac
-page="$key-\${6##*=}"
+page="$key-\${path##*=}"
 echo "$page" >> calls
 cat "$page"
 `, { mode: 0o700 });

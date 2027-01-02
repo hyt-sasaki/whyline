@@ -1,4 +1,4 @@
-name: 読まずにマージできる PR の自動マージ
+name: ずれだけ見る PR の自動マージ
 
 on:
   workflow_run:
