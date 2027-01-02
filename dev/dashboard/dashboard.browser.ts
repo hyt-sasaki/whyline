@@ -100,7 +100,7 @@ await withCheckPage(async page => {
         : "数字と棒は「確かめ済みの要件（REQ） / 全部の要件」です。人が確かめた要件も含めます。";
       assert.equal(await page.locator(".guide").innerText(), guide + "M1.5〜M6 の期日は未定です。");
       const visible = page.locator("#requests li:visible");
-      assert.deepEqual(await visible.locator("a").evaluateAll(links => links.map(a => a.getAttribute("href")!.split("/").at(-1))), ["102", "60", "63"]);
+      assert.deepEqual(await visible.locator("> a").evaluateAll(links => links.map(a => a.getAttribute("href")!.split("/").at(-1))), ["102", "60", "63"]);
       const closed = await page.evaluate(readability);
       assert.deepEqual(closed.sizes, ["11px", "12px", "13px", "16px", "20px"]);
       await page.screenshot({ path: join(map, `${colorScheme}-${width}.png`), fullPage: true });
