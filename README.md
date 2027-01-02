@@ -21,11 +21,13 @@ whyline は、エージェント主導の開発で「なぜ作るのか（Goal�
 ## 新しいバージョンに更新する
 
 1. いま使っているバージョンより新しいものの「更新するときに直すこと」を、古い順に読みます。バージョンの一覧は [Release のページ](https://github.com/hyt-sasaki/whyline/releases) にあります。番号の見方は[リリースとバージョン](docs/versioning.md)にあります。
-2. `mise.toml` の `github:hyt-sasaki/whyline` の `version` を、新しいバージョン（先頭の `v` は付けない）に書き換えます。プロジェクトのルートで次を実行し、スキルとフックも同じバージョンにします。`<タグ>` は、先頭の `v` を含むタグ名に置き換えます。
+2. `mise.toml` の `github:hyt-sasaki/whyline` の `version` を、新しいバージョン（先頭の `v` は付けない）に書き換えます。プロジェクトのルートで次を実行し、スキル、フック、`AGENTS.md` の約束も同じバージョンにします。`<タグ>` は、先頭の `v` を含むタグ名に置き換えます。
 
    ```sh
    mise install
    mise exec -- apm install "hyt-sasaki/whyline/apm#<タグ>" --target claude,codex
+   mise exec -- apm compile
+   mise exec -- apm install
    ```
 
    v0.3.x か、それより前のバージョンから上げるときは、手順が違います。v0.4.0 の「更新するときに直すこと」を先に読んでください。
