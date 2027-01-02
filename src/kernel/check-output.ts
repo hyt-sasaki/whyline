@@ -4,14 +4,17 @@ import type { Violation } from "./graph.ts";
 export type CheckEntry = Violation & { verdict: "pending" | "violation" };
 
 const MAX_VALUE = 80;
-const shorten = (value: string) => [...value].length > MAX_VALUE ? [...value].slice(0, MAX_VALUE).join("") + "…" : value;
+export function shorten(value: string, max = MAX_VALUE) {
+  const characters = [...value];
+  return characters.length > max ? characters.slice(0, max).join("") + "…" : value;
+}
 
 // 英数字と日本語の間だけを空ける。
 const padded = (text: string) => text.replace(/^(?=[!-~])/, " ").replace(/(?<=[!-~])$/, " ");
 
 function explain({ path, kind, values, allowed, notes, places }: FieldError, ofId: boolean): { message: string; fix: string } {
   const at = places.length ? `（${places.join("、")}）` : "";
-  const shown = values.map(shorten).join(" と ");
+  const shown = values.map((value) => shorten(value)).join(" と ");
   const choice = allowed.length ? `${path ? `${path} ` : "値"}は${padded(allowed.join(" か "))}にしてください。` : "";
   switch (kind) {
     case "unknown": return { message: `使えない項目 ${path}${at}。`, fix: `${path} を消すか、正しい名前に直してください。` };
@@ -45,15 +48,18 @@ export function ledgerViolations(diagnostic: string): CheckEntry[] {
   });
 }
 
-export function reportChecks(entries: CheckEntry[], rules: number): number {
-  let violations = 0;
+/** 実装待ち、違反、件数をまとめた行の順に出す（SPEC-rjm1）。ran は、動かしたルールかテストの数。 */
+export function reportChecks(entries: CheckEntry[], ran: { rules: number } | { tests: number }): number {
   const key = ({ rule, verdict, id, message, fix }: CheckEntry) => JSON.stringify([rule, id, message, fix, verdict]);
   const ordered = entries.map((entry) => [key(entry), entry] as const)
     .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-  for (const [, { rule, verdict, id, message, fix }] of ordered) {
-    console.log(JSON.stringify({ rule, verdict, id, message, fix }));
-    if (verdict === "violation") violations++;
-  }
-  console.log(JSON.stringify({ rules, violations }));
+  const count = (shown: CheckEntry["verdict"]) => {
+    const rows = ordered.filter(([, { verdict }]) => verdict === shown);
+    for (const [, { rule, verdict, id, message, fix }] of rows) console.log(JSON.stringify({ rule, verdict, id, message, fix }));
+    return rows.length;
+  };
+  const pending = count("pending");
+  const violations = count("violation");
+  console.log(JSON.stringify({ ...ran, violations, pending }));
   return violations ? 1 : 0;
 }

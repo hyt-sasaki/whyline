@@ -110,7 +110,7 @@ export async function runCheck(args: string[]): Promise<number> {
       console.error("ledger/paths.cue にパスの分類（paths）が 1 行もないので、次の検査は調べていません："
         + skipped.map(({ rule, name }) => `${rule}（${name}）`).join("、") + "。");
     }
-    return reportChecks(entries, rules);
+    return reportChecks(entries, { rules });
   } catch (error) {
     return reportStop(error);
   }

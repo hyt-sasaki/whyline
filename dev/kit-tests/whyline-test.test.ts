@@ -97,16 +97,19 @@ test("fast", async () => {
   assert.equal(lines.length, 3, run.diagnostic);
   assert.match(lines[0], /a\.test\.ts.*first failure/);
   assert.match(lines[1], /z\.test\.ts.*last failure/);
-  assert.deepEqual(JSON.parse(lines[2]), { rules: 0, violations: 2 });
+  assert.deepEqual(JSON.parse(lines[2]), { tests: 2, violations: 2, pending: 0 });
 });
 
 test("途中で終わったテストのファイルがあれば、ほかのファイルが通っていても違反にして、そのファイルを示す", (t) => {
   const root = fixture(t);
-  put(root, nested, 'import { test } from "node:test"; test("passes", () => {});');
+  put(root, nested, 'import { test } from "node:test"; test("passes", (t) => t.test("inside", () => {}));');
   put(root, "acceptance/early.test.ts", "process.exit(0);");
   const run = whyline(root, "test");
   assert.equal(run.status, 1, run.diagnostic);
-  assert.match(run.output, /"rule":"REQ-29tc".*acceptance\/early\.test\.ts/);
+  const [violation, summary, ...rest] = run.output.trim().split("\n");
+  assert.match(violation, /"rule":"REQ-29tc".*acceptance\/early\.test\.ts/);
+  // 中にテストを持つテストも数え、結果が出る前に終わったファイルは数えない。
+  assert.deepEqual([JSON.parse(summary), ...rest], [{ tests: 2, violations: 1, pending: 0 }]);
 });
 
 test("Node のテストランナーがシグナルで止まったときは、評価できないとして終わる", (t) => {
