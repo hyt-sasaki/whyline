@@ -143,7 +143,7 @@ test("通信失敗、マイルストーンが 0 件か複数、基点や CUE の
   goals("done");
   const failed = run();
   assert.equal(failed.status, 2);
-  assert.match(failed.stderr, /評価できません.*GET issues/);
+  assert.match(failed.stderr, /評価できません.*GET repos\/\S+\/issues/);
   for (const milestones of [[], [milestone, { ...milestone, number: 2 }]]) {
     write("milestones", JSON.stringify(milestones));
     const ambiguous = run();
