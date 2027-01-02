@@ -81,7 +81,8 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
       [file]: { before: source }, "dev/b.test.ts": { after: swap("const cases", "process.exit(0);\nconst cases") },
     }), { deletedFiles: [`${file}（11 行）`], shared: ["dev/b.test.ts"] }],
     ["違反の例を消す", found({ "fixtures/SPEC-0001/bad.json": { before: "{}\n" } }), { deletedFiles: ["fixtures/SPEC-0001/bad.json（1 行）"] }],
-    ["共通の準備を変える", found({ "acceptance/run.ts": { before: "a", after: "b" } }), { shared: ["acceptance/run.ts"] }],
+    ["共通の準備を変える", found({ "acceptance/run.ts": { before: "a", after: "b" }, "test-support/run.ts": { before: "a", after: "b" } }),
+      { shared: ["acceptance/run.ts", "test-support/run.ts"] }],
     ["受け入れテストを .gitignore に足す", found({ ".gitignore": { before: "dist/\n", after: "dist/\n# 説明\nacceptance/*.test.ts\n" } }),
       { ignored: ["acceptance/*.test.ts（.gitignore）"] }],
     [".gitignore の例外を消す", found({ ".gitignore": { before: "*.ts\n!dev/*.test.ts\n", after: "*.ts\n" } }),
@@ -92,6 +93,7 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
       "dev/b.test.ts": { after: 'test.skip("同じ", () => {});\n' }, "dev/c.test.ts": { after: 'test("同じ", () => {});\n' },
     }), { skipped: ["dev/b.test.ts「同じ」（skip、1 行）"] }],
     ["実装待ちの印を足す", found({ "ledger/pending/SPEC-0001.cue": { after: "" } }), { pending: ["SPEC-0001"] }],
+    ["import の向きの検査を緩める", found({ ".dependency-cruiser.ts": { before: "a", after: "b" } }), { settings: [".dependency-cruiser.ts"] }],
     ["動かす検査を減らす", found({ "mise.toml": { before: "a", after: "b" } }), { settings: ["mise.toml"] }],
     ["検査のスクリプトを緩める、消す", found({
       "dev/check-lint-suppressions.ts": { before: "if (now > base) fail();\n", after: "if (now > base + 10) fail();\n" }, "dev/external/test-time.sh": { before: "a" },

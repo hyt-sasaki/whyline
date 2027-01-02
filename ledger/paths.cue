@@ -24,8 +24,9 @@ paths: {
 	"apm.yml":           "check"
 	"apm.lock.yaml":     "check"
 
-	"acceptance/": "contract"
-	"ledger/":     "contract"
+	"acceptance/":   "contract"
+	"test-support/": "contract" // 受け入れテストと dev/ のテストが使う、準備の関数
+	"ledger/":       "contract"
 
 	".github/":                "hard"
 	"mise.toml":               "hard"
@@ -37,7 +38,7 @@ paths: {
 	"tsconfig.json":           "hard"
 	"oxlint.config.ts":        "hard"
 	"oxlint-suppressions.json": "hard"
-	".dependency-cruiser.mjs": "hard"
+	".dependency-cruiser.ts": "hard"
 
 	"docs/":      "free"
 	"README.md":  "free"
@@ -57,12 +58,13 @@ kinds: {
 	"src/":                          "product"
 	"apm/":                          "product"
 	"rules/":                        "product"
-	"config/dependency-cruiser.cjs": "product"
+	"config/dependency-cruiser.mts": "product"
 	"config/layers/":                "product"
 	"config/tsconfig.json":          "product"
 	"ledger/schema.cue":             "product"
 
-	"ledger/":     "spec"
-	"acceptance/": "spec"
-	"fixtures/":   "spec"
+	"ledger/":       "spec"
+	"acceptance/":   "spec"
+	"test-support/": "spec"
+	"fixtures/":     "spec"
 }

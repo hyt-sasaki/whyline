@@ -56,8 +56,7 @@ test("check が記録した PR の base を使い、fork の同名ブランチ�
 });
 
 function send(t: TestContext, output?: string) {
-  const initial = ["bug", "review:manual", "review:auto-merge", "review:read-all", "review:read-contract",
-    "review:diff", "review:summary"];
+  const initial = ["bug", "review:manual", "review:diff", "review:summary", "review:drift"];
   const gh = fakeGitHub(t, { number: 7, head: sha, labels: initial, statuses: [] });
   const file = join(gh.bin, "route.json");
   if (output !== undefined) writeFileSync(file, output);
@@ -68,19 +67,19 @@ function send(t: TestContext, output?: string) {
 }
 
 test("最初の理由だけを 1 行にし、補助文字を途中で切らずに 140 文字に収める", (t) => {
-  const result = send(t, JSON.stringify({ route: "read-all", reasons: ["a\nb", "二番目"] }));
-  assert.equal(result.statuses[0].description, "全部読む：a b");
-  assert.deepEqual(result.labels, ["bug", "review:manual", "review:read-all"]);
-  const renamed = send(t, JSON.stringify({ route: "drift", reasons: ["docs/"] }));
-  assert.equal(renamed.statuses[0].description, "ずれだけ見る：docs/");
-  assert.deepEqual(renamed.labels, ["bug", "review:manual", "review:drift"]);
-  const long = send(t, JSON.stringify({ route: "read-all", reasons: ["𠮷".repeat(150)] }));
-  assert.equal(long.statuses[0].description, "全部読む：" + "𠮷".repeat(135));
+  const result = send(t, JSON.stringify({ route: "diff", reasons: ["a\nb", "二番目"] }));
+  assert.equal(result.statuses[0].description, "差分を読む：a b");
+  assert.deepEqual(result.labels, ["bug", "review:manual", "review:diff"]);
+  const drift = send(t, JSON.stringify({ route: "drift", reasons: ["docs/"] }));
+  assert.equal(drift.statuses[0].description, "ずれだけ見る：docs/");
+  assert.deepEqual(drift.labels, ["bug", "review:manual", "review:drift"]);
+  const long = send(t, JSON.stringify({ route: "diff", reasons: ["𠮷".repeat(150)] }));
+  assert.equal(long.statuses[0].description, "差分を読む：" + "𠮷".repeat(134));
 });
 
 test("出力がないか区分や理由が不正なら error にして、区分のラベルをすべて外す", (t) => {
   for (const output of [undefined, "{", "null", '{"route":"constructor","reasons":["x"]}',
-    ...[[], [null], [" "], "x"].map((reasons) => JSON.stringify({ route: "auto-merge", reasons }))]) {
+    ...[[], [null], [" "], "x"].map((reasons) => JSON.stringify({ route: "drift", reasons }))]) {
     const result = send(t, output);
     assert.equal(result.statuses[0].state, "error", output);
     assert.deepEqual(result.labels, ["bug", "review:manual"], output);
@@ -90,11 +89,11 @@ test("出力がないか区分や理由が不正なら error にして、区分�
 test("一つ目のラベルを外した直後に push されたら、新しい区分を書き込まない", (t) => {
   const { bin } = fakeGitHub(t, { number: 7, head: sha, labels: [], statuses: [] });
   const file = join(bin, "route.json");
-  writeFileSync(file, JSON.stringify({ route: "read-all", reasons: ["rules/x.rq"] }));
+  writeFileSync(file, JSON.stringify({ route: "diff", reasons: ["rules/x.rq"] }));
   let head = sha;
   publish((method, path) => {
     if (path === `statuses/${sha}`) return;
-    if (method === "GET") return { state: "open", head: { sha: head }, labels: [{ name: "review:auto-merge" }] };
+    if (method === "GET") return { state: "open", head: { sha: head }, labels: [{ name: "review:drift" }] };
     assert.equal(head, sha);
     assert.equal(method, "DELETE");
     head = "c".repeat(40);

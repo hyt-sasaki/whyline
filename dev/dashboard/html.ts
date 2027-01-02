@@ -46,7 +46,7 @@ function laneRow(label: string, items: Item[], unit: string) {
 }
 
 function status(d: Dashboard) {
-  const active = d.board.stages.filter(s => s.goal.status === "active").map(s => `M${s.number}`);
+  const active = d.board.stages.filter(s => s.goal.status === "active").map(s => s.code);
   const at = d.check.at;
   const time = at === null ? "" : localDate(at) === localDate(d.now) ? localTime(at).slice(11, 16) : localTime(at);
   const result = d.check.status === "失敗" ? "bad" : d.check.status === "成功" ? "ok" : "muted";
@@ -63,12 +63,13 @@ function requests(d: Dashboard) {
       .find(p => !/^#{1,6}\s+[^\n]+$/.test(p));
     return `<li class="turn-row">${link(i, "title")}<span class="why">判断：${inline(first || "本文なし")}（#${i.number}）</span></li>`;
   });
-  const merge = d.inPlace("管理者の対応待ち").map(p => {
+  const merge = d.queue.map(p => {
+    const waits = p.waits.map(n => link(d.byId.get(n) ?? d.pulls.find(q => q.number === n)!, "number") + (p.targets.includes(n) ? " の続き" : "")).join("、");
     const targets = p.targets.map(id => {
       const stage = d.board.stages.find(s => s.number === d.byId.get(id)?.milestone?.number);
-      return `${stage ? "M" + stage.number + "。" : ""}#${id}${p.closes.includes(id) ? " が閉じる" : " が進む"}`;
+      return `${stage ? stage.code + "。" : ""}#${id}${p.closes.includes(id) ? " が閉じる" : " が進む"}`;
     });
-    return `<li class="turn-row">${link(p, "title")}<span class="why">マージ${stackPosition(p)}：${targets.join("、") || "main に反映"}（#${p.number}）</span></li>`;
+    return `<li class="turn-row">${link(p, "title")}<span class="why">マージ${stackPosition(p)}：${targets.join("、") || "main に反映"}${waits ? `。${waits}${waits.endsWith("き") ? "" : " "}が待っている` : ""}（#${p.number}）</span></li>`;
   });
   const items = [...merge, ...decision];
   return `<section id="requests">
@@ -98,10 +99,11 @@ function placeRow(d: Dashboard, name: (typeof others)[number]) {
 type Stage = Dashboard["board"]["stages"][number];
 
 // 画面案の短い見出しと棒の幅（共通軸に対する割合）。開始位置は after の全ての先行目的が終わる所。
-const goals = [
-  ["定義ファイルと検査", 38], ["状態遷移の宣言・検査", 16], ["コード劣化の定期見直し", 12],
-  ["用語ずれと教訓の検査", 13], ["既存コードへの導入", 10], ["必要な所だけ検査を増やす", 22],
-] as const;
+const goals: Record<Stage["code"], readonly [name: string, width: number]> = {
+  "M1": ["定義ファイルと検査", 38], "M1.5": ["ほかのリポジトリで使う", 12], "M2": ["状態遷移の宣言・検査", 16],
+  "M3": ["コード劣化の定期見直し", 12], "M4": ["用語ずれと教訓の検査", 13], "M5": ["既存コードへの導入", 10],
+  "M6": ["必要な所だけ検査を増やす", 22],
+};
 
 function milestoneDate(s: Stage, now: number) {
   const today = localDate(now);
@@ -120,7 +122,7 @@ function stageIssues(s: Stage) {
   const rows = (state: Issue["state"]) => list(s.assigned.filter(i => i.state === state).map(i =>
     `${link(i)}${i.labels.map(l => ` <span class="badge">${escape(l.name)}</span>`).join("")}`));
   return `<div class="rm-drawer">
-    <div class="rm-drawer-head"><a href="${webUrl}/milestone/${s.number}">M${s.number}　${escape(s.goal.title)}</a>
+    <div class="rm-drawer-head"><a href="${webUrl}/milestone/${s.number}">${s.code}　${escape(s.goal.title)}</a>
     <span>開いている Issue ${s.total - s.closed} 件</span></div>
     ${rows("open")}
     ${s.closed ? `<details class="closed"><summary>完了した Issue ${s.closed} 件</summary>${rows("closed")}</details>` : ""}
@@ -147,9 +149,9 @@ function roadmap(d: Dashboard, { marker, due }: ReturnType<typeof milestoneDate>
   const ends = new Map<string, number>();
   const passed = d.check.status === "成功";
   const rows = d.board.stages.map(s => {
-    const [name, width] = goals[s.number - 1];
+    const [name, width] = goals[s.code];
     const start = Math.max(0, ...s.after.map(id => ends.get(id) ?? NaN));
-    if (!Number.isFinite(start)) throw new Error(`M${s.number} の after と表示順を確認してください。`);
+    if (!Number.isFinite(start)) throw new Error(`${s.code} の after と表示順を確認してください。`);
     ends.set(s.id, start + width);
     const fraction = s.reqTotal ? s.counted / s.reqTotal : 0;
     const active = s.goal.status === "active";
@@ -161,17 +163,18 @@ function roadmap(d: Dashboard, { marker, due }: ReturnType<typeof milestoneDate>
     const button = s.total || trend
       ? `<span class="rm-iss-btn"><span>${action}</span> <span aria-hidden="true" class="rm-chev">▶</span></span>`
       : '<span class="rm-zero">Issue なし</span>';
-    const top = `<label class="rm-body" for="cap-M${s.number}"><span class="rm-name" title="${escape(s.goal.title)}"><span class="rm-code">M${s.number}</span>${name}</span>${bar}</label>
+    const top = `<label class="rm-body" for="cap-${s.code}"><span class="rm-name" title="${escape(s.goal.title)}"><span class="rm-code">${s.code}</span>${name}</span>${bar}</label>
       ${trend?.delta ?? ""}
-      <span class="rm-right">${s.number === 1 ? due : ""}<label class="rm-req${active ? " active" : ""}" for="cap-M${s.number}">${s.counted} / ${s.reqTotal} REQ</label>${button}</span>`;
-    return `<article class="rm-item${s.goal.status === "planned" ? " planned" : ""}" data-stage="M${s.number}">${s.total || trend
+      <span class="rm-right">${s.number === 1 ? due : ""}<label class="rm-req${active ? " active" : ""}" for="cap-${s.code}">${s.counted} / ${s.reqTotal} REQ</label>${button}</span>`;
+    return `<article class="rm-item${s.goal.status === "planned" ? " planned" : ""}" data-stage="${s.code}">${s.total || trend
       ? `<details><summary class="rm-top">${top}</summary>${trend?.chart ?? ""}${s.total ? stageIssues(s) : ""}</details>`
       : `<div class="rm-top">${top}</div>`}${rest(d, s)}</article>`;
   });
   const numerator = passed ? "確かめ済みの要件（REQ）" : "人が確かめた要件と、テストか規則がある要件";
   const ratio = `「${numerator} / 全部の要件」`;
   const note = passed ? "人が確かめた要件も含めます。" : "テストと規則の合否だけが未確認です。";
-  const dates = d.board.stages.slice(1).every(s => s.due === "未定") ? "M2〜M6 の期日は未定です。" : "";
+  const later = d.board.stages.slice(1);
+  const dates = later.every(s => s.due === "未定") ? `${later[0].code}〜${later.at(-1)?.code} の期日は未定です。` : "";
   const order = marker ? "棒は先に終える目的ほど左にあり、M1 の赤い縦線は今日です。" : "棒は先に終える目的ほど左にあります。";
   return `<section id="roadmap" class="block"><div class="sec-top"><h2>ロードマップ</h2>
     <span>全ゴール（${d.board.reqTotal} REQ）</span></div>
@@ -218,7 +221,7 @@ function since({ changes, now }: Dashboard) {
     ${laneRow("始められるようになった Issue", changes.ready, "件")}</section>`;
 }
 
-function dependencies({ tree, active }: Dashboard) {
+function dependencies({ tree, active, pulls, pullsAhead }: Dashboard) {
   const { path, nodes, bottlenecks } = tree;
   const number = (id: number) => link(nodes.get(id)!.issue, "number");
   const longest = path.map(number).join(" → ") || "該当なし";
@@ -231,7 +234,9 @@ function dependencies({ tree, active }: Dashboard) {
     const tags = (Object.keys(flags) as (keyof typeof flags)[]).filter(k => flags[k]);
     const labels = tags.map(k => `<span class="badge ${k}">${legend[k]}${k === "bottleneck" ? ` ・ この Issue の先で待っている Issue ${n.descendants} 件` : ""}</span>`);
     if (active.has(id)) labels.push('<span class="badge blue">作業中</span>');
-    const parents = n.blockedBy.length ? `<small>${n.blockedBy.map(number).join("、")} の完了待ち</small>` : "";
+    const merges = pullsAhead(n.issue).map(ahead => link(pulls.find(p => p.number === ahead)!, "number"));
+    const waits = [n.blockedBy.length ? `${n.blockedBy.map(number).join("、")} の完了待ち` : "", merges.length ? `${merges.join("、")} のマージ待ち` : ""];
+    const parents = waits.some(Boolean) ? `<small>${waits.filter(Boolean).join("、")}</small>` : "";
     return `<li class="${tags.join(" ")}" data-issue="${id}" style="--level:${Math.min(depth, 6)}">
       <div>${link(n.issue)} ${labels.join(" ")}${parents}</div></li>`;
   });
@@ -281,7 +286,7 @@ function premises(d: Dashboard, hasMarker: boolean) {
   return `<details id="premises"><summary>ページの前提と数え方</summary>
     <h2>状態と進み</h2>
     <p>このページは main の ${escape(d.head.slice(0, 7))} から作りました。時刻は日本時間です。動くコマンドは whyline の使い方に載っているものです。検査の時刻は完了時、実行中は開始時です。</p>
-    <p>2026 年 12 月 28 日から、M1〜M6 の各行では目的（GOAL）ごとの要件（REQ）の数を分母にします。要件につながる仕様（SPEC）は分母に加えず、どの要件にもつながらない仕様は 1 件ずつ数えます。ただし、自由（<code>may</code>）の仕様はどちらの場合も数えません。</p>
+    <p>2026 年 12 月 28 日から、M1〜M6（M1.5 を含む）の各行では目的（GOAL）ごとの要件（REQ）の数を分母にします。要件につながる仕様（SPEC）は分母に加えず、どの要件にもつながらない仕様は 1 件ずつ数えます。ただし、自由（<code>may</code>）の仕様はどちらの場合も数えません。</p>
     <p>実装待ちの印がある要件や仕様は、検査ファイルや確認の記録があっても未完です。人が確かめる場合（<code>manual</code>）は、所属する GOAL の <code>confirmed</code> に要件や仕様の ID が必要です。<code>test</code> と <code>rule</code> では、対応する受け入れテストか規則のファイルがあるかを調べます。</p>
     <p>仕様がつながる要件は、自由（<code>may</code>）を除くすべての仕様を確かめて初めて分子に入ります。仕様で確かめる要件に専用の検査ファイルは不要ですが、要件自身にテストや規則があればそれも確かめます。未決（<code>undecided</code>）の仕様と、その仕様につながるすべての要件は未完です。</p>
     <p>ページを作った <code>main</code> のコミットで <code>check</code> が成功したときは、分子を「確かめ済み」と表示します。成功していないときも、分数と棒は変わりません。テストと規則の合否だけが未確認で、人が確かめた記録はそのままです。</p>
@@ -296,13 +301,13 @@ function premises(d: Dashboard, hasMarker: boolean) {
     <p>テストか規則がある要件や仕様の色と文言は、ページを作った <code>main</code> のコミットの <code>check</code> の結果で決めます。main の検査が失敗しても、どの要件や仕様で失敗したかは分かりません。検査ファイルがない test と rule は、目的が進行中でないかコマンドがなければ未実装、それ以外は未テストです。</p>
     <p>状態が混じるマスでは、未テスト、実装待ち、手動確認、テストか規則あり、人が確かめた、未実装の順に優先し、その状態の件数を合計に添えます。</p>
     <h2>開いている PR の分け方</h2>
-    <p>開いている PR を、「管理者の対応待ち」「検査・レビュー中」「作業中」「ほかの作業待ち」のどれか 1 つに入れます。「管理者の対応待ち」には、管理者がいまマージできる PR と、判断が要る Issue だけが入ります。マージを判断より上に並べます。</p>
+    <p>開いている PR を、「管理者の対応待ち」「検査・レビュー中」「作業中」「ほかの作業待ち」のどれか 1 つに入れます。「管理者の対応待ち」には、管理者がいまマージできる PR と、判断が要る Issue だけが入ります。マージを判断より上に並べます。マージは、対象の Issue が進行中のマイルストーンにあるもの、ほかの M1〜M6 にあるもの、それ以外の順に並べます。その中では、優先の印（priority:high）があるもの、マージを待っている作業が多いもの、番号の小さいものを先にします。待っている作業は、その PR か、その PR が閉じる Issue を待っている Issue と、「先に入れる PR」にその PR を挙げた PR です。Stacked PR はまとめて 1 本として並べます。</p>
     <p>修正待ち、検査の失敗、競合、資料の不足があるものと、本文の「マージしてよいか」が「よい」でないものは「作業中」です。検査やレビューの結果を待つものと、状態を確かめられないものは「検査・レビュー中」です。本文の「先に入れる PR」が開いているものと、一緒にマージする Stacked PR の準備がまだのものは「ほかの作業待ち」です。</p>
     <p>下書きは、まだマージできない PR なので「準備中」と表示します。条件がそろっていれば「作業中」に「下書きを外せる」と出します。前の PR をマージしたあと、次の PR が「管理者の対応待ち」に移るのは、ページを作り直したあとです。</p>
     <h2>依存と着手の数え方</h2>
     <p>開いている Issue のうち固定 Issue を除き、GitHub の blocked_by と本文の「Blocked by #番号」の行を合わせます。複数の親を持つ Issue は一度だけ表示し、待っている相手をすべて示します。</p>
     <p>この Issue の先で待っている Issue は、同じものを一度だけ数え、3 件以上の上位 5 件をボトルネックとします。同数なら番号の小さい順です。循環を除いた経路のうち、出口 #43 までの${legend.path}を 1 本示します。「いちばん長い」は順番に含まれる Issue の数で決め、日数は使いません。ほかの Issue が待っておらず M1 に属さないものは後回しにできます。</p>
-    <p>開いている PR の「対象の Issue」に Closes や Refs で挙がる Issue を作業中とします。次は依存先がすべて閉じた Issue で、作業中・判断待ち・先送り・子のあるスライスを除き、進行中のマイルストーン、優先の印（priority:high）があるもの、番号の小さい順に並べます。進行中のマイルストーンは、目的（GOAL）の status が active のものです。待ちは作業中を除く依存先の完了待ちです。</p>
+    <p>開いている PR の「対象の Issue」に Closes や Refs で挙がる Issue を作業中とします。次は依存先がすべて閉じた Issue で、作業中・判断待ち・先送り・子のあるスライスを除き、進行中のマイルストーン、優先の印（priority:high）があるもの、番号の小さい順に並べます。進行中のマイルストーンは、目的（GOAL）の status が active のものです。待ちは作業中を除く依存先の完了待ちです。「Blocked by #番号」に書いた PR が開いている間も、次から外して待ちに入れます。</p>
     <h2>適応度関数の推移</h2>
     <p>適応度関数は、コードが決めた状態から外れていないかを数で確かめる検査です。ここには、行数の上限（SPEC-tbfe）を載せます。AGENTS.md は全部の行を、L1 は空行とコメントを除いた行を数えます。L1 はマージを止めるコードで、入口の <code>src/main.ts</code> と、分類が <code>check</code> か <code>guard</code> のツールです。</p>
     <p>要件の推移と同じ日のコミットに、最新のコミットを加えて数えます。値はどの日もいまの数え方で数え、上限はその日の受け入れテストから読みます。読めなかった日には点を置かず、前後の線をつなぎません。</p>

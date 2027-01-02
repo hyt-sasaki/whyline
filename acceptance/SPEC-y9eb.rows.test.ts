@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { assertClean, violations } from "./run.ts";
-import { READ_DIFF, type Edits } from "./route.ts";
+import { type Edits } from "./route.ts";
 import { TABLE, repo, table } from "./path-rows.ts";
 
 test("新しい場所の行は、実装と一緒に足せる。すでにある場所の分類や種類まで変えると違反になる", async (t) => {
@@ -125,7 +125,7 @@ async function allowed(t: TestContext, name: string, example: Example): Promise<
   const r = changed(t, example);
   const [checked, { route, reasons }] = [await r.check(), await r.route()];
   assertClean(checked, name);
-  assert.match(route, READ_DIFF, name);
+  assert.equal(route, "diff", name);
 
   const added = Object.entries(example.rows ?? {}).filter(([, value]) => value !== null) as [string, string][];
   const first = reasons.slice(0, added.length);

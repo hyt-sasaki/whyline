@@ -57,7 +57,7 @@ function checkDeps(t: TestContext, sources: Record<string, string>, kit = KIT) {
     ...sources,
   });
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  const result = spawnSync(process.execPath, [join(kit, ".dependency-cruiser.mjs")], {
+  const result = spawnSync(process.execPath, [join(kit, ".dependency-cruiser.ts")], {
     cwd, encoding: "utf8", timeout: 60_000,
   });
   assert.ifError(result.error);
@@ -112,7 +112,7 @@ test("src/ のほかを 1 つも解析できなければ、参照があっても
   const kit = copyKit(t);
   symlinkSync(join(KIT, "node_modules"), join(kit, "node_modules"), "dir");
   const options = { tsConfig: { fileName: "tsconfig.json" }, tsPreCompilationDeps: true, doNotFollow: { path: "^(?!src/)" } };
-  writeFileSync(join(kit, "config/dependency-cruiser.cjs"), "module.exports = " + JSON.stringify({ options }));
+  writeFileSync(join(kit, "config/dependency-cruiser.mts"), "export default " + JSON.stringify({ options }));
   const result = checkDeps(t, { "src/main.ts": 'import "../dev/tool.ts";' }, kit);
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stderr, /解析したモジュールが 0 件です。dev\/、acceptance\/、\.github\/workflows\/ と/);
@@ -229,7 +229,7 @@ function copyKit(t: TestContext): string {
   t.after(() => rmSync(kit, { recursive: true, force: true }));
   mkdirSync(join(kit, "config"));
   cpSync(join(KIT, "dev/external"), join(kit, "dev/external"), { recursive: true });
-  for (const file of ["dev/deps-diff.ts", ".dependency-cruiser.mjs", "config/dependency-cruiser.cjs", "package.json"]) {
+  for (const file of ["dev/deps-diff.ts", ".dependency-cruiser.ts", "config/dependency-cruiser.mts", "package.json"]) {
     copyFileSync(join(KIT, file), join(kit, file));
   }
   return kit;
@@ -260,7 +260,7 @@ test("解析したモジュールが 0 件なら、「変化なし」と言わ�
   const dir = makeRepo(files);
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const kit = copyKit(t);
-  writeFileSync(join(kit, "config/dependency-cruiser.cjs"), 'module.exports = { options: { includeOnly: "^no-such-folder/" } };');
+  writeFileSync(join(kit, "config/dependency-cruiser.mts"), 'export default { options: { includeOnly: "^no-such-folder/" } };');
   symlinkSync(join(KIT, "node_modules"), join(kit, "node_modules"), "dir");
 
   const result = diff(dir, "HEAD", "HEAD", kit);

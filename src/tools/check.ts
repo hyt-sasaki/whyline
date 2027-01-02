@@ -47,7 +47,7 @@ export async function check(args: string[]) {
     for (const entry of violations) {
       if (entry.rule === mixedCheck.rule && split) entry.fix = split;
     }
-    const { unmatchedPrefixes, unclassified } = pathMismatches(ledger.paths, ledger.kinds, head.paths);
+    const { unmatchedPrefixes, unclassified } = pathMismatches(ledger.paths, { ...ledger.kinds, ...ledger.reads }, head.paths);
     for (const prefix of unmatchedPrefixes) {
       violations.push({
         rule: prefixCheck.rule, id: prefix,

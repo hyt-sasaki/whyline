@@ -8,7 +8,7 @@ import { sandbox } from "./sandbox.ts";
 const root = join(import.meta.dirname, "../scenarios");
 const base = "refs/remotes/origin/main";
 type Expected = { exit: number; rules?: string[]; pending?: string[] };
-type Step = { patch: string; expected: Expected & { test?: Expected; route?: string[]; after?: string } };
+type Step = { patch: string; expected: Expected & { test?: Expected; route?: string; after?: string } };
 
 // Even when invoked from a Git hook, sandbox() and its children must use only the temporary repository.
 for (const name of gitOutput(["rev-parse", "--local-env-vars"]).trim().split("\n")) {
@@ -78,7 +78,7 @@ for (const scenario of readdirSync(root, { withFileTypes: true }).sort((a, b) =>
       if (expected.route !== undefined) {
         const routeLabel = `${label} (whyline route)`;
         const { route } = JSON.parse(invoke(dir, routeLabel, "route", 0));
-        assert.ok(expected.route.includes(route), `${routeLabel}: ${route}`);
+        assert.equal(route, expected.route, routeLabel);
         console.log(`${routeLabel}: ${route}`);
       }
     }
