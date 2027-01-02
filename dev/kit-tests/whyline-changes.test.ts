@@ -107,7 +107,7 @@ test("ledger/ の別のファイルにあった分類を消すと違反にして
   assert.equal(removed.status, 1, removed.stderr + removed.stdout);
   const [{ rule, fix }, ...others] = violations(removed.stdout);
   assert.deepEqual([rule, others], ["SPEC-5tdj", []]);
-  assert.match(fix, new RegExp(`git show ${base}:ledger/areas.cue `));
+  assert.match(fix, new RegExp(`git show ${base}:\\./ledger/areas.cue `));
   assert.doesNotMatch(fix, /paths\.cue|names\.cue/);
 
   // 分類していた実装のファイルも一緒に消したら、分ける順番は示さない。どう分けても最後の回が違反になる。
@@ -144,6 +144,7 @@ test("Git のルートより下のフォルダーでも、差分がなければ 
   repo.commit();
   const changed = repo.check(cli, app);
   assert.equal(changed.status, 2, changed.stderr + changed.stdout);
+  assert.match(changed.stderr, /^cannot evaluate: .*下のフォルダー app\/ .*\n次にすること：.*最上位で/);
 
   // 分類をなくしたことと、その行を書いていたファイルは、下のフォルダーでもわかる。
   repo.write("app/ledger/areas.cue", 'package ledger\npaths: "ledger/": "contract"\n');
@@ -153,6 +154,8 @@ test("Git のルートより下のフォルダーでも、差分がなければ 
   const [{ rule, fix }, ...others] = violations(repo.check(cli, app).stdout);
   assert.deepEqual([rule, others], ["SPEC-5tdj", []]);
   assert.match(fix, /^ledger\/areas\.cue に、比較元の/);
+  // 案内するコマンドは、下のフォルダーでもそのまま動く。
+  assert.match(execFileSync("sh", ["-c", /git show \S+/.exec(fix)![0]], { cwd: app, encoding: "utf8" }), /"ledger\/": "contract"/);
 });
 
 type Example = {

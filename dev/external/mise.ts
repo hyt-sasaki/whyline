@@ -8,3 +8,6 @@ export function localMise(cwd: string) {
   const cue = execFileSync("mise", ["where", "cue"], { cwd: import.meta.dirname, encoding: "utf8" }).trim();
   return { MISE_DATA_DIR: undefined, MISE_INSTALLS_DIR: dirname(dirname(cue)), MISE_TRUSTED_CONFIG_PATHS: cwd };
 }
+
+/** 1 つのタスクだけを動かすコマンド。depends のタスクは動かさない。 */
+export const taskCommand = (task: string) => ["mise", "run", "--skip-deps", task];
