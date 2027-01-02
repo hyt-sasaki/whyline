@@ -4,6 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writ
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { launchOptions } from "../../apm/.apm/skills/whyline-explainer/scripts/browser.ts";
 
 const scripts = join(import.meta.dirname, "../../apm/.apm/skills/whyline-explainer/scripts");
 type Package = { dependencies: Record<string, string>; devDependencies?: Record<string, string> };
@@ -20,6 +21,17 @@ test("解説のコマンドが使う部品は、whyline の package.json と同�
   const { "": root, ...parts } = lock.packages;
   assert.deepEqual((root as unknown as Package).dependencies, dependencies);
   for (const [name, { integrity }] of Object.entries(parts)) assert.ok(integrity, name);
+});
+
+test("ブラウザーの保護を切るのは、root で、EXPLAINER_ALLOW_UNSANDBOXED が 1 のときだけ", () => {
+  for (const value of [undefined, "", "0", "true", "1 "]) {
+    assert.throws(() => launchOptions(0, { EXPLAINER_ALLOW_UNSANDBOXED: value }), /EXPLAINER_ALLOW_UNSANDBOXED=1/);
+  }
+  const allowed = { EXPLAINER_ALLOW_UNSANDBOXED: "1" };
+  assert.equal(launchOptions(0, allowed).chromiumSandbox, false);
+  for (const uid of [1000, undefined]) {
+    for (const env of [{}, allowed]) assert.equal(launchOptions(uid, env).chromiumSandbox, true);
+  }
 });
 
 /** 呼び出しファイルは本物のまま、使う部品と commands.ts を小さなものに替えたリポジトリ。published なら、部品は npm にしかない。 */
