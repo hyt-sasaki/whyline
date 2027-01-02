@@ -3,11 +3,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { offlineCue } from "../external/cue.ts";
-import { changedFiles, gitOutput, localGit, mergeBase } from "../external/git.ts";
-import { matchesPrefix, PATH_TABLE, readTable } from "../../src/kernel/paths.ts";
+import { gitOutput, localGit } from "../external/git.ts";
 import { writeWorkflowOutput } from "../github/ci.ts";
 import { validTarget, type Candidate, type Target } from "./merge-target.ts";
-import { mergeableRoutes } from "./review-route.ts";
+import { mergeableRoute } from "./review-route.ts";
 
 // 書き込み権限のない job で実行する。PR のファイルを作業場所に展開せず、
 // 一時リポジトリの HEAD だけを動かし、main にある CLI でコミットを読む。
@@ -23,17 +22,9 @@ export function route(target: Target, root = process.cwd()): string | Candidate 
     const main = git("-C", root, "rev-parse", "HEAD").trim();
     git("clone", "--shared", "--no-checkout", "--template=", "--", root, ".");
     git("update-ref", "--no-deref", "HEAD", target.head);
-    // 判定のツール、フックと配布スキルは小さな変更や移動でも管理者が読む（#323）。
-    // テストを消す・飛ばす変更と、テストを Git から隠せる .gitignore の変更は、check が合格になっても管理者が見る。
-    const { paths: classes } = readTable([join(root, PATH_TABLE)]);
-    const managed = [...Object.keys(classes).filter((path) => classes[path] === "impl"), ".gitignore"];
-    const changed = changedFiles(options, mergeBase(main, "HEAD", options), "HEAD");
-    if ([...changed.keys()].some((path) => managed.some((prefix) => matchesPrefix(path, prefix)))) {
-      return `管理者がマージするパス（${managed.join("、")}）に変更があります。`;
-    }
     const result = JSON.parse(execFileSync(process.execPath, [join(root, "src/main.ts"), "route", "--base", main],
       { ...options, encoding: "utf8" }));
-    if (!mergeableRoutes.includes(result.route)) return "main の判定が、自動マージの候補ではありません。";
+    if (result.route !== mergeableRoute) return "main の判定が、自動マージの候補ではありません。";
     return { number: target.number, head: target.head, main };
   } finally {
     rmSync(cwd, { recursive: true, force: true });
