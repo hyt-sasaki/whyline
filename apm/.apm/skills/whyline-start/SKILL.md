@@ -111,10 +111,11 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    どちらのエージェントもフックの起動に失敗するとコマンドを止められず、OPA がないときやルールを評価できないときも `whyline guard` は理由を知らせるだけで実行を止めない。
 
 9. `mise where github:hyt-sasaki/whyline` が出すフォルダーの `ledger/schema.cue` の `#ID` に従い、種類名に `-` と 4 文字を続けて各 ID を自分で決める。
-   `ledger/project.cue` の `nodes` に最初の目的（GOAL）、要求の見出し（GROUP）、要求（REQ）を手順 10 の例のように書く。
+   `ledger/project.cue` の `nodes` に最初の目的（GOAL）、要求の見出し（GROUP）、要求（REQ）、要求を足す理由（Decision）を手順 10 の例のように書く。
 10. コマンドの形やデータの保存先が決まっていなければ、REQ を書く前に利用者に確かめる。
     REQ に確認する操作と期待する結果、確かめ方を書き、`goal` で GOAL を指す。
     GROUP の `title` に見出しを書き、`reqs` にその見出しで束ねる REQ の ID を並べる。
+    Decision の `why` に REQ を足す理由を書き、`depends_on` に REQ の ID を並べる。REQ には、理由を書いた Decision が 1 件以上要る。
     例えば、メモを保存する操作を手動で確かめるなら、`ledger/project.cue` の全文は次のようになる。
 
     ```cue
@@ -130,6 +131,10 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
             kind: "Req", goal: "GOAL-0001", verify: "manual"
             statement: "node src/memo.ts add 牛乳 を実行すると、memos.txt の末尾に「牛乳」を 1 行追加する"
         }
+        "DEC-0004": {
+            kind: "Decision", title: "メモはコマンドで追加する", status: "agreed", reversibility: "easy"
+            why: "作業の手を止めずに、思いついた物をすぐ書き留めたいため", depends_on: ["REQ-0003"]
+        }
     }
     ```
 
@@ -141,4 +146,4 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
     実装待ちのテストで `pending` と失敗の内容が表示されても、ほかの検査が通れば `mise run check` の終了コードは 0 になる。
     失敗の内容を読み、確かめたい振る舞いがまだ実装されていないためかを確認する。
 13. `mise run check` が通ったら、`ledger/project.cue` の定義に加え、作成した受け入れテストや実装待ちの印もコミットする。
-    書いたファイルと三つの ID、検査結果を利用者に伝える。
+    書いたファイルと四つの ID、検査結果を利用者に伝える。

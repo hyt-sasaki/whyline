@@ -39,7 +39,8 @@ function project(t: TestContext, files: Record<string, string>) {
   cpSync(initialized, cwd, { recursive: true });
   write("ledger/project.cue", 'package ledger\n'
     + 'nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}\n'
-    + 'nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}\n');
+    + 'nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}\n'
+    + 'nodes: "DEC-0001": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", depends_on: ["REQ-0001"]}\n');
   for (const [name, body] of Object.entries(files)) write(name, body);
   commit();
   git("update-ref", "refs/remotes/origin/main", "HEAD");
@@ -265,7 +266,8 @@ paths: {"src/work.ts": "impl", "ledger/": "contract", "mise.toml": "hard", "mise
   "package.json": "hard", ".codex/": "check"}
 `,
     "ledger/requests.cue": "package ledger\n" + ["0002", "0003", "0004", "0005"].map(id =>
-      `nodes: "REQ-${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}\n`).join(""),
+      `nodes: "REQ-${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}\n`
+      + `nodes: "DEC-${id}": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", depends_on: ["REQ-${id}"]}\n`).join(""),
     "src/work.ts": "\n",
     "mise.toml": '[tasks.string]\nrun = """\nnode tools/string.ts\n"""\n[tasks.array]\nrun = [\n "echo ignore",\n "node tools/array.ts",\n]\n'
       + `[tasks.commands]\nrun = ${JSON.stringify(tasks.map(task => task.run))}\n`
