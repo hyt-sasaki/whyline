@@ -10,15 +10,16 @@ function readLabel() {
   return RegExp.escape(label);
 }
 
-// 「対象の REQ：」の行か、Issue の型が作る見出し「### 対象の REQ」の節から読む。本文のほかの所に出る番号は、対象とは限らない。
+// 「対象の REQ：」の行か、Issue の型が作る見出し「### 対象の REQ」の節から読む。
+// 点検の Issue のひな形（milestone-review.md）は、番号を並べずに「GOAL-… に属するすべて」と書く。本文のほかの所に出る番号は、対象とは限らない。
 function targets(body: string | null, label: string) {
   const text = (body ?? "").replaceAll("\r\n", "\n").replace(/<!--[^]*?-->/g, "");
   const found = new RegExp(`^#{1,6} +${label}.*\\n([^]*?)(?=^#{1,6} |(?![^]))|^(?:[-*] +)?\\**${label}.*`, "m").exec(text);
-  return (found?.[1] ?? found?.[0] ?? "").match(/\b(?:REQ|SPEC)-[0-9a-z]{4}\b/g) ?? [];
+  return (found?.[1] ?? found?.[0] ?? "").match(/\b(?:(?:REQ|SPEC)-[0-9a-z]{4}\b|GOAL-[0-9a-z]{4}(?=）? *に属するすべて))/g) ?? [];
 }
 
 /**
- * GOAL のマイルストーンにある開いた Issue のうち、対象の REQ にその GOAL の要件も仕様も書いていないものを挙げる。
+ * GOAL のマイルストーンにある開いた Issue のうち、対象の REQ にその GOAL の要件も仕様も、GOAL のすべてだとも書いていないものを挙げる。
  * file は、点検した commit で動かした `whyline query requirements` の出力。
  */
 export function weeklyMilestones(file: string, readIssues = openGoalIssues) {
@@ -29,7 +30,7 @@ export function weeklyMilestones(file: string, readIssues = openGoalIssues) {
       return [id, goal];
     }));
     const rows = readIssues([...new Set(goals.values())]).flatMap(({ goal, issues }) =>
-      issues.filter(({ body }) => !targets(body, label).some(id => goals.get(id) === goal))
+      issues.filter(({ body }) => !targets(body, label).some(id => id === goal || goals.get(id) === goal))
         .map(({ number, title }) => `  - #${number} （${inline(title)}） ${goal}`));
     if (!rows.length) return { summary: [], details: "" };
     return { summary: [[

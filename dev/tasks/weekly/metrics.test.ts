@@ -114,7 +114,7 @@ test("ラベル一覧を途中で取得できなければ、未登録と決め�
   page("labels-1", Array.from({ length: 100 }, (_, i) => ({ name: String(i) })));
   // labels-2 がないため、模擬の gh は失敗する。
   const message = run(1);
-  assert.match(message, /GitHub の GET labels.*page=2/);
+  assert.match(message, /GitHub の GET repos\/\S+\/labels.*page=2/);
   assert.doesNotMatch(message, /未登録|作成/);
   assert.deepEqual(calls(), ["labels-1", "labels-2"]);
 });
@@ -161,7 +161,7 @@ test("PR 一覧の取得が途中で失敗したら、取得済みの Issue も�
   const { page, run } = fixture(t);
   page("issues-1", [issue(1, sunday)]);
   page("prs-1", Array.from({ length: 100 }, (_, i) => pr(2 + i, monday)));
-  assert.match(run(1), /GitHub の GET issues.*gate-override.*page=2/);
+  assert.match(run(1), /GitHub の GET repos\/\S+\/issues.*gate-override.*page=2/);
 });
 
 test("履歴と報告書の重複を除き、週内で最後に始めた点検の二つの時間を表示する", async (t) => {

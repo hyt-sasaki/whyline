@@ -2,3 +2,4 @@
 export { neededArtifacts } from "./artifacts.ts";
 export { readDecision, references } from "./body.ts";
 export { digestProblems } from "./digest.ts";
+export { readWordRules, type WordRule } from "./words.ts";

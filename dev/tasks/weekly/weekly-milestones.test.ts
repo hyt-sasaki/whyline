@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempDisposableSync, writeFileSync } from "node:fs";
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -36,6 +36,15 @@ test("対象の REQ に、その GOAL の要件か仕様があれば、行でも
     "### 対象の REQ\n\nGOAL-1111 を始める。\n\n- REQ-aaaa\n\n### やってよい範囲\n\nledger/",
     "## 対象の REQ\n\nREQ-aaaa",
   ], ["対象の REQ：REQ-bbbb"]), { summary: [], details: "" });
+});
+
+test("マイルストーンを閉じる点検のひな形に GOAL の番号を入れた Issue は、その GOAL のものだけを挙げない", () => {
+  const template = readFileSync(new URL("../../../.github/ISSUE_TEMPLATE/milestone-review.md", import.meta.url), "utf8").replace(/^---\n[^]*?\n---\n/, "");
+  const filled = template.replace("（GOAL の ID を書く）", "GOAL-1111 ");
+  assert.notEqual(filled, template);
+  assert.deepEqual(report([filled]), { summary: [], details: "" });
+  const { summary } = report(["対象の REQ：GOAL-1111 を始める"], [filled]);
+  assert.match(summary[0], /2 件です。.*\n {2}- #11 .*\n {2}- #21 /);
 });
 
 test("対象の REQ がないか、ほかの GOAL か、ほかの所にだけ番号がある Issue を、GOAL ごとに挙げる", () => {

@@ -768,7 +768,7 @@ nodes: "REQ-bt3z": {
 nodes: "GROUP-ew8p": {
 	kind:  "Group"
 	title: "続きの計画"
-	reqs:  ["REQ-v7k2", "REQ-7rj7", "REQ-t5kd", "SPEC-m3vy", "SPEC-gw3j", "SPEC-h7cn", "REQ-w4nc", "SPEC-h9rd", "SPEC-g3wd", "SPEC-d6aq", "REQ-qprx", "SPEC-7hcx", "SPEC-m8kt", "SPEC-r5ye"]
+	reqs:  ["REQ-v7k2", "REQ-7rj7", "REQ-t5kd", "SPEC-m3vy", "SPEC-gw3j", "SPEC-h7cn", "REQ-w4nc", "SPEC-h9rd", "SPEC-g3wd", "SPEC-g7rp", "SPEC-d5cn", "SPEC-d6aq", "REQ-qprx", "SPEC-7hcx", "SPEC-m8kt", "SPEC-r5ye"]
 }
 
 nodes: "REQ-v7k2": {
@@ -859,7 +859,7 @@ nodes: "SPEC-h7cn": {
 nodes: "REQ-w4nc": {
 	kind:      "Req"
 	goal:      "GOAL-d61y"
-	statement: "要件と仕様の 1 件ずつについて、いまの状態（実装待ち、確かめるテストがある、人の確認待ちなど）と、やることが残っているかを、また、目的（GOAL）の 1 件ずつについて、題名と状態と、先に終える目的を、定義ファイルを直接読まずに、ほかのツールが読める形で受け取れる"
+	statement: "次の 4 つを 1 件ずつ、定義ファイルを直接読まずに、ほかのツールが読める形で受け取れる。要件と仕様の、いまの状態（実装待ち、確かめるテストがある、人の確認待ちなど）と、やることが残っているか。目的（GOAL）の、題名と状態と、先に終える目的。グループ（GROUP）の、題名と、入っている要件と仕様。決定（DEC）の、題名と状態と理由と、関係する要件や仕様など"
 	verify:    "test"
 	category:  "interface"
 }
@@ -877,6 +877,24 @@ nodes: "SPEC-g3wd": {
 	kind:      "Spec"
 	goal:      "GOAL-d61y"
 	statement: "whyline query goals は、定義ファイルの GOAL を 1 行に 1 件の JSON で、ID の順に出し、終了コード 0 で終わる。項目は、id、title、status、after の 4 つ。status は、定義ファイルに書いた値（planned、active、done、dropped）をそのまま出す。after は、先に終える GOAL の ID を、定義ファイルに書いた順に並べた配列で、先に終える GOAL がなければ空の配列にする。要件が 1 件もない GOAL と、dropped の GOAL も出す"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-w4nc"]
+}
+
+nodes: "SPEC-g7rp": {
+	kind:      "Spec"
+	goal:      "GOAL-d61y"
+	statement: "whyline query groups は、定義ファイルの GROUP を 1 行に 1 件の JSON で、定義ファイルに書いた順に出し、終了コード 0 で終わる。GROUP を書いたファイルが 2 つ以上あれば、ファイル名の順に並べる。項目は、id、title、reqs の 3 つ。reqs は、グループに入っている REQ と SPEC の ID を、定義ファイルに書いた順に並べた配列で、1 件も入っていなければ空の配列にする"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-w4nc"]
+}
+
+nodes: "SPEC-d5cn": {
+	kind:      "Spec"
+	goal:      "GOAL-d61y"
+	statement: "whyline query decisions は、定義ファイルの DEC を 1 行に 1 件の JSON で、ID の順に出し、終了コード 0 で終わる。項目は、id、title、status、why、depends_on の 5 つ。status は、定義ファイルに書いた値（agreed、provisional、superseded）をそのまま出す。depends_on は、定義ファイルに書いた ID を書いた順に並べた配列で、種類（GOAL、REQ、SPEC、DEC など）で絞らず、1 件もなければ空の配列にする。superseded の DEC も出す"
 	verify:    "test"
 	category:  "interface"
 	serves:    ["REQ-w4nc"]

@@ -56,8 +56,18 @@ export function readPriorityIssues(api: Api = github) {
 }
 
 // since は更新日で絞るので、作った日で選び直す。
-export function readOpenedIssues(from: number, to: number, api: Api = github) {
+function readOpened(from: number, to: number, api: Api) {
   const since = new Date(from).toISOString();
-  return [...list<Pick<Issue, "number" | "body" | "created_at" | "pull_request">>(api, `issues?state=all&since=${since}&sort=created&direction=asc`)]
-    .filter(({ pull_request, created_at }) => !pull_request && Date.parse(created_at) >= from && Date.parse(created_at) < to);
+  return [...list<Pick<Issue, "number" | "title" | "body" | "user" | "created_at" | "pull_request">>(api, `issues?state=all&since=${since}&sort=created&direction=asc`)]
+    .filter(({ created_at }) => Date.parse(created_at) >= from && Date.parse(created_at) < to);
+}
+
+export function readOpenedIssues(from: number, to: number, api: Api = github) {
+  return readOpened(from, to, api).filter(issue => !issue.pull_request);
+}
+
+// 本文を報告に写すので、だれでも開ける PR のうち、リポジトリ所有者のものだけを読む。
+export function readOpenedPulls(from: number, to: number, api: Api = github) {
+  const [owner] = ownRepo.split("/");
+  return readOpened(from, to, api).filter(({ pull_request, user }) => pull_request && user?.login === owner);
 }
