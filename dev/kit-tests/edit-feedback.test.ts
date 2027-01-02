@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { GROUP, KIT, REQ, ledger, pathWithoutCue } from "../../test-support/run.ts";
@@ -10,12 +10,17 @@ import { meta as check } from "../../src/tools/check.ts";
 import { hookAnswer, hookGroups } from "../external/agent-hooks.ts";
 import { sandbox } from "../sandbox.ts";
 import { openInput } from "./hook-input.ts";
+import { moveToMise } from "./mise-kit.ts";
+
+// 雛形の mise.toml は、まだ公開していないバージョンを指す。mise に取りに行かせず、PATH に置いた whyline を使う。
+process.env.MISE_DISABLE_TOOLS = "github:hyt-sasaki/whyline";
 
 test("ledger/ に違反が残ったまま編集すると、導入した PostToolUse のフックは、編集を止めずに直し方を返す", () => {
   for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).trim().split("\n")) {
     delete process.env[name];
   }
   sandbox((dir) => {
+    using installed = moveToMise(dir);
     const root = join(dir, "product with spaces");
     const files = readdirSync(dir);
     mkdirSync(root);
@@ -27,12 +32,12 @@ test("ledger/ に違反が残ったまま編集すると、導入した PostTool
     mkdirSync(cwd);
     const nested = join(root, "vendor");
     execFileSync("git", ["init", "-q", "--separate-git-dir", join(root, ".git/vendor"), nested], { cwd: root });
-    const PATH = pathWithoutCue("mise", "sh", "dirname", "readlink");
-    const noCue = pathWithoutCue("node", "sh", "dirname");
+    const PATH = [installed.bin, pathWithoutCue("mise", "sh", "dirname", "readlink")].join(delimiter);
+    const noCue = [installed.bin, pathWithoutCue("node", "sh", "dirname", "readlink")].join(delimiter);
     const project = join(root, "ledger/project.cue");
     const script = join(root, ".git/args.mjs");
     writeFileSync(script, "console.error(JSON.stringify(process.execArgv));\n");
-    const flags = nodePermissions(check.category, [realpathSync(root), realpathSync(join(root, "node_modules/@whyline/kit"))]);
+    const flags = nodePermissions(check.category, [realpathSync(root), realpathSync(installed.root)]);
     const NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ""} --import=${pathToFileURL(script).href}`;
 
     const agents = [
@@ -68,7 +73,7 @@ test("ledger/ に違反が残ったまま編集すると、導入した PostTool
     });
 
     writeFileSync(project, ledger(REQ, GROUP));
-    const result = spawnSync(join(root, "node_modules/.bin/whyline"), ["check"], { cwd: root, encoding: "utf8" });
+    const result = spawnSync(join(installed.bin, "whyline"), ["check"], { cwd: root, encoding: "utf8" });
     assert.equal(result.status, 1, result.stderr);
     const { rule, id, message, fix } = JSON.parse(result.stdout.split("\n")[0]) as Record<"rule" | "id" | "message" | "fix", string>;
     assert.equal(rule, "REQ-nwaz");
@@ -86,7 +91,7 @@ test("ledger/ に違反が残ったまま編集すると、導入した PostTool
     for (const { run } of agents) {
       const { status, stdout, stderr } = run();
       assert.deepEqual({ status, stderr }, { status: 0, stderr: "" });
-      assert.ok(hookAnswer(stdout).hookSpecificOutput.additionalContext?.includes("mise exec -- ./node_modules/.bin/whyline check"));
+      assert.ok(hookAnswer(stdout).hookSpecificOutput.additionalContext?.includes("mise exec -- whyline check"));
     }
     execFileSync("git", ["branch", "-m", "topic"], { cwd: root });
     for (const { run } of agents) {
@@ -99,10 +104,11 @@ test("ledger/ に違反が残ったまま編集すると、導入した PostTool
 
 test("対応していない Node.js で動かすと、フックのオプションを受け付けないバージョンでも、CLI と 2 つのフックが必要なバージョンを知らせる", () => {
   sandbox((root) => {
-    const manifest = join(root, "node_modules/@whyline/kit/package.json");
+    using installed = moveToMise(root);
+    const manifest = join(installed.root, "package.json");
     const pkg = JSON.parse(readFileSync(manifest, "utf8")) as { engines: { node: string } };
     const requireNode = (node: unknown) => writeFileSync(manifest, JSON.stringify({ ...pkg, engines: { node } }));
-    const check = () => spawnSync(join(root, "node_modules/.bin/whyline"), ["check"], {
+    const check = () => spawnSync(join(installed.bin, "whyline"), ["check"], {
       cwd: root, encoding: "utf8", timeout: 10_000,
     });
     const supported = check();
@@ -119,7 +125,7 @@ test("対応していない Node.js で動かすと、フックのオプショ�
     mkdirSync(hooks, { recursive: true });
     const script = join(hooks, "guard.sh");
     copyFileSync(join(KIT, "apm/.apm/hooks/guard.sh"), script);
-    const PATH = pathWithoutCue("cue", "sh");
+    const PATH = pathWithoutCue("cue", "sh", "readlink");
     writeFileSync(join(PATH, "node"), `#!/bin/sh
 case "$1" in -*) [ -z "$REJECT_OPTIONS" ] || exit "$REJECT_OPTIONS" ;; esac
 exec "$REAL_NODE" "$@"
@@ -127,8 +133,18 @@ exec "$REAL_NODE" "$@"
     function hook(reject: string, ...args: string[]) {
       return spawnSync("sh", [script, ...args], {
         cwd: root, encoding: "utf8", timeout: 10_000,
-        env: { ...process.env, PATH, REAL_NODE: process.execPath, REJECT_OPTIONS: reject },
+        env: { ...process.env, PATH: [installed.bin, PATH].join(delimiter), REAL_NODE: process.execPath, REJECT_OPTIONS: reject },
       });
+    }
+
+    // mise は、入れていないツールの名前でも shim を置く。shim は mise へのリンクなので、CLI と取り違えない。
+    const shims = join(PATH, "shims");
+    mkdirSync(shims);
+    symlinkSync("/bin/sh", join(shims, "whyline"));
+    for (const args of [[], ["edit-feedback"]]) {
+      const missing = spawnSync("sh", [script, ...args], { cwd: root, encoding: "utf8", env: { ...process.env, PATH: [shims, PATH].join(delimiter) } });
+      assert.deepEqual({ status: missing.status, stdout: missing.stdout }, { status: 1, stdout: "" });
+      assert.match(missing.stderr, /mise install/);
     }
 
     // An unrelated option error must never start the real guard without restrictions.

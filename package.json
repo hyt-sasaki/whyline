@@ -19,29 +19,23 @@
     "playwright-core": "1.57.0",
     "typescript": "7.1.2"
   },
-  "version": "0.3.0",
+  "version": "0.4.0",
   "bin": {
     "whyline": "dist/main.js"
   },
   "files": [
     "dist",
-    "config/tsconfig.json",
     "src/template",
     "rules",
-    "ledger/schema.cue",
-    "config/layers/example.test.ts"
+    "ledger/schema.cue"
   ],
   "scripts": {
-    "prepack": "node node_modules/typescript/bin/tsc -p src/tsconfig.build.json && node node_modules/typescript/bin/tsc -p config/tsconfig.build.json"
+    "prepack": "node node_modules/typescript/bin/tsc -p src/tsconfig.build.json"
   },
   "dependencies": {
     "oxc-parser": "0.163.0",
     "oxc-resolver": "11.25.0",
     "oxigraph": "0.5.13",
     "unbash": "6.0.6"
-  },
-  "exports": {
-    "./config/tsconfig.json": "./config/tsconfig.json",
-    "./config/*": "./dist/config/*"
   }
 }

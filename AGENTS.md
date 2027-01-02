@@ -38,7 +38,7 @@ TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファ�
 | 機能を足す・動きを変える計画（Issue）を書く、コードや手順書を変える、検査やテストを足す・直す | [tidy-first](.apm/skills/tidy-first/SKILL.md)・[fix-by-structure](.apm/skills/fix-by-structure/SKILL.md)・[test-audit](.apm/skills/test-audit/SKILL.md) |
 | GOAL を始める、REQ を変える、マイルストーンを終える | [計画で影響する REQ と決定を調べる](.apm/skills/issue-writing/SKILL.md#計画で影響する-req-と決定を調べる)・[機能の独立を点検する](.apm/skills/design-viewpoints/milestone-review.md) |
 
-whyline 自身の開発では、スキルに出てくる `./node_modules/.bin/whyline` は `node src/main.ts` に、`node_modules/@whyline/kit/ledger/schema.cue` は `ledger/schema.cue` に読み替える。
+whyline 自身の開発では、スキルに出てくる `whyline` のコマンドは `node src/main.ts` に、`mise where` が出すフォルダーの `ledger/schema.cue` は、このリポジトリの `ledger/schema.cue` に読み替える。
 
 ## 進め方
 
@@ -56,5 +56,5 @@ whyline 自身の開発では、スキルに出てくる `./node_modules/.bin/wh
 どの単位も Issue の終わりの条件に加えて次を満たせば終わり。
 
 - 手元で `mise run check` を通す。CI が実行するのは、その一部だけ。 <!-- RULE-k4b8 -->
-- 検査を止める変更も弱める変更もない（テストの削除、skip、閾値の緩和、検査を止めるコメント）。 <!-- RULE-d7s6 -->
+- 検査を止める変更も弱める変更もない（テストの削除、skip、閾値の緩和、検査を止めるコメント）。要らなくなったテストを消すときなど、弱める変更が要るなら、PR の本文の「弱めた検査」に省かずに並べ、理由を書いて管理者に聞く。 <!-- RULE-d7s6 -->
 - 試作（whyline-proto）のコードは写さない。参考に読むのはよい。 <!-- RULE-x9v4 -->

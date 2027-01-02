@@ -112,7 +112,7 @@ test("src/ のほかを 1 つも解析できなければ、参照があっても
   const kit = copyKit(t);
   symlinkSync(join(KIT, "node_modules"), join(kit, "node_modules"), "dir");
   const options = { tsConfig: { fileName: "tsconfig.json" }, tsPreCompilationDeps: true, doNotFollow: { path: "^(?!src/)" } };
-  writeFileSync(join(kit, "config/dependency-cruiser.mts"), "export default " + JSON.stringify({ options }));
+  writeFileSync(join(kit, "apm/config/dependency-cruiser.mts"), "export default " + JSON.stringify({ options }));
   const result = checkDeps(t, { "src/main.ts": 'import "../dev/tool.ts";' }, kit);
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stderr, /解析したモジュールが 0 件です。dev\/、acceptance\/、\.github\/workflows\/ と/);
@@ -202,20 +202,27 @@ test("コミットどうしの依存を型の import も含めて比べ、1 つ�
   assert.deepEqual(["status --porcelain", "diff", "diff --cached", "rev-parse HEAD"].map((s) => git(dir, ...s.split(" "))), before);
 });
 
-test("配布設定がない旧コミットと配布設定を継承するコミットを、手元の設定に頼らず比べる", t => {
+test("配布設定がないコミットと、別の場所にあるコミットも、手元の設定に頼らず比べる", t => {
   const dir = makeRepo(files);
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  mkdirSync(join(dir, "config"));
-  const shared = join(dir, "config/tsconfig.json");
+  mkdirSync(join(dir, "apm/config"), { recursive: true });
+  const shared = join(dir, "apm/config/tsconfig.json");
   writeFileSync(shared, "{}");
-  writeFileSync(join(dir, "tsconfig.json"), '{"extends":"./config/tsconfig.json"}');
+  writeFileSync(join(dir, "tsconfig.json"), '{"extends":"./apm/config/tsconfig.json"}');
   git(dir, "add", ".");
   git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "extend");
-  writeFileSync(shared, '{"extends":"./missing.json"}');
+  // 配布設定を別のフォルダーに移しても、移す前のコミットと比べられる（#633）。
+  mkdirSync(join(dir, "config"));
+  git(dir, "mv", "apm/config/tsconfig.json", "config/tsconfig.json");
+  writeFileSync(join(dir, "tsconfig.json"), '{"extends":"./config/tsconfig.json"}');
+  git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qam", "move");
+  writeFileSync(join(dir, "config/tsconfig.json"), '{"extends":"./missing.json"}');
 
-  const result = diff(dir, "HEAD^", "HEAD");
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout.trim(), "依存の変化なし");
+  for (const base of ["HEAD~2", "HEAD^"]) {
+    const result = diff(dir, base, "HEAD");
+    assert.equal(result.status, 0, base + result.stderr);
+    assert.equal(result.stdout.trim(), "依存の変化なし");
+  }
 });
 
 test("依存が同じなら、「依存の変化なし」の 1 行か、空の JSON だけを出す", () => {
@@ -227,9 +234,9 @@ test("依存が同じなら、「依存の変化なし」の 1 行か、空の J
 function copyKit(t: TestContext): string {
   const kit = mkdtempSync(join(tmpdir(), "whyline-cruise-kit-"));
   t.after(() => rmSync(kit, { recursive: true, force: true }));
-  mkdirSync(join(kit, "config"));
+  mkdirSync(join(kit, "apm/config"), { recursive: true });
   cpSync(join(KIT, "dev/external"), join(kit, "dev/external"), { recursive: true });
-  for (const file of ["dev/deps-diff.ts", ".dependency-cruiser.ts", "config/dependency-cruiser.mts", "package.json"]) {
+  for (const file of ["dev/deps-diff.ts", ".dependency-cruiser.ts", "apm/config/dependency-cruiser.mts", "package.json"]) {
     copyFileSync(join(KIT, file), join(kit, file));
   }
   return kit;
@@ -260,7 +267,7 @@ test("解析したモジュールが 0 件なら、「変化なし」と言わ�
   const dir = makeRepo(files);
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const kit = copyKit(t);
-  writeFileSync(join(kit, "config/dependency-cruiser.mts"), 'export default { options: { includeOnly: "^no-such-folder/" } };');
+  writeFileSync(join(kit, "apm/config/dependency-cruiser.mts"), 'export default { options: { includeOnly: "^no-such-folder/" } };');
   symlinkSync(join(KIT, "node_modules"), join(kit, "node_modules"), "dir");
 
   const result = diff(dir, "HEAD", "HEAD", kit);
