@@ -215,22 +215,25 @@ export function weakened(changes: Map<string, Change>, places: Places): Weakened
   // 別のファイルに移したテストと、題名だけを変えたテストを、消したテストと分ける。中身も変えたら、消して足したとみなす。
   const renames = new Map<string, string>();
   const equal = (one: Test, other: Test) => one.text === other.text && !swapped(one.imports, other.imports).length;
-  const take = (match: (test: Test) => boolean) => {
-    const at = added.findIndex(({ test }) => match(test));
+  // 動かないファイルに移したテストは、消したのと同じ。
+  const take = (from: string, match: (test: Test) => boolean) => {
+    const at = added.findIndex(({ path, test }) => stays(from, path) && match(test));
     return at < 0 ? undefined : added.splice(at, 1)[0];
   };
   const left = gone.filter(({ path, test }) => {
-    const same = take(other => other.name === test.name && equal(test, other));
+    const same = take(path, other => other.name === test.name && equal(test, other));
     if (!same) return true;
     skips(same.path, same.test, same.test.flags.difference(test.flags));
     if (changes.get(path)?.after === undefined && changes.get(same.path)?.before === undefined) renames.set(path, same.path);
     return false;
   });
   for (const { path, test } of left) {
-    const renamed = take(other => equal(test, other));
+    const renamed = take(path, other => equal(test, other));
+    const away = added.find(({ test: other }) => equal(test, other));
     const other = added.find(({ test: { name } }) => name === test.name);
     const swaps = other ? swapped(test.imports, other.test.imports) : [];
-    const note = other ? `。同じ題名のテストを ${other.path} に足したが、${swaps.join("、") || "中身が違う"}` : "";
+    const note = away ? `。${away.path} に移したが、動かす名前のファイルではない`
+      : other ? `。同じ題名のテストを ${other.path} に足したが、${swaps.join("、") || "中身が違う"}` : "";
     result.deletedTests.push({ text: `${path}「${test.name}」（${renamed ? `題名だけを「${renamed.test.name}」に変えた` : `${test.lines} 行${note}`}）`, path, kept: Boolean(renamed) });
     if (renamed) skips(renamed.path, renamed.test, renamed.test.flags.difference(test.flags));
   }
