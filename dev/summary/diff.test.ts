@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { gitOutput } from "../external/git.ts";
 import { createRepo } from "../issue-pr/output-diff.ts";
 import { readSource } from "./source.ts";
+import { checksLevel } from "./map.ts";
 import { display, weakened, type Change, type Weakened } from "./weakened.ts";
 
 const file = "dev/a.test.ts";
@@ -110,6 +111,25 @@ test("コメント、字下げ、足しただけのテスト、移しただけ�
   assert.deepEqual(found({ "src/a.ts": { before: "a", after: "b" }, "dev/dashboard/html.ts": { before: "a", after: "b" }, "ledger/pending/SPEC-0001.cue": { before: "" } }), {});
 });
 
+test("要点の図の枠は、消した、飛ばした、隠した検査の名前を赤で全部並べ、移しただけのものは赤にしない", () => {
+  const gone = Array.from({ length: 30 }, (_, i) => `dev/kit-tests/gone${i}.test.ts`);
+  const changes = new Map<string, Change>([
+    ...gone.map((path, i): [string, Change] => [path, { before: `test("題名 ${i}", () => {});\n` }]),
+    [file, { before: source, after: swap('test("足し算"', 'test.skip("足し算"').replace('"外側"', '"外がわ"') }],
+    ["dev/old.test.ts", { before: 'test("移す", () => { run(); });\n' }], ["dev/new.test.ts", { after: 'test("移す", () => { run(); });\n' }],
+    [".gitignore", { before: "", after: "acceptance/<a>.test.ts\n" }],
+    ["rules/a.rq", { before: "a" }],
+  ]);
+  const { body, hurt } = checksLevel(changes, [file, "dev/new.test.ts", "dev/same.test.ts"], weakened(changes));
+  const html = body.join("\n");
+  const red = [...html.matchAll(/<span class="gone">(.*?)<\/span>/g)].map(([, text]) => text);
+  assert.deepEqual(red.sort(), [...gone.map(path => `${path}（1 行）`), `${file}「足し算」（skip、3 行）`, "acceptance/&lt;a&gt;.test.ts（.gitignore）", "rules/a.rq"].sort());
+  assert.equal(hurt, true);
+  assert.equal(html.match(/<i class="gone">/g)?.length, gone.length + 2, "消したファイルと、飛ばしたテストのあるファイルのマスが赤い");
+  assert.match(html, /移したファイル、題名だけを変えたテスト：3 件/);
+  assert.match(html, /は 34。うち、消したのは 31、足したのは 1、中身を変えたのは 1</);
+});
+
 test("合否を決めるコードは、一覧に載せない表示と集計のコードを import しない", () => {
   const files = gitOutput(["ls-files", "--", "dev/*.ts", ".github/*.ts"]).split("\n").filter(path => path && !/\.test\.ts$|fixture/.test(path));
   const used = files.filter(path => !display.test(path)).flatMap(path => {
@@ -160,10 +180,19 @@ test("summary:diff は、公開する形、コマンド、要件の前後を出�
   assert.match(stdout, /- 実装待ちの印が外れた要件と仕様：1 件\n {2}- REQ-0001：後の文\n/);
   assert.match(stdout, /REQ-0001 の statement\n\n```diff\n- 前の文\n\+ 後の文\n```/);
   assert.doesNotMatch(stdout, /kept|比べられない/);
+  const figure = run("origin/main", "HEAD", "--map").stdout;
+  assert.deepEqual([...figure.matchAll(/<div class="level([^"]*)"><b>(.*?)<\/b>/g)].map(([, mark, name]) => name + mark),
+    ["インターフェース touched hurt", "動き", "検査", "要件と決定 touched"]);
+  assert.match(figure, /<span class="gone">src\/a\.ts の gone<\/span>/);
+  assert.match(figure, /変わらない（テストのファイル 0、検査の設定とコード 0）/);
+  assert.match(figure, /実装待ちの印が外れたもの：1 件<\/p>\n<div class="names"><span class="new">REQ-0001<\/span>/);
   writeFileSync(join(root, "src/main.ts"), main("使い方を出さない"));
   gitOutput([...author, "commit", "-qam", "fixture"], { cwd: root });
   const unreadable = run("HEAD", "HEAD");
   assert.equal(unreadable.status, 1, unreadable.stdout);
   assert.match(unreadable.stdout, /## インターフェース\n\n\*\*比べられない\*\*：whyline の使い方を読めません/);
   assert.match(unreadable.stdout, /## 変わった要件と決定\n\n- 実装待ちの印が外れた要件と仕様：0 件/);
+  const broken = run("HEAD", "HEAD", "--map");
+  assert.equal(broken.status, 1, broken.stdout);
+  assert.match(broken.stdout, /インターフェース<\/b><div><b class="red">比べられない<\/b>：whyline の使い方を読めません/);
 });
