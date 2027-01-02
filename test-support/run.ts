@@ -14,7 +14,7 @@ export const KIT = join(import.meta.dirname, "..");
 
 export const GOAL = `nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}`;
 // verify is "manual": with "test" and no acceptance test, REQ-0001 would be a REQ-f8py violation.
-export const REQ = `nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}`;
+export const REQ = req("REQ-0001", 'verify: "manual"');
 export const GROUP = `nodes: "GROUP-0001": {kind: "Group", title: "s", reqs: ["REQ-0001"]}`;
 
 /** A ledger file in the product repository. The schema comes from the kit. */
@@ -176,7 +176,7 @@ export const check = (cwd: string, env: { PATH?: string } = {}, kit = KIT): Run 
 export const runTests = (cwd: string, kit = KIT): Run => cli(cwd, ["test"], { kit });
 
 /** A REQ that needs an acceptance test, and a test that fails. */
-export const TESTED = `nodes: "REQ-0003": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}`;
+export const TESTED = req("REQ-0003", 'verify: "test"');
 export const failing = `import assert from "node:assert/strict";\nimport { test } from "node:test";\ntest("fails", () => { assert.equal(1, 2); });\n`;
 
 /** The pending marker for one REQ, as a file of its own under ledger/pending/. */
@@ -184,9 +184,22 @@ export const pendingMarker = (req: string) => ledger(`pending: "${req}": true`);
 
 export type Violation = { rule: string; verdict: string; id: string; message: string; fix: string };
 
-/** A specification of GOAL-0001. */
+/** A requirement of GOAL-0001 and its decision. */
+export function req(id: string, fields: string): string {
+  return `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", ${fields}}\n${decides(id)}`;
+}
+
+/** A specification of GOAL-0001 and its decision. */
 export const spec = (id: string, fields = "", statement = "s") =>
-  `nodes: "${id}": {kind: "Spec", goal: "GOAL-0001", statement: "${statement}", verify: "test"${fields && ", " + fields}}`;
+  `nodes: "${id}": {kind: "Spec", goal: "GOAL-0001", statement: "${statement}", verify: "test"${fields && ", " + fields}}\n${decides(id)}`;
+
+/** One decision for each requirement or specification: without one, it would be a REQ-cq9n violation. */
+export function decides(...ids: string[]): string {
+  return ids.map((id) => {
+    const decision = `DEC-${id[0].toLowerCase()}${id.slice(-3)}`;
+    return `nodes: "${decision}": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", depends_on: ["${id}"]}`;
+  }).join("\n");
+}
 
 /** Every line but the last is a violation; the last line is the summary. */
 export function violations(run: Run): Violation[] {

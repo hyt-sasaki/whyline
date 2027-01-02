@@ -234,7 +234,7 @@ rules: "RULE-s7pm": {
 	broken:    []
 }
 
-// 意味を保つ書き換えかどうかは人が判断する。新しい REQ を Decision が指すかは check:req-decisions で検査する。
+// 意味を保つ書き換えかどうかは人が判断する。要件と仕様を Decision が指すかは whyline check（REQ-cq9n）で検査する。
 rules: "RULE-m2p9": {
 	category:  "進め方"
 	assumes:   "project"

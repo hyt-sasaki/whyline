@@ -1,7 +1,7 @@
 // Helper for SPEC-m8kt and SPEC-r5ye: is GOAL-0001 finished? `query roadmap` answers while it is active, `check` once it is done.
 import assert from "node:assert/strict";
 import { query } from "./query.ts";
-import { check, ledger, makeRepo, pendingMarker, violations } from "./run.ts";
+import { check, ledger, makeRepo, pendingMarker, req, violations } from "./run.ts";
 
 type Case = { lines: string[]; confirmed?: string[]; pending?: string };
 
@@ -11,7 +11,7 @@ export function completion({ lines, confirmed = [], pending }: Case): { finished
     "ledger/ledger.cue": ledger(
       `nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "${status}", metric: "m", budget: "b", done_when: ["REQ-0001"], confirmed: ${JSON.stringify(confirmed)}}`,
       `nodes: "GOAL-0002": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}`,
-      `nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}`,
+      req("REQ-0001", 'verify: "test"'),
       ...lines,
     ),
     "acceptance/REQ-0001.a.test.ts": "", "acceptance/SPEC-0001.a.test.ts": "",

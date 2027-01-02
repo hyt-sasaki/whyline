@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { KIT, ledger, mise, pendingMarker } from "./run.ts";
+import { KIT, decides, ledger, mise, pendingMarker } from "./run.ts";
 
 test("受け入れテストが落ちるか、実装待ちの印を消し忘れていると、mise run check が止まる", (t) => {
   const sandbox = mise(KIT, "run", "sandbox", "--keep");
@@ -21,7 +21,8 @@ test("受け入れテストが落ちるか、実装待ちの印を消し忘れ�
   writeFileSync(join(dir, "ledger/product.cue"), ledger(
     `nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}`,
     `nodes: "GROUP-0001": {kind: "Group", title: "s", reqs: ["REQ-0001"]}`,
-    `nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}`));
+    `nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}`,
+    decides("REQ-0001")));
 
   acceptance(2);
   const passing = check();
