@@ -15,7 +15,7 @@ test("whyline のテスト、手で動かすテスト、検査の設定とコー
   }
   for (const path of ["dev/a.test.ts", ".github/workflows/a.test.ts", "dev/tasks/dashboard/dashboard.browser.ts"]) assert.ok(places.runs(path), path);
   for (const path of ["docs/a.test.ts", "fixtures/SPEC-0001/bad.json"]) assert.ok(!places.runs(path), path);
-  for (const path of [".dependency-cruiser.ts", "mise.toml", ".gitattributes", "rules/a.rq", "dev/tasks/lint/check-lint-suppressions.ts", "dev/modules/external/test-time.sh", "dev/modules/merge/turn.ts"]) {
+  for (const path of [".dependency-cruiser.ts", "mise.toml", ".gitattributes", "rules/a.rq", "dev/tasks/lint/check-lint-suppressions.ts", "dev/modules/external/test-time.sh", "dev/modules/merge/turn.ts", "apm/.apm/skills/whyline-explainer/scripts/weakened.ts"]) {
     assert.ok(places.setting(path) && !places.test(path), path);
   }
   for (const path of ["src/a.ts", "dev/tasks/dashboard/html.ts", "dev/tasks/weekly/weekly-priority.ts", "dev/README.md", "ledger/reqs.cue", "docs/a.md"]) {

@@ -8,6 +8,8 @@ const testSide = /^(?:acceptance|test-support|fixtures|scenarios|dev\/kit-tests)
 export const settingPaths = [
   "rules/", "policy/", "config/", "apm/config/", ".github/", ".codex/", ".claude/settings.json", "ledger/paths.cue", "ledger/schema.cue",
   "mise.toml", "mise.lock", "hk.pkl", "oxlint.config.ts", "oxlint-suppressions.json", ".dependency-cruiser.ts", "tsconfig.json", "package.json",
+  // 解説の検査と、弱めた検査を見つける処理。whyline 自身も、配るファイルを使う。
+  "apm/.apm/skills/whyline-explainer/scripts/",
 ];
 // dev/ は、合否を決めるコードと見分けられないものを全部載せる。除くのは、合否に関わらない表示と集計だけ。
 // 自動マージの判断は dev/modules/ にあるので、ページのコードはすべて除ける。
