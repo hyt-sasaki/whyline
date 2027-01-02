@@ -7,7 +7,7 @@ import { gitOutput, localGit, mergeBase, noGitPrompt } from "./external/git.ts";
 import { graphql, isReplyUrl } from "./github/api.ts";
 import { sha } from "./github/responses.ts";
 import { idFormat } from "./id-format.ts";
-import { changedTests, savingsLabel, savingsThreshold, timeLabel } from "./tests-time.ts";
+import { changedChecks, savingsLabel, savingsThreshold, separateJobLabel, timeLabel } from "./tests-time.ts";
 
 const bodyQuery = `query($number: Int!) {
   repository(owner: "hyt-sasaki", name: "whyline") {
@@ -241,7 +241,16 @@ export async function pullMessages(body: string, kinds: unknown) {
   return { summary, warning };
 }
 
-export async function timeWarning(body: string, date: Date): Promise<string | undefined> {
+// Three times per check, in the order of the same runs. Each added check must finish before one other check in every run.
+function finishesFirst(text: string, tasks: string[]): boolean {
+  const rows = new Map([...text.matchAll(/([\w:-]+) (\d+(?:\.\d+)?)・(\d+(?:\.\d+)?)・(\d+(?:\.\d+)?) 秒/g)]
+    .map(([, name, ...times]) => [name, times.map(Number)]));
+  return [...rows].some(([name, longest]) => !tasks.includes(name) &&
+    tasks.every(task => rows.get(task)?.every((seconds, i) => seconds < longest[i])));
+}
+
+/** tasks は、GitHub で新しく動くか、コマンドが変わった検査の名前。 */
+export async function timeWarning(body: string, date: Date, tasks: string[] = []): Promise<string | undefined> {
   const { marked } = await import("marked");
   // Ignore examples in code blocks and quotes, and remove comments before looking for either label.
   const line = marked.lexer(body).flatMap(t => {
@@ -249,8 +258,9 @@ export async function timeWarning(body: string, date: Date): Promise<string | un
     return t.tokens.map(part => part.type === "html" || part.type === "del" ? " " : part.raw).join("").split("\n");
   }).map(text => text.trimStart()).find(text => text.startsWith(timeLabel));
   const total = line?.slice(timeLabel.length).match(/^\s*(?:見積もり\s*)?([+-]?\d+(?:\.\d+)?)\s*CPU\s*秒/);
-  if (!line || !total) {
-    return `警告: 対象のテストが変わります。PR 本文に mise run tests:time の最後の「${timeLabel}」の 1 行を貼り、見積もりなら秒数と起動回数を記入してください。`;
+  const missing = tasks.filter(task => !line?.includes(task + " "));
+  if (!line || !total || missing.length) {
+    return `警告: ${missing.length ? `GitHub で動く検査が増えるか変わります（${missing.join("、")}）` : "対象のテストが変わります"}。PR 本文に mise run tests:time の最後の「${timeLabel}」の 1 行を貼り、見積もりなら秒数と起動回数を記入してください。`;
   }
   if (Number(total[1]) < savingsThreshold) return;
 
@@ -261,10 +271,15 @@ export async function timeWarning(body: string, date: Date): Promise<string | un
   for (const [, used] of savings.matchAll(/#[1-9]\d*（(\d+(?:\.\d+)?)）/g)) {
     if (Number(used) > 0) return;
   }
+  // A separate job hides only the added checks. Tests that grew still need savings.
+  const [results, jobs = ""] = line.split(separateJobLabel);
+  const added = tasks.reduce((sum, task) => sum + Number(results.split(task + " ")[1]?.match(/^[+-]?\d+(?:\.\d+)?/)?.[0] ?? 0), 0);
+  if (tasks.length && Number(total[1]) - added < savingsThreshold && finishesFirst(jobs, tasks)) return;
   const exception = date < new Date("2027-01-10T00:00:00+09:00");
   if (exception && savings.includes("#400（記録）")) return;
   return `警告: ${savingsThreshold} CPU 秒以上増えます。「${timeLabel}」の行の「${savingsLabel}」に、` +
     "短くした PR を #番号（使う分）の形で書くか、管理者の返事へのリンクを貼ってください。" +
+    (tasks.length ? `足した検査が別のジョブで先に終わるなら、代わりに「${separateJobLabel}」に、足した検査といちばん長い検査の 3 回の秒数を「${tasks[0]} 80・82・79 秒」の形で書けます。` : "") +
     (exception ? "2027-01-09（日本時間）までにマージする例外は #400（記録）と書けます。" : "");
 }
 
@@ -287,12 +302,12 @@ async function check([number, ...extra]: string[]): Promise<void> {
       console.warn("変更の種類を確認できませんでした。git fetch origin main で手元を更新し、PR の両コミットと whyline route の出力を確認してください。");
     }
     try {
-      if (base && changedTests(process.cwd(), base, ref).length) {
-        const warning = await timeWarning(item.body, new Date());
-        if (warning) console.warn(warning);
-      }
-    } catch {
-      console.warn("検査の時間を確認できませんでした。PR の両コミットを取得し、mise run tests:time で対象のテストを確認してください。");
+      const changes = base ? changedChecks(process.cwd(), base, ref) : [];
+      const warning = changes.length && await timeWarning(item.body, new Date(), changes.filter(c => c.task && c.after).map(c => c.path));
+      if (warning) console.warn(warning);
+    } catch (error) {
+      console.warn(`検査の時間を確認できませんでした。${error instanceof Error ? error.message + "\n" : ""}`
+        + "PR の両コミットを取得し、mise run tests:time で対象のテストを確認してください。");
     }
   }
   const { rules, warnings } = readWordRules();
