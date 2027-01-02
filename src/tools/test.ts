@@ -15,6 +15,8 @@ export const meta = { name: "test", category: "glue", usage: "whyline test" } as
 
 /** 実装待ちの行に書く理由の長さの上限。 */
 const MAX_REASON = 200;
+/** 同じ理由でまとめた行に書く、テストの名前の数の上限。 */
+const MAX_NAMES = 3;
 const oneLine = (text: string) => text.replace(/\r\n?|\n/g, " ");
 
 // The last error that Node printed, without its stack. A test can print lines of its own before it.
@@ -161,6 +163,8 @@ async function test(args: string[]): Promise<number> {
     } else if (waiting && outcomes.length === 0) {
       row("実際に失敗するテストがありません", "実装待ちの振る舞いを確かめるテストを実行してください");
     }
+    /** 実装待ちのテストの名前を、失敗した理由ごとに、出た順に集める。 */
+    const waitingFor = new Map<string, string[]>();
     for (const outcome of outcomes) {
       if (outcome.result === "skip" || outcome.result === "todo") {
         entries.push({
@@ -173,7 +177,8 @@ async function test(args: string[]): Promise<number> {
       } else if (outcome.result === "pass") {
         if (waiting) row(`実装待ちのテスト「${outcome.name}」が通りました`, `実装済みなら ${pendingMarker(id).path} を削除し、未実装ならテストを直してください`);
       } else if (outcome.result === "fail" && waiting && typeError === undefined) {
-        row(`実装待ちのテスト「${oneLine(outcome.name)}」が失敗しました: ${shorten(oneLine(outcome.detail ?? ""), MAX_REASON)}`, "実装でテストを通し、実装待ちの印を外してください", "pending");
+        const reason = shorten(oneLine(outcome.detail ?? ""), MAX_REASON);
+        waitingFor.set(reason, [...waitingFor.get(reason) ?? [], `「${oneLine(outcome.name)}」`]);
       } else if (outcome.result === "error" || !waiting) {
         const marker = req === undefined ? undefined : pendingMarker(req);
         implemented ??= implementedAtBase(ruleReq);
@@ -186,6 +191,11 @@ async function test(args: string[]): Promise<number> {
           : [load, mark].filter(Boolean).join("。そのうえで、") || "テストの失敗を確認し、原因を直してください";
         row(`テスト「${outcome.name}」が失敗しました${statement === undefined ? "" : `（${id}：${statement}）`}: ${outcome.detail}`, fix);
       }
+    }
+    for (const [reason, names] of waitingFor) {
+      const more = names.length - MAX_NAMES;
+      const which = names.length === 1 ? `${names[0]}が` : ` ${names.length} 件（${names.slice(0, MAX_NAMES).join("")}${more > 0 ? `ほか ${more} 件` : ""}）が、同じ理由で`;
+      row(`実装待ちのテスト${which}失敗しました: ${reason}`, "実装でテストを通し、実装待ちの印を外してください", "pending");
     }
     return entries;
   }
