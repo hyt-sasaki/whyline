@@ -27,7 +27,8 @@
     "dist",
     "src/template",
     "rules",
-    "ledger/schema.cue"
+    "ledger/schema.cue",
+    "apm/.apm/instructions/whyline.instructions.md"
   ],
   "scripts": {
     "prepack": "node node_modules/typescript/bin/tsc -p src/tsconfig.build.json"
