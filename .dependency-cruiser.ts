@@ -5,7 +5,7 @@ import extractTSConfig from "dependency-cruiser/config-utl/extract-ts-config";
 import { parseSync } from "oxc-parser";
 import shared from "./apm/config/dependency-cruiser.mts";
 import { gitOutput } from "./dev/modules/external/git.ts";
-import { eitherExternal, noNetwork, useExternal } from "./dev/modules/external/partners.ts";
+import { eitherExternal, explainer, noNetwork, useExternal } from "./dev/modules/external/partners.ts";
 
 const { options: sharedOptions } = shared;
 // fixtures/project/ と scenarios/ は利用者のリポジトリのサンプルなので、whyline 自身の規則を当てない。
@@ -19,8 +19,6 @@ const options = {
 
 // 外部を呼ぶ処理を集める途中も、例外は相手ごとに限る（#131）。末尾が / の場所だけ配下も含む。
 const workflows = ".github/workflows/";
-// 配る解説スキルのコマンド。1 つだけで入るので、src/ も dev/ も使わない（DEC-8zps）。
-const explainer = "apm/.apm/skills/whyline-explainer/scripts/";
 const exceptions = {
   "node:child_process": [
     "src/main.ts", "src/kernel/changes.ts", "src/tools/test.ts", "dev/", "apm/.apm/hooks/", explainer, "apm/config/layers/",

@@ -18,7 +18,8 @@ export type Partner = {
 };
 
 const workflows = ".github/workflows/";
-const explainer = "apm/.apm/skills/whyline-explainer/scripts/";
+// 配る解説スキルのコマンド。1 つだけで入るので、src/ も dev/ も使わない（DEC-8zps）。
+export const explainer = "apm/.apm/skills/whyline-explainer/scripts/";
 const policy = "fixtures/policy.test.ts";
 const layers = "scenarios/UC-16.keep-a-chosen-structure-rule/01-choose-rule.patch";
 
