@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { browserOptions, cannotOpenPage } from "./check-browser.ts";
 
@@ -18,7 +20,7 @@ test("非 root と uid を取得できない環境では明示的な許可があ
 });
 
 test("CI では、入っている Google Chrome をサンドボックスの中で使い、起動できなくても検査を飛ばさない", async () => {
-  const env = { CI: "true" };
+  const env = { CHECK_IN_CI: "true" };
   assert.deepEqual(browserOptions(1001, env), { executablePath: undefined, channel: "chrome", chromiumSandbox: true, timeout: 15_000 });
   assert.equal(await cannotOpenPage(1001, { ...env, EXPLAINER_CHROMIUM: "/nonexistent/chromium" }), undefined);
 });
@@ -26,4 +28,12 @@ test("CI では、入っている Google Chrome をサンドボックスの中�
 test("手元では、ブラウザーがないときと root のときに、画面の検査を動かせない理由を返す", async () => {
   assert.match(await cannotOpenPage(1000, { EXPLAINER_CHROMIUM: "/nonexistent/chromium" }) ?? "", /nonexistent/);
   assert.match(await cannotOpenPage(0, {}) ?? "", /^root では/);
+});
+
+test("check:dev-tools は、CI で動いていることをテストに渡す", () => {
+  const mise = readFileSync(new URL("../../mise.toml", import.meta.url), "utf8");
+  const [, environment] = /^\[tasks\."check:dev-tools"\]\n(?:description|#).*\n(?:#.*\n)*run = "(.*?)\{\{/m.exec(mise) ?? assert.fail("mise.toml に check:dev-tools がありません");
+  const pass = (ci: string) => execFileSync("sh", ["-c", `${environment} "${process.execPath}" -p process.env.CHECK_IN_CI`], { encoding: "utf8", env: { ...process.env, CI: ci } });
+  assert.equal(pass("true"), "true\n");
+  assert.equal(pass(""), "\n");
 });

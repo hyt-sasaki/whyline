@@ -1,7 +1,7 @@
 import { chromium, type Page } from "playwright-core";
 
-// CI のサービスが入れる環境変数。手元では入っていない。
-const inCi = (env: NodeJS.ProcessEnv) => env.CI === "true";
+// check:dev-tools はテストから CI を外すので、元の値を CHECK_IN_CI で受け取る（mise.toml）。手元では空。
+const inCi = (env: NodeJS.ProcessEnv) => env.CHECK_IN_CI === "true";
 
 export function browserOptions(uid: number | undefined, env: NodeJS.ProcessEnv) {
   const root = uid === 0;
