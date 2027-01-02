@@ -59,7 +59,8 @@ const directions = {
   "dev/kit-tests/": ["dev/", "src/"],
   "dev/": ["dev/external/", "src/kernel/", workflows],
   "fixtures/": ["src/kernel/"],
-  "acceptance/": ["dev/", "src/"],
+  "acceptance/": ["test-support/", "dev/", "src/"],
+  "test-support/": [],
 };
 const testFile = "\\.test\\.ts$";
 const move = "両方で使う処理は、どちらからも使える場所に移す。";
@@ -72,12 +73,12 @@ const directionRules = Object.entries(directions).map(([place, allowed]) => {
     comment: `${place} から使ってよいのは${allowed.length ? " " + allowed.join("、") : "同じ場所の中だけ"}。${move}`,
     from: { path: own },
     // ルート直下の設定ファイルは対象にしない。*.test.ts は no-test-import が調べる。
-    to: { path: "/", pathNot: [own, ...at(allowed), testFile, ...(place.startsWith("dev/") ? ["^acceptance/"] : [])], dependencyTypes: ["local"] },
+    to: { path: "/", pathNot: [own, ...at(allowed), testFile, ...(place.startsWith("dev/") ? ["^test-support/", "^acceptance/"] : [])], dependencyTypes: ["local"] },
   };
 });
 const unlisted = { name: "unlisted-place", severity: "error" };
 // 外部の相手の規則は、受け入れテストと dev/ のテストには当てない。
-const tests = "^(?:acceptance/|dev/.*" + testFile + ")";
+const tests = "^(?:acceptance/|test-support/|dev/.*" + testFile + ")";
 const external = "^(?:src|dev)/external/";
 const packages = "(?:^|/)node_modules/";
 const reexport = { name: "no-external-reexport", severity: "error" };
@@ -118,14 +119,14 @@ const ruleSet = {
   options,
   forbidden: [
     ...directionRules,
-    // dev/ のテストは、準備の関数を移すまで acceptance/ を使える。移したら、この規則と上の ^acceptance/ を消す（#535 の作業 2）。
-    {
-      name: "from-dev-to-acceptance",
+    // dev/ のテストは、import を test-support/ に替えるまで acceptance/ を使える。替えたら、下と上の ^acceptance/ を消す（#535 の作業 2）。
+    ...["test-support/", "acceptance/"].map(place => ({
+      name: "from-dev-to-" + place,
       severity: "error",
-      comment: "acceptance/ は dev/ から使わない。" + move,
+      comment: `${place} は、dev/ のテストではないファイルから使わない。${move}`,
       from: { path: "^dev/", pathNot: testFile },
-      to: { path: "^acceptance/", pathNot: testFile },
-    },
+      to: { path: "^" + place, pathNot: testFile },
+    })),
     {
       name: "no-test-import",
       severity: "error",

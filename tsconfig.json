@@ -5,5 +5,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["src", "dev", "fixtures", "acceptance", ".github/workflows"]
+  "include": ["src", "dev", "fixtures", "acceptance", "test-support", ".github/workflows"]
 }
