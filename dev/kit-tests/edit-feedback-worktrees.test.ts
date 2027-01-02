@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { GOAL, GROUP, KIT, REQ, ledger, makeRepo } from "../../acceptance/run.ts";
+import { afterEditAnswer } from "../../src/external/agent-hook.ts";
 import { FEEDBACK_MS } from "../../src/kernel/edit-hook.ts";
 
 test("編集のあと、別の worktree のファイルなら、そこを調べる。調べられなければ、フックの制限時間の前に理由を知らせる", (t) => {
@@ -28,7 +29,7 @@ test("編集のあと、別の worktree のファイルなら、そこを調べ�
       cwd: root, env: { ...process.env, PATH }, encoding: "utf8", timeout: 20_000,
       input: JSON.stringify({ cwd: root, hook_event_name: "PostToolUse", tool_name: "apply_patch", tool_input: { command } }),
     });
-    return { status, stderr, told: stdout && JSON.parse(stdout).hookSpecificOutput.additionalContext as string };
+    return { status, stderr, told: stdout && afterEditAnswer(stdout) };
   };
 
   const both = feedback([root, broken, emptied]);
@@ -43,7 +44,7 @@ test("編集のあと、別の worktree のファイルなら、そこを調べ�
   assert.deepEqual([failed.status, failed.told], [1, ""]);
   assert.match(failed.stderr, new RegExp(`^cannot evaluate: 別の worktree（${RegExp.escape(emptied)}）で判定できません。`));
 
-  const [{ hooks: [{ timeout }] }] = JSON.parse(readFileSync(join(KIT, "apm/.apm/hooks/guard.json"), "utf8")).hooks.PostToolUse;
+  const { hooks: { PostToolUse: [{ hooks: [{ timeout }] }] } } = JSON.parse(readFileSync(join(KIT, "apm/.apm/hooks/guard.json"), "utf8")) as { hooks: { PostToolUse: [{ hooks: [{ timeout: number }] }] } };
   assert.ok(FEEDBACK_MS < timeout * 1_000, "フックが止められる前に答える");
   const late = feedback([broken], `${slowBin}:${process.env.PATH}`);
   assert.deepEqual([late.status, late.told], [1, ""]);

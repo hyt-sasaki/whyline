@@ -58,7 +58,7 @@ async function editFeedback() {
     here ? violationsHere(share) : "",
   ]);
   const found = answers.flatMap((answer) => answer.status === "fulfilled" && answer.value ? [answer.value] : []);
-  const failed = answers.flatMap((answer) => answer.status === "rejected" ? [answer.reason] : []);
+  const failed = answers.flatMap((answer) => answer.status === "rejected" ? [answer.reason as Error] : []);
   // エージェントが読むのは標準出力だけなので、違反があれば、調べられなかった理由も一緒に出す。
   if (found.length) console.log(notifyAfterEdit([...found, ...failed.map(({ message }) => message)].join("\n\n")));
   else if (failed.length) throw failed.length === 1 ? failed[0] : new Error(failed.map(({ message }) => message).join("\n"));
