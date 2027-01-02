@@ -70,7 +70,7 @@ function checkHtml(snapshot: string, base: string, head: string): ExplainerRepor
   process.stderr.write(result.stderr ?? "");
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error("explainer の検査が通らなかったため、載せませんでした。");
-  return JSON.parse(readFileSync(report, "utf8"));
+  return JSON.parse(readFileSync(report, "utf8")) as ExplainerReport;
 }
 
 function checkSameValues(html: string, base: string, head: string): void {

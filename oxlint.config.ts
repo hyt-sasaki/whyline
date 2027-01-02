@@ -1,11 +1,6 @@
 import { defineConfig } from "oxlint";
 import tsconfig from "./tsconfig.json" with { type: "json" };
 
-// JSON.parse の戻り値のように、any と書かなくても型の確認が外れる所を落とす。
-const unsafeAny = ["argument", "assignment", "call", "member-access", "return"].map(name => `typescript/no-unsafe-${name}`);
-// まだ直していないファイル。行を足さない。直したら消し、空になったら一覧も消す（#572）。
-const notFixedYet = ["dev/tasks/pr-check/artifacts-put.ts"];
-
 export default defineConfig({
   ignorePatterns: ["**/*", "!/.dependency-cruiser.ts",
     ...tsconfig.include.filter(path => !path.endsWith(".ts")).map(dir => `!/${dir}/**/*.{ts,tsx,cts,mts}`)],
@@ -16,7 +11,8 @@ export default defineConfig({
   rules: {
     "whyline/japanese-test-title": "error",
     "typescript/no-explicit-any": "error",
-    ...Object.fromEntries(unsafeAny.map(rule => [rule, "error"])),
+    // JSON.parse の戻り値のように、any と書かなくても型の確認が外れる所を落とす。
+    ...Object.fromEntries(["argument", "assignment", "call", "member-access", "return"].map(name => [`typescript/no-unsafe-${name}`, "error"])),
     "import/no-commonjs": ["error", { allowConditionalRequire: false }],
     "no-restricted-imports": ["error", {
       patterns: [{
@@ -44,8 +40,5 @@ export default defineConfig({
     // import した名前の再公開を止める。export … from は check:deps が検出する。
     files: ["src/external/**", "dev/modules/external/**"],
     rules: { "unicorn/prefer-export-from": "error" },
-  }, {
-    files: notFixedYet,
-    rules: Object.fromEntries(unsafeAny.map(rule => [rule, "off"])),
   }],
 });
