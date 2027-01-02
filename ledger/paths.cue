@@ -36,6 +36,9 @@ paths: {
 	"package.json":            "hard"
 	"package-lock.json":       "hard"
 	"apm/apm.yml":             "hard" // package.json と同じバージョンを書く。上げるときは同じ PR で変える
+	// 解説のスキルが使う部品のバージョン。package.json とそろえるので、同じ PR で変える
+	"apm/.apm/skills/whyline-explainer/scripts/package.json":      "hard"
+	"apm/.apm/skills/whyline-explainer/scripts/package-lock.json": "hard"
 	"tsconfig.json":           "hard"
 	"oxlint.config.ts":        "hard"
 	"oxlint-suppressions.json": "hard"

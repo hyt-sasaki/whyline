@@ -25,7 +25,7 @@ const exceptions = {
     "fixtures/id-body.test.ts", "fixtures/policy.test.ts", workflows + "required-checks.ts", workflows + "ruleset-apply.ts",
     workflows + "check-workflows.test.ts", workflows + "ruleset-apply.test.ts",
   ],
-  "node:module": ["dev/tasks/pr-check/deps-diff.ts"],
+  "node:module": [],
   oxigraph: ["src/kernel/graph.ts", "src/tools/query.ts"],
   "oxc-parser": ["src/kernel/source-paths.ts", explainer, "dev/tasks/lint/check-lint-comments.ts", ".dependency-cruiser.ts"],
   "oxc-resolver": ["src/kernel/source-paths.ts", explainer],

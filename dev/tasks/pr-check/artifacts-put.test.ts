@@ -26,9 +26,7 @@ function run(t: TestContext, name: string, body: string, checkExit = "0", report
     writeFileSync(join(dir, "pull-" + number), JSON.stringify(pull));
   }
   stub("mise", `printf "%s" "$*" > "$TEST_DIR/check-call"
-test "$5" = --report
-printf "%s" "$TEST_REPORT" > "$6"
-if [ "$TEST_FIXES" != 0 ]; then printf "<table>基準</table>" >> "$4"; fi
+printf "途中の出力\\n%s\\n" "$TEST_REPORT"
 exit "$TEST_CHECK_EXIT"`);
   stub("gh", `echo "$*" >> "$TEST_DIR/gh-calls"
 if [ "$2" = --hostname ]; then
@@ -52,7 +50,7 @@ done`);
   const { status, stderr } = spawnSync(process.execPath, [cli, "1", name, file], {
     cwd: repo?.cwd, encoding: "utf8",
     env: { ...process.env, PATH: dir + ":" + process.env.PATH, TEST_DIR: dir,
-      TEST_HEAD: repo?.head ?? head, TEST_BASE: repo?.base ?? base, TEST_CHECK_EXIT: checkExit, TEST_FIXES: String(report?.fixes.length ?? 0),
+      TEST_HEAD: repo?.head ?? head, TEST_BASE: repo?.base ?? base, TEST_CHECK_EXIT: checkExit,
       TEST_REPORT: JSON.stringify({ fixes: report?.fixes ?? [], figure: report?.figure ?? null, gone: report?.gone ?? [] }) },
   });
   return { status, stderr, dir, file };
@@ -76,6 +74,21 @@ test("載せるタスクは検査が失敗したら PUT せず、成功した本
   assert.equal(readFileSync(pass.file, "utf8"), html);
 });
 
+test("結合の図に照らし合わせる線があれば、分かれた所と変更後のコミットを検査に渡す", t => {
+  const dir = mkdtempSync(join(tmpdir(), "whyline-range-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cwd = join(dir, "repo");
+  createRepo(cwd, { base: { "a.txt": "a\n" }, change: { "a.txt": "b\n" } });
+  const repo = { cwd, base: git(cwd, "rev-parse", "origin/main"), head: git(cwd, "rev-parse", "HEAD") };
+  const call = (html: string) => {
+    const result = run(t, "explainer", html, "0", undefined, repo);
+    assert.equal(result.status, 0, result.stderr);
+    return readFileSync(join(result.dir, "check-call"), "utf8").split("explainer.html")[1];
+  };
+  assert.equal(call("<svg data-deps-map></svg>"), ` --deps ${repo.base} ${repo.head}`);
+  assert.equal(call("<svg></svg>"), "");
+});
+
 test("PR の本文の「要点」が足りないか、番号が図と違えば、説明ページを載せない", t => {
   const names = ["変わった動き", "弱めた検査", "インターフェース", "次に予定している変更", "AI が自分で決めたこと", "変わった要件と決定"];
   const put = (body: string) => run(t, "explainer", "<p>要点</p>", "0", { fixes: [], figure: [1], pulls: { 1: { ...pull(1, "main", "open"), body } } });
@@ -95,7 +108,7 @@ const pull = (number: number, ref: string, state: "open" | "merged" | "closed", 
   stack: position ? { id, position } : null,
 });
 
-test("直す PR は、main 向けも同じ Stack の何段上でも、開いているかマージ済みなら差し込み後の解説を載せる", t => {
+test("直す PR は、main 向けも同じ Stack の何段上でも、開いているかマージ済みなら解説を載せる", t => {
   const html = "<p>結合</p>";
   const result = run(t, "explainer", html, "0", {
     fixes: ["2", "3", "4", "5", "6"],
@@ -109,7 +122,7 @@ test("直す PR は、main 向けも同じ Stack の何段上でも、開いて�
   const calls = readFileSync(join(result.dir, "gh-calls"), "utf8");
   for (const number of [1, 2, 3, 4, 5, 6]) assert.match(calls, new RegExp(`GET .*/pulls/${number}\\n`));
   assert.equal(readFileSync(join(result.dir, "uploaded"), "utf8"),
-    `${html}<table>基準</table>\n<!-- explainer-check: ok ${head} -->\n`);
+    `${html}\n<!-- explainer-check: ok ${head} -->\n`);
   assert.equal(readFileSync(result.file, "utf8"), html);
 });
 

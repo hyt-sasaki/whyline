@@ -1,27 +1,16 @@
-import { existsSync, lstatSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempDisposableSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readCue } from "../../modules/external/cue.ts";
 import { changedFiles, extractArchive, gitOutput, mergeBase } from "../../modules/external/git.ts";
-import { commands, compareEntries, declarations, interfaceOf, type Entries, type EntryDiff } from "./interface.ts";
-import { behaviorLevel, checksLevel, decisionsLevel, interfaceLevel, map } from "./map.ts";
-import { headings, lostChecks, pendingMarker, weakened, type Change } from "./weakened.ts";
+import {
+  checksLevel, compareEntries, decisionsLevel, figure, headings, lostChecks, nodes, pendingMarker, weakened, type Change, type EntryDiff,
+} from "../../../apm/.apm/skills/whyline-explainer/scripts/public.ts";
+import { commands, declarations, interfaceOf } from "./interface.ts";
+import { behaviorLevel, interfaceLevel } from "./map.ts";
+import { places } from "./places.ts";
 
 // 利用者に渡す文、ひな型、ルール、共有の設定。中身の意味は機械では読めないので、変えた量だけを出す。
 const delivered = ["apm/", "src/template/", "rules/", "README.md"];
-
-/** 要件、仕様、決定などを、ID と欄ごとに分ける。 */
-function nodes(dir: string): Entries {
-  const ledger = join(dir, "ledger");
-  const entries: Entries = new Map();
-  if (!existsSync(ledger)) return entries;
-  const files = readdirSync(ledger, { encoding: "utf8" }).filter(file => file.endsWith(".cue")).map(file => join("ledger", file));
-  const found = readCue([...files, "-e", "nodes", "--out", "json"], { cwd: dir, maxBuffer: 32 * 1024 * 1024 }) as Record<string, Record<string, unknown>>;
-  for (const [id, node] of Object.entries(found)) {
-    for (const [field, value] of Object.entries(node)) entries.set(`${id} の ${field}`, typeof value === "string" ? value : JSON.stringify(value));
-  }
-  return entries;
-}
 
 const list = (title: string, items: string[]) => [`- ${title}：${items.length} 件`, ...items.map(item => "  - " + item)];
 const entry = ({ name, text }: { name: string; text: string }) => `${name}：\`${text}\``;
@@ -64,7 +53,7 @@ export function lostNames(base: string, head: string): string[] {
   if (!changedFiles({}, from, head).size) return [];
   using tmp = mkdtempDisposableSync(join(tmpdir(), "whyline-summary-"));
   const { changes } = readChanges(from, head, tmp.path);
-  return Object.values(lostChecks(changes, weakened(changes))).flat().map(({ text }) => text);
+  return Object.values(lostChecks(changes, weakened(changes, places))).flat().map(({ text }) => text);
 }
 
 /** 2 つのコミットを比べ、文か、「要点」の図の枠（asMap）にして返す。 */
@@ -79,25 +68,30 @@ export function summary(base: string, head: string, asMap = false): string {
   }));
   // 実装する PR は台帳の文を変えない。何を実装したかは、外した印の ID で見せる。
   const done = [...changes].flatMap(([path, change]) => change.after === undefined && pendingMarker.exec(path)?.[1] || []);
-  if (asMap) return map(changes.keys(), {
-    interface: () => {
-      const now = commands(after);
-      return interfaceLevel(compareEntries(commands(before), now), [...now.keys()], sent, changes);
-    },
-    behavior: () => {
-      const now = declarations(after);
-      return behaviorLevel(compareEntries(declarations(before), now), now.size);
-    },
-    checks: () => checksLevel(changes, gitOutput(["ls-tree", "-r", "-z", "--name-only", head]).split("\0").filter(Boolean), weakened(changes)),
-    decisions: () => {
-      const [old, now] = [nodes(before), nodes(after)];
-      return decisionsLevel(compareEntries(old, now), [...old.keys()], [...now.keys()], done, changes);
-    },
-  });
+  if (asMap) {
+    const { html, unread } = figure(changes.keys(), {
+      interface: () => {
+        const now = commands(after);
+        return interfaceLevel(compareEntries(commands(before), now), [...now.keys()], sent, changes);
+      },
+      behavior: () => {
+        const now = declarations(after);
+        return behaviorLevel(compareEntries(declarations(before), now), now.size);
+      },
+      checks: () => checksLevel(changes, gitOutput(["ls-tree", "-r", "-z", "--name-only", head]).split("\0").filter(Boolean), weakened(changes, places), places),
+      decisions: () => {
+        const [old, now] = [nodes(before), nodes(after)];
+        return decisionsLevel(compareEntries(old, now), [...old.keys()], [...now.keys()], done, changes);
+      },
+    });
+    // 読めない段は「比べられない」と出し、ほかの段は出す。
+    if (unread.length) process.exitCode = 1;
+    return html;
+  }
   return [
     `比べたコミット：${from} → ${gitOutput(["rev-parse", head]).trim()}`,
     section("弱めた検査", () => {
-      const found = weakened(changes);
+      const found = weakened(changes, places);
       return Object.entries(headings).flatMap(([key, title]) => list(title, found[key as keyof typeof headings].map(({ text }) => text)));
     }),
     section("インターフェース", () => [

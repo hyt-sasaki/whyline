@@ -48,7 +48,7 @@ export const partners: Partner[] = [
   { name: "シェル", commands: ["/bin/sh"], places: [] },
   { name: "whyline", commands: ["whyline"], places: ["apm/.apm/hooks/"] },
   { name: "Oxlint", places: ["dev/tasks/lint/check-lint-comments.ts", "mise.toml"] },
-  { name: "dependency-cruiser", places: ["dev/tasks/pr-check/deps-diff.ts", layers] },
+  { name: "dependency-cruiser", places: [layers] },
 ];
 
 export const useExternal = (gateway: string) => `このファイルで直接使うのをやめ、${gateway} の関数を使う。なければ足す。`;
