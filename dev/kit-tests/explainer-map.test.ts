@@ -108,6 +108,14 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
     } }), { changed: here("値") }],
     ["別のファイルに移して飛ばす", found({ "dev/a.test.ts": { before: 'test("値", f);\n', after: "" }, "dev/b.test.ts": { before: "", after: 'test.skip("値", f);\n' } }),
       { skipped: ["dev/b.test.ts「値」（skip、1 行）"] }],
+    // 中のテストだけを、足したファイルか、前からあるファイルに移す。名前に .test がないファイルは動かない。
+    ...["", "const a = 1;\n"].flatMap(before => ["値", "新しい題名"].flatMap(title => ["tests/b.test.ts", "tests/helper.ts"].map((to): [string, Record<string, string[]>, Record<string, string[]>] => {
+      const lost = to === "tests/helper.ts" ? `1 行。${to} に移したが、動かす名前のファイルではない` : title !== "値" && `題名だけを「${title}」に変えた`;
+      return [`中のテストを「${title}」として、${before ? "前からある" : "足した"} ${to} に移す`, found({
+        "tests/a.test.ts": { before: 'test("値", f);\ntest("残す", g);\n', after: 'test("残す", g);\n' },
+        [to]: { ...before && { before }, after: `${before}test("${title}", f);\n` },
+      }), lost ? { deletedTests: [`tests/a.test.ts「値」（${lost}）`] } : {}];
+    }))),
     ["条件を付けて飛ばす", found({ [file]: { before: 'test("値", f);\n', after: 'test.skipIf(slow)("値", f);\n' } }), { skipped: here("値", "（skipIf、1 行）"), changed: here("値") }],
     ["テストの中で、検査を止めるコメントを足す", edited(swap("  assert.equal(run(1), 2);", "  // @ts-expect-error\n  assert.equal(run(1), 2);")), { changed: here("足し算") }],
     ...["// @ts-nocheck", "/* eslint-disable */", "// oxlint-disable-next-line no-empty", "// biome-ignore lint: 理由", "/* v8 ignore next */"].map((text): [string, Record<string, string[]>, Record<string, string[]>] =>
@@ -178,6 +186,8 @@ test("比べられないものがあれば、名前を示し、「なし」と�
   const cases: [ReturnType<typeof checks>, string[]][] = [
     [odd(wrapped.replace('check("値", () => { run(); });\n', "")), [`${file}（読み方が分からない書き方のテストがある）`]],
     [odd(wrapped.replace('each(rows)("中", () => {});', "")), [`${file}「組」（読み方が分からない書き方のテストがある）`]],
+    [checks(new Map([[file, { after: 'Deno.test({ name: "値", fn });\n' }]])), [`${file}（読み方が分からない書き方のテストがある）`]],
+    [checks(new Map([[file, { after: 'describe("組", () => { each(rows)("中", () => {}); });\n' }]])), [`${file}「組」（読み方が分からない書き方のテストがある）`]],
     ...['all.testEach("値", () => {});', 'rows.each(a)("値", () => {});', "test(() => {});", 'Deno.test({ name: "値", fn });'].map((text): [ReturnType<typeof checks>, string[]] =>
       [checks(new Map([[file, { before: `${text}\n`, after: "" }]])), [`${file}（読み方が分からない書き方のテストがある）`]]),
     [checks(new Map([["tests/broken.js", { before: "a", after: "(" }]])), ["tests/broken.js の構文を読めません: "]],
