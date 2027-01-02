@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { withCheckPage } from "./external/check-browser.ts";
 import { insertCouplingRules, rulesMarker } from "./coupling-rules.ts";
 import type { DependencyDiff } from "./deps-diff.ts";
+import { levelNames } from "./summary/levels.ts";
 
 const widths = [360, 900];
 
@@ -73,8 +74,6 @@ function recordViolations(): string[] {
   }
   return errors;
 }
-
-const levels = ["インターフェース", "動き", "検査", "要件と決定"];
 
 /** どこに触れたかを見せる「要点」の図に、4 段が決めた順に並んでいるか。 */
 function digestViolations(levels: string[]): string[] {
@@ -312,7 +311,7 @@ async function main(): Promise<void> {
     }
     // 結合の判定は画面の幅によらない。掲載にもここで読んだ番号を渡す。
     const { errors, fixes } = await page.evaluate(checkCoupling, rulesMarker);
-    errors.push(...await page.evaluate(digestViolations, levels));
+    errors.push(...await page.evaluate(digestViolations, [...levelNames]));
     for (const error of errors) console.error(`${file}: ${error}`);
     if (errors.length) process.exitCode = 1;
     if (process.exitCode) return;

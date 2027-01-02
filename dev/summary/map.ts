@@ -1,5 +1,6 @@
 import { escape } from "../github/markup.ts";
 import type { EntryDiff } from "./interface.ts";
+import { levelNames } from "./levels.ts";
 import { checkFile, headings, kept, testFile, type Change, type Weakened } from "./weakened.ts";
 
 /** 消した、飛ばした、隠した検査。「要点」の図で、名前を省かずに赤で並べる。 */
@@ -104,13 +105,14 @@ const user = '<div class="user"><svg viewBox="0 0 34 46" aria-hidden="true"><g f
 
 /** 「要点」の図の枠。見た目は issue-pr-artifacts スキルのサンプルの CSS が決める。 */
 export function map(levels: { interface: () => Level; checks: () => Level; decisions: () => Level }): string {
+  const [interfaceName, behavior, checks, decisions] = levelNames;
   return [
     user,
     '<div class="map">',
-    level("インターフェース", levels.interface),
-    level("動き", () => ({ body: ["<!-- 差分からは分からないので、自分で描く。変わらなければ「変わらない」と書く -->"] })),
-    level("検査", levels.checks),
-    level("要件と決定", levels.decisions),
+    level(interfaceName, levels.interface),
+    level(behavior, () => ({ body: ["<!-- 差分からは分からないので、自分で描く。変わらなければ「変わらない」と書く -->"] })),
+    level(checks, levels.checks),
+    level(decisions, levels.decisions),
     "</div>",
   ].join("\n");
 }
