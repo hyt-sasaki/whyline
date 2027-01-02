@@ -774,7 +774,7 @@ nodes: "SPEC-h7cn": {
 	statement: "whyline query roadmap は、SPEC-gw3j の一覧の前に、開発の前提を 1 行に 1 件の JSON で出す。next を \"context\"、id を GOAL の ID とし、active の GOAL は need・usage・direction、done の GOAL は usage、planned の GOAL は direction を、定義ファイルに書いた形のまま入れる。書いていないフィールドは省き、入れるものがない GOAL の行は出さない。行は ID の順に並べる"
 	verify:    "test"
 	category:  "function"
-	serves:    ["REQ-t5kd"]
+	serves:    ["REQ-t5kd", "REQ-qprx"]
 }
 
 nodes: "REQ-qprx": {
