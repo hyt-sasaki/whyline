@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
 import type { TestEvent } from "node:test/reporters";
-import { ledgerViolations, reportChecks, type CheckEntry } from "../kernel/check-output.ts";
+import { ledgerViolations, reportChecks, shorten, type CheckEntry } from "../kernel/check-output.ts";
 import { CannotEvaluate } from "../external/cannot-evaluate.ts";
 import { filesAt, requireBase } from "../external/git.ts";
 import { PENDING_DIR, pendingMarker } from "../kernel/paths.ts";
@@ -12,6 +12,10 @@ import type { ToolMeta } from "../kernel/permissions.ts";
 import type { TestReport } from "../kernel/test-report.ts";
 
 export const meta = { name: "test", category: "glue", usage: "whyline test" } as const satisfies ToolMeta;
+
+/** 実装待ちの行に書く理由の長さの上限。 */
+const MAX_REASON = 200;
+const oneLine = (text: string) => text.replace(/\r\n?|\n/g, " ");
 
 // The last error that Node printed, without its stack. A test can print lines of its own before it.
 function runtimeError(stderr: string) {
@@ -26,7 +30,9 @@ export default async function* testReport(events: AsyncIterable<TestEvent>): Asy
     if (type === "test:stderr") stderr += data.message;
     // A skipped suite counts as zero tests. Still require a per-file summary to rule out early exits.
     if (type === "test:summary" && data.file !== undefined && (data.counts.tests > 0 || skippedSuite)) {
-      yield JSON.stringify({ file: data.file } satisfies TestReport) + "\n";
+      // tests leaves out suites. A cancelled test has no result either.
+      const { tests, skipped, todo, cancelled } = data.counts;
+      yield JSON.stringify({ file: data.file, tests: tests - skipped - todo - cancelled } satisfies TestReport) + "\n";
     }
     // Node can report an empty string as the reason.
     if ((type === "test:pass" || type === "test:fail") && (data.skip !== undefined || data.todo !== undefined)) {
@@ -100,7 +106,7 @@ async function execute(file: string) {
   ], { env, maxBuffer: 8 * 1024 * 1024 });
   const reports = result.stdout.trim().split("\n").filter(Boolean)
     .map((line) => JSON.parse(line) as TestReport);
-  const finished = reports.some((report) => "file" in report && report.file === file);
+  const finished = reports.filter((report) => "file" in report).find((report) => report.file === file);
   const outcomes = reports.filter((report) => "result" in report);
   if (result.status !== 0 && !outcomes.some(({ result }) => result === "fail" || result === "error")) {
     outcomes.push({ name: file, result: "error", detail: result.stderr.trim() || `終了コード ${result.status}` });
@@ -126,18 +132,20 @@ async function test(args: string[]): Promise<number> {
   const kit = join(import.meta.dirname, "../..");
   const { acceptanceTests, ledgerFiles, loadGraph, pendingRules, ruleReq, statements } = await import("../kernel/graph.ts");
   const graph = loadGraph(ledgerFiles(join(root, "ledger"), join(kit, "ledger/schema.cue")));
-  if ("diagnostic" in graph) return reportChecks(ledgerViolations(graph.diagnostic), 0);
+  if ("diagnostic" in graph) return reportChecks(ledgerViolations(graph.diagnostic), { tests: 0 });
   const pending = pendingRules(graph.store);
   const statementOf = statements(graph.store);
   // Git runs only after a failure, and once.
   let implemented: Set<string> | undefined;
   const files = acceptanceTests(root);
+  let tests = 0;
   async function runFile({ path: file, req }: typeof files[number]) {
     const entries: CheckEntry[] = [];
     const id = req ?? basename(file);
     const waiting = req !== undefined && pending.has(req);
     const typeError = waiting ? await typeCheck(file, kit) : undefined;
     const { finished, outcomes } = await execute(file);
+    tests += finished?.tests ?? 0;
     const name = finished ? basename(file) : relative(root, file);
     const row = (message: string, fix: string, verdict: CheckEntry["verdict"] = "violation") => {
       entries.push({ id, rule: "REQ-8nye", verdict, message: `${name}: ${message}`, fix });
@@ -165,7 +173,7 @@ async function test(args: string[]): Promise<number> {
       } else if (outcome.result === "pass") {
         if (waiting) row(`実装待ちのテスト「${outcome.name}」が通りました`, `実装済みなら ${pendingMarker(id).path} を削除し、未実装ならテストを直してください`);
       } else if (outcome.result === "fail" && waiting && typeError === undefined) {
-        row(`実装待ちのテスト「${outcome.name}」が失敗しました: ${outcome.detail}`, "実装でテストを通し、実装待ちの印を外してください", "pending");
+        row(`実装待ちのテスト「${oneLine(outcome.name)}」が失敗しました: ${shorten(oneLine(outcome.detail ?? ""), MAX_REASON)}`, "実装でテストを通し、実装待ちの印を外してください", "pending");
       } else if (outcome.result === "error" || !waiting) {
         const marker = req === undefined ? undefined : pendingMarker(req);
         implemented ??= implementedAtBase(ruleReq);
@@ -190,7 +198,7 @@ async function test(args: string[]): Promise<number> {
     for (const [index, file] of queue) results[index] = await runFile(file);
   }));
   for (const worker of workers) if (worker.status === "rejected") throw worker.reason;
-  return reportChecks(results.flat(), 0);
+  return reportChecks(results.flat(), { tests });
 }
 
 if (import.meta.main) {

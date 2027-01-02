@@ -21,6 +21,7 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 
    `Hook script not found for package 'apm'` が 2 行出ても、`apm install` が成功していれば手順 5 に進んでよい。
    同じ 2 行は `mise run check` でも出るが、検査が通っていれば直さなくてよい。
+   初めて入れるときは `api.github.com` に接続する。つながらない環境では、`apm` も `whyline` も入れられない。つながる環境で手順 8 の最初のコミットまで進めれば、そのあとは、つながらない環境でも `mise.lock` から同じものが入る。
 5. 受け入れテストの型を調べるために、TypeScript を npm で入れる。
    GitHub で `hyt-sasaki/whyline` の同じタグを開き、`src/template/mise.toml` の `node` の値を確認する。`@types/node` は Node.js と同じメジャーバージョンを選ぶ。
    例えば Node.js 24 なら、`mise exec node@24 -- npm install --save-dev typescript @types/node@24` を実行する。
@@ -142,6 +143,13 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 
 11. 自動で確かめる REQ には受け入れテストを用意する。受け入れテストは `acceptance/<REQ の ID>.<確かめること>.test.ts` に `node:test` で書く。
     未実装なら [whyline-change の手順 3 と 4](../whyline-change/SKILL.md) に従ってテストを書き、実装待ちの印を付ける。
+    JSX のようにビルドが要るファイルは、受け入れテストから直接 `import` しない。Node.js が読めないので、実装待ちの印があっても違反になる。ビルドしてできたものを動かして、結果を確かめる。
+    そのときは、`mise.toml` の `check` タスクで、`whyline test` の前に次の行を足す。`src/main.tsx` は、ビルドが最初に読むファイルに置き換える。このファイルがまだなければビルドを飛ばすので、要件とテストだけの PR も検査を通る。
+
+    ```toml
+    "if [ -f src/main.tsx ]; then npm run build; fi",
+    ```
+
 12. `mise run check` を実行し、`whyline check` が違反を報告したら `message` と `fix` を読んで対応し、再実行する。
     実装待ちのテストで `pending` と失敗の内容が表示されても、ほかの検査が通れば `mise run check` の終了コードは 0 になる。
     失敗の内容を読み、確かめたい振る舞いがまだ実装されていないためかを確認する。
