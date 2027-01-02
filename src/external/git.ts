@@ -1,5 +1,4 @@
-import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { once } from "node:events";
+import { execFileSync, spawnSync } from "node:child_process";
 import { CannotEvaluate, cannotStart } from "./cannot-evaluate.ts";
 
 const output = { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 } as const;
@@ -93,8 +92,8 @@ export function runWithArchive(ref: string, folder: string, command: string[], i
   return spawnSync("/bin/sh", ["-c", script, "whyline", top, `${ref}:${prefix}${folder}`, ...command], { ...output, input });
 }
 
-type TreeFile = { path: string; oid: string; type: "file" | "gitlink" | "other" };
-const fileTypes: Record<string, TreeFile["type"]> = { 100644: "file", 100755: "file", 160000: "gitlink" };
+type TreeFile = { path: string; oid: string; type: "file" | "other" };
+const fileTypes: Record<string, TreeFile["type"]> = { 100644: "file", 100755: "file" };
 
 // Custom %(path) can quote non-ASCII names even with -z. The default format preserves them.
 export function filesAt(ref: string, ...paths: string[]): TreeFile[] {
@@ -133,40 +132,4 @@ export function uncommittedChanges() {
 export function changedNames(fork: string, folder: string) {
   return [...nulList(git("diff", "--relative", "--name-only", "--no-renames", "-z", fork, "--", folder)),
     ...nulList(git("ls-files", "--others", "-z", "--", folder))];
-}
-
-const diffOptions = ["--no-ext-diff", "--no-textconv", "--no-color", "--ignore-submodules=none"];
-
-// An exact move is left out. A binary file has no line counts.
-export function changedLines(fork: string) {
-  const stats = nulList(git("diff", ...diffOptions, "--find-renames=100%", "--numstat", "-z", fork, "HEAD", "--"));
-  const files: { path: string; lines?: { added: number; deleted: number } }[] = [];
-  for (let i = 0; i < stats.length; i++) {
-    const [, plus, minus, path] = /^(\d+|-)\t(\d+|-)\t(.*)$/s.exec(stats[i])!;
-    if (!path) { i += 2; continue; } // -z emits a separate old and new name for renames.
-    files.push({ path, lines: plus === "-" || minus === "-" ? undefined : { added: Number(plus), deleted: Number(minus) } });
-  }
-  return files;
-}
-
-// Stream raw bytes so a long line cannot overflow a buffer. Distinct indicators exclude ---/+++ headers.
-export async function changedBytes(fork: string, filter: string, names: string[]) {
-  const bytes = { added: 0, deleted: 0 };
-  let start = true;
-  let side: keyof typeof bytes | undefined;
-  const patch = spawn("git", [
-    "--literal-pathspecs", "diff", ...diffOptions, "--no-renames", "--unified=0", "--diff-filter=" + filter,
-    "--output-indicator-new=>", "--output-indicator-old=<", fork, "HEAD", "--", ...names,
-  ], { stdio: ["ignore", "pipe", "inherit"] });
-  patch.stdout.setEncoding("latin1").on("data", (chunk: string) => {
-    for (const byte of chunk) {
-      if (start) {
-        if (byte === "\\" && side) bytes[side]--; // Git inserted a newline before its missing-LF notice.
-        side = byte === ">" ? "added" : byte === "<" ? "deleted" : undefined;
-      } else if (side) bytes[side]++;
-      start = byte === "\n";
-    }
-  });
-  if ((await once(patch, "close"))[0] !== 0) throw new CannotEvaluate("実装の差分を取得できません。", fsck);
-  return bytes;
 }
