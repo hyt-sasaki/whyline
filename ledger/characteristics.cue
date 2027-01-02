@@ -21,7 +21,7 @@ nodes: "CHAR-anf3": {
 	status:     "top"
 	rank:       2
 	concerns:   ["GOAL-9bj3"]
-	checked_by: ["SPEC-fk92", "VIEW-e6xz"]
+	checked_by: ["SPEC-fk92", "VIEW-e6xz", "VIEW-p9xt"]
 }
 
 nodes: "CHAR-2dda": {
