@@ -1,10 +1,7 @@
 import { escape } from "../../modules/github/markup.ts";
 import type { EntryDiff } from "./interface.ts";
 import { levelNames } from "./levels.ts";
-import { checkFile, headings, testFile, type Change, type Found, type Weakened } from "./weakened.ts";
-
-/** 消した、飛ばした、隠した検査。「要点」の図で、名前を省かずに赤で並べる。 */
-const lost = ["deletedFiles", "deletedTests", "skipped", "ignored"] as const;
+import { checkFile, headings, lostChecks, testFile, type Change, type Found, type Weakened } from "./weakened.ts";
 
 type Kind = "gone" | "new" | "";
 type Level = { body: string[]; touched?: boolean; hurt?: boolean };
@@ -48,28 +45,25 @@ export function checksLevel(changes: Map<string, Change>, all: string[], found: 
   const paths = [...new Set([...all, ...changes.keys()])].sort();
   const tests = paths.filter(testFile);
   const settings = paths.filter(checkFile);
-  const red = Object.fromEntries(lost.map(key => [key, found[key].filter(({ kept }) => !kept)]));
-  // 消したファイルの中のテストは、ファイルの名前だけで表す。
-  const deleted = new Set(red.deletedFiles.map(({ path }) => path));
-  red.deletedTests = red.deletedTests.filter(({ path }) => !deleted.has(path));
-  const removed = settings.filter(path => changes.has(path) && changes.get(path)?.after === undefined);
-  const redFiles = new Set([...removed, ...lost.flatMap(key => red[key].map(({ path }) => path))]);
-  const hurt = redFiles.size > 0 || red.ignored.length > 0;
-  const moved = lost.flatMap(key => found[key].filter(({ kept }) => kept));
+  const { removed, ...lost } = lostChecks(changes, found);
+  const keys = ["deletedFiles", "deletedTests", "skipped", "ignored"] as const;
+  const redFiles = new Set([removed, ...Object.values(lost)].flat().map(({ path }) => path));
+  const hurt = redFiles.size > 0;
+  const moved = keys.flatMap(key => found[key].filter(({ kept }) => kept));
   const added = tests.filter(path => changes.has(path) && changes.get(path)?.before === undefined);
   const touched = hurt || [...tests, ...settings].some(path => changes.has(path)) || found.pending.length > 0;
   if (!touched) return unchanged(`テストのファイル ${tests.length}、検査の設定とコード ${settings.length}`);
   return { touched, hurt, body: [
     ...cells("テストのファイル（テストが使うものも含む）は ", tests, changes, redFiles),
-    ...hurt ? lost.flatMap(key => row(headings[key], texts(red[key]), "gone")) : ["<p>消した、飛ばした、隠したものはない</p>"],
+    ...hurt ? keys.flatMap(key => row(headings[key], texts(lost[key]), "gone")) : ["<p>消した、飛ばした、隠したものはない</p>"],
     ...row("移したファイル、題名だけを変えたテスト", texts(moved)),
     ...row(headings.changed, texts(found.changed)),
     ...row(headings.shared, texts(found.shared)),
     ...row("足したテストのファイル", added, "new"),
     ...row(headings.pending, texts(found.pending)),
     ...cells("検査の設定とコードは ", settings, changes, redFiles),
-    ...row("消したもの", removed, "gone"),
-    ...row("変えたもの", texts(found.settings).filter(path => !removed.includes(path))),
+    ...row("消したもの", texts(removed), "gone"),
+    ...row("変えたもの", texts(found.settings).filter(path => !redFiles.has(path))),
   ] };
 }
 

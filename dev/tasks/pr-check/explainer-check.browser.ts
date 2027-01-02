@@ -58,7 +58,7 @@ test("結合の基準をサンプルに差し込み、最後の判定の直す P
   const result = run(html, "--report", report);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.checked, /<th>強い側<\/th>/);
-  assert.deepEqual(JSON.parse(readFileSync(report, "utf8")), { fixes: ["12", "13"], figure: [1, 2] });
+  assert.deepEqual(JSON.parse(readFileSync(report, "utf8")), { fixes: ["12", "13"], figure: [1, 2], gone: [] });
 });
 
 // 過去の図を使うテストにも、今の資料に必要な件数と見出しを添える。昔の節は h3 に下げ、id を求められないようにする。
@@ -107,6 +107,19 @@ test("掲載の処理に渡す図の番号は「要点」の節だけから読�
   const figure = '<div class="level"><b>検査</b><em>2</em><em>1</em><em>強調</em><!-- <em>4</em> --></div>';
   assert.deepEqual(figureOf("digest", `<h2 id = "digest">触れた所</h2>${figure}<h2 id="how">ほか</h2><p><em>3</em></p>`), [1, 2]);
   assert.equal(figureOf("docs", ""), null);
+});
+
+test("掲載の処理に渡す赤い名前は、「要点」の図の「検査」の段から、囲み方によらずに読む", t => {
+  const dir = mkdtempSync(join(tmpdir(), "whyline-gone-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const report = join(dir, "report.json");
+  const level = (name: string, body: string) => `<div class="level"><b>${name}</b><div>${body}</div></div>`;
+  const checks = level("検査", '<span class="gone"><em>2</em>a.test.ts</span><div class="gone">2 件：<code>b.test.ts\n  「&lt;題名&gt;」</code></div><span>other.test.ts</span><i class="gone"></i>');
+  const result = run(`${count}<h2 id="digest">要点</h2><div class="map">${level("インターフェース", '<span class="gone">src/a.ts</span>')}${level("動き", "なし")}${checks}${level("要件と決定", "なし")}</div>` +
+    `<h2 id="how">ほか</h2><span class="gone">d.test.ts</span>${heading}`, "--report", report);
+  assert.equal(result.status, 0, result.stderr);
+  const { gone } = JSON.parse(readFileSync(report, "utf8")) as { gone: string[] };
+  assert.deepEqual(gone, ["a.test.ts", "2 件：b.test.ts 「<題名>」", "b.test.ts 「<題名>」"]);
 });
 
 test("SVG の pointer-events は拒否し、style に移すと通る", () => {

@@ -9,8 +9,8 @@ import { levelNames } from "./levels.ts";
 const widths = [360, 900];
 const sample = new URL("../../../.apm/skills/issue-pr-artifacts/references/explainer.html", import.meta.url);
 
-/** 掲載の処理に渡す、ページから読んだ番号。 */
-export type ExplainerReport = { fixes: string[]; figure: number[] | null };
+/** 掲載の処理に渡す、ページから読んだ番号と、「要点」の図の「検査」の段にある赤い名前。 */
+export type ExplainerReport = { fixes: string[]; figure: number[] | null; gone: string[] };
 
 function markupViolations(html: string): string[] {
   // #327 で値を付けて GitHub に載せられた属性。SVG の viewBox なども小文字で照合する。
@@ -78,8 +78,8 @@ function recordViolations(): string[] {
   return errors;
 }
 
-/** 節の id がサンプルにあるもので、「要点」の図に 4 段が決めた順に並んでいるか。figure は図に付けた番号で、文書だけの PR では null。 */
-function checkSections({ sample, levels }: { sample: string; levels: string[] }): { errors: string[]; figure: number[] | null } {
+/** 節の id がサンプルにあるもので、「要点」の図に 4 段が決めた順に並んでいるか。figure は図に付けた番号で、文書だけの PR では null。gone は「検査」の段の赤い名前。 */
+function checkSections({ sample, levels }: { sample: string; levels: string[] }): { errors: string[]; figure: number[] | null; gone: string[] } {
   const text = (element: Element) => element.textContent?.trim() ?? "";
   const quote = (names: string[]) => names.map((name) => `「${name}」`).join("");
   const sections = [...document.querySelectorAll("h2")];
@@ -90,22 +90,29 @@ function checkSections({ sample, levels }: { sample: string; levels: string[] })
   const digest = sections.find(({ id }) => id === "digest");
   if (!digest) {
     // 文書だけの PR には、健康状態の節も要点もない。
-    if (!sections.some(({ id }) => id === "health")) return { errors, figure: null };
+    if (!sections.some(({ id }) => id === "health")) return { errors, figure: null, gone: [] };
     errors.push("どこに触れたかを見せる、id が digest の見出しを最初の節に追加し、mise run summary:diff -- <base> <head> --map が作る図を置いてください。描き方は issue-pr-artifacts スキルにあります");
-    return { errors, figure: [] };
+    return { errors, figure: [], gone: [] };
   }
   if (digest !== sections[0]) errors.push("id が digest の見出しを、最初の節に移してください");
   const found: string[] = [];
   const figure = new Set<number>();
+  const gone = new Set<string>();
   for (let next = digest.nextElementSibling; next && !next.matches("h2"); next = next.nextElementSibling) {
     found.push(...[...next.querySelectorAll(".level > b")].map(text));
     for (const mark of next.querySelectorAll("em")) if (/^\d+$/.test(text(mark))) figure.add(Number(text(mark)));
+    for (const name of [...next.querySelectorAll(".level > b")].filter((name) => text(name) === "検査")) {
+      const copy = name.parentElement!.cloneNode(true) as Element;
+      // 名前の横に付けた番号（①など）は、名前に入れない。
+      for (const mark of copy.querySelectorAll("em")) if (/^\d+$/.test(text(mark))) mark.remove();
+      for (const red of copy.querySelectorAll(".gone, .gone *")) if (text(red)) gone.add(text(red).replace(/\s+/g, " "));
+    }
   }
   // 「差分を読む」場所だけを変えた PR では、検査の段だけでよい。
   if (found.join() !== "検査" && found.join() !== levels.join()) {
     errors.push(`id が digest の節の図に、${quote(levels)}の段を、この順に、省かずに置いてください（いまは${quote(found) || "ない"}）。差分を読む場所だけを変えた PR では「検査」だけにします`);
   }
-  return { errors, figure: [...figure].sort((a, b) => a - b) };
+  return { errors, figure: [...figure].sort((a, b) => a - b), gone: [...gone] };
 }
 
 function checkCoupling(marker: string) {
@@ -330,7 +337,7 @@ async function main(): Promise<void> {
       await writeFile(file, html);
       console.log(`${file}: 結合の判定の基準を VIEW-8q3d から差し込みました`);
     }
-    if (reportFile) await writeFile(reportFile, JSON.stringify({ fixes, figure: sections.figure } satisfies ExplainerReport), { flag: "wx" });
+    if (reportFile) await writeFile(reportFile, JSON.stringify({ fixes, figure: sections.figure, gone: sections.gone } satisfies ExplainerReport), { flag: "wx" });
   });
 }
 

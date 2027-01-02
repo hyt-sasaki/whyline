@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { answerGuide, formatPair, samePairs, unansweredPairs } from "./same-values.ts";
+import { lostNames } from "./summary-diff.ts";
 import { gitOutput, mergeBase } from "../../modules/external/git.ts";
 import { github, pullShas, putArtifact, repo } from "../../modules/github/api.ts";
 import { digestProblems } from "../../modules/issue-pr/public.ts";
@@ -87,6 +88,15 @@ function checkDigest(pr: string, figure: ExplainerReport["figure"]): void {
   if (problems.length) throw new Error(`${problems.join("\n")}\nPR の本文の「要点」が足りないため、載せませんでした。`);
 }
 
+/** 管理者は「要点」の図を見て決める。できなくなった検査が図にないと、気づかないままマージされる。 */
+function checkLost(shown: string[], base: string, head: string): void {
+  const missing = lostNames(base, head).map(name => name.replace(/\s+/g, " ").trim()).filter(name => !shown.includes(name));
+  if (!missing.length) return;
+  throw new Error(`消した、飛ばした、隠した検査のうち、「要点」の図の「検査」の段に赤い名前がないものが ${missing.length} 件あるため、載せませんでした。\n` +
+    `${missing.map(name => `- ${name}`).join("\n")}\n` +
+    "mise run summary:diff -- <base> <head> --map が出す名前を、1 つずつ class が gone の要素に入れたまま、「検査」の段に残してください。");
+}
+
 function put([pr, name, file, ...extra]: string[]): void {
   if (!/^[1-9][0-9]*$/.test(pr) || !/^[a-z0-9][a-z0-9-]*$/.test(name) || !file || extra.length) {
     throw new Error("使い方: mise run artifacts:put -- <PR 番号> <名前> <ファイル>");
@@ -104,7 +114,8 @@ function put([pr, name, file, ...extra]: string[]): void {
     writeFileSync(snapshot, body);
     if (explainer) {
       checkSameValues(body, base, head);
-      const { fixes, figure } = checkHtml(snapshot, base, head);
+      const { fixes, figure, gone } = checkHtml(snapshot, base, head);
+      checkLost(gone, base, head);
       checkDigest(pr, figure);
       const checked = readFileSync(snapshot, "utf8");
       if (checked !== body) checkUrls(checked);

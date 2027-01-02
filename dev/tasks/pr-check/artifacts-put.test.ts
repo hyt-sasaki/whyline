@@ -12,7 +12,7 @@ const head = "a".repeat(40);
 const base = "b".repeat(40);
 const cli = fileURLToPath(new URL("./artifacts-put.ts", import.meta.url));
 
-type Report = { fixes: string[]; figure?: number[]; pulls: Record<number, unknown> };
+type Report = { fixes: string[]; figure?: number[]; gone?: string[]; pulls: Record<number, unknown> };
 type Repo = { cwd: string; base: string; head: string };
 
 function run(t: TestContext, name: string, body: string, checkExit = "0", report?: Report, repo?: Repo) {
@@ -53,7 +53,7 @@ done`);
     cwd: repo?.cwd, encoding: "utf8",
     env: { ...process.env, PATH: dir + ":" + process.env.PATH, TEST_DIR: dir,
       TEST_HEAD: repo?.head ?? head, TEST_BASE: repo?.base ?? base, TEST_CHECK_EXIT: checkExit, TEST_FIXES: String(report?.fixes.length ?? 0),
-      TEST_REPORT: JSON.stringify({ fixes: report?.fixes ?? [], figure: report?.figure ?? null }) },
+      TEST_REPORT: JSON.stringify({ fixes: report?.fixes ?? [], figure: report?.figure ?? null, gone: report?.gone ?? [] }) },
   });
   return { status, stderr, dir, file };
 }
@@ -205,4 +205,29 @@ test("同じ値を書いた組に答えがなければ、組と書き方を示�
   const pass = run(t, "explainer", answer, "0", undefined, repo);
   assert.equal(pass.status, 0, pass.stderr);
   assert.match(readFileSync(join(pass.dir, "uploaded"), "utf8"), /同じ値を書いた場所/);
+});
+
+test("消した、飛ばした、隠した検査が「要点」の図になければ、足りない名前を全部示して載せず、そろうと載せる", t => {
+  const dir = mkdtempSync(join(tmpdir(), "whyline-lost-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cwd = join(dir, "repo");
+  const cases = (...names: string[]) => names.map(name => `${name}, () => { run(${name.length}); });\n`).join("");
+  createRepo(cwd, {
+    base: { "dev/gone.test.ts": cases('test("a"'), "dev/move.test.ts": cases('test("移す"'), "dev/b.test.ts": cases('test("消すテスト"', 'test("飛ばす  もののテスト"', 'test("変える"'), "rules/a.rq": "a\n" },
+    change: { "dev/moved.test.ts": cases('test("移す"'), "dev/b.test.ts": cases('test.skip("飛ばす  もののテスト"', 'test("変えた"'), ".gitignore": "acceptance/a.test.ts\n" },
+  });
+  git(cwd, "rm", "-q", "dev/gone.test.ts", "dev/move.test.ts", "rules/a.rq");
+  git(cwd, "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture");
+  const repo = { cwd, base: git(cwd, "rev-parse", "origin/main"), head: git(cwd, "rev-parse", "HEAD") };
+  const names = ["dev/gone.test.ts（1 行）", "dev/b.test.ts「消すテスト」（1 行）", "dev/b.test.ts「飛ばす もののテスト」（skip、1 行）", "acceptance/a.test.ts（.gitignore）", "rules/a.rq"];
+  const put = (...gone: string[]) => run(t, "explainer", "<p>説明</p>", "0", { fixes: [], gone, pulls: {} }, repo);
+
+  // 消したものと名前が似ていても、同じ名前とはみなさない。
+  const none = put("old/dev/gone.test.ts（1 行）", "rules/a.rq を変えた");
+  assert.equal(none.status, 1, none.stderr);
+  assert.deepEqual(none.stderr.split("\n").filter(line => line.startsWith("- ")), names.map(name => `- ${name}`));
+  assert.match(none.stderr, /5 件あるため、載せませんでした[^]*summary:diff[^]*class が gone/);
+  assert.equal(existsSync(join(none.dir, "uploaded")), false);
+  const all = put(...names);
+  assert.equal(all.status, 0, all.stderr);
 });
