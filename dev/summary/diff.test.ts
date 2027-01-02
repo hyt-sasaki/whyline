@@ -120,14 +120,18 @@ test("要点の図の枠は、消した、飛ばした、隠した検査の名�
     [".gitignore", { before: "", after: "acceptance/<a>.test.ts\n" }],
     ["rules/a.rq", { before: "a" }],
   ]);
+  // 動かない場所に移したテストは、消したのと同じ。
+  const unused = [["dev/kit-tests/away.test.ts", "docs/away.test.ts"], ["fixtures/a/fail.cue", "docs/fail.cue"]];
+  for (const [from, to] of unused) changes.set(from, { before: `// ${from}\n` }).set(to, { after: `// ${from}\n` });
   const { body, hurt } = checksLevel(changes, [file, "dev/new.test.ts", "dev/same.test.ts"], weakened(changes));
   const html = body.join("\n");
   const red = [...html.matchAll(/<span class="gone">(.*?)<\/span>/g)].map(([, text]) => text);
-  assert.deepEqual(red.sort(), [...gone.map(path => `${path}（1 行）`), `${file}「足し算」（skip、3 行）`, "acceptance/&lt;a&gt;.test.ts（.gitignore）", "rules/a.rq"].sort());
+  assert.deepEqual(red.sort(), [...gone.map(path => `${path}（1 行）`), `${file}「足し算」（skip、3 行）`, "acceptance/&lt;a&gt;.test.ts（.gitignore）", "rules/a.rq",
+    ...unused.map(([from, to]) => `${from}（${to} に移した）`)].sort());
   assert.equal(hurt, true);
-  assert.equal(html.match(/<i class="gone">/g)?.length, gone.length + 2, "消したファイルと、飛ばしたテストのあるファイルのマスが赤い");
+  assert.equal(html.match(/<i class="gone">/g)?.length, gone.length + unused.length + 2, "消したファイルと、飛ばしたテストのあるファイルのマスが赤い");
   assert.match(html, /移したファイル、題名だけを変えたテスト：3 件/);
-  assert.match(html, /は 34。うち、消したのは 31、足したのは 1、中身を変えたのは 1</);
+  assert.match(html, /は 37。うち、消したのは 33、足したのは 2、中身を変えたのは 1</);
 });
 
 test("合否を決めるコードは、一覧に載せない表示と集計のコードを import しない", () => {

@@ -4,7 +4,7 @@ import { readSource, swapped } from "./source.ts";
 /** 1 つのファイルの前後の中身。なければ undefined。 */
 export type Change = { before?: string; after?: string };
 
-/** 見つけた 1 件。text は一覧に出す文、path はそのファイル。kept は、消したのではなく、移したか、題名だけを変えたもの。 */
+/** 見つけた 1 件。text は一覧に出す文、path はそのファイル。kept は、消したのではなく、いまも使われる場所に移したか、題名だけを変えたもの。 */
 export type Found = { text: string; path: string; kept?: boolean };
 export type Weakened = Record<keyof typeof headings, Found[]>;
 export const headings = {
@@ -108,7 +108,7 @@ export function weakened(changes: Map<string, Change>): Weakened {
     if (!testSide.test(path)) continue;
     if (after === undefined) {
       const moved = [...changes].find(([, other]) => other.before === undefined && other.after === before)?.[0];
-      result.deletedFiles.push({ text: `${path}（${moved ? `${moved} に移した` : `${lines(before ?? "")} 行`}）`, path, kept: Boolean(moved) });
+      result.deletedFiles.push({ text: `${path}（${moved ? `${moved} に移した` : `${lines(before ?? "")} 行`}）`, path, kept: moved !== undefined && (runs.test(path) ? runs : testSide).test(moved) });
     }
     if (!runs.test(path)) {
       if (before !== undefined && after !== undefined) result.shared.push({ text: path, path });
