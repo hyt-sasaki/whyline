@@ -338,9 +338,9 @@ async function audit(args: string[]): Promise<void> {
   const history = join(gitDir, weeklyHistory);
   const dir = mkdtempSync(join(tmpdir(), "whyline-weekly-"));
   try {
-    // Stamp the actual worktree revision just after setup, before check starts.
     // 要件の一覧だけが出せなくても、点検は続ける。
     const requirements = 'mise exec -- node src/main.ts query requirements > "$WHYLINE_WEEKLY_DIR/requirements.jsonl" || true';
+    // Stamp the actual worktree revision just after setup, before check starts.
     const setup = `mise run setup && { ${requirements}; } && ${headCommand} > "$WHYLINE_WEEKLY_DIR/commit"`;
     const { weeklyEnv } = await import("./weekly-reporter.ts");
     // macOS の一時フォルダーはリンクなので、Linux の点検でもリンクにして、macOS でだけ落ちるテストに気づけるようにする。
