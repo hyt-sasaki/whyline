@@ -33,7 +33,7 @@ export function hookTargets(call: Call) {
 }
 
 /**
- * 編集のあとのフックが、別の worktree の答えを待つ長さ（ミリ秒）。
+ * 編集のあとのフックが、いまのフォルダーと別の worktree の検査を待つ長さ（ミリ秒）。
  * フックの設定の timeout（2 秒）を過ぎると、エージェントは黙ってフックを止める。その前に打ち切り、理由を知らせる。
  */
 export const FEEDBACK_MS = 1_800;

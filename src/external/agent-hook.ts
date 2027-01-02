@@ -85,6 +85,8 @@ export function beforeToolAnswer(output: string): { denied?: string; notice?: st
 /** notifyAfterEdit の出力を読む。 */
 export const afterEditAnswer = (output: string) => (JSON.parse(output) as { hookSpecificOutput: { additionalContext: string } }).hookSpecificOutput.additionalContext;
 
+export const LATE = "フックの制限時間に間に合いませんでした。";
+
 /** 同じ呼び出しを渡して、フックを別のフォルダーで動かし、標準出力を返す。args は Node.js への引数。timeout（ミリ秒）を過ぎたら、フックが始めたコマンドも一緒に止める。 */
 export async function runHook(cwd: string, args: string[], call: Hook, timeout?: number) {
   // The compile cache can be outside the permissions in args.
@@ -101,7 +103,7 @@ export async function runHook(cwd: string, args: string[], call: Hook, timeout?:
   hook.stdin.end(JSON.stringify(call));
   try {
     const [stdout, stderr, [status]] = await Promise.all([text(hook.stdout), text(hook.stderr), once(hook, "exit") as Promise<[number | null]>]);
-    if (late) throw new Error("フックの制限時間に間に合いませんでした。");
+    if (late) throw new Error(LATE);
     if (status !== 0) throw new Error(stderr.trim() || `フックが終了コード ${status} で止まりました。`);
     return stdout;
   } finally {
