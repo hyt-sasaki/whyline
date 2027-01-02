@@ -635,7 +635,7 @@ nodes: "REQ-vvf7": {
 nodes: "GROUP-m6nf": {
 	kind:  "Group"
 	title: "雛形とスキル"
-	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-ppab", "SPEC-n6vc", "REQ-pap6", "REQ-w9qt", "SPEC-5wnr", "REQ-tv22", "REQ-bt3z"]
+	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-ppab", "SPEC-b2ks", "SPEC-n6vc", "REQ-pap6", "REQ-w9qt", "SPEC-5wnr", "REQ-tv22", "REQ-bt3z"]
 }
 
 nodes: "REQ-mvyg": {
@@ -683,7 +683,16 @@ nodes: "SPEC-80xn": {
 nodes: "SPEC-ppab": {
 	kind:      "Spec"
 	goal:      "GOAL-d61y"
-	statement: "whyline init を実行したリポジトリの mise run check と mise run ci は、環境変数 CHECK_BASE にコミットがあれば、それと比べた差分で検査と区分を決める。なければ、main との共通の祖先と比べる。whyline init が GitHub 用に置く設定は、PR をマージする先のコミットを CHECK_BASE に渡す。PR を積んでも、下の PR の変更を数えないためである"
+	statement: "whyline init を実行したリポジトリの mise run check と mise run ci は、環境変数 CHECK_BASE にコミットがあれば、それと比べた差分で検査と区分を決める。なければ、手元の設定にある下のブランチ（SPEC-b2ks）か、main との共通の祖先と比べる。whyline init が GitHub 用に置く設定は、PR をマージする先のコミットを CHECK_BASE に渡す。PR を積んでも、下の PR の変更を数えないためである"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-at3w"]
+}
+
+nodes: "SPEC-b2ks": {
+	kind:      "Spec"
+	goal:      "GOAL-d61y"
+	statement: "PR を積むとき、上のブランチごとに、下のブランチの名前を Git の設定 branch.<上のブランチ>.whylineBase に書ける。書いてあれば、whyline check、whyline route、whyline test と、編集の前後のフック（SPEC-avk3、REQ-x7kd）は、main の代わりに下のブランチと比べる。--base があれば、そちらを使う。設定がないとき、下のブランチが手元にないとき、下のブランチの先頭のコミットが main に入っているときは、main と比べる。コマンドを止めるルール（SPEC-hq6t）は、この設定があっても main の policy/ を読む"
 	verify:    "test"
 	category:  "interface"
 	serves:    ["REQ-at3w"]
