@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { digestProblems, figureNumbers } from "./digest.ts";
+import { digestProblems } from "./digest.ts";
 
 const all: [string, string][] = [
   ["変わった動き", "なし"], ["弱めた検査", "0 件"], ["インターフェース", "なし"], ["次に予定している変更", "予定なし"],
@@ -40,12 +40,4 @@ test("テンプレートをそのまま出すと、6 項目とも空欄として
   const problems = digestProblems(template);
   assert.equal(problems.length, all.length, problems.join("\n"));
   for (const [i, [name]] of all.entries()) assert.match(problems[i], new RegExp(`「${name}」に中身を書いて`));
-});
-
-test("図の番号は「要点」の節だけから読み、文書だけの PR のページには求めない", () => {
-  const sample = readFileSync(new URL("../../../.apm/skills/issue-pr-artifacts/references/explainer.html", import.meta.url), "utf8");
-  assert.deepEqual(figureNumbers(sample), [1, 2]);
-  assert.deepEqual(figureNumbers("<h2>要点</h2><em>2</em><em>1</em><!-- <em>4</em> --><h2>ほか</h2><em>3</em>"), [1, 2]);
-  assert.deepEqual(figureNumbers("<h2>コードの健康状態<small>3d6ffdf と比べた値</small></h2><em>1</em>"), []);
-  assert.equal(figureNumbers("<h2>確かめたこと</h2>"), undefined);
 });
