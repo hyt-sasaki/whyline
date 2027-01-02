@@ -33,6 +33,7 @@ export const shipped: Row[] = [
   skill("whyline-upstream"),
   skill("whyline-change"),
   skill("whyline-inconsistency"),
+  { prefix: "apm/.apm/skills/whyline-characteristics/", reason: "whyline 自身の特性は決めてあり、ledger/characteristics.cue に書いている（#112）。" },
   { prefix: "apm/.apm/skills/whyline-check/", reason: "開発時の検査手順は AGENTS.md 冒頭の数行で足りる（#312）。" },
   { prefix: "apm/.apm/skills/whyline-start/", reason: "新しいプロジェクトにキットを導入するための手順（#312）。" },
   { prefix: "apm/.apm/hooks/", reason: "配るフックは mise で入れた CLI を呼ぶ。開発時は手元のソースを直接呼ぶ。" },

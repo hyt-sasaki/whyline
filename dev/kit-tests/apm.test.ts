@@ -71,7 +71,7 @@ test("apm/ を APM で入れると、Claude Code と Codex の両方に、whylin
   });
   assert.deepEqual(JSON.parse(names), ["whyline"], "apm.lock.yaml must contain only the whyline dependency");
 
-  const skills = ["whyline-change", "whyline-check", "whyline-inconsistency", "whyline-start", "whyline-upstream"];
+  const skills = ["whyline-change", "whyline-characteristics", "whyline-check", "whyline-inconsistency", "whyline-start", "whyline-upstream"];
   for (const path of targets) {
     assert.deepEqual(readdirSync(join(cwd, path)).sort(), skills, `unexpected skills in ${path}`);
     for (const name of skills) {
