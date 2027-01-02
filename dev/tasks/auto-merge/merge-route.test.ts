@@ -45,7 +45,8 @@ test("main の CLI で区分を出し直し、文書だけの PR を候補にす
     ".gitignore": "/node_modules/\nacceptance/*.test.ts\n",
   });
   git("switch", "--detach", moved.head);
-  const { reads } = JSON.parse(execFileSync(process.execPath, ["src/main.ts", "route", "--base", base], { cwd: root, encoding: "utf8" }));
+  const { reads } = JSON.parse(execFileSync(process.execPath, ["src/main.ts", "route", "--base", base], { cwd: root, encoding: "utf8" })) as
+    { reads: unknown };
   git("switch", "main");
   assert.deepEqual(reads, {
     diff: [".gitignore", "apm/notes", "dev/kit-tests/notes", "src/notes"], summary: [], drift: ["docs/notes"],

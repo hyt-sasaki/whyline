@@ -17,7 +17,7 @@ export function isWorkflowRun(env: NodeJS.ProcessEnv): boolean {
 }
 
 export function readWorkflowEvent<T>(env: NodeJS.ProcessEnv): T {
-  return JSON.parse(readFileSync(env.GITHUB_EVENT_PATH!, "utf8"));
+  return JSON.parse(readFileSync(env.GITHUB_EVENT_PATH!, "utf8")) as T;
 }
 
 export function writeWorkflowOutput(env: NodeJS.ProcessEnv, name: string, value: unknown): void {

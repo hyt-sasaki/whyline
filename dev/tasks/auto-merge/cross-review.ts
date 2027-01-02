@@ -28,8 +28,8 @@ function botCommits(body: string, commits: Commit[]): string[] {
   const [, state] = /^<!-- codex-review-state:v1 ([^\r\n]+) -->\r?$/m.exec(body) ?? [];
   if (!state) return found;
   try {
-    const review = JSON.parse(state).code_review;
-    return review.status === "completed" && fullSha.test(review.commit_sha) ? [...found, review.commit_sha] : found;
+    const { code_review: { status, commit_sha: reviewed } } = JSON.parse(state) as { code_review: { status?: unknown; commit_sha?: unknown } };
+    return status === "completed" && typeof reviewed === "string" && fullSha.test(reviewed) ? [...found, reviewed] : found;
   } catch {
     return found;
   }

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { marked } from "marked";
+import { marked, type MarkedToken } from "marked";
 import { baseCommit } from "../../modules/external/check-base.ts";
 import { exportCue } from "../../modules/external/cue.ts";
 import { gitOutput, noLazyFetch } from "../../modules/external/git.ts";
@@ -9,7 +9,7 @@ const file = "ledger/goals.cue";
 
 function done(input: string): string[] {
   const expression = '[for id, g in nodes if g.kind == "Goal" && g.status == "done" { id }]';
-  return JSON.parse(exportCue(["cue:", "-", "-e", expression], { input, stdio: "pipe" }));
+  return JSON.parse(exportCue(["cue:", "-", "-e", expression], { input, stdio: "pipe" })) as string[];
 }
 
 function completed(base: string): string[] {
@@ -22,7 +22,8 @@ function completed(base: string): string[] {
 
 function unchecked(body: string | null): string[] {
   const items: string[] = [];
-  void marked.walkTokens(marked.lexer(body ?? ""), token => {
+  void marked.walkTokens(marked.lexer(body ?? ""), leaf => {
+    const token = leaf as MarkedToken;
     if (token.type !== "list_item" || token.checked) return;
     // 説明のない [ ] は通常のリスト項目として解析される。
     if (!token.task && token.text.split("\n", 1)[0].trim() !== "[ ]") return;

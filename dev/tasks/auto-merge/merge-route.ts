@@ -23,7 +23,7 @@ export function route(target: Target, root = process.cwd()): string | Candidate 
     git("clone", "--shared", "--no-checkout", "--template=", "--", root, ".");
     git("update-ref", "--no-deref", "HEAD", target.head);
     const result = JSON.parse(execFileSync(process.execPath, [join(root, "src/main.ts"), "route", "--base", main],
-      { ...options, encoding: "utf8" }));
+      { ...options, encoding: "utf8" })) as { route: string };
     if (result.route !== mergeableRoute) return "main の判定が、自動マージの候補ではありません。";
     return { number: target.number, head: target.head, main };
   } finally {
@@ -33,7 +33,7 @@ export function route(target: Target, root = process.cwd()): string | Candidate 
 
 if (import.meta.main) {
   try {
-    const target: Target = JSON.parse(process.env.TARGET!);
+    const target = JSON.parse(process.env.TARGET!) as Target;
     const result = route(target);
     if (typeof result === "string") console.log(result);
     else writeWorkflowOutput(process.env, "candidate", result);

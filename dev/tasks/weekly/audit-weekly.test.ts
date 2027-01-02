@@ -98,7 +98,7 @@ test("前回の報告の commit から場所別に数え直し、2 割を超え�
     "- <code>src/new/sub/a&#124;b.ts</code>　+30 行",
     "- <code>src/external/io.ts</code>　+21 行",
   ]);
-  assert.deepEqual(readFileSync(history, "utf8").trim().split("\n").map(line => JSON.parse(line)), [first, current, replay]);
+  assert.deepEqual(readFileSync(history, "utf8").trim().split("\n").map(line => JSON.parse(line) as unknown), [first, current, replay]);
   assert.equal(readPrevious(latest).commit, current.commit);
 });
 
@@ -228,7 +228,7 @@ test("初回も全件を残し、所要時間が同じなら ID 順で上位 10 
   const reversed = await files(join(dir, "other", "history"), { ...current, tests: tests.reverse() }, true);
   assert.equal(report, reversed.details);
   assert.equal(summary, reversed.summary);
-  const stored = JSON.parse(readFileSync(history, "utf8"));
+  const stored = JSON.parse(readFileSync(history, "utf8")) as unknown;
   assert.deepEqual(stored, { ...current, tests: [..."labcdefghijk"].map(name => timing(name, name === "l" ? 200 : 100)) });
 });
 
@@ -273,7 +273,7 @@ test("JSONL だけで全件を引き継ぎ、同名でも別の ID や手元の�
   const json = readFileSync(durations, "utf8");
   assert.doesNotMatch(json, /[<>\r\u2028\u2029]/);
   for (const escaped of ["\\u003c", "\\u003e", "\\u2028", "\\u2029"]) assert.ok(json.includes(escaped));
-  const [header, ...rows] = json.trimEnd().split("\n").map(line => JSON.parse(line));
+  const [header, ...rows] = json.trimEnd().split("\n").map(line => JSON.parse(line) as unknown);
   assert.deepEqual(header, {
     version: 2, ref: first.ref, commit: first.commit, startedAt: first.startedAt, checkMs: 12345, whylineCheckMs: 420.5,
   });
@@ -324,7 +324,7 @@ test("#376 のコメントの前後に本文があっても、同じ点検の全
 test("JSONL の途中切れ、重複、先頭行なし、無効な値を使って比較しない", async (t) => {
   const { durations: file } = await files(join(temporary(t), "history"), run(timing("a", 1)), true);
   const [first, row] = readFileSync(file, "utf8").split("\n");
-  const header = JSON.parse(first);
+  const header = JSON.parse(first) as object;
   writeFileSync(file, JSON.stringify({ ...header, checkMs: 0, whylineCheckMs: 0 }) + "\n" + row);
   const zero = readPrevious(file);
   assert.equal(zero.checkMs, 0);
@@ -481,7 +481,7 @@ echo '${JSON.stringify([timing("a", 1500)])}' > "$WHYLINE_WEEKLY_DIR/tests.jsonl
   const ok = cli("--previous", previous.durations);
   assert.equal(ok.status, 0, ok.stderr);
   const [, latest] = readFileSync(history, "utf8").trimEnd().split("\n");
-  const next = join(root, JSON.parse(latest).startedAt);
+  const next = join(root, (JSON.parse(latest) as { startedAt: string }).startedAt);
   for (const name of ["summary.md", "details.md", "durations.jsonl"]) assert.ok(ok.stderr.includes(join(next, name)));
   assert.equal(readPrevious(join(next, "durations.jsonl")).times.size, 1);
   assert.equal(readFileSync(join(next, "summary.md"), "utf8"), ok.stdout);
@@ -520,8 +520,8 @@ describe("suite", () => {
   }
   const accepted = node("src/main.ts", "test");
   assert.equal(accepted.status, 0, accepted.stderr + accepted.stdout);
-  assert.equal(JSON.parse(accepted.stdout).violations, 0);
-  const results: TestTime[] = readFileSync(join(cwd, "tests.jsonl"), "utf8").trim().split("\n").flatMap((line) => JSON.parse(line));
+  assert.equal((JSON.parse(accepted.stdout) as { violations: number }).violations, 0);
+  const results = readFileSync(join(cwd, "tests.jsonl"), "utf8").trim().split("\n").flatMap((line) => JSON.parse(line) as TestTime[]);
   assert.deepEqual(results.map(({ id }) => id), [
     ["one.test.ts", ["same"], 1],
     ["one.test.ts", ["same"], 1],

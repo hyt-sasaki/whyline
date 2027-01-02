@@ -133,7 +133,7 @@ type Run = Pick<SpawnSyncReturns<string>, "error" | "status" | "signal" | "stdou
 export function measuredMs(file: string, pending: boolean, run: Run) {
   if (run.error) throw run.error;
   if (run.signal) throw new Error("テストが中断されました（" + run.signal + "）。");
-  const reports: TestReport[] = run.stdout.split("\n").filter(Boolean).map(line => JSON.parse(line));
+  const reports = run.stdout.split("\n").filter(Boolean).map(line => JSON.parse(line) as TestReport);
   const summaries = reports.filter(row => "file" in row);
   const results = reports.flatMap(row => "file" in row ? [] : row.result);
   const expected: (typeof results)[number] = pending ? "fail" : "pass";

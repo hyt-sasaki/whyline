@@ -204,7 +204,7 @@ test("異なる workflow、失敗、fork、対象の欠落や重複を起動の�
 
 test("ステータスの次のページを読み、名前が同じ最新の失敗で止まる", () => {
   const { state: s } = ready();
-  const api: Api = (_, path) => path.endsWith("page=1") ? Array(100).fill(s.cross) : s.statuses;
+  const api: Api = (_, path) => path.endsWith("page=1") ? Array.from({ length: 100 }, () => s.cross) : s.statuses;
   assert.equal(autoRoute(api, s.target), "candidate");
   s.statuses.unshift({ ...s.route, context: "REVIEW-ROUTE", state: "failure" });
   assert.equal(autoRoute(api, s.target), "stop");

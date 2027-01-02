@@ -94,10 +94,10 @@ if (import.meta.main) {
       else writeWorkflowOutput(env, "target", result);
     } else if (process.argv[2] === "merge") {
       const target = mergeTarget(github, event);
-      const candidate: Candidate = JSON.parse(env.CANDIDATE!);
-      if (!target || target.number !== candidate.number || target.head !== candidate.head) {
+      const { number, head, main } = JSON.parse(env.CANDIDATE!) as Record<keyof Candidate, unknown>;
+      if (!target || target.number !== number || target.head !== head || typeof main !== "string") {
         console.log("再確認した対象が区分の判定時と違います。");
-      } else console.log(merge(github, candidate, requiredSources()));
+      } else console.log(merge(github, { ...target, main }, requiredSources()));
     } else throw new Error();
   } catch (error) {
     console.error(error instanceof MergeError ? error.message :

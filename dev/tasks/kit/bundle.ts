@@ -40,7 +40,8 @@ export function bundle(out: string): string {
   writeFileSync(join(kit, "THIRD_PARTY_LICENSES.txt"), licenses(modules, join(import.meta.dirname, "licenses")));
 
   mkdirSync(join(kit, "bin"));
-  for (const [command, file] of Object.entries<string>(JSON.parse(readFileSync(join(kit, "package.json"), "utf8")).bin)) {
+  const { bin } = JSON.parse(readFileSync(join(kit, "package.json"), "utf8")) as { bin: Record<string, string> };
+  for (const [command, file] of Object.entries(bin)) {
     symlinkSync(join("..", file), join(kit, "bin", command));
     chmodSync(join(kit, file), 0o755);
   }

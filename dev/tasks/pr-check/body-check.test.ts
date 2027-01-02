@@ -180,7 +180,7 @@ console.log(JSON.stringify({ data: { repository } }));`, { mode: 0o755 });
         RESPONSES: JSON.stringify({ item: { issueOrPullRequest: item && { title: "", ...item } }, files: { ledger, views } }) },
     });
     assert.equal(result.status, 0, result.stderr);
-    const calls = readFileSync(log, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
+    const calls = readFileSync(log, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as unknown);
     return { calls, output: result.stdout, warning: result.stderr };
   };
   return { run, pull, cwd, git };

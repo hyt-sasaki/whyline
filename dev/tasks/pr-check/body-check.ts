@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { MarkedToken } from "marked";
 import { offlineCue } from "../../modules/external/cue.ts";
 import { changedFiles, gitOutput, localGit, mergeBase, noGitPrompt } from "../../modules/external/git.ts";
 import { graphql, isReplyUrl } from "../../modules/github/api.ts";
@@ -35,7 +36,7 @@ const definitionsQuery = `query($ledger: String!, $views: String!) {
 function query<T>(query: string, variables: Record<string, string | number>): T {
   const result = graphql(query, variables, 3000);
   if (result.errors?.length || !result.data?.repository) throw new Error("GitHub から取得できません。");
-  return result.data.repository;
+  return result.data.repository as T;
 }
 
 export async function bodyIds(body: string): Promise<Set<string>> {
@@ -43,7 +44,8 @@ export async function bodyIds(body: string): Promise<Set<string>> {
   const { pattern } = idFormat();
   const ids = new Set<string>();
   // List items can have text tokens containing inline code. Visit only the leaves.
-  void marked.walkTokens(marked.lexer(body), (token) => {
+  void marked.walkTokens(marked.lexer(body), (leaf) => {
+    const token = leaf as MarkedToken;
     if (token.type !== "text" || token.tokens) return;
     for (const id of token.text.match(pattern) ?? []) ids.add(id);
   });
@@ -215,7 +217,7 @@ function changeKinds({ baseRefOid: base, headRefOid: head }: Pull): unknown {
     gitOutput(["restore", "--source=" + main, "--worktree", "--", "src", "ledger/schema.cue", "package.json"], options);
     gitOutput(["update-ref", "--no-deref", "HEAD", head], options);
     symlinkSync(join(import.meta.dirname, "../../../node_modules"), join(cwd, "node_modules"), "junction");
-    return JSON.parse(execFileSync(process.execPath, ["src/main.ts", "route", "--base", base], options)).kinds;
+    return (JSON.parse(execFileSync(process.execPath, ["src/main.ts", "route", "--base", base], options)) as { kinds: unknown }).kinds;
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
@@ -223,7 +225,7 @@ function changeKinds({ baseRefOid: base, headRefOid: head }: Pull): unknown {
 
 async function hasDecision(body: string): Promise<boolean> {
   const { marked } = await import("marked");
-  const tokens = marked.lexer(body);
+  const tokens = marked.lexer(body) as MarkedToken[];
   const heading = tokens.findIndex(t => t.type === "heading" && t.depth === 2 && t.text === "本機能への取り込み");
   if (heading < 0) return false;
   const first = tokens.slice(heading + 1).find(t =>
@@ -232,7 +234,7 @@ async function hasDecision(body: string): Promise<boolean> {
 }
 
 export async function pullMessages(body: string, kinds: unknown) {
-  if (!Array.isArray(kinds) || !kinds.every(kind => kindNames.has(kind))) throw new Error("種類が分かりません。");
+  if (!Array.isArray(kinds) || !kinds.every((kind: unknown): kind is string => typeof kind === "string" && kindNames.has(kind))) throw new Error("種類が分かりません。");
   const summary = `変更の種類: ${kinds.map(kind => kindNames.get(kind)).join("・") || "なし"}`;
   if (kinds.length !== 1 || kinds[0] !== "development" || await hasDecision(body)) return { summary };
   const warning = "警告: 開発だけの PR です。本文の「## 本機能への取り込み」に次のどれかを 1 行で書いてください。\n" +
@@ -266,7 +268,7 @@ export async function timeWarning(body: string, date: Date, tasks: string[] = []
   if (Number(total[1]) < savingsThreshold) return;
 
   // Count only evidence in this field. The reviewer checks the amount used and who replied.
-  const tokens = marked.Lexer.lexInline(line.split(savingsLabel)[1] ?? "");
+  const tokens = marked.Lexer.lexInline(line.split(savingsLabel)[1] ?? "") as MarkedToken[];
   if (tokens.some(t => t.type === "link" && isReplyUrl(t.href))) return;
   const savings = tokens.map(t => t.type === "text" || t.type === "codespan" || t.type === "strong" ? t.text : " ").join("");
   for (const [, used] of savings.matchAll(/#[1-9]\d*（(\d+(?:\.\d+)?)）/g)) {

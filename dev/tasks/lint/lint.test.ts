@@ -82,7 +82,7 @@ test("型を使う規則と correctness は見本ごとに指定の規則で落�
   for (const { file, bad } of cases) put(file, bad);
   const bad = run(oxlint, "--format=json");
   assert.equal(bad.status, 1, bad.stdout + bad.stderr);
-  const { diagnostics }: { diagnostics: { filename: string; code: string; severity: string }[] } = JSON.parse(bad.stdout);
+  const { diagnostics } = JSON.parse(bad.stdout) as { diagnostics: { filename: string; code: string; severity: string }[] };
   assert.deepEqual(diagnostics.map(d => `${d.filename} ${d.code} ${d.severity}`).sort(),
     cases.map(({ file, rule }) => `${file} ${rule} error`).sort());
 
@@ -91,7 +91,7 @@ test("型を使う規則と correctness は見本ごとに指定の規則で落�
     test("日本語", () => {}); it("日本語", () => {}); describe("日本語", () => {}); suite("日本語", () => {});`);
   const fixed = run(oxlint, "--format=json");
   assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
-  const report = JSON.parse(fixed.stdout);
+  const report = JSON.parse(fixed.stdout) as { diagnostics: unknown[]; number_of_files: number };
   assert.deepEqual(report.diagnostics, []);
   assert.equal(report.number_of_files, cases.length + 1);
 });
@@ -118,7 +118,7 @@ test("一覧の外からの GitHub API の import は型、再 export、動的 i
   for (const [file, source] of cases) put(file, source);
   const bad = run(oxlint, "--format=json");
   assert.equal(bad.status, 1, bad.stdout + bad.stderr);
-  const { diagnostics }: { diagnostics: { filename: string; code: string; severity: string; help: string }[] } = JSON.parse(bad.stdout);
+  const { diagnostics } = JSON.parse(bad.stdout) as { diagnostics: { filename: string; code: string; severity: string; help: string }[] };
   assert.deepEqual(diagnostics.map(d => d.filename).sort(), cases.map(([file]) => file).sort());
   for (const d of diagnostics) {
     assert.equal(d.code, "eslint(no-restricted-imports)");
@@ -132,7 +132,7 @@ test("一覧の外からの GitHub API の import は型、再 export、動的 i
   }
   const fixed = run(oxlint, "--format=json");
   assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
-  assert.equal(JSON.parse(fixed.stdout).number_of_files, allowed.length + cases.length + 2);
+  assert.equal((JSON.parse(fixed.stdout) as { number_of_files: number }).number_of_files, allowed.length + cases.length + 2);
 });
 
 test("日本語のない題名は書き方ごとに直し方つきで落ち、正規表現と変数の題名は通る", (t) => {
@@ -143,7 +143,7 @@ test("日本語のない題名は書き方ごとに直し方つきで落ち、�
   put("dev/title.test.ts", start + bad.join("\n"));
   const failed = run(oxlint, "--format=json");
   assert.equal(failed.status, 1, failed.stdout + failed.stderr);
-  const { diagnostics }: { diagnostics: { code: string; message: string }[] } = JSON.parse(failed.stdout);
+  const { diagnostics } = JSON.parse(failed.stdout) as { diagnostics: { code: string; message: string }[] };
   assert.equal(diagnostics.length, bad.length + 1);
   for (const { code, message } of diagnostics) {
     assert.equal(code, "whyline(japanese-test-title)");

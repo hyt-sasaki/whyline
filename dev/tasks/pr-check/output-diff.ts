@@ -94,7 +94,8 @@ function prepare(ref: string, dir: string) {
     { ...options, maxBuffer: 32 * 1024 * 1024 }).trim();
   extractArchive(sha, ["src", "rules", "ledger/schema.cue", "package.json"], kit, options);
   // Node checks real paths for Wasm and for the native bindings used to scan acceptance imports.
-  const pkg = (path: string) => JSON.parse(readFileSync(join(path, "package.json"), "utf8"));
+  type Package = { version: string; dependencies: Record<string, string>; optionalDependencies: Record<string, string> };
+  const pkg = (path: string) => JSON.parse(readFileSync(join(path, "package.json"), "utf8")) as Package;
   const copy = (name: string, version: string) => {
     const source = join(root, "node_modules", name);
     const installed = pkg(source);

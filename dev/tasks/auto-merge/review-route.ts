@@ -33,7 +33,8 @@ export function autoRoute(api: Api, target: Target) {
 
 function readRoute(file: string) {
   try {
-    const { route, reasons } = JSON.parse(readFileSync(file, "utf8"));
+    const { route, reasons } = JSON.parse(readFileSync(file, "utf8")) as { route?: unknown; reasons?: unknown };
+    if (typeof route !== "string") return;
     const title = titles.get(route);
     if (!title || !Array.isArray(reasons) || typeof reasons[0] !== "string") return;
     // パスには改行も入る。補助文字を途中で切らないよう、コードポイントで数える。

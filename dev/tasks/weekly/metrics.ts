@@ -80,7 +80,7 @@ function* timings(files: string[]): Generator<Timing> {
   for (const [index, line] of history.trimEnd().split("\n").entries()) {
     let run: WeeklyRun;
     try {
-      run = JSON.parse(line);
+      run = JSON.parse(line) as WeeklyRun;
       if (run.version !== 1 || run.ref !== "origin/main" || !Array.isArray(run.tests) || !run.tests.length) {
         throw new Error();
       }

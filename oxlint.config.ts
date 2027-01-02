@@ -1,48 +1,6 @@
 import { defineConfig } from "oxlint";
 import tsconfig from "./tsconfig.json" with { type: "json" };
 
-// JSON.parse の戻り値のように、any と書かなくても型の確認が外れる所を落とす。
-const unsafeAny = ["argument", "assignment", "call", "member-access", "return"].map(name => `typescript/no-unsafe-${name}`);
-// まだ直していないファイル。行を足さない。直したら消し、空になったら一覧も消す（#572）。
-const notFixedYet = [
-  ".github/workflows/check-workflows.ts",
-  "dev/tasks/pr-check/artifacts-put.ts",
-  "dev/tasks/weekly/audit-weekly.test.ts",
-  "dev/tasks/weekly/audit-weekly.ts",
-  "dev/tasks/pr-check/autolinks-apply.ts",
-  "dev/tasks/pr-check/body-check.test.ts",
-  "dev/tasks/pr-check/body-check.ts",
-  "dev/tasks/agents/check-instructions.ts",
-  "dev/tasks/lint/check-lint-suppressions.ts",
-  "dev/tasks/pr-check/deps-diff.test.ts",
-  "dev/modules/external/boundary.test.ts",
-  "dev/modules/github/api.ts",
-  "dev/modules/github/ci.ts",
-  "dev/tasks/pr-check/id-format.ts",
-  "dev/tasks/pr-check/check-goal-completion.ts",
-  "dev/tasks/pr-check/output-diff.ts",
-  "dev/tasks/kit/bundle.ts",
-  "dev/tasks/kit/distribution.ts",
-  "dev/tasks/kit/version.test.ts",
-  "dev/tasks/lint/lint.test.ts",
-  "dev/tasks/auto-merge/auto-merge.test.ts",
-  "dev/tasks/auto-merge/auto-merge.ts",
-  "dev/tasks/auto-merge/cross-review.test.ts",
-  "dev/tasks/auto-merge/cross-review.ts",
-  "dev/tasks/auto-merge/merge-route.test.ts",
-  "dev/tasks/auto-merge/merge-route.ts",
-  "dev/tasks/auto-merge/review-route.ts",
-  "dev/tasks/weekly/metrics.ts",
-  "dev/modules/merge/turn.ts",
-  "dev/tasks/kit/scenarios.ts",
-  "dev/tasks/agents/skill-commands.ts",
-  "dev/tasks/agents/start.test.ts",
-  "dev/tasks/pr-check/tests-time.test.ts",
-  "dev/tasks/pr-check/tests-time.ts",
-  "dev/tasks/weekly/weekly-reporter.ts",
-  "dev/tasks/weekly/weekly-viewpoints.test.ts",
-];
-
 export default defineConfig({
   ignorePatterns: ["**/*", "!/.dependency-cruiser.ts",
     ...tsconfig.include.filter(path => !path.endsWith(".ts")).map(dir => `!/${dir}/**/*.{ts,tsx,cts,mts}`)],
@@ -53,7 +11,8 @@ export default defineConfig({
   rules: {
     "whyline/japanese-test-title": "error",
     "typescript/no-explicit-any": "error",
-    ...Object.fromEntries(unsafeAny.map(rule => [rule, "error"])),
+    // JSON.parse の戻り値のように、any と書かなくても型の確認が外れる所を落とす。
+    ...Object.fromEntries(["argument", "assignment", "call", "member-access", "return"].map(name => [`typescript/no-unsafe-${name}`, "error"])),
     "import/no-commonjs": ["error", { allowConditionalRequire: false }],
     "no-restricted-imports": ["error", {
       patterns: [{
@@ -81,8 +40,5 @@ export default defineConfig({
     // import した名前の再公開を止める。export … from は check:deps が検出する。
     files: ["src/external/**", "dev/modules/external/**"],
     rules: { "unicorn/prefer-export-from": "error" },
-  }, {
-    files: notFixedYet,
-    rules: Object.fromEntries(unsafeAny.map(rule => [rule, "off"])),
   }],
 });

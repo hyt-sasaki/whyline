@@ -73,10 +73,10 @@ function durations({ ref, commit, startedAt, checkMs, whylineCheckMs, tests }: W
 function readDurations(body: string): Previous {
   const [first, ...lines] = body.split(/\r?\n/);
   if (lines.at(-1) === "") lines.pop();
-  const header = JSON.parse(first);
+  const header = JSON.parse(first) as Header & Durations & { version: unknown };
   if (header.version !== 2 || Object.keys(header).length !== 6) throw new Error();
   const tests = lines.map(line => {
-    const test: TestTime = JSON.parse(line);
+    const test = JSON.parse(line) as TestTime;
     if (Object.keys(test).length !== 2) throw new Error();
     return test;
   });
@@ -87,12 +87,13 @@ function readDurations(body: string): Previous {
 function readLegacy(body: string): Previous {
   const match = /^<!-- whyline-weekly-durations: (.+) -->$/m.exec(body);
   if (!match) throw new Error();
-  const { version, ref, commit, startedAt, tests } = JSON.parse(match[1]);
+  const { version, ref, commit, startedAt, tests } = JSON.parse(match[1]) as
+    Header & { version: unknown; tests: [TestTime["id"], number][] };
   // 以前の書式と照合し、余分なキー、重複したキー、コメントの途中終了を拒む。
   if (version !== 1 || match[1] !== jsonLine({ version, ref, commit, startedAt, tests }).replace(/-(?=-)/g, "\\u002d")) {
     throw new Error();
   }
-  const previous = baseline({ ref, commit, startedAt }, tests.map((pair: [TestTime["id"], number]) => {
+  const previous = baseline({ ref, commit, startedAt }, tests.map(pair => {
     if (!Array.isArray(pair) || pair.length !== 2) throw new Error();
     return { id: pair[0], durationMs: pair[1] };
   }));
@@ -308,7 +309,7 @@ function saveReports(history: string, startedAt: string, summary: string, detail
 
 function lastRun(records: string): Previous | undefined {
   const last = records.trimEnd().split("\n").at(-1);
-  return last ? fromRun(JSON.parse(last)) : undefined;
+  return last ? fromRun(JSON.parse(last) as WeeklyRun) : undefined;
 }
 
 export async function recordWeekly(history: string, run: WeeklyRun, success: boolean, previous?: Previous, ...extra: Section[]) {
@@ -364,8 +365,8 @@ async function audit(args: string[]): Promise<void> {
       if (!existsSync(join(dir, "tests.jsonl"))) throw new Error("テストごとの所要時間がありません");
       const commit = readFileSync(stamp, "utf8").trim();
       const checkMs = end - start.getTime();
-      const whylineCheckMs = JSON.parse(readFileSync(join(dir, "whyline-ms"), "utf8"));
-      const tests = readFileSync(join(dir, "tests.jsonl"), "utf8").trim().split("\n").flatMap(line => JSON.parse(line));
+      const whylineCheckMs = JSON.parse(readFileSync(join(dir, "whyline-ms"), "utf8")) as number;
+      const tests = readFileSync(join(dir, "tests.jsonl"), "utf8").trim().split("\n").flatMap(line => JSON.parse(line) as TestTime[]);
       const { weeklyViewpoints } = await import("./weekly-viewpoints.ts");
       const { weeklyPriority } = await import("./weekly-priority.ts");
       const { weeklyIssues } = await import("./weekly-issues.ts");

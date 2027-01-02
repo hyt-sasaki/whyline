@@ -135,12 +135,12 @@ test("GitHub で動く検査を読み取れない書き方があれば、増え�
   for (const line of ["mise run check:ci ::: check:lint", "mise run check:ci -- --all", "mise r check:ci", "mise check:ci", "node deps.ts", "[[ -f a ]] || node deps.ts",
     "[[ -f a ]] && mise run check:lint && [[ -f b ]]", "[[ -f a ]]; mise run check:lint; [[ -f b ]]", "[[ $(mise run check:lint) == ok ]]"]) {
     assert.throws(() => checkTasks(workflow(steps("check:ci").replace("mise run check:ci", line)), mise),
-      ({ message }) => message.includes("check.yml から読み取れません：" + line) && message.includes("`mise run <名前>`"), line);
+      ({ message }: Error) => message.includes("check.yml から読み取れません：" + line) && message.includes("`mise run <名前>`"), line);
   }
   const ci = (text: string) => mise.replace('depends = ["check:deps"]', text);
   for (const [text, place] of [['file = "ci.sh"', "file"], ['extends = "base"', "extends"], ['run = "node a.ts"\ndepends_post = ["check:deps"]', "depends_post"],
     ['run = [{ task = "check:deps" }]', "run か depends"], ['run = "mise run check:deps"', "run か depends"], ['description = "検査"', "run か depends"]]) {
-    assert.throws(() => checkTasks(check, ci(text)), ({ message }) => message.includes("check:ci の " + place) && message.includes("読める書き方は"), text);
+    assert.throws(() => checkTasks(check, ci(text)), ({ message }: Error) => message.includes("check:ci の " + place) && message.includes("読める書き方は"), text);
   }
   assert.throws(() => checkTasks(check, tasks({ ci: ["check:typo"] })), /mise\.toml に check:typo がない/);
   const matrix = (text: string) => workflow(`strategy: { matrix: { ${text} } }, ${steps("${{ matrix.task }}")}`);
@@ -149,7 +149,7 @@ test("GitHub で動く検査を読み取れない書き方があれば、増え�
   assert.throws(() => checkTasks(matrix("task: [check:ci], os: [a, b]"), mise), /matrix\.task/);
   assert.throws(() => checkTasks("jobs: { a: { uses: ./.github/workflows/b.yml } }\n", mise), /a の uses\n読める書き方は/);
   for (const [step, found] of [["uses: ./.github/actions/b", "uses: ./.github/actions/b"], ["run: mise run check:ci, shell: bash", "shell"]]) {
-    assert.throws(() => checkTasks(workflow(`steps: [{ ${step} }]`), mise), ({ message }) => message.includes("ステップの " + found + "\n読める書き方は"), step);
+    assert.throws(() => checkTasks(workflow(`steps: [{ ${step} }]`), mise), ({ message }: Error) => message.includes("ステップの " + found + "\n読める書き方は"), step);
   }
 });
 

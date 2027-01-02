@@ -47,7 +47,7 @@ export default async function* timings(events: AsyncIterable<TestEvent>): AsyncG
   // start/pass/fail arrive in declaration order, even for concurrent tests.
   for await (const event of events) {
     display?.write(event);
-    for (let out; (out = display?.read()); ) yield String(out);
+    for (let out; (out = display?.read() as string | Buffer | null | undefined); ) yield String(out);
     const { type, data } = event;
     if (type === "test:start") parents[data.nesting] = data.name;
     if (type !== "test:pass" && type !== "test:fail") continue;

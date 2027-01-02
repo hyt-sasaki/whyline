@@ -18,7 +18,7 @@ type Check = { __typename: "CheckRun"; name: string; status: string; conclusion:
 type Commit = { sha: string; parents: unknown[]; commit: { author: { email: string } | null } };
 type Comment = { user: { login: string } | null; body: string | null };
 type Review = Comment & { state: string; commit_id: string | null };
-type Summary = { status: string; commit_sha: string; has_unresolved_findings: boolean };
+type Summary = { status?: unknown; commit_sha?: unknown; has_unresolved_findings?: unknown };
 type Connection<T> = { nodes: T[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } };
 type Node = {
   number: number; repository: { nameWithOwner: string }; headRefOid: string;
@@ -97,7 +97,7 @@ function latestSummary(api: Api, number: number): Summary | undefined {
   if (latest.length !== 1) return;
   const marker = /^<!-- codex-review-state:v1 (.+) -->$/.exec(latest[0]);
   if (!marker) return;
-  try { return JSON.parse(marker[1])?.code_review; } catch { return; }
+  try { return (JSON.parse(marker[1]) as { code_review?: Summary } | null)?.code_review; } catch { return; }
 }
 
 export function turn(api: Api, pr: GitHubPull, required: ReturnType<typeof requiredSources>): Turn {
@@ -171,7 +171,7 @@ function nextTurn(api: Api, pr: GitHubPull, required: ReturnType<typeof required
       const summary = latestSummary(api, pr.number);
       if (!summary || typeof summary.status !== "string" || !summary.status.trim()) return unknown("自動レビューの要約が不明");
       if (summary.status !== "completed") return { kind: "review", active, label: "自動レビュー待ち" };
-      if (!sha.test(summary.commit_sha)) return unknown("自動レビューの対象が不明");
+      if (typeof summary.commit_sha !== "string" || !sha.test(summary.commit_sha)) return unknown("自動レビューの対象が不明");
       if (summary.commit_sha !== head) return { kind: "review", active, label: "自動レビューは古い head に対するもの" };
       if (summary.has_unresolved_findings === true) return { kind: "author", active, label: "修正待ち（自動レビューの未解決の指摘あり）" };
       if (summary.has_unresolved_findings !== false) return unknown("自動レビューの指摘の解決状況が不明");
@@ -207,10 +207,11 @@ function nextTurn(api: Api, pr: GitHubPull, required: ReturnType<typeof required
     if (needed.length) {
       source = "Artifacts ";
       const items = api("GET", `${path}/artifacts?commit_oid=${head}`);
-      if (!Array.isArray(items) || items.some(a => typeof a.name !== "string" || (a.commit_oid !== null && !sha.test(a.commit_oid)))) {
-        return unknown("Artifacts の応答が不明");
-      }
-      const absent = needed.filter(name => !items.some(a => a.name === name && a.commit_oid === head));
+      const valid = ({ name, commit_oid: oid }: { name?: unknown; commit_oid?: unknown }) =>
+        typeof name === "string" && (oid === null || (typeof oid === "string" && sha.test(oid)));
+      if (!Array.isArray(items) || !items.every(valid)) return unknown("Artifacts の応答が不明");
+      const artifacts = items as { name: string; commit_oid: string | null }[];
+      const absent = needed.filter(name => !artifacts.some(a => a.name === name && a.commit_oid === head));
       if (absent.length) return { kind: "author", active, label: `現 head に ${absent.join("、")} が不足` };
     }
 

@@ -5,7 +5,7 @@ import { git } from "../../modules/external/git.ts";
 const file = "oxlint-suppressions.json";
 
 function total(source: string): number {
-  const files: Record<string, Record<string, { count: number }>> = JSON.parse(source);
+  const files = JSON.parse(source) as Record<string, Record<string, { count: number }>>;
   let sum = 0;
   for (const rules of Object.values(files)) {
     for (const { count } of Object.values(rules)) {

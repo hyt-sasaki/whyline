@@ -370,8 +370,8 @@ test("check:deps と Oxlint が、外部の読み込みと再公開、フォル�
   const original = process.cwd();
   try {
     process.chdir(cwd);
-    const { check }: { check: () => Promise<{ output: string; exitCode: number }> } =
-      await import(pathToFileURL(join(kit, ".dependency-cruiser.ts")).href);
+    const { check } = await import(pathToFileURL(join(kit, ".dependency-cruiser.ts")).href) as
+      { check: () => Promise<{ output: string; exitCode: number }> };
     const { output, exitCode } = await check();
     assert.notEqual(exitCode, 0, output);
     const reports = output.split(/^  error /m).slice(1);
@@ -404,7 +404,7 @@ test("check:deps と Oxlint が、外部の読み込みと再公開、フォル�
   ], { cwd, encoding: "utf8", timeout: 30_000 });
   assert.ifError(lint.error);
   assert.equal(lint.status, 1, lint.stderr + lint.stdout);
-  const { diagnostics }: { diagnostics: { filename: string; code: string; severity: string }[] } = JSON.parse(lint.stdout);
+  const { diagnostics } = JSON.parse(lint.stdout) as { diagnostics: { filename: string; code: string; severity: string }[] };
   assert.deepEqual(diagnostics.map(d => `${d.filename} ${d.code} ${d.severity}`).sort(),
     indirect.map(file => `${file} unicorn(prefer-export-from) error`).sort());
 });

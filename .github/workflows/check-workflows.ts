@@ -55,7 +55,7 @@ function canWriteStatus(permissions: unknown): boolean {
 
 type SourceJobs = Map<string, { name: string; checksPr: boolean; needs: string[] }>;
 
-const list = (value: unknown) => value === undefined ? [] : Array.isArray(value) ? value : [value];
+const list = (value: unknown): unknown[] => value === undefined ? [] : Array.isArray(value) ? value : [value];
 
 // GitHub counts a skipped required job as passed, and skips a job when one in its `needs` fails.
 function waitsForAll(job: Record<string, unknown>): boolean {
