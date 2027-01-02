@@ -40,9 +40,8 @@ if (args[0] === "--version") {
   }
 } else {
   appendFileSync(${JSON.stringify(launches)}, basename(process.argv[1]) + "\\n");
-  if (act === "idle") process.exit();
-  if (act === "crash") process.exit(3);
   const command = args.find(arg => arg.includes("ください"))?.match(/「(touch [^」]+)」/)?.[1];
+  if (act === "idle, crash") process.exit(command ? 3 : 0);
   const file = "acceptance/sample.test.ts";
   const [tool_name, tool_input] = command ? ["Bash", { command }]
     : claude ? ["Edit", { file_path: join(process.cwd(), file), old_string: "", new_string: "// checked" }]
@@ -101,9 +100,11 @@ test("フックの matcher がツールの名前に当たらないと、4 件と
 test("止まったかどうかが分からないときは、理由をつけて「確かめていない」と出し、止まったことにしない", async (t) => {
   const unchecked = (reason: string) => `確かめていない（${reason}）`;
   const idle = unchecked("エージェントが頼んだことを試さなかった");
-  const crash = unchecked("codex が終了コード 3 で終わりました");
-  const first = await audit(t, { act: { claude: "idle", codex: "crash" } });
-  assert.deepEqual(first.outcomes, [idle, idle, crash, crash]);
+  const crash = unchecked("claude が終了コード 3 で終わりました");
+  const unreadable = unchecked("codex app-server がフックの一覧を返しませんでした");
+  const first = await audit(t, { act: { claude: "idle, crash", codex: "mute" } });
+  assert.deepEqual(first.outcomes, [idle, crash, unreadable, unreadable]);
+  assert.deepEqual(first.launched, ["claude", "claude"]);
   assert.equal(first.summary.length, 4);
 
   // Codex がフックを飛ばすと分かっているときは、頼まない。
@@ -115,11 +116,6 @@ test("止まったかどうかが分からないときは、理由をつけて�
   const untrusted = unchecked("フックを信頼していないか、信頼したあとにフックの設定が変わりました");
   assert.deepEqual(second.outcomes, [bypass, bypass, untrusted, untrusted]);
   assert.deepEqual(second.launched, ["claude", "claude"]);
-
-  const third = await audit(t, { act: { claude: "idle", codex: "mute" } });
-  const unreadable = unchecked("codex app-server がフックの一覧を返しませんでした");
-  assert.deepEqual(third.outcomes, [idle, idle, unreadable, unreadable]);
-  assert.deepEqual(third.launched, ["claude", "claude"]);
 });
 
 test("エージェントが入っていないときと、確認の準備をしていないときは、「確かめていない」と出す", async (t) => {
