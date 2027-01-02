@@ -54,3 +54,10 @@ export function readPriorityIssues(api: Api = github) {
   const pulls = issues.length ? [...list<Pick<GitHubPull, "number" | "state" | "body" | "merged_at">>(api, "pulls?state=all&sort=created&direction=asc")] : [];
   return { issues, pulls };
 }
+
+// since は更新日で絞るので、作った日で選び直す。
+export function readOpenedIssues(from: number, to: number, api: Api = github) {
+  const since = new Date(from).toISOString();
+  return [...list<Pick<Issue, "number" | "body" | "created_at" | "pull_request">>(api, `issues?state=all&since=${since}&sort=created&direction=asc`)]
+    .filter(({ pull_request, created_at }) => !pull_request && Date.parse(created_at) >= from && Date.parse(created_at) < to);
+}

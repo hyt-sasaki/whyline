@@ -9,13 +9,13 @@ import { KIT, tempDir } from "./run.ts";
 import { product, runTest, type Changes } from "./product.ts";
 
 /** The sample's settings with one of its rules taken out. */
-const without = (rule: string) => `import layers from "@whyline/kit/config/layers/dependency-cruiser.mjs";
+const without = (rule: string) => `import layers from "./apm_modules/hyt-sasaki/whyline/apm/config/layers/dependency-cruiser.mts";
 const { options, forbidden } = await layers(["src/order"]);
 export default { options, forbidden: forbidden.filter(({ name }) => !name.endsWith("/${rule}")) };\n`;
 
 test("サンプルの受け入れテストは、違反のないリポジトリで通り、検査が働かなくなると落ちる", (t) => {
   const file = "acceptance/REQ-0001.layers.test.ts";
-  const example = readFileSync(join(KIT, "config/layers/example.test.ts"), "utf8");
+  const example = readFileSync(join(KIT, "apm/config/layers/example.test.ts"), "utf8");
   assert.equal(example.match(/^test\(/gm)?.length, 1, "one test() on purpose: a pending REQ needs every test to fail");
   const clean = runTest(product(t, { [file]: example }), file);
   assert.equal(clean.status, 0, clean.all);
@@ -59,7 +59,7 @@ test("サンプルの受け入れテストは、違反のないリポジトリ�
     env, encoding: "utf8", timeout: 60_000,
   });
   assert.ifError(r.error);
-  const failures = new Map<string, string>(r.stdout.split("\n").filter(Boolean).map((line) => JSON.parse(line)));
+  const failures = new Map(r.stdout.split("\n").filter(Boolean).map((line) => JSON.parse(line) as [string, string]));
   for (const { name, says, file } of cases) {
     const message = failures.get(file);
     assert.ok(message, `${name}: no test failure for ${file}\n${r.stderr}`);

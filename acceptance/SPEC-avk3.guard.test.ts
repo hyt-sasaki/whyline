@@ -3,10 +3,11 @@
 // 防ぐ失敗：検査側と実装側を混ぜた変更（SPEC-2cmn）に、編集を終えてから気づく。
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { test } from "node:test";
+import { hookAnswer, hookGroups } from "../dev/external/agent-hooks.ts";
 import { GOAL, GROUP, KIT, REQ, kitCopy, ledger, makeRepo, pathWithoutCue, pendingMarker } from "./run.ts";
 
 // 実装側（src/）の変更をコミットしたブランチ。状態を変えない場面は、これを使い回す。
@@ -181,9 +182,9 @@ test("whyline 自身のリポジトリでも、フックの設定から guard �
       // WHEN 検査側のファイルを編集する THEN 止まり、理由にパスが出る
       const denial = runHook(kit, settings, call(join(kit, "acceptance/new.ts")));
       assert.notEqual(denial, "", "止めた理由が届くはず");
-      const { permissionDecision, permissionDecisionReason } = JSON.parse(denial).hookSpecificOutput;
+      const { permissionDecision, permissionDecisionReason } = hookAnswer(denial).hookSpecificOutput;
       assert.equal(permissionDecision, "deny");
-      assert.ok(permissionDecisionReason.includes("acceptance/new.ts"), permissionDecisionReason);
+      assert.ok(permissionDecisionReason?.includes("acceptance/new.ts"), permissionDecisionReason);
 
       // WHEN リポジトリの外のファイルを編集する THEN 止まらない
       assert.equal(runHook(kit, settings, call(join(tmpdir(), "outside"))), "");
@@ -255,9 +256,9 @@ function newBranch() {
     stops(call: Call, paths: string[], { cwd = dir } = {}) {
       const { stdout, label } = guard(cwd, absolute(dir, call));
       assert.notEqual(stdout, "", `止まるはず：${label}`);
-      const { permissionDecisionReason: reason, ...answer } = JSON.parse(stdout).hookSpecificOutput;
+      const { permissionDecisionReason: reason, ...answer } = hookAnswer(stdout).hookSpecificOutput;
       assert.deepEqual(answer, { hookEventName: "PreToolUse", permissionDecision: "deny" }, label);
-      for (const path of paths) assert.ok(reason.includes(path), `理由に ${path} がない：${reason}\n${label}`);
+      for (const path of paths) assert.ok(reason?.includes(path), `理由に ${path} がない：${reason}\n${label}`);
     },
     /** guard が何も出力しない。「許可」と答えると、エージェントが利用者に確認しなくなる。 */
     allows(call: Call) {
@@ -270,7 +271,7 @@ function newBranch() {
 /** Claude Code と同じく、パスを絶対パスにする。 */
 function absolute(dir: string, { tool_name, tool_input }: Call): Call {
   const entries = Object.entries(tool_input).map(([key, value]) =>
-    [key, key.endsWith("_path") && !isAbsolute(value) ? join(dir, value) : value]);
+    [key, key.endsWith("_path") && !isAbsolute(value) ? join(dir, value) : value] as const);
   return { tool_name, tool_input: Object.fromEntries(entries) };
 }
 
@@ -291,9 +292,7 @@ function guard(cwd: string, call: Call) {
  * エージェントのシェルでは mise が有効とは限らないので、node と cue が PATH にない場合も同じ答えになることを確かめる。
  */
 function runHook(kit: string, settings: string, call: Call): string {
-  type Group = { matcher?: string; hooks: { command: string }[] };
-  const groups: Group[] = JSON.parse(readFileSync(join(KIT, settings), "utf8")).hooks.PreToolUse ?? [];
-  const commands = groups
+  const commands = hookGroups(join(KIT, settings), "PreToolUse")
     .filter(({ matcher }) => !matcher || matcher === "*" || new RegExp(`^(?:${matcher})$`).test(call.tool_name))
     .flatMap(({ hooks }) => hooks.map(({ command }) => command))
     .filter((command) => /\bguard\b/.test(command));

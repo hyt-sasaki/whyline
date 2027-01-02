@@ -53,7 +53,7 @@ function packed(root: string) {
   const output = execFileSync("npm", ["pack", "--dry-run", "--json"], {
     cwd: copy.path, encoding: "utf8", stdio: "pipe", timeout: 60_000,
   });
-  const [pack] = JSON.parse(output);
+  const [pack] = JSON.parse(output) as { files: { path: string }[] }[];
   return distribution(pack.files);
 }
 

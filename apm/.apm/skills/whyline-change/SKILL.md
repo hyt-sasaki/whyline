@@ -5,7 +5,7 @@ description: whyline を導入したプロジェクトの Issue を、検査の 
 
 # Issue の検査を先に出し、実装を別の PR で出す
 
-1. リポジトリのルートで `mise exec -- ./node_modules/.bin/whyline query roadmap` を実行し、出力の説明に従って、対象の Issue と照らし合わせる。
+1. リポジトリのルートで `mise exec -- whyline query roadmap` を実行し、出力の説明に従って、対象の Issue と照らし合わせる。
 2. 利用者と対象の REQ、変更範囲、完了条件を確認し、検査の PR がすでにあれば内容を読んで手順 6 に進む。
    手順 1 の `context` の行にある使われ方（`usage`）と合わない点があれば、作り始める前に利用者に聞く。
    次の方向（`direction`）は、同じ REQ を満たす 2 つの作り方から選ぶときだけに使い、機能を足す理由にしない。

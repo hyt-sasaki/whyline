@@ -1,15 +1,19 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempDisposableSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { roadmapNote } from "../../src/tools/query.ts";
+import { hookGroups } from "../external/agent-hooks.ts";
 import { openInput } from "./hook-input.ts";
 
 const kit = join(import.meta.dirname, "../..");
-const retry = "whyline の残りの計画を取得できませんでした。ルートで `mise exec -- ./node_modules/.bin/whyline query roadmap` を試してください。";
+const retry = "whyline の残りの計画を取得できませんでした。ルートで `mise exec -- whyline query roadmap` を試してください。";
 const goal = 'nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}';
+
+// 雛形の mise.toml は、まだ公開していないバージョンを指す。mise に取りに行かせず、PATH に置いた whyline を使う。
+process.env.MISE_DISABLE_TOOLS = "github:hyt-sasaki/whyline";
 
 function checkQuery(cwd: string, args: string[], stdout: string, stderr: string) {
   const result = spawnSync(process.execPath, [join(kit, "src/main.ts"), "query", ...args], {
@@ -50,7 +54,8 @@ test("影響する要件がなければ、acceptance がファイルでも、why
 test("作業を始めると、導入した SessionStart のフックは、残りの計画か、取得できなかったことの 1 文を渡す", async (t) => {
   using temp = mkdtempDisposableSync(join(tmpdir(), "whyline-session-"));
   const root = temp.path;
-  const env: NodeJS.ProcessEnv = { ...process.env, MISE_TRUSTED_CONFIG_PATHS: root, CLAUDE_PROJECT_DIR: root };
+  const installed = join(root, ".git/cli");
+  const env: NodeJS.ProcessEnv = { ...process.env, PATH: [installed, process.env.PATH].join(delimiter), MISE_TRUSTED_CONFIG_PATHS: root, CLAUDE_PROJECT_DIR: root };
   for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).trim().split("\n")) {
     delete env[name];
   }
@@ -63,7 +68,7 @@ test("作業を始めると、導入した SessionStart のフックは、残り
   const cwd = join(root, "src");
   mkdirSync(cwd);
   const commands = [".claude/settings.json", ".codex/hooks.json"].map((file) => {
-    const groups = JSON.parse(readFileSync(join(root, file), "utf8")).hooks.SessionStart;
+    const groups = hookGroups(join(root, file), "SessionStart");
     assert.equal(groups.length, 1, file);
     assert.equal(groups[0].hooks.length, 1, file);
     const { command, timeout, type } = groups[0].hooks[0];
@@ -87,8 +92,8 @@ test("作業を始めると、導入した SessionStart のフックは、残り
   const context = (output: string) => JSON.stringify({
     hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: `whyline query roadmap の出力:\n${output}` },
   });
-  const cli = join(root, "node_modules/.bin/whyline");
-  mkdirSync(join(root, "node_modules/.bin"), { recursive: true });
+  const cli = join(installed, "whyline");
+  mkdirSync(installed);
   function query(script: string) {
     writeFileSync(cli, '#!/bin/sh\n[ "$*" = "query roadmap" ] || exit 1\n' + script + "\n", { mode: 0o755 });
   }

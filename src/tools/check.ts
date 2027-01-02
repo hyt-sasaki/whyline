@@ -7,6 +7,7 @@ import type { Violation } from "../kernel/graph.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 import { changedDefinition, pathClasses, pathMismatches, trackedFiles } from "../kernel/changes.ts";
 import { committedChanges } from "../kernel/paths.ts";
+import { versionDrift } from "../kernel/version-drift.ts";
 import { reportChecks, ledgerViolations, type CheckEntry } from "../kernel/check-output.ts";
 
 export const meta = { name: "check", category: "check", usage: "whyline check [--base <ref>]" } as const satisfies ToolMeta;
@@ -22,8 +23,8 @@ export async function check(args: string[]) {
   const dir = join(process.cwd(), "ledger");
   const files = ledgerFiles(dir, join(kit, "ledger", "schema.cue"));
   // Start CUE while Oxigraph loads, only after the launcher has applied the tool permissions.
-  const [ledger, { addVerificationEdges, ledgerStore, pendingRules, runRule }] = await Promise.all([
-    checkLedger(files), import("../kernel/graph.ts"),
+  const [ledger, drift, { addVerificationEdges, ledgerStore, pendingRules, runRule }] = await Promise.all([
+    checkLedger(files), versionDrift(), import("../kernel/graph.ts"),
   ]);
   let range: { fork: string; head: string } | undefined;
   let skipped: typeof mixedCheck[] = [];
@@ -47,6 +48,7 @@ export async function check(args: string[]) {
     for (const entry of violations) {
       if (entry.rule === mixedCheck.rule && split) entry.fix = split;
     }
+    violations.push(...drift);
     const { unmatchedPrefixes, unclassified } = pathMismatches(ledger.paths, { ...ledger.kinds, ...ledger.reads }, head.paths);
     for (const prefix of unmatchedPrefixes) {
       violations.push({

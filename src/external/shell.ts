@@ -6,7 +6,7 @@ import { physicalPath } from "./symlinks.ts";
 
 // Checks without commands (including output:diff's isolated kit) do not need the parser.
 const require = createRequire(import.meta.url);
-const parser = (): typeof import("unbash") => require("unbash");
+const parser = () => require("unbash") as typeof import("unbash");
 
 type Scope = { cwd: string; via: { argv: string[] }[]; args_from_stdin: boolean };
 type Command = Scope & {

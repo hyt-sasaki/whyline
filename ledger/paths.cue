@@ -12,6 +12,7 @@ paths: {
 	"fixtures/":         "check"
 	"scenarios/":        "check"
 	"config/":           "check"
+	"apm/config/":       "check" // 利用者に配る lint・依存・型の設定
 	"policy/":           "check"
 	"ledger/schema.cue": "check"
 	"ledger/paths.cue":  "check"
@@ -58,9 +59,6 @@ kinds: {
 	"src/":                          "product"
 	"apm/":                          "product"
 	"rules/":                        "product"
-	"config/dependency-cruiser.mts": "product"
-	"config/layers/":                "product"
-	"config/tsconfig.json":          "product"
 	"ledger/schema.cue":             "product"
 
 	"ledger/":       "spec"
