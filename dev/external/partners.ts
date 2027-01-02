@@ -44,7 +44,7 @@ export const partners: Partner[] = [
   { name: "tar", commands: ["tar"], places: [] },
   { name: "readlink", commands: ["readlink"], places: [] },
   { name: "シェル", commands: ["/bin/sh"], places: [] },
-  { name: "whyline", commands: ["./node_modules/.bin/whyline"], places: ["apm/.apm/hooks/"] },
+  { name: "whyline", commands: ["whyline"], places: ["apm/.apm/hooks/"] },
   { name: "Oxlint", places: ["dev/check-lint-comments.ts", "mise.toml"] },
   { name: "dependency-cruiser", places: ["dev/deps-diff.ts", layers] },
 ];

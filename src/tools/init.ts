@@ -1,6 +1,7 @@
-import { constants, copyFileSync, lstatSync, mkdirSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CannotEvaluate } from "../external/cannot-evaluate.ts";
+import { kitVersion } from "../external/kit-package.ts";
 import { reportStop, unusableArgs } from "../kernel/evaluability.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 
@@ -45,7 +46,8 @@ if (import.meta.main) {
     for (const path of directories) mkdirSync(path);
     const template = join(import.meta.dirname, "../../src/template");
     for (const [source, target] of missing) {
-      copyFileSync(join(template, source), target, constants.COPYFILE_EXCL);
+      const text = readFileSync(join(template, source), "utf8").replaceAll("<whyline のバージョン>", () => kitVersion());
+      writeFileSync(target, text, { flag: "wx" });
     }
     const created = missing.map(([, target]) => target);
     console.log(JSON.stringify({

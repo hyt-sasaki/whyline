@@ -2,16 +2,18 @@
 // 製品で使う道具を入れ、次の 3 ファイルと下の target を製品に合わせてください。
 // npm install -D --save-exact dependency-cruiser@18.9.1 oxlint@1.99.0 oxlint-tsgolint@7.1.2000 typescript@7.1.2 @types/node@24
 // .dependency-cruiser.ts
-//   import layers from "@whyline/kit/config/layers/dependency-cruiser.mjs";
+//   import layers from "./apm_modules/hyt-sasaki/whyline/apm/config/layers/dependency-cruiser.mts";
 //   export default await layers(["src/order"]);
 // oxlint.config.ts
-//   import layers from "@whyline/kit/config/layers/oxlint.mjs";
+//   import layers from "./apm_modules/hyt-sasaki/whyline/apm/config/layers/oxlint.mts";
 //   export default layers(["src/order"]);
 //   製品独自の lint 規則も使う場合は、上の export を次のように書き換えます。
 //   export default { extends: [layers(["src/order"])], rules: { "no-debugger": "error" } };
 //   ...layers(["src/order"]) で展開すると ignorePatterns も引き継ぎ、src/order の外で製品の規則が効かなくなります。
 // tsconfig.json
-//   { "extends": "@whyline/kit/config/tsconfig.json", "include": ["src"] }
+//   { "extends": "./apm_modules/hyt-sasaki/whyline/apm/config/tsconfig.json", "include": ["src"] }
+//   extends を使わない場合は、lib を es2025 以上にし、allowImportingTsExtensions を true にします。
+// apm_modules/ は Git に入りません。CI でも、検査の前に apm install を実行してください。
 //
 // 設定で対象を狭めても、下の違反例が残ればテストは通ることがあります。
 // 設定を変える PR は人が読み、検査から外れる場所を確かめてください。
@@ -56,7 +58,7 @@ test("3 層の規則が違反例を見つけ、製品のコードが規則を守
   // 製品の設定で違反例だけを調べる。本物の src/ には書き込まない。
   const dir = mkdtempSync(join(tmpdir(), "whyline-layers-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  symlinkSync(resolve("node_modules"), join(dir, "node_modules"), "junction");
+  for (const folder of ["node_modules", "apm_modules"]) symlinkSync(resolve(folder), join(dir, folder), "junction");
   for (const file of ["package.json", "tsconfig.json", ".dependency-cruiser.ts", "oxlint.config.ts"]) {
     copyFileSync(file, join(dir, file));
   }

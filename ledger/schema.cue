@@ -33,7 +33,7 @@ import (
 	// direction は、同じ要件を満たす 2 つの作り方から選ぶときだけに使う。機能を足す理由にはしない（DEC-b5hx）
 	usage?:       [#Premise, ...#Premise] & list.MaxItems(4)
 	direction?:   [#Premise, ...#Premise] & list.MaxItems(3)
-	status:       "planned" | "active" | "done" | "dropped"
+	status!:      "planned" | "active" | "done" | "dropped"
 	metric:       string
 	budget:       string
 	due?:         string
@@ -99,7 +99,7 @@ import (
 	scenario:   string
 	importance: "high" | "medium" | "low"
 	difficulty: "high" | "medium" | "low"
-	status:     "top" | "guarded" | "given_up"
+	status!:    "top" | "guarded" | "given_up"
 	concerns:   [#GoalID, ...#GoalID]
 	checked_by: [...(#ReqID | #SpecID | #ViewID)] | *[]
 	if status == "top" {rank: 1 | 2 | 3, checked_by: [_, ...]}

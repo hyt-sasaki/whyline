@@ -258,7 +258,7 @@ test("check:deps と Oxlint が、外部の読み込みと再公開、フォル�
     ["src/main.ts", 'import "unbash"', direct],
     ["dev/read.ts", 'import "module"', direct],
     [".github/workflows/new.ts", 'import "node:child_process"', direct],
-    ["config/check.mjs", 'import "unbash"', direct],
+    ["apm/config/check.mjs", 'import "unbash"', direct],
     ["fixtures/external/other.mjs", 'import "typescript"', direct],
     ["src/external/public.ts", 'export * from "unbash"', reexport],
     ["src/external/mixed.ts", 'import { parse } from "unbash"; export * from "unbash"; parse("ls")', reexport],
@@ -287,7 +287,7 @@ test("check:deps と Oxlint が、外部の読み込みと再公開、フォル�
     ["src/kernel/up.ts", 'import "../tools/paths.ts"', only("src/kernel/", " src/external/")],
     ["src/tools/up.ts", 'import "../local.ts"', only("src/tools/", " src/kernel/、src/external/")],
     ["src/up.ts", 'import "../dev/tool.ts"', only("src/", " src/")],
-    ["config/up.mjs", 'import "../dev/tool.ts"', only("config/", "同じ場所の中だけ")],
+    ["apm/config/up.mjs", 'import "../../dev/tool.ts"', only("apm/config/", "同じ場所の中だけ")],
     ["apm/.apm/hooks/up.cjs", 'require("../../../src/external/use.ts")', only("apm/", "同じ場所の中だけ")],
     [".github/workflows/up.ts", 'import "../../dev/tool.ts"', only(".github/workflows/", "同じ場所の中だけ")],
     ["dev/external/up.test.ts", 'import "../tool.ts"', only("dev/external/", "同じ場所の中だけ")],
@@ -341,7 +341,7 @@ test("check:deps と Oxlint が、外部の読み込みと再公開、フォル�
   put("package.json", JSON.stringify({
     type: "module", dependencies: { unbash: "*", oxigraph: "*" }, devDependencies: { marked: "*", typescript: "*" },
   }));
-  for (const file of ["tsconfig.json", "config/tsconfig.json"]) {
+  for (const file of ["tsconfig.json", "apm/config/tsconfig.json"]) {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
     copyFileSync(join(kit, file), join(cwd, file));
   }

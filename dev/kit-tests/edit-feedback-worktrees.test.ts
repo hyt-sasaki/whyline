@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { GOAL, GROUP, KIT, REQ, ledger, makeRepo } from "../../acceptance/run.ts";
+import { GOAL, GROUP, KIT, REQ, ledger, makeRepo } from "../../test-support/run.ts";
 import { afterEditAnswer } from "../../src/external/agent-hook.ts";
 import { FEEDBACK_MS } from "../../src/kernel/edit-hook.ts";
 
