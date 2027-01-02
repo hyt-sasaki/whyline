@@ -1,6 +1,6 @@
 import type { EntryDiff } from "./entries.ts";
 import { levels, type LevelKey } from "./levels.ts";
-import { headings, script, type Change, type Found, type Places, type Weakened } from "./weakened.ts";
+import { headings, lostChecks, lostKinds, script, type Change, type Found, type Places, type Weakened } from "./weakened.ts";
 
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
@@ -27,8 +27,6 @@ function draw(columns: Columns) {
   return ['<div class="columns">', ...(Object.keys(sides) as Side[]).map(column), "</div>"].join("\n");
 }
 
-/** 消した、飛ばした、隠した検査。「なくなる」の列に、名前を省かずに並べる。 */
-const lost = ["deletedFiles", "deletedTests", "skipped", "ignored"] as const;
 const texts = (found: Found[]) => found.map(({ text }) => text);
 
 /** all は、変更後のコミットにあるファイル。 */
@@ -37,9 +35,8 @@ export function checksLevel(changes: Map<string, Change>, all: string[], found: 
   const tests = paths.filter(places.test);
   const added = (path: string) => changes.get(path)?.before === undefined;
   const removed = (path: string) => changes.get(path)?.after === undefined;
-  // 消したファイルの中のテストは、ファイルの名前だけで表す。
-  const deleted = new Set(found.deletedFiles.filter(({ kept }) => !kept).map(({ path }) => path));
-  const gone = lost.flatMap(key => group(headings[key], texts(found[key].filter(({ path, kept }) => !kept && !(key === "deletedTests" && deleted.has(path))))));
+  const lost = lostChecks(changes, found);
+  const gone = lostKinds.flatMap(key => group(headings[key], texts(lost[key])));
   // 飛ばしたかどうかを読めないものがあるときは、「なし」と書かない。
   const unread = tests.filter(path => changes.has(path) && !removed(path) && places.runs(path) && !script.test(path));
   const settings = found.settings.map(({ path }) => path);
@@ -47,10 +44,10 @@ export function checksLevel(changes: Map<string, Change>, all: string[], found: 
     gone: [
       ...gone, ...!gone.length && !unread.length ? ["消した・飛ばした・隠したテスト：なし"] : [],
       ...unread.length ? ["中のテストが減っていないか、飛ばしていないかは、差分で確かめる（JavaScript と TypeScript のほかは読めない）"] : [],
-      ...group("消した検査の設定とコード", settings.filter(removed)),
+      ...group("消した検査の設定とコード", texts(lost.settings)),
     ],
     changed: [
-      ...group("移したファイル、題名だけを変えたテスト", lost.flatMap(key => texts(found[key].filter(({ kept }) => kept)))),
+      ...group("移したファイル、題名だけを変えたテスト", lostKinds.flatMap(key => texts(found[key].filter(({ kept }) => kept)))),
       ...group(headings.changed, texts(found.changed)),
       ...group(headings.shared, texts(found.shared)),
       ...group(headings.pending, texts(found.pending)),

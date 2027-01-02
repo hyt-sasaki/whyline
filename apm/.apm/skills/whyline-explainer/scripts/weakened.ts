@@ -90,6 +90,21 @@ function parse(path: string, source: string | undefined): Parsed {
 
 const lines = (text: string) => text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
 
+/** できなくなった検査の種類。 */
+export const lostKinds = ["deletedFiles", "deletedTests", "skipped", "ignored"] as const;
+
+/** できなくなった検査。「要点」の図を作る側と、書き漏らしを調べる側が、どちらもこの一覧を使う。 */
+export function lostChecks(changes: Map<string, Change>, found: Weakened) {
+  const lost = (key: typeof lostKinds[number]) => found[key].filter(({ kept }) => !kept);
+  // 消したファイルの中のテストは、ファイルの名前だけで表す。
+  const deleted = new Set(lost("deletedFiles").map(({ path }) => path));
+  return {
+    ...Object.fromEntries(lostKinds.map(key => [key, lost(key)])) as Record<typeof lostKinds[number], Found[]>,
+    deletedTests: lost("deletedTests").filter(({ path }) => !deleted.has(path)),
+    settings: found.settings.filter(({ path }) => changes.get(path)?.after === undefined),
+  };
+}
+
 /** 差分から、検査を弱めた可能性のある所を並べる。弱めたかどうかは決めない。 */
 export function weakened(changes: Map<string, Change>, places: Places): Weakened {
   const result = Object.fromEntries([...Object.keys(headings), "added"].map(key => [key, [] as Found[]])) as Weakened;
