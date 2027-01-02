@@ -3,7 +3,7 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "SPEC-ed56", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-cq9n", "SPEC-2r3z", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg", "REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "SPEC-ed56", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-cq9n", "SPEC-2r3z", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg", "REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31", "SPEC-3qxr"]
 }
 
 nodes: "SPEC-t6kc": {
@@ -140,6 +140,15 @@ nodes: "SPEC-fxz3": {
 	serves:    ["REQ-6v0f"]
 }
 
+nodes: "SPEC-3qxr": {
+	kind:      "Spec"
+	goal:      "GOAL-d61y"
+	statement: "定義ファイルの誤り（REQ-gcs4）は、nodes と pending に書いた ID ごとに、1 件の違反にまとめる。書式に合わない ID も、書いたとおりに違反の id に出す。message にはその ID の誤りをすべて並べ、使えない項目はその名前、足りない項目はその名前、使えない値は項目と値を書く。型が違う値、2 か所で食い違う値、ID の先頭に合わない kind も、使えない値に数える。値の候補が決まっている項目は、fix に候補を並べる。ID が分からない誤り（paths など）は、場所ごとに 1 件にする"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-6v0f"]
+}
+
 nodes: "SPEC-fg0f": {
 	kind:      "Spec"
 	goal:      "GOAL-d61y"
@@ -170,7 +179,7 @@ nodes: "SPEC-32hr": {
 nodes: "SPEC-sp31": {
 	kind:      "Spec"
 	goal:      "GOAL-d61y"
-	statement: "比べる元のコミットに、同じ ID のテストがあり、実装待ちの印がなければ、そのテストは実装済みとみなす。実装済みのテストが失敗したときは、fix に実装待ちの印の案内を出さない。実装済みでないときと、比べる元が分からないときは、fix に、まだ実装していなければ実装待ちの印を置くことを書く"
+	statement: "比べる元のコミットに、同じ ID のテストがあり、実装待ちの印がなければ、そのテストは実装済みとみなす。実装済みのテストが失敗したときは、fix に実装待ちの印の案内を出さない。実装済みでないときと、比べる元が分からないときは、fix に、まだ実装していなければ実装待ちの印を置くことを書く。ただし、印がもうあるときは書かない"
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-6v0f"]
@@ -720,7 +729,7 @@ nodes: "REQ-7rj7": {
 nodes: "SPEC-gw3j": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "whyline query roadmap が、完了条件を満たした active の GOAL、先行する GOAL の status がすべて done の planned の GOAL、見直し条件（revisit_if）を持つ決定を一覧する。完了条件を満たしたとは、GOAL の done_when に並ぶ REQ のどれにも実装待ちの印がなく、そのうち verify が manual の REQ がすべて同じ GOAL の confirmed にあることをいう。done_when のない GOAL は完了条件を満たさない。1 行に 1 件の JSON {\"next\": \"finish\" | \"start\" | \"revisit\", \"id\": ID} を、finish、start、revisit の順、同じ next の中は ID の順に出し、終了コード 0 で終わる"
+	statement: "whyline query roadmap が、完了条件を満たした active の GOAL、先行する GOAL の status がすべて done の planned の GOAL、見直し条件（revisit_if）を持ち、置き換え済み（superseded）でない決定を一覧する。完了条件を満たしたとは、GOAL の done_when に並ぶ REQ のどれにも実装待ちの印がなく、そのうち verify が manual の REQ がすべて同じ GOAL の confirmed にあることをいう。done_when のない GOAL は完了条件を満たさない。1 行に 1 件の JSON {\"next\": \"finish\" | \"start\" | \"revisit\", \"id\": ID} を、finish、start、revisit の順、同じ next の中は ID の順に出し、終了コード 0 で終わる"
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-qprx"]
