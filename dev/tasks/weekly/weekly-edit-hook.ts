@@ -1,11 +1,17 @@
 import { availableParallelism } from "node:os";
 import { runAtMain } from "../../modules/external/mise.ts";
 
+function measure() {
+  const { status, stdout } = runAtMain("mise run setup >&2", ["edit-hook:time"], { stdio: ["ignore", "pipe", 2] });
+  if (status !== 0) throw new Error(`mise run edit-hook:time が終了コード ${status} で終わりました`);
+  return stdout;
+}
+
 /**
  * 編集のあとのフックが答えるまでの経過時間を報告する。上限を超えても、点検は落とさない（DEC-c7qe）。
  * ほかの検査と同時に動くと何倍にも伸びるので、全検査が終わってから呼ぶ。
  */
-export function weeklyEditHook(read = () => runAtMain("edit-hook:time")) {
+export function weeklyEditHook(read = measure) {
   const heading = "## 編集のあとのフックの時間\n\n";
   try {
     const found = /\{.*\}/.exec(read());
