@@ -42,6 +42,7 @@ const roadmap = `
       VALUES (?next ?rank) { ("start" 2) }
     } UNION {
       ?decision a :Decision ; :id ?id ; :revisit_if ?condition .
+      FILTER NOT EXISTS { ?decision :status "superseded" }
       VALUES (?next ?rank) { ("revisit" 3) }
     }
   } ORDER BY ?rank ?id`;
