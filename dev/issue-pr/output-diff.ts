@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { offlineCue } from "../external/cue.ts";
-import { diffFiles, extractArchive, gitOutput, offlineGit } from "../external/git.ts";
+import { diffFiles, extractArchive, fixedCommitTime, gitOutput, offlineGit } from "../external/git.ts";
 
 const root = join(import.meta.dirname, "../..");
 const goal = 'nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}';
@@ -77,7 +77,7 @@ export const scenes: Scene[] = [
 
 function environment(dir: string) {
   return {
-    PATH: process.env.PATH, HOME: dir, TMPDIR: dir, ...offlineGit, ...offlineCue,
+    PATH: process.env.PATH, HOME: dir, TMPDIR: dir, ...offlineGit, ...fixedCommitTime, ...offlineCue,
     // Old launchers lack this switch. Node's own permission warning embeds a fresh PID.
     NODE_OPTIONS: "--disable-warning=PERM0002",
   };

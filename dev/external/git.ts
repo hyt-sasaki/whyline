@@ -7,6 +7,8 @@ export const noGitPrompt = { GIT_TERMINAL_PROMPT: "0" };
 export const noLazyFetch = { GIT_NO_LAZY_FETCH: "1" };
 export const localGit = { ...noLazyFetch, GIT_CONFIG_NOSYSTEM: "1", GIT_ALLOW_PROTOCOL: "file" };
 export const offlineGit = { ...localGit, GIT_CONFIG_GLOBAL: devNull, GIT_ALLOW_PROTOCOL: "" };
+/** コミットの ID は時刻でも変わる。同じ中身から同じ ID を作りたいときに使う。 */
+export const fixedCommitTime = { GIT_AUTHOR_DATE: "2000-01-01T00:00:00Z", GIT_COMMITTER_DATE: "2000-01-01T00:00:00Z" };
 export const headCommand = "git rev-parse HEAD";
 
 // ファイルの中身や NUL 区切りのパスを読むときは、前後の空白も残す。
