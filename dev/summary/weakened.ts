@@ -20,7 +20,7 @@ export const headings = {
 const runs = /^(?:acceptance|dev|fixtures|\.github\/workflows)\/(?:.*\/)?[^/]*(?:\.(?:test|browser)|-time)\.ts$/;
 const testSide = /^(?:acceptance|test-support|fixtures|scenarios|dev\/kit-tests)\/|\.(?:test|browser)\.ts$|fixture|\/fake-|\/sandbox\.ts$/;
 const settings = new RegExp("^(?:rules|policy|config|\\.github|\\.codex|\\.claude/settings)(?:/|\\.)|^ledger/(?:paths|schema)\\.cue$" +
-  "|^(?:mise\\.(?:toml|lock)|hk\\.pkl|oxlint.*|\\.dependency-cruiser\\.mjs|tsconfig\\.json|package\\.json|\\.gitattributes)$");
+  "|^(?:mise\\.(?:toml|lock)|hk\\.pkl|oxlint.*|\\.dependency-cruiser\\.ts|tsconfig\\.json|package\\.json|\\.gitattributes)$");
 // dev/ は、合否を決めるコードと見分けられないものを全部載せる。除くのは、合否に関わらない表示と集計だけ。
 // 自動マージの判断は dev/modules/ にあるので、ページのコードはすべて除ける。
 export const display = /^dev\/(?:dashboard\/|weekly-priority\.ts$)|\.md$/;

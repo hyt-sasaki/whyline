@@ -7,7 +7,7 @@ import { extractArchive, gitOutput } from "./external/git.ts";
 
 const kit = join(import.meta.dirname, "..");
 const cli = join(kit, "node_modules/dependency-cruiser/bin/dependency-cruiser.mjs");
-const config = join(kit, "config/dependency-cruiser.cjs");
+const config = join(kit, "config/dependency-cruiser.mts");
 export type Edge = readonly [from: string, to: string];
 export type DependencyDiff = {
   nodes: { id: string; label: string; group: string }[];

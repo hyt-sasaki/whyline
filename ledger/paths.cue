@@ -38,7 +38,7 @@ paths: {
 	"tsconfig.json":           "hard"
 	"oxlint.config.ts":        "hard"
 	"oxlint-suppressions.json": "hard"
-	".dependency-cruiser.mjs": "hard"
+	".dependency-cruiser.ts": "hard"
 
 	"docs/":      "free"
 	"README.md":  "free"
@@ -58,7 +58,7 @@ kinds: {
 	"src/":                          "product"
 	"apm/":                          "product"
 	"rules/":                        "product"
-	"config/dependency-cruiser.cjs": "product"
+	"config/dependency-cruiser.mts": "product"
 	"config/layers/":                "product"
 	"config/tsconfig.json":          "product"
 	"ledger/schema.cue":             "product"

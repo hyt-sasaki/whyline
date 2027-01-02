@@ -76,6 +76,10 @@ description = "Run tests for development tools"
 # Same conditions here and on GitHub: these two variables change what apm and mise do inside the tests.
 run = "env -u CI -u MISE_LOCKED {{vars.node_test}} 'dev/**/*.test.ts' '.github/workflows/*.test.ts'"
 
+[tasks."check:typed"]
+description = "Reject JavaScript files and TypeScript files that tsc does not check"
+run = "node dev/check-typed.ts"
+
 [tasks."check:lint"]
 description = "Lint the repository's TypeScript with type-aware Oxlint rules"
 run = "node node_modules/oxlint/bin/oxlint --format=default"
@@ -90,7 +94,7 @@ run = "node dev/check-lint-suppressions.ts"
 
 [tasks."check:deps"]
 description = "Check imports between the CLI, tools and kernel and reject cycles"
-run = "node .dependency-cruiser.mjs"
+run = "node .dependency-cruiser.ts"
 
 [tasks."check:ci"]
 description = "Checks that block merging a pull request"
@@ -101,7 +105,7 @@ run = "node --test acceptance/edit-hook-time.ts"
 
 [tasks.all-checks]
 description = "Run every check now, even if this commit already passed"
-depends = ["check:ci", "check:dev-tools", "check:instructions", "check:req-decisions", "check:hooks", "check:skill-commands", "check:lint", "check:lint-comments"]
+depends = ["check:ci", "check:dev-tools", "check:instructions", "check:req-decisions", "check:hooks", "check:skill-commands", "check:lint", "check:typed", "check:lint-comments"]
 
 [tasks.check]
 description = "All checks; must pass before pushing (skipped when this commit already passed here; --force runs them again)"
