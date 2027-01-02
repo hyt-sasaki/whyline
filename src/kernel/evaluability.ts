@@ -10,9 +10,9 @@ export const CANNOT_EVALUATE_PREFIX = "cannot evaluate:";
 
 /** 評価できずに止まった理由を出し、終了コードを返す。次にすることがない想定外のエラーにも、それを足す。 */
 export function reportStop(error: unknown): number {
-  const message = error instanceof Error ? error.message : String(error);
-  console.error(CANNOT_EVALUATE_PREFIX, error instanceof CannotEvaluate ? message
-    : `${message}\n次にすること：mise install で必要なツールをそろえ、同じコマンドをもう一度実行してください。また止まるときは、この文を添えて https://github.com/hyt-sasaki/whyline/issues に知らせてください。`);
+  const { message } = error instanceof CannotEvaluate ? error : new CannotEvaluate(error instanceof Error ? error.message : String(error),
+    "mise install で必要なツールをそろえ、同じコマンドをもう一度実行してください。また止まるときは、この文を添えて https://github.com/hyt-sasaki/whyline/issues に知らせてください。");
+  console.error(CANNOT_EVALUATE_PREFIX, message);
   return CANNOT_EVALUATE;
 }
 

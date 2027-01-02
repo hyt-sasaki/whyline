@@ -21,8 +21,11 @@ export async function lockedVersion(repo: string): Promise<string | undefined> {
 /** APM が、約束の文などを書き込むファイル。 */
 export const AGENTS = "AGENTS.md";
 
+/** AGENTS.md の、APM が書き込む範囲の始まりと終わりに付ける目印。 */
+export const MARKS = { start: "<!-- apm:start -->", end: "<!-- apm:end -->" };
+
 /** AGENTS.md の、APM が書き込む範囲（2 つの目印の間）の文。目印がなければ undefined。 */
 export function managedSection(): string | undefined {
   if (!existsSync(AGENTS)) return;
-  return /<!-- apm:start -->(.*)<!-- apm:end -->/s.exec(readFileSync(AGENTS, "utf8"))?.[1];
+  return new RegExp(`${MARKS.start}(.*)${MARKS.end}`, "s").exec(readFileSync(AGENTS, "utf8"))?.[1];
 }
