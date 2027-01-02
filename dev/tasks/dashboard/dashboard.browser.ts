@@ -151,6 +151,30 @@ await withCheckPage(async page => {
     await measure();
     console.log(`${width}px　main check 成功 → 取得不可　7 行の分数は同じ（M1 は ${fractions[0]}）　${unconfirmed}`);
   }
+  // M1 が終わったあと。期日の前とあとで、行の形も文字も変わらない。
+  const finished = mapFixture();
+  finished.project.goalStatus = { ...finished.project.goalStatus, "GOAL-9bj3": "done" };
+  const done = join(dir, "done");
+  for (const width of [360, 390, 1100]) for (const colorScheme of ["light", "dark"] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ colorScheme });
+    const rows = new Set<string>();
+    for (const at of [now, Date.parse("2027-02-01T03:00Z")]) {
+      generate(done, finished.api, at, finished.project);
+      await page.setContent(readFileSync(join(done, "index.html"), "utf8"));
+      await page.evaluate(() => document.fonts.ready);
+      await measure();
+      if (width === 1100) await axis(page.locator(".rm-track"));
+      else await compactRows(page);
+      await page.evaluate(readability);
+      rows.add(await page.locator('[data-stage="M1"] .rm-top').innerText());
+    }
+    assert.equal(rows.size, 1);
+    assert.match([...rows][0], /完了/);
+    assert.equal(await page.locator(".rm-now").count(), 0);
+    await page.screenshot({ path: join(done, `${colorScheme}-${width}.png`), fullPage: true });
+  }
+  console.log("M1 が終わった例　360・390・1100px で「完了」を表示し、期日の前とあとで同じ");
   const capabilities = join(dir, "capabilities");
   const exampleMap = capabilityFixture();
   for (const status of ["成功", "失敗"] as const) {

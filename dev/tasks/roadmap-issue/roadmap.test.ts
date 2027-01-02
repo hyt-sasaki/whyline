@@ -8,7 +8,7 @@ import { readYaml, requiredSources } from "../../../.github/workflows/required-c
 import { readCue } from "../../modules/external/cue.ts";
 import { repo, type Api } from "../../modules/github/api.ts";
 import { hour, issue, responses } from "../../modules/github/sample.ts";
-import { updateRoadmap } from "./issue.ts";
+import { underway, updateRoadmap } from "./issue.ts";
 import { pages, pinnedIssue } from "../../modules/roadmap/public.ts";
 
 function board() {
@@ -70,6 +70,17 @@ test("ロードマップには Issue の進みだけを、7 つのマイルス�
     "| S2c（#12） | 0 / 2 |", "| S3（#13） | 0 / 3 |", "| S4（#14） | 0 / 3 |", "| S5（#15） | 1 / 3 |", "| S6（#16） | 0 / 3 |",
   ]);
   assert.deepEqual(writes, ["POST issues", "pin"]);
+});
+
+test("ロードマップの最初の文には、進行中の目的の件数と、あれば期日だけを書き、終わった目的と始めていない目的は書かない", () => {
+  const stage = (code: string, status: string, due: string) =>
+    ({ code, goal: { status, title: "" }, due, closed: 2, total: 3 }) as Parameters<typeof underway>[0][number];
+  const later = stage("M2", "planned", "未定");
+  assert.equal(underway([stage("M1", "active", "2027-01-09"), stage("M1.5", "planned", "未定"), later]),
+    "M1 では 3 件のうち 2 件が閉じました。期日は 2027-01-09 です。");
+  assert.equal(underway([stage("M1", "done", "2027-01-09"), stage("M1.5", "active", "未定"), later]),
+    "M1.5 では 3 件のうち 2 件が閉じました。");
+  assert.equal(underway([stage("M1", "done", "2027-01-09"), later]), "");
 });
 
 test("ロードマップの Issue のピン留めに失敗しても、次の更新でピン留めし直し、同じ Issue だけを書き換える", () => {
@@ -328,7 +339,7 @@ test("固定 Issue は同じ集計を要約して Pages にリンクし、#182 �
     writes.push(`${method} ${path}`);
     const markdown = (body as { body: string }).body;
     assert.ok(markdown.startsWith(`[ロードマップを開く](${pages})`));
-    assert.ok(markdown.includes("M1 では 11 件のうち 1 件が閉じました。"));
+    assert.match(markdown, /GOAL-9bj3） \| \w+ \| 1 \/ 11 \|/);
     assert.ok(markdown.includes("| S1（#9） | 1 / 2 |"));
     assert.ok(markdown.endsWith("<!-- whyline:roadmap -->"));
     return issues.at(-1);
