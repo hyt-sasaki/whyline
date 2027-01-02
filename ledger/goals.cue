@@ -18,6 +18,17 @@ nodes: "GOAL-9bj3": {
 	confirmed: ["REQ-vvf7", "REQ-qprx", "REQ-amv5", "REQ-bt3z", "REQ-kkd8"]
 }
 
+nodes: "GOAL-d61y": {
+	kind:      "Goal"
+	title:     "ほかのリポジトリでも、人が判断を手放さずに AI に任せられる"
+	need:      "AI に実装を任せる個人の開発者が、whyline を自分のほかのリポジトリに入れても、どこを読んで何を決めればよいかが分からず困る。なぜ変えたかと何が変わったかを見て、自分で決めたい。"
+	status:    "active"
+	metric:    "この GOAL の REQ がすべて合格し、whyline とは別のリポジトリにある小さな新規アプリ 1 つの開発を、人がマージを決めながら続けられた"
+	budget:    "始めてから 4 週間たったら、続けるかを見直す"
+	after:     ["GOAL-9bj3"]
+	done_when: ["REQ-at3w", "REQ-6v0f", "REQ-t5kd", "REQ-v6hr", "REQ-bet8", "REQ-38cs"]
+}
+
 nodes: "GOAL-m483": {
 	kind:   "Goal"
 	title:  "状態遷移を宣言して検査できる"
@@ -29,9 +40,9 @@ nodes: "GOAL-m483": {
 	status: "planned"
 	metric: "この GOAL の REQ がすべて合格し、小さな新規アプリ 1 つで状態遷移のあるモジュールを 1 つ作れた"
 	budget: "入口で決める"
-	after:  ["GOAL-9bj3"]
-	entry:  "GOAL-9bj3 が done。製品側の .ts を import できることを実測した"
-	deferred_by: "DEC-q9tx"
+	after:  ["GOAL-d61y"]
+	entry:  "GOAL-d61y が done。製品側の .ts を import できることを実測した"
+	deferred_by: "DEC-d5nj"
 }
 
 nodes: "GOAL-1vh3": {
@@ -54,7 +65,7 @@ nodes: "GOAL-ajzv": {
 	budget: "入口で決める"
 	after:  ["GOAL-9bj3"]
 	entry:  "GOAL-9bj3 が done。inconsistency の Issue が 5 件たまった、または用語のずれを 1 件見つけた"
-	deferred_by: "DEC-q9tx"
+	deferred_by: "DEC-d5nj"
 }
 
 nodes: "GOAL-wcvg": {
@@ -77,7 +88,7 @@ nodes: "GOAL-hnsk": {
 	budget: "入口で決める"
 	after:  ["GOAL-9bj3"]
 	entry:  "次の条件のどれか 1 つが満たされた。満たした条件の REQ から作る。REQ-ne7m：性質かモデルで確かめたい REQ が 1 件出た。REQ-nq55：並行や順序の誤りが inconsistency に 2 件出た。REQ-p048：テストが通るのに漏れた不整合が 2 件出た。REQ-qk5y：エージェントがテストに合わせ込んだ実装を 1 件見つけた。REQ-qqvf：クエリで、種類の階層を辿る必要が出た。REQ-qw61：モジュールどうしの連携が 3 か所を超えた。REQ-qyk0：複数のエージェントを並行で動かし始めた。REQ-rym2：レビューを 3 回終えた"
-	deferred_by: "DEC-q9tx"
+	deferred_by: "DEC-d5nj"
 }
 
 nodes: "GOAL-4k7m": {

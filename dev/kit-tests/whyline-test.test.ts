@@ -39,7 +39,7 @@ function whyline(root: string, command: string, ...args: string[]) {
   return { output: run.stdout, status: run.status, diagnostic: run.stderr + run.stdout };
 }
 
-test("the in-process check matches the CLI for success, violations and bad arguments", async (t) => {
+test("whyline check を関数として呼んでも、成功、違反、引数の誤りのどれも、CLI と同じ出力と終了コードになる", async (t) => {
   const root = fixture(t);
   const original = process.cwd();
   let output = "";
@@ -63,7 +63,7 @@ test("the in-process check matches the CLI for success, violations and bad argum
   }
 });
 
-test("acceptance files overlap but failures are printed in filename order", (t) => {
+test("受け入れテストのファイルを同時に動かしても、失敗はファイル名の順に出る", (t) => {
   const root = fixture(t);
   const parallel = availableParallelism() > 1;
   put(root, "order", "");
@@ -99,7 +99,7 @@ test("fast", async () => {
   assert.deepEqual(JSON.parse(lines[2]), { rules: 0, violations: 2 });
 });
 
-test("a completed file cannot supply the summary of an interrupted file", (t) => {
+test("途中で終わったテストのファイルがあれば、ほかのファイルが通っていても違反にして、そのファイルを示す", (t) => {
   const root = fixture(t);
   put(root, nested, 'import { test } from "node:test"; test("passes", () => {});');
   put(root, "acceptance/early.test.ts", "process.exit(0);");
@@ -108,7 +108,7 @@ test("a completed file cannot supply the summary of an interrupted file", (t) =>
   assert.match(run.output, /"rule":"REQ-29tc".*acceptance\/early\.test\.ts/);
 });
 
-test("a signal stopping the Node test runner cannot be evaluated", (t) => {
+test("Node のテストランナーがシグナルで止まったときは、評価できないとして終わる", (t) => {
   const root = fixture(t);
   put(root, "acceptance/a.test.ts", failing);
   put(root, nested, 'process.kill(process.ppid, "SIGKILL");');
@@ -118,7 +118,7 @@ test("a signal stopping the Node test runner cannot be evaluated", (t) => {
   assert.match(run.diagnostic, /^cannot evaluate: .*SIGKILL/);
 });
 
-test("a nested acceptance test counts as REQ coverage and is executed", (t) => {
+test("acceptance/ の下のフォルダーに置いた受け入れテストも、要件のテストとして数え、動かす", (t) => {
   const root = fixture(t);
   put(root, nested, failing);
   const check = whyline(root, "check");
@@ -130,7 +130,7 @@ test("a nested acceptance test counts as REQ coverage and is executed", (t) => {
   assert.match(tests.output, /"rule":"REQ-8nye","verdict":"violation","id":"REQ-0003"/);
 });
 
-test("pending acceptance runs and uses the project's TypeScript compiler for type checking", (t) => {
+test("実装待ちの受け入れテストも動かし、型検査にはプロジェクトの TypeScript を使う", (t) => {
   const root = fixture(t);
   put(root, "ledger/pending/REQ-0003.cue", `package ledger\npending: "${req}": true\n`);
   put(root, "tsconfig.json", JSON.stringify({ include: ["unrelated/*.ts"] }));
@@ -161,7 +161,7 @@ require(${JSON.stringify(tsc)});
   assert.ok(existsSync(marker), "whyline test did not call the project's tsc for the type error");
 });
 
-test("a pending test rejects a suite that throws before registering a child", (t) => {
+test("実装待ちでも、テストを登録する前に describe が落ちたら違反にし、登録したテストが落ちたときは実装待ちとして通す", (t) => {
   const root = fixture(t);
   put(root, "ledger/pending/REQ-0003.cue", `package ledger\npending: "${req}": true\n`);
   put(root, nested, `import { describe } from "node:test";
@@ -213,7 +213,7 @@ test("total", () => assert.equal(total(), 2));
   assert.equal(after.status, 0, after.diagnostic);
 });
 
-test("an actual failure cannot hide skipped or todo tests in a pending file", (t) => {
+test("実装待ちのファイルに skip か todo のテストがあれば、ほかのテストが落ちていても違反にする", (t) => {
   const root = fixture(t);
   put(root, "ledger/pending/REQ-0003.cue", `package ledger\npending: "${req}": true\n`);
   for (const flag of ["skip", "todo"]) {

@@ -25,7 +25,7 @@ function project(t: TestContext, files: Record<string, string>) {
   return dir;
 }
 
-test("route batches only tracked regular inputs, preserving paths, raw bytes and both snapshots", (t) => {
+test("変更を分類するときは、前後それぞれのコミットにある普通のファイルだけを 1 回の git でまとめて読み、特殊な文字のパスとバイト列をそのまま扱う", (t) => {
   const old = "acceptance/old.test.ts";
   const dir = project(t, {
     [old]: '"data/old";', "package.json": "", "data/module.js": "", "data/old": "",
@@ -70,7 +70,7 @@ test("route batches only tracked regular inputs, preserving paths, raw bytes and
   assert.equal(git("worktree", "list", "--porcelain").match(/^worktree /gm)?.length, 1);
 });
 
-test("missing, mismatched or incomplete batch results cannot silently remove a check", (t) => {
+test("まとめて読んだ結果が足りない、食い違う、途中で切れているときは、検査を黙って減らさず、読めなかったファイルを示して止まる", (t) => {
   const dir = project(t, { "mise.toml": "", "package.json": "{}" });
   commit(dir, { "data/one": "1" });
   const changes = committedChanges("origin/main");
@@ -96,7 +96,7 @@ test("missing, mismatched or incomplete batch results cannot silently remove a c
   assert.throws(scan, /failed to read blob/);
 });
 
-test("only a batch overflow can be retried, and each file must still fit", (t) => {
+test("まとめて読んだ結果が大きすぎたときだけ 1 件ずつ読み直し、1 件でも大きすぎるときと、ほかの失敗は、読み直さずに止まる", (t) => {
   const a = "a".repeat(64), b = "b".repeat(64);
   const overflow = Object.assign(new Error("too large"), { code: "ENOBUFS" });
   const broken = Object.assign(new Error("cannot start git"), { code: "ENOENT" });
@@ -122,7 +122,7 @@ test("only a batch overflow can be retried, and each file must still fit", (t) =
   assert.equal(calls.length, 5);
 });
 
-test("an empty tracked hook setting still fails with the correct version and path", (t) => {
+test("コミットしたフックの設定が空なら評価できないとして止まり、どのコミットのどのファイルかを示す", (t) => {
   const dir = project(t, {});
   const path = ".codex/hooks.json";
   commit(dir, { [path]: "" });
