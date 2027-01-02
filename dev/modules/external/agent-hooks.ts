@@ -13,8 +13,6 @@ export function hookAnswer(stdout: string): { hookSpecificOutput: Specific } {
   return answer as { hookSpecificOutput: Specific };
 }
 
-export const denies = (stdout: string) => hookAnswer(stdout).hookSpecificOutput.permissionDecision === "deny";
-
 type Group = { matcher?: string; hooks: { type?: string; command: string; timeout?: number }[] };
 
 /** Claude Code か Codex の設定ファイルに書いた、event のフック。 */

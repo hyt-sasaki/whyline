@@ -35,7 +35,6 @@ export const partners: Partner[] = [
     workflows + "ruleset-apply.ts", workflows + "review-route.yml", policy,
   ] },
   { name: "フック", places: ["apm/.apm/hooks/", "dev/tasks/kit/bundle-smoke.ts"] },
-  { name: "エージェント", commands: ["claude", "codex"], places: [] },
   { name: "OPA", commands: ["opa"], places: [policy] },
   { name: "mise", commands: ["mise"], places: [
     "dev/tasks/agents/hooks.cue", "dev/tasks/agents/skill-commands.ts", "dev/tasks/pr-check/artifacts-put.ts", "dev/tasks/weekly/audit-weekly.ts", "dev/tasks/check/check-once.ts", "src/kernel/guard-env.sh",
