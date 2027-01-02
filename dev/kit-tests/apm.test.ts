@@ -62,7 +62,7 @@ function installSkills(cwd: string) {
   cpSync(installed, cwd, { recursive: true, filter: path => path !== join(installed, ".git") });
 }
 
-test("apm/ を APM で入れると、Claude Code と Codex の両方に、whyline のスキル 5 つだけが、配る元と同じ中身で入る", (t) => {
+test("apm/ を APM で入れると、Claude Code と Codex の両方に、whyline のスキル 7 つだけが、配る元と同じ中身で入る", (t) => {
   const cwd = consumer(t);
   installSkills(cwd);
 
@@ -71,7 +71,7 @@ test("apm/ を APM で入れると、Claude Code と Codex の両方に、whylin
   });
   assert.deepEqual(JSON.parse(names), ["whyline"], "apm.lock.yaml must contain only the whyline dependency");
 
-  const skills = ["whyline-change", "whyline-characteristics", "whyline-check", "whyline-inconsistency", "whyline-start", "whyline-upstream"];
+  const skills = ["whyline-change", "whyline-characteristics", "whyline-check", "whyline-decide", "whyline-inconsistency", "whyline-start", "whyline-upstream"];
   for (const path of targets) {
     assert.deepEqual(readdirSync(join(cwd, path)).sort(), skills, `unexpected skills in ${path}`);
     for (const name of skills) {

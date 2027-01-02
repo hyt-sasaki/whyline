@@ -5,8 +5,8 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 
 # 新しいプロジェクトで最初の定義を検査する
 
-1. 誰のために何を実現したいか、達成の目安、予算（かけてよい時間や費用）、制約と譲れない点を利用者に聞く。最初に確かめる振る舞いを決める。
-2. 公開する場合は[公開リポジトリで使うときの手引き](https://github.com/hyt-sasaki/whyline/blob/9516b328ef05309c8aae3730ba9d509d5493cfd6/docs/public-repositories.md)を利用者と確認する。
+1. 誰のために何を実現したいか、達成の目安、予算（かけてよい時間や費用）、制約と譲れない点を開発者に聞く。最初に確かめる振る舞いを決める。
+2. 公開する場合は[公開リポジトリで使うときの手引き](https://github.com/hyt-sasaki/whyline/blob/9516b328ef05309c8aae3730ba9d509d5493cfd6/docs/public-repositories.md)を開発者と確認する。
 3. 新しいプロジェクトのルートで作業し、まだ Git リポジトリでなければ `git init -b main` を実行する。
    手順 4 以降は `mise` の 2026.12.3 以上が必要になる。なければ[公式の手順](https://mise.jdx.dev/getting-started.html)で入れる。`mise --version` が 2026.12.3 より古ければ、`mise` を新しくする。
    APM は mise が用意するので、別に入れる必要はない。
@@ -45,7 +45,7 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
    `--ci none` ではこのファイルを作成せず、すでにあればそのまま残す。自分の CI から `mise run ci` を呼ぶ。
    `mise run ci` は `mise run check` が通ったときだけレビューの区分と理由を出力する。生成した GitHub Actions の設定では、この出力が実行結果の要約に載る。
 
-   推奨の四つ（強制 push、`git reset --hard`、`git clean`、作業フォルダーの外の `rm -rf`）のうち、実行前に止めたいものを利用者に聞く（複数可、なしでもよい）。
+   推奨の四つ（強制 push、`git reset --hard`、`git clean`、作業フォルダーの外の `rm -rf`）のうち、実行前に止めたいものを開発者に聞く（複数可、なしでもよい）。
    `git push --force-with-lease` と `git clean -n` は許すが、最後のルールを選ぶと作業フォルダーの外にある `/tmp` のファイルを消す `rm -rf` も止める。
    何も選ばなければ `policy/` を作らず、ルールを評価する OPA も追加しない。
 
@@ -113,7 +113,7 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 
 9. `mise where github:hyt-sasaki/whyline` が出すフォルダーの `ledger/schema.cue` の `#ID` に従い、種類名に `-` と 4 文字を続けて各 ID を自分で決める。
    `ledger/project.cue` の `nodes` に最初の目的（GOAL）、要求の見出し（GROUP）、要求（REQ）、要求を足す理由（Decision）を手順 10 の例のように書く。
-10. コマンドの形やデータの保存先が決まっていなければ、REQ を書く前に利用者に確かめる。
+10. コマンドの形やデータの保存先が決まっていなければ、REQ を書く前に開発者に確かめる。
     REQ に確認する操作と期待する結果、確かめ方を書き、`goal` で GOAL を指す。
     GROUP の `title` に見出しを書き、`reqs` にその見出しで束ねる REQ の ID を並べる。
     Decision の `why` に REQ を足す理由を書き、`depends_on` に REQ の ID を並べる。REQ には、理由を書いた Decision が 1 件以上要る。
@@ -154,4 +154,4 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
     実装待ちのテストで `pending` と失敗の内容が表示されても、ほかの検査が通れば `mise run check` の終了コードは 0 になる。
     失敗の内容を読み、確かめたい振る舞いがまだ実装されていないためかを確認する。
 13. `mise run check` が通ったら、`ledger/project.cue` の定義に加え、作成した受け入れテストや実装待ちの印もコミットする。
-    書いたファイルと四つの ID、検査結果を利用者に伝える。
+    書いたファイルと四つの ID、検査結果を開発者に伝える。

@@ -31,6 +31,7 @@ export const shipped: Row[] = [
   { prefix: "src/template/", reason: "新しいプロジェクトの初期化時にコピーする雛形。配布後の動作はシナリオで検査する。" },
   skill("whyline-upstream"),
   skill("whyline-change"),
+  { prefix: "apm/.apm/skills/whyline-decide/", reason: "whyline 自身で使うためのリンクは、次の PR で置く。" },
   skill("whyline-inconsistency"),
   { prefix: "apm/.apm/skills/whyline-characteristics/", reason: "whyline 自身の特性は決めてあり、ledger/characteristics.cue に書いている（#112）。" },
   { prefix: "apm/.apm/skills/whyline-check/", reason: "開発時の検査手順は AGENTS.md 冒頭の数行で足りる（#312）。" },
