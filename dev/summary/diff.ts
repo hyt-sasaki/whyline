@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { readCue } from "../external/cue.ts";
 import { changedFiles, extractArchive, gitOutput, mergeBase } from "../external/git.ts";
 import { compareEntries, interfaceOf, type Entries, type EntryDiff } from "./interface.ts";
+import { checksLevel, decisionsLevel, interfaceLevel, map } from "./map.ts";
 import { headings, pendingMarker, weakened, type Change } from "./weakened.ts";
 
 // 利用者に渡す文、ひな型、ルール、共有の設定。中身の意味は機械では読めないので、変えた量だけを出す。
@@ -23,8 +24,9 @@ function nodes(dir: string): Entries {
 }
 
 const list = (title: string, items: string[]) => [`- ${title}：${items.length} 件`, ...items.map(item => "  - " + item)];
+const entry = ({ name, text }: { name: string; text: string }) => `${name}：\`${text}\``;
 const pairs = ({ added, removed, changed }: EntryDiff) => [
-  ...list("なくなったもの", removed), ...list("増えたもの", added), ...list("変わったもの", changed.map(({ name }) => name)),
+  ...list("なくなったもの", removed.map(entry)), ...list("増えたもの", added.map(entry)), ...list("変わったもの", changed.map(({ name }) => name)),
   ...changed.flatMap(({ name, before, after }) => ["", `${name}`, "", "```diff", "- " + before.replaceAll("\n", "\n- "), "+ " + after.replaceAll("\n", "\n+ "), "```"]),
 ];
 
@@ -40,7 +42,8 @@ function section(title: string, body: () => string[]) {
   return [`## ${title}`, "", ...text].join("\n");
 }
 
-export function summary(base: string, head: string): string {
+/** 2 つのコミットを比べ、文か、「要点」の図の枠（asMap）にして返す。 */
+export function summary(base: string, head: string, asMap = false): string {
   const from = mergeBase(base, head);
   using tmp = mkdtempDisposableSync(join(tmpdir(), "whyline-summary-"));
   const before = join(tmp.path, "before");
@@ -56,39 +59,49 @@ export function summary(base: string, head: string): string {
   const files = changedFiles({}, from, head);
   const changes = new Map<string, Change>([...files.keys()].map(path => [path, { before: read(before, path), after: read(after, path) }]));
   const numbers = gitOutput(["diff", "--no-ext-diff", "--no-renames", "--numstat", from, head, "--", ...delivered]).trimEnd();
+  const sent = numbers.split("\n").filter(Boolean).map(line => {
+    const [plus, minus, path] = line.split("\t");
+    return `${path}（+${plus} −${minus} 行）`;
+  });
+  // 実装する PR は台帳の文を変えない。何を実装したかは、外した印の ID で見せる。
+  const done = [...changes].flatMap(([path, change]) => change.after === undefined && pendingMarker.exec(path)?.[1] || []);
+  if (asMap) return map({
+    interface: () => {
+      const now = interfaceOf(after);
+      return interfaceLevel(compareEntries(interfaceOf(before), now), [...now.keys()], sent);
+    },
+    checks: () => checksLevel(changes, gitOutput(["ls-tree", "-r", "-z", "--name-only", head]).split("\0").filter(Boolean), weakened(changes)),
+    decisions: () => {
+      const [old, now] = [nodes(before), nodes(after)];
+      return decisionsLevel(compareEntries(old, now), [...old.keys()], [...now.keys()], done);
+    },
+  });
   return [
     `比べたコミット：${from} → ${gitOutput(["rev-parse", head]).trim()}`,
     section("弱めた検査", () => {
       const found = weakened(changes);
-      return Object.entries(headings).flatMap(([key, title]) => list(title, found[key as keyof typeof headings]));
+      return Object.entries(headings).flatMap(([key, title]) => list(title, found[key as keyof typeof headings].map(({ text }) => text)));
     }),
     section("インターフェース", () => [
       ...pairs(compareEntries(interfaceOf(before), interfaceOf(after))),
       "",
-      ...list("利用者に渡す文、ひな型、ルール、設定の変更", numbers.split("\n").filter(Boolean).map(line => {
-        const [plus, minus, path] = line.split("\t");
-        return `${path}（+${plus} −${minus} 行）`;
-      })),
+      ...list("利用者に渡す文、ひな型、ルール、設定の変更", sent),
       "",
       "出力の形は `mise run output:diff -- <base> <head>` で比べる。",
     ]),
     section("変わった要件と決定", () => {
       const now = nodes(after);
-      // 実装する PR は台帳の文を変えない。何を実装したかは、外した印の ID から文を引いて見せる。
-      const done = [...changes].flatMap(([path, change]) => {
-        const id = change.after === undefined && pendingMarker.exec(path)?.[1];
-        return id ? [`${id}：${now.get(`${id} の statement`) ?? "台帳に文がない"}`] : [];
-      });
-      return [...list("実装待ちの印が外れた要件と仕様", done), ...pairs(compareEntries(nodes(before), now))];
+      const texts = done.map(id => `${id}：${now.get(`${id} の statement`) ?? "台帳に文がない"}`);
+      return [...list("実装待ちの印が外れた要件と仕様", texts), ...pairs(compareEntries(nodes(before), now))];
     }),
   ].join("\n\n");
 }
 
 if (import.meta.main) {
   try {
-    const [base, head, ...extra] = process.argv.slice(2);
-    if (!base || !head || extra.length) throw new Error("使い方: mise run summary:diff -- <base> <head>");
-    console.log(summary(base, head));
+    const [base, head, option, ...extra] = process.argv.slice(2);
+    if (!base || !head || extra.length || (option !== undefined && option !== "--map")) throw new Error("使い方: mise run summary:diff -- <base> <head> [--map]");
+    console.log(summary(base, head, option === "--map"));
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;

@@ -9,13 +9,14 @@ const root = join(import.meta.dirname, "../..");
 
 /** 名前ごとの、いまの形。前後で比べて、増減と変更を出す。 */
 export type Entries = Map<string, string>;
-export type EntryDiff = { added: string[]; removed: string[]; changed: { name: string; before: string; after: string }[] };
+type Entry = { name: string; text: string };
+export type EntryDiff = { added: Entry[]; removed: Entry[]; changed: { name: string; before: string; after: string }[] };
 
 export function compareEntries(before: Entries, after: Entries): EntryDiff {
-  const line = (entries: Entries) => ([name, text]: [string, string]) => entries.has(name) ? [] : [`${name}：\`${text}\``];
+  const missing = (from: Entries, entries: Entries) => [...from].filter(([name]) => !entries.has(name)).map(([name, text]) => ({ name, text }));
   return {
-    added: [...after].flatMap(line(before)),
-    removed: [...before].flatMap(line(after)),
+    added: missing(after, before),
+    removed: missing(before, after),
     changed: [...before].flatMap(([name, text]) => {
       const now = after.get(name);
       return now === undefined || now === text ? [] : [{ name, before: text, after: now }];
