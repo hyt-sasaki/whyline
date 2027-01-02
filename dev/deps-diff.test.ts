@@ -202,7 +202,7 @@ test("コミットどうしの依存を型の import も含めて比べ、1 つ�
   assert.deepEqual(["status --porcelain", "diff", "diff --cached", "rev-parse HEAD"].map((s) => git(dir, ...s.split(" "))), before);
 });
 
-test("配布設定がない旧コミットと配布設定を継承するコミットを、手元の設定に頼らず比べる", t => {
+test("配布設定がないコミットと、別の場所にあるコミットも、手元の設定に頼らず比べる", t => {
   const dir = makeRepo(files);
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, "apm/config"), { recursive: true });
@@ -211,11 +211,18 @@ test("配布設定がない旧コミットと配布設定を継承するコミ�
   writeFileSync(join(dir, "tsconfig.json"), '{"extends":"./apm/config/tsconfig.json"}');
   git(dir, "add", ".");
   git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "extend");
-  writeFileSync(shared, '{"extends":"./missing.json"}');
+  // 配布設定を別のフォルダーに移しても、移す前のコミットと比べられる（#633）。
+  mkdirSync(join(dir, "config"));
+  git(dir, "mv", "apm/config/tsconfig.json", "config/tsconfig.json");
+  writeFileSync(join(dir, "tsconfig.json"), '{"extends":"./config/tsconfig.json"}');
+  git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qam", "move");
+  writeFileSync(join(dir, "config/tsconfig.json"), '{"extends":"./missing.json"}');
 
-  const result = diff(dir, "HEAD^", "HEAD");
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout.trim(), "依存の変化なし");
+  for (const base of ["HEAD~2", "HEAD^"]) {
+    const result = diff(dir, base, "HEAD");
+    assert.equal(result.status, 0, base + result.stderr);
+    assert.equal(result.stdout.trim(), "依存の変化なし");
+  }
 });
 
 test("依存が同じなら、「依存の変化なし」の 1 行か、空の JSON だけを出す", () => {
