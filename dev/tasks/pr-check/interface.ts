@@ -24,10 +24,17 @@ export function compareEntries(before: Entries, after: Entries): EntryDiff {
   };
 }
 
+/** TypeScript と依存のパッケージを、取り出したコミットからも使えるようにする。 */
+function linkModules(dir: string) {
+  const link = join(dir, "node_modules");
+  if (!existsSync(link)) symlinkSync(join(root, "node_modules"), link, "dir");
+}
+
 // 型の宣言を書き出すと、関数の中身だけの変更は消え、引数と戻り値の形だけが残る。
-function declarations(dir: string): Entries {
+export function declarations(dir: string): Entries {
   const entries: Entries = new Map();
   if (!existsSync(join(dir, "src"))) return entries;
+  linkModules(dir);
   const out = join(dir, ".declarations");
   // 比べるコミットの設定は読まない。古いコミットにはないことも、設定の変更で形が変わることもある。
   const config = join(dir, "declarations.json");
@@ -56,8 +63,10 @@ function declarations(dir: string): Entries {
   return entries;
 }
 
-function commands(dir: string): Entries {
+/** コマンド、mise のタスク、package.json の項目。 */
+export function commands(dir: string): Entries {
   const entries: Entries = new Map();
+  linkModules(dir);
   if (existsSync(join(dir, "src/main.ts"))) {
     for (const command of whylineUsage(dir)) {
       const [name] = command.split(" [");
@@ -89,6 +98,5 @@ function commands(dir: string): Entries {
 }
 
 export function interfaceOf(dir: string): Entries {
-  symlinkSync(join(root, "node_modules"), join(dir, "node_modules"), "dir");
   return new Map([...commands(dir), ...declarations(dir)]);
 }

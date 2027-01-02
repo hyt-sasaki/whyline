@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { matchesPrefix, prefixesOf, readTable } from "../../../src/kernel/paths.ts";
-import { bodyIds, definedIds, headingProblems, pullMessages, readWordRules, timeWarning, wordMatches } from "./body-check.ts";
+import { readWordRules } from "../../modules/issue-pr/public.ts";
+import { bodyIds, definedIds, headingProblems, pullMessages, timeWarning, wordMatches } from "./body-check.ts";
 import { createRepo } from "./output-diff.ts";
 
 test("日本語の隣にある ID も拾い、一部だけ合う文字列と重複は拾わない", async () => {

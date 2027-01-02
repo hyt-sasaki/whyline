@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { readCue } from "../../modules/external/cue.ts";
 import { gitOutput, headCommand } from "../../modules/external/git.ts";
 import { sha } from "../../modules/github/responses.ts";
+import { jsonLine } from "./json-line.ts";
 import type { TestTime } from "./weekly-reporter.ts";
 
 export const weeklyHistory = "whyline-weekly.jsonl";
@@ -22,7 +23,8 @@ export type WeeklyRun = {
 
 const increase = { factor: 2, ms: 1000 };
 
-type Section = { summary: string[]; details: string };
+/** files は、報告と一緒に置き、点検する人が Issue の Artifacts に載せるファイル。 */
+type Section = { summary: string[]; details: string; files?: Record<string, string> };
 type Header = Pick<WeeklyRun, "ref" | "commit" | "startedAt">;
 type Durations = Pick<WeeklyRun, "checkMs" | "whylineCheckMs">;
 type Previous = Pick<Header, "commit" | "startedAt"> & Partial<Durations> & { times: Map<string, number> };
@@ -59,10 +61,6 @@ function measured(header: Header & Durations, tests: TestTime[]) {
 function fromRun(run: WeeklyRun) {
   if (run.version !== 1) throw new Error("週次点検の記録が不正です");
   return measured(run, run.tests);
-}
-
-function jsonLine(value: unknown): string {
-  return JSON.stringify(value).replace(/[<>\u2028\u2029]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
 }
 
 function durations({ ref, commit, startedAt, checkMs, whylineCheckMs, tests }: WeeklyRun): string {
@@ -290,7 +288,7 @@ function summaryOf(current: WeeklyRun, previous: Previous | undefined, success: 
   return [...lines, "", more, ""].join("\n");
 }
 
-function saveReports(history: string, startedAt: string, summary: string, details: string, record?: string) {
+function saveReports(history: string, startedAt: string, summary: string, details: string, files: Record<string, string> = {}) {
   const root = join(dirname(history), "whyline-weekly");
   const dir = join(root, startedAt);
   mkdirSync(root, { recursive: true });
@@ -303,7 +301,7 @@ function saveReports(history: string, startedAt: string, summary: string, detail
   }
   save("summary.md", summary);
   save("details.md", details);
-  if (record !== undefined) save("durations.jsonl", record);
+  for (const [name, content] of Object.entries(files)) save(name, content);
   return { summary, paths };
 }
 
@@ -322,7 +320,7 @@ export async function recordWeekly(history: string, run: WeeklyRun, success: boo
   const sections = [testReport(current, before), await sourceReport(dirname(history), current.commit, before?.commit), ...extra];
   const summary = summaryOf(current, before, success, sections);
   const details = sections.map(section => section.details).filter(Boolean).join("\n\n") + "\n";
-  const report = saveReports(history, current.startedAt, summary, details, success ? durations(current) : undefined);
+  const report = saveReports(history, current.startedAt, summary, details, Object.assign({}, ...sections.map(section => section.files), success && { "durations.jsonl": durations(current) }) as Record<string, string>);
   if (success) {
     const separator = records && !records.endsWith("\n") ? "\n" : "";
     appendFileSync(history, separator + JSON.stringify(current) + "\n");
@@ -372,11 +370,11 @@ async function audit(args: string[]): Promise<void> {
       const { weeklyViewpoints } = await import("./weekly-viewpoints.ts");
       const { weeklyPriority } = await import("./weekly-priority.ts");
       const { weeklyIssues } = await import("./weekly-issues.ts");
-      const { weeklyAgentHooks } = await import("./weekly-agent-hooks.ts");
+      const { weeklyWords } = await import("./weekly-words.ts");
       const { weeklyMilestones } = await import("./weekly-milestones.ts");
       report = await recordWeekly(history, {
         version: 1, ref: "origin/main", commit, startedAt, checkMs, whylineCheckMs, tests,
-      }, result.status === 0, previous, weeklyPriority(end), weeklyIssues(end), weeklyMilestones(join(dir, "requirements.jsonl")), weeklyViewpoints(commit), weeklyModelRules(commit), await weeklyAgentHooks());
+      }, result.status === 0, previous, weeklyPriority(end), weeklyIssues(end), weeklyWords(end, commit), weeklyMilestones(join(dir, "requirements.jsonl")), weeklyViewpoints(commit), weeklyModelRules(commit));
     } catch (error) {
       if (result.status === 0) throw error;
       // 検査が計測の途中で止まっても、次回と比べられないことを明記する。
