@@ -241,6 +241,9 @@ test("check:deps と Oxlint が、外部の読み込みと再公開、フォル�
   const node = "この import を外し、src/external/ に用途に合った関数を作って使う（例：ファイルを読む、一覧を作る）。";
   const only = (place: string, allowed: string) => `${place} から使ってよいのは${allowed}。両方で使う処理は、どちらからも使える場所に移す。`;
   const reexport = "そのまま再公開するのをやめ";
+  const shared = "相手のフォルダーの public.ts から import する。書かれていなければ、そのフォルダーが受け持つ知識かを確認してから public.ts に足す。";
+  const own = "その知識を受け持つ dev/modules/ のフォルダーへ移す。";
+  const unlisted = ["new/place.mjs", "dev/new-tool.ts"];
   const bad = [
     ["src/kernel/read.ts", 'import { parse } from "unbash"', direct],
     ["src/kernel/type.ts", 'import type { SyntaxNode } from "unbash"', direct],
@@ -256,7 +259,7 @@ test("check:deps と Oxlint が、外部の読み込みと再公開、フォル�
     ["src/read.cjs", 'require("child_process")', direct],
     ["src/start.ts", 'await import("node:child_process")', direct],
     ["src/main.ts", 'import "unbash"', direct],
-    ["dev/read.ts", 'import "module"', direct],
+    ["dev/tasks/a/read.ts", 'import "module"', direct],
     [".github/workflows/new.ts", 'import "node:child_process"', direct],
     ["apm/config/check.mjs", 'import "unbash"', direct],
     ["fixtures/external/other.mjs", 'import "typescript"', direct],
@@ -270,7 +273,7 @@ test("check:deps と Oxlint が、外部の読み込みと再公開、フォル�
     ["dev/modules/external/load.ts", 'require("execa")', declare],
     ["dev/modules/external/async.ts", 'await import("execa")', declare],
     ["src/external/installed.ts", 'import "oxc-parser"', declare],
-    ["dev/outside.ts", 'import "oxc-parser"', declare],
+    ["dev/tasks/a/outside.ts", 'import "oxc-parser"', declare],
     ["src/external/https.ts", 'import "node:https"', network],
     ["dev/modules/external/http.ts", 'require("http")', network],
     ["dev/modules/external/net.ts", 'import("node:net")', network],
@@ -286,21 +289,33 @@ test("check:deps と Oxlint が、外部の読み込みと再公開、フォル�
     ["src/external/up.ts", 'import "../kernel/graph.ts"', only("src/external/", "同じ場所の中だけ")],
     ["src/kernel/up.ts", 'import "../tools/paths.ts"', only("src/kernel/", " src/external/")],
     ["src/tools/up.ts", 'import "../local.ts"', only("src/tools/", " src/kernel/、src/external/")],
-    ["src/up.ts", 'import "../dev/tool.ts"', only("src/", " src/")],
-    ["apm/config/up.mjs", 'import "../../dev/tool.ts"', only("apm/config/", "同じ場所の中だけ")],
+    ["src/up.ts", 'import "../dev/modules/github/tool.ts"', only("src/", " src/")],
+    ["apm/config/up.mjs", 'import "../../dev/modules/github/tool.ts"', only("apm/config/", "同じ場所の中だけ")],
     ["apm/.apm/hooks/up.cjs", 'require("../../../src/external/use.ts")', only("apm/", "同じ場所の中だけ")],
-    [".github/workflows/up.ts", 'import "../../dev/tool.ts"', only(".github/workflows/", "同じ場所の中だけ")],
-    ["dev/modules/external/up.test.ts", 'import "../../tool.ts"', only("dev/modules/external/", "同じ場所の中だけ")],
-    ["dev/product.ts", 'import type {} from "../src/external/use.ts"', only("dev/", " dev/modules/external/、src/kernel/、.github/workflows/")],
-    ["dev/kit.test.ts", 'import "./kit-tests/use.ts"', only("dev/", " dev/modules/external/、src/kernel/、.github/workflows/")],
-    ["dev/kit-tests/up.test.ts", 'import "../../fixtures/use.ts"', only("dev/kit-tests/", " dev/、src/")],
+    [".github/workflows/up.ts", 'import "../../dev/modules/github/tool.ts"', only(".github/workflows/", "同じ場所の中だけ")],
+    ["dev/modules/external/up.test.ts", 'import "../github/tool.ts"', only("dev/modules/external/", "同じ場所の中だけ")],
+    ["dev/modules/github/product.ts", 'import type {} from "../../../src/external/use.ts"', only("dev/modules/", " dev/modules/external/、src/kernel/、.github/workflows/")],
+    ["dev/tasks/a/kit.test.ts", 'import "../../kit-tests/use.ts"', only("dev/tasks/", " dev/modules/、src/kernel/、.github/workflows/")],
+    ["dev/kit-tests/up.test.ts", 'import "../../fixtures/use.ts"', only("dev/kit-tests/", " dev/modules/、dev/tasks/kit/、src/")],
     ["fixtures/up.test.ts", 'import "../src/external/use.ts"', only("fixtures/", " src/kernel/")],
-    ["acceptance/up.test.ts", 'import "../fixtures/use.ts"', only("acceptance/", " test-support/、dev/、src/")],
+    ["acceptance/up.test.ts", 'import "../fixtures/use.ts"', only("acceptance/", " test-support/、dev/modules/、src/")],
+    // dev/ の分け方（#684）。フォルダーの中身は、public.ts からだけ使う。
+    ["dev/tasks/a/inner.test.ts", 'import "../../modules/roadmap/inner.ts"', shared],
+    ["dev/modules/merge/inner.ts", 'import "../roadmap/inner.ts"', shared],
+    ["dev/kit-tests/inner.test.ts", 'import "../modules/roadmap/inner.ts"', shared],
+    ["acceptance/inner.test.ts", 'import "../dev/modules/roadmap/inner.ts"', shared],
+    ["dev/modules/merge/task.test.ts", 'import "../../tasks/a/use.ts"', "使う処理を、" + own],
+    ["dev/modules/external/task.ts", 'import "../../tasks/a/use.ts"', "使う処理を、" + own],
+    ["dev/tasks/b/other.test.ts", 'import "../a/use.ts"', "ほかでも使う処理を、" + own],
+    ["dev/kit-tests/task.test.ts", 'import "../tasks/a/use.ts"', "ほかでも使う処理を、" + own],
+    ["acceptance/task.test.ts", 'import "../dev/tasks/a/use.ts"', "ほかでも使う処理を、" + own],
+    [".github/workflows/task.ts", 'import "../../dev/tasks/a/use.ts"', "ほかでも使う処理を、" + own],
+    ["task.config.ts", 'import "./dev/tasks/a/use.ts"', "ほかでも使う処理を、" + own],
     ["test-support/up.ts", 'import "../acceptance/run.ts"', only("test-support/", "同じ場所の中だけ")],
-    ["dev/weekly.ts", 'import "../acceptance/run.ts"', "acceptance/ は、dev/ のテストではないファイルから使わない。両方で使う処理は、どちらからも使える場所に移す。"],
-    ["dev/daily.ts", 'import "../test-support/run.ts"', "test-support/ は、dev/ のテストではないファイルから使わない。両方で使う処理は、どちらからも使える場所に移す。"],
-    ["dev/suite.ts", 'import "./ignored.test.ts"', "使う処理を、テストではないファイルに移す"],
-    ["fixtures/suite.ts", 'import "../dev/ignored.test.ts"', "使う処理を、テストではないファイルに移す"],
+    ["dev/tasks/a/weekly.ts", 'import "../../../acceptance/run.ts"', "acceptance/ は、dev/ のテストではないファイルから使わない。両方で使う処理は、どちらからも使える場所に移す。"],
+    ["dev/tasks/a/daily.ts", 'import "../../../test-support/run.ts"', "test-support/ は、dev/ のテストではないファイルから使わない。両方で使う処理は、どちらからも使える場所に移す。"],
+    ["dev/tasks/a/suite.ts", 'import "./ignored.test.ts"', "使う処理を、テストではないファイルに移す"],
+    ["fixtures/suite.ts", 'import "../dev/tasks/a/ignored.test.ts"', "使う処理を、テストではないファイルに移す"],
   ];
   using dir = mkdtempDisposableSync(join(tmpdir(), "whyline-external-"));
   const cwd = dir.path;
@@ -322,19 +337,23 @@ test("check:deps と Oxlint が、外部の読み込みと再公開、フォル�
   put("src/external/load.ts", 'import "node:module"; const parser: typeof import("unbash") = require("unbash");');
   put("src/kernel/changes.ts", 'import "node:child_process"');
   put("src/kernel/graph.ts", 'import "oxigraph"');
-  put("dev/tool.ts", 'import "marked"; import "child_process";');
+  put("dev/modules/github/tool.ts", 'import "marked"; import "child_process";');
   put("apm/.apm/hooks/new.cjs", 'require("node:child_process")');
-  for (const file of ["acceptance/run.ts", "test-support/run.ts", ".agents/hook.mjs", ".claude/hook.cjs", "dev/ignored.test.ts"]) {
+  for (const file of ["acceptance/run.ts", "test-support/run.ts", ".agents/hook.mjs", ".claude/hook.cjs", "dev/tasks/a/ignored.test.ts"]) {
     put(file, 'import "node:https"; import "unbash"; import "node:child_process"; export * from "node:fs";');
   }
   put("acceptance/use.test.ts", 'import "./run.ts"; import "../test-support/run.ts"; import "../dev/modules/external/use.ts"; import "../src/external/use.ts";');
-  put("dev/kit-tests/use.ts", 'import "../tool.ts"; import "../modules/external/use.ts"; import "../../src/external/use.ts";');
+  put("dev/modules/roadmap/inner.ts", "export {};");
+  put("dev/modules/roadmap/public.ts", 'export * from "./inner.ts"');
+  put("dev/tasks/kit/use.ts", "export {};");
+  put("dev/kit-tests/use.ts", 'import "../modules/github/tool.ts"; import "../modules/roadmap/public.ts"; import "../tasks/kit/use.ts"; import "../modules/external/use.ts"; import "../../src/external/use.ts";');
   put("dev/kit-tests/run.test.ts", 'import "../../acceptance/run.ts"; import "../../test-support/run.ts"; import "../../root.ts";');
-  put("dev/use.ts", 'import "./modules/external/use.ts"; import "../src/kernel/graph.ts"; import "../.github/workflows/use.ts";');
+  put("dev/tasks/a/use.ts", 'import "./same.ts"; import "../../modules/external/use.ts"; import "../../modules/roadmap/public.ts"; import "../../../src/kernel/graph.ts"; import "../../../.github/workflows/use.ts";');
+  put("dev/tasks/a/same.ts", "export {};");
   put("fixtures/use.ts", 'import "../src/kernel/graph.ts"');
   put(".github/workflows/use.ts", "export {};");
   put("root.ts", "export {};");
-  put("new/place.mjs", "export {};");
+  for (const file of unlisted) put(file, "export {};");
   git(cwd, "init", "-q", "--template=");
   git(cwd, "add", "-f", ".");
   put("untracked.mjs", 'import "node:https"');
@@ -356,11 +375,13 @@ test("check:deps と Oxlint が、外部の読み込みと再公開、フォル�
     const { output, exitCode } = await check();
     assert.notEqual(exitCode, 0, output);
     const reports = output.split(/^  error /m).slice(1);
-    const place = reports.filter(line => /: new\/place\.mjs\n/.test(line));
-    assert.equal(place.length, 1, output);
-    assert.match(place[0], /使ってよい相手の一覧にない/);
-    git(cwd, "rm", "-q", "--cached", "new/place.mjs");
-    assert.equal(reports.length, bad.length + place.length, output);
+    for (const file of unlisted) {
+      const place = reports.filter(line => line.includes(`: ${file}\n`));
+      assert.equal(place.length, 1, output);
+      assert.match(place[0], /使ってよい相手の一覧にない。dev\/ なら dev\/modules\/ か dev\/tasks\/ のフォルダーに置く/);
+    }
+    git(cwd, "rm", "-q", "--cached", ...unlisted);
+    assert.equal(reports.length, bad.length + unlisted.length, output);
     for (const [file, , advice] of bad) {
       const report = reports.filter(line => line.includes(`: ${file} → `));
       assert.equal(report.length, 1, file + "\n" + output);

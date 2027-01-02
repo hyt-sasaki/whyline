@@ -9,7 +9,7 @@ import { readCue } from "../../modules/external/cue.ts";
 import { repo, type Api } from "../../modules/github/api.ts";
 import { hour, issue, responses } from "../../modules/github/sample.ts";
 import { updateRoadmap } from "./issue.ts";
-import { pages, pinnedIssue } from "../../modules/roadmap/roadmap.ts";
+import { pages, pinnedIssue } from "../../modules/roadmap/public.ts";
 
 function board() {
   // #8〜#16 の Sub-issues。S2 は a、b、c の 3 件。

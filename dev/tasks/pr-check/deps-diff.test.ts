@@ -51,7 +51,7 @@ function checkDeps(t: TestContext, sources: Record<string, string>, kit = KIT) {
     "src/main.ts": 'import "./tools/read.ts";',
     "src/tools/read.ts": 'export type { Data } from "../kernel/data.ts";',
     "src/kernel/data.ts": "export type Data = string;",
-    "dev/tool.ts": "export {};",
+    "dev/modules/external/tool.ts": "export {};",
     "acceptance/run.ts": "export {};",
     ".github/workflows/run.ts": "export {};",
     ...sources,
@@ -73,21 +73,21 @@ test("main → tools → kernel の向きの依存は、check:deps に通る", (
 test("フォルダーが一周して使い合えば、テストや型だけでも check:deps で落ち、一周に入る import だけを向きごとに示す", (t) => {
   const { status, stdout, stderr } = checkDeps(t, {
     // テストからの import と、受け入れテストからの import だけで一周する。
-    "dev/pair/a.test.ts": 'import "../../acceptance/run.ts";',
-    "acceptance/a.test.ts": 'import "../dev/pair/b.ts"; import "../dev/tool.ts";',
-    "dev/pair/b.ts": "export {};",
+    "dev/modules/github/a.test.ts": 'import "../../../acceptance/run.ts";',
+    "acceptance/a.test.ts": 'import "../dev/modules/github/b.ts"; import "../dev/modules/external/tool.ts";',
+    "dev/modules/github/b.ts": "export {};",
     // 3 つで一周する。型だけの import と動的 import を含む。
-    "dev/x/a.ts": 'import type { Y } from "../y/b.ts"; export type X = Y;',
-    "dev/y/b.ts": 'export type Y = string; export const load = () => import("../z/c.ts");',
-    "dev/z/c.ts": 'import "../x/d.ts";',
-    "dev/x/d.ts": 'import "./e.ts"; import "../tool.ts";',
-    "dev/x/e.ts": "export {};",
+    "dev/modules/x/a.ts": 'import type { Y } from "../y/public.ts"; export type X = Y;',
+    "dev/modules/y/public.ts": 'export type Y = string; export const load = () => import("../z/public.ts");',
+    "dev/modules/z/public.ts": 'import "../x/public.ts";',
+    "dev/modules/x/public.ts": 'import "./e.ts"; import "../external/tool.ts";',
+    "dev/modules/x/e.ts": "export {};",
     // 親と子で一周する。
     ".github/workflows/up.ts": 'import "./parts/part.ts";',
     ".github/workflows/parts/part.ts": 'import "../run.ts";',
     // ルート直下の設定ファイルとの往復は数えない。
-    "tool.config.ts": 'import "./dev/tool.ts";',
-    "dev/config.ts": 'import "../tool.config.ts";',
+    "tool.config.ts": 'import "./dev/modules/external/tool.ts";',
+    "dev/modules/external/config.ts": 'import "../../../tool.config.ts";',
   });
   assert.equal(status, 1, stderr);
   assert.match(stdout, /例外は足さない/);
@@ -97,13 +97,13 @@ test("フォルダーが一周して使い合えば、テストや型だけで�
     ".github/workflows、.github/workflows/parts",
     "  .github/workflows → .github/workflows/parts", "    .github/workflows/up.ts → .github/workflows/parts/part.ts",
     "  .github/workflows/parts → .github/workflows", "    .github/workflows/parts/part.ts → .github/workflows/run.ts",
-    "acceptance、dev/pair",
-    "  acceptance → dev/pair", "    acceptance/a.test.ts → dev/pair/b.ts",
-    "  dev/pair → acceptance", "    dev/pair/a.test.ts → acceptance/run.ts",
-    "dev/x、dev/y、dev/z",
-    "  dev/x → dev/y", "    dev/x/a.ts → dev/y/b.ts",
-    "  dev/y → dev/z", "    dev/y/b.ts → dev/z/c.ts",
-    "  dev/z → dev/x", "    dev/z/c.ts → dev/x/d.ts",
+    "acceptance、dev/modules/github",
+    "  acceptance → dev/modules/github", "    acceptance/a.test.ts → dev/modules/github/b.ts",
+    "  dev/modules/github → acceptance", "    dev/modules/github/a.test.ts → acceptance/run.ts",
+    "dev/modules/x、dev/modules/y、dev/modules/z",
+    "  dev/modules/x → dev/modules/y", "    dev/modules/x/a.ts → dev/modules/y/public.ts",
+    "  dev/modules/y → dev/modules/z", "    dev/modules/y/public.ts → dev/modules/z/public.ts",
+    "  dev/modules/z → dev/modules/x", "    dev/modules/z/public.ts → dev/modules/x/public.ts",
   ]);
   assert.doesNotMatch(stdout, /no dependency violations/);
 });

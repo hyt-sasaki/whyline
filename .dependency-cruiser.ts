@@ -56,13 +56,15 @@ const directions: Record<string, string[]> = {
   "apm/": [],
   [workflows]: [],
   "dev/modules/external/": [],
-  "dev/kit-tests/": ["dev/", "src/"],
-  "dev/": ["dev/modules/external/", "src/kernel/", workflows],
+  "dev/modules/": ["dev/modules/external/", "src/kernel/", workflows],
+  "dev/tasks/": ["dev/modules/", "src/kernel/", workflows],
+  "dev/kit-tests/": ["dev/modules/", "dev/tasks/kit/", "src/"],
   "fixtures/": ["src/kernel/"],
-  "acceptance/": ["test-support/", "dev/", "src/"],
+  "acceptance/": ["test-support/", "dev/modules/", "src/"],
   "test-support/": [],
 };
 const testFile = "\\.test\\.ts$";
+const toTasks = "^dev/tasks/";
 const move = "両方で使う処理は、どちらからも使える場所に移す。";
 const directionRules = Object.entries(directions).map(([place, allowed]): IRegularForbiddenRuleType => {
   const inside = Object.keys(directions).filter(other => other !== place && other.startsWith(place));
@@ -73,9 +75,29 @@ const directionRules = Object.entries(directions).map(([place, allowed]): IRegul
     comment: `${place} から使ってよいのは${allowed.length ? " " + allowed.join("、") : "同じ場所の中だけ"}。${move}`,
     from: { path: own },
     // ルート直下の設定ファイルは対象にしない。*.test.ts は no-test-import が調べる。
-    to: { path: "/", pathNot: [own, ...at(allowed), testFile, ...(place.startsWith("dev/") ? ["^test-support/", "^acceptance/"] : [])], dependencyTypes: ["local"] },
+    to: { path: "/", pathNot: [own, ...at(allowed), testFile, ...(place.startsWith("dev/") ? ["^test-support/", "^acceptance/"] : []), ...(/^(?:dev|acceptance|\.github)\//.test(place) ? [toTasks] : [])], dependencyTypes: ["local"] },
   };
 });
+// dev/ は、知識を受け持つ dev/modules/ と、コマンドごとの dev/tasks/ に分ける（#684）。テストにも当てる。
+// from には、使う側と、その側が使ってよい相手を並べる。$1 は、使う側の ( ) に当たったフォルダー名。
+const devRule = (name: string, comment: string, to: { path: string; pathNot: string[] }, from: Record<string, string[]>) =>
+  Object.entries(from).map(([path, allowed]): IRegularForbiddenRuleType => ({
+    name, severity: "error", comment, from: { path }, to: { path: to.path, pathNot: [...to.pathNot, ...allowed, testFile] },
+  }));
+const devRules = [
+  ...devRule("modules-public",
+    "相手のフォルダーの public.ts から import する。書かれていなければ、そのフォルダーが受け持つ知識かを確認してから public.ts に足す。",
+    { path: "^dev/modules/(?!external/|github/)", pathNot: ["/public\\.ts$"] },
+    { "^dev/modules/(?!external/)([^/]+)": ["^dev/modules/$1/"], "^dev/(?!modules/)": [], "^(?:acceptance/|[^/]+$)": [] }),
+  ...devRule("modules-no-tasks", "使う処理を、その知識を受け持つ dev/modules/ のフォルダーへ移す。",
+    { path: toTasks, pathNot: [] }, { "^dev/modules/": [] }),
+  ...devRule("tasks-own-folder", "ほかでも使う処理を、その知識を受け持つ dev/modules/ のフォルダーへ移す。",
+    { path: toTasks, pathNot: [] }, {
+      "^dev/tasks/([^/]+)": ["^dev/tasks/$1/"], "^dev/kit-tests/": ["^dev/tasks/kit/"],
+      "^(?:acceptance/|\\.github/workflows/|[^/]+$)": [],
+    }),
+];
+
 const unlisted = { name: "unlisted-place", severity: "error" } as const;
 // 外部の相手の規則は、受け入れテストと dev/ のテストには当てない。
 const tests = "^(?:acceptance/|test-support/|dev/.*" + testFile + ")";
@@ -119,6 +141,7 @@ const ruleSet: IFlattenedRuleSet & Pick<IConfiguration, "options"> = {
   options,
   forbidden: [
     ...directionRules,
+    ...devRules,
     // dev/ のテストは、import を test-support/ に替えるまで acceptance/ を使える。替えたら、下と上の ^acceptance/ を消す（#535 の作業 2）。
     ...["test-support/", "acceptance/"].map((place): IRegularForbiddenRuleType => ({
       name: "from-dev-to-" + place,
@@ -137,7 +160,7 @@ const ruleSet: IFlattenedRuleSet & Pick<IConfiguration, "options"> = {
     // ファイルが何も import していなくても落とすため、場所は check() で調べる。ここには説明の文だけを置く。
     {
       ...unlisted,
-      comment: "この場所は、使ってよい相手の一覧にない。.dependency-cruiser.ts の directions に場所と相手を足す。",
+      comment: "この場所は、使ってよい相手の一覧にない。dev/ なら dev/modules/ か dev/tasks/ のフォルダーに置く。ほかは .dependency-cruiser.ts の directions に場所と相手を足す。",
       from: { path: "^$" },
       to: {},
     },
