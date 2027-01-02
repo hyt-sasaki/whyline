@@ -19,6 +19,7 @@ function fixture(t: TestContext): string {
   put(root, "ledger/product.cue", `package ledger
 nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}
 nodes: "${req}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}
+nodes: "DEC-0003": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", depends_on: ["${req}"]}
 `);
   execFileSync("git", ["init", "-qb", "main"], { cwd: root });
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--allow-empty", "-qm", "fixture"], { cwd: root });
@@ -187,7 +188,8 @@ test("まだないファイルを import するテストには、先に読み込
   const other = "REQ-0004";
   const marker = (id: string) => `ledger/pending/${id}.cue`;
   const mark = (id: string) => put(root, marker(id), `package ledger\npending: "${id}": true\n`);
-  put(root, "ledger/other.cue", `package ledger\nnodes: "${other}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}\n`);
+  put(root, "ledger/other.cue", `package ledger\nnodes: "${other}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}
+nodes: "DEC-0004": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", depends_on: ["${other}"]}\n`);
   for (const id of [req, other]) {
     put(root, `acceptance/${id}.total.test.ts`, `import assert from "node:assert/strict";
 import { test } from "node:test";
