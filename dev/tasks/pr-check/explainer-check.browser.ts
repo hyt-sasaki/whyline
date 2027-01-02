@@ -8,7 +8,7 @@ import { test } from "node:test";
 const check = join(import.meta.dirname, "explainer-check.ts");
 
 const count = "<p>未検証 0 件</p>";
-const heading = "<h2>確かめたこと</h2>";
+const heading = '<h2 id="checked">確かめたこと</h2>';
 
 function run(html: string, ...flags: string[]) {
   const dir = mkdtempSync(join(tmpdir(), "whyline-explainer-test-"));
@@ -61,26 +61,35 @@ test("結合の基準をサンプルに差し込み、最後の判定の直す P
   assert.deepEqual(JSON.parse(readFileSync(fixes, "utf8")), ["12", "13"]);
 });
 
-// 過去の図を使うテストにも、今の資料に必要な件数と見出しを添える。
+// 過去の図を使うテストにも、今の資料に必要な件数と見出しを添える。昔の節は h3 に下げ、id を求められないようにする。
 function example(name: string) {
   const html = readFileSync(join(import.meta.dirname, "explainer-check-fixtures", name), "utf8");
-  return html.replace("</html>", `${count}${heading}</html>`);
+  return html.replace(/(<\/?)h2/g, "$1h3").replace("</html>", `${count}${heading}</html>`);
 }
 
 test("「要点」の図を、コードの健康状態がある資料の最初に求め、4 つの段の抜けと順番の違いを拒む", () => {
   const all = ["インターフェース", "動き", "検査", "要件と決定"];
-  const health = "<h2>コードの健康状態<small>3d6ffdf と比べた値</small></h2>";
-  const digest = (...names: string[]) => `<h2>要点</h2><div class="map">${names.map((name) => `<div class="level"><b>${name}</b><div>変わらない</div></div>`).join("")}</div>`;
-  const errorsOf = (body: string) => run(count + body + heading).stderr.split("\n").filter((line) => line.includes("要点"));
+  const health = '<h2 id="health">コードの健康状態</h2>';
+  const digest = (...names: string[]) => `<h2 id="digest">要点</h2><div class="map">${names.map((name) => `<div class="level"><b>${name}</b><div>変わらない</div></div>`).join("")}</div>`;
+  const errorsOf = (body: string) => run(count + body + heading).stderr.split("\n").filter((line) => line.includes("digest"));
 
-  assert.match(errorsOf(health).join(), /見出し「要点」を最初の節に追加し、mise run summary:diff/);
-  assert.match(errorsOf(health + digest(...all)).join(), /最初の節に移して/);
+  assert.match(errorsOf(health).join(), /id が digest の見出しを最初の節に追加し、mise run summary:diff/);
+  assert.match(errorsOf(health + digest(...all)).join(), /id が digest の見出しを、最初の節に移して/);
   for (const wrong of [[], all.toReversed(), all.toSpliced(1, 1), ["動き"]]) {
     assert.match(errorsOf(digest(...wrong) + health).join(), /この順に、省かずに/, wrong.join());
   }
   for (const right of [digest(...all) + health, digest("検査") + health, ""]) {
     assert.deepEqual(errorsOf(right), [], right);
   }
+});
+
+test("h2 の文字を変えても通り、id がなければ、その見出しを示して拒む", () => {
+  const renamed = (id: string) => `<h2 id="how">変え方</h2><h2 ${id}>試したこと</h2>`;
+  const right = run(count + renamed('id="checked"'));
+  assert.equal(right.status, 0, right.stderr);
+  const wrong = run(count + renamed("") + heading);
+  assert.equal(wrong.status, 1, wrong.stderr);
+  assert.match(wrong.stderr, /h2 の見出し「試したこと」に id を付けて.*サンプル/);
 });
 
 test("SVG の pointer-events は拒否し、style に移すと通る", () => {
@@ -160,10 +169,10 @@ test("id と :checked を使う答え合わせ、コメントや本文に書い�
   assert.equal(result.status, 0, result.stderr);
 });
 
-test("「確かめたこと」は本文の語だけでは足りず、見出しに直すと通る", () => {
-  const result = run(count + "<p>確かめたこと</p>");
+test("確認の記録は、id を本文に付けただけでは足りず、見出しに直すと通る", () => {
+  const result = run(count + '<p id="checked">確かめたこと</p>');
   assert.equal(result.status, 1, result.stderr);
-  assert.match(result.stderr, /見出し「確かめたこと」.*追加/);
+  assert.match(result.stderr, /id が checked の見出しを追加/);
   const fixed = run(count + heading);
   assert.equal(fixed.status, 0, fixed.stderr);
 });
@@ -176,9 +185,9 @@ test("未検証の件数を見出しの前に折りたたまずに示す。0 件
   ]) {
     const result = run(html);
     assert.equal(result.status, 1, html + result.stderr);
-    assert.match(result.stderr, /「確かめたこと」.*前.*未検証 N 件.*折りたたまず/);
+    assert.match(result.stderr, /id が checked の見出しの前.*未検証 N 件.*折りたたまず/);
   }
-  const fixed = run("<p>未検証 <strong>12</strong> 件</p><section><h3>確かめたこと</h3></section>");
+  const fixed = run('<p>未検証 <strong>12</strong> 件</p><section><h3 id="checked">確かめたこと</h3></section>');
   assert.equal(fixed.status, 0, fixed.stderr);
 });
 

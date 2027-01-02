@@ -56,10 +56,9 @@ function markupViolations(html: string): string[] {
 
 function recordViolations(): string[] {
   const visible = (el: Element) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
-  const heading = [...document.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6")]
-    .find(el => visible(el) && el.innerText.trim() === "確かめたこと");
+  const heading = [...document.querySelectorAll(":is(h1,h2,h3,h4,h5,h6)#checked")].find(visible);
   const errors: string[] = [];
-  if (!heading) errors.push("確認の記録に見出し「確かめたこと」を追加してください");
+  if (!heading) errors.push("確認の記録に、id が checked の見出しを追加してください");
 
   // 件数を strong などで囲んでも読めるよう、見出しより前の表示中のテキストをつなぐ。
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
@@ -70,30 +69,35 @@ function recordViolations(): string[] {
     if (parent && !parent.closest("details") && visible(parent)) before.push(node.textContent ?? "");
   }
   if (!/未検証\s*\d+\s*件/.test(before.join(""))) {
-    errors.push("見出し「確かめたこと」の前に「未検証 N 件」（0 件も）を折りたたまずに追加してください");
+    errors.push("id が checked の見出しの前に「未検証 N 件」（0 件も）を折りたたまずに追加してください");
   }
   return errors;
 }
 
-/** どこに触れたかを見せる「要点」の図に、4 段が決めた順に並んでいるか。 */
-function digestViolations(levels: string[]): string[] {
+/** どの節にも id があり、どこに触れたかを見せる「要点」の図に、4 段が決めた順に並んでいるか。 */
+function sectionViolations(levels: string[]): string[] {
   const text = (element: Element) => element.textContent?.trim() ?? "";
   const quote = (names: string[]) => names.map((name) => `「${name}」`).join("");
   const sections = [...document.querySelectorAll("h2")];
-  const digest = sections.find((section) => text(section) === "要点");
+  // id のない見出しを見逃すと、その節の検査が黙って飛ばされる。
+  const errors = sections.filter(({ id }) => !id)
+    .map((section) => `h2 の見出し「${text(section)}」に id を付けてください。id は issue-pr-artifacts スキルのサンプルの見出しから写します`);
+  const digest = sections.find(({ id }) => id === "digest");
   if (!digest) {
     // 文書だけの PR には、健康状態の節も要点もない。
-    return sections.some((section) => text(section).startsWith("コードの健康状態"))
-      ? ["どこに触れたかを見せる見出し「要点」を最初の節に追加し、mise run summary:diff -- <base> <head> --map が作る図を置いてください。描き方は issue-pr-artifacts スキルの「要点」にあります"] : [];
+    if (sections.some(({ id }) => id === "health")) {
+      errors.push("どこに触れたかを見せる、id が digest の見出しを最初の節に追加し、mise run summary:diff -- <base> <head> --map が作る図を置いてください。描き方は issue-pr-artifacts スキルにあります");
+    }
+    return errors;
   }
-  const errors = digest === sections[0] ? [] : ["見出し「要点」を、最初の節に移してください"];
+  if (digest !== sections[0]) errors.push("id が digest の見出しを、最初の節に移してください");
   const found: string[] = [];
   for (let next = digest.nextElementSibling; next && !next.matches("h2"); next = next.nextElementSibling) {
     found.push(...[...next.querySelectorAll(".level > b")].map(text));
   }
   // 「差分を読む」場所だけを変えた PR では、検査の段だけでよい。
   if (found.join() !== "検査" && found.join() !== levels.join()) {
-    errors.push(`「要点」の図に、${quote(levels)}の段を、この順に、省かずに置いてください（いまは${quote(found) || "ない"}）。差分を読む場所だけを変えた PR では「検査」だけにします`);
+    errors.push(`id が digest の節の図に、${quote(levels)}の段を、この順に、省かずに置いてください（いまは${quote(found) || "ない"}）。差分を読む場所だけを変えた PR では「検査」だけにします`);
   }
   return errors;
 }
@@ -311,7 +315,7 @@ async function main(): Promise<void> {
     }
     // 結合の判定は画面の幅によらない。掲載にもここで読んだ番号を渡す。
     const { errors, fixes } = await page.evaluate(checkCoupling, rulesMarker);
-    errors.push(...await page.evaluate(digestViolations, [...levelNames]));
+    errors.push(...await page.evaluate(sectionViolations, [...levelNames]));
     for (const error of errors) console.error(`${file}: ${error}`);
     if (errors.length) process.exitCode = 1;
     if (process.exitCode) return;

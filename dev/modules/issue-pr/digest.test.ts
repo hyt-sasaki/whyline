@@ -45,7 +45,8 @@ test("テンプレートをそのまま出すと、6 項目とも空欄として
 test("図の番号は「要点」の節だけから読み、文書だけの PR のページには求めない", () => {
   const sample = readFileSync(new URL("../../../.apm/skills/issue-pr-artifacts/references/explainer.html", import.meta.url), "utf8");
   assert.deepEqual(figureNumbers(sample), [1, 2]);
-  assert.deepEqual(figureNumbers("<h2>要点</h2><em>2</em><em>1</em><!-- <em>4</em> --><h2>ほか</h2><em>3</em>"), [1, 2]);
-  assert.deepEqual(figureNumbers("<h2>コードの健康状態<small>3d6ffdf と比べた値</small></h2><em>1</em>"), []);
-  assert.equal(figureNumbers("<h2>確かめたこと</h2>"), undefined);
+  assert.deepEqual(figureNumbers(sample.replace('id="digest"', "")), [], "サンプルのコードの健康状態だけでも求める");
+  assert.deepEqual(figureNumbers('<h2 id="digest">触れた所</h2><em>2</em><em>1</em><!-- <em>4</em> --><h2 id="how">ほか</h2><em>3</em>'), [1, 2]);
+  assert.deepEqual(figureNumbers('<h2 class="a" id=health>コードの状態</h2><em>1</em>'), []);
+  assert.equal(figureNumbers('<h2 data-id="digest" id="checked">要点</h2>'), undefined);
 });

@@ -76,7 +76,7 @@ test("載せるタスクは検査が失敗したら PUT せず、成功した本
 });
 
 test("PR の本文の「要点」が足りないか、番号が図と違えば、説明ページを載せない", t => {
-  const html = "<h2>要点</h2><em>1</em><h2>コードの健康状態</h2>";
+  const html = '<h2 id="digest">要点</h2><em>1</em><h2 id="health">コードの健康状態</h2>';
   const names = ["変わった動き", "弱めた検査", "インターフェース", "次に予定している変更", "AI が自分で決めたこと", "変わった要件と決定"];
   const put = (body: string) => run(t, "explainer", html, "0", { fixes: [], pulls: { 1: { ...pull(1, "main", "open"), body } } });
   for (const [body, message] of [["## 動いた証拠\n", /「## 要点」を足して/], ["## 要点\n- **弱めた検査：** 0 件\n", /番号が、PR の本文（なし）と図（①）で違います/]] as const) {

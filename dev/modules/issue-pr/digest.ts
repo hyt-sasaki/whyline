@@ -17,11 +17,13 @@ function digestItems(): string[] {
 const circled = (text: string) => [...new Set([...text.matchAll(/[①-⑳]/g)].map(([mark]) => mark.codePointAt(0)! - 0x245f))].sort((a, b) => a - b);
 const show = (numbers: number[]) => numbers.map(n => String.fromCodePoint(n + 0x245f)).join("、") || "なし";
 
-/** 説明ページの「要点」の図に付けた番号。文書だけの PR のページには「要点」がないので undefined。 */
+/** 説明ページの「要点」の図に付けた番号。見出しの文字は変わるので、節は id で見つける。文書だけの PR のページには「要点」がないので undefined。 */
 export function figureNumbers(html: string): number[] | undefined {
   const body = html.replace(/<!--[^]*?-->/g, "");
-  if (!/<h2[^>]*>\s*(?:要点|コードの健康状態)/.test(body)) return;
-  const figure = /<h2[^>]*>\s*要点\s*<\/h2>([^]*?)(?=<h2|$)/.exec(body)?.[1] ?? "";
+  const section = (id: string) =>
+    new RegExp(`<h2[^>]*\\sid=["']?${id}["'\\s>][^]*?(?=<h2|$)`).exec(body)?.[0];
+  const figure = section("digest") ?? "";
+  if (!figure && !section("health")) return;
   return [...new Set([...figure.matchAll(/<em>(\d+)<\/em>/g)].map(([, n]) => Number(n)))].sort((a, b) => a - b);
 }
 
