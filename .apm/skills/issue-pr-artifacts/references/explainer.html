@@ -1,8 +1,7 @@
 <!DOCTYPE html>
 <!--
 explainer のサンプル。PR #492 の内容で作った。新しい explainer は、このファイルをコピーして作る。
-変えない所：style 要素、h2 の見出しと順番、冒頭の並び、札の文字、判定の書き方。
-PR ごとに変える所：文、図の形、文章の量、テーブルの行。style 要素の最後には、その図だけで使う CSS を足してよい。
+写す所と、PR ごとにゼロから作る所は、SKILL.md の「explainer」の「構成」に書いてある。
 -->
 <html lang="ja">
 <head>
@@ -244,7 +243,7 @@ svg text { font-family: inherit; fill: var(--ink); }
 <p>配布用の設定を 1 項目変えたとき、開発用の設定をそろえるまでの流れを比べます。</p>
 <div class="way"><b><span class="tag">採用しなかった案</span><br>値が同じかを、テストで比べる</b><div class="flow"><div class="box"><b>配布用を直す</b>1 か所目</div><span class="arrow">→</span><div class="box bad"><b>テストが落ちる</b>値が食い違う</div><span class="arrow">→</span><div class="box bad"><b>開発用も直す</b>2 か所目</div></div></div>
 <div class="way pr"><b><span class="tag pr">この PR</span><br>配布用を受け継ぐ</b><div class="flow"><div class="box"><b>配布用を直す</b>1 か所だけ</div><span class="arrow">→</span><div class="box good"><b>開発用も同じ値になる</b>直す所はない</div></div></div>
-<p style="margin-top:14px"><b>引き受けること：</b>配布用の設定を変えると、whyline 自身の型検査にもすぐ影響します。</p>
+<p style="margin-top:14px"><b>この方法の弱い所（この PR でできたもの）：</b>配布用の設定を変えると、whyline 自身の型検査にもすぐ影響します。</p>
 </div>
 
 <h2>コードの健康状態<small>3d6ffdf と比べた値</small></h2>
