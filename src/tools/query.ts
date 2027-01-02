@@ -4,7 +4,7 @@ import { reportStop, unusableArgs } from "../kernel/evaluability.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 import { requirementStates } from "../kernel/requirement-state.ts";
 
-export const meta = { name: "query", category: "query", usage: "whyline query impact <ID> | whyline query roadmap | whyline query requirements" } as const satisfies ToolMeta;
+export const meta = { name: "query", category: "query", usage: "whyline query impact <ID> | whyline query roadmap | whyline query requirements | whyline query goals" } as const satisfies ToolMeta;
 
 const prefix = "PREFIX : <urn:harness:>\n";
 
@@ -48,11 +48,15 @@ const roadmap = `
     }
   } ORDER BY ?rank ?id`;
 
+/** 目的（GOAL）を ID の順に並べる。 */
+const goalsById = (nodes: Record<string, unknown>[]) =>
+  nodes.filter(({ kind }) => kind === "Goal").sort((a, b) => String(a.id) < String(b.id) ? -1 : 1);
+
 // 作業を始める AI に渡す開発の前提。まだ始まっていない GOAL の使われ方と、終わった GOAL の方向は、いまの作業に関わらない。
 const contextFields: Record<string, string[]> = { active: ["need", "usage", "direction"], done: ["usage"], planned: ["direction"] };
 
 function contexts(nodes: Record<string, unknown>[]): object[] {
-  return nodes.filter(({ kind }) => kind === "Goal").sort((a, b) => String(a.id) < String(b.id) ? -1 : 1).flatMap((goal) => {
+  return goalsById(nodes).flatMap((goal) => {
     const fields = (contextFields[String(goal.status)] ?? []).filter((key) => key in goal).map((key) => [key, goal[key]] as const);
     return fields.length > 0 ? [{ next: "context", id: goal.id, ...Object.fromEntries(fields) }] : [];
   });
@@ -63,7 +67,8 @@ async function query(args: string[]): Promise<void> {
   const isImpact = name === "impact" && args.length === 2 && from !== "";
   const isRoadmap = name === "roadmap" && args.length === 1;
   const isRequirements = name === "requirements" && args.length === 1;
-  if (!isImpact && !isRoadmap && !isRequirements) {
+  const isGoals = name === "goals" && args.length === 1;
+  if (!isImpact && !isRoadmap && !isRequirements && !isGoals) {
     throw unusableArgs(meta, args);
   }
   const { acceptanceTests, ledgerFiles, loadGraph, pendingRules, runRule } = await import("../kernel/graph.ts");
@@ -75,6 +80,12 @@ async function query(args: string[]): Promise<void> {
   if (isRequirements) {
     console.error("done は、テストの合格を表しません。合格したかは whyline test で確かめてください。");
     for (const row of requirementStates(graph.nodes, pendingRules(graph.store), acceptanceTests("."))) console.log(JSON.stringify(row));
+    return;
+  }
+
+  if (isGoals) {
+    // 項目を足すのはあとからでもできるが、減らすと使う側が壊れる。使う場面のあるものだけを出す。
+    for (const { id, title, status, after } of goalsById(graph.nodes)) console.log(JSON.stringify({ id, title, status, after }));
     return;
   }
 
