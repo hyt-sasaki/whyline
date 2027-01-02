@@ -25,7 +25,9 @@ for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], { enco
 }
 // 利用者の手元の手順を確かめるので、CI で動かしても手元と同じにする。
 // CI があると apm install はファイルを置き直さず、MISE_LOCKED があると mise は mise.lock にないツールを入れない。
+// CHECK_BASE は whyline 自身の差分の比較元で、一時のリポジトリにはないコミットを指す。
 delete process.env.CI;
+delete process.env.CHECK_BASE;
 delete process.env.MISE_LOCKED;
 // 雛形の mise.toml は、まだ公開していないバージョンを指す。mise に取りに行かせず、PATH に置いた whyline を使う。
 process.env.MISE_DISABLE_TOOLS = "github:hyt-sasaki/whyline";
