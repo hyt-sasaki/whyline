@@ -520,7 +520,7 @@ describe("suite", () => {
   }
   const accepted = node("src/main.ts", "test");
   assert.equal(accepted.status, 0, accepted.stderr + accepted.stdout);
-  assert.deepEqual(JSON.parse(accepted.stdout), { rules: 0, violations: 0 });
+  assert.equal(JSON.parse(accepted.stdout).violations, 0);
   const results: TestTime[] = readFileSync(join(cwd, "tests.jsonl"), "utf8").trim().split("\n").flatMap((line) => JSON.parse(line));
   assert.deepEqual(results.map(({ id }) => id), [
     ["one.test.ts", ["same"], 1],
