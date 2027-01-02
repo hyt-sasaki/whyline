@@ -61,7 +61,7 @@ function installSkills(cwd: string) {
   cpSync(installed, cwd, { recursive: true, filter: path => path !== join(installed, ".git") });
 }
 
-test("apm/ installs only whyline and its five skills for Claude Code and Codex", (t) => {
+test("apm/ を APM で入れると、Claude Code と Codex の両方に、whyline のスキル 5 つだけが、配る元と同じ中身で入る", (t) => {
   const cwd = consumer(t);
   installSkills(cwd);
 
@@ -123,7 +123,7 @@ test("導入手順 8 のとおりに動かすと、約束の文が AGENTS.md に
   assert.doesNotMatch(read("AGENTS.md"), /whyline route/);
 });
 
-test("whyline-start switches to ESM and runs a pending import.meta test after npm ci in a fresh clone", async (t) => {
+test("whyline-start の手順のとおりに導入すると ESM に切り替わり、新しく clone して npm ci したあとも、import.meta を使う実装待ちのテストまで検査が通る", async (t) => {
   const cwd = consumer(t);
   execFileSync("git", ["branch", "-m", "main"], { cwd });
   const dir = dirname(cwd);
@@ -242,7 +242,7 @@ test("add a memo", () => {
   assert.match(check.stdout, new RegExp(`"verdict":"pending","id":"${req}".*add a memo`));
 });
 
-test("the packed kit guards edits before opt-in and only the chosen commands after opt-in", () => {
+test("配布物を入れただけのときは検査側と実装側が混ざる編集だけを止め、policy/ を置くと、選んだコマンドも止める", () => {
   sandbox((root) => {
     installSkills(root);
     appendFileSync(join(root, ".gitignore"), "\nnode_modules/\n");
@@ -417,7 +417,7 @@ exec "$REAL_NODE" "$@"
   });
 });
 
-test("installed skills use only commands available after whyline init", (t) => {
+test("whyline init のあとに入れたスキルは、導入先で使えるコマンドだけを案内する", (t) => {
   const cwd = consumer(t);
   execFileSync(process.execPath, [join(kit, "src/main.ts"), "init"], { cwd });
   installSkills(cwd);

@@ -26,7 +26,7 @@ function impact(from: string): string {
 }
 
 // Keep this next to the query it explains. Callers pass it on instead of repeating the kinds.
-const roadmapNote = "完了にできる GOAL、始められる GOAL、見直し条件のある決定を、1 行に 1 件で出します。完了条件を満たしていない進行中の GOAL と、実装待ちの要件は出ません。定義ファイル（ledger/）で確認してください。";
+export const roadmapNote = "開発の前提（next が context の行）に続けて、完了にできる GOAL、始められる GOAL、見直し条件のある決定を、1 行に 1 件で出します。前提は使われ方と、次に増えるもの・増やさないもので、confirmed がないものは人の確認を受けていません。完了条件を満たしていない進行中の GOAL は前提だけを出し、実装待ちの要件は出しません。定義ファイル（ledger/）で確認してください。";
 
 const roadmap = `
   SELECT ?next ?id WHERE {
@@ -45,6 +45,16 @@ const roadmap = `
       VALUES (?next ?rank) { ("revisit" 3) }
     }
   } ORDER BY ?rank ?id`;
+
+// 作業を始める AI に渡す開発の前提。まだ始まっていない GOAL の使われ方と、終わった GOAL の方向は、いまの作業に関わらない。
+const contextFields: Record<string, string[]> = { active: ["need", "usage", "direction"], done: ["usage"], planned: ["direction"] };
+
+function contexts(nodes: Record<string, unknown>[]): object[] {
+  return nodes.filter(({ kind }) => kind === "Goal").sort((a, b) => String(a.id) < String(b.id) ? -1 : 1).flatMap((goal) => {
+    const fields = (contextFields[String(goal.status)] ?? []).filter((key) => key in goal).map((key) => [key, goal[key]] as const);
+    return fields.length > 0 ? [{ next: "context", id: goal.id, ...Object.fromEntries(fields) }] : [];
+  });
+}
 
 async function query(args: string[]): Promise<void> {
   const [name, from] = args;
@@ -81,7 +91,10 @@ async function query(args: string[]): Promise<void> {
     for (const { id } of runRule(graph.store, rule)) unfinished.add(id);
   }
   const shown = rows.filter((row) => !unfinished.has(row.get("id")!.value));
-  if (isRoadmap) console.error(roadmapNote + (shown.length === 0 ? "\n該当する項目は 0 件です。" : ""));
+  if (isRoadmap) {
+    console.error(roadmapNote + (shown.length === 0 ? "\n該当する項目は 0 件です。" : ""));
+    for (const context of contexts(graph.nodes)) console.log(JSON.stringify(context));
+  }
   const tests = isImpact ? Map.groupBy(acceptanceTests("."), (file) => file.req) : undefined;
   for (const row of shown) {
     const id = row.get("id")!.value;

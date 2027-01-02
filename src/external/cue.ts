@@ -26,13 +26,13 @@ export function vetLedger(files: string[]) {
   return diagnostic("vet", spawnSync("cue", vetArgs(files), output));
 }
 
-type Ledger = { jsonld: unknown; paths: Record<string, string>; kinds: Record<string, string> };
+type Ledger = { jsonld: unknown; paths: Record<string, string>; kinds: Record<string, string>; reads: Record<string, string> };
 
 export async function checkLedger(files: string[]): Promise<Ledger | { diagnostic: string }> {
   // Both commands read the same files. A ledger diagnostic takes precedence over an export failure.
   const [vet, data] = await Promise.allSettled([
     run("cue", vetArgs(files), output),
-    run("cue", exportArgs(files, "[jsonld, paths, kinds]"), output),
+    run("cue", exportArgs(files, "[jsonld, paths, kinds, reads]"), output),
   ]);
   if (vet.status === "rejected") {
     const { code, signal, stderr } = vet.reason as { code: unknown; signal: NodeJS.Signals | null; stderr: string };
@@ -41,8 +41,8 @@ export async function checkLedger(files: string[]): Promise<Ledger | { diagnosti
     if (message !== undefined) return { diagnostic: message };
   }
   if (data.status === "rejected") throw data.reason;
-  const [jsonld, paths, kinds] = JSON.parse(data.value.stdout) as [unknown, Ledger["paths"], Ledger["kinds"]];
-  return { jsonld, paths, kinds };
+  const [jsonld, paths, kinds, reads] = JSON.parse(data.value.stdout) as [unknown, Ledger["paths"], Ledger["kinds"], Ledger["reads"]];
+  return { jsonld, paths, kinds, reads };
 }
 
 function runCue(args: string[], options: Pick<ExecFileSyncOptions, "cwd" | "input" | "stdio">) {

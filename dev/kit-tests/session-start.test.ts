@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempDisposableSync, symlinkSync, unlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { roadmapNote } from "../../src/tools/query.ts";
 import { hookGroups } from "../external/agent-hooks.ts";
 import { openInput } from "./hook-input.ts";
 
@@ -21,10 +22,10 @@ function checkQuery(cwd: string, args: string[], stdout: string, stderr: string)
   assert.equal(result.stderr, stderr);
 }
 
-test("query roadmap explains the visible rows on stderr and keeps stdout for JSON lines", () => {
+test("whyline query roadmap を動かすと、出す行の説明は標準エラー出力に、結果は標準出力に 1 行 1 件の JSON で出る", () => {
   using temp = mkdtempDisposableSync(join(tmpdir(), "whyline-roadmap-"));
   mkdirSync(join(temp.path, "ledger"));
-  const note = "完了にできる GOAL、始められる GOAL、見直し条件のある決定を、1 行に 1 件で出します。完了条件を満たしていない進行中の GOAL と、実装待ちの要件は出ません。定義ファイル（ledger/）で確認してください。\n";
+  const note = roadmapNote + "\n";
   function check(extra: string, stdout: string, stderr: string) {
     writeFileSync(join(temp.path, "ledger/project.cue"), `package ledger\n${goal}\n${extra}\n`);
     checkQuery(temp.path, ["roadmap"], stdout, stderr);
@@ -39,7 +40,7 @@ nodes: "REQ-0001": {kind: "Req", goal: "GOAL-0001", statement: "r", verify: "man
     '{"next":"revisit","id":"DEC-0001"}\n', note);
 });
 
-test("query impact stays silent when no requirements are affected, even if acceptance is a file", () => {
+test("影響する要件がなければ、acceptance がファイルでも、whyline query impact は何も出さずに終わる", () => {
   using temp = mkdtempDisposableSync(join(tmpdir(), "whyline-impact-"));
   mkdirSync(join(temp.path, "ledger"));
   writeFileSync(join(temp.path, "ledger/project.cue"), `package ledger\n${goal}\n`);
@@ -47,7 +48,7 @@ test("query impact stays silent when no requirements are affected, even if accep
   checkQuery(temp.path, ["impact", "GOAL-0001"], "", "");
 });
 
-test("the installed SessionStart commands pass the roadmap or a single explanation", async (t) => {
+test("作業を始めると、導入した SessionStart のフックは、残りの計画か、取得できなかったことの 1 文を渡す", async (t) => {
   using temp = mkdtempDisposableSync(join(tmpdir(), "whyline-session-"));
   const root = temp.path;
   const env: NodeJS.ProcessEnv = { ...process.env, MISE_TRUSTED_CONFIG_PATHS: root, CLAUDE_PROJECT_DIR: root };
@@ -93,13 +94,13 @@ test("the installed SessionStart commands pass the roadmap or a single explanati
     writeFileSync(cli, '#!/bin/sh\n[ "$*" = "query roadmap" ] || exit 1\n' + script + "\n", { mode: 0o755 });
   }
 
-  await t.test("the hook sets NODE_NO_WARNINGS=1 even for a CLI that sends no explanation", () => {
+  await t.test("CLI が何も出さないときも、フックは NODE_NO_WARNINGS=1 を付けて CLI を動かす", () => {
     query('[ "$NODE_NO_WARNINGS" = 1 ]');
     check(context(""), { NODE_NO_WARNINGS: "0" });
   });
   query("echo partial; echo 'invalid ledger' >&2; exit 2");
   check(retry);
-  await t.test("the hook passes stderr before stdout without changing either stream", () => {
+  await t.test("CLI が両方に出したときは、標準エラー出力、標準出力の順に、どちらも変えずに渡す", () => {
     const rows = '{"next":"start","id":"GOAL-0001"}\n{"next":"revisit","id":"DEC-0001"}\n';
     query(`printf '%s' '${rows}'; printf 'note\\n' >&2`);
     check(context("note\n" + rows));

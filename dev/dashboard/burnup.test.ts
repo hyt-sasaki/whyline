@@ -137,7 +137,7 @@ test("期日がある進行中の行だけを Issue がなくても開ける。c
   assert.doesNotMatch(html(d), /<figure class="burnup"|class="rm-delta"/);
   m2.goal.status = "active";
   assert.match(html(d), /data-stage="M2"[^]*<figure class="burnup"/);
-  assert.doesNotMatch(html(d), /M2〜M6 の期日は未定です/);
+  assert.doesNotMatch(html(d), /M1\.5〜M6 の期日は未定です/);
   m2.due = "未定";
   assert.doesNotMatch(html(d), /<figure class="burnup"/);
 });

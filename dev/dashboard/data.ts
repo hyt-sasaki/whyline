@@ -144,7 +144,7 @@ export function dashboard(api: Api, now: number, source?: Project) {
   }
   // 対象の Issue の分類を優先し、なければ PR のマイルストーンを使う。
   function category(pr: Pull) {
-    const name = (m?: number) => m === development ? "開発者体験" : m && board.stages.some(s => s.number === m) ? `M${m}` : "";
+    const name = (m?: number) => m === development ? "開発者体験" : board.stages.find(s => s.number === m)?.code ?? "";
     const targets = new Set(pr.targets.map(n => name(byId.get(n)?.milestone?.number)).filter(Boolean));
     return [...targets].join("・") || name(pr.milestone?.number);
   }
