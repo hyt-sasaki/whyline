@@ -3,7 +3,7 @@
 // Without the file, the same reference is a REQ-nwaz violation.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, violations, type Run } from "./run.ts";
+import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, violations, type Run } from "../test-support/run.ts";
 
 const VIEWS = ".apm/skills/design-viewpoints/viewpoints";
 const DEC = `nodes: "DEC-0001": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", depends_on: ["VIEW-0001"]}`;

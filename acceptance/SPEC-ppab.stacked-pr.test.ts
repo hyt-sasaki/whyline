@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { commit, git } from "../test-support/commit.ts";
 import { whyline } from "./route.ts";
-import { GOAL, GROUP, KIT, REQ, ledger, makeRepo, mise, miseEnv, tempDir } from "./run.ts";
+import { GOAL, GROUP, KIT, REQ, ledger, makeRepo, mise, miseEnv, tempDir } from "../test-support/run.ts";
 import { checkWorkflow } from "./workflow.ts";
 
 const LOWER_PR = { "acceptance/lower.ts": "export {};\n" };

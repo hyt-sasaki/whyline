@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { CANNOT_EVALUATE } from "../src/kernel/evaluability.ts";
 import { whyline } from "./route.ts";
-import { makeRepo } from "./run.ts";
+import { makeRepo } from "../test-support/run.ts";
 import { WORKFLOW } from "./workflow.ts";
 
 const empty = () => makeRepo({ "README.md": "# product\n" });

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
 import { test } from "node:test";
 import { AGENTS, hooksFor, runHook } from "./edit-hook.ts";
-import { kitCopy } from "./run.ts";
+import { kitCopy } from "../test-support/run.ts";
 
 const LIMIT_MS = 2000;
 

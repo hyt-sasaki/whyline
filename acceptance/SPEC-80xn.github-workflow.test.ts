@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { whyline } from "./route.ts";
-import { makeRepo, tempDir } from "./run.ts";
+import { makeRepo, tempDir } from "../test-support/run.ts";
 import { checkWorkflow } from "./workflow.ts";
 
 test("置かれた check.yml は、読み取りだけの権限で、固定した action と npm ci のあとに mise run ci を動かす", async () => {

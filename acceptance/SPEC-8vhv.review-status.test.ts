@@ -6,8 +6,9 @@ import { writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fakeGitHub } from "../dev/modules/github/fake-github.ts";
-import { route, type Edits } from "./route.ts";
-import { KIT } from "./run.ts";
+import type { Edits } from "../test-support/commit.ts";
+import { route } from "./route.ts";
+import { KIT } from "../test-support/run.ts";
 
 const COMMIT = "a".repeat(40);
 const NEWER = "b".repeat(40);

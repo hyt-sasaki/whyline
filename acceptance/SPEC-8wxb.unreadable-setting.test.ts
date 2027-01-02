@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import { test } from "node:test";
-import { commit, whyline } from "./route.ts";
-import { GOAL, REQ, GROUP, ledger, makeRepo } from "./run.ts";
+import { commit } from "../test-support/commit.ts";
+import { whyline } from "./route.ts";
+import { GOAL, REQ, GROUP, ledger, makeRepo } from "../test-support/run.ts";
 
 const BROKEN = "{ broken\n";
 const SETTINGS = {

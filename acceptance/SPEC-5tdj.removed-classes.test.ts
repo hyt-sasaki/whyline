@@ -5,8 +5,9 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { TABLE } from "./path-rows.ts";
-import { commit, whyline, type Edits } from "./route.ts";
-import { GOAL, GROUP, REQ, ledger, makeRepo, violations } from "./run.ts";
+import { commit, type Edits } from "../test-support/commit.ts";
+import { whyline } from "./route.ts";
+import { GOAL, GROUP, REQ, ledger, makeRepo, violations } from "../test-support/run.ts";
 
 const LEDGER_ROW = `paths: "ledger/": "contract"`;
 const SRC_ROW = `paths: "src/": "impl"`;

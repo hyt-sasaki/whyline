@@ -2,9 +2,9 @@
 // and in the list of what a change affects. Its shape is REQ-gcs4, and references to it are REQ-nwaz.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, GROUP, REQ, assertClean, check, ledger, makeRepo, pendingMarker, req, runTests, spec, violations } from "./run.ts";
+import { GOAL, GROUP, REQ, assertClean, check, ledger, makeRepo, pendingMarker, req, runTests, spec, violations } from "../test-support/run.ts";
 import { query } from "./query.ts";
-import { commit } from "./route.ts";
+import { commit } from "../test-support/commit.ts";
 
 const TREQ = req("REQ-0002", 'verify: "test"');
 const TEST = "acceptance/SPEC-0001.behaviour.test.ts";

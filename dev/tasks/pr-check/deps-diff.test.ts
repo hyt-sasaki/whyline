@@ -72,10 +72,11 @@ test("main → tools → kernel の向きの依存は、check:deps に通る", (
 
 test("フォルダーが一周して使い合えば、テストや型だけでも check:deps で落ち、一周に入る import だけを向きごとに示す", (t) => {
   const { status, stdout, stderr } = checkDeps(t, {
-    // テストからの import と、受け入れテストからの import だけで一周する。
-    "dev/modules/github/a.test.ts": 'import "../../../acceptance/run.ts";',
-    "acceptance/a.test.ts": 'import "../dev/modules/github/b.ts"; import "../dev/modules/external/tool.ts";',
+    // テストからの import だけで一周する。
+    "dev/modules/github/a.test.ts": 'import "../w/public.ts";',
+    "dev/modules/w/a.test.ts": 'import "../github/b.ts"; import "../external/tool.ts";',
     "dev/modules/github/b.ts": "export {};",
+    "dev/modules/w/public.ts": "export {};",
     // 3 つで一周する。型だけの import と動的 import を含む。
     "dev/modules/x/a.ts": 'import type { Y } from "../y/public.ts"; export type X = Y;',
     "dev/modules/y/public.ts": 'export type Y = string; export const load = () => import("../z/public.ts");',
@@ -97,9 +98,9 @@ test("フォルダーが一周して使い合えば、テストや型だけで�
     ".github/workflows、.github/workflows/parts",
     "  .github/workflows → .github/workflows/parts", "    .github/workflows/up.ts → .github/workflows/parts/part.ts",
     "  .github/workflows/parts → .github/workflows", "    .github/workflows/parts/part.ts → .github/workflows/run.ts",
-    "acceptance、dev/modules/github",
-    "  acceptance → dev/modules/github", "    acceptance/a.test.ts → dev/modules/github/b.ts",
-    "  dev/modules/github → acceptance", "    dev/modules/github/a.test.ts → acceptance/run.ts",
+    "dev/modules/github、dev/modules/w",
+    "  dev/modules/github → dev/modules/w", "    dev/modules/github/a.test.ts → dev/modules/w/public.ts",
+    "  dev/modules/w → dev/modules/github", "    dev/modules/w/a.test.ts → dev/modules/github/b.ts",
     "dev/modules/x、dev/modules/y、dev/modules/z",
     "  dev/modules/x → dev/modules/y", "    dev/modules/x/a.ts → dev/modules/y/public.ts",
     "  dev/modules/y → dev/modules/z", "    dev/modules/y/public.ts → dev/modules/z/public.ts",

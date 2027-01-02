@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
-import { GOAL, KIT, REQ, GROUP, check, cliCopy, ledger, makeRepo, pathWithBrokenExport, pathWithCrashingVet, pathWithoutCue, tempDir, which } from "./run.ts";
+import { GOAL, KIT, REQ, GROUP, check, cliCopy, ledger, makeRepo, pathWithBrokenExport, pathWithCrashingVet, pathWithoutCue, tempDir, which } from "../test-support/run.ts";
 
 const clean = { "ledger/ledger.cue": ledger(GOAL, REQ, GROUP) };
 

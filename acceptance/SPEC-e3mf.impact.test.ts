@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { impactRepo, query, reqs } from "./query.ts";
-import { ledger, makeRepo } from "./run.ts";
+import { ledger, makeRepo } from "../test-support/run.ts";
 
 const repo = impactRepo();
 

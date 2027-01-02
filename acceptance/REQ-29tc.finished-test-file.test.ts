@@ -2,7 +2,7 @@
 // exit code 0 as passed, so an implementation could pass by calling process.exit(0).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, GROUP, REQ, TESTED, assertClean, ledger, makeRepo, pendingMarker, runTests, violations } from "./run.ts";
+import { GOAL, GROUP, REQ, TESTED, assertClean, ledger, makeRepo, pendingMarker, runTests, violations } from "../test-support/run.ts";
 
 const priceTest = (path: string) => `import assert from "node:assert/strict";
 import { test } from "node:test";

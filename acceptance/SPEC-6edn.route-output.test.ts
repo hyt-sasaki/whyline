@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CANNOT_EVALUATE } from "../src/kernel/evaluability.ts";
-import { route, routeBehind, type Edits } from "./route.ts";
-import type { Run } from "./run.ts";
+import type { Edits } from "../test-support/commit.ts";
+import { route, routeBehind } from "./route.ts";
+import type { Run } from "../test-support/run.ts";
 
 const check = { "rules/x.rq": "2\n" };
 const docs = { "docs/note.md": "2\n" };

@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CANNOT_EVALUATE } from "../src/kernel/evaluability.ts";
-import { route, type Edits } from "./route.ts";
+import type { Edits } from "../test-support/commit.ts";
+import { route } from "./route.ts";
 
 const NAMES = ["差分を読む", "要点を読む", "ずれだけ見る"];
 const check = { "rules/x.rq": "2\n", "mise.toml": "# 2\n" };

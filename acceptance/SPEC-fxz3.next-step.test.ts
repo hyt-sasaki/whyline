@@ -2,7 +2,7 @@
 // When it stops is up to SPEC-zdez.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, GROUP, REQ, check, cli, ledger, makeRepo, pathWithoutCue, type Run } from "./run.ts";
+import { GOAL, GROUP, REQ, check, cli, ledger, makeRepo, pathWithoutCue, type Run } from "../test-support/run.ts";
 
 const clean = { "ledger/ledger.cue": ledger(GOAL, REQ, GROUP) };
 

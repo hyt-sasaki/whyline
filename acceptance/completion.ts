@@ -1,7 +1,7 @@
 // Helper for SPEC-m8kt and SPEC-r5ye: is GOAL-0001 finished? `query roadmap` answers while it is active, `check` once it is done.
 import assert from "node:assert/strict";
 import { query } from "./query.ts";
-import { check, ledger, makeRepo, pendingMarker, req, violations } from "./run.ts";
+import { check, ledger, makeRepo, pendingMarker, req, violations } from "../test-support/run.ts";
 
 type Case = { lines: string[]; confirmed?: string[]; pending?: string };
 

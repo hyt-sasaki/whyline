@@ -3,8 +3,8 @@
 // 防ぐ失敗：実装のついでに分類を書き換えて、すでにある検査を軽くする。
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { assertClean, violations } from "./run.ts";
-import { type Edits } from "./route.ts";
+import { assertClean, violations } from "../test-support/run.ts";
+import type { Edits } from "../test-support/commit.ts";
 import { TABLE, repo, table } from "./path-rows.ts";
 
 test("新しい場所の行は、実装と一緒に足せる。すでにある場所の分類や種類まで変えると違反になる", async (t) => {

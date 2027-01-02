@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { hookAnswer } from "../dev/modules/external/agent-hooks.ts";
-import { GOAL, KIT, REQ, GROUP, ledger, makeRepo, pathWithoutCue } from "./run.ts";
+import { GOAL, KIT, REQ, GROUP, ledger, makeRepo, pathWithoutCue } from "../test-support/run.ts";
 
 // 状態を変えない場面は、このブランチを使い回す。
 const branch = implementationBranch();

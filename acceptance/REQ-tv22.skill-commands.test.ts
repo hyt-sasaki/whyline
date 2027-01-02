@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
-import { KIT, makeRepo, which } from "./run.ts";
+import { KIT, makeRepo, which } from "../test-support/run.ts";
 
 const MISE = `[tasks.check]\nrun = "true"\n\n[tasks."check:ci"]\nrun = "true"\n`;
 const FENCE = "```";

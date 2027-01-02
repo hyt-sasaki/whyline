@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, lstatSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { KIT, mise } from "./run.ts";
+import { KIT, mise } from "../test-support/run.ts";
 
 const lastLine = (stdout: string) => stdout.trim().split("\n").at(-1)!.trim();
 

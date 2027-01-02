@@ -1,7 +1,7 @@
 // SPEC-h6pv: when an acceptance test file cannot be loaded, the violation has its path and the runtime's reason.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, GROUP, REQ, TESTED, ledger, makeRepo, runTests, violations } from "./run.ts";
+import { GOAL, GROUP, REQ, TESTED, ledger, makeRepo, runTests, violations } from "../test-support/run.ts";
 
 test("受け入れテストのファイルを読み込めないと、message にファイルのパスと、Node.js が示した理由を書く", () => {
   const files = [

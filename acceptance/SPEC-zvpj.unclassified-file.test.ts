@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { GOAL, GROUP, KIT, REQ, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
+import { GOAL, GROUP, KIT, REQ, assertClean, check, ledger, makeRepo, violations } from "../test-support/run.ts";
 
 test("分類を書き間違えると、当たらなくなったファイルが、いちばん上のフォルダーごとに 1 件の違反になる", () => {
   const repo = repository({

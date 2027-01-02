@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { test } from "node:test";
-import { commit, whyline, type Edits } from "./route.ts";
-import { GOAL, REQ, GROUP, assertClean, ledger, makeRepo, violations } from "./run.ts";
+import { commit, type Edits } from "../test-support/commit.ts";
+import { whyline } from "./route.ts";
+import { GOAL, REQ, GROUP, assertClean, ledger, makeRepo, violations } from "../test-support/run.ts";
 
 const hooks = (...commands: object[]) => ({ hooks: { PreToolUse: [{ matcher: "Bash", hooks: commands.map((c) => ({ type: "command", ...c })) }] } });
 const CLAUDE = ".claude/settings.json";

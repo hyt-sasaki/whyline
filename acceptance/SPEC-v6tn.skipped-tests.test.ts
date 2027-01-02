@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { test } from "node:test";
-import { GOAL, GROUP, REQ, TESTED, ledger, makeRepo, pendingMarker, runTests, violations } from "./run.ts";
+import { GOAL, GROUP, REQ, TESTED, ledger, makeRepo, pendingMarker, runTests, violations } from "../test-support/run.ts";
 
 const FILE = "REQ-0003.behaviour.test.ts";
 const HEAD = `import assert from "node:assert/strict";

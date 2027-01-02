@@ -6,7 +6,7 @@ import { parseSync, Visitor } from "oxc-parser";
 import { exportExpression } from "../src/external/cue.ts";
 import { acceptanceTests } from "../src/kernel/graph.ts";
 import { fitness } from "./fitness.ts";
-import { KIT } from "./run.ts";
+import { KIT } from "../test-support/run.ts";
 
 // Making any field optional must break check:types, including fields inside measured.
 type AllRequired<T extends Required<T>> = T;

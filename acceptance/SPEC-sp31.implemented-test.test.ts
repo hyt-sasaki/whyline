@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { GOAL, GROUP, REQ, failing, ledger, makeRepo, pendingMarker, runTests, violations } from "./run.ts";
+import { GOAL, GROUP, REQ, failing, ledger, makeRepo, pendingMarker, runTests, violations } from "../test-support/run.ts";
 
 const IMPLEMENTED = "REQ-0003";
 const MARKED = "REQ-0004";

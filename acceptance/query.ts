@@ -1,8 +1,8 @@
 // Helpers for the `whyline query` acceptance tests: a small ledger whose impact sets are known, and a runner.
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { KIT, ledger, makeRepo } from "./run.ts";
-import type { Run } from "./run.ts";
+import { KIT, ledger, makeRepo } from "../test-support/run.ts";
+import type { Run } from "../test-support/run.ts";
 
 const goal = (id: string, extra = "") => `nodes: "${id}": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"${extra}}`;
 const req = (id: string, goalId: string) => `nodes: "${id}": {kind: "Req", goal: "${goalId}", statement: "s", verify: "manual"}`;

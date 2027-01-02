@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { repo, table } from "./path-rows.ts";
-import { assertClean, violations } from "./run.ts";
+import { assertClean, violations } from "../test-support/run.ts";
 
 test("reads に書いた先頭に当たるファイルがなければ、先頭ごとに違反になる。当たるか、いちばん上のフォルダーがなければ通る", async (t) => {
   const [bad, good] = await Promise.all([

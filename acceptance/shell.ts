@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { hookAnswer } from "../dev/modules/external/agent-hooks.ts";
-import { GOAL, KIT, REQ, GROUP, ledger, makeRepo } from "./run.ts";
+import { GOAL, KIT, REQ, GROUP, ledger, makeRepo } from "../test-support/run.ts";
 
 /** policy/ that chooses recommended rules by name, one line each. */
 export const chosen = (...names: string[]) => [

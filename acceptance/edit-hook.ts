@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { hookGroups } from "../dev/modules/external/agent-hooks.ts";
-import { KIT } from "./run.ts";
+import { KIT } from "../test-support/run.ts";
 
 /** The tools of each agent that edit files, and some that do not. */
 export const AGENTS = [

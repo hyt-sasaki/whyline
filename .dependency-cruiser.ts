@@ -75,7 +75,7 @@ const directionRules = Object.entries(directions).map(([place, allowed]): IRegul
     comment: `${place} から使ってよいのは${allowed.length ? " " + allowed.join("、") : "同じ場所の中だけ"}。${move}`,
     from: { path: own },
     // ルート直下の設定ファイルは対象にしない。*.test.ts は no-test-import が調べる。
-    to: { path: "/", pathNot: [own, ...at(allowed), testFile, ...(place.startsWith("dev/") ? ["^test-support/", "^acceptance/"] : []), ...(/^(?:dev|acceptance|\.github)\//.test(place) ? [toTasks] : [])], dependencyTypes: ["local"] },
+    to: { path: "/", pathNot: [own, ...at(allowed), testFile, ...(place.startsWith("dev/") ? ["^test-support/"] : []), ...(/^(?:dev|acceptance|\.github)\//.test(place) ? [toTasks] : [])], dependencyTypes: ["local"] },
   };
 });
 // dev/ は、知識を受け持つ dev/modules/ と、コマンドごとの dev/tasks/ に分ける（#684）。テストにも当てる。
@@ -142,14 +142,13 @@ const ruleSet: IFlattenedRuleSet & Pick<IConfiguration, "options"> = {
   forbidden: [
     ...directionRules,
     ...devRules,
-    // dev/ のテストは、import を test-support/ に替えるまで acceptance/ を使える。替えたら、下と上の ^acceptance/ を消す（#535 の作業 2）。
-    ...["test-support/", "acceptance/"].map((place): IRegularForbiddenRuleType => ({
-      name: "from-dev-to-" + place,
+    {
+      name: "from-dev-to-test-support/",
       severity: "error",
-      comment: `${place} は、dev/ のテストではないファイルから使わない。${move}`,
+      comment: `test-support/ は、dev/ のテストではないファイルから使わない。${move}`,
       from: { path: "^dev/", pathNot: testFile },
-      to: { path: "^" + place, pathNot: testFile },
-    })),
+      to: { path: "^test-support/", pathNot: testFile },
+    },
     {
       name: "no-test-import",
       severity: "error",

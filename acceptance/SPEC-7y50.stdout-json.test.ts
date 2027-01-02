@@ -3,7 +3,7 @@
 // SPEC-fg0f reads the line of init. --text is the exception, and SPEC-92k8 tests it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, GROUP, REQ, TESTED, cli, ledger, makeRepo, runTests } from "./run.ts";
+import { GOAL, GROUP, REQ, TESTED, cli, ledger, makeRepo, runTests } from "../test-support/run.ts";
 
 test("受け入れテストが文を出しても、whyline test の標準出力は JSON だけになる", () => {
   const talking = `import { test } from "node:test";\nconsole.log("loading");\ntest("talks", () => { console.log("running"); });\n`;

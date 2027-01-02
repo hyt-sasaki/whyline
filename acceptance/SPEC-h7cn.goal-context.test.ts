@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { query } from "./query.ts";
-import { ledger, makeRepo } from "./run.ts";
+import { ledger, makeRepo } from "../test-support/run.ts";
 
 const need = "店員が、在庫の数を電話で聞かれて困る";
 const usage = [{ text: "店員がスマホで見る", source: "#1", confirmed: true }, { text: "店は 1 つ", source: "#2" }];

@@ -1,7 +1,7 @@
 // SPEC-k9q0: a pending row names its test in full and cuts the reason at 200 characters, without line breaks.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, GROUP, REQ, TESTED, ledger, makeRepo, pendingMarker, req, runTests, violations } from "./run.ts";
+import { GOAL, GROUP, REQ, TESTED, ledger, makeRepo, pendingMarker, req, runTests, violations } from "../test-support/run.ts";
 
 const waiting = "REQ-0003";
 const done = "REQ-0002";

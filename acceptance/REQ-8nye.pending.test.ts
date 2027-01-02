@@ -5,7 +5,7 @@
 // `whyline check` handles the ledger and rules; `whyline test` runs the acceptance tests. CI and local call the same commands.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, GROUP, REQ, TESTED, check, decides, failing, ledger, makeRepo, pendingMarker, runTests, violations, type Run } from "./run.ts";
+import { GOAL, GROUP, REQ, TESTED, check, decides, failing, ledger, makeRepo, pendingMarker, runTests, violations, type Run } from "../test-support/run.ts";
 
 // A violation needs a REQ whose rule exists in the kit. REQ-nwaz (dangling references) is used:
 // the product ledger names it, and a Group points to a missing REQ so that the rule fires.

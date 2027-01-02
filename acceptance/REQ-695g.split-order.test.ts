@@ -7,7 +7,7 @@
 //   A changed file that no step names may go into any of them; the test puts it last.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assertClean, violations } from "./run.ts";
+import { assertClean, violations } from "../test-support/run.ts";
 import { ROWS, TABLE, repo, table } from "./path-rows.ts";
 
 const src = { "src/a.ts": "2\n" };

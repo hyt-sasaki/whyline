@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { query } from "./query.ts";
-import { ledger, makeRepo } from "./run.ts";
+import { ledger, makeRepo } from "../test-support/run.ts";
 
 const goal = (id: string, confirmed: string[]) =>
   `nodes: "${id}": ${JSON.stringify({ kind: "Goal", title: "g", status: "active", metric: "m", budget: "b", confirmed })}`;

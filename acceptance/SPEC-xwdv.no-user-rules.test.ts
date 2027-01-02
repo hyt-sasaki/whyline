@@ -1,7 +1,7 @@
 // SPEC-xwdv: a requirement is verified by a test or by a person, never by a rule, and rules in the user's rules/ are not read.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, GROUP, REQ, assertClean, check, ledger, makeRepo, req, violations } from "./run.ts";
+import { GOAL, GROUP, REQ, assertClean, check, ledger, makeRepo, req, violations } from "../test-support/run.ts";
 
 const requirement = (verify: string) => req("REQ-0002", `verify: "${verify}"`);
 

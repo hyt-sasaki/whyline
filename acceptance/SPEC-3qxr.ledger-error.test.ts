@@ -1,7 +1,7 @@
 // SPEC-3qxr: the errors in a definition file become one violation per ID, naming each field and value.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, GROUP, REQ, check, ledger, makeRepo, violations, type Violation } from "./run.ts";
+import { GOAL, GROUP, REQ, check, ledger, makeRepo, violations, type Violation } from "../test-support/run.ts";
 
 const goal = (id: string, fields: string) => `nodes: "${id}": {kind: "Goal", metric: "m", budget: "b", ${fields}}`;
 const requirement = (id: string, fields: string) => `nodes: "${id}": {goal: "GOAL-0001", verify: "manual", ${fields}}`;
