@@ -86,10 +86,12 @@ export function checkSections({ ids, levels }: { ids: string[]; levels: string[]
   if (digest !== sections[0]) errors.push("id が digest の見出しを、最初の節に移してください");
   const found: string[] = [];
   const figure = new Set<number>();
-  for (let next = digest.nextElementSibling; next && !next.matches("h2"); next = next.nextElementSibling) {
-    found.push(...[...next.querySelectorAll(".level > b")].map(text));
-    for (const mark of next.querySelectorAll("em")) if (/^\d+$/.test(text(mark))) figure.add(Number(text(mark)));
-  }
+  // 見出しや節を囲む要素があっても、次の h2 までを「要点」の節とする。
+  const end = sections[sections.indexOf(digest) + 1];
+  const after = (from: Element, to: Element) => Boolean(from.compareDocumentPosition(to) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const inside = (selector: string) => [...document.querySelectorAll(selector)].filter((element) => after(digest, element) && (!end || after(element, end)));
+  found.push(...inside(".level > b").map(text));
+  for (const mark of inside("em")) if (/^\d+$/.test(text(mark))) figure.add(Number(text(mark)));
   // 検査とその設定だけを変えた PR では、検査の段だけでよい。
   if (found.join() !== "検査" && found.join() !== levels.join()) {
     errors.push(`id が digest の節の図に、${quote(levels)}の段を、この順に、省かずに置いてください（いまは${quote(found) || "ない"}）。検査とその設定だけを変えた PR では「検査」だけにします`);
@@ -105,7 +107,13 @@ export function checkCoupling() {
     // 直す前と後を並べた判定は、最後の行がいまの判定になる。
     const last = [...item.querySelectorAll(".verdict")].at(-1);
     const verdict = last?.textContent?.split("→").at(-1)?.trim();
-    if (!last || !/^(要注意|様子見)/.test(verdict ?? "")) continue;
+    const name = item.querySelector("b")?.textContent?.trim() ?? "";
+    // 読めない判定を、問題なしとみなさない。
+    if (!last || !/^(問題なし|要注意|様子見)/.test(verdict ?? "")) {
+      errors.push(`結合「${name}」の判定を読めません（いまは「${last?.textContent?.trim() ?? ""}」）。class が verdict の要素に、「強い・遠い・よく変わる → 要注意」のように、→ の後ろに「問題なし」「様子見」「要注意」のどれかを書いてください`);
+      continue;
+    }
+    if (verdict!.startsWith("問題なし")) continue;
     const range = document.createRange();
     range.selectNodeContents(item);
     range.setStartAfter(last);
@@ -122,7 +130,6 @@ export function checkCoupling() {
         }
       } else if (value) continue;
     }
-    const name = item.querySelector("b")?.textContent?.trim() ?? "";
     errors.push(`結合「${name}」が${verdict}のままです。この PR で弱い形に直してください。` +
       "一緒に直せないなら、上に積む PR か main から出す PR で直し、「直す PR：#番号」と書いてください。" +
       "弱い形がどれも使えないなら「弱められない：」、弱くするために足すものをほかで使わないなら「作りすぎ：」と理由を書きます。" +
