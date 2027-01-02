@@ -28,8 +28,10 @@ export const github: Api = (method, path, body, timeout = 20_000) => {
     const dispatch = method === "POST" && /^actions\/workflows\/[\w.-]+\/dispatches$/.test(path);
     return (method === "DELETE" || method === "PUT" || dispatch) && !result.trim() ? undefined : JSON.parse(result);
   } catch (error) {
-    const denied = error instanceof Error && "stderr" in error && /\bHTTP 403\b/.test(String(error.stderr));
-    throw new Error(`GitHub の ${method} ${path} に失敗しました${denied ? "（HTTP 403）" : ""}。対象と権限を確認し、再実行してください。`);
+    // stderr の全文は、公開のログに出るので出さない。
+    const { code, stderr } = error as { code?: unknown; stderr?: unknown };
+    const reason = code === "ETIMEDOUT" ? `${timeout / 1000} 秒で時間切れ` : /\bHTTP \d{3}\b/.exec(String(stderr))?.[0];
+    throw new Error(`GitHub の ${method} ${endpoint} に失敗しました${reason ? `（${reason}）` : ""}。対象と権限を確認し、再実行してください。`);
   }
 };
 
