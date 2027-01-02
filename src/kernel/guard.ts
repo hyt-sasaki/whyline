@@ -1,14 +1,13 @@
 import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { beforeToolAnswer, notifyBeforeTool, runHook, workingFolder } from "../external/agent-hook.ts";
-import { currentFolder, disableLazyFetch, filesAt, leaveHookRepository, requireBase, uncommittedChanges } from "../external/git.ts";
+import { join } from "node:path";
+import { beforeToolAnswer, notifyBeforeTool, workingFolder } from "../external/agent-hook.ts";
+import { disableLazyFetch, filesAt, requireBase, uncommittedChanges } from "../external/git.ts";
 import { basePolicy, hasPolicy } from "../external/opa.ts";
-import { deny, hookTargets, readPreToolUse } from "./edit-hook.ts";
+import { ONLY_HERE, deny, hookTargets, readPreToolUse, runInWorktree } from "./edit-hook.ts";
 import { ledgerFiles } from "./ledger-files.ts";
 import {
   PATH_TABLE, type Side, committedChanges, isPendingMarker, readPrefixesAsync, sideClassifier,
 } from "./paths.ts";
-import { kitWithDependencies, nodePermissions } from "./permissions.ts";
 
 /** 止める理由（denied）か、判定できない理由（notice）。どちらもなければ、何も出力しない。 */
 type Answer = { denied?: string; notice?: string };
@@ -64,18 +63,10 @@ async function guardEdits(edits: ReturnType<typeof hookTargets>["edits"]) {
   if (impl.length && touched.has("check")) return `検査側に変更があるため、実装側の ${impl.join("、")} は別の回に main に入れてください。`;
 }
 
-// Started again in another worktree, judge only the edits that belong there.
-const ONLY_HERE = "--only-here";
-
-/** 別の worktree の編集を、そこの分類とブランチで判定する。Node の読み取りの許可は途中で広げられないので、そこで guard を動かし直す。 */
-function guardWorktree(root: string, call: ReturnType<typeof readPreToolUse>) {
-  const project = resolve(root, currentFolder());
-  leaveHookRepository();
-  const flags = nodePermissions("guard", [project, kitWithDependencies]);
-  const { status, stdout, stderr, error } = runHook(project, [...flags, import.meta.filename, ONLY_HERE], call);
-  if (error || status !== 0) throw new Error(`別の worktree（${project}）で判定できません。\n${error?.message ?? stderr.trim()}`);
+/** 別の worktree の編集を、そこの分類とブランチで判定する。 */
+async function guardWorktree(root: string, call: ReturnType<typeof readPreToolUse>) {
+  const { at, stdout } = await runInWorktree(root, import.meta.filename, call);
   const { denied, notice } = stdout ? beforeToolAnswer(stdout) : {};
-  const at = `別の worktree（${project}）の編集：`;
   return { denied: denied && at + denied, notice: notice && at + notice };
 }
 

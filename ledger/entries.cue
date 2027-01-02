@@ -42,6 +42,7 @@ capabilityMap: {
 		{id: "REQ-d5fk", entry: "whyline init", condition: "正常系"},
 		{id: "SPEC-c7ht", entry: "whyline init", condition: "正常系"},
 		{id: "SPEC-80xn", entry: "whyline init", condition: "正常系"},
+		{id: "SPEC-ppab", entry: "whyline init", condition: "境界・状態"},
 		{id: "SPEC-n6vc", entry: "whyline init", condition: "正常系"},
 		{id: "REQ-pap6", entry: "whyline init", condition: "拒否・エラー"},
 		{id: "REQ-bt3z", entry: "whyline init", condition: "境界・状態"},

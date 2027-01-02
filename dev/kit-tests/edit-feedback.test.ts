@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync, readFileSync, readdirSync, realpathSync, renam
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { GROUP, KIT, REQ, ledger, pathWithoutCue } from "../../acceptance/run.ts";
+import { GROUP, KIT, REQ, ledger, pathWithoutCue } from "../../test-support/run.ts";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as check } from "../../src/tools/check.ts";
 import { sandbox } from "../sandbox.ts";

@@ -13,10 +13,15 @@ const comments = join(import.meta.dirname, "check-lint-comments.ts");
 function project(t: TestContext, withTsgolint = true) {
   const cwd = mkdtempSync(join(tmpdir(), "whyline-lint-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  for (const file of ["package.json", "tsconfig.json", "apm/config/tsconfig.json", "oxlint.config.ts"]) {
+  for (const file of ["package.json", "tsconfig.json", "apm/config/tsconfig.json"]) {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
     copyFileSync(join(root, file), join(cwd, file));
   }
+  // Load our rule from the repository, so that it is not one of the files linted here.
+  const plugin = "./dev/external/test-title-lint.ts";
+  const config = readFileSync(join(root, "oxlint.config.ts"), "utf8");
+  assert.ok(config.includes(plugin));
+  writeFileSync(join(cwd, "oxlint.config.ts"), config.replace(plugin, join(root, plugin)));
   // Leave the real installation alone, including while check:lint runs in parallel.
   const modules = withTsgolint ? "node_modules" : "node_modules/oxlint";
   mkdirSync(dirname(join(cwd, modules)), { recursive: true });
@@ -71,7 +76,7 @@ test("型を使う 4 規則と correctness は見本ごとに指定の規則で�
 
   for (const { file, fixed } of cases) put(file, fixed);
   put("dev/node.test.ts", `import { test, it, describe, suite } from "node:test";
-    test("a", () => {}); it("b", () => {}); describe("c", () => {}); suite("d", () => {});`);
+    test("日本語", () => {}); it("日本語", () => {}); describe("日本語", () => {}); suite("日本語", () => {});`);
   const fixed = run(oxlint, "--format=json");
   assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
   const report = JSON.parse(fixed.stdout);
@@ -116,6 +121,25 @@ test("一覧の外からの GitHub API の import は型、再 export、動的 i
   const fixed = run(oxlint, "--format=json");
   assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
   assert.equal(JSON.parse(fixed.stdout).number_of_files, allowed.length + cases.length + 2);
+});
+
+test("日本語のない題名は書き方ごとに直し方つきで落ち、正規表現と変数の題名は通る", (t) => {
+  const { put, run } = project(t);
+  const start = 'import { test } from "node:test";\nconst name = "x";\n';
+  const bad = ['test("a", () => {});', "test(`a ${name}`, () => {});", 'test("a " + name, () => {});',
+    'test("b", (t) => t.test("c", () => {}));', 'const body = () => {};\ntest("d", body);'];
+  put("dev/title.test.ts", start + bad.join("\n"));
+  const failed = run(oxlint, "--format=json");
+  assert.equal(failed.status, 1, failed.stdout + failed.stderr);
+  const { diagnostics }: { diagnostics: { code: string; message: string }[] } = JSON.parse(failed.stdout);
+  assert.equal(diagnostics.length, bad.length + 1);
+  for (const { code, message } of diagnostics) {
+    assert.equal(code, "whyline(japanese-test-title)");
+    assert.match(message, /日本語で「どんなとき、どうなるか」に書き直す/);
+  }
+  put("dev/title.test.ts", start + 'test(name, () => {});\ntest(`${name} があると、止まる`, () => {});\nexport const ok = /a/.test("a");');
+  const fixed = run(oxlint, "--format=json");
+  assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
 });
 
 const suppressions = "oxlint-suppressions.json";
