@@ -79,21 +79,21 @@ export function summary(base: string, head: string, asMap = false): string {
   }));
   // 実装する PR は台帳の文を変えない。何を実装したかは、外した印の ID で見せる。
   const done = [...changes].flatMap(([path, change]) => change.after === undefined && pendingMarker.exec(path)?.[1] || []);
-  if (asMap) return map(changes.keys(), [
-    () => {
+  if (asMap) return map(changes.keys(), {
+    interface: () => {
       const now = commands(after);
       return interfaceLevel(compareEntries(commands(before), now), [...now.keys()], sent, changes);
     },
-    () => {
+    behavior: () => {
       const now = declarations(after);
       return behaviorLevel(compareEntries(declarations(before), now), now.size);
     },
-    () => checksLevel(changes, gitOutput(["ls-tree", "-r", "-z", "--name-only", head]).split("\0").filter(Boolean), weakened(changes)),
-    () => {
+    checks: () => checksLevel(changes, gitOutput(["ls-tree", "-r", "-z", "--name-only", head]).split("\0").filter(Boolean), weakened(changes)),
+    decisions: () => {
       const [old, now] = [nodes(before), nodes(after)];
       return decisionsLevel(compareEntries(old, now), [...old.keys()], [...now.keys()], done, changes);
     },
-  ]);
+  });
   return [
     `比べたコミット：${from} → ${gitOutput(["rev-parse", head]).trim()}`,
     section("弱めた検査", () => {

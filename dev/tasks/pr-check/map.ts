@@ -1,6 +1,6 @@
 import { escape } from "../../modules/github/markup.ts";
 import type { EntryDiff } from "./interface.ts";
-import { levelNames } from "./levels.ts";
+import { levels, type LevelKey } from "./levels.ts";
 import { checkFile, headings, lostChecks, lostKinds, testFile, type Change, type Found, type Weakened } from "./weakened.ts";
 
 const sides = { gone: "なくなる", changed: "変わる", added: "増える" };
@@ -8,8 +8,6 @@ type Side = keyof typeof sides;
 type Group = { title: string; names: string[] };
 /** 1 段の中身。文字列は、囲まずに出す 1 行。shown は、この段に出したファイルで、残りは図の最後に並べる。 */
 type Level = { unchanged: string } | { columns: Record<Side, (Group | string)[]>; shown: string[] };
-
-const notes = ["使う人が触れる所", "whyline がすること", "自動の検査と、人の点検", "約束と、その理由"];
 
 const group = (title: string, names: string[]): Group[] => names.length ? [{ title, names }] : [];
 const level = (unchanged: string, columns: Record<Side, (Group | string)[]>, shown: string[]): Level =>
@@ -83,13 +81,14 @@ export function decisionsLevel(diff: EntryDiff, before: string[], after: string[
 }
 
 /** 「要点」の図の枠。見た目は issue-pr-artifacts スキルのサンプルの CSS が決める。 */
-export function map(changed: Iterable<string>, readers: (() => Level)[]): string {
+export function map(changed: Iterable<string>, readers: Record<LevelKey, () => Level>): string {
   const shown = new Set<string>();
-  const levels = readers.map((read, i) => {
+  const rows = (Object.keys(levels) as LevelKey[]).map(key => {
+    const { name, note } = levels[key];
     let mark = " touched";
     let body: string;
     try {
-      const found = read();
+      const found = readers[key]();
       if ("unchanged" in found) [mark, body] = ["", `変わらない（${found.unchanged}）`];
       else {
         body = `<div class="columns">\n${(Object.keys(sides) as Side[]).map(side => column(side, found.columns[side])).join("\n")}\n</div>`;
@@ -100,13 +99,13 @@ export function map(changed: Iterable<string>, readers: (() => Level)[]): string
       process.exitCode = 1;
       body = `<b class="red">比べられない</b>：${escape(error instanceof Error ? error.message : String(error))}`;
     }
-    return `<div class="level${mark}"><b>${levelNames[i]}</b>${mark && `<small>${notes[i]}</small>`}<div>${body}</div></div>`;
+    return `<div class="level${mark}"><b>${name}</b>${mark && `<small>${note}</small>`}<div>${body}</div></div>`;
   });
   const rest = [...changed].filter(path => !shown.has(path)).map(escape);
   return [
     '<div class="map">',
     `<div class="heads">${Object.entries(sides).map(([side, name]) => `<b class="${side}">${name}</b>`).join("")}</div>`,
-    ...levels,
+    ...rows,
     `<p class="rest">変更したのに、この図にないファイル：${rest.length}${rest.length > 0 ? `（${rest.join("、")}）` : ""}</p>`,
     "</div>",
   ].join("\n");
