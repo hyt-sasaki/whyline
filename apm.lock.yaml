@@ -333,7 +333,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:91e1d52e9754af24f1b4a759b71ab75c8c88e9974d01d887cf9f4ca3ff0cb5ee
+  content_hash: sha256:a9fae3cc08fe96fcc9d7225f7c02acbbade5cef49e1b4d6536174fc0bf92799f
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/design-viewpoints/milestone-review.md
@@ -1179,7 +1179,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:91e1d52e9754af24f1b4a759b71ab75c8c88e9974d01d887cf9f4ca3ff0cb5ee
+  content_hash: sha256:a9fae3cc08fe96fcc9d7225f7c02acbbade5cef49e1b4d6536174fc0bf92799f
 - kind: project-relative
   target: claude
   value: .claude/skills/design-viewpoints/milestone-review.md
@@ -2062,7 +2062,7 @@ local_deployed_files:
 - .claude/skills/tidy-first
 - .claude/skills/tidy-first/SKILL.md
 local_deployed_file_hashes:
-  .agents/skills/design-viewpoints/SKILL.md: sha256:91e1d52e9754af24f1b4a759b71ab75c8c88e9974d01d887cf9f4ca3ff0cb5ee
+  .agents/skills/design-viewpoints/SKILL.md: sha256:a9fae3cc08fe96fcc9d7225f7c02acbbade5cef49e1b4d6536174fc0bf92799f
   .agents/skills/design-viewpoints/milestone-review.md: sha256:98695e52b89716452cd60d86cf097dadc65631a06544ab8e4842e7d0256040a7
   .agents/skills/design-viewpoints/viewpoints/VIEW-8q3d.coupling-balance.md: sha256:b0d12081bd6efa2ce79851d86968a7c2f08212680e2d6908145bd0489f860bfa
   .agents/skills/design-viewpoints/viewpoints/VIEW-e6xz.actionable-fix.md: sha256:912a2b2ff763b0c6d60f4faffb7230132d76ee94f4eda88a6dda90b4fa830bbb
@@ -2080,7 +2080,7 @@ local_deployed_file_hashes:
   .agents/skills/test-audit/SKILL.md: sha256:21db5fe338c421a9a15f44af67c038ba5533701a12edbdb02d9841c3506707c6
   .agents/skills/test-audit/references/examples.md: sha256:3a9a4339c9b62c98f94b331bafb0170a1e2dc0c621ed4a2247311e42d09745ba
   .agents/skills/tidy-first/SKILL.md: sha256:67e5659f6d48bf1d8dfd5dc2d69905f829ad715856f7537b8e4698108bf1ee32
-  .claude/skills/design-viewpoints/SKILL.md: sha256:91e1d52e9754af24f1b4a759b71ab75c8c88e9974d01d887cf9f4ca3ff0cb5ee
+  .claude/skills/design-viewpoints/SKILL.md: sha256:a9fae3cc08fe96fcc9d7225f7c02acbbade5cef49e1b4d6536174fc0bf92799f
   .claude/skills/design-viewpoints/milestone-review.md: sha256:98695e52b89716452cd60d86cf097dadc65631a06544ab8e4842e7d0256040a7
   .claude/skills/design-viewpoints/viewpoints/VIEW-8q3d.coupling-balance.md: sha256:b0d12081bd6efa2ce79851d86968a7c2f08212680e2d6908145bd0489f860bfa
   .claude/skills/design-viewpoints/viewpoints/VIEW-e6xz.actionable-fix.md: sha256:912a2b2ff763b0c6d60f4faffb7230132d76ee94f4eda88a6dda90b4fa830bbb

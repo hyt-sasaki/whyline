@@ -10,6 +10,9 @@ description: 変更の設計を説明し、レビューの観点をそろえる�
 - [機能の独立](viewpoints/VIEW-p4k7.functional-independence.md)（[マイルストーンの終わりの点検手順](milestone-review.md)）
 - [ユーザーフロー](viewpoints/VIEW-p9xt.user-flow.md)
 
+観点に沿った直しが、ほかの観点や、速さのような別の性質とぶつかったら、`ledger/characteristics.cue` でそれぞれに関わる特性を探し（観点の ID は `checked_by` にある）、`top` の特性を、`top` どうしなら `rank` の小さい方を取る。
+取った特性の ID と見送った直しをレビューに 1 行で書く。どちらも `top` でなければ管理者に聞く。
+
 ## 検査の担当のレビュー
 
 修正を求めないときも `## 観点ごと` と `## 観点の外` の両方を残し、指摘がない節には「なし」と書く。
