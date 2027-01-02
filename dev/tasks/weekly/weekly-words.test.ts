@@ -95,10 +95,11 @@ test("試し読みを始めて 28 日たつと、続けるかを決める 3 つ�
   assert.doesNotMatch(report(pulls(1, 10), later, added).summary[1], /やめることを勧めます/);
 });
 
-test("PR か言葉の一覧を読めなければ未集計とし、words.jsonl を作らない", () => {
+test("PR か言葉の一覧を読めないか、一覧に書き間違いの行があれば未集計とし、words.jsonl を作らない", () => {
   const expected = ["未集計 試し読みで分かりにくいとされた言葉"];
   const offline = () => { throw new Error("offline"); };
-  for (const { summary, files } of [weeklyWords(now, "HEAD", offline, () => ""), report([], now, offline)]) {
+  const typo = (ref: string) => ref.endsWith("/flag.txt") ? "道具 ツール\n" : lists[ref.split("/")[1]];
+  for (const { summary, files } of [weeklyWords(now, "HEAD", offline, () => ""), report([], now, offline), report([], now, typo)]) {
     assert.deepEqual(summary, expected);
     assert.equal(files, undefined);
   }
