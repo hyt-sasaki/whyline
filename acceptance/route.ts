@@ -1,10 +1,13 @@
 // Helpers for the `whyline route` acceptance tests: a small product repository, one change on top of its
 // base commit (origin/main), and a runner.
-import assert from "node:assert/strict";
-import { execFile, spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { GOAL, KIT, REQ, GROUP, ledger, makeRepo, pendingMarker, type Run } from "./run.ts";
+import { execFile } from "node:child_process";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+import { GOAL, KIT, REQ, GROUP, ledger, makeRepo, pendingMarker, type Run } from "../test-support/run.ts";
+import { commit, git, type Edits } from "../test-support/commit.ts";
+
+// import を test-support/ に替えたら消す（#535 の作業 2）。
+export { commit, type Edits } from "../test-support/commit.ts";
 
 export const lines = (count: number) => "a\n".repeat(count);
 export const paths = (rules: string) => ledger(
@@ -37,27 +40,6 @@ const BASE = {
   "src/c.ts": lines(5000),
   "src/d.ts": "a".repeat(100_000) + "\n",
 };
-
-/** Files to write in one commit (null deletes the file, a commit is what a submodule points to). */
-export type Edits = Record<string, string | Uint8Array | { commit: string } | null>;
-
-function git(cwd: string, ...args: string[]): void {
-  const r = spawnSync("git", args, { cwd, encoding: "utf8" });
-  assert.equal(r.status, 0, r.stderr);
-}
-
-export function commit(dir: string, edits: Edits): void {
-  for (const [path, body] of Object.entries(edits)) {
-    mkdirSync(dirname(join(dir, path)), { recursive: true });
-    if (body === null) rmSync(join(dir, path));
-    else if (typeof body === "object" && "commit" in body) {
-      mkdirSync(join(dir, path)); // Without the directory, `git add -A` would remove the entry again.
-      git(dir, "update-index", "--add", "--cacheinfo", `160000,${body.commit},${path}`);
-    } else writeFileSync(join(dir, path), body);
-  }
-  git(dir, "add", "-A");
-  git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "change");
-}
 
 /** Run a whyline command without blocking, so a test can run many repositories at once. */
 export function whyline(cwd: string, ...args: string[]): Promise<Run> {

@@ -1,4 +1,4 @@
-const explainerPaths = /^(?:(?:src|dev|acceptance|rules|fixtures|ledger|config|\.github\/workflows)\/|(?:mise\.toml|package\.json)$)/;
+const explainerPaths = /^(?:(?:src|dev|acceptance|test-support|rules|fixtures|ledger|config|\.github\/workflows)\/|(?:mise\.toml|package\.json)$)/;
 
 export type ArtifactName = "explainer";
 
