@@ -33,6 +33,13 @@ test("結合ごとに最後の判定を読み、空欄、番号のない直す P
   assert.match(errors, /直す PR：#番号.*弱められない：.*作りすぎ：/);
 });
 
+test("判定がないか、「→」の後ろに「問題なし」「様子見」「要注意」がなければ、問題なしとみなさず、書き方を示す", async () => {
+  const wrong = ['<div class="verdict">強い・遠い・よく変わる -> 要注意</div><p>直す PR：#7</p>', '<div class="verdict">強い → 注意</div>', '<div class="verdict"></div>', "<p>要注意</p>"];
+  const errors = (await errorsOf(`${count}${heading}<ol class="verdicts">${wrong.map((body, i) => `<li><b>線 ${i}</b>${body}</li>`).join("")}</ol>`)).split("\n");
+  assert.equal(errors.length, wrong.length, errors.join("\n"));
+  for (const [i, error] of errors.entries()) assert.ok(error.startsWith(`結合「線 ${i}」の判定を読めません`) && error.includes("→ の後ろに"), error);
+});
+
 test("いまの判定に付いた「直す PR」の番号だけを返す", async () => {
   const { violations, fixes } = await check(sample.replace("</ol>", `
     <li><div class="verdict">要注意</div><p>直す PR：#9</p><div class="verdict">今 → 問題なし</div></li>
@@ -56,6 +63,10 @@ test("「要点」の図を、コードの健康状態がある解説の最初�
   for (const wrong of [[], all.toReversed(), all.toSpliced(1, 1), ["動き"]]) {
     assert.match(await errorsOf(page(digest(...wrong) + health)), /この順に、省かずに/, wrong.join());
   }
+  // 見出しと節を別々の要素で囲んでも、次の h2 までを「要点」の節とする。
+  const [title, figure] = digest(...all).split(/(?=<div class="map">)/);
+  assert.match(await errorsOf(page(`${title}<section>${health}${figure}</section>`)), /いまはない/);
+  await passes(page(`<header>${title}</header><section>${figure}</section><section>${health}</section>`));
   for (const right of [digest(...all) + health, digest("検査") + health, ""]) await passes(page(right));
 });
 
