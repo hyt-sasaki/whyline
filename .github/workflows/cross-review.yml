@@ -40,7 +40,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         with:
           script: |
-            const { publish } = await import(`${process.env.GITHUB_WORKSPACE}/dev/merge/cross-review.ts`);
+            const { publish } = await import(`${process.env.GITHUB_WORKSPACE}/dev/tasks/auto-merge/cross-review.ts`);
             const { owner, repo } = context.repo;
             core.info(publish(context.payload.pull_request?.number ?? context.payload.issue.number,
               `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`));
