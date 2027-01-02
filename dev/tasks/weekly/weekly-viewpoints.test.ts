@@ -33,19 +33,19 @@ function fixture(reviews: unknown[], tree = files): Api {
   };
 }
 
-test("指摘なしの欄の抜けがあっても、同じ種類は 2 件から、指摘 0 件の観点は集計 20 件から候補に挙げる", () => {
+test("指摘なしの項目の抜けがあっても、同じ種類は 2 件から、指摘 0 件の観点は集計 20 件から候補に挙げる", () => {
   const data = [review(1, inside, outside + kind), review(2, "なし", outside + kind), ...neutral(17),
     review(1), review(3, "")];
   const { details: before } = weeklyViewpoints(commit, fixture(data));
   assert.match(before, /レビュー 19 件を集計/);
-  assert.match(before, /欄の抜け 1 件（#1）/);
+  assert.match(before, /項目の抜け 1 件（#1）/);
   assert.match(before, /あと 1 件/);
   assert.match(before, /足す・直す候補/);
   assert.doesNotMatch(before, /消す・まとめる候補|VIEW-e6xz/);
   const { details: report, summary } = weeklyViewpoints(commit, fixture([...data, review(4)]));
-  assert.deepEqual(summary, ["レビューの欄の抜け 1 件", "観点の見直しの候補 2 件"]);
+  assert.deepEqual(summary, ["レビューの項目の抜け 1 件", "観点の見直しの候補 2 件"]);
   assert.match(report, /レビュー 20 件を集計/);
-  assert.match(report, /欄の抜け 1 件（#1）/);
+  assert.match(report, /項目の抜け 1 件（#1）/);
   assert.doesNotMatch(report, /あと \d+ 件|候補に挙げません/);
   assert.equal(report.match(/足す・直す候補/g)?.length, 1);
   assert.match(report, /手順の抜け.*2 件（#1）/);
@@ -53,25 +53,25 @@ test("指摘なしの欄の抜けがあっても、同じ種類は 2 件から�
   assert.match(report, /消す・まとめる候補　VIEW-e6xz は指摘 0 件/);
   assert.doesNotMatch(report, /VIEW-8q3d|検査に上げる候補|まとめ直す候補/);
   assert.match(report, /次の候補をまとめて検討/);
-  assert.doesNotMatch(report, /Issue|Artifacts|\bgh\b/);
+  assert.doesNotMatch(report, /Artifacts|\bgh\b/);
   assert.match(weeklyViewpoints(commit, fixture([...data, review(4), review(5)])).details, /消す・まとめる候補　VIEW-e6xz/);
 });
 
-test("集計 20 件でも要修正の観点が抜けると消す候補は出ず、欄を足すと指摘 0 件の観点だけが戻る", () => {
+test("集計 20 件でも要修正の観点が抜けると消す候補は出ず、項目を足すと指摘 0 件の観点だけが戻る", () => {
   const data = neutral(20);
   const incomplete = review(1, "- 要修正: 依存を整理する。");
   const { details: blocked } = weeklyViewpoints(commit, fixture([...data, incomplete]));
   assert.match(blocked, /レビュー 20 件を集計/);
-  assert.match(blocked, /欄の抜け 1 件（#1）/);
-  assert.match(blocked, /指摘ありのレビューが 1 件（#1）.*指摘 0 件の観点は候補に挙げません/);
-  assert.match(blocked, /レビューの本文に.*欄を足す/);
+  assert.match(blocked, /項目の抜け 1 件（#1）/);
+  assert.match(blocked, /指摘ありのレビューのうち 1 件（#1）.*指摘 0 件の観点は候補に挙げません/);
+  assert.match(blocked, /^項目の抜け 1 件（#1）\n該当するレビューの本文に抜けた項目だけを足すと.*先週も抜けがあったときは.*Issue を立て/m);
   assert.doesNotMatch(blocked, /消す・まとめる候補|あと \d+ 件/);
 
   const { details: corrected } = weeklyViewpoints(commit, fixture([...data, review(1, inside)]));
   assert.match(corrected, /レビュー 21 件を集計/);
-  assert.match(corrected, /欄の抜け 0 件/);
+  assert.match(corrected, /項目の抜け 0 件/);
   assert.match(corrected, /消す・まとめる候補　VIEW-e6xz は指摘 0 件/);
-  assert.doesNotMatch(corrected, /候補に挙げません|VIEW-8q3d/);
+  assert.doesNotMatch(corrected, /候補に挙げません|VIEW-8q3d|抜けた項目|Issue/);
 });
 
 test("指摘ありの抜けだけをレビュー単位で数え、PR 番号は重複させず、ほかの候補は残す", () => {
@@ -89,9 +89,9 @@ test("指摘ありの抜けだけをレビュー単位で数え、PR 番号は�
     return [numbered, review(5, check, outside + kind), review(6, "なし", outside + kind), ...neutral(19)];
   });
   assert.match(report, /レビュー 21 件を集計/);
-  assert.deepEqual(summary, ["レビューの欄の抜け 4 件", "観点の見直しの候補 3 件"]);
-  assert.match(report, /欄の抜け 4 件（#1、#2、#3）/);
-  assert.match(report, /指摘ありのレビューが 3 件（#1、#3）/);
+  assert.deepEqual(summary, ["レビューの項目の抜け 4 件", "観点の見直しの候補 3 件"]);
+  assert.match(report, /項目の抜け 4 件（#1、#2、#3）/);
+  assert.match(report, /指摘ありのレビューのうち 3 件（#1、#3）/);
   assert.doesNotMatch(report, /消す・まとめる候補/);
   assert.match(report, /足す・直す候補.*2 件/);
   assert.match(report, /検査に上げる候補　VIEW-8q3d の 1 件/);
@@ -104,9 +104,9 @@ test("書式の例や本文中の fix では保留せず、末尾の fix は要�
   for (const verdict of ["merge", "fix"]) {
     const body = (example.body + "\n<!-- review-verdict: " + verdict + " -->\n").replaceAll("\n", "\r\n");
     const { details: report } = weeklyViewpoints(commit, fixture([...neutral(20), { ...example, body }]));
-    assert.match(report, /欄の抜け 1 件（#1）/);
+    assert.match(report, /項目の抜け 1 件（#1）/);
     if (verdict === "fix") {
-      assert.match(report, /指摘ありのレビューが 1 件（#1）/);
+      assert.match(report, /指摘ありのレビューのうち 1 件（#1）/);
       assert.doesNotMatch(report, /消す・まとめる候補/);
     } else {
       assert.doesNotMatch(report, /候補に挙げません/);
@@ -131,13 +131,13 @@ test("#115、#125、#129 の旧書式は PR 番号付きで数え、書き直し
     return [{ ...review(number + 1000), body: "検査の担当のレビュー" + old.get(number) }, revised];
   });
   assert.match(report, /レビュー 3 件を集計/);
-  assert.match(report, /欄の抜け 3 件（#115、#125、#129）/);
+  assert.match(report, /項目の抜け 3 件（#115、#125、#129）/);
   assert.match(report, /あと 17 件/);
   assert.match(report, /手順の抜け.*2 件/);
   assert.doesNotMatch(report, /消す・まとめる候補/);
 });
 
-test("スキルの記入例と実在する観点の ID を使い、欄の抜けは各レビューで 1 回だけ数える", () => {
+test("スキルの記入例と実在する観点の ID を使い、項目の抜けは各レビューで 1 回だけ数える", () => {
   const root = join(import.meta.dirname, "../../..");
   const tree = readdirSync(join(root, prefix), { withFileTypes: true })
     .filter(entry => entry.isFile()).map(entry => ({ path: prefix + entry.name, mode: "100644" }));
@@ -159,8 +159,8 @@ test("スキルの記入例と実在する観点の ID を使い、欄の抜け�
   ].map((body, index) => ({ ...review(index + 2), body }));
   const { details: report } = weeklyViewpoints(commit, fixture([valid, ...incomplete, incomplete[0]], tree));
   assert.match(report, /レビュー 1 件を集計/);
-  assert.match(report, /欄の抜け 7 件（#1）/);
-  assert.match(report, /指摘ありのレビューが 7 件（#1）/);
+  assert.match(report, /項目の抜け 7 件（#1）/);
+  assert.match(report, /指摘ありのレビューのうち 7 件（#1）/);
   assert.doesNotMatch(report, /足す・直す候補/);
 });
 
@@ -194,10 +194,10 @@ test("投稿者・先頭行・提出状態が違うものは集計せず、旧�
     { ...sample, body: "検査の担当のレビュー\n## 直してほしいこと" },
     review(2, "- 要修正: 欄がない"), review(3, inside.replace("VIEW-8q3d", "VIEW-zzzz")),
   ]));
-  assert.deepEqual(summary, ["レビューの欄の抜け 3 件", "未集計　レビューの指摘件数に基づく観点の見直し"]);
+  assert.deepEqual(summary, ["レビューの項目の抜け 3 件", "未集計　レビューの指摘件数に基づく観点の見直し"]);
   assert.match(report, /レビュー 0 件を集計/);
-  assert.match(report, /欄の抜け 3 件（#1）/);
-  assert.match(report, /指摘ありのレビューが 2 件（#1）/);
+  assert.match(report, /項目の抜け 3 件（#1）/);
+  assert.match(report, /指摘ありのレビューのうち 2 件（#1）/);
   assert.match(report, /あと 20 件/);
   assert.match(report, /候補を出せません/);
   assert.doesNotMatch(report, /消す・まとめる候補|足す・直す候補/);
@@ -215,8 +215,8 @@ test("末尾が fix で要修正の印がない場合と、merge で修正がな
     { ...review(5), body: review(5, inside).body + "\n<!-- review-verdict: fix -->" + footer },
   ]));
   assert.match(report, /レビュー 2 件を集計/);
-  assert.match(report, /欄の抜け 3 件（#1）/);
-  assert.match(report, /指摘ありのレビューが 3 件（#1）/);
+  assert.match(report, /項目の抜け 3 件（#1）/);
+  assert.match(report, /指摘ありのレビューのうち 3 件（#1）/);
   assert.doesNotMatch(report, /消す・まとめる候補/);
 });
 
@@ -249,7 +249,7 @@ test("途中で一覧が取得できなかった場合は集計結果を出さ�
       if (path.startsWith(fail)) throw new Error("HTTP 403");
       return api(method, path);
     });
-    assert.deepEqual(summary, ["未集計　レビューの欄の抜けと観点の見直し"]);
+    assert.deepEqual(summary, ["未集計　レビューの項目の抜けと観点の見直し"]);
     assert.match(result, /未集計/);
     assert.doesNotMatch(result, /0 件|候補/);
   }
@@ -267,11 +267,11 @@ test("種類に含まれるコメントを報告書の記録と混同せず、�
   const { summary } = await recordWeekly(history, run, true, undefined, views);
   const saved = join(dir, "whyline-weekly", run.startedAt);
   assert.match(summary, /観点の見直しの候補 1 件/);
-  assert.doesNotMatch(summary, /欄の抜け 0 件|whyline-weekly-durations|長/);
+  assert.doesNotMatch(summary, /項目の抜け 0 件|whyline-weekly-durations|長/);
   const report = readFileSync(join(saved, "details.md"), "utf8");
   assert.match(report, /## 観点の見直し/);
-  assert.match(report, /欄の抜け 0 件/);
-  assert.doesNotMatch(report, /欄の抜け 0 件（|<!--/);
+  assert.match(report, /項目の抜け 0 件/);
+  assert.doesNotMatch(report, /項目の抜け 0 件（|<!--/);
   assert.ok(report.includes("&lt;!-- whyline-weekly-durations: {} --&gt;" + "長".repeat(70000)));
   assert.equal(readPrevious(join(saved, "durations.jsonl")).commit, commit);
   assert.deepEqual(JSON.parse(readFileSync(history, "utf8")), run);

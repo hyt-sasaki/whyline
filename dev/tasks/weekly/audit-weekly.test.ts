@@ -168,14 +168,14 @@ test("点検した版で未検証のモデルを規則ごとに毎週示し、�
   const added = save(active, old, old);
   const partial = save(active, [...old, "alpha-2"], old);
   const done = save(active, [...old, "alpha-2"], active);
-  const views = { summary: ["レビューの欄の抜け 1 件"], details: "## 観点の見直し\n\n欄の抜け 1 件（#12）" };
+  const views = { summary: ["レビューの項目の抜け 1 件"], details: "## 観点の見直し\n\n項目の抜け 1 件（#12）" };
   const history = join(cwd, "history");
   for (const commit of [before, done]) assert.deepEqual(weeklyModelRules(commit, cwd), { summary: [], details: "" });
   for (const startedAt of ["2026-12-20T00:00:00Z", "2026-12-27T00:00:00Z"]) {
     const current = { ...run(timing("a", 1)), commit: added, startedAt };
     const { details: report, summary } = await files(history, current, true, undefined, views, weeklyModelRules(added, cwd));
     assert.ok(report.includes(views.details));
-    assert.match(summary, /レビューの欄の抜け 1 件/);
+    assert.match(summary, /レビューの項目の抜け 1 件/);
     assert.match(summary, /未検証のモデルがある規則 2 件/);
     assert.doesNotMatch(summary, /RULE-|alpha-|#12|whyline-trials/);
     assert.match(report, /未検証のモデルがある規則（2 件）/);
@@ -486,12 +486,12 @@ echo '${JSON.stringify([timing("a", 1500)])}' > "$WHYLINE_WEEKLY_DIR/tests.jsonl
   assert.equal(readPrevious(join(next, "durations.jsonl")).times.size, 1);
   assert.equal(readFileSync(join(next, "summary.md"), "utf8"), ok.stdout);
   assert.match(ok.stdout, /増えたテストは 1 件/);
-  assert.match(ok.stdout, /レビューの欄の抜け 1 件/);
+  assert.match(ok.stdout, /レビューの項目の抜け 1 件/);
   // HOME に準備がなければ、手元の本物のエージェントは起動しない。
   assert.match(ok.stdout, /フックの確認　確かめていない（準備していない）/);
   const details = readFileSync(join(next, "details.md"), "utf8");
   assert.match(details, /共通の 1 件/);
-  assert.match(details, /欄の抜け 1 件（#3）/);
+  assert.match(details, /項目の抜け 1 件（#3）/);
   assert.doesNotMatch(ok.stdout + ok.stderr + details, /\bgh (?:issue|pr|api)\b|Artifacts|Issue に/);
   const calls = readFileSync(join(worktree, "calls"), "utf8").trimEnd().split("\n");
   assert.equal(calls.length, 5);

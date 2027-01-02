@@ -78,12 +78,14 @@ function candidates(commit: string, api: Api) {
   const refs = prNumbers(incomplete.sort((a, b) => a - b));
   const lines = [
     `main への直近 ${pulls.length} 件のマージで、検査の担当のレビュー ${counted} 件を集計しました。`,
-    `欄の抜け ${incomplete.length} 件${refs ? "（" + refs + "）" : ""}`,
+    `項目の抜け ${incomplete.length} 件${refs ? "（" + refs + "）" : ""}`,
   ];
+  if (incomplete.length) {
+    lines.push("該当するレビューの本文に抜けた項目だけを足すと、集計できます。先週も抜けがあったときは、検査の担当が防ぎ方を考える Issue を立ててください。");
+  }
   if (incompleteWithFindings.length) {
     const affected = prNumbers(incompleteWithFindings.sort((a, b) => a - b));
-    lines.push(`欄の抜けた指摘ありのレビューが ${incompleteWithFindings.length} 件（${affected}）あるため、` +
-      "指摘 0 件の観点は候補に挙げません。該当するレビューの本文に抜けた欄を足すと集計できます。");
+    lines.push(`指摘ありのレビューのうち ${incompleteWithFindings.length} 件（${affected}）に項目の抜けがあるため、指摘 0 件の観点は候補に挙げません。`);
   }
   if (unclassified) lines.push(`「観点: なし」で種類の記載がない ${unclassified} 件は種類別に数えていません。`);
   if (!counted) lines.push("集計できるレビューがないため、指摘の件数から候補を出せません。");
@@ -106,7 +108,7 @@ function candidates(commit: string, api: Api) {
     ...suggestions.map(item => "- " + item));
   else if (counted) lines.push("候補はありません。");
   const summary: string[] = [];
-  if (incomplete.length) summary.push(`レビューの欄の抜け ${incomplete.length} 件`);
+  if (incomplete.length) summary.push(`レビューの項目の抜け ${incomplete.length} 件`);
   if (suggestions.length) summary.push(`観点の見直しの候補 ${suggestions.length} 件`);
   if (!counted) summary.push("未集計　レビューの指摘件数に基づく観点の見直し");
   return { summary, details: lines.join("\n") };
@@ -120,7 +122,7 @@ export function weeklyViewpoints(commit: string, api: Api = github) {
   } catch {
     // 途中まで読んだ件数を表示せず、点検時間の記録は残す。
     return {
-      summary: ["未集計　レビューの欄の抜けと観点の見直し"],
+      summary: ["未集計　レビューの項目の抜けと観点の見直し"],
       details: heading + "観点かレビューの一覧を取得できなかったため未集計です。対象の commit と gh の認証・通信を確認してください。",
     };
   }
