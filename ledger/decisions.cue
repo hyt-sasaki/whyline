@@ -697,6 +697,16 @@ nodes: "DEC-n8vq": {
 	depends_on:    ["REQ-w4nc", "SPEC-h9rd"]
 }
 
+nodes: "DEC-w7xe": {
+	kind:          "Decision"
+	title:         "目的の題名と状態と、先に終える目的は whyline query goals が出す"
+	status:        "agreed"
+	reversibility: "costly"
+	why:           "仕様の追加。進みを目的ごとに並べるアプリが、題名と状態のためだけに定義ファイルを読んだ。目的を進める順に並べるには、先に終える目的も要る。requirements の行に足す案は、要件がまだない目的が出ず、定義ファイルを読む所が残るので選ばない。requirements に目的の行を混ぜる案は、全部の行を要件として数えるツールが数え間違えるので選ばない。項目は、使う場面のある 4 つだけにする。あとから足せるが、減らすと使う側が壊れるため"
+	revisit_if:    "使う側が、この 4 つのほかの項目のために、定義ファイルをもう一度読んだとき"
+	depends_on:    ["REQ-w4nc", "SPEC-g3wd", "DEC-n8vq"]
+}
+
 nodes: "DEC-gdf6": {
 	kind:          "Decision"
 	title:         "PR の検査は mise run ci にまとめ、CI の設定はサービスごとにそれを呼ぶだけにする。付けなければ GitHub 用を置く"

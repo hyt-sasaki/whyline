@@ -27,6 +27,7 @@ capabilityMap: {
 		{name: "whyline query impact", type: "cli"},
 		{name: "whyline query roadmap", type: "cli"},
 		{name: "whyline query requirements", type: "cli"},
+		{name: "whyline query goals", type: "cli"},
 		{name: "whyline test", type: "cli"},
 		{name: "whyline route", type: "cli"},
 		{name: "domain / 状態遷移", type: "library"},
@@ -112,6 +113,7 @@ capabilityMap: {
 		{id: "SPEC-r5ye", entry: "whyline query roadmap", condition: "拒否・エラー"},
 		{id: "REQ-w4nc", entry: "whyline query requirements", condition: "正常系"},
 		{id: "SPEC-h9rd", entry: "whyline query requirements", condition: "出力・終了"},
+		{id: "SPEC-g3wd", entry: "whyline query goals", condition: "出力・終了"},
 
 		{id: "REQ-wfs3", entry: "whyline test", condition: "正常系"},
 		{id: "REQ-29tc", entry: "whyline test", condition: "拒否・エラー"},

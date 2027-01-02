@@ -768,7 +768,7 @@ nodes: "REQ-bt3z": {
 nodes: "GROUP-ew8p": {
 	kind:  "Group"
 	title: "続きの計画"
-	reqs:  ["REQ-v7k2", "REQ-7rj7", "REQ-t5kd", "SPEC-m3vy", "SPEC-gw3j", "SPEC-h7cn", "REQ-w4nc", "SPEC-h9rd", "SPEC-d6aq", "REQ-qprx", "SPEC-7hcx", "SPEC-m8kt", "SPEC-r5ye"]
+	reqs:  ["REQ-v7k2", "REQ-7rj7", "REQ-t5kd", "SPEC-m3vy", "SPEC-gw3j", "SPEC-h7cn", "REQ-w4nc", "SPEC-h9rd", "SPEC-g3wd", "SPEC-d6aq", "REQ-qprx", "SPEC-7hcx", "SPEC-m8kt", "SPEC-r5ye"]
 }
 
 nodes: "REQ-v7k2": {
@@ -859,7 +859,7 @@ nodes: "SPEC-h7cn": {
 nodes: "REQ-w4nc": {
 	kind:      "Req"
 	goal:      "GOAL-d61y"
-	statement: "要件と仕様の 1 件ずつについて、いまの状態（実装待ち、確かめるテストがある、人の確認待ちなど）と、やることが残っているかを、定義ファイルを直接読まずに、ほかのツールが読める形で受け取れる"
+	statement: "要件と仕様の 1 件ずつについて、いまの状態（実装待ち、確かめるテストがある、人の確認待ちなど）と、やることが残っているかを、また、目的（GOAL）の 1 件ずつについて、題名と状態と、先に終える目的を、定義ファイルを直接読まずに、ほかのツールが読める形で受け取れる"
 	verify:    "test"
 	category:  "interface"
 }
@@ -868,6 +868,15 @@ nodes: "SPEC-h9rd": {
 	kind:      "Spec"
 	goal:      "GOAL-d61y"
 	statement: "whyline query requirements は、定義ファイルの REQ と SPEC を 1 行に 1 件の JSON で、ID の順に出し、終了コード 0 で終わる。項目は、id、kind、goal、statement、state、done、tests（受け入れテストのパス）、specs（serves でその REQ を指す SPEC の ID）の 8 つで、空でも省かない。state は、次の順で最初に当てはまるもの。pending：実装待ちの印がある。undecided：mark が undecided。confirmed：verify が manual で、どれかの GOAL の confirmed にある。manual：verify が manual で、confirmed にない。tested：受け入れテストがある。may：mark が may。specs：自分のテストはなく、specs に mark が may でない SPEC がある。untested：どれでもない。done は、state が tested、confirmed、may、specs のどれかで、かつ、specs にある SPEC の state がすべて tested、confirmed、may のどれかなら true、ほかは false。テストは動かさない。done はテストの合格を表さないことを、標準エラーに毎回書く"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-w4nc"]
+}
+
+nodes: "SPEC-g3wd": {
+	kind:      "Spec"
+	goal:      "GOAL-d61y"
+	statement: "whyline query goals は、定義ファイルの GOAL を 1 行に 1 件の JSON で、ID の順に出し、終了コード 0 で終わる。項目は、id、title、status、after の 4 つ。status は、定義ファイルに書いた値（planned、active、done、dropped）をそのまま出す。after は、先に終える GOAL の ID を、定義ファイルに書いた順に並べた配列で、先に終える GOAL がなければ空の配列にする。要件が 1 件もない GOAL と、dropped の GOAL も出す"
 	verify:    "test"
 	category:  "interface"
 	serves:    ["REQ-w4nc"]
