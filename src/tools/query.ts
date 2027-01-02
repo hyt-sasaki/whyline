@@ -4,7 +4,7 @@ import { reportStop, unusableArgs } from "../kernel/evaluability.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 import { requirementStates } from "../kernel/requirement-state.ts";
 
-export const meta = { name: "query", category: "query", usage: "whyline query impact <ID> | whyline query roadmap | whyline query requirements | whyline query goals" } as const satisfies ToolMeta;
+export const meta = { name: "query", category: "query", usage: "whyline query impact <ID> | whyline query roadmap | whyline query requirements | whyline query goals | whyline query groups | whyline query decisions" } as const satisfies ToolMeta;
 
 const prefix = "PREFIX : <urn:harness:>\n";
 
@@ -48,15 +48,26 @@ const roadmap = `
     }
   } ORDER BY ?rank ?id`;
 
-/** 目的（GOAL）を ID の順に並べる。 */
-const goalsById = (nodes: Record<string, unknown>[]) =>
-  nodes.filter(({ kind }) => kind === "Goal").sort((a, b) => String(a.id) < String(b.id) ? -1 : 1);
+type Node = Record<string, unknown>;
+
+const ofKind = (nodes: Node[], kind: string) => nodes.filter((node) => node.kind === kind);
+
+/** ID の順に並べる。 */
+const byId = (nodes: Node[]) => nodes.sort((a, b) => String(a.id) < String(b.id) ? -1 : 1);
+
+// 定義ファイルの種類ごとの一覧。項目を足すのはあとからでもできるが、減らすと使う側が壊れる。使う場面のあるものだけを出す。
+// グループ（GROUP）だけは、定義ファイルに書いた順に意味があるので、並べ替えない。
+const lists = new Map([
+  ["goals", { kind: "Goal", fields: ["id", "title", "status", "after"], order: byId }],
+  ["groups", { kind: "Group", fields: ["id", "title", "reqs"], order: (nodes: Node[]) => nodes }],
+  ["decisions", { kind: "Decision", fields: ["id", "title", "status", "why", "depends_on"], order: byId }],
+]);
 
 // 作業を始める AI に渡す開発の前提。まだ始まっていない GOAL の使われ方と、終わった GOAL の方向は、いまの作業に関わらない。
 const contextFields: Record<string, string[]> = { active: ["need", "usage", "direction"], done: ["usage"], planned: ["direction"] };
 
-function contexts(nodes: Record<string, unknown>[]): object[] {
-  return goalsById(nodes).flatMap((goal) => {
+function contexts(nodes: Node[]): object[] {
+  return byId(ofKind(nodes, "Goal")).flatMap((goal) => {
     const fields = (contextFields[String(goal.status)] ?? []).filter((key) => key in goal).map((key) => [key, goal[key]] as const);
     return fields.length > 0 ? [{ next: "context", id: goal.id, ...Object.fromEntries(fields) }] : [];
   });
@@ -67,8 +78,8 @@ async function query(args: string[]): Promise<void> {
   const isImpact = name === "impact" && args.length === 2 && from !== "";
   const isRoadmap = name === "roadmap" && args.length === 1;
   const isRequirements = name === "requirements" && args.length === 1;
-  const isGoals = name === "goals" && args.length === 1;
-  if (!isImpact && !isRoadmap && !isRequirements && !isGoals) {
+  const list = args.length === 1 ? lists.get(name) : undefined;
+  if (!isImpact && !isRoadmap && !isRequirements && !list) {
     throw unusableArgs(meta, args);
   }
   const { acceptanceTests, ledgerFiles, loadGraph, pendingRules, runRule } = await import("../kernel/graph.ts");
@@ -83,9 +94,10 @@ async function query(args: string[]): Promise<void> {
     return;
   }
 
-  if (isGoals) {
-    // 項目を足すのはあとからでもできるが、減らすと使う側が壊れる。使う場面のあるものだけを出す。
-    for (const { id, title, status, after } of goalsById(graph.nodes)) console.log(JSON.stringify({ id, title, status, after }));
+  if (list) {
+    for (const node of list.order(ofKind(graph.nodes, list.kind))) {
+      console.log(JSON.stringify(Object.fromEntries(list.fields.map((field) => [field, node[field]]))));
+    }
     return;
   }
 
