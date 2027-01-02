@@ -19,12 +19,12 @@ run = [
     apm audit --ci
   fi
   """,
-  "whyline check",
+  "whyline check ${CHECK_BASE:+--base \"$CHECK_BASE\"}",
   "whyline test",
 ]
 
 [tasks.ci]
-run = ["mise run check >&2", "whyline route --text"]
+run = ["mise run check >&2", "whyline route ${CHECK_BASE:+--base \"$CHECK_BASE\"} --text"]
 
 [tasks."whyline:session-start"]
 # APM gives Codex a project-relative script path, even in a nested session.

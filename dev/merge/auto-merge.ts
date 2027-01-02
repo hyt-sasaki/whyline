@@ -1,11 +1,11 @@
 import { setTimeout } from "node:timers/promises";
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
-import { readPull, sha, validId, type Issue, type PullDetail } from "../github/responses.ts";
-import { github, repo, type Api } from "../github/api.ts";
+import { readPull, sha, type Issue, type PullDetail } from "../github/responses.ts";
+import { github, type Api } from "../github/api.ts";
 import { checkMergeSource, readWorkflowEvent, writeWorkflowOutput } from "../github/ci.ts";
 import { readDecision, references } from "../modules/issue-pr/public.ts";
 import { mergeAnswer, turn } from "../modules/merge/public.ts";
-import { mergeTarget, validTarget, type Candidate, type Completion, type Target } from "./merge-target.ts";
+import { alwaysManual, mergeTarget, validTarget, type Candidate, type Completion, type Target } from "./merge-target.ts";
 import { autoRoute } from "./review-route.ts";
 
 // check と同時に review-route.yml も起動する。結果がまだなければ、読み取り側でだけ待つ。
@@ -15,19 +15,14 @@ export async function select(api: Api, event: Completion, wait = () => setTimeou
   const attempts = event.workflow_run.path === ".github/workflows/check.yml" ? 12 : 0;
   for (let i = 0; ; i++) {
     const route = autoRoute(api, target);
-    if (route === "auto-merge") return target;
+    if (route === "candidate") return target;
     if (route !== "missing" || i >= attempts) return "この PR と main に対する、自動マージの候補という判定がありません。";
     await wait();
   }
 }
 
 function samePull(pr: PullDetail, target: Target) {
-  // 一番下の PR も base は main。Stacked PR は管理者が一番上からまとめてマージする。
-  if (pr.stack !== undefined && pr.stack !== null) return false;
-  return pr.number === target.number && pr.state === "open" && pr.head.repo?.full_name === repo &&
-    validId(pr.base.repo.id) && pr.head.repo.id === pr.base.repo.id &&
-    pr.base.repo.full_name === repo && pr.base.ref === "main" && pr.head.sha === target.head &&
-    Array.isArray(pr.labels) && pr.labels.every(label => typeof label.name === "string" && label.name.toLowerCase() !== "gate-override");
+  return !alwaysManual(pr) && pr.number === target.number && pr.state === "open" && pr.head.sha === target.head;
 }
 
 // 3 行がそろい、決めることが残っていないときだけ、自動でマージしてよい。
@@ -60,7 +55,7 @@ export function merge(api: Api, target: Candidate, required: ReturnType<typeof r
     const dependency = readPull(api, number);
     if (dependency.number !== number || !dependency.merged_at) return `先に入れる PR #${number} がマージされていません。`;
   }
-  if (autoRoute(api, target) !== "auto-merge") return "review-route が変わりました。";
+  if (autoRoute(api, target) !== "candidate") return "review-route が変わりました。";
   const current = readPull(api, target.number);
   const main = api("GET", "git/ref/heads/main") as { object: { sha: string } };
   if (main.object.sha !== target.main || !samePull(current, target) || current.body !== pr.body ||
