@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { figure } from "../../apm/.apm/skills/whyline-explainer/scripts/figure.ts";
 import { check } from "../../apm/.apm/skills/whyline-explainer/scripts/check.ts";
 import { gitOutput } from "../modules/external/git.ts";
 import { run } from "../../apm/.apm/skills/whyline-explainer/scripts/commands.ts";
@@ -22,7 +23,14 @@ async function errorsOf(html: string): Promise<string> {
 const passes = async (html: string) => assert.deepEqual((await check(html)).violations, [], html);
 
 test("サンプルは違反なしで通り、図に付けた番号を読める", async () => {
-  assert.deepEqual(await check(sample), { violations: [], fixes: [], figure: [1, 2] });
+  const { gone: _, ...rest } = await check(sample);
+  assert.deepEqual(rest, { violations: [], fixes: [], figure: [1, 2] });
+});
+
+test("map が作る枠をそのまま貼ると、4 段の順の検査に通る", async () => {
+  const level = () => ({ line: "変わらない" });
+  const { html } = figure(["<a>.ts"], { checks: level, decisions: level });
+  await passes(`${count}<h2 id="digest">要点</h2>${html}<h2 id="health">健康状態</h2>${heading}`);
 });
 
 test("結合ごとに最後の判定を読み、空欄、番号のない直す PR、2 つの答え、答えのない判定を違反にする", async () => {
@@ -87,8 +95,16 @@ test("h2 は文字を変えても通り、id がない、決めた id にない�
 test("図の番号は「要点」の節だけから読み、文書だけの PR の解説では null にする", async () => {
   const figure = '<div class="level"><b>検査</b><em>2</em><em>1</em><em>強調</em><!-- <em>4</em> --></div>';
   const digest = `<h2 id = "digest">触れた所</h2>${figure}<h2 id="how">ほか</h2><p><em>3</em></p>`;
-  assert.deepEqual(await check(count + digest + heading), { violations: [], fixes: [], figure: [1, 2] });
-  assert.deepEqual(await check(count + heading), { violations: [], fixes: [], figure: null });
+  assert.deepEqual(await check(count + digest + heading), { violations: [], fixes: [], figure: [1, 2], gone: [] });
+  assert.deepEqual(await check(count + heading), { violations: [], fixes: [], figure: null, gone: [] });
+});
+
+test("なくなる検査の名前は、「要点」の図の「検査」の段から、囲み方によらずに読む", async () => {
+  const level = (name: string, body: string) => `<div class="level"><b>${name}</b><div>${body}</div></div>`;
+  const checks = level("検査", '<span class="gone"><em>2</em>a.test.ts</span><div class="gone">2 件：<code>b.test.ts\n  「&lt;題名&gt;」</code></div><span>other.test.ts</span><i class="gone"></i>');
+  const { violations, gone } = await check(`${count}<h2 id="digest">要点</h2><div class="map">${level("インターフェース", '<span class="gone">src/a.ts</span>')}${level("動き", "なし")}${checks}${level("要件と決定", "なし")}</div>` +
+    `<h2 id="how">ほか</h2><span class="gone">d.test.ts</span>${heading}`);
+  assert.deepEqual({ violations, gone }, { violations: [], gone: ["a.test.ts", "2 件：b.test.ts\n  「<題名>」", "b.test.ts\n  「<題名>」"] });
 });
 
 test("GitHub に載ると確かめていない属性に値があれば、大文字でも、空白や 0 でも、要素と属性の名前を示す。style に移すと通る", async () => {

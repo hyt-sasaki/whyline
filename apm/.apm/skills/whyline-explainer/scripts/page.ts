@@ -68,8 +68,8 @@ export function recordViolations(): string[] {
   return errors;
 }
 
-/** 節の id が決めたもので、「要点」の図に 4 段が決めた順に並んでいるか。figure は図に付けた番号で、文書だけの PR では null。 */
-export function checkSections({ ids, levels }: { ids: string[]; levels: string[] }): { errors: string[]; figure: number[] | null } {
+/** 節の id が決めたもので、「要点」の図に 4 段が決めた順に並んでいるか。figure は図に付けた番号で、文書だけの PR では null。gone は「検査」の段の赤い名前。 */
+export function checkSections({ ids, levels }: { ids: string[]; levels: string[] }): { errors: string[]; figure: number[] | null; gone: string[] } {
   const text = (element: Element) => element.textContent?.trim() ?? "";
   const quote = (names: string[]) => names.map((name) => `「${name}」`).join("");
   const sections = [...document.querySelectorAll("h2")];
@@ -79,24 +79,31 @@ export function checkSections({ ids, levels }: { ids: string[]; levels: string[]
   const digest = sections.find(({ id }) => id === "digest");
   if (!digest) {
     // 文書だけの PR には、健康状態の節も要点もない。
-    if (!sections.some(({ id }) => id === "health")) return { errors, figure: null };
+    if (!sections.some(({ id }) => id === "health")) return { errors, figure: null, gone: [] };
     errors.push("どこに触れたかを見せる、id が digest の見出しを最初の節に追加し、4 段の図を置いてください。描き方は SKILL.md の「要点」にあります");
-    return { errors, figure: [] };
+    return { errors, figure: [], gone: [] };
   }
   if (digest !== sections[0]) errors.push("id が digest の見出しを、最初の節に移してください");
   const found: string[] = [];
   const figure = new Set<number>();
+  const gone = new Set<string>();
   // 見出しや節を囲む要素があっても、次の h2 までを「要点」の節とする。
   const end = sections[sections.indexOf(digest) + 1];
   const after = (from: Element, to: Element) => Boolean(from.compareDocumentPosition(to) & Node.DOCUMENT_POSITION_FOLLOWING);
   const inside = (selector: string) => [...document.querySelectorAll(selector)].filter((element) => after(digest, element) && (!end || after(element, end)));
   found.push(...inside(".level > b").map(text));
   for (const mark of inside("em")) if (/^\d+$/.test(text(mark))) figure.add(Number(text(mark)));
+  for (const name of inside(".level > b").filter((name) => text(name) === "検査")) {
+    const copy = name.parentElement!.cloneNode(true) as Element;
+    // 名前の横に付けた番号は、名前に入れない。
+    for (const mark of copy.querySelectorAll("em")) if (/^\d+$/.test(text(mark))) mark.remove();
+    for (const red of copy.querySelectorAll(".gone, .gone *")) if (text(red)) gone.add(text(red));
+  }
   // 検査とその設定だけを変えた PR では、検査の段だけでよい。
   if (found.join() !== "検査" && found.join() !== levels.join()) {
     errors.push(`id が digest の節の図に、${quote(levels)}の段を、この順に、省かずに置いてください（いまは${quote(found) || "ない"}）。検査とその設定だけを変えた PR では「検査」だけにします`);
   }
-  return { errors, figure: [...figure].sort((a, b) => a - b) };
+  return { errors, figure: [...figure].sort((a, b) => a - b), gone: [...gone] };
 }
 
 /** 結合の判定に、残す理由か直す PR があるか。fixes は「直す PR」の番号。 */

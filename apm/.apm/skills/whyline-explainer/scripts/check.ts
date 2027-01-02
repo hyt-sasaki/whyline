@@ -1,22 +1,21 @@
 import { withCheckPage } from "./browser.ts";
 import type { Edge } from "./deps.ts";
+import { levelNames } from "./levels.ts";
 import { checkCoupling, checkMap, checkSections, markupViolations, overflows, recordViolations } from "./page.ts";
 
 const widths = [360, 900];
 /** サンプルの <h2> に付けた id。 */
 const ids = ["digest", "background", "how", "health", "checked"];
-/** 「要点」の図の段。利用者に近い順。 */
-const levels = ["インターフェース", "動き", "検査", "要件と決定"];
 
-/** figure は「要点」の図に付けた番号。文書だけの PR では null。 */
-export type Report = { violations: string[]; fixes: string[]; figure: number[] | null };
+/** figure は「要点」の図に付けた番号。文書だけの PR では null。gone は、その図の「検査」の段にある赤い名前。 */
+export type Report = { violations: string[]; fixes: string[]; figure: number[] | null; gone: string[] };
 
 /** edges は、結合の図と照らし合わせる依存の一覧。 */
 export async function check(html: string, edges: Edge[] | null = null): Promise<Report> {
   return withCheckPage(async page => {
     const markup = await page.evaluate(markupViolations, html);
     // GitHub に載らない要素は描き方も変えるので、消してから残りを調べる。
-    if (markup.length) return { violations: markup, fixes: [], figure: null };
+    if (markup.length) return { violations: markup, fixes: [], figure: null, gone: [] };
     const violations: string[] = [];
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
@@ -43,7 +42,7 @@ export async function check(html: string, edges: Edge[] | null = null): Promise<
     }
     // 結合の判定と節は、画面の幅によらない。
     const coupling = await page.evaluate(checkCoupling);
-    const sections = await page.evaluate(checkSections, { ids, levels });
-    return { violations: [...violations, ...coupling.errors, ...sections.errors], fixes: coupling.fixes, figure: sections.figure };
+    const sections = await page.evaluate(checkSections, { ids, levels: levelNames });
+    return { violations: [...violations, ...coupling.errors, ...sections.errors], fixes: coupling.fixes, figure: sections.figure, gone: sections.gone };
   });
 }
