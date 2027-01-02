@@ -1,10 +1,11 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const shared = new Set(["whyline-upstream", "whyline-change", "whyline-inconsistency"]);
+// 配るスキルの名前はすべて whyline- で始まる。リンク自体がない誤りは、dev/kit-tests/self-use.test.ts が見つける。
+const isShared = (name: string) => name.startsWith("whyline-");
 
 function problem(link: string, name: string): string | undefined {
-  const expected = shared.has(name) ? `../../apm/.apm/skills/${name}` : undefined;
+  const expected = isShared(name) ? `../../apm/.apm/skills/${name}` : undefined;
   if (!lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()) {
     if (expected) return `${link} に ${expected} への相対リンクを置いてください。`;
     return;
@@ -31,20 +32,19 @@ function problem(link: string, name: string): string | undefined {
 try {
   let read = 0;
   for (const dir of [".claude/skills", ".agents/skills"]) {
-    // checkout でリンクが通常ファイルに変わった場合や、リンク自体がない場合も確かめる。
-    for (const name of new Set([...shared, ...readdirSync(dir)])) {
+    for (const name of readdirSync(dir)) {
       const error = problem(join(dir, name), name);
       if (error) {
         console.error(error);
         process.exitCode = 1;
-      } else if (shared.has(name)) read++;
+      } else if (isShared(name)) read++;
     }
   }
   if (process.exitCode) {
     console.error("配るスキルの改名は、次の順に 3 つの PR に分けてください。\n" +
-      "1. 検査側で両方のリンクを外し、dev/tasks/agents/check-skill-links.ts の shared から旧名を外す。\n" +
+      "1. 検査側で両方のリンクを外す。\n" +
       "2. 実装側で apm/.apm/skills/ のスキルの名前を変える。\n" +
-      "3. 検査側で両方に新しいリンクを置き、shared に新名を加える。");
+      "3. 検査側で両方に新しいリンクを置く。");
   }
   console.log(`配るスキルの相対リンクから SKILL.md を ${read} 件読みました。`);
 } catch (error) {

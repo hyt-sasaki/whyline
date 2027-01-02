@@ -12,7 +12,7 @@ TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファ�
 - REQ を書く・変えるときは `ledger/AGENTS.md` に従う。 <!-- RULE-q2j8 -->
 - `.github/workflows/` を変えるときは `.github/workflows/AGENTS.md` に従う。 <!-- RULE-w3f6 -->
 - `.claude/skills/` と `.agents/skills/` の中身は手で編集しない。 <!-- RULE-u6v3 -->
-  下の表で名前が `whyline-` から始まる 3 つはシンボリックリンクなので、配布元の `apm/.apm/skills/` を直す。
+  下の表で名前が `whyline-` から始まる 4 つはシンボリックリンクなので、配布元の `apm/.apm/skills/` を直す。
   APM が配置するほかのスキルは、外部のものなら `apm.yml` を、このリポジトリのものなら `.apm/skills/` を変えて `apm install` し、`apm.lock.yaml` と一緒にコミットする。
 - 日本語の文書（計画書や仕様など）を書くときは、yomiyasu と tsuzuri のスキルで整える。 <!-- RULE-h3s5 -->
 - `src/` を実装するときは、頼まれていない機能や要らないコードを足さない。 <!-- RULE-f4m7 -->
@@ -28,7 +28,7 @@ TypeScript CLI の `whyline check`（`src/main.ts`）で、CUE の定義ファ�
 
 | 作業 | 読むスキル |
 | --- | --- |
-| 要求と決定を整理して検査の PR を出す | [whyline-upstream](apm/.apm/skills/whyline-upstream/SKILL.md) |
+| 作る前にどうあるべきかを決める、要求と決定を整理して検査の PR を出す | [whyline-decide](apm/.apm/skills/whyline-decide/SKILL.md)・[whyline-upstream](apm/.apm/skills/whyline-upstream/SKILL.md) |
 | Issue を検査の PR と実装の PR に分けて進める | [whyline-change](apm/.apm/skills/whyline-change/SKILL.md) |
 | マージ後に見つけた不整合と、見逃した検査を記録する | [whyline-inconsistency](apm/.apm/skills/whyline-inconsistency/SKILL.md) |
 | 作業中に不具合や負債に気づく、Issue を書く、優先の印（`priority:high`）を付けるか外すかを決める | [issue-writing](.apm/skills/issue-writing/SKILL.md) |
