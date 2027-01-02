@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { GOAL, GROUP, KIT, REQ, assertClean, check, cliCopy, ledger, makeRepo, violations } from "./run.ts";
+import { GOAL, GROUP, KIT, REQ, apmLock, assertClean, check, cliCopy, ledger, makeRepo, violations } from "./run.ts";
 
 const CLI = "1.4.0";
 const OLDER = "1.3.2";
@@ -21,16 +21,16 @@ test("スキルとフックが CLI より古ければ違反になり、両方の
 });
 
 test("スキルとフックが CLI より新しくても違反になり、同じバージョンなら違反にしない", () => {
-  assert.equal(drift(checkWith(lockfile(OTHER, whyline(NEWER)))).length, 1, "新しい");
+  assert.equal(drift(checkWith(withWhyline(NEWER))).length, 1, "新しい");
 
-  assertClean(checkWith(lockfile(OTHER, whyline(CLI))), "同じバージョン");
+  assertClean(checkWith(withWhyline(CLI)), "同じバージョン");
 });
 
 test("apm.lock.yaml がないか、whyline の記録がなければ違反にしない", () => {
   assert.equal(drift(older()).length, 1, "whyline の記録がある");
 
   assertClean(checkWith(undefined), "apm.lock.yaml がない");
-  assertClean(checkWith(lockfile(OTHER)), "ほかのパッケージの記録だけがある");
+  assertClean(checkWith(apmLock({ "example/skills": "9.0.0" })), "ほかのパッケージの記録だけがある");
 });
 
 test("apm.lock.yaml を読めなければ、評価できないを返し、ファイルの名前を示す", () => {
@@ -51,23 +51,7 @@ function kitOfVersion(version: string): string {
   return copy;
 }
 
-// APM 0.39 が書く記録のうち、パッケージを見分ける項目とバージョン。
-const whyline = (version: string) => `- repo_url: hyt-sasaki/whyline
-  name: whyline
-  host: github.com
-  resolved_ref: v${version}
-  version: ${version}
-  virtual_path: apm
-`;
-
-const OTHER = `- repo_url: example/skills
-  name: skills
-  host: github.com
-  resolved_ref: v9.0.0
-  version: 9.0.0
-`;
-
-const lockfile = (...dependencies: string[]) => `lockfile_version: '4'\ndependencies:\n${dependencies.join("")}`;
+const withWhyline = (version: string) => apmLock({ "example/skills": "9.0.0", "hyt-sasaki/whyline": version });
 
 /** lock を apm.lock.yaml に書いたリポジトリで、whyline check を動かす。 */
 function checkWith(lock: string | undefined) {
@@ -80,7 +64,7 @@ function checkWith(lock: string | undefined) {
 /** 古いスキルとフックが入ったリポジトリの結果。2 つの test で使い回す。 */
 let cached: ReturnType<typeof checkWith> | undefined;
 function older() {
-  return cached ??= checkWith(lockfile(OTHER, whyline(OLDER)));
+  return cached ??= checkWith(withWhyline(OLDER));
 }
 
 /** REQ-38cs の違反。1 件もなければ落とす。 */

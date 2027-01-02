@@ -182,6 +182,11 @@ export const failing = `import assert from "node:assert/strict";\nimport { test 
 /** The pending marker for one REQ, as a file of its own under ledger/pending/. */
 export const pendingMarker = (req: string) => ledger(`pending: "${req}": true`);
 
+/** apm.lock.yaml。APM 0.39 が書く記録のうち、パッケージを見分ける項目とバージョン。キーは「所有者/名前」。 */
+export const apmLock = (packages: Record<string, string>) => `lockfile_version: '4'\ndependencies:\n${
+  Object.entries(packages).map(([repo, version]) => `- repo_url: ${repo}\n  name: ${repo.split("/")[1]}\n  host: github.com\n  resolved_ref: v${version}\n  version: ${version}\n`).join("")
+}`;
+
 export type Violation = { rule: string; verdict: string; id: string; message: string; fix: string };
 
 /** A requirement of GOAL-0001 and its decision. */

@@ -876,6 +876,16 @@ nodes: "DEC-x5ka": {
 	depends_on:    ["REQ-38cs", "DEC-vey2"]
 }
 
+nodes: "DEC-zv4r": {
+	kind:          "Decision"
+	title:         "AGENTS.md の約束が古いことは、whyline check が、CLI と一緒に配る約束の文と比べて見つける"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "whyline のタグを上げたあとに apm compile を忘れると、AGENTS.md の約束が古いまま残り、apm audit --ci も通る（実測）。apm compile を別のフォルダーで動かして比べる案は、apm_modules がないと失敗し、配る CI は apm install を動かさないので選ばない。開始時のフックで知らせる案は、古いままマージできるので選ばない。CLI が持つ文と比べれば、手元でも CI でも同じ結果になる"
+	revisit_if:    "APM が約束の文を書き換えて AGENTS.md に入れるようになったとき"
+	depends_on:    ["REQ-j0fd", "DEC-x5ka"]
+}
+
 nodes: "DEC-3gmg": {
 	kind:          "Decision"
 	title:         "whyline が配る lint・依存・型の設定は APM のパッケージに入れ、利用者のリポジトリにはコピーせず apm_modules から読み込ませる"

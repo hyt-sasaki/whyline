@@ -558,7 +558,7 @@ nodes: "REQ-x7kd": {
 nodes: "GROUP-71xh": {
 	kind:  "Group"
 	title: "ツールの契約と配布"
-	reqs:  ["REQ-ndrt", "SPEC-q7vt", "SPEC-tbfe", "REQ-amv5", "REQ-bet8", "REQ-38cs"]
+	reqs:  ["REQ-ndrt", "SPEC-q7vt", "SPEC-tbfe", "REQ-amv5", "REQ-bet8", "REQ-38cs", "REQ-j0fd"]
 }
 
 nodes: "REQ-bet8": {
@@ -573,6 +573,14 @@ nodes: "REQ-38cs": {
 	kind:      "Req"
 	goal:      "GOAL-d61y"
 	statement: "実行した whyline のバージョンと、apm.lock.yaml に記録された whyline のスキルとフックのバージョンが違えば、whyline check の違反になる。違反には両方のバージョンと、そろえるために直すファイルを示す。apm.lock.yaml がないか、whyline の記録がなければ、違反にしない。apm.lock.yaml を読めなければ、評価できない（SPEC-fk92）"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "REQ-j0fd": {
+	kind:      "Req"
+	goal:      "GOAL-d61y"
+	statement: "apm.lock.yaml に whyline の記録があり、AGENTS.md に APM が書き込む範囲の目印（apm:start と apm:end）があるとき、その範囲に、実行した whyline が配る約束の文がなければ、whyline check の違反になる。違反には、約束を新しくするコマンドを、動かす順番どおりに示す。目印がなければ違反にしない"
 	verify:    "test"
 	category:  "function"
 }
