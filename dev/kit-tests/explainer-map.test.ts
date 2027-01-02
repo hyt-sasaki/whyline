@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { checksLevel, figure } from "../../apm/.apm/skills/whyline-explainer/scripts/figure.ts";
 import { map, places } from "../../apm/.apm/skills/whyline-explainer/scripts/map.ts";
+import { readSource } from "../../apm/.apm/skills/whyline-explainer/scripts/source.ts";
 import { headings, weakened, type Change, type Weakened } from "../../apm/.apm/skills/whyline-explainer/scripts/weakened.ts";
 
 const where = places([], ["tools"]);
@@ -99,7 +100,10 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
     ["中で test.skip(条件, 理由) を呼ぶ", found({ [file]: { before: 'test("値", () => { run(); });\n', after: 'test("値", () => { test.skip(slow, "遅い"); run(); });\n' } }),
       { skipped: here("値", "（skip、1 行）"), changed: here("値") }],
     ["印を変数で付ける", edited(swap('"足し算", ()', '"足し算", { skip: slow }, ()')), { skipped: here("足し算", "（skip、3 行）"), changed: here("足し算") }],
-    ["改行で文を終わらせて、assert を動かなくする", found({ [file]: {
+    ["return の後ろで改行して、assert を動かなくする", found({ [file]: {
+      before: 'test("値", () => {\n  return assert.equal(run(), 1);\n});\n', after: 'test("値", () => {\n  return\n  assert.equal(run(), 1);\n});\n',
+    } }), { changed: here("値") }],
+    ["セミコロンを書かないコードでも、return の後ろで改行して、assert を動かなくする", found({ [file]: {
       before: 'test("値", () => {\n  const f = () => { return assert.equal(run(), 1) }\n  f()\n})\n', after: 'test("値", () => {\n  const f = () => { return\n assert.equal(run(), 1) }\n  f()\n})\n',
     } }), { changed: here("値") }],
     ["別のファイルに移して飛ばす", found({ "dev/a.test.ts": { before: 'test("値", f);\n', after: "" }, "dev/b.test.ts": { before: "", after: 'test.skip("値", f);\n' } }),
@@ -132,6 +136,8 @@ test("コメント、字下げ、足しただけのテスト、移しただけ�
   const tidy = swap("  assert.equal(run(1), 2);", "    // 説明\n    assert.equal(\n      run(1), 2);");
   assert.deepEqual(edited(swap('"足し算", ()', '"足し算", { skip: false, todo: undefined }, ()')), { changed: here("足し算") });
   assert.deepEqual(found({ [file]: { before: 'run()\ntest("値", () => { run() })\n', after: 'run();\n\ntest("値", () => {\n  run();\n});\n' } }), {});
+  const nested = "x(`${f(() => { return 1 })}`);";
+  assert.equal(readSource("a.ts", nested).plain(0, nested.length), nested);
   assert.deepEqual(found({ ".gitignore": { before: "a\r\n!b\r\n", after: "a\n!b\n" } }), {});
   assert.deepEqual(edited(tidy + 'test("引き算", () => { assert.equal(run(0), /a/.test("a")); });\n'), {});
   assert.deepEqual(found({ [file]: { before: source }, "dev/b.test.ts": { after: source } }), { deletedFiles: [`${file}（dev/b.test.ts に移した）`] });
