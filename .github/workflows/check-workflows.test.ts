@@ -238,7 +238,7 @@ jobs:
       - run: |
           mise run check:ci
           mise run check:dev-tools
-      - run: node dev/check-instructions.ts
+      - run: node dev/tasks/agents/check-instructions.ts
       - run: false
 `,
     "cross-review.yml": `on:

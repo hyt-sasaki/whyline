@@ -3,7 +3,7 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "SPEC-ed56", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-cq9n", "SPEC-2r3z", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg", "SPEC-bst4", "REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31", "SPEC-3qxr", "SPEC-rjm1", "SPEC-k9q0"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "SPEC-ed56", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-cq9n", "SPEC-2r3z", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg", "SPEC-bst4", "REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31", "SPEC-3qxr", "SPEC-rjm1", "SPEC-k9q0", "SPEC-j6pf"]
 }
 
 nodes: "SPEC-t6kc": {
@@ -207,6 +207,15 @@ nodes: "SPEC-k9q0": {
 	kind:      "Spec"
 	goal:      "GOAL-d61y"
 	statement: "whyline test が出す実装待ちの行は、message にテストの名前と失敗の理由を書く。どちらも改行を空白に変え、理由は 200 字を超える分を切る。テストの名前は切らない。違反の行では、理由を切らない"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-6v0f"]
+}
+
+nodes: "SPEC-j6pf": {
+	kind:      "Spec"
+	goal:      "GOAL-d61y"
+	statement: "whyline test は、同じファイルの実装待ちのテストが 2 件以上、同じ理由で失敗したとき、その分を 1 行にまとめる。理由は、SPEC-k9q0 のとおりに改行を変えて 200 字で切ったあとの文で比べる。message には、まとめた件数、ファイルの中で先に出た 3 件までのテストの名前、理由を書く。理由の違うテストと、違反の行はまとめない。最後の 1 行（SPEC-rjm1）では、まとめた行を pending に 1 件と数え、tests にはテストを 1 件ずつ数える"
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-6v0f"]
@@ -635,7 +644,7 @@ nodes: "REQ-vvf7": {
 nodes: "GROUP-m6nf": {
 	kind:  "Group"
 	title: "雛形とスキル"
-	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-ppab", "SPEC-n6vc", "REQ-pap6", "REQ-w9qt", "SPEC-5wnr", "REQ-tv22", "REQ-bt3z"]
+	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-ppab", "SPEC-b2ks", "SPEC-n6vc", "REQ-pap6", "REQ-w9qt", "SPEC-5wnr", "REQ-tv22", "REQ-bt3z"]
 }
 
 nodes: "REQ-mvyg": {
@@ -683,7 +692,16 @@ nodes: "SPEC-80xn": {
 nodes: "SPEC-ppab": {
 	kind:      "Spec"
 	goal:      "GOAL-d61y"
-	statement: "whyline init を実行したリポジトリの mise run check と mise run ci は、環境変数 CHECK_BASE にコミットがあれば、それと比べた差分で検査と区分を決める。なければ、main との共通の祖先と比べる。whyline init が GitHub 用に置く設定は、PR をマージする先のコミットを CHECK_BASE に渡す。PR を積んでも、下の PR の変更を数えないためである"
+	statement: "whyline init を実行したリポジトリの mise run check と mise run ci は、環境変数 CHECK_BASE にコミットがあれば、それと比べた差分で検査と区分を決める。なければ、手元の設定にある下のブランチ（SPEC-b2ks）か、main との共通の祖先と比べる。whyline init が GitHub 用に置く設定は、PR をマージする先のコミットを CHECK_BASE に渡す。PR を積んでも、下の PR の変更を数えないためである"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-at3w"]
+}
+
+nodes: "SPEC-b2ks": {
+	kind:      "Spec"
+	goal:      "GOAL-d61y"
+	statement: "PR を積むとき、上のブランチごとに、下のブランチの名前を Git の設定 branch.<上のブランチ>.whylineBase に書ける。書いてあれば、whyline check、whyline route、whyline test と、編集の前後のフック（SPEC-avk3、REQ-x7kd）は、main の代わりに下のブランチと比べる。--base があれば、そちらを使う。設定がないとき、下のブランチが手元にないとき、下のブランチの先頭のコミットが main に入っているときは、main と比べる。コマンドを止めるルール（SPEC-hq6t）は、この設定があっても main の policy/ を読む"
 	verify:    "test"
 	category:  "interface"
 	serves:    ["REQ-at3w"]

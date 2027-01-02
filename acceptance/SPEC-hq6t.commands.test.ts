@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { hookGroups } from "../dev/external/agent-hooks.ts";
+import { hookGroups } from "../dev/modules/external/agent-hooks.ts";
 import { KIT, kitCopy, pathWithoutCue } from "./run.ts";
 import { guard, product, reason } from "./shell.ts";
 

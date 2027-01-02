@@ -35,7 +35,7 @@ test("whyline test は、同じ順に出し、最後の行に、グループと�
     [`ledger/pending/${waiting}.cue`]: pendingMarker(waiting),
     [`acceptance/${waiting}.a.test.ts`]: testFile(
       'test("実装待ち 1", () => { throw new Error("まだ"); });',
-      'test("実装待ち 2", () => { throw new Error("まだ"); });',
+      'test("実装待ち 2", () => { throw new Error("別の理由"); });',
     ),
     [`acceptance/${early}.b.test.ts`]: testFile(
       'describe("グループ", () => {',

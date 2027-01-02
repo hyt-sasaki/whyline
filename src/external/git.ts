@@ -61,17 +61,45 @@ git.readBlobs = (ref: string, files: [path: string, oid: string][]) => {
 
 const nulList = (value: string) => value.split("\0").filter(Boolean);
 
-export function requireBase(chosen?: string) {
-  const refs = chosen ? [chosen] : ["refs/remotes/origin/main", "refs/heads/main"];
-  const next = chosen ? "git branch -a で名前を確かめ、--base <ブランチかコミット> を付け直してください。"
-    : "main に最初のコミットを作ってください。main のほかと比べるなら、whyline check か whyline route に --base <ブランチかコミット> を付けてください。";
+/** args で git に尋ね、答えを返す。終了コード 1（ない、違う）なら undefined。 */
+function ask(args: string[], next: string) {
+  const result = spawnSync("git", args, output);
+  if (result.error) throw cannotStart("git", result.error);
+  if (result.status === 0) return result.stdout;
+  if (result.status !== 1) throw new CannotEvaluate(`比べる元のコミットを読めません。\n${result.stderr.trim()}`, next);
+}
+
+const commitOf = (ref: string, next: string) => ask(["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`], next)?.trim();
+
+function firstCommit(refs: string[], next: string) {
   for (const ref of refs) {
-    const result = spawnSync("git", ["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`], output);
-    if (result.error) throw cannotStart("git", result.error);
-    if (result.status === 0) return result.stdout.trim();
-    if (result.status !== 1) throw new CannotEvaluate(`比べる元のコミットを読めません。\n${result.stderr.trim()}`, next);
+    const commit = commitOf(ref, next);
+    if (commit) return commit;
   }
   throw new CannotEvaluate(`比べる元のコミットがありません: ${refs.join("、")}`, next);
+}
+
+/** main の先頭のコミット。 */
+export const requireMain = () => firstCommit(["refs/remotes/origin/main", "refs/heads/main"],
+  "main に最初のコミットを作ってください。main のほかと比べるなら、whyline check か whyline route に --base <ブランチかコミット> を付けてください。");
+
+/** 比べる元のコミット。chosen がなければ、積んだ PR では下のブランチ、ほかでは main の先頭。 */
+export function requireBase(chosen?: string) {
+  if (chosen) return firstCommit([chosen], "git branch -a で名前を確かめ、--base <ブランチかコミット> を付け直してください。");
+  const main = requireMain();
+  const lower = lowerBranch();
+  return lower && ask(["merge-base", "--is-ancestor", lower, main], fsck) === undefined ? lower : main;
+}
+
+/** いまのブランチの設定 whylineBase に書いた、下のブランチの先頭のコミット。なければ undefined。 */
+function lowerBranch() {
+  const next = "git config --list で設定を確かめてください。";
+  // ほとんどのリポジトリには設定がない。git を 1 回だけ動かして、すぐに戻る。
+  const settings = ask(["config", "--null", "--get-regexp", String.raw`^branch\..*\.whylinebase$`], next);
+  if (!settings) return;
+  const branch = ask(["symbolic-ref", "--quiet", "HEAD"], next)?.trim().replace("refs/heads/", "");
+  const name = nulList(settings).findLast((entry) => entry.startsWith(`branch.${branch}.whylinebase\n`))?.split("\n")[1];
+  return name && commitOf(`refs/heads/${name}`, next);
 }
 
 // The installed hook enters its own project before starting either the guard

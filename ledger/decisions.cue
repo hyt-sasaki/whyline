@@ -504,6 +504,16 @@ nodes: "DEC-j6wt": {
 	depends_on:    ["SPEC-fk92", "SPEC-rjm1", "SPEC-k9q0"]
 }
 
+nodes: "DEC-f5xm": {
+	kind:          "Decision"
+	title:         "同じ理由で失敗した実装待ちは、ファイルごとに 1 行にまとめる"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "仕様の追加。アプリがまだない段階では、どのテストも同じ理由で落ち、49 行が並んだ。1 行の長さを切るだけでは 49 行のまま残る。違反をまとめないのは、直すテストを 1 件ずつ示すため。ファイルをまたいでまとめないのは、どの要件の話か分からなくなるため"
+	revisit_if:    "まとめた行のせいで、別の原因の失敗を見落としたとき"
+	depends_on:    ["SPEC-j6pf", "SPEC-k9q0", "SPEC-rjm1"]
+}
+
 nodes: "DEC-54cd": {
 	kind:          "Decision"
 	title:         "whyline check は、変更の検査がどのコミットの範囲を見たかを毎回出す"
@@ -676,6 +686,16 @@ nodes: "DEC-gdf6": {
 	why:           "利用者が GitHub を使うとは限らないので、検査と区分の処理を特定のサービスに縛らない（DEC-m3kv と同じ考え）。mise.toml のタスクに置けば、どの CI でも手元でも同じに動き、受け入れテストも CI なしで確かめられる。サービスを足すときは、呼ぶだけの設定と、その仕様とテストを足す。拡張の仕組みは作らない。既定は、広く使われている GitHub にする。区分は変えた場所だけで決まり、落ちた変更も「ずれだけ見る」になりうるので、検査が通ったときだけ出す。共有ワークフローを呼ぶ形は、バージョンを 2 か所で上げるので選ばない"
 	revisit_if:    "GitHub 以外のサービスの設定を配るとき、または、置いたファイルをキットの更新のたびに直すことになったとき"
 	depends_on:    ["REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-ppab", "SPEC-n6vc", "SPEC-92k8", "DEC-m3kv"]
+}
+
+nodes: "DEC-t3gy": {
+	kind:          "Decision"
+	title:         "積んだ PR の下のブランチは、Git のブランチごとの設定に書く"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "仕様の追加。フックはいつも main と比べるので、検査の PR に積んだ実装の PR では、実装の編集が止まった。環境変数は、動いている AI のフックに途中から渡せないので選ばない。履歴から下のブランチを推測する案は、候補が複数あると黙って違う相手と比べるので選ばない。Git の設定なら、worktree でも同じに読め、ブランチを消すと消える。設定を書けば手元の守りは外せるが、GitHub の検査はこの設定を読まないので、マージの前に止まる"
+	revisit_if:    "この設定で手元の守りを外した変更が、GitHub の検査も通ったとき"
+	depends_on:    ["SPEC-b2ks", "SPEC-ppab"]
 }
 
 nodes: "DEC-r7wk": {

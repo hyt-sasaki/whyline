@@ -40,7 +40,7 @@ jobs:
         working-directory: main
         env:
           GH_TOKEN: ${{ !github.event.workflow_run.pull_requests[0] && github.token || '' }}
-        run: node dev/merge/review-target.ts >> "$GITHUB_OUTPUT"
+        run: node dev/tasks/auto-merge/review-target.ts >> "$GITHUB_OUTPUT"
       - working-directory: main
         run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,4 +96,4 @@ jobs:
           RESULT: ${{ needs.route.result == 'success' && needs.route.outputs.result || '' }}
         run: |
           printf '%s\n' "$RESULT" > "$RUNNER_TEMP/route.json"
-          node dev/merge/review-route.ts "$NUMBER" "$COMMIT" "$RUNNER_TEMP/route.json"
+          node dev/tasks/auto-merge/review-route.ts "$NUMBER" "$COMMIT" "$RUNNER_TEMP/route.json"

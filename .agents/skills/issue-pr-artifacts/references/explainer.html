@@ -232,9 +232,9 @@ svg text { font-family: inherit; fill: var(--ink); }
 <h3>変える所は 3 つ</h3>
 <div class="table"><table>
 <tr><th>ファイル</th><th>いまの実装（main）</th><th><b class="blue">この PR のあと</b></th></tr>
-<tr><td>配るファイルを調べる処理<br><code>dev/kit/distribution.ts</code></td><td>テストの中に書いてある。フォルダーだけを読み替える</td><td><b class="blue">足す</b>。1 つの関数に移し、<code>.js</code> と <code>.json</code> もファイルごとに読み替える</td></tr>
+<tr><td>配るファイルを調べる処理<br><code>dev/tasks/kit/distribution.ts</code></td><td>テストの中に書いてある。フォルダーだけを読み替える</td><td><b class="blue">足す</b>。1 つの関数に移し、<code>.js</code> と <code>.json</code> もファイルごとに読み替える</td></tr>
 <tr><td>開発用の設定<br><code>tsconfig.json</code></td><td>配布用と同じ 6 項目と、独自の 3 項目を書く</td><td><b class="blue">変える</b>。配布用を受け継ぎ、独自の 3 項目だけを書く</td></tr>
-<tr><td>依存の比較<br><code>dev/deps-diff.ts</code></td><td>開発用の設定だけを取り出す</td><td><b class="blue">変える</b>。配布用の設定があれば、一緒に取り出す</td></tr>
+<tr><td>依存の比較<br><code>dev/tasks/pr-check/deps-diff.ts</code></td><td>開発用の設定だけを取り出す</td><td><b class="blue">変える</b>。配布用の設定があれば、一緒に取り出す</td></tr>
 </table></div>
 <p class="note">図の根拠：<a href="https://github.com/hyt-sasaki/whyline/blob/9bec564/dev/kit/distribution.ts#L11-L22" >元のファイルを探す処理</a> 、<a href="https://github.com/hyt-sasaki/whyline/blob/9bec564/tsconfig.json" >開発用の設定</a> 、<a href="https://github.com/hyt-sasaki/whyline/blob/9bec564/dev/deps-diff.ts#L20-L31" >依存の比較</a></p>
 </div>
@@ -333,7 +333,7 @@ svg text { font-family: inherit; fill: var(--ink); }
 </div>
 <div class="mutual"><p>互いに使い合うフォルダー：<b>なし</b></p><p><code>dev/kit</code> から <code>dev</code> を使う所はありません。</p></div>
 <details><summary>同じ値を書いた場所</summary><ul>
-<li><code>dev/body-check.test.ts</code> と <code>package.json</code> の <code>dist/main.js</code>。関係ない：テストは、架空の配布物の一覧を処理に渡すだけです。入口のファイル名を変えても、落ちません。</li>
+<li><code>dev/tasks/pr-check/body-check.test.ts</code> と <code>package.json</code> の <code>dist/main.js</code>。関係ない：テストは、架空の配布物の一覧を処理に渡すだけです。入口のファイル名を変えても、落ちません。</li>
 </ul></details>
 <p class="note">回数は、12/15 から 12/29 までに main へ入った PR のうち、そのファイルを変えたものの数です。線は import、呼び出し、差分から拾いました。強さは、差分を読んだ見立てです。</p>
 

@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { hookAnswer } from "../dev/external/agent-hooks.ts";
+import { hookAnswer } from "../dev/modules/external/agent-hooks.ts";
 import { check, pathWithoutCue } from "./run.ts";
 import { chosen, guard, product, type Answer } from "./shell.ts";
 
