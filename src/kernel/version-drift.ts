@@ -1,4 +1,4 @@
-import { AGENTS, APM_LOCK, lockedVersion, managedSection } from "../external/apm.ts";
+import { AGENTS, APM_LOCK, lockedVersion, managedSection, MARKS } from "../external/apm.ts";
 import { agentPromise, kitVersion } from "../external/kit-package.ts";
 import type { Violation } from "./graph.ts";
 
@@ -17,7 +17,7 @@ export async function versionDrift(): Promise<Violation[]> {
   const section = managedSection();
   if (section !== undefined && !section.includes(agentPromise())) drift.push({
     rule: "REQ-j0fd", id: AGENTS,
-    message: `${AGENTS} の <!-- apm:start --> と <!-- apm:end --> の間に、whyline ${cli} が配る約束の文がありません。このままだと、AI エージェントは古い約束に従います。`,
+    message: `${AGENTS} の ${MARKS.start} と ${MARKS.end} の間に、whyline ${cli} が配る約束の文がありません。このままだと、AI エージェントは古い約束に従います。`,
     fix: "mise exec -- apm install、mise exec -- apm compile、mise exec -- apm install を、この順に実行してください。"
       + "apm compile を先に実行すると、成功と表示されても、約束は古いままです。",
   });
