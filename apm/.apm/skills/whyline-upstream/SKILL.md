@@ -19,5 +19,6 @@ description: 作りたいものを GOAL・GROUP・REQ・SPEC と Decision に整
    REQ と SPEC のそれぞれに、理由を書いた Decision が 1 件以上要る。
 6. 利用者と合意した受け入れテストを用意し、未実装の REQ か SPEC ごとに実装待ちの印を `ledger/pending/` に置く。
    [whyline-change](../whyline-change/SKILL.md) の手順にある `<REQ の ID>` には、対象の REQ か SPEC の ID を使う。
+   フォルダーどうしの依存の向きや、分岐の多さを検査で守りたいときは、`apm_modules/hyt-sasaki/whyline/apm/config/layers/example.test.ts` をサンプルにする。入れ方はファイルの先頭に書いてある。使うかどうかは利用者が決める。
 7. `mise run check` を実行し、`whyline check` の違反は `message` と `fix` を読んで対応する。
 8. 検査が通ったら、変えた定義の ID と確認方法を添えて検査の PR を出し、利用者に URL を伝える。
