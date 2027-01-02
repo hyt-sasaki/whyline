@@ -178,6 +178,8 @@ test("比べられないものがあれば、名前を示し、「なし」と�
   const cases: [ReturnType<typeof checks>, string[]][] = [
     [odd(wrapped.replace('check("値", () => { run(); });\n', "")), [`${file}（読み方が分からない書き方のテストがある）`]],
     [odd(wrapped.replace('each(rows)("中", () => {});', "")), [`${file}「組」（読み方が分からない書き方のテストがある）`]],
+    [checks(new Map([[file, { after: 'Deno.test({ name: "値", fn });\n' }]])), [`${file}（読み方が分からない書き方のテストがある）`]],
+    [checks(new Map([[file, { after: 'describe("組", () => { each(rows)("中", () => {}); });\n' }]])), [`${file}「組」（読み方が分からない書き方のテストがある）`]],
     ...['all.testEach("値", () => {});', 'rows.each(a)("値", () => {});', "test(() => {});", 'Deno.test({ name: "値", fn });'].map((text): [ReturnType<typeof checks>, string[]] =>
       [checks(new Map([[file, { before: `${text}\n`, after: "" }]])), [`${file}（読み方が分からない書き方のテストがある）`]]),
     [checks(new Map([["tests/broken.js", { before: "a", after: "(" }]])), ["tests/broken.js の構文を読めません: "]],

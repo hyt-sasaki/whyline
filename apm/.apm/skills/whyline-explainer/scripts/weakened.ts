@@ -236,11 +236,15 @@ export function weakened(changes: Map<string, Change>, places: Places): Weakened
   }
   for (const { path, test } of added) {
     skips(path, test, test.flags);
+    unsure(path, test.name, test);
     // 中のテストは、外側のテストの名前だけで表す。
     const inside = added.some(other => other.path === path && test.name.startsWith(`${other.test.name} > `));
     if (changes.get(path)?.before !== undefined && !inside) result.added.push({ text: `${path}「${test.name}」`, path });
   }
   for (const [from, to] of renames) outside(to, files.get(from)!.old, files.get(to)!.now, []);
+  // 足したファイルには、比べる前の中身がない。読めない書き方があることだけを出す。
+  const movedTo = new Set(renames.values());
+  for (const [path, { now }] of files) if (changes.get(path)?.before === undefined && !movedTo.has(path)) unsure(path, "", now);
   return result;
 
   /** テストの外側。移したテストの import は、テストごとに比べるので、swaps に入れない。 */
@@ -252,14 +256,17 @@ export function weakened(changes: Map<string, Change>, places: Places): Weakened
     ];
     if (old.rest === now.rest && !notes.length) return;
     result.shared.push({ text: path + (notes.length ? `（${notes.join("、")}）` : ""), path });
-    if (old.odd || now.odd) result.unread.push({ text: `${path}（読み方が分からない書き方のテストがある）`, path });
+    unsure(path, "", old, now);
   }
   function compare(path: string, was: Test, test: Test) {
     skips(path, test, test.flags.difference(was.flags));
     // 中のテストを変えると外側のテストも変わるので、外側だけを数える。
     if (!test.top || was.text === test.text) return;
     result.changed.push({ text: `${path}「${test.name}」`, path });
-    if (was.odd || test.odd) result.unread.push({ text: `${path}「${test.name}」（読み方が分からない書き方のテストがある）`, path });
+    unsure(path, test.name, was, test);
+  }
+  function unsure(path: string, name: string, ...read: { odd: boolean }[]) {
+    if (read.some(({ odd }) => odd)) result.unread.push({ text: `${path}${name && `「${name}」`}（読み方が分からない書き方のテストがある）`, path });
   }
   function skips(path: string, test: Test, flags: Set<string>) {
     if (flags.size) result.skipped.push({ text: `${path}「${test.name}」（${[...flags].join("、")}、${test.lines} 行）`, path });
