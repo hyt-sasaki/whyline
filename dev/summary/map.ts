@@ -1,7 +1,7 @@
 import { escape } from "../github/markup.ts";
 import type { EntryDiff } from "./interface.ts";
 import { levelNames } from "./levels.ts";
-import { checkFile, headings, kept, testFile, type Change, type Weakened } from "./weakened.ts";
+import { checkFile, headings, testFile, type Change, type Found, type Weakened } from "./weakened.ts";
 
 /** 消した、飛ばした、隠した検査。「要点」の図で、名前を省かずに赤で並べる。 */
 const lost = ["deletedFiles", "deletedTests", "skipped", "ignored"] as const;
@@ -27,6 +27,8 @@ function level(name: string, read: () => Level) {
   return `<div class="level${mark}"><b>${name}</b><div>${found.body.join("\n")}</div></div>`;
 }
 
+const texts = (found: Found[]) => found.map(({ text }) => text);
+
 /** 1 ファイルを 1 マスにして、変えたものに色を付ける。 */
 function cells(label: string, paths: string[], changes: Map<string, Change>, red: Set<string>) {
   const count = (test: (change: Change) => boolean) => paths.filter(path => changes.has(path) && test(changes.get(path)!)).length;
@@ -46,41 +48,41 @@ export function checksLevel(changes: Map<string, Change>, all: string[], found: 
   const paths = [...new Set([...all, ...changes.keys()])].sort();
   const tests = paths.filter(testFile);
   const settings = paths.filter(checkFile);
-  const red = Object.fromEntries(lost.map(key => [key, found[key].filter(item => !kept(item))]));
+  const red = Object.fromEntries(lost.map(key => [key, found[key].filter(({ kept }) => !kept)]));
   // 消したファイルの中のテストは、ファイルの名前だけで表す。
-  const deleted = (item: string) => red.deletedFiles.some(file => item.startsWith(`${file.split("（")[0]}「`));
-  red.deletedTests = red.deletedTests.filter(item => !deleted(item));
+  const deleted = new Set(red.deletedFiles.map(({ path }) => path));
+  red.deletedTests = red.deletedTests.filter(({ path }) => !deleted.has(path));
   const removed = settings.filter(path => changes.has(path) && changes.get(path)?.after === undefined);
-  const redFiles = new Set([...removed, ...paths.filter(path => lost.some(key => red[key].some(item => item.startsWith(`${path}（`) || item.startsWith(`${path}「`))))]);
+  const redFiles = new Set([...removed, ...lost.flatMap(key => red[key].map(({ path }) => path))]);
   const hurt = redFiles.size > 0 || red.ignored.length > 0;
-  const moved = lost.flatMap(key => found[key].filter(kept));
+  const moved = lost.flatMap(key => found[key].filter(({ kept }) => kept));
   const added = tests.filter(path => changes.has(path) && changes.get(path)?.before === undefined);
   const touched = hurt || [...tests, ...settings].some(path => changes.has(path)) || found.pending.length > 0;
   if (!touched) return unchanged(`テストのファイル ${tests.length}、検査の設定とコード ${settings.length}`);
   return { touched, hurt, body: [
     ...cells("テストのファイル（テストが使うものも含む）は ", tests, changes, redFiles),
-    ...hurt ? lost.flatMap(key => row(headings[key], red[key], "gone")) : ["<p>消した、飛ばした、隠したものはない</p>"],
-    ...row("移したファイル、題名だけを変えたテスト", moved),
-    ...row(headings.changed, found.changed),
-    ...row(headings.shared, found.shared),
+    ...hurt ? lost.flatMap(key => row(headings[key], texts(red[key]), "gone")) : ["<p>消した、飛ばした、隠したものはない</p>"],
+    ...row("移したファイル、題名だけを変えたテスト", texts(moved)),
+    ...row(headings.changed, texts(found.changed)),
+    ...row(headings.shared, texts(found.shared)),
     ...row("足したテストのファイル", added, "new"),
-    ...row(headings.pending, found.pending),
+    ...row(headings.pending, texts(found.pending)),
     ...cells("検査の設定とコードは ", settings, changes, redFiles),
     ...row("消したもの", removed, "gone"),
-    ...row("変えたもの", found.settings.filter(path => !removed.includes(path))),
+    ...row("変えたもの", texts(found.settings).filter(path => !removed.includes(path))),
   ] };
 }
 
-const name = (line: string) => line.split("：`")[0];
+const named = (entries: { name: string }[]) => entries.map(({ name }) => name);
 
 export function interfaceLevel(diff: EntryDiff, keys: string[], delivered: string[]): Level {
   const commands = keys.filter(key => key.startsWith("コマンド ")).length;
   const functions = keys.filter(key => key.startsWith("src/")).length;
   const total = `コマンド ${commands}、関数と型 ${functions}、タスクと設定の項目 ${keys.length - commands - functions}`;
   const body = [
-    ...row("なくなったもの", diff.removed.map(name), "gone"),
-    ...row("増えたもの", diff.added.map(name), "new"),
-    ...row("変わったもの", diff.changed.map(change => change.name)),
+    ...row("なくなったもの", named(diff.removed), "gone"),
+    ...row("増えたもの", named(diff.added), "new"),
+    ...row("変わったもの", named(diff.changed)),
     ...row("利用者に渡す文、ひな型、ルール、設定の変更", delivered),
   ];
   return body.length ? { body: [`<p>${total}</p>`, ...body], touched: true, hurt: diff.removed.length > 0 } : unchanged(total);
@@ -90,7 +92,7 @@ export function interfaceLevel(diff: EntryDiff, keys: string[], delivered: strin
 export function decisionsLevel(diff: EntryDiff, before: string[], after: string[], done: string[]): Level {
   const ids = (keys: string[]) => new Set(keys.map(key => key.split(" の ")[0]));
   const [old, now] = [ids(before), ids(after)];
-  const changed = ids([...diff.added, ...diff.removed, ...diff.changed.map(change => change.name)]);
+  const changed = ids(named([...diff.added, ...diff.removed, ...diff.changed]));
   const gone = [...old.difference(now)];
   const body = [
     ...row("消したもの", gone, "gone"),
