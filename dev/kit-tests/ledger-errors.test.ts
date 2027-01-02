@@ -30,6 +30,19 @@ test("項目の中の項目、リスト、2 か所に書いた同じ間違いも
   assert.equal(found.length, cases.length);
 });
 
+test("項目の書き忘れだけのときも、ID ごとに 1 件で、足りない項目を示す", (t) => {
+  const cwd = makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP,
+    'nodes: "GOAL-0002": {kind: "Goal", status: "active"}',
+    'nodes: "GOAL-0003": {kind: "Goal", title: "t", metric: "m", budget: "b"}',
+    'nodes: "CHAR-0001": {kind: "Characteristic", name: "n", scenario: "s", importance: "high", difficulty: "high", concerns: ["GOAL-0001"]}') });
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  assert.deepEqual(violations(check(cwd)).map(({ id, message }) => [id, message]).sort(([a], [b]) => a.localeCompare(b)), [
+    ["CHAR-0001", "足りない項目 status。"],
+    ["GOAL-0002", "足りない項目 budget。足りない項目 metric。足りない項目 title。"],
+    ["GOAL-0003", "足りない項目 status。"],
+  ]);
+});
+
 test("CUE として読めないファイルは、場所と CUE の説明を 1 件で示す", (t) => {
   const cwd = makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP), "ledger/broken.cue": 'package ledger\nnodes: "REQ-0002": {\n' });
   t.after(() => rmSync(cwd, { recursive: true, force: true }));

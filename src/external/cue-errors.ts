@@ -118,9 +118,14 @@ function merge(fields: FieldError[]): FieldError[] {
 /** cue vet の出力を、ID ごと（分からなければ場所ごと）の誤りにまとめる。 */
 export function ledgerErrors(diagnostic: string): LedgerError[] {
   const groups = new Map<string, LedgerError & { raw: string[] }>();
-  for (const block of diagnostic.split(/\n(?=\S)/)) {
+  const blocks = diagnostic.split(/\n(?=\S)/);
+  // jsonld は schema.cue が nodes から作る値なので、利用者が直すのは nodes の側。
+  const written = blocks.filter((block) => !block.startsWith("jsonld."));
+  for (const block of written.length ? written : blocks) {
     const [first, ...rest] = block.split("\n");
-    const head = first.replace(/:+$/, "");
+    const head = first.replace(/:+$/, "")
+      // 条件（if）で使う項目が足りないときだけ、CUE は項目の名前を文の側に書く。
+      .replace(/: required field missing: (\S+)$/, ".$1: field is required but not present");
     const all = places(rest);
     const located = PATH.exec(head);
     const node = located && NODE.exec(located[1]);
