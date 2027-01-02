@@ -41,10 +41,12 @@ try {
     }
   }
   if (process.exitCode) {
-    console.error("配るスキルの改名は、次の順に 3 つの PR に分けてください。\n" +
-      "1. 検査側で両方のリンクを外す。\n" +
-      "2. 実装側で apm/.apm/skills/ のスキルの名前を変える。\n" +
-      "3. 検査側で両方に新しいリンクを置く。");
+    console.error("配るスキルの改名は、次の順に 5 つの PR に分けてください。\n" +
+      "1. 実装側で dev/kit-tests/self-use.ts の use を、使わない理由（reason）に替える。\n" +
+      "2. 検査側で両方のリンクを外す。\n" +
+      "3. 実装側で apm/.apm/skills/ のスキルの名前と、self-use.ts に書いた名前を変える。\n" +
+      "4. 検査側で両方に新しいリンクを置く。\n" +
+      "5. 実装側で self-use.ts を use に戻す。");
   }
   console.log(`配るスキルの相対リンクから SKILL.md を ${read} 件読みました。`);
 } catch (error) {

@@ -51,7 +51,7 @@ for (const dir of dirs) {
     assert.equal(result.status, 1);
     assert.ok(result.stderr.includes(`${path} → ../../missing`), result.stderr);
     assert.match(result.stderr, /リンク先がありません.*\.\.\/\.\.\/apm\/\.apm\/skills\/whyline-change/);
-    assert.match(result.stderr, /3 つの PR.*検査側.*外す.*実装側.*名前を変える.*検査側.*新しいリンクを置/s);
+    assert.match(result.stderr, /5 つの PR.*実装側.*self-use\.ts.*検査側.*外す.*実装側.*名前を変える.*検査側.*新しいリンクを置.*実装側.*use に戻す/s);
   });
 }
 
