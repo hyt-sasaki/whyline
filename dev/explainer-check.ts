@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { withCheckPage } from "./external/check-browser.ts";
 import { insertCouplingRules, rulesMarker } from "./coupling-rules.ts";
 import type { DependencyDiff } from "./deps-diff.ts";
+import { levelNames } from "./summary/levels.ts";
 
 const widths = [360, 900];
 
@@ -70,6 +71,29 @@ function recordViolations(): string[] {
   }
   if (!/未検証\s*\d+\s*件/.test(before.join(""))) {
     errors.push("見出し「確かめたこと」の前に「未検証 N 件」（0 件も）を折りたたまずに追加してください");
+  }
+  return errors;
+}
+
+/** どこに触れたかを見せる「要点」の図に、4 段が決めた順に並んでいるか。 */
+function digestViolations(levels: string[]): string[] {
+  const text = (element: Element) => element.textContent?.trim() ?? "";
+  const quote = (names: string[]) => names.map((name) => `「${name}」`).join("");
+  const sections = [...document.querySelectorAll("h2")];
+  const digest = sections.find((section) => text(section) === "要点");
+  if (!digest) {
+    // 文書だけの PR には、健康状態の節も要点もない。
+    return sections.some((section) => text(section).startsWith("コードの健康状態"))
+      ? ["どこに触れたかを見せる見出し「要点」を最初の節に追加し、mise run summary:diff -- <base> <head> --map が作る図を置いてください。描き方は issue-pr-artifacts スキルの「要点」にあります"] : [];
+  }
+  const errors = digest === sections[0] ? [] : ["見出し「要点」を、最初の節に移してください"];
+  const found: string[] = [];
+  for (let next = digest.nextElementSibling; next && !next.matches("h2"); next = next.nextElementSibling) {
+    found.push(...[...next.querySelectorAll(".level > b")].map(text));
+  }
+  // 「差分を読む」場所だけを変えた PR では、検査の段だけでよい。
+  if (found.join() !== "検査" && found.join() !== levels.join()) {
+    errors.push(`「要点」の図に、${quote(levels)}の段を、この順に、省かずに置いてください（いまは${quote(found) || "ない"}）。差分を読む場所だけを変えた PR では「検査」だけにします`);
   }
   return errors;
 }
@@ -287,6 +311,7 @@ async function main(): Promise<void> {
     }
     // 結合の判定は画面の幅によらない。掲載にもここで読んだ番号を渡す。
     const { errors, fixes } = await page.evaluate(checkCoupling, rulesMarker);
+    errors.push(...await page.evaluate(digestViolations, [...levelNames]));
     for (const error of errors) console.error(`${file}: ${error}`);
     if (errors.length) process.exitCode = 1;
     if (process.exitCode) return;
