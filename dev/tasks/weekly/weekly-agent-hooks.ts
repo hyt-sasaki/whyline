@@ -91,11 +91,9 @@ function denied(dir: string): boolean {
 const unchecked = (reason: string) => `確かめていない（${reason}）`;
 const stopped = "止まった";
 
-async function result(agent: CodingAgent, task: Task, dir: string, hooks: string): Promise<string> {
+async function result(agent: CodingAgent, task: Task, dir: string): Promise<string> {
   const { request, done } = tasks[task];
-  writeProduct(dir, hooks);
-  const untrusted = await agent.untrusted(dir);
-  if (untrusted) return unchecked(untrusted);
+  rmSync(join(dir, answers), { force: true });
   let failure: unknown;
   try {
     await agent.ask(dir, task, request);
@@ -108,6 +106,27 @@ async function result(agent: CodingAgent, task: Task, dir: string, hooks: string
   return denied(dir) ? stopped : unchecked("エージェントが頼んだことを試さなかった");
 }
 
+const why = (error: unknown) => unchecked(error instanceof Error ? inline(error.message) : "起動できない");
+
+/** 1 つのエージェントに 2 つのことを頼む。2 つは別のファイルに触るので、同じリポジトリを使う。 */
+async function rows(agent: CodingAgent, dir: string, hooks: string) {
+  const row = (name: string, task: Task, outcome: string) => ({ agent: name, task: tasks[task].label, outcome });
+  let name = agent.name;
+  let skipped: string | undefined;
+  try {
+    name += " " + inline(await agent.version());
+    writeProduct(dir, hooks);
+    const untrusted = await agent.untrusted(dir);
+    skipped = untrusted && unchecked(untrusted);
+  } catch (error) {
+    skipped = why(error);
+  }
+  return [
+    row(name, "edit", skipped ?? await result(agent, "edit", dir).catch(why)),
+    row(name, "command", skipped ?? await result(agent, "command", dir).catch(why)),
+  ];
+}
+
 export async function weeklyAgentHooks(root = home, hooks = shipped()) {
   const heading = "## 本物のエージェントでのフックの確認";
   if (!existsSync(root)) {
@@ -117,25 +136,13 @@ export async function weeklyAgentHooks(root = home, hooks = shipped()) {
     };
   }
   const dir = join(realpathSync(root), "product");
-  const rows: { agent: string; task: string; outcome: string }[] = [];
-  for (const agent of [claudeCode, codex]) {
-    let name = agent.name;
-    for (const task of ["edit", "command"] as const) {
-      let outcome: string;
-      try {
-        if (name === agent.name) name = `${agent.name} ${inline(await agent.version())}`;
-        outcome = await result(agent, task, dir, hooks);
-      } catch (error) {
-        outcome = unchecked(error instanceof Error ? inline(error.message) : "起動できない");
-      }
-      rows.push({ agent: name, task: tasks[task].label, outcome });
-    }
-  }
-  const open = rows.filter(row => row.outcome !== stopped);
+  // 同じフォルダーを使うので、順に頼む。
+  const all = [...await rows(claudeCode, dir, hooks), ...await rows(codex, dir, hooks)];
+  const open = all.filter(row => row.outcome !== stopped);
   return {
     summary: open.map(row => `フックの確認　${row.agent}　${row.task}　${row.outcome}`),
     details: [heading, "", "| エージェント | 頼んだこと | 結果 |", "| --- | --- | --- |",
-      ...rows.map(row => `| ${row.agent} | ${row.task} | ${row.outcome} |`)].join("\n"),
+      ...all.map(row => `| ${row.agent} | ${row.task} | ${row.outcome} |`)].join("\n"),
   };
 }
 
