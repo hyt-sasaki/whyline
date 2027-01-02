@@ -26,7 +26,8 @@ function list(items: string[]) {
 }
 
 function headline(d: Dashboard) {
-  const due = d.board.stages[0].due;
+  const { due, goal } = d.board.stages[0];
+  if (goal.status === "done") return "M1 は完了しました。";
   const remaining = d.slices.filter(s => s.parent.state === "open").length;
   const days = (Date.parse(due) - Date.parse(localDate(d.now))) / day;
   if (!Number.isFinite(days)) return `M1 の期日は未定で、残り ${remaining} スライスのペースは算出できません。`;
@@ -106,6 +107,7 @@ const goals: Record<Stage["code"], readonly [name: string, width: number]> = {
 };
 
 function milestoneDate(s: Stage, now: number) {
+  if (s.goal.status === "done") return { marker: "", due: '<span class="rm-due done">完了</span>' };
   const today = localDate(now);
   const days = (Date.parse(s.due) - Date.parse(today)) / day;
   if (s.number !== 1 || !Number.isFinite(days)) return { marker: "", due: "" };
@@ -145,10 +147,11 @@ function rest(d: Dashboard, s: Stage) {
       ? `<p>終わっていない仕様 ${specs.length} 件</p><ul>${specs.map(r => `<li>${reason(r)} ${statement(r)}</li>`).join("")}</ul>` : ""}</li>`).join("")}</ul></details>`;
 }
 
-function roadmap(d: Dashboard, { marker, due }: ReturnType<typeof milestoneDate>) {
+function roadmap(d: Dashboard, dates: ReturnType<typeof milestoneDate>[]) {
   const ends = new Map<string, number>();
   const passed = d.check.status === "成功";
-  const rows = d.board.stages.map(s => {
+  const rows = d.board.stages.map((s, i) => {
+    const { marker, due } = dates[i];
     const [name, width] = goals[s.code];
     const start = Math.max(0, ...s.after.map(id => ends.get(id) ?? NaN));
     if (!Number.isFinite(start)) throw new Error(`${s.code} の after と表示順を確認してください。`);
@@ -157,7 +160,7 @@ function roadmap(d: Dashboard, { marker, due }: ReturnType<typeof milestoneDate>
     const active = s.goal.status === "active";
     const bar = `<span class="rm-track" aria-hidden="true">
       <span class="rm-bar${active ? " active" : ""}" style="left:${start}%;width:${width}%">
-      <span class="rm-fill" style="width:${fraction * 100}%"></span>${s.number === 1 ? marker : ""}</span></span>`;
+      <span class="rm-fill" style="width:${fraction * 100}%"></span>${marker}</span></span>`;
     const trend = burnup(s, d.history, passed);
     const action = s.total ? `Issue <span class="rm-remaining">残り </span>${s.total - s.closed}` : "推移を見る";
     const button = s.total || trend
@@ -165,7 +168,7 @@ function roadmap(d: Dashboard, { marker, due }: ReturnType<typeof milestoneDate>
       : '<span class="rm-zero">Issue なし</span>';
     const top = `<label class="rm-body" for="cap-${s.code}"><span class="rm-name" title="${escape(s.goal.title)}"><span class="rm-code">${s.code}</span>${name}</span>${bar}</label>
       ${trend?.delta ?? ""}
-      <span class="rm-right">${s.number === 1 ? due : ""}<label class="rm-req${active ? " active" : ""}" for="cap-${s.code}">${s.counted} / ${s.reqTotal} REQ</label>${button}</span>`;
+      <span class="rm-right">${due}<label class="rm-req${active ? " active" : ""}" for="cap-${s.code}">${s.counted} / ${s.reqTotal} REQ</label>${button}</span>`;
     return `<article class="rm-item${s.goal.status === "planned" ? " planned" : ""}" data-stage="${s.code}">${s.total || trend
       ? `<details><summary class="rm-top">${top}</summary>${trend?.chart ?? ""}${s.total ? stageIssues(s) : ""}</details>`
       : `<div class="rm-top">${top}</div>`}${rest(d, s)}</article>`;
@@ -173,12 +176,12 @@ function roadmap(d: Dashboard, { marker, due }: ReturnType<typeof milestoneDate>
   const numerator = passed ? "確かめ済みの要件（REQ）" : "人が確かめた要件と、テストか規則がある要件";
   const ratio = `「${numerator} / 全部の要件」`;
   const note = passed ? "人が確かめた要件も含めます。" : "テストと規則の合否だけが未確認です。";
-  const later = d.board.stages.slice(1);
-  const dates = later.every(s => s.due === "未定") ? `${later[0].code}〜${later.at(-1)?.code} の期日は未定です。` : "";
-  const order = marker ? "棒は先に終える目的ほど左にあり、M1 の赤い縦線は今日です。" : "棒は先に終える目的ほど左にあります。";
+  const later = d.board.stages.slice(1).filter(s => s.goal.status !== "done");
+  const undated = later.length && later.every(s => s.due === "未定") ? `${later[0].code}〜${later.at(-1)?.code} の期日は未定です。` : "";
+  const order = dates[0].marker ? "棒は先に終える目的ほど左にあり、M1 の赤い縦線は今日です。" : "棒は先に終える目的ほど左にあります。";
   return `<section id="roadmap" class="block"><div class="sec-top"><h2>ロードマップ</h2>
     <span>全ゴール（${d.board.reqTotal} REQ）</span></div>
-    <p class="guide"><span class="wide-only">数字は${ratio}、青はその割合です。</span><span class="compact-only">数字と棒は${ratio}です。</span>${note}<span class="wide-only">${order}</span>${dates}</p>
+    <p class="guide"><span class="wide-only">数字は${ratio}、青はその割合です。</span><span class="compact-only">数字と棒は${ratio}です。</span>${note}<span class="wide-only">${order}</span>${undated}</p>
     <div class="roadmap">${rows.join("")}</div>
     <p class="cap-guide">目的名か分数で下の<a href="#capabilities">できること地図</a>を絞り込みます。Issue を押すと一覧が開きます。期日がある進行中の目的では、一覧の前に要件の推移を表示します。「残りの要件」を押すと、要件の文と残っている理由が開きます。</p></section>`;
 }
@@ -317,18 +320,18 @@ function premises(d: Dashboard, hasMarker: boolean) {
       <p>その週にマージした PR ごとに、マージまでに承認・コメント・変更要求のレビューが付いたコミットを 1 往復ずつ数えます。レビューがない PR は 0 回です。コミットや提出時刻が不明なら、その週の平均は欠測です。</p>
       <p>「管理者の対応待ち」の判断と週ごとの判断待ちには kind:decision の付いた Issue を数えます。kind:deferred（先送り）も付いている場合は除きます。</p>
       <p>「判断待ち 最長」は各週末に判断を待っていた最も古い Issue の作成からの経過日数です。現在のラベルと作成・終了時刻を使うため、ラベルの変更や再開前の期間は再現できません。</p>
-      <p>経過日数は 24 時間を 1 日とします。M1 のスライスのペースは開いている親の件数を今日から期日までの日付の差で割り、小数第 1 位に切り上げます。</p>
+      <p>経過日数は 24 時間を 1 日とします。M1 が終わるまで、スライスのペースは開いている親の件数を今日から期日までの日付の差で割り、小数第 1 位に切り上げます。</p>
     </details>`;
 }
 
 export function html(data: Dashboard): string {
-  const date = milestoneDate(data.board.stages[0], data.now);
+  const dates = data.board.stages.map(s => milestoneDate(s, data.now));
   const map = capabilities(data);
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
   <title>ロードマップ ・ whyline</title><style>${styles}${map.css}</style></head>
-  <body><main>${status(data)}${requests(data)}${roadmap(data, date)}${map.body}${details(data)}${premises(data, !!date.marker)}
+  <body><main>${status(data)}${requests(data)}${roadmap(data, dates)}${map.body}${details(data)}${premises(data, !!dates[0].marker)}
   <footer>${localTime(data.now)} 集計　<a href="${webUrl}/issues/${pinnedIssue}">固定 Issue #${pinnedIssue}</a> ・ <a href="${webUrl}/blob/main/ledger/goals.cue">目標と期日</a></footer>
   </main></body></html>`;
 }

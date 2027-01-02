@@ -7,16 +7,21 @@ import { development, pages, pinnedIssue, readIssues, roadmap } from "../../modu
 const title = "ロードマップ";
 const marker = "<!-- whyline:roadmap -->";
 
+/** 進行中の目的だけの件数と期日。終わった目的の期日は、過ぎると遅れに見えるので書かない。 */
+export function underway(stages: ReturnType<typeof roadmap>["stages"]): string {
+  return stages.filter(s => s.goal.status === "active").map(({ code, total, closed, due }) =>
+    `${code} では ${total} 件のうち ${closed} 件が閉じました。${due === "未定" ? "" : `期日は ${due} です。`}`).join("");
+}
+
 function render(api: Api, issues: Issue[]): string {
   const { stages, progress, open } = roadmap(api, issues);
-  const m1 = stages[0];
   const rows = stages.map(({ id, code, number, goal, closed, total, due }) =>
     `| [${code}](${webUrl}/milestone/${number}) | ${goal.title}（${id}） | ${goal.status} | ${closed} / ${total} | ${due} |`);
   const children = progress.map(({ name, parent, completed, total }) =>
     `| ${name}（#${parent.number}） | ${completed} / ${total} |`);
   return [
     `[ロードマップを開く](${pages}) — 管理者の対応待ち、次に着手できる Issue、依存と週ごとの指標`,
-    "", `M1 では ${m1.total} 件のうち ${m1.closed} 件が閉じました。期日は ${m1.due} です。開発者体験は残り ${open} 件です。`,
+    "", `${underway(stages)}開発者体験は残り ${open} 件です。`,
     "", "<details><summary>段階とスライスの集計</summary>", "",
     "## 本機能", "",
     "| 段階 | GOAL | 状態 | 閉じた Issue / 全件 | 期日 |", "| --- | --- | --- | ---: | --- |", ...rows,

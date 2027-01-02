@@ -116,6 +116,7 @@ summary { cursor:pointer; }
 .limit-trend figcaption { margin-bottom:var(--space-md); }
 .rm-right { display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:var(--space-xxs) var(--space-lg); padding-right:var(--space-xs); }
 .rm-due { color:var(--today); font-weight:600; }
+.rm-due.done { color:var(--ok); }
 .rm-req.active { font-weight:700; color:var(--text); }
 .rm-iss-btn { display:inline-flex; align-items:center; gap:var(--button-inset); color:var(--text); }
 .rm-chev { font-size:var(--type-label); }

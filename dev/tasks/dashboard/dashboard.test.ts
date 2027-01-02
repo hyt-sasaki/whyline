@@ -122,6 +122,28 @@ test("見出し、2 レーンとマイルストーンのない Issue を表示�
   assert.match(text(html({ ...dated, now: Date.parse("2026-12-27T15:00Z") })), /期日を 1 日過ぎ/);
 });
 
+test("終わった目的は、期日の前でもあとでも「完了」だけを出し、ほかの目的の期日を消さない", () => {
+  const [m1, m15, ...rest] = current.board.stages;
+  const done = <S extends typeof m1>(s: S) => ({ ...s, goal: { ...s.goal, status: "done" } });
+  const show = (stages: typeof current.board.stages, at: string) => {
+    const out = html({ ...current, now: Date.parse(at), board: { ...current.board, stages } });
+    const row = (code: string) => text(out.split(`data-stage="${code}">`)[1].split("</summary>")[0].split("</article>")[0]);
+    return { out, row };
+  };
+  const dated = { ...m1, due: "2026-12-27" };
+  for (const at of ["2026-12-22T03:00Z", "2026-12-26T15:00Z", "2026-12-30T03:00Z"]) {
+    const { out, row } = show([done(dated), m15, ...rest], at);
+    assert.match(row("M1"), /^M1 定義ファイルと検査 完了 \d+ \/ \d+ REQ Issue 残り/);
+    assert.match(text(out), /M1 のスライス M1 は完了しました。 M1 の Issue は/);
+    assert.doesNotMatch(out.slice(out.indexOf("<body>")), /class="rm-now"|赤い縦線|M1 の期日|超過/);
+    assert.match(text(out), /M1.5〜M6 の期日は未定です。/);
+  }
+  const { out, row } = show([dated, done(m15), ...rest], "2026-12-22T03:00Z");
+  assert.match(row("M1.5"), /^M1.5 ほかのリポジトリで使う 完了 /);
+  assert.match(row("M1"), /期日 12\/27（あと 5 日）/);
+  assert.match(text(out), /M2〜M6 の期日は未定です。/);
+});
+
 test("全 9 帯で閉じた子、作業中、未着手を分け、親と子、関連 PR をリンクする", () => {
   assert.deepEqual(current.slices.map(s => [s.parent.number, s.completed, s.working, s.todo]), [
     [8, 2, 0, 0], [9, 1, 1, 2], [10, 0, 0, 2], [11, 0, 0, 2], [12, 0, 0, 0],
