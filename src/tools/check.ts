@@ -71,7 +71,7 @@ export async function check(args: string[]) {
       skipped = [mixedCheck, unclassifiedCheck, ...Object.keys(ledger.kinds).length ? [] : [prefixCheck]];
     } else if (classes.state === "removed") {
       const { rows, changed } = classes;
-      const shown = rows.map((file) => `git show ${committed.fork}:${file}`).join("、");
+      const shown = rows.map((file) => `git show ${committed.fork}:./${file}`).join("、");
       violations.push({
         rule: "SPEC-5tdj", id: "paths",
         message: "比較元のコミットにあったパスの分類（paths）が、手元に 1 行もありません。検査側と実装側を同じ差分で変えても、止まらなくなります。",
