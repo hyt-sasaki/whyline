@@ -142,8 +142,8 @@ test("両方のエージェントに入れたリポジトリを CI でクロー�
   git(cwd, "clone", "-q", "--no-local", cwd, clone);
 
   const sample = readFileSync(join(source, "config/layers/example.test.ts"), "utf8");
-  // コマンドは、文の途中にあっても、1 行に 1 つでもよい。
-  const commands = [...sample.matchAll(/^\/\/.*mise exec -- apm ([\x20-\x7e]*[\x21-\x7e])/gm)].map(([, command]) => command);
+  // 文の途中にあっても、1 行にいくつあっても読む。
+  const commands = [...sample.matchAll(/mise exec -- apm ([\x20-\x7e]*[\x21-\x7e])/g)].map(([, command]) => command);
   assert.notEqual(commands.length, 0, "サンプルのコメントに、CI で動かすコマンドがない");
   for (const command of commands) apm(clone, command.split(" "), { CI: "true" });
   assert.ok(existsSync(join(clone, "apm_modules")));
