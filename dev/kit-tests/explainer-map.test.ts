@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { checksLevel, figure } from "../../apm/.apm/skills/whyline-explainer/scripts/figure.ts";
 import { map, places } from "../../apm/.apm/skills/whyline-explainer/scripts/map.ts";
+import { readSource } from "../../apm/.apm/skills/whyline-explainer/scripts/source.ts";
 import { headings, weakened, type Change, type Weakened } from "../../apm/.apm/skills/whyline-explainer/scripts/weakened.ts";
 
 const where = places([], ["tools"]);
@@ -99,9 +100,16 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
     ["中で test.skip(条件, 理由) を呼ぶ", found({ [file]: { before: 'test("値", () => { run(); });\n', after: 'test("値", () => { test.skip(slow, "遅い"); run(); });\n' } }),
       { skipped: here("値", "（skip、1 行）"), changed: here("値") }],
     ["印を変数で付ける", edited(swap('"足し算", ()', '"足し算", { skip: slow }, ()')), { skipped: here("足し算", "（skip、3 行）"), changed: here("足し算") }],
-    ["改行で文を終わらせて、assert を動かなくする", found({ [file]: {
+    ["return の後ろで改行して、assert を動かなくする", found({ [file]: {
       before: 'test("値", () => {\n  return assert.equal(run(), 1);\n});\n', after: 'test("値", () => {\n  return\n  assert.equal(run(), 1);\n});\n',
     } }), { changed: here("値") }],
+    ["セミコロンを書かないコードでも、return の後ろで改行して、assert を動かなくする", found({ [file]: {
+      before: 'test("値", () => {\n  const f = () => { return assert.equal(run(), 1) }\n  f()\n})\n', after: 'test("値", () => {\n  const f = () => { return\n assert.equal(run(), 1) }\n  f()\n})\n',
+    } }), { changed: here("値") }],
+    ["別のファイルに移して飛ばす", found({ "dev/a.test.ts": { before: 'test("値", f);\n', after: "" }, "dev/b.test.ts": { before: "", after: 'test.skip("値", f);\n' } }),
+      { skipped: ["dev/b.test.ts「値」（skip、1 行）"] }],
+    ["条件を付けて飛ばす", found({ [file]: { before: 'test("値", f);\n', after: 'test.skipIf(slow)("値", f);\n' } }), { skipped: here("値", "（skipIf、1 行）"), changed: here("値") }],
+    ["中の手順を変える", found({ [file]: { before: 'test("値", () => { test.step("手順", () => { a(); }); });\n', after: 'test("値", () => { test.step("手順", () => {}); });\n' } }), { changed: here("値") }],
     ["違反の例を消す", found({ "tests/data/bad.json": { before: "{}\n" } }), { deletedFiles: ["tests/data/bad.json（1 行）"] }],
     ["共通の準備を変える", found({ "acceptance/run.ts": { before: "a", after: "b" }, "spec/help.js": { before: "<a/>", after: "<b/>" } }),
       { shared: ["acceptance/run.ts", "spec/help.js"] }],
@@ -128,6 +136,8 @@ test("コメント、字下げ、足しただけのテスト、移しただけ�
   const tidy = swap("  assert.equal(run(1), 2);", "    // 説明\n    assert.equal(\n      run(1), 2);");
   assert.deepEqual(edited(swap('"足し算", ()', '"足し算", { skip: false, todo: undefined }, ()')), { changed: here("足し算") });
   assert.deepEqual(found({ [file]: { before: 'run()\ntest("値", () => { run() })\n', after: 'run();\n\ntest("値", () => {\n  run();\n});\n' } }), {});
+  const nested = "x(`${f(() => { return 1 })}`);";
+  assert.equal(readSource("a.ts", nested).plain(0, nested.length), nested);
   assert.deepEqual(found({ ".gitignore": { before: "a\r\n!b\r\n", after: "a\n!b\n" } }), {});
   assert.deepEqual(edited(tidy + 'test("引き算", () => { assert.equal(run(0), /a/.test("a")); });\n'), {});
   assert.deepEqual(found({ [file]: { before: source }, "dev/b.test.ts": { after: source } }), { deletedFiles: [`${file}（dev/b.test.ts に移した）`] });
@@ -139,16 +149,16 @@ test("要点の図の枠は、消した、飛ばした、隠した検査の名�
   const changes = new Map<string, Change>([
     ...gone.map((path, i): [string, Change] => [path, { before: `test("題名 ${i}", () => {});\n` }]),
     [file, { before: source, after: swap('test("足し算"', 'test.skip("足し算"').replace('"外側"', '"外がわ"') }],
-    ["dev/old.test.ts", { before: 'test("移す", () => { run(); });\n' }], ["dev/new.test.ts", { after: 'test("移す", () => { run(); });\n' }],
+    ["dev/old.test.ts", { before: 'test("移す", () => { run(); });\n' }], ["dev/new.test.ts", { after: 'test("移す", () => { run(); });\n' }], ["dev/old2.test.ts", { before: 'test("移す", () => { run(); });\n' }],
     [".gitignore", { before: "", after: "acceptance/<a>.test.ts\n" }],
     ["tools/a.rq", { before: "a" }],
   ]);
   // 動かない場所に移したテストは、消したのと同じ。
-  const unused = [["dev/away.test.ts", "docs/away.ts"], ["tests/a/fail.json", "docs/fail.json"]];
+  const unused = [["dev/away.test.ts", "docs/away.ts"], ["tests/a/fail.json", "docs/fail.json"], ["tests/test_a.py", "tests/test_a.py.bak"], ["tests/test_b.py", "tests/b.py"]];
   for (const [from, to] of unused) changes.set(from, { before: `// ${from}\n` }).set(to, { after: `// ${from}\n` });
   const found = checks(changes);
   assert.deepEqual(found.gone.sort(), [...gone.map(path => `${path}（1 行）`), `${file}「足し算」（skip、3 行）`, "acceptance/&lt;a&gt;.test.ts（.gitignore）", "tools/a.rq",
-    ...unused.map(([from, to]) => `${from}（${to} に移した）`)].sort());
+    "dev/old2.test.ts（1 行）", ...unused.map(([from, to]) => `${from}（${to} に移した）`)].sort());
   assert.match(found.html, /移したファイル、題名だけを変えたテスト：3 件/);
   assert.doesNotMatch(found.html, /消した・飛ばした・隠したテスト：なし/);
   assert.match(found.html, /この図にないファイル：2（docs\/away\.ts、docs\/fail\.json）</);
@@ -160,6 +170,8 @@ test("比べられないものがあれば、名前を示し、「なし」と�
   const cases: [ReturnType<typeof checks>, string[]][] = [
     [odd(wrapped.replace('check("値", () => { run(); });\n', "")), [`${file}（読み方が分からない書き方のテストがある）`]],
     [odd(wrapped.replace('each(rows)("中", () => {});', "")), [`${file}「組」（読み方が分からない書き方のテストがある）`]],
+    ...['all.testEach("値", () => {});', 'rows.each(a)("値", () => {});', "test(() => {});", 'Deno.test({ name: "値", fn });'].map((text): [ReturnType<typeof checks>, string[]] =>
+      [checks(new Map([[file, { before: `${text}\n`, after: "" }]])), [`${file}（読み方が分からない書き方のテストがある）`]]),
     [checks(new Map([["tests/broken.js", { before: "a", after: "(" }]])), ["tests/broken.js の構文を読めません: "]],
   ];
   for (const [{ html, changed }, names] of cases) {
@@ -238,7 +250,7 @@ test("要件と決定は、足した、変えた、消した ID と、外れた�
 
 test("テストを見つけられなければ 0 件とせず、場所を渡すと数える。JavaScript と TypeScript のほかは、飛ばしたかを読めないと示す", (t) => {
   const commit = repository(t);
-  commit({ "a.py": "", "checks/one.py": "def test_one(): pass\n", "ci/run.sh": "a" });
+  commit({ "a.py": "", "ledger/accounts.csv": "", "checks/one.py": "def test_one(): pass\n", "ci/run.sh": "a" });
   commit({ "checks/one.py": "def test_one(): skip()\n", "ci/run.sh": "b" });
   const missing = map("HEAD~", "HEAD");
   assert.match(levelsOf(missing.html)["検査"].body, /テストを見つけられない.*--tests/);
@@ -255,6 +267,6 @@ test("テストと検査の設定を、よくある名前で見分ける", () =>
   const { test: isTest, setting } = places([], []);
   for (const path of ["test/a.py", "src/__tests__/a.js", "a.spec.tsx", "pkg/a_test.go", "tests/test_a.py", "test_a.py", "acceptance/a.sh"]) assert.ok(isTest(path), path);
   for (const path of ["src/latest.ts", "contest/a.py", "src/test.ts", "attest_a.py"]) assert.ok(!isTest(path), path);
-  for (const path of [".github/workflows/a.yml", "package.json", "a/tsconfig.json", "mise.toml"]) assert.ok(setting(path), path);
-  for (const path of ["tests/package.json", "src/my-package.json"]) assert.ok(!setting(path), path);
+  for (const path of [".github/workflows/a.yml", "package.json", "a/tsconfig.json", "mise.toml", "pytest.ini", "pyproject.toml", "tox.ini", "setup.cfg", "web/vitest.config.ts", "vitest.workspace.ts", "jest.config.mjs", "playwright.config.ts", "cypress.config.js"]) assert.ok(setting(path), path);
+  for (const path of ["tests/package.json", "src/my-package.json", "src/jest.config", "src/my-jest.config.ts", "src/vitest.ts"]) assert.ok(!setting(path), path);
 });
