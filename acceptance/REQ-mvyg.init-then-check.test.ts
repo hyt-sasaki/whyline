@@ -1,24 +1,17 @@
 // REQ-mvyg: in an empty repository, `whyline init` lays out the template, and `mise run check` passes with nothing added.
 // The repository comes from `mise run sandbox --keep`, which installs the kit from its packed tarball and runs init.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, rmSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
-import { KIT, which } from "./run.ts";
+import { KIT, mise } from "./run.ts";
 
-function mise(cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env) {
-  const r = spawnSync("mise", args, { cwd, env, encoding: "utf8", timeout: 120_000 });
-  const lines = (r.stdout ?? "").split("\n").map((l) => l.trim()).filter((l) => l !== "");
-  return { status: r.status, lines, out: `${r.stdout}\n${r.stderr}` };
-}
+const lastLine = (stdout: string) => stdout.trim().split("\n").at(-1)!.trim();
 
 test("空のリポジトリで init を実行すると、何も足さなくても mise run check が通る", (t) => {
-  assert.ok(which("mise"), "mise is not on PATH");
-
-  const sandbox = mise(KIT, ["run", "sandbox", "--keep"]);
+  const sandbox = mise(KIT, "run", "sandbox", "--keep");
   assert.equal(sandbox.status, 0, sandbox.out);
-  const dir = sandbox.lines.at(-1) ?? "";
+  const dir = lastLine(sandbox.stdout);
   assert.ok(dir && existsSync(join(dir, ".git")), `the last line should be the kept repository's path:\n${sandbox.out}`);
   t.after(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -32,9 +25,8 @@ test("空のリポジトリで init を実行すると、何も足さなくて�
   assert.ok(existsSync(ledger) && readdirSync(ledger).some((f) => f.endsWith(".cue")), "init should place ledger/*.cue");
 
   // A person trusts the new mise.toml once; nothing else is added.
-  const trusted = [dir, process.env.MISE_TRUSTED_CONFIG_PATHS].filter(Boolean).join(delimiter);
-  const check = mise(dir, ["run", "check"], { ...process.env, MISE_TRUSTED_CONFIG_PATHS: trusted });
+  const check = mise(dir, "run", "check");
   assert.equal(check.status, 0, check.out);
-  const summary = JSON.parse(check.lines.at(-1) ?? "{}") as { violations?: number };
+  const summary = JSON.parse(lastLine(check.stdout)) as { violations?: number };
   assert.equal(summary.violations, 0, check.out);
 });

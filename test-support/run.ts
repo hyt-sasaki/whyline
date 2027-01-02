@@ -88,6 +88,24 @@ export function which(name: string): string | undefined {
   return undefined;
 }
 
+/**
+ * Run mise in a repository made by `whyline init`, as a person does after trusting its mise.toml once.
+ * mise.toml may call whyline from node_modules/.bin or from PATH (#633). Both are the repository's own copy, never a download.
+ */
+export function mise(cwd: string, ...args: string[]): { status: number | null; stdout: string; stderr: string; out: string } {
+  assert.ok(which("mise"), "mise is not on PATH");
+  const { status, stdout, stderr } = spawnSync("mise", args, {
+    cwd, encoding: "utf8", timeout: 120_000,
+    env: {
+      ...process.env,
+      PATH: [join(cwd, "node_modules/.bin"), process.env.PATH].join(delimiter),
+      MISE_DISABLE_TOOLS: "github:hyt-sasaki/whyline",
+      MISE_TRUSTED_CONFIG_PATHS: [cwd, process.env.MISE_TRUSTED_CONFIG_PATHS].filter(Boolean).join(delimiter),
+    },
+  });
+  return { status, stdout, stderr, out: `${stdout}\n${stderr}` };
+}
+
 /** A PATH that has git but no cue. */
 export function pathWithoutCue(...alsoLink: string[]): string {
   const bin = tempDir("bin");

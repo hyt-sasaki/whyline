@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 type Edit = { path: string; deletion?: boolean };
@@ -67,4 +68,17 @@ export function notifyBeforeTool(additionalContext: string) {
 
 export function notifyAfterEdit(additionalContext: string) {
   return JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext } });
+}
+
+/** deny と notifyBeforeTool の出力を読む。 */
+export function beforeToolAnswer(output: string): { denied?: string; notice?: string } {
+  const { hookSpecificOutput } = JSON.parse(output) as { hookSpecificOutput: { permissionDecisionReason?: string; additionalContext?: string } };
+  return { denied: hookSpecificOutput.permissionDecisionReason, notice: hookSpecificOutput.additionalContext };
+}
+
+/** 同じ呼び出しを渡して、フックを別のフォルダーで動かす。args は Node.js への引数。 */
+export function runHook(cwd: string, args: string[], call: Hook) {
+  // The compile cache can be outside the permissions in args.
+  const env = { ...process.env, NODE_COMPILE_CACHE: undefined };
+  return spawnSync(process.execPath, args, { cwd, env, input: JSON.stringify(call), encoding: "utf8" });
 }
