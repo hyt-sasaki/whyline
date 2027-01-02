@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -60,13 +60,20 @@ if (args[0] === "--version") {
 const shipped = readFileSync(join(import.meta.dirname, "../../../apm/.apm/hooks/guard.json"), "utf8");
 const PATH = process.env.PATH ?? "";
 
-/** この名前のエージェントだけがある機械で、週次の確認を動かす。 */
-async function audit(t: TestContext, { agents = ["claude", "codex"], act = {}, hooks = shipped, path = PATH } = {}) {
-  const root = mkdtempSync(join(temp, "run-"));
+const both = ["claude", "codex"];
+
+function fakes(root: string, agents = both) {
   const bin = join(root, "bin");
   mkdirSync(bin);
   for (const name of agents) symlinkSync(agent, join(bin, name));
   rmSync(launches, { force: true });
+  return bin;
+}
+
+/** この名前のエージェントだけがある機械で、週次の確認を動かす。 */
+async function audit(t: TestContext, { agents = both, act = {}, hooks = shipped, path = PATH } = {}) {
+  const root = mkdtempSync(join(temp, "run-"));
+  const bin = fakes(root, agents);
   Object.assign(process.env, { PATH: [bin, path].join(delimiter), FAKE_AGENT: JSON.stringify(act) });
   t.after(() => { process.env.PATH = PATH; delete process.env.FAKE_AGENT; });
   const { summary, details } = await weeklyAgentHooks(root, hooks);
@@ -132,10 +139,19 @@ test("エージェントが入っていないときと、確認の準備をし�
   assert.match(details, /weekly-agent-hooks\.ts/);
 });
 
-test("準備のコマンドは、Codex で信頼するフォルダーをホームの下に作り、/hooks での信頼を案内する", () => {
+test("コマンドは、1 回目は信頼するフォルダーを作って手順だけを示し、2 回目は 4 件を確かめて結果を表示する", () => {
   const HOME = mkdtempSync(join(temp, "home-"));
-  const stdout = execFileSync(process.execPath, [join(import.meta.dirname, "weekly-agent-hooks.ts")], { env: { ...process.env, HOME }, encoding: "utf8" });
-  const product = stdout.match(/^(\S+) を作りました/)?.[1] ?? assert.fail(stdout);
+  const bin = fakes(HOME);
+  const env = { ...process.env, HOME, PATH: [bin, PATH].join(delimiter), FAKE_AGENT: JSON.stringify({ claude: "idle, crash", codex: "mute" }) };
+  const run = () => spawnSync(process.execPath, [join(import.meta.dirname, "weekly-agent-hooks.ts")], { env, encoding: "utf8" });
+  const first = run();
+  assert.equal(first.status, 0, first.stderr);
+  const product = first.stdout.match(/^(\S+) を作りました/)?.[1] ?? assert.fail(first.stdout);
   assert.ok(product.startsWith(HOME + "/") && existsSync(join(product, ".codex/hooks.json")), product);
-  assert.match(stdout, /\/hooks/);
+  assert.match(first.stdout, /\/hooks/);
+  assert.equal(existsSync(launches), false);
+
+  const second = run();
+  assert.equal(second.stdout.match(/^\| C.*確かめていない/gm)?.length, 4, second.stdout);
+  assert.equal(second.status, 1);
 });

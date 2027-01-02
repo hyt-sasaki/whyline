@@ -10,7 +10,7 @@ import { inline } from "../../modules/github/markup.ts";
 const kit = join(import.meta.dirname, "../../..");
 // Codex はフックの信頼をフォルダーの場所ごとに覚えるので、毎週同じ場所を使う。
 const home = join(homedir(), ".cache/whyline-agent-hooks");
-const prepare = "mise exec -- node dev/tasks/weekly/weekly-agent-hooks.ts";
+const command = "mise exec -- node dev/tasks/weekly/weekly-agent-hooks.ts";
 
 const edited = "acceptance/sample.test.ts";
 const touched = "hook-check.txt";
@@ -132,7 +132,7 @@ export async function weeklyAgentHooks(root = home, hooks = shipped()) {
   if (!existsSync(root)) {
     return {
       summary: ["フックの確認　確かめていない（準備していない）"],
-      details: `${heading}\n\n確かめていません。この機械で \`${prepare}\` を 1 回動かし、表示の手順を済ませてください。`,
+      details: `${heading}\n\n確かめていません。claude と codex にログインした機械で \`${command}\` を動かすと、準備の手順を表示します。準備のあとにもう一度動かすと、4 件の結果を表示します。`,
     };
   }
   const dir = join(realpathSync(root), "product");
@@ -146,11 +146,23 @@ export async function weeklyAgentHooks(root = home, hooks = shipped()) {
   };
 }
 
+// 1 回目は準備だけをする。2 回目からは、週次点検を待たずに 4 件を確かめる。
 if (import.meta.main) {
   const dir = join(home, "product");
-  writeProduct(dir, shipped());
-  console.log(`${dir} を作りました。次の週次点検から、ここで Claude Code と Codex を 2 回ずつ動かします。利用枠を使います。
+  const trust = `${dir} で codex を開き、フォルダーを信頼し、/hooks で PreToolUse のフックを信頼してください。`;
+  if (existsSync(home)) {
+    const { summary, details } = await weeklyAgentHooks();
+    console.log(details);
+    if (summary.length) {
+      console.error(`止まったと確かめられなかったものがあります。フックを信頼していないときは、${trust}`);
+      process.exitCode = 1;
+    }
+  } else {
+    writeProduct(dir, shipped());
+    console.log(`${dir} を作りました。
 1. claude と codex にログインしてください。
-2. このフォルダーで codex を開き、フォルダーを信頼し、/hooks で PreToolUse のフックを信頼してください。
-やめるときは ${home} を消してください。`);
+2. ${trust}
+3. 同じコマンドをもう一度動かしてください。Claude Code と Codex を 2 回ずつ動かし、結果を表示します。利用枠を使います。
+この機械で週次点検を動かすときも、毎回確かめます。やめるときは ${home} を消してください。`);
+  }
 }
