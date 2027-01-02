@@ -104,9 +104,17 @@ import (
 	checked_by: [...(#ReqID | #SpecID | #ViewID)] | *[]
 	if status == "top" {rank: 1 | 2 | 3, checked_by: [_, ...]}
 }
-#Node: #Goal | #Group | #Req | #Spec | #Decision | #Characteristic
 
-nodes: [string]~(ID,_): #Node & {id: ID}
+// 種類は ID の接頭辞で決まる。#Goal | #Req … の「どれか」で書くと、誤りが 1 つでもあるときに、CUE は当てはまらない種類の分も並べ、原因を言わない。
+nodes: {
+	[=~"^GOAL-"]~(ID,_):                    #Goal & {id: ID}
+	[=~"^GROUP-"]~(ID,_):                   #Group & {id: ID}
+	[=~"^REQ-"]~(ID,_):                     #Req & {id: ID}
+	[=~"^SPEC-"]~(ID,_):                    #Spec & {id: ID}
+	[=~"^DEC-"]~(ID,_):                     #Decision & {id: ID}
+	[=~"^CHAR-"]~(ID,_):                    #Characteristic & {id: ID}
+	[!~"^(GOAL|GROUP|REQ|SPEC|DEC|CHAR)-"]: error("ID の先頭は GOAL-、GROUP-、REQ-、SPEC-、DEC-、CHAR- のどれかにしてください。")
+}
 
 // 実装待ちの印。REQ か SPEC ごとに ledger/pending/ に 1 ファイル置き、実装の PR が消す（REQ-8nye）。
 #Pending: [#ReqID | #SpecID]: true
