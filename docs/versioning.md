@@ -35,7 +35,7 @@ whyline のバージョンは [SemVer](https://semver.org/lang/ja/) に従いま
 - 人が読む文：違反の `message` と `fix`、標準エラー、`--text` の出力、`whyline route` の理由
 - 違反の数と並び順、`rule` に入る ID
 - `whyline route` がレビューの区分を選ぶ基準
-- スキルの文と手順
+- スキルの文と手順、スキルの `scripts/` にあるコマンドの名前、オプション、出力
 - 上に挙げていない、配布ファイルの中身と `apm_modules/hyt-sasaki/whyline/` の中のファイル
 
 使い方に関わる変更は、番号にかかわらず、リリースの説明文に書きます。
