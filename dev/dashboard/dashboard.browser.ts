@@ -98,7 +98,7 @@ await withCheckPage(async page => {
       const guide = width === 1100
         ? "数字は「確かめ済みの要件（REQ） / 全部の要件」、青はその割合です。人が確かめた要件も含めます。棒は先に終える目的ほど左にあり、M1 の赤い縦線は今日です。"
         : "数字と棒は「確かめ済みの要件（REQ） / 全部の要件」です。人が確かめた要件も含めます。";
-      assert.equal(await page.locator(".guide").innerText(), guide + "M2〜M6 の期日は未定です。");
+      assert.equal(await page.locator(".guide").innerText(), guide + "M1.5〜M6 の期日は未定です。");
       const visible = page.locator("#requests li:visible");
       assert.deepEqual(await visible.locator("a").evaluateAll(links => links.map(a => a.getAttribute("href")!.split("/").at(-1))), ["102", "60", "63"]);
       const closed = await page.evaluate(readability);
@@ -132,7 +132,7 @@ await withCheckPage(async page => {
       const opened = await page.evaluate(readability);
       assert.deepEqual(opened.sizes, closed.sizes);
       assert.ok(opened.minimumCode !== null, "コードの文字色を検査できません");
-      const bars = width === 1100 ? "6 行の軸" : "M1 の棒（M2〜M6 は 1 段）";
+      const bars = width === 1100 ? "7 行の軸" : "M1 の棒（M1.5〜M6 は 1 段）";
       console.log(`${colorScheme} ${width}px　初期 ${initial}px　全展開 ${expanded}px　${bars} ${left}〜${right}px　` +
         `文字と背景の最小比 ${closed.minimum.toFixed(2)} / ${opened.minimum.toFixed(2)}（全展開 ${opened.pairs} 組、code ${opened.minimumCode.toFixed(2)}）　` +
         "文字 5 段階　Tab・Enter・Space とフォーカス保持を確認");
@@ -149,7 +149,7 @@ await withCheckPage(async page => {
     assert.equal(unconfirmed, guide.replace("確かめ済みの要件（REQ）", "人が確かめた要件と、テストか規則がある要件")
       .replace("人が確かめた要件も含めます。", "テストと規則の合否だけが未確認です。"));
     await measure();
-    console.log(`${width}px　main check 成功 → 取得不可　6 行の分数は同じ（M1 は ${fractions[0]}）　${unconfirmed}`);
+    console.log(`${width}px　main check 成功 → 取得不可　7 行の分数は同じ（M1 は ${fractions[0]}）　${unconfirmed}`);
   }
   const capabilities = join(dir, "capabilities");
   const exampleMap = capabilityFixture();

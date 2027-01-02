@@ -6,13 +6,13 @@ type Snapshot = { table: PathTable; files: Set<string> };
 type Addition = { key: keyof PathTable; prefix: string; value: string; safe: boolean };
 type Rows = ReturnType<typeof rowChanges>;
 
-const keys = ["paths", "kinds"] as const;
+const keys = ["paths", "kinds", "reads"] as const;
 type TableFile = { text: string; table: PathTable };
 
 // Export the file on its own. Reading only the package's paths would hide a pending marker or requirement here.
 function onlyRows(text: string) {
   const table = readCueFile(text);
-  return table !== undefined && Object.keys(table).every((key) => key === "paths" || key === "kinds");
+  return table !== undefined && Object.keys(table).every((key) => keys.some((name) => name === key));
 }
 
 // Comments and layout do not count: adding a longer row makes cue fmt realign every other row. A string literal is one
@@ -54,7 +54,7 @@ function withoutOwnRows({ text, table }: TableFile, other: PathTable) {
   }).join("\n");
 }
 
-/** ledger/paths.cue の変更が、paths と kinds の行の足し引きだけか。 */
+/** ledger/paths.cue の変更が、paths、kinds、reads の行の足し引きだけか。 */
 export function onlyRowEdits(before: TableFile, after: TableFile) {
   return withoutOwnRows(before, after.table) === withoutOwnRows(after, before.table)
     && onlyRows(before.text) && onlyRows(after.text);
@@ -83,14 +83,14 @@ export function rowChanges(before: Snapshot, after: Snapshot, pure: boolean, inf
         if (key === "paths" && prefix === path && inferred.has(path)) return false;
         return match?.[1] === value;
       };
-      added.push({ key, prefix, value, safe: (previous === undefined || previous === "free") && baseFiles.every(unchanged) });
+      added.push({ key, prefix, value, safe: key !== "reads" && (previous === undefined || previous === "free") && baseFiles.every(unchanged) });
     }
     for (const [prefix, value] of Object.entries(from)) {
       if (Object.hasOwn(to, prefix)) {
         if (to[prefix] !== value) rewritten.add(prefix);
       } else {
         removed.add(prefix);
-        if (headFiles.some((path) => matchesPrefix(path, prefix))) removable = false;
+        if (key === "reads" || headFiles.some((path) => matchesPrefix(path, prefix))) removable = false;
       }
     }
   }
@@ -185,14 +185,14 @@ export function splitFix(
       const moved = (key: keyof PathTable) => Object.fromEntries([
         ...Object.entries(next.table[key]).filter(([p]) => !Object.hasOwn(own.before[key], p)), ...Object.entries(own.after[key]),
       ]);
-      next.table = { paths: moved("paths") as PathTable["paths"], kinds: moved("kinds") };
+      next.table = { paths: moved("paths") as PathTable["paths"], kinds: moved("kinds"), reads: moved("reads") as PathTable["reads"] };
     }
     for (const path of step.paths) {
       if (after.files.has(path)) next.files.add(path);
       else next.files.delete(path);
     }
     if (step.names.length) {
-      next.table = { paths: { ...next.table.paths }, kinds: { ...next.table.kinds } };
+      next.table = { paths: { ...next.table.paths }, kinds: { ...next.table.kinds }, reads: { ...next.table.reads } };
       for (const key of keys) {
         for (const p of step.names) {
           if (Object.hasOwn(after.table[key], p)) next.table[key][p] = after.table[key][p];
@@ -202,7 +202,7 @@ export function splitFix(
     }
     // SPEC-5tdj は分類を 0 行にする回を止めるので、その順は案内しない。
     if (losesPaths(from.table.paths, next.table.paths)) return;
-    const { unmatchedPrefixes, unclassified } = pathMismatches(next.table.paths, next.table.kinds, [...next.files]);
+    const { unmatchedPrefixes, unclassified } = pathMismatches(next.table.paths, { ...next.table.kinds, ...next.table.reads }, [...next.files]);
     if (unmatchedPrefixes.length || unclassified.size) return;
     const prev = from.table === before.table ? oldSide : sideClassifier(prefixesOf(from.table.paths), inferred);
     const now = next.table === from.table ? prev : sideClassifier(prefixesOf(next.table.paths), inferred);
@@ -239,7 +239,8 @@ export function splitFix(
   if (!steps) {
     // File changes with the same operation and matching prefixes move as one.
     const top = (p: string) => p.split("/", 1)[0];
-    const prefixes = prefixesOf({ ...before.table.paths, ...before.table.kinds, ...after.table.paths, ...after.table.kinds });
+    const prefixes = prefixesOf({ ...before.table.paths, ...before.table.kinds, ...before.table.reads,
+      ...after.table.paths, ...after.table.kinds, ...after.table.reads });
     const group = (p: string) => JSON.stringify([top(p), prefixes.find(([k]) => matchesPrefix(p, k))?.[0],
       before.files.has(p), after.files.has(p), rows?.inferred.has(p), files.get(p)]);
     const fine: Step[] = [];
