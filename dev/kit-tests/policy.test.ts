@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { workingFolder } from "../../src/external/agent-hook.ts";
 import { checkPolicy } from "../../src/external/opa.ts";
+import { hookAnswer } from "../external/agent-hooks.ts";
 
 const tools = join(import.meta.dirname, "../../src/tools");
 
@@ -41,7 +42,7 @@ test("コマンドのルールは、check も guard も policy/ の同じファ�
   const guard = (command: string, cwd: unknown = app) => {
     const { status, stdout } = run("guard.ts", { cwd, hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command } });
     assert.equal(status, 0, stdout);
-    return stdout && JSON.parse(stdout).hookSpecificOutput;
+    return stdout ? hookAnswer(stdout).hookSpecificOutput : undefined;
   };
 
   put("ledger/paths.cue", 'package ledger\npaths: {"policy/": "check", "ledger/": "contract", "words.json": "free"}\n');
@@ -52,11 +53,11 @@ test("コマンドのルールは、check も guard も policy/ の同じファ�
   execFileSync("git", ["init", "-qb", "main"], { cwd: root });
   commit();
   await evaluate("policy/data.json", "policy/more/data.yml");
-  assert.equal(guard("deploy && tail").permissionDecisionReason, "出荷は止めます\n末尾");
+  assert.equal(guard("deploy && tail")?.permissionDecisionReason, "出荷は止めます\n末尾");
 
   // A rule can read cwd, so a call without it is never judged in silence.
   for (const cwd of [undefined, null, ""]) assert.throws(() => workingFolder(cwd), /cwd がありません。/, String(cwd));
-  assert.match(guard("make", 5).additionalContext, /cwd がありません。$/);
+  assert.match(guard("make", 5)?.additionalContext ?? "", /cwd がありません。$/);
 
   // OPA reads only these names from a committed folder.
   renameSync(join(app, "policy/data.json"), join(app, "policy/words.json"));
@@ -70,10 +71,10 @@ test("コマンドのルールは、check も guard も policy/ の同じファ�
   const linked = run("check.ts");
   assert.equal(linked.status, 2);
   assert.match(linked.stderr, /policy\/data\.json は、リンクか/);
-  assert.match(guard("make").additionalContext, /policy\/data\.json は、リンクか/);
+  assert.match(guard("make")?.additionalContext ?? "", /policy\/data\.json は、リンクか/);
 
   // No policy/ means no rules, so nothing is said even about a broken call.
   rmSync(join(app, "policy"), { recursive: true });
   commit();
-  assert.equal(guard("make", null), "");
+  assert.equal(guard("make", null), undefined);
 });

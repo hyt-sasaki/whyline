@@ -3,9 +3,10 @@
 // rules that cannot be evaluated are SPEC-p8th.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { hookGroups } from "../dev/external/agent-hooks.ts";
 import { KIT, kitCopy, pathWithoutCue } from "./run.ts";
 import { guard, product, reason } from "./shell.ts";
 
@@ -45,9 +46,8 @@ test("whyline guard は、比較元のコミットの policy/ が拒否するコ
 test("このリポジトリの 2 つのエージェントのフックが、選んだルールで Bash のコマンドを拒否する", (t) => {
   const kit = kitCopy(t);
   for (const settings of [".claude/settings.json", ".codex/hooks.json"]) {
-    const groups: { matcher: string; hooks: { command: string }[] }[] =
-      JSON.parse(readFileSync(join(KIT, settings), "utf8")).hooks.PreToolUse;
-    const commands = groups.filter(({ matcher }) => new RegExp(matcher).test("Bash")).flatMap(({ hooks }) => hooks);
+    const groups = hookGroups(join(KIT, settings), "PreToolUse");
+    const commands = groups.filter(({ matcher }) => new RegExp(matcher ?? "").test("Bash")).flatMap(({ hooks }) => hooks);
     assert.equal(commands.length, 1, settings);
     const run = (command: string) => {
       const { status, stdout, stderr } = spawnSync("sh", ["-c", commands[0].command], {

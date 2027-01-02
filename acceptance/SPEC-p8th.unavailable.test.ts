@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { hookAnswer } from "../dev/external/agent-hooks.ts";
 import { check, pathWithoutCue } from "./run.ts";
 import { chosen, guard, product, type Answer } from "./shell.ts";
 
@@ -16,7 +17,7 @@ const git = (cwd: string, ...args: string[]) => {
 function notified({ status, stdout, stderr }: Answer, label: string) {
   assert.equal(status, 0, `${label}\n${stderr}`);
   assert.notEqual(stdout, "", `${label}: the agent should be told`);
-  const { hookEventName, additionalContext, ...rest } = JSON.parse(stdout).hookSpecificOutput;
+  const { hookEventName, additionalContext, ...rest } = hookAnswer(stdout).hookSpecificOutput;
   // No decision at all: Codex runs the command on "ask", and "allow" would skip the user's own prompt.
   assert.deepEqual({ hookEventName, rest }, { hookEventName: "PreToolUse", rest: {} }, label);
   assert.ok(typeof additionalContext === "string" && additionalContext.trim() !== "", label);

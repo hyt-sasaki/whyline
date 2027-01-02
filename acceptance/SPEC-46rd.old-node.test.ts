@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { before, test } from "node:test";
+import { hookAnswer } from "../dev/external/agent-hooks.ts";
 import { GOAL, GROUP, KIT, REQ, cliCopy, ledger, makeRepo } from "./run.ts";
 
 const CURRENT = process.versions.node;
@@ -35,7 +36,7 @@ before(() => {
 });
 
 function requireNode(version: string) {
-  const manifest = JSON.parse(readFileSync(join(KIT, "package.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(join(KIT, "package.json"), "utf8")) as object;
   writeFileSync(join(kit, "package.json"), JSON.stringify({ ...manifest, engines: { node: `>=${version}` } }));
 }
 
@@ -47,7 +48,7 @@ function guard(tool_name: string, tool_input: object) {
   const run = whyline(["guard"], JSON.stringify({ session_id: "s", cwd: repo, hook_event_name: "PreToolUse", tool_name, tool_input }));
   assert.equal(run.status, 0, run.stderr);
   assert.notEqual(run.stdout, "", "the agent should be told");
-  return JSON.parse(run.stdout).hookSpecificOutput;
+  return hookAnswer(run.stdout).hookSpecificOutput;
 }
 
 const edit = (path: string) => guard("Edit", { file_path: join(repo, path), old_string: "a", new_string: "b" });
@@ -91,7 +92,7 @@ test("Node.js が下限より古いと whyline guard は止めずにエージェ
   for (const [label, call] of Object.entries(calls)) {
     const { hookEventName, additionalContext, ...rest } = call();
     assert.deepEqual({ hookEventName, rest }, { hookEventName: "PreToolUse", rest: {} }, label);
-    assertBothVersions(additionalContext);
+    assertBothVersions(additionalContext ?? "");
   }
 
   requireNode(CURRENT);

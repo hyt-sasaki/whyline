@@ -6,6 +6,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
+import { hookAnswer } from "../dev/external/agent-hooks.ts";
 import { GOAL, KIT, REQ, GROUP, ledger, makeRepo, pathWithoutCue } from "./run.ts";
 
 // 状態を変えない場面は、このブランチを使い回す。
@@ -32,7 +33,7 @@ test("定義ファイルを読めないときは、編集のたびに理由を�
   const broken = implementationBranch();
   const opposite = broken.edit("rules/a.rq");
   // THEN 検査側の編集は止まる
-  assert.equal(JSON.parse(broken.guard(opposite).stdout).hookSpecificOutput.permissionDecision, "deny");
+  assert.equal(hookAnswer(broken.guard(opposite).stdout).hookSpecificOutput.permissionDecision, "deny");
 
   // WHEN 定義ファイルを読む cue がない
   const withoutCue = { PATH: pathWithoutCue() };
@@ -108,7 +109,7 @@ function implementationBranch() {
 function assertTold({ status, stdout, stderr }: Answer): string {
   assert.equal(status, 0, stderr);
   assert.notEqual(stdout, "", "エージェントに知らせるはず");
-  const { additionalContext, ...answer } = JSON.parse(stdout).hookSpecificOutput;
+  const { additionalContext, ...answer } = hookAnswer(stdout).hookSpecificOutput;
   assert.deepEqual(answer, { hookEventName: "PreToolUse" });
   assert.ok(typeof additionalContext === "string" && additionalContext.trim() !== "", stdout);
   return additionalContext;

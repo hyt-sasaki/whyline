@@ -7,7 +7,8 @@ import { GOAL, REQ, GROUP, check, ledger, makeRepo, violations, type Run } from 
 
 function assertSummary(run: Run, count: number) {
   // どの項目を持つかは SPEC-rjm1 のテストが確かめる。
-  assert.equal(JSON.parse(run.lines.at(-1) ?? "{}").violations, count);
+  const summary = JSON.parse(run.lines.at(-1) ?? "{}") as { violations: number };
+  assert.equal(summary.violations, count);
 }
 
 test("定義ファイルに違反がないと、終了コードは 0 で、集計の 1 行だけを出す", () => {

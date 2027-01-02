@@ -9,7 +9,7 @@ test("query impact は 1 行に 1 件、REQ の ID と受け入れテストの�
   const result = query(repo, "impact", "REQ-0001");
   assert.equal(result.status, 0, result.stderr);
   // REQ-00011.a.test.ts は REQ-0001 の名前で始まるが、ID のあとが . でないので含めない。
-  assert.deepEqual(result.lines.map((l) => JSON.parse(l)), [
+  assert.deepEqual(result.lines.map((l) => JSON.parse(l) as unknown), [
     { req: "REQ-0001", tests: ["acceptance/REQ-0001.a.test.ts", "acceptance/REQ-0001.b.test.ts"] },
   ]);
 });
@@ -17,7 +17,7 @@ test("query impact は 1 行に 1 件、REQ の ID と受け入れテストの�
 test("受け入れテストのない REQ は tests が空の配列になる", () => {
   const result = query(repo, "impact", "GROUP-0001");
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(result.lines.map((l) => JSON.parse(l)), [{ req: "REQ-0004", tests: [] }]);
+  assert.deepEqual(result.lines.map((l) => JSON.parse(l) as unknown), [{ req: "REQ-0004", tests: [] }]);
 });
 
 test("影響を受ける REQ がなければ何も出さずに 0 で終わる", () => {

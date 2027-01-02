@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { GOAL, GROUP, KIT, REQ, ledger, makeRepo } from "../../test-support/run.ts";
+import { hookAnswer } from "../external/agent-hooks.ts";
 import { hookTargets } from "../../src/kernel/edit-hook.ts";
 
 /** 検査側は rules/ と ledger/、実装側は src/ のリポジトリ。folder を渡すと、プロジェクトをその中に置く。 */
@@ -33,8 +34,8 @@ function guard(cwd: string, paths: string[], env: NodeJS.ProcessEnv = {}) {
     cwd, env: { ...process.env, ...env }, encoding: "utf8", timeout: 60_000, input: JSON.stringify(call(cwd, paths)),
   });
   assert.deepEqual({ status, stderr }, { status: 0, stderr: "" });
-  const { permissionDecision, permissionDecisionReason = "", additionalContext = "" } = JSON.parse(stdout).hookSpecificOutput;
-  return { permissionDecision, reason: permissionDecisionReason as string, notice: additionalContext as string };
+  const { permissionDecision, permissionDecisionReason = "", additionalContext = "" } = hookAnswer(stdout).hookSpecificOutput;
+  return { permissionDecision, reason: permissionDecisionReason, notice: additionalContext };
 }
 
 test("編集するファイルごとに、いちばん内側の worktree を選ぶ。同じリポジトリの worktree でなければ、別の worktree に数えない", (t) => {
