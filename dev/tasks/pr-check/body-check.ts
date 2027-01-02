@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { MarkedToken } from "marked";
 import { offlineCue } from "../../modules/external/cue.ts";
 import { changedFiles, gitOutput, localGit, mergeBase, noGitPrompt } from "../../modules/external/git.ts";
 import { graphql, isReplyUrl } from "../../modules/github/api.ts";
@@ -284,6 +285,36 @@ export async function timeWarning(body: string, date: Date, tasks: string[] = []
     (exception ? "2027-01-09（日本時間）までにマージする例外は #400（記録）と書けます。" : "");
 }
 
+const templatePath = ".github/pull_request_template.md";
+
+/** テンプレートにない、足りない、2 回ある、順が違う見出しと、その直し方。 */
+export async function headingProblems(body: string, template: string): Promise<string[]> {
+  const { marked } = await import("marked");
+  // Headings in comments, code blocks and quotes are not top-level tokens.
+  const read = (text: string) => (marked.lexer(text) as MarkedToken[]).flatMap((t, i, all) => {
+    if (t.type !== "heading" || t.depth !== 2) return [];
+    const note = all.slice(i + 1).find(next => next.type !== "space");
+    return [{ name: t.text, optional: note?.type === "html" && /この節を消|ときだけ残す/.test(note.raw) }];
+  });
+  const known = read(template);
+  if (!known.length) throw new Error(`${templatePath} に見出しがありません。`);
+  const names = read(body).map(({ name }) => name);
+  const order = known.map(({ name }) => name).filter(name => names.includes(name));
+  const written = [...new Set(names)];
+  const problems = written.filter(name => !order.includes(name)).map(name =>
+    `「## ${name}」はテンプレートにない見出しです。中身を近い節に移してください（作業の記録、測り方、commit の番号は「見てほしい所」）。小見出しにするなら「###」にします。`);
+  for (const { name, optional } of known) {
+    if (!optional && !names.includes(name)) problems.push(`「## ${name}」がありません。テンプレートと同じ位置に足してください。`);
+  }
+  for (const name of order) {
+    if (names.indexOf(name) !== names.lastIndexOf(name)) problems.push(`「## ${name}」が 2 回以上あります。1 つにまとめてください。`);
+  }
+  if (written.filter(name => order.includes(name)).join("\n") !== order.join("\n")) {
+    problems.push(`見出しの順がテンプレートと違います。${order.map(name => `「${name}」`).join("、")}の順に並べてください。`);
+  }
+  return problems;
+}
+
 async function check([number, ...extra]: string[]): Promise<void> {
   if (!/^[1-9][0-9]*$/.test(number) || extra.length) {
     console.error("使い方: mise run body:check <PR か Issue の番号>");
@@ -309,6 +340,14 @@ async function check([number, ...extra]: string[]): Promise<void> {
     } catch (error) {
       console.warn(`検査の時間を確認できませんでした。${error instanceof Error ? error.message + "\n" : ""}`
         + "PR の両コミットを取得し、mise run tests:time で対象のテストを確認してください。");
+    }
+  }
+  if (item.__typename === "PullRequest") {
+    try {
+      const template = gitOutput(["show", `refs/remotes/origin/main:${templatePath}`], gitOptions);
+      for (const problem of await headingProblems(item.body, template)) console.warn(`警告: ${problem}`);
+    } catch {
+      console.warn(`本文の見出しを確認できませんでした。git fetch origin main で手元を更新し、${templatePath} を確認してください。`);
     }
   }
   // 文書だけの PR では「要点」を求めない。番号の突き合わせは、explainer を載せるときに行う。

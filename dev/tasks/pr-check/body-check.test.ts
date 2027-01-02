@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { matchesPrefix, prefixesOf, readTable } from "../../../src/kernel/paths.ts";
-import { bodyIds, definedIds, pullMessages, readWordRules, timeWarning, wordMatches } from "./body-check.ts";
+import { bodyIds, definedIds, headingProblems, pullMessages, readWordRules, timeWarning, wordMatches } from "./body-check.ts";
 import { createRepo } from "./output-diff.ts";
 
 test("日本語の隣にある ID も拾い、一部だけ合う文字列と重複は拾わない", async () => {
@@ -27,6 +27,7 @@ test("コードの中の ID は、箇条書きや引用の中でも、バック�
 
 const words = ".yomiyasu-words/flag.txt";
 const patterns = ".yomiyasu-words/flag-patterns.txt";
+const template = ".github/pull_request_template.md";
 
 test("2 つの言葉の一覧の言葉を書くと、どの言葉も、本文の行番号と言い換えを付けて見つける", async () => {
   const { rules, warnings } = readWordRules();
@@ -142,6 +143,7 @@ function checker(t: TestContext, files: Record<string, string> = {}) {
   const cwd = join(dir, "repo");
   // Only origin/main has this CLI. The test commits carry route responses in their subjects.
   createRepo(cwd, { base: {
+    [template]: "## 消せる節\n<!-- なければこの節を消す。 -->\n",
     ...files,
     [words]: readFileSync(words, "utf8"),
     [patterns]: readFileSync(patterns, "utf8"),
@@ -318,6 +320,48 @@ test("config/instruction-rules.cue だけを変えた PR でも、本機能へ�
   const kind = prefixesOf(kinds).find(([prefix]) => matchesPrefix("config/instruction-rules.cue", prefix))?.[1] ?? "development";
   assert.equal(kind, "development");
   assert.match((await pullMessages("", [kind])).warning ?? "", /本機能への取り込み/);
+});
+
+test("テンプレートの見出しをすべて書いても、消してよい節をすべて消しても警告せず、残りのどの 1 つを消しても、その見出しを足すように知らせる", async () => {
+  const text = readFileSync(template, "utf8");
+  assert.deepEqual(await headingProblems(text.replaceAll("\n", "\r\n"), text), []);
+  const sections = text.split(/^(?=## )/m).slice(1);
+  const required = sections.filter(section => !/この節を消|ときだけ残す/.test(section));
+  assert.ok(required.length > 0 && required.length < sections.length);
+  assert.deepEqual(await headingProblems(required.join(""), text), []);
+  for (const [i, section] of required.entries()) {
+    const problems = await headingProblems(required.toSpliced(i, 1).join(""), text);
+    assert.equal(problems.length, 1);
+    assert.ok(problems[0].startsWith(`「${section.split("\n", 1)[0]}」がありません`), problems[0]);
+  }
+});
+
+test("テンプレートにない見出し、2 回ある見出し、違う順の見出しだけを、直し方を付けて知らせ、コードとコメントの中の見出しは数えない", async () => {
+  const text = "## A\n\n## B\n<!-- 「新しい仕組み」のときだけ残す。 -->\n\n## C\n<!-- 必ず書く。 -->\n";
+  const cases: [string, RegExp[]][] = [
+    ["## A\n\n### 経緯\n\n~~~md\n## 経緯\n~~~\n\n<!--\n## 経緯\n-->\n\n> ## 経緯\n\n## C\n", []],
+    ["## A\n\n## 経緯\n\n## C\n", [/「## 経緯」.*テンプレートにない.*近い節に移し.*見てほしい所.*###/]],
+    ["## A\n\n## C\n\n## A\n", [/「## A」が 2 回以上.*1 つにまとめ/]],
+    ["## C\n\n## B\n\n## A\n", [/順.*「A」、「B」、「C」の順に並べ/]],
+    ["~~~md\n## A\n~~~\n\n## C\n", [/「## A」がありません.*足し/]],
+  ];
+  for (const [body, expected] of cases) {
+    const problems = await headingProblems(body, text);
+    assert.equal(problems.length, expected.length, problems.join("\n"));
+    for (const [i, pattern] of expected.entries()) assert.match(problems[i], pattern);
+  }
+  await assert.rejects(headingProblems("## A\n", ""), /見出しがありません/);
+});
+
+test("PR の見出しは main のテンプレートと比べ、PR がテンプレートを変えていても main に合わせ、Issue の見出しは見ない", t => {
+  const { run, pull, git } = checker(t, { [template]: "## いまの見出し\n", "new.md": "## 新しい見出し\n" });
+  git("update-index", "--cacheinfo", `100644,${git("rev-parse", "HEAD:new.md")},${template}`);
+  const { warning } = run(["7"], pull(["product"], "## 新しい見出し\n", git("write-tree")));
+  assert.match(warning, /警告: 「## 新しい見出し」はテンプレートにない/);
+  assert.match(warning, /警告: 「## いまの見出し」がありません/);
+  assert.equal(run(["42"], { __typename: "Issue", body: "## 新しい見出し\n" }).warning, "");
+  git("update-ref", "-d", "refs/remotes/origin/main");
+  assert.match(run(["7"], pull(["product"], "")).warning, /本文の見出しを確認できませんでした.*git fetch origin main/);
 });
 
 test("変更の種類をすべて表示し、product か spec を含む変更と空の変更には、取り込みの警告を出さない", async () => {
