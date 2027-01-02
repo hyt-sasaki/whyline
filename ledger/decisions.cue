@@ -678,6 +678,16 @@ nodes: "DEC-gdf6": {
 	depends_on:    ["REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-ppab", "SPEC-n6vc", "SPEC-92k8", "DEC-m3kv"]
 }
 
+nodes: "DEC-t3gy": {
+	kind:          "Decision"
+	title:         "積んだ PR の下のブランチは、Git のブランチごとの設定に書く"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "仕様の追加。フックはいつも main と比べるので、検査の PR に積んだ実装の PR では、実装の編集が止まった。環境変数は、動いている AI のフックに途中から渡せないので選ばない。履歴から下のブランチを推測する案は、候補が複数あると黙って違う相手と比べるので選ばない。Git の設定なら、worktree でも同じに読め、ブランチを消すと消える。設定を書けば手元の守りは外せるが、GitHub の検査はこの設定を読まないので、マージの前に止まる"
+	revisit_if:    "この設定で手元の守りを外した変更が、GitHub の検査も通ったとき"
+	depends_on:    ["SPEC-b2ks", "SPEC-ppab"]
+}
+
 nodes: "DEC-r7wk": {
 	kind:          "Decision"
 	title:         "whyline の CLI は、GitHub Release に付けた配布ファイルを URL で指定して入れる。スキルとフックも同じタグで入れ、npm には公開しない"
