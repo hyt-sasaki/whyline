@@ -1,5 +1,5 @@
 import { repo } from "../../../.github/workflows/required-checks.ts";
-import { validId } from "../../github/responses.ts";
+import { validId } from "../github/responses.ts";
 
 // 本文をコマンドや URL として使わない。自リポジトリの番号だけを、該当する行の先頭から読む。
 export function references(body: string | null, kind: "targets" | "closes" | "blocked" | "before") {

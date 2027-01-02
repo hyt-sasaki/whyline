@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { hookAnswer } from "../dev/external/agent-hooks.ts";
+import { hookAnswer } from "../dev/modules/external/agent-hooks.ts";
 import { AGENTS, hooksFor, runHook } from "./edit-hook.ts";
 import { GOAL, check, kitCopy, ledger, pathWithoutCue, violations } from "./run.ts";
 

@@ -19,15 +19,15 @@ NODE_COMPILE_CACHE = "{{config_root}}/.cache/node"
 
 [vars]
 # Show the usual output and fail when a test is skipped: node --test alone exits 0 (RULE-d7s6).
-node_test = "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./dev/no-skipped-tests.ts --test-reporter-destination=stderr"
+node_test = "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./dev/tasks/check/no-skipped-tests.ts --test-reporter-destination=stderr"
 
 [tasks."check:instructions"]
 description = "Check rule markers and how instruction files are enforced"
-run = "node dev/check-instructions.ts"
+run = "node dev/tasks/agents/check-instructions.ts"
 
 [tasks."check:req-decisions"]
 description = "Check that a Decision refers to each new REQ"
-run = "node dev/check-req-decisions.ts"
+run = "node dev/tasks/agents/check-req-decisions.ts"
 
 [tasks.setup]
 description = "Install tools, npm packages and the pre-push hook"
@@ -35,11 +35,11 @@ run = ["npm ci --no-audit --no-fund", "hk install --mise"]
 
 [tasks.start]
 description = "Create and push an issue branch before the first commit"
-run = "node dev/start.ts"
+run = "node dev/tasks/agents/start.ts"
 
 [tasks."check:goal-completion"]
 description = "Check open milestone issues only when a GOAL becomes done"
-run = "node dev/issue-pr/check-goal-completion.ts"
+run = "node dev/tasks/pr-check/check-goal-completion.ts"
 
 [tasks."check:ledger"]
 description = "Check the ledger, rule fixtures and CLI acceptance tests"
@@ -56,20 +56,20 @@ description = "Skills in .claude/ and .agents/ match apm.lock.yaml (network)"
 run = "apm audit --ci"
 
 [tasks."hooks:write"]
-description = "Write the hooks from dev/agents/hooks.cue to the Claude Code and Codex settings"
-run = "node dev/agents/hooks.ts"
+description = "Write the hooks from dev/tasks/agents/hooks.cue to the Claude Code and Codex settings"
+run = "node dev/tasks/agents/hooks.ts"
 
 [tasks."check:hooks"]
-description = "Check that the Claude Code and Codex hooks match dev/agents/hooks.cue"
-run = "node dev/agents/hooks.ts --check"
+description = "Check that the Claude Code and Codex hooks match dev/tasks/agents/hooks.cue"
+run = "node dev/tasks/agents/hooks.ts --check"
 
 [tasks."check:skill-links"]
 description = "Check skill links and read the shared skills through both agent directories"
-run = "node dev/agents/check-skill-links.ts"
+run = "node dev/tasks/agents/check-skill-links.ts"
 
 [tasks."check:skill-commands"]
 description = "Check whyline verbs and mise tasks in the repository's skills"
-run = "node dev/skill-commands.ts .apm/skills"
+run = "node dev/tasks/agents/skill-commands.ts .apm/skills"
 
 [tasks."check:dev-tools"]
 description = "Run tests for development tools"
@@ -79,7 +79,7 @@ run = "env -u CI -u MISE_LOCKED CHECK_IN_CI=$CI {{vars.node_test}} 'dev/**/*.tes
 
 [tasks."check:typed"]
 description = "Reject JavaScript files and TypeScript files that tsc does not check"
-run = "node dev/check-typed.ts"
+run = "node dev/tasks/lint/check-typed.ts"
 
 [tasks."check:lint"]
 description = "Lint the repository's TypeScript with type-aware Oxlint rules"
@@ -87,11 +87,11 @@ run = "node node_modules/oxlint/bin/oxlint --format=default"
 
 [tasks."check:lint-comments"]
 description = "Reject comments that disable linting or type checking"
-run = "node dev/check-lint-comments.ts"
+run = "node dev/tasks/lint/check-lint-comments.ts"
 
 [tasks."check:lint-suppressions"]
 description = "Reject increases in the total number of Oxlint suppressions"
-run = "node dev/check-lint-suppressions.ts"
+run = "node dev/tasks/lint/check-lint-suppressions.ts"
 
 [tasks."check:deps"]
 description = "Check imports between the CLI, tools and kernel and reject cycles"
@@ -110,56 +110,56 @@ depends = ["check:ci", "check:dev-tools", "check:instructions", "check:req-decis
 
 [tasks.check]
 description = "All checks; must pass before pushing (skipped when this commit already passed here; --force runs them again)"
-skip_if = "node dev/check-once.ts --passed"
-run = "node dev/check-once.ts"
+skip_if = "node dev/tasks/check/check-once.ts --passed"
+run = "node dev/tasks/check/check-once.ts"
 
 [tasks."audit:weekly"]
 description = "Run all local checks on the last fetched origin/main in a temporary worktree"
-run = "node dev/audit-weekly.ts"
+run = "node dev/tasks/weekly/audit-weekly.ts"
 
 [tasks.metrics]
 description = "Summarize weekly inconsistencies, gate overrides and check times (optional audit reports as arguments)"
-run = "node dev/metrics.ts"
+run = "node dev/tasks/weekly/metrics.ts"
 
 [tasks.sandbox]
 description = "Install the packed kit and initialize a disposable Git repository"
-run = "node dev/sandbox.ts"
+run = "node dev/tasks/kit/sandbox.ts"
 
 [tasks.scenarios]
 description = "Run the scenarios against the packed kit"
-run = "node dev/scenarios.ts"
+run = "node dev/tasks/kit/scenarios.ts"
 
 # Keep the Chromium sandbox by default. Only isolated root environments checking trusted HTML
 # may opt in with EXPLAINER_ALLOW_UNSANDBOXED=1.
 [tasks."explainer:check"]
 description = "Check explainer SVG and page overflow at 360px and 900px"
-run = "node dev/explainer-check.ts"
+run = "node dev/tasks/pr-check/explainer-check.ts"
 
 # Run separately: measuring SVG glyphs and page layout requires an installed Chromium.
 [tasks."explainer:check:test"]
 description = "Test explainer overflow checks in installed Chromium"
-run = "node --test dev/explainer-check.browser.ts"
+run = "node --test dev/tasks/pr-check/explainer-check.browser.ts"
 
 [tasks."deps:diff"]
 description = "Compare src import dependencies in two commits"
-run = "node dev/deps-diff.ts"
+run = "node dev/tasks/pr-check/deps-diff.ts"
 
 [tasks."same-values"]
 description = "List values that a change copied into two files"
-run = "node dev/same-values.ts"
+run = "node dev/tasks/pr-check/same-values.ts"
 
 [tasks."output:diff"]
 description = "Compare whyline output for two trusted local commits"
-run = "node dev/issue-pr/output-diff.ts"
+run = "node dev/tasks/pr-check/output-diff.ts"
 
 [tasks."summary:diff"]
 description = "List weakened checks, interface changes and changed requirements between two trusted local commits (--map: as the HTML frame of the explainer figure)"
-run = "node dev/summary/diff.ts"
+run = "node dev/tasks/pr-check/summary-diff.ts"
 
 [tasks."tests:time"]
 # By default use CHECK_BASE or the common ancestor with origin/main, and include local edits.
 description = "Compare CPU time of changed tests in trusted local copies [base [head]]"
-run = "node dev/tests-time.ts"
+run = "node dev/tasks/pr-check/tests-time.ts"
 
 [tasks."check:workflows"]
 description = "Check PR workflows against required checks on main (network)"
@@ -167,11 +167,11 @@ run = "node .github/workflows/check-workflows.ts"
 
 [tasks."artifacts:needed"]
 description = "List the PR Artifacts required by the change and PR body"
-run = "node dev/issue-pr/artifacts-needed.ts"
+run = "node dev/tasks/pr-check/artifacts-needed.ts"
 
 [tasks."artifacts:put"]
 description = "Check and upload a PR Artifact for its current head"
-run = "node dev/artifacts-put.ts"
+run = "node dev/tasks/pr-check/artifacts-put.ts"
 
 [tasks."ruleset:apply"]
 description = "Preview main's required checks; administrators apply locally with --yes"
@@ -179,12 +179,12 @@ run = "node .github/workflows/ruleset-apply.ts"
 
 [tasks."autolinks:apply"]
 description = "Preview ID autolinks; administrators apply locally on main with --yes"
-run = "node dev/autolinks-apply.ts"
+run = "node dev/tasks/pr-check/autolinks-apply.ts"
 
 [tasks."body:check"]
 description = "Warn about undefined IDs in the body of an issue or pull request by number"
-run = "node dev/body-check.ts"
+run = "node dev/tasks/pr-check/body-check.ts"
 
 [tasks."roadmap:check"]
 description = "Render the fixed dashboard and check 390px and 1100px in Chromium"
-run = "node dev/dashboard/dashboard.browser.ts"
+run = "node dev/tasks/dashboard/dashboard.browser.ts"

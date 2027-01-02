@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
-import { hookAnswer } from "../dev/external/agent-hooks.ts";
+import { hookAnswer } from "../dev/modules/external/agent-hooks.ts";
 import { GOAL, KIT, REQ, GROUP, ledger, makeRepo, pathWithoutCue } from "./run.ts";
 
 // 状態を変えない場面は、このブランチを使い回す。

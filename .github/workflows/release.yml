@@ -82,7 +82,7 @@ jobs:
         env:
           TAG: ${{ steps.release.outputs.tag }}
         run: |
-          node dev/kit/version.test.ts
+          node dev/tasks/kit/version.test.ts
           cp -- "docs/releases/$TAG.md" "$RUNNER_TEMP/$TAG.md"
       - id: upload
         if: steps.release.outputs.tag != ''

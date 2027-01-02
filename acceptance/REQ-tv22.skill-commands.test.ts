@@ -21,7 +21,7 @@ function repo(skill: string, extra = "") {
 
 function run(dir: string) {
   const trusted = [dir, process.env.MISE_TRUSTED_CONFIG_PATHS].filter(Boolean).join(delimiter);
-  const r = spawnSync(process.execPath, [join(KIT, "dev", "skill-commands.ts"), "skills"], {
+  const r = spawnSync(process.execPath, [join(KIT, "dev/tasks/agents/skill-commands.ts"), "skills"], {
     cwd: dir, encoding: "utf8", timeout: 60_000, env: { ...process.env, MISE_TRUSTED_CONFIG_PATHS: trusted },
   });
   return { status: r.status, out: `${r.stdout}\n${r.stderr}` };

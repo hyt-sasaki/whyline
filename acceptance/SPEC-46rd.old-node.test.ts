@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { before, test } from "node:test";
-import { hookAnswer } from "../dev/external/agent-hooks.ts";
+import { hookAnswer } from "../dev/modules/external/agent-hooks.ts";
 import { GOAL, GROUP, KIT, REQ, cliCopy, ledger, makeRepo } from "./run.ts";
 
 const CURRENT = process.versions.node;

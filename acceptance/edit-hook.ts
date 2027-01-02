@@ -1,7 +1,7 @@
 // The hooks that run after an agent edits a file (REQ-x7kd), shared by the acceptance test and the time check.
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { hookGroups } from "../dev/external/agent-hooks.ts";
+import { hookGroups } from "../dev/modules/external/agent-hooks.ts";
 import { KIT } from "./run.ts";
 
 /** The tools of each agent that edit files, and some that do not. */
