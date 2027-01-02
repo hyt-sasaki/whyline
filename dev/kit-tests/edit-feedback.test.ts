@@ -7,8 +7,8 @@ import { pathToFileURL } from "node:url";
 import { GROUP, KIT, REQ, ledger, pathWithoutCue } from "../../test-support/run.ts";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as check } from "../../src/tools/check.ts";
-import { hookAnswer, hookGroups } from "../external/agent-hooks.ts";
-import { sandbox } from "../sandbox.ts";
+import { hookAnswer, hookGroups } from "../modules/external/agent-hooks.ts";
+import { sandbox } from "../tasks/kit/sandbox.ts";
 import { openInput } from "./hook-input.ts";
 import { moveToMise } from "./mise-kit.ts";
 

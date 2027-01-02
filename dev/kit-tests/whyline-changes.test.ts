@@ -8,7 +8,7 @@ import { changedDefinition, reviewChanges } from "../../src/kernel/changes.ts";
 import { ledgerFiles } from "../../src/kernel/ledger-files.ts";
 import { committedChanges, losesPaths } from "../../src/kernel/paths.ts";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
-import { hookAnswer } from "../external/agent-hooks.ts";
+import { hookAnswer } from "../modules/external/agent-hooks.ts";
 
 const cli = join(import.meta.dirname, "../../src/main.ts");
 const mixedRule = "SPEC-2cmn";

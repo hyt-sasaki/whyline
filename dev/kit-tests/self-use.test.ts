@@ -4,13 +4,11 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
 import { test } from "node:test";
 import { matchesPrefix } from "../../src/kernel/paths.ts";
-import { distribution, filesUnder } from "../kit/distribution.ts";
-import { copyForPack } from "../kit/pack-copy.ts";
+import { distribution, filesUnder } from "../tasks/kit/distribution.ts";
+import { copyForPack } from "../tasks/kit/pack-copy.ts";
 import { localOnly, shipped, viewpoints, type Row } from "./self-use.ts";
 
 const table = "dev/kit-tests/self-use.ts";
-const places = ({ prefix }: Pick<Row, "prefix">) => [prefix].flat();
-const label = (row: Pick<Row, "prefix">) => places(row).join(" か ");
 
 function references() {
   const errors: string[] = [];
@@ -19,7 +17,7 @@ function references() {
       const exists = statSync(file, { throwIfNoEntry: false })?.isFile();
       if (exists && name.trim() && readFileSync(file, "utf8").includes(name)) continue;
       const problem = exists ? `${file} に「${name}」がありません` : `${file} がありません`;
-      errors.push(`${problem}。${file} に「${name}」の参照を戻すか、${table} の ${label(row)} の use を直してください。` +
+      errors.push(`${problem}。${file} に「${name}」の参照を戻すか、${table} の ${row.prefix} の use を直してください。` +
         "使うのをやめたら use を reason に替え、理由を書いてください。");
     }
   }
@@ -31,8 +29,8 @@ function compare(files: string[], rows: Row[], section: "shipped" | "localOnly")
   const used = new Set<Row>();
   const where = `${table} の ${section}`;
   for (const file of files) {
-    const row = rows.find((row) => places(row).some((place) => matchesPrefix(file, place) &&
-      (!row.files || matchesGlob(file.slice(place.length), row.files))));
+    const row = rows.find((row) => matchesPrefix(file, row.prefix) &&
+      (!row.files || matchesGlob(file.slice(row.prefix.length), row.files)));
     if (row) used.add(row);
     else if (section === "shipped") {
       errors.push(`${file} の使い方が未登録です。${where} に { prefix: "${file}", reason: "使わない理由" } を追加してください。` +
@@ -42,8 +40,8 @@ function compare(files: string[], rows: Row[], section: "shipped" | "localOnly")
     }
   }
   for (const row of rows) {
-    if (!used.has(row)) errors.push(`${where} の ${label(row)} に当たるファイルがありません。パスを直すか、この行を削除してください。`);
-    if (!row.use && !row.reason.trim()) errors.push(`${where} の ${label(row)} の reason に理由を書いてください。`);
+    if (!used.has(row)) errors.push(`${where} の ${row.prefix} に当たるファイルがありません。パスを直すか、この行を削除してください。`);
+    if (!row.use && !row.reason.trim()) errors.push(`${where} の ${row.prefix} の reason に理由を書いてください。`);
   }
   return errors;
 }

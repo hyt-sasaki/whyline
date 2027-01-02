@@ -10,8 +10,8 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as guard } from "../../src/tools/guard.ts";
-import { hookAnswer, hookGroups } from "../external/agent-hooks.ts";
-import { sandbox } from "../sandbox.ts";
+import { hookAnswer, hookGroups } from "../modules/external/agent-hooks.ts";
+import { sandbox } from "../tasks/kit/sandbox.ts";
 import { openInput } from "./hook-input.ts";
 import { moveToMise } from "./mise-kit.ts";
 
@@ -385,7 +385,7 @@ test("whyline init のあとに入れたスキルは、導入先で使えるコ�
 
   const trusted = [cwd, process.env.MISE_TRUSTED_CONFIG_PATHS].filter(Boolean).join(delimiter);
   for (const path of targets) {
-    const check = spawnSync(process.execPath, [join(kit, "dev/skill-commands.ts"), path], {
+    const check = spawnSync(process.execPath, [join(kit, "dev/tasks/agents/skill-commands.ts"), path], {
       cwd, encoding: "utf8", timeout: 60_000,
       env: { ...process.env, MISE_TRUSTED_CONFIG_PATHS: trusted },
     });
