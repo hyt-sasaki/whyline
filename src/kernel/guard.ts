@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { beforeToolAnswer, notifyBeforeTool, workingFolder } from "../external/agent-hook.ts";
-import { disableLazyFetch, filesAt, requireBase, uncommittedChanges } from "../external/git.ts";
+import { disableLazyFetch, filesAt, requireBase, requireMain, uncommittedChanges } from "../external/git.ts";
 import { basePolicy, hasPolicy } from "../external/opa.ts";
 import { ONLY_HERE, deny, hookTargets, readPreToolUse, runInWorktree } from "./edit-hook.ts";
 import { ledgerFiles } from "./ledger-files.ts";
@@ -24,7 +24,7 @@ function branchPaths() {
 async function guardCommand(folder: unknown, command: string): Promise<Answer> {
   let base: string | undefined;
   try {
-    base = requireBase();
+    base = requireMain();
     if (!hasPolicy(filesAt(base, "policy"))) return {};
     const cwd = workingFolder(folder);
     const [denials, { shellInput }] = await Promise.all([basePolicy(base), import("../external/shell.ts")]);
