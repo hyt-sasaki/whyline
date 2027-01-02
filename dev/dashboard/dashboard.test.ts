@@ -209,9 +209,8 @@ test("依存の合流・輪と出口、上位 5 件の子孫を重複なく数�
 
 test("週の列と依存関係の見出し、絞り込み、印、数え方を同じ言葉で示す", () => {
   const body = text(page.slice(page.indexOf("<body>")));
-  assert.doesNotMatch(body, /健康|依存の木|最長の道|子孫|種の\s*マージ率/);
-  assert.match(body, /週ごとの開発状況 .*週ごとの開発状況 .*種の Issue マージ済み/);
-  assert.match(body, /「種の Issue」の列は、その週に作られた種の Issue がマージまで進んだ割合です。/);
+  assert.doesNotMatch(body, /健康|依存の木|最長の道|子孫|種の/);
+  assert.match(body, /週ごとの開発状況 .*週ごとの開発状況 .*判断待ち 最長（日）/);
   assert.match(body, /Issue の依存関係 .*Issue の依存関係 .*出口 #43 までのいちばん長い待ちの順番/);
   assert.match(page, /value="path"><span>いちばん長い待ちの順番<\/span>/);
   assert.equal((page.match(/class="badge path">いちばん長い待ちの順番</g) ?? []).length, current.tree.path.length);
@@ -270,18 +269,18 @@ test("ラベルの付け替え中は kind:decision と併存しても先送り�
   assert.doesNotMatch(rendered, /週次点検に、保留中の検査も含めますか？/);
 });
 
-test("月曜 0 時 JST を含む 4 週の中央値・往復数・最長待ち・種の割合と欠測", () => {
+test("月曜 0 時 JST を含む 4 週の中央値・往復数・最長待ちと欠測", () => {
   assert.deepEqual(current.weekly.map(w =>
-    [w.start, w.end, w.days, w.samples, w.average, w.pulls, w.oldest?.toFixed(1), w.converted, w.seeds]), [
-    ["2026-11-30", "2026-12-06", 2.5, 2, 2, 1, "4.5", 0, 0],
-    ["2026-12-07", "2026-12-13", 2, 1, 0, 1, "11.5", 0, 0],
-    ["2026-12-14", "2026-12-20", 2, 2, 1.5, 2, "15.5", 0, 0],
-    ["2026-12-21", "2026-12-22", 1, 1, 1, 1, "17.0", 1, 2],
+    [w.start, w.end, w.days, w.samples, w.average, w.pulls, w.oldest?.toFixed(1)]), [
+    ["2026-11-30", "2026-12-06", 2.5, 2, 2, 1, "4.5"],
+    ["2026-12-07", "2026-12-13", 2, 1, 0, 1, "11.5"],
+    ["2026-12-14", "2026-12-20", 2, 2, 1.5, 2, "15.5"],
+    ["2026-12-21", "2026-12-22", 1, 1, 1, 1, "17.0"],
   ]);
-  assert.match(text(page), /12\/21 〜12\/22 1\.0 1 件 1\.0 1 PR 17\.0 50% 1 \/ 2 件/);
-  assert.match(text(page), /12\/07 〜12\/13 2\.0 1 件 0\.0 1 PR 11\.5 —/);
+  assert.match(text(page), /12\/21 〜12\/22 1\.0 1 件 1\.0 1 PR 17\.0/);
+  assert.match(text(page), /12\/07 〜12\/13 2\.0 1 件 0\.0 1 PR 11\.5/);
   const empty = weeks(now, [], [], () => null);
-  assert.ok(empty.every(w => w.days === null && w.oldest === null && w.average === null && w.seeds === 0));
+  assert.ok(empty.every(w => w.days === null && w.oldest === null && w.average === null));
   const missing = weeks(now, current.issues, current.pulls, () => null);
   assert.ok(missing.every(w => w.average === null));
   const duplicate = { ...current.pulls.at(-1)!, targets: [19, 54] };
