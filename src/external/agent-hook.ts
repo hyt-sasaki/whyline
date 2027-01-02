@@ -58,9 +58,8 @@ export function parseHook(call: Hook) {
   const { cwd, tool_name } = call;
   if (typeof tool_name !== "string" || !tool_name) throw new Error("tool_name がありません。");
   if (tool_name === "Bash") return { cwd, command: inputString(call, "command") };
-  const targets = edits(call);
-  if (targets.length) workingFolder(cwd);
-  return { cwd, edits: targets };
+  // パスの起点になる作業フォルダーは、ここで確かめて、編集と一緒に返す。
+  return { cwd, edits: edits(call).map((edit) => ({ ...edit, from: workingFolder(cwd) })) };
 }
 
 export function deny(permissionDecisionReason: string) {
