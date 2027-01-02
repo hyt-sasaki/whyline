@@ -1,10 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { tmpdir } from "node:os";
 import { extname, join, posix } from "node:path";
 import { CannotEvaluate } from "../external/cannot-evaluate.ts";
 import { isCueDiagnostic, readCueFile, readToml } from "../external/cue.ts";
-import { changedNames, currentFolder, filesAt, git } from "../external/git.ts";
+import { changedNames, currentFolder, filesAt, git, withFilesAt } from "../external/git.ts";
 import { hookArguments, possiblePaths, shellPaths } from "../external/shell.ts";
 import { ledgerFiles } from "./ledger-files.ts";
 import {
@@ -83,17 +81,6 @@ export function trackedFiles(ref: string) {
   return { regular, paths, sources };
 }
 
-// Even an ignored file can shadow a committed one, so read the commit in its own worktree.
-function withWorktree<T>(ref: string, read: (dir: string) => T) {
-  const dir = join(tmpdir(), `whyline-resolve-${randomUUID()}`);
-  git("-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", "--", dir, ref);
-  try {
-    return read(dir);
-  } finally {
-    git("worktree", "remove", "--force", "--", dir);
-  }
-}
-
 // Read multi-file CUE as a package, so a row can use a definition from another file.
 function readTableIn(dir: string, files: Set<string>) {
   return readTable(ledgerFiles("ledger", join(import.meta.dirname, "../../ledger/schema.cue"), files), dir);
@@ -119,7 +106,7 @@ export function pathClasses({ fork }: Pick<CommittedChanges, "fork">, paths: Rec
   const { regular } = trackedFiles(fork);
   // ls-tree はいまのフォルダーから見たパスを返すので、読む所もそろえる。
   const folder = currentFolder();
-  if (!losesPaths(withWorktree(fork, (dir) => readTableIn(join(dir, folder), regular)).paths, paths)) return { state: "absent" };
+  if (!losesPaths(withFilesAt(fork, (dir) => readTableIn(join(dir, folder), regular)).paths, paths)) return { state: "absent" };
   const changed = changedNames(fork, "ledger").filter((file) => file.endsWith(".cue"));
   // ほかのファイルの定義を使うファイルは単独で読めないので、候補に残す。
   const rows = changed.filter((file) => {
@@ -154,7 +141,7 @@ function inspectSnapshot<T extends PathTable | undefined>(
   const empty: PathTable = { paths: {}, kinds: {}, reads: {} };
   if (!tests.length && !needTable) return { check, table: empty };
 
-  return withWorktree(ref, (dir) => {
+  return withFilesAt(ref, (dir) => {
     const table = needTable ? tableIn(dir, files) : empty;
     if (!tests.length) return { check, table };
 
@@ -217,7 +204,7 @@ function changes(committed: CommittedChanges, after: ReturnType<typeof trackedFi
     }
     return found;
   };
-  const baseTable = () => withWorktree(fork, (dir) => readBaseTable(dir, before.regular));
+  const baseTable = () => withFilesAt(fork, (dir) => readBaseTable(dir, before.regular));
   return { fork, paths, check, broken, rowFiles, baseTable, before: baseSnapshot, after: headSnapshot, rows };
 }
 

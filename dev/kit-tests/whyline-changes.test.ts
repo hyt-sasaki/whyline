@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test, type TestContext } from "node:test";
@@ -50,6 +50,26 @@ function violations(stdout: string) {
   return stdout.trim().split("\n").map((line) => JSON.parse(line) as Record<"verdict" | "rule" | "id" | "fix", string>)
     .filter(({ verdict }) => verdict === "violation");
 }
+
+test("比較元のコミットを読んでいる途中で止められても、whyline check は利用者のリポジトリを変えない", (t) => {
+  const { cwd, git, write, commit } = project(t, {});
+  write("ledger/paths.cue", readFileSync(join(cwd, "ledger/paths.cue"), "utf8") + 'paths: "extra/": "impl"\n');
+  commit();
+  // 取り出したファイルを cue が読むときに、読んでいるプロセスを止める。
+  const bin = mkdtempSync(join(tmpdir(), "whyline-changes-bin-"));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  const real = execFileSync("/bin/sh", ["-c", "command -v cue"], { encoding: "utf8" }).trim();
+  const temp = join(bin, "tmp");
+  mkdirSync(temp);
+  writeFileSync(join(bin, "cue"), `#!/bin/sh\ncase "$PWD $*" in *whyline-resolve-*) kill -9 $PPID ;; *) exec "${real}" "$@" ;; esac\n`, { mode: 0o755 });
+  const inGit = () => [git("worktree", "list", "--porcelain").toString(), readdirSync(join(cwd, ".git"), { recursive: true, encoding: "utf8" }).sort()];
+  const before = inGit();
+  const stopped = spawnSync(process.execPath, [cli, "check"], {
+    cwd, encoding: "utf8", timeout: 30_000, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: temp },
+  });
+  assert.match(stopped.stdout + stopped.stderr, /SIGKILL/);
+  assert.deepEqual(inGit(), before);
+});
 
 test("whyline init は、任意で足す設定ファイルを、まだなくても package.json と同じ分類にする", (t) => {
   const { cwd, check } = project(t, {});

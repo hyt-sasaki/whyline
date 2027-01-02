@@ -1,5 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { CannotEvaluate, cannotStart } from "./cannot-evaluate.ts";
 
@@ -11,9 +13,11 @@ export function disableLazyFetch() {
   process.env.GIT_NO_LAZY_FETCH = "1"; // A hook must stay offline even in a partial clone.
 }
 
-export const git = (...args: string[]) => execFileSync("git", args, {
+const run = (command: string, args: string[]) => execFileSync(command, args, {
   ...output, stdio: ["ignore", "pipe", "pipe"],
 });
+
+export const git = (...args: string[]) => run("git", args);
 
 // Use only ls-tree's object IDs on stdin. Paths and blob contents can both contain newlines.
 git.readBlobs = (ref: string, files: [path: string, oid: string][]) => {
@@ -88,6 +92,23 @@ export function repositoryRoot() {
   useHookProject();
   const root = spawnSync("git", ["rev-parse", "--show-toplevel"], output);
   return root.status === 0 ? root.stdout.replace(/\n$/, "") : process.cwd();
+}
+
+/**
+ * コミットのファイルを、一時的なフォルダーに取り出して読む。無視されるファイルも、コミットしたファイルより先に読まれることがあるので、いまのフォルダーでは読まない。
+ * 途中で止められると後始末ができないので、リポジトリに記録が残る git worktree は使わない。
+ */
+export function withFilesAt<T>(ref: string, read: (dir: string) => T) {
+  const dir = join(tmpdir(), `whyline-resolve-${randomUUID()}`);
+  // フックの Node は書き込めないので、フォルダーもシェルで作って消す。core.splitIndex は、index の一部をリポジトリに書く。
+  const script = `mkdir "$1" "$1/files" && GIT_INDEX_FILE="$1/index" exec git -c core.hooksPath=/dev/null -c core.splitIndex=false -c core.fsmonitor=false \\
+    --work-tree="$1/files" read-tree -m -u --no-sparse-checkout --no-recurse-submodules "$2"`;
+  try {
+    run("/bin/sh", ["-c", script, "whyline", dir, ref]);
+    return read(join(dir, "files"));
+  } finally {
+    run("rm", ["-rf", "--", dir]);
+  }
 }
 
 // Node's stdin is a socket. Give the reader a real pipe for the archive and keep its original stdin for JSON.
