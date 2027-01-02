@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { MarkedToken } from "marked";
@@ -8,7 +8,7 @@ import { changedFiles, gitOutput, localGit, mergeBase, noGitPrompt } from "../..
 import { graphql, isReplyUrl } from "../../modules/github/api.ts";
 import { sha } from "../../modules/github/responses.ts";
 import { idFormat } from "./id-format.ts";
-import { digestProblems } from "../../modules/issue-pr/public.ts";
+import { digestProblems, readWordRules, type WordRule } from "../../modules/issue-pr/public.ts";
 import { changedChecks, savingsLabel, savingsThreshold, separateJobLabel, timeLabel } from "./tests-time.ts";
 
 const bodyQuery = `query($number: Int!) {
@@ -52,40 +52,7 @@ export async function bodyIds(body: string): Promise<Set<string>> {
   return ids;
 }
 
-type WordRule = { pattern: RegExp; advice: string; literal: boolean };
 type WordMatch = { line: number; word: string; advice: string; literal: boolean };
-
-// Read only local lists. A PR's title and body are data, never patterns.
-export function readWordRules(directory = ".yomiyasu-words") {
-  const rules: WordRule[] = [];
-  const warnings: string[] = [];
-  for (const name of ["flag.txt", "flag-patterns.txt"]) {
-    const file = join(directory, name);
-    let source: string;
-    try {
-      source = readFileSync(file, "utf8");
-    } catch {
-      warnings.push(`${file} を読み取れません。ファイルを確認してください。`);
-      continue;
-    }
-    const literal = name === "flag.txt";
-    for (const [i, line] of source.split(/\r\n?|\n/).entries()) {
-      if (!line.trim() || line.trimStart().startsWith("#")) continue;
-      const [left, right, extra] = line.split("\t");
-      if (!left.trim() || !right?.trim() || extra !== undefined) {
-        warnings.push(`${file}:${i + 1}: 2 つの項目をタブ 1 つで区切ってください。`);
-        continue;
-      }
-      try {
-        const pattern = new RegExp(literal ? RegExp.escape(left) : right, "gu");
-        rules.push({ pattern, advice: literal ? right : left, literal });
-      } catch {
-        warnings.push(`${file}:${i + 1}: 正規表現を確認してください。`);
-      }
-    }
-  }
-  return { rules, warnings };
-}
 
 function withoutUrls(text: string): string {
   // A bare URL can contain nested parentheses. A closing delimiter outside it starts prose again.
