@@ -33,7 +33,7 @@ nodes: "CHAR-2dda": {
 	status:     "top"
 	rank:       3
 	concerns:   ["GOAL-9bj3"]
-	checked_by: ["SPEC-tbfe", "VIEW-8q3d"]
+	checked_by: ["SPEC-tbfe", "VIEW-8q3d", "VIEW-p4k7"]
 }
 
 nodes: "CHAR-8a53": {
