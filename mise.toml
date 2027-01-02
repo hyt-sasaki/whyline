@@ -25,10 +25,6 @@ node_test = "node --test --test-reporter=spec --test-reporter-destination=stdout
 description = "Check rule markers and how instruction files are enforced"
 run = "node dev/check-instructions.ts"
 
-[tasks."check:req-decisions"]
-description = "Check that a Decision refers to each new REQ"
-run = "node dev/check-req-decisions.ts"
-
 [tasks.setup]
 description = "Install tools, npm packages and the pre-push hook"
 run = ["npm ci --no-audit --no-fund", "hk install --mise"]
@@ -106,7 +102,7 @@ run = "node --test acceptance/edit-hook-time.ts"
 
 [tasks.all-checks]
 description = "Run every check now, even if this commit already passed"
-depends = ["check:ci", "check:dev-tools", "check:instructions", "check:req-decisions", "check:hooks", "check:skill-commands", "check:lint", "check:typed", "check:lint-comments"]
+depends = ["check:ci", "check:dev-tools", "check:instructions", "check:hooks", "check:skill-commands", "check:lint", "check:typed", "check:lint-comments"]
 
 [tasks.check]
 description = "All checks; must pass before pushing (skipped when this commit already passed here; --force runs them again)"

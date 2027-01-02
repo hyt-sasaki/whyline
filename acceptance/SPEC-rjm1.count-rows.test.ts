@@ -1,7 +1,7 @@
 // SPEC-rjm1: pending rows, then violations, then the last line with their counts and the rules (check) or tests (test).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, GROUP, REQ, TESTED, check, ledger, makeRepo, pendingMarker, runTests, violations, type Run } from "./run.ts";
+import { GOAL, GROUP, REQ, TESTED, check, decides, ledger, makeRepo, pendingMarker, req, runTests, violations, type Run } from "./run.ts";
 
 const lastLine = (run: Run) => JSON.parse(run.lines.at(-1) ?? "{}") as Record<string, number>;
 const verdicts = (run: Run) => violations(run).map(({ verdict }) => verdict);
@@ -14,6 +14,7 @@ test("whyline check は、実装待ち、違反、最後の行の順に出し、
       // REQ-nwaz（ない ID を指す）は実装待ち、REQ-f8py（テストがない）は違反になる。
       `nodes: "GOAL-0002": {kind: "Goal", title: "g", status: "planned", metric: "m", budget: "b", after: ["GOAL-0001"], entry: "e"}`,
       `nodes: "REQ-nwaz": {kind: "Req", goal: "GOAL-0002", statement: "s", verify: "test"}`,
+      decides("REQ-nwaz"),
       `nodes: "GROUP-0002": {kind: "Group", title: "s", reqs: ["REQ-zzzz", "REQ-yyyy"]}`,
       TESTED,
     ),
@@ -30,7 +31,7 @@ test("whyline test は、同じ順に出し、最後の行に、グループと�
   const early = "REQ-0002";
   const waiting = "REQ-0003";
   const run = runTests(makeRepo({
-    "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, TESTED, TESTED.replace(waiting, early)),
+    "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, TESTED, req(early, 'verify: "test"')),
     [`ledger/pending/${waiting}.cue`]: pendingMarker(waiting),
     [`acceptance/${waiting}.a.test.ts`]: testFile(
       'test("実装待ち 1", () => { throw new Error("まだ"); });',

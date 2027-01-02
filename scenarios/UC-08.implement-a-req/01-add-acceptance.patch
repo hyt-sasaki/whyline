@@ -9,12 +9,13 @@ diff --git a/ledger/uc08.cue b/ledger/uc08.cue
 new file mode 100644
 --- /dev/null
 +++ b/ledger/uc08.cue
-@@ -0,0 +1,5 @@
+@@ -0,0 +1,6 @@
 +package ledger
 +
 +nodes: "GOAL-0008": {kind: "Goal", title: "作業時間を分で集計する", status: "active", metric: "換算ミスの件数", budget: "1 日"}
 +nodes: "GROUP-0008": {kind: "Group", title: "時間を分に換算するコマンド", reqs: ["REQ-0008"]}
 +nodes: "REQ-0008": {kind: "Req", goal: "GOAL-0008", statement: "node src <時間数> は時間を分に換算し、数値だけを 1 行で出力する", verify: "test", category: "function"}
++nodes: "DEC-0008": {kind: "Decision", title: "分にそろえて集計する", status: "agreed", reversibility: "easy", why: "時間と分が混ざると、集計を間違えるため", depends_on: ["REQ-0008"]}
 diff --git a/ledger/pending/REQ-0008.cue b/ledger/pending/REQ-0008.cue
 new file mode 100644
 --- /dev/null

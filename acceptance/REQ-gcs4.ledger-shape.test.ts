@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { test } from "node:test";
-import { GOAL, REQ, GROUP, KIT, assertClean, check, ledger, makeRepo, spec, violations } from "./run.ts";
+import { GOAL, REQ, GROUP, KIT, assertClean, check, ledger, makeRepo, req, spec, violations } from "./run.ts";
 
 function run(...lines: string[]) {
   return check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, ...lines) }));
 }
 
-const categorized = (id: string, category: string) => REQ.replace("REQ-0001", id).replace(/}$/, `, category: "${category}"}`);
+const categorized = (id: string, category: string) => req(id, `verify: "manual", category: "${category}"`);
 const characteristic = (id: string, fields: string) =>
   `nodes: "${id}": {kind: "Characteristic", name: "n", scenario: "s", importance: "high", difficulty: "high", concerns: ["GOAL-0001"], ${fields}}`;
 
@@ -18,7 +18,7 @@ test("形の誤ったノードがいくつもあると、それぞれの ID で�
     ["定義にないフィールドがある", "REQ-0002", (id) => `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual", owner: "x"}`],
     ["値の型が違う", "REQ-0003", (id) => `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: 1, verify: "manual"}`],
     ["ID に使えない文字がある", "REQ-000i", (id) => `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "manual"}`],
-    ["ID が短い", "REQ-1", (id) => REQ.replace("REQ-0001", id)],
+    ["ID が短い", "REQ-1", (id) => req(id, 'verify: "manual"')],
     ["知らない category を書いた", "REQ-0004", (id) => categorized(id, "other")],
     ["未決の仕様に Issue の番号がない", "SPEC-0001", (id) => spec(id, 'mark: "undecided"')],
     ["知らない mark を書いた", "SPEC-0002", (id) => spec(id, 'mark: "free"')],
@@ -40,7 +40,7 @@ test("形の誤ったノードがいくつもあると、それぞれの ID で�
 });
 
 test("利用者が選べない確かめ方を書くと、選べるものを示して違反にする", () => {
-  const bad = { "REQ-0002": REQ.replace("REQ-0001", "REQ-0002"), "SPEC-0001": spec("SPEC-0001", 'mark: "may"') };
+  const bad = { "REQ-0002": req("REQ-0002", 'verify: "manual"'), "SPEC-0001": spec("SPEC-0001", 'mark: "may"') };
   const lines = Object.values(bad).map((node) => node.replace(/verify: "\w+"/, 'verify: "rule"'));
   const result = run(...lines);
   for (const id of Object.keys(bad)) {

@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { hookAnswer } from "../dev/external/agent-hooks.ts";
 import { AGENTS, hooksFor, runHook } from "./edit-hook.ts";
-import { GOAL, check, kitCopy, ledger, pathWithoutCue, violations } from "./run.ts";
+import { GOAL, check, decides, kitCopy, ledger, pathWithoutCue, violations } from "./run.ts";
 
 // これより長いと、Claude Code は全文をファイルに移し、初めの部分だけをエージェントに見せる。
 const LIMIT_CHARS = 10_000;
@@ -131,7 +131,7 @@ function breakLedger(t: TestContext, body: string) {
 
 /** 受け入れテストがない要件。 */
 function reqWithoutTest(id: string): string {
-  return `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test", category: "function"}`;
+  return `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test", category: "function"}\n${decides(id)}`;
 }
 
 /** 存在しない GOAL を参照する要件。 */
