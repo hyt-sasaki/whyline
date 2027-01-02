@@ -24,7 +24,7 @@ const six = [
   pull(2, record("弐、参、四つ、五つ、六つ"), "## 六つ"), pull(3, record("参、四つ、五つ、六つ")),
   pull(4, record("四つ、五つ、六つ")), pull(5, record("五つ、六つ")), pull(6, record("六つ。", "いいえ")), pull(7, ""),
 ];
-const rows = (summary: string) => [...summary.matchAll(/^ {2}- 「(.+?)」 PR (\d+) 本 使われた文：(.+)$/gm)].map(row => row.slice(1));
+const rows = (summary: string) => [...summary.matchAll(/^ {2}- 「(.+?)」\u3000PR (\d+) 本\u3000使われた文：(.+)$/gm)].map(row => row.slice(1));
 const last = "  - すべての PR の記録は `words.jsonl` にあります。この Issue の Artifacts に載せてください。";
 const ask = "1 個ずつに言い換えの案を書き足し、言い換えるか残すかを管理者に選んでもらってください。";
 

@@ -75,7 +75,7 @@ function candidates(pulls: Pull[], rules: WordRule[], allowed: Set<string>): str
   return [
     `この ${days} 日の試し読みで、分かりにくいとされた言葉` + (words.length
       ? `は ${words.length} 個です。${more}1 個ずつに言い換えの案を書き足し、言い換えるか残すかを管理者に選んでもらってください。` : "：なし"),
-    ...words.slice(0, shown).map(([word, used]) => `  - 「${inline(word)}」 PR ${used.length} 本 使われた文：${quote(word, used)}`),
+    ...words.slice(0, shown).map(([word, used]) => `  - 「${inline(word)}」　PR ${used.length} 本　使われた文：${quote(word, used)}`),
     ...words.length ? [`  - 管理者が選んだら、言い換える言葉を \`${folder}/flag.txt\`（ふつうの意味でも使う言葉は、句の形にする）に、残す言葉を \`${folder}/allow.txt\` に足す PR を出してください。管理者がこの報告の Issue のコメントで挙げた言葉も、同じ PR で足してください。`] : [],
     ...words.length || missing ? [`  - 試し読みの記録がない PR は ${missing} 本です。`] : [],
     `  - すべての PR の記録は \`${wordsFile}\` にあります。この Issue の Artifacts に載せてください。`,
