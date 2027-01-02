@@ -18,7 +18,7 @@ export const shipped: Row[] = [
   { prefix: "LICENSE", use: [{ file: "README.md", name: "(LICENSE)" }] },
   { prefix: "README.md", reason: "導入する人向けの案内。開発の手順は AGENTS.md に書いている。" },
   { prefix: "package.json", use: [{ file: "src/kernel/changes.ts", name: 'read("package.json")' }] },
-  { prefix: "apm/config/dependency-cruiser.mts", use: [{ file: "dev/tasks/pr-check/deps-diff.ts", name: "apm/config/dependency-cruiser.mts" }] },
+  { prefix: "apm/config/dependency-cruiser.mts", use: [{ file: ".dependency-cruiser.ts", name: "apm/config/dependency-cruiser.mts" }] },
   { prefix: "dist/", use: [{ file: "mise.toml", name: "node src/main.ts check" }] },
   { prefix: "ledger/schema.cue", use: [{ file: "src/tools/test.ts", name: "ledger/schema.cue" }] },
   { prefix: "rules/", files: "*.rq", use: [
