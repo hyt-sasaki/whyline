@@ -67,6 +67,7 @@ capabilityMap: {
 		{id: "SPEC-8x8h", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "SPEC-eqx7", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "SPEC-v8wg", entry: "whyline check", condition: "拒否・エラー"},
+		{id: "SPEC-bst4", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "SPEC-zvpj", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "SPEC-5tdj", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "REQ-f8py", entry: "whyline check", condition: "境界・状態"},

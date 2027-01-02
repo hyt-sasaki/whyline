@@ -405,6 +405,15 @@ nodes: "DEC-1hpg": {
 	depends_on:    ["SPEC-eqx7", "SPEC-v8wg", "REQ-gcs4"]
 }
 
+nodes: "DEC-nfwf": {
+	kind:          "Decision"
+	title:         "守ると決めた特性（guarded）にも、守らせるものを必須にする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "仕様の追加。いまは top だけに checked_by を求めるので、guarded と書けば、何でも守っていない特性が守られているように見える。given_up は守らないと決めた特性なので求めない。シナリオに測り方があるかは、自由な文から機械では決められないので検査にしない。見直しの期限も、日付で結果が変わり REQ-w6k2 に反するので検査にしない"
+	depends_on:    ["SPEC-bst4", "REQ-gcs4", "REQ-w6k2"]
+}
+
 nodes: "DEC-v8cr": {
 	kind:          "Decision"
 	title:         "whyline init の雛形の check で受け入れテストも走らせ、TypeScript は雛形にもキットの依存にも入れない"

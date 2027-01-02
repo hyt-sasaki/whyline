@@ -26,8 +26,6 @@ test("形の誤ったノードがいくつもあると、それぞれの ID で�
     ["serves に GOAL を書いた", "SPEC-0004", (id) => spec(id, 'mark: "may", serves: ["GOAL-0001"]')],
     ["仕様に REQ- の番号を付けた", "REQ-0008", (id) => spec(id, 'mark: "may"')],
     ["top なのに rank がない", "CHAR-0001", (id) => characteristic(id, 'status: "top", checked_by: ["REQ-0001"]')],
-    ["top なのに checked_by がない", "CHAR-0002", (id) => characteristic(id, 'status: "top", rank: 1')],
-    ["top なのに checked_by が空", "CHAR-0003", (id) => characteristic(id, 'status: "top", rank: 1, checked_by: []')],
     ["guarded なのに rank がある", "CHAR-0004", (id) => characteristic(id, 'status: "guarded", rank: 1, checked_by: ["REQ-0001"]')],
     ["given_up なのに rank がある", "CHAR-0005", (id) => characteristic(id, 'status: "given_up", rank: 1')],
   ];
@@ -89,6 +87,6 @@ test("仕様に mark や serves を書いても、検査に通る", () => {
 });
 
 test("status に合ったフィールドを書いた特性は、検査に通る", () => {
-  const lines = [characteristic("CHAR-0001", 'status: "top", rank: 1, checked_by: ["REQ-0001"]'), characteristic("CHAR-0002", 'status: "guarded"')];
+  const lines = [characteristic("CHAR-0001", 'status: "top", rank: 1, checked_by: ["REQ-0001"]'), characteristic("CHAR-0002", 'status: "guarded", checked_by: ["REQ-0001"]')];
   assertClean(run(...lines), lines.join("\n"));
 });

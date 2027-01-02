@@ -102,7 +102,8 @@ import (
 	status!:    "top" | "guarded" | "given_up"
 	concerns:   [#GoalID, ...#GoalID]
 	checked_by: [...(#ReqID | #SpecID | #ViewID)] | *[]
-	if status == "top" {rank: 1 | 2 | 3, checked_by: [_, ...]}
+	if status == "top" {rank: 1 | 2 | 3}
+	if status != "given_up" {checked_by: [_, ...]}
 }
 
 // 種類は ID の接頭辞で決まる。#Goal | #Req … の「どれか」で書くと、誤りが 1 つでもあるときに、CUE は当てはまらない種類の分も並べ、原因を言わない。
