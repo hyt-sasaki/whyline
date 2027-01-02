@@ -96,13 +96,13 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 
    whyline のバージョンを上げるときは、`apm.yml` のタグと `mise.toml` のバージョンを同じものにし、`mise install` と `mise exec -- apm install` を実行する。そのあとに、上の2つをもう一度実行する。実行しないと、`AGENTS.md` の約束が古いまま残る。
 
-   すでにコミットがあれば、比較元の `origin/main` または `main` を確認する。
-   `whyline guard` は `origin/main`（なければ `main`）の `policy/` を読むので、止めたい操作を選んだ場合は `policy/shell.rego`（分類は `check`）も最初のコミットに含める。
-   最初のコミットを作る前に、`git status --short --untracked-files=all` でファイルの一覧を確認する。
-   `AGENTS.md`、`CLAUDE.md`、`apm.yml`、`apm.lock.yaml`、`mise.toml`、`mise.lock`、`package.json`、`package-lock.json` が一覧にあることを確認する。
+   すでにコミットがあれば、比較元の `origin/main` または `main` を確認し、導入で増えたファイルと変わったファイルを、定義を書く前にコミットして `main` に入れる。入れ忘れると、クローンした人と CI では検査が動かない。
+   `whyline guard` は `origin/main`（なければ `main`）の `policy/` を読むので、止めたい操作を選んだ場合は `policy/shell.rego`（分類は `check`）もこのコミットに含める。
+   どちらの場合もコミットを作る前に `git status --short --untracked-files=all` でファイルの一覧を確認する。
+   `AGENTS.md`、`CLAUDE.md`、`apm.yml`、`apm.lock.yaml`、`mise.toml`、`mise.lock`、`package.json`、`package-lock.json` が、一覧にあるか、すでにコミットされていることを確認する。
    `mise.lock` に `github:hyt-sasaki/whyline` があることを確かめる。ないと、GitHub Actions の `mise install --locked` が止まる。
    手順 7 で `.github/workflows/check.yml` を作成した場合は、このファイルが一覧にあることを確認する。コミットに含めないと、GitHub Actions で PR ごとの検査が実行されない。
-   一覧に出たすべてのファイルを `main` の最初のコミットに含める。
+   まだコミットがなければ、一覧に出たすべてのファイルを `main` の最初のコミットに含める。
    コミットしたら `mise exec -- whyline check` を実行し、分類のないファイルが報告されたら `fix` に従って `ledger/paths.cue` を直す。
 
    Claude Code と Codex の `PreToolUse` フックは、コマンドのルール（`policy/`）を選ばなくても、`src/` だけを変えたブランチで `policy/` を編集しようとすると止める。
@@ -136,7 +136,7 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
     受け入れテストで確かめるなら `verify` を `"test"` にして手順 11 に進む。
 
 11. 自動で確かめる REQ には受け入れテストを用意する。受け入れテストは `acceptance/<REQ の ID>.<確かめること>.test.ts` に `node:test` で書く。
-    未実装なら [whyline-change の手順 4](../whyline-change/SKILL.md) に従って実装待ちの印を付ける。
+    未実装なら [whyline-change の手順 3 と 4](../whyline-change/SKILL.md) に従ってテストを書き、実装待ちの印を付ける。
 12. `mise run check` を実行し、`whyline check` が違反を報告したら `message` と `fix` を読んで対応し、再実行する。
     実装待ちのテストで `pending` と失敗の内容が表示されても、ほかの検査が通れば `mise run check` の終了コードは 0 になる。
     失敗の内容を読み、確かめたい振る舞いがまだ実装されていないためかを確認する。
