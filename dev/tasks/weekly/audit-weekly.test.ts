@@ -433,7 +433,7 @@ test("別の作業ツリーからも共通の Git ディレクトリに保存し
   const worktree = join(cwd, "other");
   git("worktree", "add", "-q", "--detach", worktree);
   const cli = (...args: string[]) => spawnSync(process.execPath, [join(import.meta.dirname, "audit-weekly.ts"), ...args], {
-    cwd: worktree, encoding: "utf8", env: { PATH: cwd + ":" + process.env.PATH, NODE_COMPILE_CACHE: join(cwd, "cache") },
+    cwd: worktree, encoding: "utf8", env: { PATH: cwd + ":" + process.env.PATH, HOME: cwd, NODE_COMPILE_CACHE: join(cwd, "cache") },
   });
   const mise = join(cwd, "mise");
   writeFileSync(mise, "#!/bin/sh\necho 'check failed'\nexit 7\n", { mode: 0o700 });
@@ -487,6 +487,8 @@ echo '${JSON.stringify([timing("a", 1500)])}' > "$WHYLINE_WEEKLY_DIR/tests.jsonl
   assert.equal(readFileSync(join(next, "summary.md"), "utf8"), ok.stdout);
   assert.match(ok.stdout, /増えたテストは 1 件/);
   assert.match(ok.stdout, /レビューの欄の抜け 1 件/);
+  // HOME に準備がなければ、手元の本物のエージェントは起動しない。
+  assert.match(ok.stdout, /フックの確認　確かめていない（準備していない）/);
   const details = readFileSync(join(next, "details.md"), "utf8");
   assert.match(details, /共通の 1 件/);
   assert.match(details, /欄の抜け 1 件（#3）/);
