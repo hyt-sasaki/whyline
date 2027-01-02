@@ -35,9 +35,9 @@ export async function checkLedger(files: string[]): Promise<Ledger | { diagnosti
     run("cue", exportArgs(files, "[jsonld, paths, kinds, reads]"), output),
   ]);
   if (vet.status === "rejected") {
-    const { code, signal, stderr } = vet.reason;
+    const { code, signal, stderr } = vet.reason as { code: unknown; signal: NodeJS.Signals | null; stderr: string };
     if (typeof code !== "number" && !signal) throw cannotStart("cue", vet.reason);
-    const message = diagnostic("vet", { status: code, signal, stderr });
+    const message = diagnostic("vet", { status: typeof code === "number" ? code : null, signal, stderr });
     if (message !== undefined) return { diagnostic: message };
   }
   if (data.status === "rejected") throw data.reason;
@@ -65,7 +65,7 @@ export const isCueDiagnostic = (error: unknown) => error instanceof Error && "st
 
 export async function exportPaths(files: string[]): Promise<Record<string, string>> {
   const { stdout } = await run("cue", exportArgs(files, "paths"), output);
-  return JSON.parse(stdout);
+  return JSON.parse(stdout) as Record<string, string>;
 }
 
 export function readToml(input: string): unknown {
@@ -77,7 +77,7 @@ export function readToml(input: string): unknown {
 // A diagnostic can mean the file needs other definitions from its package.
 export function readCueFile(input: string): Record<string, unknown> | undefined {
   const result = spawnSync("cue", ["export", "cue:", "-", "--out", "json"], { ...output, input });
-  if (diagnostic("export", result) === undefined) return JSON.parse(result.stdout);
+  if (diagnostic("export", result) === undefined) return JSON.parse(result.stdout) as Record<string, unknown>;
 }
 
 export function matchesPendingMarker(input: string, req: string) {

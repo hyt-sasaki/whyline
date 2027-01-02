@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { text } from "node:stream/consumers";
 
 type Edit = { path: string; deletion?: boolean };
-type Hook = { cwd: string; hook_event_name: string; tool_name: string; tool_input: Record<string, string> };
+// Agents send this JSON, so every value stays unknown until it is checked.
+type Hook = { cwd?: unknown; hook_event_name?: unknown; tool_name?: unknown; tool_input?: Record<string, unknown> };
 
 function inputString({ tool_input }: Hook, name: string) {
   const value = tool_input?.[name];
@@ -38,7 +39,7 @@ function edits(call: Hook): Edit[] {
 }
 
 function readHook(event: string) {
-  const call: Hook = JSON.parse(readFileSync(0, "utf8"));
+  const call = JSON.parse(readFileSync(0, "utf8")) as Hook | null;
   if (!call?.hook_event_name) throw new Error("missing hook event or tool name");
   if (call.hook_event_name !== event) throw new Error(`expected ${event}`);
   return call;
@@ -57,9 +58,8 @@ export function parseHook(call: Hook) {
   const { cwd, tool_name } = call;
   if (typeof tool_name !== "string" || !tool_name) throw new Error("tool_name がありません。");
   if (tool_name === "Bash") return { cwd, command: inputString(call, "command") };
-  const targets = edits(call);
-  if (targets.length) workingFolder(cwd);
-  return { cwd, edits: targets };
+  // パスの起点になる作業フォルダーは、ここで確かめて、編集と一緒に返す。
+  return { cwd, edits: edits(call).map((edit) => ({ ...edit, from: workingFolder(cwd) })) };
 }
 
 export function deny(permissionDecisionReason: string) {
@@ -78,12 +78,12 @@ export function notifyAfterEdit(additionalContext: string) {
 
 /** deny と notifyBeforeTool の出力を読む。 */
 export function beforeToolAnswer(output: string): { denied?: string; notice?: string } {
-  const { permissionDecisionReason, additionalContext } = JSON.parse(output).hookSpecificOutput;
-  return { denied: permissionDecisionReason, notice: additionalContext };
+  const { hookSpecificOutput } = JSON.parse(output) as { hookSpecificOutput: { permissionDecisionReason?: string; additionalContext?: string } };
+  return { denied: hookSpecificOutput.permissionDecisionReason, notice: hookSpecificOutput.additionalContext };
 }
 
 /** notifyAfterEdit の出力を読む。 */
-export const afterEditAnswer = (output: string): string => JSON.parse(output).hookSpecificOutput.additionalContext;
+export const afterEditAnswer = (output: string) => (JSON.parse(output) as { hookSpecificOutput: { additionalContext: string } }).hookSpecificOutput.additionalContext;
 
 /** 同じ呼び出しを渡して、フックを別のフォルダーで動かし、標準出力を返す。args は Node.js への引数。timeout（ミリ秒）を過ぎたら、フックが始めたコマンドも一緒に止める。 */
 export async function runHook(cwd: string, args: string[], call: Hook, timeout?: number) {
@@ -100,7 +100,7 @@ export async function runHook(cwd: string, args: string[], call: Hook, timeout?:
   hook.stdin.on("error", () => {});
   hook.stdin.end(JSON.stringify(call));
   try {
-    const [stdout, stderr, [status]] = await Promise.all([text(hook.stdout), text(hook.stderr), once(hook, "exit")]);
+    const [stdout, stderr, [status]] = await Promise.all([text(hook.stdout), text(hook.stderr), once(hook, "exit") as Promise<[number | null]>]);
     if (late) throw new Error("フックの制限時間に間に合いませんでした。");
     if (status !== 0) throw new Error(stderr.trim() || `フックが終了コード ${status} で止まりました。`);
     return stdout;

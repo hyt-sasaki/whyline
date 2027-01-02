@@ -16,7 +16,7 @@ export function hookTargets(call: Call) {
   const { cwd, edits = [], command } = parseHook(call);
   const project = process.cwd();
   const within = (folder: string, path: string) => path.startsWith(folder + sep);
-  const paths = edits.map(({ path, deletion }) => ({ path: physicalPath(cwd, path), deletion }));
+  const paths = edits.map(({ from, path, deletion }) => ({ path: physicalPath(from, path), deletion }));
   // A worktree can also be inside the project. Ask Git only when a path can belong to another one.
   const mayBeElsewhere = (path: string) => !within(project, path) || nestedRepository(project, path);
   const roots = paths.some(({ path }) => mayBeElsewhere(path)) ? worktrees().sort((a, b) => b.length - a.length) : [];

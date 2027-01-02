@@ -137,7 +137,7 @@ test("実装待ちの受け入れテストも動かし、型検査にはプロ�
   put(root, "unrelated/broken.ts", 'const unrelated: number = "not part of the acceptance test";');
   const compiler = join(import.meta.dirname, "../../node_modules/typescript");
   const tsc = join(compiler, "bin/tsc");
-  const installed = JSON.parse(readFileSync(join(compiler, "package.json"), "utf8")).version;
+  const { version: installed } = JSON.parse(readFileSync(join(compiler, "package.json"), "utf8")) as { version: string };
   const version = execFileSync(process.execPath, [tsc, "--version"], { encoding: "utf8" });
   assert.equal(version.trim(), "Version " + installed);
 
@@ -198,7 +198,7 @@ test("total", () => assert.equal(total(), 2));
   mark(other);
   const before = whyline(root, "test");
   assert.equal(before.status, 1, before.diagnostic);
-  const fixes = (id: string): string[] => before.output.trim().split("\n").map(line => JSON.parse(line))
+  const fixes = (id: string) => before.output.trim().split("\n").map(line => JSON.parse(line) as Record<"id" | "message" | "fix", string>)
     .filter(row => row.id === id && row.message.includes("ERR_MODULE_NOT_FOUND")).map(({ fix }) => fix);
   const [unmarked, ...more] = fixes(req);
   const [marked, ...rest] = fixes(other);
