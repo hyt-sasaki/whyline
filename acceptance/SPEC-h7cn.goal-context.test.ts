@@ -31,7 +31,7 @@ test("query roadmap は、始められる GOAL などの一覧の前に、進み
   const run = query(repo, "roadmap");
 
   assert.equal(run.status, 0, run.stderr);
-  assert.deepEqual(run.lines.map((line) => JSON.parse(line)), [
+  assert.deepEqual(run.lines.map((line) => JSON.parse(line) as unknown), [
     { next: "context", id: "GOAL-0001", need, usage, direction },
     { next: "context", id: "GOAL-0002", need },
     { next: "context", id: "GOAL-0004", usage },

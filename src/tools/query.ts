@@ -42,6 +42,7 @@ const roadmap = `
       VALUES (?next ?rank) { ("start" 2) }
     } UNION {
       ?decision a :Decision ; :id ?id ; :revisit_if ?condition .
+      FILTER NOT EXISTS { ?decision :status "superseded" }
       VALUES (?next ?rank) { ("revisit" 3) }
     }
   } ORDER BY ?rank ?id`;
@@ -51,7 +52,7 @@ const contextFields: Record<string, string[]> = { active: ["need", "usage", "dir
 
 function contexts(nodes: Record<string, unknown>[]): object[] {
   return nodes.filter(({ kind }) => kind === "Goal").sort((a, b) => String(a.id) < String(b.id) ? -1 : 1).flatMap((goal) => {
-    const fields = (contextFields[String(goal.status)] ?? []).filter((key) => key in goal).map((key) => [key, goal[key]]);
+    const fields = (contextFields[String(goal.status)] ?? []).filter((key) => key in goal).map((key) => [key, goal[key]] as const);
     return fields.length > 0 ? [{ next: "context", id: goal.id, ...Object.fromEntries(fields) }] : [];
   });
 }
