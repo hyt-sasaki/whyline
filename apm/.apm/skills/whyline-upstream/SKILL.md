@@ -7,6 +7,9 @@ description: 作りたいものを GOAL・GROUP・REQ・SPEC と Decision に整
 
 1. 誰が何をできるようにしたいかを利用者に聞き、`ledger/` の定義ファイルで関連する ID と、今回変える範囲を確認する。
 2. `mise where github:hyt-sasaki/whyline` が出すフォルダーの `ledger/schema.cue` を参照し、目的と達成の目安を GOAL に、要件（REQ）を束ねる見出しを GROUP の `title` に書く。
+   要件の文から読み取れない使われ方（誰が、どんな環境で、何を見て使うか）を GOAL の `usage` に 4 件まで、次に増えるものと増やさないものを、それを作る予定の GOAL の `direction` に 3 件まで書く。
+   案は定義ファイル、Issue、利用者の発言から作り、1 件ごとに出どころを `source` に書く。利用者には違う所だけを直してもらい、確認を受けたものにだけ `confirmed: true` を付ける。
+   一緒に聞く質問は、答えによって設計が変わるものだけを 3 つまでにする。
    設計上の特性（Characteristic）を記録するときは、`concerns` に関連する GOAL の ID を並べる。
 3. 操作や入力、外から観測できる結果と確認方法を REQ に書き、REQ の `goal` に GOAL の ID を入れる。
    GROUP の `reqs` に、その見出しで束ねる REQ の ID を並べる。

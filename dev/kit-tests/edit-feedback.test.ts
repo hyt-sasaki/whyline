@@ -14,7 +14,7 @@ import { moveToMise } from "./mise-kit.ts";
 // 雛形の mise.toml は、まだ公開していないバージョンを指す。mise に取りに行かせず、PATH に置いた whyline を使う。
 process.env.MISE_DISABLE_TOOLS = "github:hyt-sasaki/whyline";
 
-test("the installed PostToolUse hooks return fixes without blocking edits", () => {
+test("ledger/ に違反が残ったまま編集すると、導入した PostToolUse のフックは、編集を止めずに直し方を返す", () => {
   for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).trim().split("\n")) {
     delete process.env[name];
   }
@@ -102,7 +102,7 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
   });
 });
 
-test("the packed CLI and both hooks report an unsupported Node.js even if it rejects the hook options", () => {
+test("対応していない Node.js で動かすと、フックのオプションを受け付けないバージョンでも、CLI と 2 つのフックが必要なバージョンを知らせる", () => {
   sandbox((root) => {
     using installed = moveToMise(root);
     const manifest = join(installed.root, "package.json");

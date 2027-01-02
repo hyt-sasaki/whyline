@@ -42,7 +42,7 @@ export function capabilities({ board, requirements, assignments, head, check }: 
   const { conditions, places } = assignments;
   const entries = [...assignments.entries.keys(), unassigned];
   const names = labels(check);
-  const stages = new Map(board.stages.map(s => [s.id, "M" + s.number]));
+  const stages = new Map<string, string>(board.stages.map(s => [s.id, s.code]));
   const items = requirements.map(r => ({ ...r, stage: stages.get(r.goal) ?? "other" }));
   const goals = ["all", ...stages.values()];
   const totals = groups(items);
@@ -93,12 +93,14 @@ export function capabilities({ board, requirements, assignments, head, check }: 
     return `<label><input type="radio" name="state" id="cap-${state}" value="${state}"${state === "any" ? " checked" : ""}><span>${label} ${counts.join("")}</span></label>`;
   });
   const css = goals.map(goal => {
-    const selected = `#capabilities:has(#cap-${goal}:checked)`;
-    return `${selected} .cap-count:not(.${goal}) { display:none; }
-      main:has(#cap-${goal}:checked) [data-stage="${goal}"] .rm-name { color:var(--accent); text-decoration:underline; }
+    // M1.5 の点を、CSS がクラスの区切りと読まないようにする。
+    const name = goal.replace(".", "\\.");
+    const selected = `#capabilities:has(#cap-${name}:checked)`;
+    return `${selected} .cap-count:not(.${name}) { display:none; }
+      main:has(#cap-${name}:checked) [data-stage="${goal}"] .rm-name { color:var(--accent); text-decoration:underline; }
       ${["any", ...priority].map(state => {
-        const key = goal + "-" + state;
-        const empty = totals.has(key) ? ".cap-none" : ".cap-scroll";
+        const key = name + "-" + state;
+        const empty = totals.has(goal + "-" + state) ? ".cap-none" : ".cap-scroll";
         return `${selected}:has(#cap-${state}:checked) :is(.cap-view:not(.${key}), td:has(.${key}) .cap-empty, ${empty}) { display:none; }`;
       }).join("\n")}`;
   }).join("\n");

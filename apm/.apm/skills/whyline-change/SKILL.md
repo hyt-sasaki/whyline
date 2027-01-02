@@ -7,6 +7,8 @@ description: whyline を導入したプロジェクトの Issue を、検査の 
 
 1. リポジトリのルートで `mise exec -- whyline query roadmap` を実行し、出力の説明に従って、対象の Issue と照らし合わせる。
 2. 利用者と対象の REQ、変更範囲、完了条件を確認し、検査の PR がすでにあれば内容を読んで手順 6 に進む。
+   手順 1 の `context` の行にある使われ方（`usage`）と合わない点があれば、作り始める前に利用者に聞く。
+   次の方向（`direction`）は、同じ REQ を満たす 2 つの作り方から選ぶときだけに使い、機能を足す理由にしない。
 3. 検査の PR がなければ、対象の REQ とそれを確かめる受け入れテストを用意する。受け入れテストは `acceptance/<REQ の ID>.<確かめること>.test.ts` に `node:test` で書く。
 4. 未実装の REQ ごとに `ledger/pending/<REQ の ID>.cue` を作り、`package ledger` の次の行に実装待ちの印 `pending: "<REQ の ID>": true` を書く。
 5. `mise run check` が通ったら、対象の REQ と実装待ちの印を確認し、Issue にリンクして検査の PR を先に出す。

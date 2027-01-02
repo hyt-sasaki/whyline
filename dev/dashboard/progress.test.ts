@@ -20,7 +20,7 @@ function example(f: ReturnType<typeof mapFixture>) {
   return data;
 }
 
-test("状態、管理者の対応待ち、6 つの目的、できること地図、くわしく、前提の順に並べ、4 件目から畳む", () => {
+test("状態、管理者の対応待ち、7 つの目的、できること地図、くわしく、前提の順に並べ、4 件目から畳む", () => {
   const page = html(example(mapFixture()));
   assert.match(page, /content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"/);
   assert.doesNotMatch(page, /<script|<details[^>]*\sopen\b/);
@@ -46,17 +46,17 @@ test("M1〜M6 の進みは REQ、一覧は Issue を数え、期日と今日の�
   const f = mapFixture();
   const d = example(f);
   const page = html(d);
-  const rows = [...page.matchAll(/data-stage="(M\d)">([^]*?)<\/article>/g)];
-  assert.equal(rows.length, 6);
-  assert.match(text(page), /全ゴール（88 REQ） 数字は「確かめ済みの要件（REQ） \/ 全部の要件」、青はその割合です。/);
+  const rows = [...page.matchAll(/data-stage="(M[\d.]+)">([^]*?)<\/article>/g)];
+  assert.equal(rows.length, 7);
+  assert.match(text(page), /全ゴール（90 REQ） 数字は「確かめ済みの要件（REQ） \/ 全部の要件」、青はその割合です。/);
   const guide = page.match(/<p class="guide">([^]*?)<\/p>/)![1];
   assert.doesNotMatch(guide, /ledger|goals\.cue|after/);
   assert.match(guide, /棒は先に終える目的ほど左にあり、M1 の赤い縦線は今日です。/);
   assert.match(guide, /数字と棒は「確かめ済みの要件（REQ） \/ 全部の要件」です。/);
-  assert.match(guide, /M2〜M6 の期日は未定です。/);
+  assert.match(guide, /M1\.5〜M6 の期日は未定です。/);
   const expected = [
-    ["M1", 19, 39, 20, 7, 0], ["M2", 0, 16, 1, 1, 38], ["M3", 0, 11, 0, 1, 54],
-    ["M4", 0, 11, 0, 0, 38], ["M5", 0, 3, 1, 0, 66], ["M6", 0, 8, 1, 0, 38],
+    ["M1", 19, 39, 20, 7, 0], ["M1.5", 0, 2, 0, 0, 38], ["M2", 0, 16, 1, 1, 50], ["M3", 0, 11, 0, 1, 66],
+    ["M4", 0, 11, 0, 0, 38], ["M5", 0, 3, 1, 0, 78], ["M6", 0, 8, 1, 0, 38],
   ] as const;
   for (const [index, [number, tested, total, open, closed, start]] of expected.entries()) {
     const [, code, row] = rows[index];
@@ -93,8 +93,8 @@ test("スマホで棒を省くのは目的の番号によらず planned の行�
   const d = example(mapFixture());
   d.board.stages[0].goal.status = "done";
   d.board.stages[1].goal.status = "active";
-  const planned = [...html(d).matchAll(/class="rm-item planned" data-stage="(M\d)"/g)];
-  assert.deepEqual(planned.map(m => m[1]), ["M3", "M4", "M5", "M6"]);
+  const planned = [...html(d).matchAll(/class="rm-item planned" data-stage="(M[\d.]+)"/g)];
+  assert.deepEqual(planned.map(m => m[1]), ["M2", "M3", "M4", "M5", "M6"]);
 });
 
 test("REQ は検査ファイルが複数あっても 1 件、実装待ち・手動確認・ファイルなしは分母だけ", () => {
@@ -148,7 +148,7 @@ test("残りの要件は分母から分子を引いた数だけ並び、文を�
   const files = ["done", "free", "late", "passed", "open"].map(id => `acceptance/${id}.test.ts`);
   f.project.requirements = requirements({ items, waiting: { late: true, soon: true } }, files, "", f.project.assignments);
   const d = dashboard(f.api, now, f.project);
-  const [m1, m2] = d.board.stages;
+  const [m1, , m2] = d.board.stages;
   assert.deepEqual([m1.counted, m1.reqTotal], [3, 8]);
   const row = (n: number) => html(d).match(new RegExp(`data-stage="M${n}">([^]*?)</article>`))![1];
   const rest = row(1).split('<details class="rm-rest">')[1];
@@ -177,7 +177,7 @@ test("別の目的にもつながる共有の仕様が未確認なら、両方�
   for (const pending of [true, false]) {
     f.project.requirements = requirements({ items, waiting: { shared: pending } }, files, "", f.project.assignments);
     const stages = dashboard(f.api, now, f.project).board.stages;
-    assert.deepEqual(stages.slice(0, 2).map(s => [s.counted, s.reqTotal]), pending ? [[0, 1], [0, 1]] : [[1, 1], [1, 1]]);
+    assert.deepEqual(stages.filter(s => s.code === "M1" || s.code === "M2").map(s => [s.counted, s.reqTotal]), pending ? [[0, 1], [0, 1]] : [[1, 1], [1, 1]]);
   }
 });
 

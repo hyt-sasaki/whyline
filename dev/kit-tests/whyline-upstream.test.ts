@@ -7,7 +7,7 @@ import { test } from "node:test";
 const root = join(import.meta.dirname, "../..");
 const skill = "apm/.apm/skills/whyline-upstream/SKILL.md";
 
-test("whyline-upstream names every kind that users write in the ledger", () => {
+test("ledger/ に書く種類を増やしたら、whyline-upstream の手順にもその種類の名前がないと落ちる", () => {
   // CUE lists the definitions, so neither the layout of the file nor values computed for JSON-LD matter here.
   const { $defs } = JSON.parse(execFileSync("cue", ["def", "ledger/schema.cue", "--out", "jsonschema"], { cwd: root, encoding: "utf8" }));
   const kinds = new Set(Object.values($defs as Record<string, { properties?: { kind?: { const?: string } } }>).flatMap(({ properties }) => properties?.kind?.const ?? []));
