@@ -904,6 +904,16 @@ nodes: "DEC-1eds": {
 	depends_on:    ["REQ-at3w"]
 }
 
+nodes: "DEC-q8fh": {
+	kind:          "Decision"
+	title:         "PR の解説は頼まれたときに AI が作り、解説のない PR を違反にはしない"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "文言だけの小さな PR にも求めると、読んで分かる時間より、作る時間のほうが長くなるため。解説の中身が正しいかは機械では決められないので、人が確かめる。解説がないと違反にする案は、中身のない解説でも通るので採らない"
+	revisit_if:    "解説を頼まずにマージした PR で、なくなったものに気づかなかったことが 1 件あったとき"
+	depends_on:    ["REQ-2qb6"]
+}
+
 nodes: "DEC-4van": {
 	kind:          "Decision"
 	title:         "自動マージと、AI どうしのレビューが済んだかの判定は、GOAL-d61y を終えるまでほかのリポジトリに配らない。whyline 自身では使い続ける"
