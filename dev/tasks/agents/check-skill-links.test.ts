@@ -51,7 +51,7 @@ for (const dir of dirs) {
     assert.equal(result.status, 1);
     assert.ok(result.stderr.includes(`${path} → ../../missing`), result.stderr);
     assert.match(result.stderr, /リンク先がありません.*\.\.\/\.\.\/apm\/\.apm\/skills\/whyline-change/);
-    assert.match(result.stderr, /3 つの PR.*検査側.*外す.*実装側.*名前を変える.*検査側.*新しいリンクを置/s);
+    assert.match(result.stderr, /5 つの PR.*実装側.*self-use\.ts.*検査側.*外す.*実装側.*名前を変える.*検査側.*新しいリンクを置.*実装側.*use に戻す/s);
   });
 }
 
@@ -65,7 +65,7 @@ test("配布元だけを改名すると、同じスキルを指す 2 本が切�
   assert.match(result.stdout, /SKILL.md を 4 件/);
 });
 
-test("配る 3 つ以外の切れたリンクも両方のフォルダーからまとめて示す", t => {
+test("配るスキル以外の切れたリンクも両方のフォルダーからまとめて示す", t => {
   const { cwd, check } = fixture(t);
   for (const dir of dirs) symlinkSync("absent", join(cwd, dir, "other"));
   const result = check();
@@ -74,10 +74,12 @@ test("配る 3 つ以外の切れたリンクも両方のフォルダーから�
   assert.match(result.stderr, /張り直してください/);
 });
 
-test("リンクが通常ファイルとして取り出された場合や、リンク自体がない場合も落とす", t => {
+test("リンクが通常ファイルとして取り出されたら落とす", t => {
   const { cwd, check } = fixture(t);
-  for (const dir of dirs) unlinkSync(join(cwd, dir, "whyline-change"));
-  writeFileSync(join(cwd, dirs[0], "whyline-change"), `../../${source}/whyline-change`);
+  for (const dir of dirs) {
+    unlinkSync(join(cwd, dir, "whyline-change"));
+    writeFileSync(join(cwd, dir, "whyline-change"), `../../${source}/whyline-change`);
+  }
   const result = check();
   assert.equal(result.status, 1);
   for (const dir of dirs) assert.ok(result.stderr.includes(`${dir}/whyline-change に ../../${source}/whyline-change`));
