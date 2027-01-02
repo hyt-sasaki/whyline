@@ -10,13 +10,13 @@ export function interfaceLevel(diff: EntryDiff, keys: string[], delivered: Map<s
     gone: [...group("コマンド、タスク、設定の項目", named(diff.removed)), ...group(title, files(({ after }) => after === undefined))],
     changed: [...group("コマンド、タスク、設定の項目", named(diff.changed)), ...group(title, files(({ before, after }) => before !== undefined && after !== undefined))],
     added: [...group("コマンド、タスク、設定の項目", named(diff.added)), ...group(title, files(({ before }) => before === undefined))],
-  }, [...delivered.keys()]);
+  }, [...delivered.keys()], []);
 }
 
 /** 何が変わるかは差分を読んで描くので、関数と型の数だけを出す。 */
 export function behaviorLevel(diff: EntryDiff, total: number): Level {
   const count = (entries: { name: string }[]) => entries.length ? [`src/ の関数と型：${entries.length} 件`] : [];
   const names = named([...diff.removed, ...diff.changed, ...diff.added]);
-  if (!names.length) return level(`関数と型 ${total}`, { gone: [], changed: [], added: [] }, []);
-  return { columns: { gone: count(diff.removed), changed: count(diff.changed), added: count(diff.added) }, shown: names.map(name => name.split(" の ")[0]) };
+  if (!names.length) return level(`関数と型 ${total}`, { gone: [], changed: [], added: [] }, [], []);
+  return { columns: { gone: count(diff.removed), changed: count(diff.changed), added: count(diff.added) }, shown: names.map(name => name.split(" の ")[0]), unread: [] };
 }
