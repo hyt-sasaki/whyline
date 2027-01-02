@@ -27,7 +27,7 @@ const run = check(makeRepo({
     'paths: "/src/": "impl"',
     'paths: "./dev/": "check"',
   ),
-  "ledger/more.cue": ledger(`nodes: "${twoValues}": title: "日記"`),
+  "ledger/more.cue": ledger(`nodes: "${twoValues}": {title: "日記", status: "done"}`),
 }));
 
 function only(id: string): Violation {
@@ -58,9 +58,9 @@ test("1 つの ID に誤りがいくつあっても、型の違う値も含め�
   includes(fix, ["function", "interface", "quality", "constraint"]);
 });
 
-test("2 つのファイルに別々の値を書くと、項目と両方の値を 1 件で知らせる", () => {
+test("2 つのファイルに別々の値を書くと、食い違う項目ごとに両方の値を 1 件に並べる", () => {
   const { message } = only(twoValues);
-  includes(message, ["title", "家計簿", "日記"]);
+  includes(message, ["title", "家計簿", "日記", "status", "active", "done"]);
   assert.doesNotMatch(message, /metric|budget/, "正しく書いた項目は並べない");
 });
 
