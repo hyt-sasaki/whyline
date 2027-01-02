@@ -8,7 +8,7 @@ import { commits, extract, filesOf, git } from "./git.ts";
 import { headings, pendingMarker, weakened, type Change, type Places } from "./weakened.ts";
 
 const testFile = /(?:^|\/)(?:test|tests|spec|__tests__|acceptance)\/|\.(?:test|spec)\.[^/]+$|_test\.[^/]+$|(?:^|\/)test_[^/]*\.[^/]+$/;
-const settingFile = /^\.github\/workflows\/|(?:^|\/)(?:package\.json|tsconfig\.json|mise\.toml)$/;
+const settingFile = /^\.github\/workflows\/|(?:^|\/)(?:package\.json|tsconfig\.json|mise\.toml|pytest\.ini|pyproject\.toml|tox\.ini|setup\.cfg|(?:vitest\.(?:config|workspace)|(?:jest|playwright|cypress)\.config)\.[^/]+)$/;
 
 /** よくある名前に、渡された場所を足す。 */
 export function places(tests: string[], checks: string[]): Places {
