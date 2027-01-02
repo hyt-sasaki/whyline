@@ -10,6 +10,8 @@
 //   製品独自の lint 規則も使う場合は、上の export を次のように書き換えます。
 //   export default { extends: [layers(["src/order"])], rules: { "no-debugger": "error" } };
 //   ...layers(["src/order"]) で展開すると ignorePatterns も引き継ぎ、src/order の外で製品の規則が効かなくなります。
+//   外から届いた返事を読み替えるファイルが分岐の上限を超えるときは、そのファイルだけ上限を上げます。
+//   export default { extends: [layers(["src/order"])], overrides: [{ files: ["src/order/adapters/reply.ts"], rules: { complexity: ["error", 8] } }] };
 // tsconfig.json
 //   { "extends": "./apm_modules/hyt-sasaki/whyline/apm/config/tsconfig.json", "include": ["src"] }
 //   extends を使わない場合は、lib を es2025 以上にし、allowImportingTsExtensions を true にします。
