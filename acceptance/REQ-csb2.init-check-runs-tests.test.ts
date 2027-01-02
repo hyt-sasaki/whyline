@@ -1,26 +1,18 @@
 // REQ-csb2: in a repository made by `whyline init`, `mise run check` also runs the acceptance tests.
 // The repository comes from `mise run sandbox --keep`, which installs the packed kit and runs init.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
-import { KIT, ledger, pendingMarker, which } from "./run.ts";
-
-function mise(cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env) {
-  const r = spawnSync("mise", args, { cwd, env, encoding: "utf8", timeout: 120_000 });
-  return { status: r.status, stdout: r.stdout, out: `${r.stdout}\n${r.stderr}` };
-}
+import { KIT, ledger, mise, pendingMarker } from "./run.ts";
 
 test("受け入れテストが落ちるか、実装待ちの印を消し忘れていると、mise run check が止まる", (t) => {
-  assert.ok(which("mise"), "mise is not on PATH");
-  const sandbox = mise(KIT, ["run", "sandbox", "--keep"]);
+  const sandbox = mise(KIT, "run", "sandbox", "--keep");
   assert.equal(sandbox.status, 0, sandbox.out);
   const dir = sandbox.stdout.trim().split("\n").at(-1)!.trim();
   t.after(() => rmSync(dir, { recursive: true, force: true }));
 
-  const trusted = [dir, process.env.MISE_TRUSTED_CONFIG_PATHS].filter(Boolean).join(delimiter);
-  const check = () => mise(dir, ["run", "check"], { ...process.env, MISE_TRUSTED_CONFIG_PATHS: trusted });
+  const check = () => mise(dir, "run", "check");
   const marker = join(dir, "ledger/pending/REQ-0001.cue");
   const acceptance = (expected: number) => writeFileSync(join(dir, "acceptance/REQ-0001.sum.test.ts"),
     `import assert from "node:assert/strict";\nimport { test } from "node:test";\ntest("sum", () => { assert.equal(1 + 1, ${expected}); });\n`);

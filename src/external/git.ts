@@ -1,4 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { CannotEvaluate, cannotStart } from "./cannot-evaluate.ts";
 
 const output = { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 } as const;
@@ -73,6 +75,11 @@ export function requireBase(chosen?: string) {
 export function useHookProject() {
   if (process.env.WHYLINE_GUARD_PROJECT !== process.cwd()) return;
   delete process.env.WHYLINE_GUARD_PROJECT;
+  leaveHookRepository();
+}
+
+/** これから動かす git に、環境変数が指すリポジトリではなく、動かすフォルダーのリポジトリを使わせる。 */
+export function leaveHookRepository() {
   delete process.env.GIT_DIR;
   delete process.env.GIT_WORK_TREE;
 }
@@ -114,19 +121,48 @@ function forkOf(base: string, head: string) {
   }
 }
 
+// Git names changes from the top of the repository, but the ledger names paths from the current folder.
+function fromTop<T>(changes: T[]): T[] {
+  const folder = changes.length ? currentFolder() : "";
+  if (folder) throw new CannotEvaluate(`Git のリポジトリの最上位ではなく、下のフォルダー ${folder} で動いているので、変更したファイルを分類（ledger/paths.cue）と照らし合わせられません。`,
+    "ledger/ をリポジトリの最上位に置き、最上位で whyline を実行してください。");
+  return changes;
+}
+
 export function changedSince(base: string) {
   const head = git("rev-parse", "HEAD").trim();
   const fork = forkOf(base, head);
   const diff = nulList(git("diff", "--name-status", "--no-renames", "--ignore-submodules=none", "-z", fork, head, "--"));
   const changes: { path: string; deleted: boolean }[] = [];
   for (let i = 0; i < diff.length; i += 2) changes.push({ path: diff[i + 1], deleted: diff[i] === "D" });
-  return { fork, head, changes };
+  return { fork, head, changes: fromTop(changes) };
 }
 
 export function uncommittedChanges() {
-  return nulList(git("--no-optional-locks", "status", "--porcelain=v1", "--no-renames", "--ignore-submodules=none", "-uall", "-z"))
-    .map((entry) => ({ path: entry.slice(3), deleted: [" D", "D "].includes(entry.slice(0, 2)) }));
+  return fromTop(nulList(git("--no-optional-locks", "status", "--porcelain=v1", "--no-renames", "--ignore-submodules=none", "-uall", "-z"))
+    .map((entry) => ({ path: entry.slice(3), deleted: [" D", "D "].includes(entry.slice(0, 2)) })));
 }
+
+/** このリポジトリの worktree の場所。最初のフォルダーも含み、bare は除く。Git のリポジトリの外では、1 つもない。 */
+export function worktrees() {
+  const { status, signal, stdout, stderr, error } = spawnSync("git", ["worktree", "list", "--porcelain", "-z"],
+    { ...output, env: { ...process.env, LC_ALL: "C" } });
+  if (error) throw cannotStart("git", error);
+  // リポジトリがないときだけに当たる。.git が壊れたときの文は Git のバージョンで違うが、どれも「(or any 」は付かない。
+  if (stderr.startsWith("fatal: not a git repository (or any ")) return [];
+  if (status !== 0) throw new CannotEvaluate(`worktree の一覧を読めません。\n${stderr.trim() || signal}`, fsck);
+  return stdout.split("\0\0").map((entry) => entry.split("\0"))
+    .filter((lines) => lines[0].startsWith("worktree ") && !lines.includes("bare")).map(([line]) => line.slice("worktree ".length));
+}
+
+/** folder の中のファイルが、さらに中にある別の worktree、サブモジュール、リポジトリのどれかに入っているか。 */
+export function nestedRepository(folder: string, file: string) {
+  for (let dir = dirname(file); dir !== folder; dir = dirname(dir)) if (existsSync(join(dir, ".git"))) return true;
+  return false;
+}
+
+/** リポジトリの最上位から見た、いまのフォルダー。最上位なら空文字。 */
+export const currentFolder = () => git("rev-parse", "--show-prefix").replace(/\n$/, "");
 
 // git diff leaves out new files that are not committed yet. Names are relative to the current folder.
 export function changedNames(fork: string, folder: string) {
