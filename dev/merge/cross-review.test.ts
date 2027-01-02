@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { test } from "node:test";
-import { aiEmail, reviewBot } from "../dashboard/turn.ts";
+import { array, readYaml, record } from "../../.github/workflows/required-checks.ts";
+import { aiEmail, reviewBot } from "../modules/merge/public.ts";
 import type { Api } from "../github/api.ts";
 import type { ChangedFile } from "../github/responses.ts";
 import { crossReview, diffContent, publish } from "./cross-review.ts";
@@ -164,4 +166,16 @@ test("中身が返らないファイルは ID で比べ、300 件以上の差分
   state.comments.push(summary(before));
   state.files = { [before]: Array(300).fill(change), [after]: Array(300).fill(change) };
   assert.notEqual(missing(), "");
+});
+
+test("ワークフローは main のコードだけを取り出し、PR の番号と実行の URL を渡して判定を呼ぶ", () => {
+  const path = join(import.meta.dirname, "../../.github/workflows/cross-review.yml");
+  const workflow = readYaml(path, "cross-review.yml");
+  assert.deepEqual(workflow.permissions, { contents: "read", "pull-requests": "read", issues: "read", statuses: "write" });
+  const [checkout, judge, ...others] = array(record(record(workflow.jobs, "jobs")["publish-status"], "job").steps, "steps")
+    .map((step) => record(step, "step"));
+  assert.deepEqual(others, []);
+  assert.match(String(checkout.uses), /^actions\/checkout@[0-9a-f]{40}$/);
+  assert.deepEqual(checkout.with, { ref: "refs/heads/main", "persist-credentials": false });
+  assert.match(String(record(judge.with, "with").script), /^const \{ publish \} = await import\(`\$\{process\.env\.GITHUB_WORKSPACE\}\/dev\/merge\/cross-review\.ts`\);/);
 });

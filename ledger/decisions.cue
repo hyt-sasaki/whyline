@@ -42,10 +42,10 @@ nodes: "DEC-ey9c": {
 
 nodes: "DEC-2236": {
 	kind:          "Decision"
-	title:         "npm の配布物は JavaScript に変換し、リポジトリ内ではビルドしない"
+	title:         "配布するファイルは JavaScript に変換し、whyline 自身のリポジトリ内ではビルドしない"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "Node.js は node_modules の中の .ts を実行しない（実測）。キットのリポジトリ内ではビルドなしで .ts を動かす"
+	why:           "mise で入れると node_modules の外に置かれるので .ts のままでも動くが、起動のたびに変換するぶん遅い（whyline check で 232 ms、変換しておくと 195 ms）。whyline 自身のリポジトリ内では、ビルドなしで .ts を動かす"
 }
 
 nodes: "DEC-3cs0": {
@@ -288,14 +288,14 @@ nodes: "DEC-4bm2": {
 	title:         "paths.cue の先頭は、最初のフォルダーがあるのに何にも当たらないときだけ違反にする"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "src/kernal/ のような書き間違いは、短い src/ に当たって軽い分類になり、誰も気づけない。当たらない先頭をすべて違反にすると、まだ src/ のない init 直後のリポジトリが落ちる。最初のフォルダーごと違う先頭（rulse/）は残る見逃しで、レビューの区分は「全部読む」に倒れるが、検査側に数えられないので SPEC-2cmn は違反を出さない。これは分類のないファイルの側から見つける（SPEC-zvpj）"
+	why:           "src/kernal/ のような書き間違いは、短い src/ に当たって軽い分類になり、誰も気づけない。当たらない先頭をすべて違反にすると、まだ src/ のない init 直後のリポジトリが落ちる。最初のフォルダーごと違う先頭（rulse/）は残る見逃しで、レビューの区分は「差分を読む」に倒れるが、検査側に数えられないので SPEC-2cmn は違反を出さない。これは分類のないファイルの側から見つける（SPEC-zvpj）"
 	depends_on:    ["SPEC-8x8h", "SPEC-pjre", "REQ-mvyg"]
 }
 
 nodes: "DEC-km0x": {
 	kind:          "Decision"
 	title:         "impl の差分の上限は 400 行か 32,000 バイトとし、削除した行とバイトは 10 分の 1 で数える"
-	status:        "provisional"
+	status:        "superseded"
 	reversibility: "easy"
 	why:           "読まずにマージしてよい大きさの目安。行数だけだと長い 1 行に詰めた差分が軽くなるので、1 行 80 バイトとして 400 行分のバイト数でも測る。削除は読む量が少ないが、大量に消すと影響が広いので 0 にはしない。分類は基点と HEAD の両方の paths.cue で調べて重い方を採り、基点で分類のないパスは「全部読む」にする。HEAD だけで決めると、分類を書き換えたり足したりして軽くできる。行を実装と一緒に足せる場合は DEC-f007 に書く"
 	revisit_if:    "whyline route を 2 週間使い、区分ごとの PR の数が分かったとき"
@@ -316,7 +316,7 @@ nodes: "DEC-f007": {
 	title:         "新しい場所の分類の行と、なくなった場所の行の削除は、実装と同じ差分に入れてよい"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "行を必ず先に分けると、README.md を足すだけで 2 回、src/ の移動は 3 回になった。新しい場所の行は、前からある検査を軽くできない（管理者が決めた）。分類の嘘は whyline route が「全部読む」にして人が見る。足す行だけを許す案は移動が 2 回のまま残り、案内だけを直す案は README.md でも分けるので選ばない。分類のないファイルを違反にすることは DEC-wzvr から引き継ぐ"
+	why:           "行を必ず先に分けると、README.md を足すだけで 2 回、src/ の移動は 3 回になった。新しい場所の行は、前からある検査を軽くできない（管理者が決めた）。分類の嘘は whyline route が「差分を読む」にして人が見る。足す行だけを許す案は移動が 2 回のまま残り、案内だけを直す案は README.md でも分けるので選ばない。分類のないファイルを違反にすることは DEC-wzvr から引き継ぐ"
 	revisit_if:    "足した行の分類の間違いが、main に入ってから見つかったとき"
 	depends_on:    ["SPEC-y9eb", "REQ-695g", "SPEC-zvpj", "SPEC-8x8h", "SPEC-2cmn"]
 	supersedes:    ["DEC-wzvr"]
@@ -382,7 +382,7 @@ nodes: "DEC-dm5c": {
 	title:         "最後まで動いた印がない受け入れテストのファイルを、合格ではなく違反にする"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "Node.js は、ファイルが途中で終わっても終了コードが 0 なら合格と報告する。実装が process.exit(0) を呼ぶだけで受け入れテストが通り、小さい差分なら whyline route も「読まずにマージ」を返す。自動でマージを始める前にふさぐ（管理者が決めた）。失敗の報告がないことを合格とみなすのが原因なので、合格の側に証拠を求める。process.exit を呼ぶ書き方を探す案は、書き方を変えると抜けるので採らない。テスト中だけ正しく動く実装は、この印では見分けられない"
+	why:           "Node.js は、ファイルが途中で終わっても終了コードが 0 なら合格と報告する。実装が process.exit(0) を呼ぶだけで受け入れテストが通り、whyline route は小さい差分を自動マージの候補にしていた。自動でマージを始める前にふさぐ（管理者が決めた）。失敗の報告がないことを合格とみなすのが原因なので、合格の側に証拠を求める。process.exit を呼ぶ書き方を探す案は、書き方を変えると抜けるので採らない。テスト中だけ正しく動く実装は、この印では見分けられない"
 	depends_on:    ["REQ-29tc", "REQ-8nye", "REQ-kkd8"]
 }
 
@@ -440,7 +440,7 @@ nodes: "DEC-w4rn": {
 	title:         "依存の向きなど構造の決まりは全員への要求にせず、製品の REQ と受け入れテストで守る。3 層は選べる見本にする"
 	status:        "agreed"
 	reversibility: "costly"
-	why:           "特定の構造を全員に求める根拠がない。守りたい性質は製品ごとに違い、道具を呼ぶ受け入れテストで守れることを実測した（管理者が決めた）。verify に種類を足す案は、終了コードの意味が道具ごとに違い、読み取りを whyline が抱えるので選ばない。残る穴：先の PR で設定の対象を狭めると、見本の違反は落ちたまま、外れた所の違反は通る。しきい値の緩和は後の REQ-5vw6 が止めるが、対象の範囲は含まない。設定だけの PR も「全部読む」にして人が見る"
+	why:           "特定の構造を全員に求める根拠がない。守りたい性質は製品ごとに違い、道具を呼ぶ受け入れテストで守れることを実測した（管理者が決めた）。verify に種類を足す案は、終了コードの意味が道具ごとに違い、読み取りを whyline が抱えるので選ばない。残る穴：先の PR で設定の対象を狭めると、見本の違反は落ちたまま、外れた所の違反は通る。しきい値の緩和は後の REQ-5vw6 が止めるが、対象の範囲は含まない。設定だけの PR も「差分を読む」にして人が見る"
 	revisit_if:    "道具を呼ぶ受け入れテストで、同じ不便が 3 件繰り返されたとき"
 	depends_on:    ["REQ-w9qt", "SPEC-2cmn", "SPEC-pjre", "REQ-3k90", "REQ-26ed", "REQ-abcq", "REQ-5vw6", "GOAL-9bj3", "GOAL-m483", "GOAL-wcvg"]
 	supersedes:    ["DEC-t7ys", "DEC-3cs0"]
@@ -459,7 +459,7 @@ nodes: "DEC-h2vq": {
 nodes: "DEC-p6zk": {
 	kind:          "Decision"
 	title:         "キットが配る設定は npm パッケージに置き、製品にはコピーせず読み込ませる"
-	status:        "provisional"
+	status:        "superseded"
 	reversibility: "costly"
 	why:           "DEC-3cs0 のうち、DEC-w4rn が変えない部分を引き継ぐ。コピーすると製品ごとに規則が古びる。戻すと製品側の全ファイルに手が入る。lint・依存・型の設定は、雛形には入れず、使う製品だけが読み込む"
 	revisit_if:    "whyline の CLI を mise で入れる形に切り替えるとき"
@@ -640,12 +640,22 @@ nodes: "DEC-a9pd": {
 	depends_on:    ["REQ-7rj7", "GOAL-9bj3"]
 }
 
+nodes: "DEC-b5hx": {
+	kind:          "Decision"
+	title:         "使われ方と次の方向は GOAL に書き、whyline query roadmap で作業の前に渡す"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "方針と合わずに閉じた PR 6 本のうち 5 本（#463 など）は、管理者の考える使われ方が書かれておらず、1 本（#490）は、次の GOAL で変えにくくなる作り方だった。GOAL に書けば、要件から必ずたどれ、変えるときに承認を通る。need を長くする案は困りごとと前提が 1 文に混ざり、別の文書にする案は GOAL や決定と同じことを 2 か所に書き、AGENTS.md に書く案はどの要件に関わるかが分からないので選ばない。使う手順は書かない。書いても見つかる問題が増えなかった（#455）。次の方向は、同じ要件を満たす 2 つの作り方から選ぶときだけに使い、機能を足す理由にはしない"
+	revisit_if:    "書き足したあとの 4 週間に、レビューで指摘した「頼まれていない追加」と「まだない要件のための作り込み」の件数が、前の 4 週間より増えたとき。次の方向を渡すのを止め、管理者に見せる"
+	depends_on:    ["REQ-t5kd", "SPEC-m3vy", "SPEC-h7cn", "DEC-a9pd"]
+}
+
 nodes: "DEC-gdf6": {
 	kind:          "Decision"
 	title:         "PR の検査は mise run ci にまとめ、CI の設定はサービスごとにそれを呼ぶだけにする。付けなければ GitHub 用を置く"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "利用者が GitHub を使うとは限らないので、検査と区分の処理を特定のサービスに縛らない（DEC-m3kv と同じ考え）。mise.toml のタスクに置けば、どの CI でも手元でも同じに動き、受け入れテストも CI なしで確かめられる。サービスを足すときは、呼ぶだけの設定と、その仕様とテストを足す。拡張の仕組みは作らない。既定は、広く使われている GitHub にする。区分は変えた場所と大きさだけで決まり、落ちた変更も「読まずにマージ」になりうるので、検査が通ったときだけ出す。共有ワークフローを呼ぶ形は、バージョンを 2 か所で上げるので選ばない"
+	why:           "利用者が GitHub を使うとは限らないので、検査と区分の処理を特定のサービスに縛らない（DEC-m3kv と同じ考え）。mise.toml のタスクに置けば、どの CI でも手元でも同じに動き、受け入れテストも CI なしで確かめられる。サービスを足すときは、呼ぶだけの設定と、その仕様とテストを足す。拡張の仕組みは作らない。既定は、広く使われている GitHub にする。区分は変えた場所だけで決まり、落ちた変更も「ずれだけ見る」になりうるので、検査が通ったときだけ出す。共有ワークフローを呼ぶ形は、バージョンを 2 か所で上げるので選ばない"
 	revisit_if:    "GitHub 以外のサービスの設定を配るとき、または、置いたファイルをキットの更新のたびに直すことになったとき"
 	depends_on:    ["REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-n6vc", "SPEC-92k8", "DEC-m3kv"]
 }
@@ -653,7 +663,7 @@ nodes: "DEC-gdf6": {
 nodes: "DEC-r7wk": {
 	kind:          "Decision"
 	title:         "whyline の CLI は、GitHub Release に付けた配布ファイルを URL で指定して入れる。スキルとフックも同じタグで入れ、npm には公開しない"
-	status:        "agreed"
+	status:        "superseded"
 	reversibility: "easy"
 	why:           "配布元で作ったファイルのパスを指定すると、複製した先で npm ci が止まる。配布ファイルを利用者のリポジトリにコミットする案は、更新のたびに古いファイルが履歴に残り、利用者が whyline をビルドする手間もなくならないので選ばない。Git から直接入れる案は、利用者の手元でビルドが走るので選ばない。npm への公開は、公開用のアカウントと権限の管理が増えるので、今は選ばない。npm 12 は URL からの導入を初めの設定で断るので、利用者の .npmrc で許可する。CLI とスキルのタグをそろえると、利用者が選ぶバージョンは 1 つで済む"
 	revisit_if:    "npm が URL からの導入を設定でも許可できなくしたとき、または GitHub から取得できない環境で使いたい利用者が出たとき"
@@ -667,7 +677,7 @@ nodes: "DEC-v3ns": {
 	reversibility: "costly"
 	why:           "利用者が番号から知りたいのは、更新するだけで済むか。検査のツールでは、不具合の直しでも通っていたリポジトリが違反になるので、変更の種類でなく利用者の直しの有無で分ける。何を直しに数えるかは docs/versioning.md に書く。毎回マイナーバージョンを上げる案は、直しの要るリリースを番号で見分けられないので選ばない。違反が増えても不具合の直しならパッチバージョンだけを上げる案は、更新した人の CI が予告なく落ちるので選ばない"
 	revisit_if:    "1.0.0 を出すとき、または利用者が番号だけで更新を決めて CI を落としたとき"
-	depends_on:    ["REQ-amv5", "DEC-r7wk"]
+	depends_on:    ["REQ-amv5", "DEC-vey2"]
 }
 
 nodes: "DEC-h8tc": {
@@ -685,9 +695,9 @@ nodes: "DEC-q5bw": {
 	title:         "直すのは最新のバージョンだけにし、公開したものに不具合があれば、消さずに印を付けて次のバージョンを出す"
 	status:        "agreed"
 	reversibility: "easy"
-	why:           "管理者が 1 人なので、古いバージョンにも直しを入れると、検査と公開の手間が倍になる。公開した Release を消すと、その URL を指すリポジトリの npm ci が止まる。使わないほうがよいことは、題名と説明文の先頭に書く。消すのは、秘密の値のように公開し続けられないものが入ったときだけにする"
+	why:           "管理者が 1 人なので、古いバージョンにも直しを入れると、検査と公開の手間が倍になる。公開した Release を消すと、そのバージョンを指定したリポジトリで whyline を入れられなくなる。使わないほうがよいことは、題名と説明文の先頭に書く。消すのは、秘密の値のように公開し続けられないものが入ったときだけにする"
 	revisit_if:    "1.0.0 を出すとき、または最新に上げられない理由のある利用者が出たとき"
-	depends_on:    ["DEC-r7wk", "DEC-v3ns"]
+	depends_on:    ["DEC-vey2", "DEC-v3ns"]
 }
 
 nodes: "DEC-m2xg": {
@@ -727,6 +737,17 @@ nodes: "DEC-msg9": {
 	reversibility: "easy"
 	why:           "意味を保つ書き換え。必須のステータスと PR のラベルは GitHub の機能なので、要件に書くと、ほかのサービスを使う利用者には満たせない（DEC-m3kv と同じ考え）。要件には、区分と理由が PR を見る人に分かることだけを残し、GitHub での出し方は仕様に分ける。サービスを足すときは、仕様とテストを足す。要件から外す案は、区分を PR に出す約束が利用者向けの要件から消えるので選ばない"
 	depends_on:    ["REQ-w3ny", "SPEC-8vhv", "DEC-m3kv"]
+}
+
+nodes: "DEC-k3wr": {
+	kind:          "Decision"
+	title:         "PR の読み方は、差分の大きさではなく変えた場所で決め、paths.cue の reads に書く"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "大きい差分ほど人は細かく読めず、実装だけの PR 48 本で見つかった動きの誤り 10 件は、どれも別の AI のレビューが見つけた。大きさは、PR を分ける合図と、壊して試す例を増やす合図に使う。前は読み方を paths.cue の分類、whyline route、自動マージの判定の 3 か所に書いていて、「読まずにマージ」と表示した PR が自動ではマージされなかった。書く所は reads だけにする。書き忘れが軽いほうに倒れないよう、reads にない場所は「差分を読む」にし、利用者のひな型もそこから始める。paths は担当を分けるためのもので、変わる理由が違うので兼ねさせない"
+	revisit_if:    "大きさの上限があれば人が見つけられたはずの誤りが、マージのあとに 1 件見つかったとき"
+	depends_on:    ["REQ-v6hr", "SPEC-pjre", "SPEC-r6pj", "DEC-f007"]
+	supersedes:    ["DEC-km0x"]
 }
 
 nodes: "DEC-w3nd": {
@@ -769,8 +790,71 @@ nodes: "DEC-2z62": {
 nodes: "DEC-q9tx": {
 	kind:          "Decision"
 	title:         "M1（GOAL-9bj3）の次は GOAL-m483 を始める。その要件と仕様に受け入れテストがそろうまで、GOAL-ajzv と GOAL-hnsk も含めて計画中のままにする"
-	status:        "agreed"
+	status:        "superseded"
 	reversibility: "easy"
 	why:           "GOAL を始めると、その要件と仕様のすべてに受け入れテストが要る（REQ-f8py）。GOAL-m483 はまだ 14 件にテストがなく、細かい仕様はこれから決める（DEC-h2vq）。GOAL-ajzv と GOAL-hnsk は、始める条件に当たる出来事があっても、同時に進めると手が分かれるので GOAL-m483 のあとに回す。準備が済むまで M1 を進行中のままにすると、M1 の残りと次の準備を見分けられない"
 	revisit_if:    "GOAL-m483 の要件と仕様に、受け入れテストがそろったとき"
+}
+
+nodes: "DEC-d5nj": {
+	kind:          "Decision"
+	title:         "M1（GOAL-9bj3）の次は GOAL-d61y を始め、GOAL-m483 はそのあとにする。GOAL-ajzv と GOAL-hnsk も、計画中のままにする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "GOAL-m483 の要件と仕様には、状態遷移でも例外でもないものが 12 件混ざり、いつ終わるかが分かりにくい。ほかのリポジトリで使い始めるのも GOAL-m483 の終わり近くになる。先に使えば、分かった問題を状態遷移の仕様を決める前に生かせる。1 週間で区切る案は、確かめ終わらなくても次へ進むので選ばない。既存のコードへの導入（GOAL-wcvg）を先にする案は、例外と定期的な見直しが先に要り、使い始めるまでが長いので選ばない。GOAL-ajzv と GOAL-hnsk は、同時に進めると手が分かれるので、あとに回す"
+	revisit_if:    "使うアプリの開発をやめたとき。または、そこで困ったことの半分以上が、状態遷移の検査がないことによるとき"
+	depends_on:    ["GOAL-9bj3", "GOAL-d61y", "GOAL-m483", "GOAL-wcvg"]
+	supersedes:    ["DEC-q9tx"]
+}
+
+nodes: "DEC-1eds": {
+	kind:          "Decision"
+	title:         "ほかのリポジトリで試す量は、PR のマージ 10 件と whyline の更新 2 回にする"
+	status:        "provisional"
+	reversibility: "easy"
+	why:           "更新の 2 回は 1.0.0 を出す条件（docs/versioning.md）に合わせた。マージの 10 件は GOAL-1vh3 を始める条件の 20 件の半分で、使った結果から決めた数ではない。日数では決めない。使わない日が続いても過ぎてしまい、確かめたことにならないため"
+	revisit_if:    "マージが 5 件たまり、1 件ごとに困ったことがいくつ出るかが分かったとき"
+	depends_on:    ["REQ-at3w"]
+}
+
+nodes: "DEC-4van": {
+	kind:          "Decision"
+	title:         "自動マージと、AI どうしのレビューが済んだかの判定は、GOAL-d61y を終えるまでほかのリポジトリに配らない。whyline 自身では使い続ける"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "どちらも人が判断するのを助けるより、人が見ずに済む範囲を広げる仕組みになる。自動マージを配るには、導入先に書き込みの権限を求める。#640 で読み方を場所で決めるようにすると、導入先の PR は「差分を読む」から始まるので、軽く読んでよい場所を人が書くまで、自動マージの対象がない。AI どうしのレビューの判定は、whyline で使う AI の組み合わせに合わせて作ってあり、そのままでは使えない。先に、どこを見ればよいかが分かる仕組みを配る"
+	revisit_if:    "GOAL-d61y の REQ がすべて合格したとき"
+	depends_on:    ["GOAL-d61y", "REQ-kkd8"]
+}
+
+nodes: "DEC-vey2": {
+	kind:          "Decision"
+	title:         "whyline の CLI は、GitHub Release の配布ファイルを mise で入れ、GitHub の証明がないファイルは入れない。スキルとフックは同じタグを APM で入れ、npm には公開しない"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "npm の URL で入れる形は、npm 12 で .npmrc の許可が要り、CLI の依存が利用者の package.json に混ざる。mise なら雛形がすでに使い、全 OS のハッシュを mise.lock に残せる。依存も入れた 1 つのファイルにし、入れるときに npm を使わない。証明は初めて入れるときに必ず確認し、2 回目からは mise.lock のハッシュで確認する。毎回証明を確認する案は、CI のたびに通信先が増えるので選ばない"
+	revisit_if:    "mise が証明を必須にする設定をなくしたとき、または mise を使えない利用者が出たとき"
+	depends_on:    ["REQ-amv5", "REQ-bet8"]
+	supersedes:    ["DEC-r7wk"]
+}
+
+nodes: "DEC-x5ka": {
+	kind:          "Decision"
+	title:         "whyline のバージョンは mise.toml と apm.yml の 2 か所に書き、食い違いは whyline check で違反にする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "mise.toml から apm.yml を読んで 1 か所にする案は、apm.yml が読めないと mise のコマンドがすべて止まり、直すための APM も動かせない（実測）ので選ばない。2 つのファイルを書き換えるコマンドを足す案は、使うのが更新のときだけなので選ばない。APM が apm.lock.yaml に書くバージョンと比べれば、設定を足さずに気づける"
+	revisit_if:    "APM が apm.lock.yaml にバージョンを書かなくなったとき、または更新でそろえ忘れる不便が 3 件出たとき"
+	depends_on:    ["REQ-38cs", "DEC-vey2"]
+}
+
+nodes: "DEC-3gmg": {
+	kind:          "Decision"
+	title:         "whyline が配る lint・依存・型の設定は APM のパッケージに入れ、利用者のリポジトリにはコピーせず apm_modules から読み込ませる"
+	status:        "provisional"
+	reversibility: "costly"
+	why:           "コピーすると利用者ごとにルールが古びる。CLI を npm で入れなくなるので、npm パッケージからは読めない。設定だけの npm パッケージを残す案は、バージョンを書く所が 3 つになり、.npmrc も残るので選ばない。apm_modules はコミットしないので、設定を使うリポジトリでは、検査の前に apm install を動かす。戻すと利用者の設定ファイルに手が入る"
+	revisit_if:    "APM が apm_modules の中の置き場所を変えたとき"
+	depends_on:    ["REQ-w9qt"]
+	supersedes:    ["DEC-p6zk"]
 }

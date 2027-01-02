@@ -29,6 +29,13 @@ export function pendingRules(store: Store): Set<string> {
     .map(({ object }) => object.value.slice(namespace.length)));
 }
 
+/** 要件と仕様などの文を、ID ごとに返す。 */
+export function statements(store: Store): Map<string, string> {
+  const namespace = "urn:harness:";
+  return new Map(store.match(null, namedNode(namespace + "statement"), null)
+    .map(({ subject, object }) => [subject.value.slice(namespace.length), object.value]));
+}
+
 export function ruleReq(filename: string): string | undefined {
   return new RegExp(`^(${TESTED_ID})\\.`).exec(filename)?.[1];
 }

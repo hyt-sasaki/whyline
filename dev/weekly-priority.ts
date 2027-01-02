@@ -1,7 +1,7 @@
-import { inline } from "./dashboard/markup.ts";
-import { day, localDate } from "./dashboard/weeks.ts";
+import { inline } from "./github/markup.ts";
+import { day, localDate } from "./github/dates.ts";
 import { readPriorityIssues } from "./github/issues.ts";
-import { references } from "./issue-pr/body.ts";
+import { references } from "./modules/issue-pr/public.ts";
 
 type Read = ReturnType<typeof readPriorityIssues>;
 

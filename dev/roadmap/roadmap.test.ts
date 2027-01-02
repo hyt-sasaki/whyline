@@ -7,7 +7,9 @@ import { parseSync, type Expression } from "oxc-parser";
 import { readYaml, requiredSources } from "../../.github/workflows/required-checks.ts";
 import { readCue } from "../external/cue.ts";
 import { repo, type Api } from "../github/api.ts";
+import { hour, issue, responses } from "../github/sample.ts";
 import { updateRoadmap } from "./issue.ts";
+import { pages, pinnedIssue } from "./roadmap.ts";
 
 function board() {
   // #8〜#16 の Sub-issues。S2 は a、b、c の 3 件。
@@ -25,7 +27,7 @@ function board() {
     if (method === "GET") {
       const page = Number(new URLSearchParams(path.split("?")[1]).get("page"));
       if (path.startsWith("issues?")) return issues.slice(100 * (page - 1), 100 * page);
-      if (path.startsWith("milestones?")) return Array.from({ length: 7 }, (_, i) => ({ number: i + 1 }));
+      if (path.startsWith("milestones?")) return Array.from({ length: 8 }, (_, i) => ({ number: i + 1 }));
       assert.fail(`unexpected GET ${path}`);
     }
     if (path === "graphql") {
@@ -50,7 +52,7 @@ function board() {
   return { api, issues, writes, body: () => body };
 }
 
-test("ロードマップには Issue の進みだけを、6 つのマイルストーン、9 つのスライス、開発者体験に分けて載せる", () => {
+test("ロードマップには Issue の進みだけを、7 つのマイルストーン、9 つのスライス、開発者体験に分けて載せる", () => {
   const { api, body, writes } = board();
   updateRoadmap(api);
   const text = body();
@@ -59,7 +61,8 @@ test("ロードマップには Issue の進みだけを、6 つのマイルス�
   assert.ok(text.endsWith("<!-- whyline:roadmap -->"));
   const goal = readCue(["ledger/goals.cue", "-e", 'nodes["GOAL-9bj3"]']) as { status: string; due?: string };
   assert.ok(text.includes(`GOAL-9bj3） | ${goal.status} | 1 / 9 | ${goal.due ?? "未定"}`));
-  assert.equal(text.match(/\[M\d\]/g)?.length, 6);
+  assert.deepEqual([...text.matchAll(/\[(M[\d.]+)\]\(\S+\/milestone\/(\d)\)/g)].map(m => m.slice(1)),
+    [["M1", "1"], ["M1.5", "8"], ["M2", "2"], ["M3", "3"], ["M4", "4"], ["M5", "5"], ["M6", "6"]]);
   assert.doesNotMatch(text, /GOAL-4k7m/);
   assert.match(text, /開いている Issue.*は 1 件/);
   assert.deepEqual(text.split("\n").filter(s => s.startsWith("| S")), [
@@ -152,7 +155,7 @@ function condition(source: string) {
   };
 }
 
-type Step = { if?: string; with?: unknown; run?: string; uses?: string };
+type Step = { if?: string; with?: unknown; env?: unknown; run?: string; uses?: string };
 type Job = { if: string; permissions?: unknown; needs?: string; steps: Step[] };
 const main = { repository: "hyt-sasaki/whyline", ref: "refs/heads/main" };
 
@@ -166,13 +169,13 @@ function checkFailureHandling(jobs: Record<string, Job>) {
   }
 }
 
-function checkBuild(steps: Step[], script: string, checkout: object) {
+function checkBuild(steps: Step[], script: string, checkout: object, setup: string[] = []) {
   const actions = steps.filter(s => s.uses?.startsWith("actions/checkout@"));
   assert.deepEqual(actions.map(s => s.with), [{ ref: main.ref, "persist-credentials": false, ...checkout }]);
   assert.match(actions[0].uses!, /^actions\/checkout@[0-9a-f]{40}$/);
   // 版の表示には順番を求めない。生成コマンドの差し替えや別の処理の追加は拒む。
   const commands = steps.flatMap(s => s.run?.trim().split(/\r?\n/) ?? []).map(line => line.trim());
-  assert.deepEqual(commands.filter(line => !/^(?:(?:node|mise|git) --version|node -v|cue version)$/.test(line)), ["node " + script]);
+  assert.deepEqual(commands.filter(line => !/^(?:(?:node|mise|git) --version|node -v|cue version)$/.test(line)), [...setup, "node " + script]);
 }
 
 test("公開は相互レビュー後、main の check 完了後、Issue、main の push と dispatch、2 時間ごと。権限とコードは job ごとに分離する", () => {
@@ -263,7 +266,9 @@ test("公開は相互レビュー後、main の check 完了後、Issue、main �
   }
   assert.equal(build.needs, "source");
   assert.deepEqual(build.permissions, { contents: "read", issues: "read", "pull-requests": "read", statuses: "read", checks: "read" });
-  checkBuild(build.steps, "dev/dashboard/dashboard.ts", { "fetch-depth": 0 });
+  const install = "npm ci --omit=dev --ignore-scripts --no-audit --no-fund";
+  checkBuild(build.steps, "dev/dashboard/dashboard.ts", { "fetch-depth": 0 }, [install]);
+  assert.equal(build.steps.find(s => s.run === install)!.env, undefined);
   assert.deepEqual(build.steps.filter(s => s.uses?.startsWith("actions/upload-pages-artifact@")).map(s => s.with), [{ path: "_site" }]);
   assert.equal(deploy.needs, "build");
   assert.deepEqual(deploy.permissions, { pages: "write", "id-token": "write" });
@@ -309,4 +314,27 @@ test("PR、別のブランチ、別のリポジトリから動かすと、GitHub
     assert.equal(result.status, 1);
     assert.match(result.stderr, /固定 Issue の更新は main の push、定時、workflow_dispatch/);
   }
+});
+
+test("固定 Issue は同じ集計を要約して Pages にリンクし、#182 以外には書き込まない", () => {
+  const parents = Array.from({ length: 9 }, (_, i) => issue(8 + i, `スライスの親 #${8 + i}`));
+  const children = [issue(17, "受け入れテストを足す", 1, "", [], hour("12-08"), hour("12-10")), issue(18, "差分の検査を実装する")];
+  const { api, issues } = responses([...parents, ...children,
+    { ...issue(182, "ロードマップ", 0, "<!-- whyline:roadmap -->"), user: { login: "github-actions[bot]" } }], [], { 9: [17, 18] });
+  const writes: string[] = [];
+  const fake: Api = (method, path, body) => {
+    if (method === "GET") return api(method, path);
+    if (path === "graphql") return { data: { node: { isPinned: true } } };
+    writes.push(`${method} ${path}`);
+    const markdown = (body as { body: string }).body;
+    assert.ok(markdown.startsWith(`[ロードマップを開く](${pages})`));
+    assert.ok(markdown.includes("M1 では 11 件のうち 1 件が閉じました。"));
+    assert.ok(markdown.includes("| S1（#9） | 1 / 2 |"));
+    assert.ok(markdown.endsWith("<!-- whyline:roadmap -->"));
+    return issues.at(-1);
+  };
+  updateRoadmap(fake, pinnedIssue);
+  issues.at(-1)!.number = 190;
+  assert.throws(() => updateRoadmap(fake, pinnedIssue), /特定できません/);
+  assert.deepEqual(writes, ["PATCH issues/182"]);
 });

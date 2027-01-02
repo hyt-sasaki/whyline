@@ -7,7 +7,8 @@ export type Issue = {
   node_id: string; title: string; body: string | null; user: { login: string } | null;
   created_at: string; closed_at: string | null; labels: { name: string }[];
   repository_url: string; sub_issues_summary?: { total: number; completed: number };
-  issue_dependencies_summary?: { blocked_by: number };
+  // blocked_by は開いている相手だけ、total_blocked_by は閉じた相手も数える。
+  issue_dependencies_summary?: { blocked_by: number; total_blocked_by: number };
 };
 
 export type Comment = { user: { login: string } | null; body: string | null; created_at: string };
@@ -27,6 +28,9 @@ export type PullDetail = GitHubPull & {
 export type ChangedFile = {
   filename: string; previous_filename?: string; status: string; sha: string; additions: number; deletions: number; patch?: string;
 };
+
+// 短い番号は、別のコミットと重なりうるので認めない。
+export const sha = /^[0-9a-f]{40}$/;
 
 export function validId(n: unknown): n is number {
   return typeof n === "number" && Number.isSafeInteger(n) && n > 0;

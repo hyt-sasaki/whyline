@@ -18,7 +18,7 @@ function read(f: Example) {
   }
   const open = f.pulls.filter(p => p.state === "open").map(p => p.number);
   assert.deepEqual([...rows.keys()].sort((a, b) => a - b), open);
-  const page = html(d, null).split("<body>")[1];
+  const page = html(d).split("<body>")[1];
   const requests = page.match(/<section id="requests">([^]*?)<\/section>/)![1];
   for (const number of open) {
     const row = new RegExp(`<li[^>]*>(?:(?!</li>)[^])*pull/${number}"`, "g");

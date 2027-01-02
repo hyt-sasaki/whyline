@@ -46,6 +46,7 @@ capabilityMap: {
 		{id: "REQ-pap6", entry: "whyline init", condition: "拒否・エラー"},
 		{id: "REQ-bt3z", entry: "whyline init", condition: "境界・状態"},
 		{id: "REQ-w9qt", entry: "whyline init", condition: "性能・制約"},
+		{id: "REQ-bet8", entry: "whyline init", condition: "性能・制約"},
 		{id: "SPEC-5wnr", entry: "whyline init", condition: "拒否・エラー"},
 		{id: "SPEC-fg0f", entry: "whyline init", condition: "出力・終了"},
 
@@ -60,6 +61,7 @@ capabilityMap: {
 		{id: "REQ-s4mk", entry: "whyline check", condition: "正常系"},
 		{id: "REQ-nwaz", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "SPEC-zdez", entry: "whyline check", condition: "拒否・エラー"},
+		{id: "REQ-38cs", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "SPEC-46rd", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "SPEC-8x8h", entry: "whyline check", condition: "拒否・エラー"},
 		{id: "SPEC-eqx7", entry: "whyline check", condition: "拒否・エラー"},
@@ -89,6 +91,9 @@ capabilityMap: {
 		{id: "SPEC-4wd7", entry: "whyline query impact", condition: "境界・状態"},
 		{id: "SPEC-n2qg", entry: "whyline query impact", condition: "出力・終了"},
 
+		{id: "REQ-t5kd", entry: "whyline query roadmap", condition: "正常系"},
+		{id: "SPEC-m3vy", entry: "whyline query roadmap", condition: "境界・状態"},
+		{id: "SPEC-h7cn", entry: "whyline query roadmap", condition: "出力・終了"},
 		{id: "SPEC-gw3j", entry: "whyline query roadmap", condition: "正常系"},
 		{id: "REQ-v7k2", entry: "whyline query roadmap", condition: "拒否・エラー"},
 		{id: "REQ-7rj7", entry: "whyline check", condition: "正常系"},
@@ -108,7 +113,9 @@ capabilityMap: {
 		{id: "SPEC-q7vt", entry: "whyline test", condition: "出力・終了"},
 		{id: "SPEC-tbfe", entry: "whyline test", condition: "性能・制約"},
 
+		{id: "REQ-v6hr", entry: "whyline route", condition: "正常系"},
 		{id: "SPEC-pjre", entry: "whyline route", condition: "正常系"},
+		{id: "SPEC-r6pj", entry: "whyline route", condition: "境界・状態"},
 		{id: "SPEC-3aqd", entry: "whyline route", condition: "出力・終了"},
 		{id: "SPEC-6edn", entry: "whyline route", condition: "出力・終了"},
 		{id: "SPEC-92k8", entry: "whyline route", condition: "出力・終了"},
@@ -148,6 +155,7 @@ capabilityMap: {
 		{id: "REQ-p048", entry: "Hooks / CI / 規約", condition: "正常系"},
 		{id: "REQ-rym2", entry: "Hooks / CI / 規約", condition: "正常系"},
 		{id: "REQ-kkd8", entry: "Hooks / CI / 規約", condition: "正常系"},
+		{id: "REQ-at3w", entry: "Hooks / CI / 規約", condition: "正常系"},
 		{id: "SPEC-avk3", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "SPEC-7dhv", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},
 		{id: "REQ-92ng", entry: "Hooks / CI / 規約", condition: "拒否・エラー"},

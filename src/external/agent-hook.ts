@@ -41,12 +41,18 @@ export function readPreToolUse() {
   return call;
 }
 
+/** 呼び出しが渡した作業フォルダー。ルールも編集の判定もこれを使うので、なければ判定できない。 */
+export function workingFolder(cwd: unknown): string {
+  if (typeof cwd !== "string" || !cwd) throw new Error("cwd がありません。");
+  return cwd;
+}
+
 export function parseHook(call: Hook) {
   const { cwd, tool_name } = call;
   if (typeof tool_name !== "string" || !tool_name) throw new Error("tool_name がありません。");
   if (tool_name === "Bash") return { cwd, command: inputString(call, "command") };
   const targets = edits(call);
-  if (targets.length && typeof cwd !== "string") throw new Error("cwd がありません。");
+  if (targets.length) workingFolder(cwd);
   return { cwd, edits: targets };
 }
 
