@@ -34,8 +34,6 @@ export function weeks(now: number, issues: Issue[], pulls: Pull[], reviews: (mer
     const within = (t: number) => t >= start && t < end;
     const days: number[] = [];
     const pending: number[] = [];
-    let seeds = 0;
-    let converted = 0;
     for (const issue of issues) {
       const created = Date.parse(issue.created_at);
       const merged = firstMerge.get(issue.number);
@@ -45,16 +43,12 @@ export function weeks(now: number, issues: Issue[], pulls: Pull[], reviews: (mer
           (issue.state === "open" || (issue.closed_at && Date.parse(issue.closed_at) >= end))) {
         pending.push((end - 1 - created) / day);
       }
-      if (labeled(issue, "from:seed") && within(created)) {
-        seeds++;
-        if (merged !== undefined && created <= merged) converted++;
-      }
     }
     const merged = pulls.filter(p => p.merged_at && within(Date.parse(p.merged_at)));
     const average = reviews(merged);
     return {
       start: localDate(start), end: localDate(end - 1), days: median(days), samples: days.length,
-      average, pulls: merged.length, oldest: pending.length ? Math.max(...pending) : null, seeds, converted,
+      average, pulls: merged.length, oldest: pending.length ? Math.max(...pending) : null,
     };
   });
 }

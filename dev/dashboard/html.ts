@@ -253,13 +253,11 @@ function health(d: Dashboard) {
   const rows = d.weekly.map(w => `<tr><th scope="row">${w.start.slice(5).replace("-", "/")}<small>〜${w.end.slice(5).replace("-", "/")}</small></th>
     <td>${measure(w.days)}<small>${w.samples} 件</small></td>
     <td>${measure(w.average)}<small>${w.pulls} PR</small></td>
-    <td>${measure(w.oldest)}</td>
-    <td>${w.seeds ? `${Math.round(w.converted / w.seeds * 100)}%<small>${w.converted} / ${w.seeds} 件</small>` : "—"}</td></tr>`);
+    <td>${measure(w.oldest)}</td></tr>`);
   return `<section id="weeks"><h2>週ごとの開発状況</h2>
     <p>日本時間で月曜から日曜までの 4 週です。今週は生成時刻までを集計します。</p>
-    <table><thead><tr><th>週</th><th>マージまで<br>中央値（日）</th><th>レビュー<br>平均（回）</th><th>判断待ち<br>最長（日）</th><th>種の Issue<br>マージ済み</th></tr></thead>
+    <table><thead><tr><th>週</th><th>マージまで<br>中央値（日）</th><th>レビュー<br>平均（回）</th><th>判断待ち<br>最長（日）</th></tr></thead>
     <tbody>${rows.join("")}</tbody></table>
-    <p>「種の Issue」の列は、その週に作られた種の Issue がマージまで進んだ割合です。</p>
     <p class="muted">「—」は対象なし、または計測に必要な情報がありません。実測の 0 と区別しています。</p>
     </section>`;
 }
@@ -314,12 +312,11 @@ function premises(d: Dashboard, hasMarker: boolean) {
     <h2>24 時間の変化</h2>
     <p>集計の 24 時間前から集計までを、GitHub に記録された時刻で調べます。閉じた Issue は閉じた時刻、マージした PR はマージした時刻を使います。</p>
     <p>始められるようになった Issue は、「次に始める Issue」の「次」に並ぶもののうち、この 24 時間に作られたか、待っていた Issue がこの 24 時間に閉じたものです。ラベルを外しただけで始められるようになった Issue（判断が済んだものなど）は、時刻が GitHub の一覧にないため数えません。</p>
-    <h2>週ごとの 4 指標とペースの数え方</h2>
+    <h2>週ごとの 3 指標とペースの数え方</h2>
       <p>PR 本文の「対象の Issue」にある Closes・Fixes・Resolves・Refs で指定した同じリポジトリの Issue を関連付けます。Issue の作成から最初のマージまでの経過日数を、マージした週に 1 件ずつ数えます。</p>
       <p>その週にマージした PR ごとに、マージまでに承認・コメント・変更要求のレビューが付いたコミットを 1 往復ずつ数えます。レビューがない PR は 0 回です。コミットや提出時刻が不明なら、その週の平均は欠測です。</p>
       <p>「管理者の対応待ち」の判断と週ごとの判断待ちには kind:decision の付いた Issue を数えます。kind:deferred（先送り）も付いている場合は除きます。</p>
       <p>「判断待ち 最長」は各週末に判断を待っていた最も古い Issue の作成からの経過日数です。現在のラベルと作成・終了時刻を使うため、ラベルの変更や再開前の期間は再現できません。</p>
-      <p>「種の Issue」は <a href="${webUrl}/issues/126">#126</a> による昇格の印 from:seed を持つ Issue を作成週に数え、そのうち生成時までに関連 PR がマージされた割合を示します。印のない週は未計測です。</p>
       <p>経過日数は 24 時間を 1 日とします。M1 のスライスのペースは開いている親の件数を今日から期日までの日付の差で割り、小数第 1 位に切り上げます。</p>
     </details>`;
 }

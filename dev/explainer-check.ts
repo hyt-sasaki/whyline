@@ -6,7 +6,6 @@ import { insertCouplingRules, rulesMarker } from "./coupling-rules.ts";
 import type { DependencyDiff } from "./deps-diff.ts";
 
 const widths = [360, 900];
-const skill = new URL("../.apm/skills/issue-pr-artifacts/SKILL.md", import.meta.url);
 
 function markupViolations(html: string): string[] {
   // #327 で値を付けて GitHub に載せられた属性。SVG の viewBox なども小文字で照合する。
@@ -75,41 +74,28 @@ function recordViolations(): string[] {
   return errors;
 }
 
-/** 「要点」に置く見出し。書くのはスキルのテーブルだけにして、ここでは読む。 */
-async function digestHeadings(): Promise<string[]> {
-  const section = /^### 要点$([^]*?)^### /m.exec(await readFile(skill, "utf8"))?.[1] ?? "";
-  const headings = [...section.matchAll(/^\| ([^|]+) \|/gm)].map(([, name]) => name).filter((name) => !/^(?:見出し|-+)$/.test(name));
-  if (!headings.length) throw new Error("issue-pr-artifacts スキルの「要点」に、見出しのテーブルがありません");
-  return headings;
-}
+const levels = ["インターフェース", "動き", "検査", "要件と決定"];
 
-/** 差分の代わりに読む「要点」が、省かれずに、決めた順に並んでいるか。 */
-function digestViolations(headings: string[]): string[] {
+/** どこに触れたかを見せる「要点」の図に、4 段が決めた順に並んでいるか。 */
+function digestViolations(levels: string[]): string[] {
   const text = (element: Element) => element.textContent?.trim() ?? "";
+  const quote = (names: string[]) => names.map((name) => `「${name}」`).join("");
   const sections = [...document.querySelectorAll("h2")];
   const digest = sections.find((section) => text(section) === "要点");
   if (!digest) {
     // 文書だけの PR には、健康状態の節も要点もない。
     return sections.some((section) => text(section).startsWith("コードの健康状態"))
-      ? ["差分の代わりに読む見出し「要点」を、最初の節に追加してください。書くことは issue-pr-artifacts スキルの「要点」にあります"] : [];
+      ? ["どこに触れたかを見せる見出し「要点」を最初の節に追加し、mise run summary:diff -- <base> <head> --map が作る図を置いてください。描き方は issue-pr-artifacts スキルの「要点」にあります"] : [];
   }
   const errors = digest === sections[0] ? [] : ["見出し「要点」を、最初の節に移してください"];
   const found: string[] = [];
-  const contents: string[] = [];
   for (let next = digest.nextElementSibling; next && !next.matches("h2"); next = next.nextElementSibling) {
-    if (next.matches("h3")) {
-      found.push(text(next));
-      contents.push("");
-    } else if (contents.length) {
-      contents[contents.length - 1] += text(next);
-    }
+    found.push(...[...next.querySelectorAll(".level > b")].map(text));
   }
-  // 「差分を読む」場所だけを変えた PR では、弱めた検査だけでよい。
-  if (found.join() !== "弱めた検査" && found.join() !== headings.join()) {
-    errors.push(`「要点」の見出しを、${headings.map((heading) => `「${heading}」`).join("")}の順に、省かずに置いてください` +
-      `（いまは${found.map((heading) => `「${heading}」`).join("") || "ない"}）。差分を読む場所だけを変えた PR では「弱めた検査」だけにします`);
+  // 「差分を読む」場所だけを変えた PR では、検査の段だけでよい。
+  if (found.join() !== "検査" && found.join() !== levels.join()) {
+    errors.push(`「要点」の図に、${quote(levels)}の段を、この順に、省かずに置いてください（いまは${quote(found) || "ない"}）。差分を読む場所だけを変えた PR では「検査」だけにします`);
   }
-  if (contents.includes("")) errors.push("「要点」の見出しの下に、中身を書いてください。当てはまるものがなければ「なし」と書きます");
   return errors;
 }
 
@@ -326,7 +312,7 @@ async function main(): Promise<void> {
     }
     // 結合の判定は画面の幅によらない。掲載にもここで読んだ番号を渡す。
     const { errors, fixes } = await page.evaluate(checkCoupling, rulesMarker);
-    errors.push(...await page.evaluate(digestViolations, await digestHeadings()));
+    errors.push(...await page.evaluate(digestViolations, levels));
     for (const error of errors) console.error(`${file}: ${error}`);
     if (errors.length) process.exitCode = 1;
     if (process.exitCode) return;

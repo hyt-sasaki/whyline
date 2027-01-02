@@ -591,7 +591,7 @@ nodes: "REQ-vvf7": {
 nodes: "GROUP-m6nf": {
 	kind:  "Group"
 	title: "雛形とスキル"
-	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-n6vc", "REQ-pap6", "REQ-w9qt", "SPEC-5wnr", "REQ-tv22", "REQ-bt3z"]
+	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-ppab", "SPEC-n6vc", "REQ-pap6", "REQ-w9qt", "SPEC-5wnr", "REQ-tv22", "REQ-bt3z"]
 }
 
 nodes: "REQ-mvyg": {
@@ -634,6 +634,15 @@ nodes: "SPEC-80xn": {
 	verify:    "test"
 	category:  "interface"
 	serves:    ["REQ-d5fk"]
+}
+
+nodes: "SPEC-ppab": {
+	kind:      "Spec"
+	goal:      "GOAL-d61y"
+	statement: "whyline init を実行したリポジトリの mise run check と mise run ci は、環境変数 CHECK_BASE にコミットがあれば、それと比べた差分で検査と区分を決める。なければ、main との共通の祖先と比べる。whyline init が GitHub 用に置く設定は、PR をマージする先のコミットを CHECK_BASE に渡す。PR を積んでも、下の PR の変更を数えないためである"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-at3w"]
 }
 
 nodes: "SPEC-n6vc": {
@@ -774,7 +783,7 @@ nodes: "SPEC-h7cn": {
 	statement: "whyline query roadmap は、SPEC-gw3j の一覧の前に、開発の前提を 1 行に 1 件の JSON で出す。next を \"context\"、id を GOAL の ID とし、active の GOAL は need・usage・direction、done の GOAL は usage、planned の GOAL は direction を、定義ファイルに書いた形のまま入れる。書いていないフィールドは省き、入れるものがない GOAL の行は出さない。行は ID の順に並べる"
 	verify:    "test"
 	category:  "function"
-	serves:    ["REQ-t5kd"]
+	serves:    ["REQ-t5kd", "REQ-qprx"]
 }
 
 nodes: "REQ-qprx": {

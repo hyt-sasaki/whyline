@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { answerGuide, formatPair, samePairs, unansweredPairs } from "./same-values.ts";
 import { gitOutput, mergeBase } from "./external/git.ts";
 import { github, pullShas, putArtifact, repo } from "./github/api.ts";
+import { digestProblems, figureNumbers } from "./modules/issue-pr/public.ts";
 import { readPull, sha, type GitHubPull } from "./github/responses.ts";
 
 const maxUrlBytes = 150;
@@ -78,6 +79,14 @@ function checkSameValues(html: string, base: string, head: string): void {
     `${missing.map(formatPair).join("\n")}\n${answerGuide}`);
 }
 
+/** 管理者は、PR の本文の「要点」とページの図を合わせて読む。片方が足りないページは載せない。 */
+function checkDigest(pr: string, html: string): void {
+  const figure = figureNumbers(html);
+  if (!figure) return;
+  const problems = digestProblems(readPull(github, pr).body, figure);
+  if (problems.length) throw new Error(`${problems.join("\n")}\nPR の本文の「要点」が足りないため、載せませんでした。`);
+}
+
 function put([pr, name, file, ...extra]: string[]): void {
   if (!/^[1-9][0-9]*$/.test(pr) || !/^[a-z0-9][a-z0-9-]*$/.test(name) || !file || extra.length) {
     throw new Error("使い方: mise run artifacts:put -- <PR 番号> <名前> <ファイル>");
@@ -96,6 +105,7 @@ function put([pr, name, file, ...extra]: string[]): void {
     if (explainer) {
       checkSameValues(body, base, head);
       const fixes = checkHtml(snapshot, base, head);
+      checkDigest(pr, body);
       const checked = readFileSync(snapshot, "utf8");
       if (checked !== body) checkUrls(checked);
       checkFixes(pr, fixes);

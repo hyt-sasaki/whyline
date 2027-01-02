@@ -25,6 +25,10 @@ const settings = new RegExp("^(?:rules|policy|config|\\.github|\\.codex|\\.claud
 // 自動マージの判断は dev/modules/ にあるので、ページのコードはすべて除ける。
 export const display = /^dev\/(?:dashboard\/|weekly-priority\.ts$)|\.md$/;
 const checkCode = (path: string) => path.startsWith("dev/") && !display.test(path) && !testSide.test(path);
+export const testFile = (path: string) => testSide.test(path);
+export const checkFile = (path: string) => settings.test(path) || checkCode(path);
+/** 移しただけのファイルと、題名だけを変えたテスト。消したものと同じ一覧に、行き先を添えて載せる。 */
+export const kept = (item: string) => /（(?:.+ に移した|題名だけを「.+」に変えた)）$/s.test(item);
 export const pendingMarker = /^ledger\/pending\/(.+)\.cue$/;
 const script = /\.[cm]?[jt]s$/;
 
@@ -92,7 +96,7 @@ export function weakened(changes: Map<string, Change>): Weakened {
   for (const [path, { before, after }] of changes) {
     const marker = pendingMarker.exec(path);
     if (marker && before === undefined) result.pending.push(marker[1]);
-    if (settings.test(path) || checkCode(path)) result.settings.push(path);
+    if (checkFile(path)) result.settings.push(path);
     if (/(?:^|\/)\.gitignore$/.test(path)) {
       const old = new Set(before?.split("\n"));
       const now = new Set(after?.split("\n"));

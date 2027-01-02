@@ -125,47 +125,58 @@ svg text { font-family: inherit; fill: var(--ink); }
   dt { padding-bottom: 0; }
   dd { border-top: 0; padding-top: 2px; }
 }
+/* 要点の図：whyline を上から切った断面。触れた段だけが厚くなり、色が付く */
+.user { display: flex; align-items: flex-end; gap: 10px; margin: 18px 0 0 22px; font-size: 14.5px; }
+.user svg { width: 34px; height: 46px; flex: none; }
+.user span { padding-bottom: 8px; }
+.map { margin: 0 0 8px; }
+.level { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 4px 20px; padding: 9px 18px; margin-bottom: 4px; background: var(--soft); border-radius: 4px; color: var(--gray); font-size: 14.5px; }
+.level > b { font-size: 15.5px; }
+.level.touched { padding: 18px; border: 2.5px solid var(--blue); background: var(--blue-bg); color: var(--ink); }
+.level.touched > b { font-size: 19px; }
+.level.touched.hurt { border-color: var(--red); background: var(--red-bg); }
+.cells { display: flex; flex-wrap: wrap; gap: 3px; margin: 7px 0 12px; }
+.cells i { width: 11px; height: 11px; border-radius: 2px; background: var(--gray); opacity: .4; }
+.cells i.pr { background: var(--blue); opacity: 1; }
+.cells i.gone { background: none; border: 2px solid var(--red); opacity: 1; }
+.names { display: flex; flex-wrap: wrap; gap: 7px 8px; }
+.names span { display: inline-flex; align-items: center; gap: 7px; padding: 3px 11px; border: 1.5px solid var(--blue); border-radius: 4px; background: var(--bg); font-size: 14px; }
+.names span.new { border-color: var(--green); font-weight: 700; font-size: 16px; padding: 6px 13px; }
+.names span.gone { border: 1.5px dashed var(--red); text-decoration: line-through; }
+.names em { display: grid; place-items: center; flex: none; width: 21px; height: 21px; border-radius: 50%; background: var(--blue); color: var(--bg); font: 700 12.5px/1 sans-serif; }
+.next { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 12px; }
+.next > span { border: 1.5px dashed var(--gray); border-radius: 4px; padding: 3px 11px; }
+/* 前後の図 */
+.sides > div > svg { width: 100%; height: auto; display: block; margin-top: 10px; }
+.wide svg { width: 100%; max-width: 640px; height: auto; display: block; margin: 8px 0; }
+@media (max-width: 760px) { .level { grid-template-columns: minmax(0, 1fr); } .level.touched { padding: 14px; } }
+.screen > div { position: relative; width: 390px; max-width: 100%; margin-top: 10px; }
+.screen img { display: block; width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+.screen span { position: absolute; left: -4px; right: -4px; border: 3px solid; border-radius: 8px; }
+.screen p { margin: 8px 0 0; font-size: 14.5px; }
 </style>
 </head>
 <body>
 <!-- 何のための変更か：PR のタイトル、困っていたこと（2〜3 文）、未検証の件数と中身、色の意味 -->
 <header><div>
 <h1>whyline 自身の検査が、配っている JSON を「配っていない」と判定してしまうため、配った JSON も元のファイルに対応付ける</h1>
-<p>配っているファイルを調べる処理が、JSON を知りませんでした。このまま次の検査を作ると、配っている JSON を「配っていない」と判定します。あわせて、2 か所に書いていた TypeScript の設定を 1 か所にまとめます。</p>
+<p>配っているファイルを調べる処理は、フォルダーの名前を読み替えるだけで、1 ファイルずつの元をたどれませんでした。このまま次の検査を作ると、配っている JSON を「配っていない」と判定します。あわせて、2 か所に書いていた TypeScript の設定を 1 か所にまとめます。</p>
 <p class="unverified"><b>未検証 0 件</b>。全検査のとき、この PR と関係のない編集フックの検査（REQ-x7kd）が上限の 2 秒を超えたことがあります。最後の全検査では、上限に収まりました。</p>
 <div class="colors"><span><i style="background:var(--blue)"></i>この PR が変えた所</span><span><i style="background:var(--red)"></i>悪い結果</span><span><i style="background:var(--green)"></i>良い結果</span><span><i style="background:var(--gray)"></i>変わらない所</span></div>
 </div></header>
 <main>
 
-<!-- 要点：差分の代わりに読む所。6 つの見出しを、この順に残す。当てはまるものがなければ「なし」と書く。2、3、6 番目は mise run summary:diff の出力から作る。 -->
+<!-- 要点：この PR がどこに触れたかを見せる図。マスは mise run summary:diff -- <base> <head> --map が作る。文は PR の本文の「要点」に書き、ここには写さない。 -->
 <h2>要点</h2>
-<h3>変わった動き</h3>
-<p>利用者が使うコマンドの動きは変わりません。変わるのは、whyline 自身の検査が、配るファイルの元を探す所だけです。</p>
-<div class="table"><table>
-<tr><th></th><th>同じ入力</th><th>いまの実装（main）</th><th><b class="blue">この PR のあと</b></th></tr>
-<tr><td style="white-space: nowrap">できなくなったこと<br><b>0 件</b></td><td>-</td><td>-</td><td>なし</td></tr>
-<tr><td style="white-space: nowrap">新しくできること<br><b>1 件</b></td><td><code>dist/kernel/permissions.json</code></td><td>元のファイルが分からない</td><td><b class="blue">分かる</b>（<code>src/kernel/permissions.json</code>）</td></tr>
-<tr><td style="white-space: nowrap">変わらないこと</td><td><code>package.json</code> の配布の指定</td><td>7 通り外し、2 通り足すと、8 通りで検査が落ちる</td><td>同じ</td></tr>
-</table></div>
-<h3>弱めた検査</h3>
-<p>消したテスト、飛ばしたテスト、<code>.gitignore</code> で隠したファイルは、どれも <b>0 件</b> です。</p>
-<div class="table"><table>
-<tr><th>種類</th><th>変えたもの</th><th>何を変えたか</th></tr>
-<tr><td>中身を変えたテスト<br><b>1 件</b></td><td><code>dev/body-check.test.ts</code> の「product rows match package.json files and the separately distributed apm/ skills」</td><td>配るファイルの一覧を、関数から受け取る。確かめる式は同じ</td></tr>
-<tr><td>テストの準備<br><b>1 件</b></td><td><code>dev/lint.test.ts</code></td><td>配布用の <code>config/tsconfig.json</code> も、試すフォルダーに写す</td></tr>
-<tr><td>検査の設定とコード<br><b>3 件</b></td><td><code>tsconfig.json</code> 、<code>dev/deps-diff.ts</code> 、<code>dev/kit/distribution.ts</code></td><td>型検査の設定は、展開した値が同じ。ほかの 2 つは、下の「変える所は 3 つ」</td></tr>
-</table></div>
-<h3>インターフェース</h3>
-<p>利用者に公開する関数、コマンド、出力の形は変わりません。開発用には、配るファイルを調べる関数が 1 つ増えます（<code>dev/kit/distribution.ts</code>）。</p>
-<h3>次に予定している変更</h3>
-<p><b>しやすくします。</b>#402 では次に、配るファイルの一覧を whyline 自身でも使っているかと照らし合わせます。その検査は、この PR の関数で元のファイルを調べられます。</p>
-<h3>AI が自分で決めたこと</h3>
-<ul>
-<li><b>昔のコミットと比べるとき、配布用の設定がなければ、エラーにせずにそのまま比べる。</b>依存の比較（<code>mise run deps:diff</code>）の動きです。エラーにすると、設定を足す前のコミットと比べられません。あとで 1 行で変えられます。</li>
-<li><b>配るファイルを調べる処理を、新しいフォルダー <code>dev/kit/</code> に置く。</b>#402 にあるのは「処理を共有する」までで、場所は書かれていません。</li>
-</ul>
-<h3>変わった要件と決定</h3>
-<p>なし。</p>
+<p><b>変わるのは、whyline 自身の検査だけです。</b>利用者に見える段は変わりません。</p>
+<div class="user"><svg viewBox="0 0 34 46" aria-hidden="true"><g fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"><circle cx="17" cy="9" r="7"/><path d="M4 44V31a13 11 0 0 1 26 0v13"/></g></svg><span>利用者が触れるのは、いちばん上の段</span></div>
+<div class="map">
+<div class="level"><b>インターフェース</b><div>変わらない（コマンド 7、関数と型 87、タスクと設定の項目 55）</div></div>
+<div class="level touched"><b>動き</b><div><div class="names"><span class="new">配ったファイル 1 つずつから、元のファイルをたどれる</span></div><div class="next"><b class="green">次の変更がしやすくなる →</b><span>配った物を、whyline 自身でも使っているかを調べる検査（#402）</span></div></div></div>
+<div class="level touched"><b>検査</b><div>テストのファイル 100 のうち、中身を変えたのは 2 つ。消した、飛ばしたものはない<div class="cells"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="pr"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="pr"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="names"><span>body-check.test.ts</span><span>lint.test.ts</span></div><div style="margin-top:16px">検査の設定とコード 87 のうち、変えたのは 3 つ</div><div class="cells"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="pr"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="pr"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="pr"></i></div><div class="names"><span><em>1</em>deps-diff.ts</span><span><em>2</em>kit/distribution.ts</span><span>tsconfig.json</span></div></div></div>
+<div class="level"><b>要件と決定</b><div>変わらない（190 件）</div></div>
+</div>
+<p class="note">①、② は AI が自分で決めたことです。中身と理由は、PR の本文の「要点」にあります。</p>
 
 <h2>先に知っておくこと</h2>
 <dl>
@@ -179,18 +190,45 @@ svg text { font-family: inherit; fill: var(--ink); }
 <h2>どんな工夫をしたか</h2>
 <div class="figure">
 <h3>いまの実装から、どこをどう変えるか</h3>
-<p>配っている JSON の 1 つ、<code>dist/kernel/permissions.json</code> の元のファイルを探すとします。</p>
+<p>配った 2 つのファイルから、元のファイルをたどります。<code>permissions.json</code> は、#464 で配るようになる JSON です。</p>
+<!-- 前後の図の形は、何が変わるかで選ぶ。この図は「どれとどれが対応するか」が変わる PR の形。ほかの PR に、この形を写さない。 -->
 <div class="sides">
-<div><span class="tag">いまの実装（main）</span><div class="steps">
-<div class="box"><b>配るファイル</b><code>dist/kernel/permissions.json</code></div><div class="arrow">↓</div>
-<div class="box"><b>元のファイルを探す</b>フォルダーの <code>dist</code> だけを <code>src</code> に読み替える</div><div class="arrow">↓</div>
-<div class="box bad"><b>元のファイルが分からない</b><code>src/</code> のファイルは「配っていない」ことになる</div>
-</div></div>
-<div><span class="tag pr">この PR のあと</span><div class="steps">
-<div class="box"><b>配るファイル</b><code>dist/kernel/permissions.json</code></div><div class="arrow">↓</div>
-<div class="box changed"><b>元のファイルを探す</b>ファイルごとに、<code>src/</code> の元の名前に読み替える</div><div class="arrow">↓</div>
-<div class="box good"><b>元のファイルが分かる</b><code>src/kernel/permissions.json</code></div>
-</div></div>
+<div><span class="tag">いまの実装（main）</span><svg viewBox="0 -6 400 170" role="img" aria-label="配った 2 つのファイルから出た線が、元のファイルに届かず途中で切れている">
+<rect x="4" y="22" width="158" height="104" rx="4" fill="var(--soft)" stroke="none" stroke-width="1.3"/>
+<rect x="238" y="22" width="158" height="104" rx="4" fill="var(--soft)" stroke="none" stroke-width="1.3"/>
+<text x="4" y="14" font-size="13" text-anchor="start" font-weight="700" style="fill:var(--gray)">配った物 dist/</text>
+<text x="396" y="14" font-size="13" text-anchor="end" font-weight="700" style="fill:var(--gray)">元のコード src/</text>
+<text x="14" y="82" font-size="13" text-anchor="start" font-weight="400" style="fill:var(--gray);font-family:ui-monospace, Menlo, monospace">kernel/</text>
+<text x="248" y="82" font-size="13" text-anchor="start" font-weight="400" style="fill:var(--gray);font-family:ui-monospace, Menlo, monospace">kernel/</text>
+<text x="14" y="52" font-size="13" text-anchor="start" font-weight="700" style="fill:var(--ink);font-family:ui-monospace, Menlo, monospace">main.js</text>
+<text x="248" y="52" font-size="13" text-anchor="start" font-weight="700" style="fill:var(--ink);font-family:ui-monospace, Menlo, monospace">main.ts</text>
+<line x1="166" y1="48" x2="190" y2="48" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 4"/>
+<line x1="197" y1="42" x2="209" y2="54" stroke="var(--red)" stroke-width="3"/>
+<line x1="197" y1="54" x2="209" y2="42" stroke="var(--red)" stroke-width="3"/>
+<text x="24" y="108" font-size="13" text-anchor="start" font-weight="700" style="fill:var(--ink);font-family:ui-monospace, Menlo, monospace">permissions.json</text>
+<text x="258" y="108" font-size="13" text-anchor="start" font-weight="700" style="fill:var(--ink);font-family:ui-monospace, Menlo, monospace">permissions.json</text>
+<line x1="166" y1="104" x2="190" y2="104" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 4"/>
+<line x1="197" y1="98" x2="209" y2="110" stroke="var(--red)" stroke-width="3"/>
+<line x1="197" y1="110" x2="209" y2="98" stroke="var(--red)" stroke-width="3"/>
+<text x="200" y="152" font-size="14" text-anchor="middle" font-weight="700" style="fill:var(--red)">元が分からず、「配っていない」と数える</text>
+</svg></div>
+<div><span class="tag pr">この PR のあと</span><svg viewBox="0 -6 400 170" role="img" aria-label="配った 2 つのファイルから、元のファイルへ線がつながる">
+<rect x="4" y="22" width="158" height="104" rx="4" fill="var(--soft)" stroke="none" stroke-width="1.3"/>
+<rect x="238" y="22" width="158" height="104" rx="4" fill="var(--soft)" stroke="none" stroke-width="1.3"/>
+<text x="4" y="14" font-size="13" text-anchor="start" font-weight="700" style="fill:var(--gray)">配った物 dist/</text>
+<text x="396" y="14" font-size="13" text-anchor="end" font-weight="700" style="fill:var(--gray)">元のコード src/</text>
+<text x="14" y="82" font-size="13" text-anchor="start" font-weight="400" style="fill:var(--gray);font-family:ui-monospace, Menlo, monospace">kernel/</text>
+<text x="248" y="82" font-size="13" text-anchor="start" font-weight="400" style="fill:var(--gray);font-family:ui-monospace, Menlo, monospace">kernel/</text>
+<text x="14" y="52" font-size="13" text-anchor="start" font-weight="700" style="fill:var(--ink);font-family:ui-monospace, Menlo, monospace">main.js</text>
+<text x="248" y="52" font-size="13" text-anchor="start" font-weight="700" style="fill:var(--ink);font-family:ui-monospace, Menlo, monospace">main.ts</text>
+<line x1="166" y1="48" x2="222" y2="48" stroke="var(--blue)" stroke-width="3"/>
+<polygon points="234,48 223.5,41 223.5,55" fill="var(--blue)"/>
+<text x="24" y="108" font-size="13" text-anchor="start" font-weight="700" style="fill:var(--ink);font-family:ui-monospace, Menlo, monospace">permissions.json</text>
+<text x="258" y="108" font-size="13" text-anchor="start" font-weight="700" style="fill:var(--ink);font-family:ui-monospace, Menlo, monospace">permissions.json</text>
+<line x1="166" y1="104" x2="222" y2="104" stroke="var(--blue)" stroke-width="3"/>
+<polygon points="234,104 223.5,97 223.5,111" fill="var(--blue)"/>
+<text x="200" y="152" font-size="14" text-anchor="middle" font-weight="700" style="fill:var(--green)">どちらも、元のファイルをたどれる</text>
+</svg></div>
 </div>
 <h3>変える所は 3 つ</h3>
 <div class="table"><table>
