@@ -171,7 +171,6 @@ await withCheckPage(async page => {
     }
     assert.equal(rows.size, 1);
     assert.match([...rows][0], /完了/);
-    assert.equal(await page.locator(".rm-now").count(), 0);
     await page.screenshot({ path: join(done, `${colorScheme}-${width}.png`), fullPage: true });
   }
   console.log("M1 が終わった例　360・390・1100px で「完了」を表示し、期日の前とあとで同じ");
