@@ -12,12 +12,7 @@ import { KIT } from "./run.ts";
 const COMMIT = "a".repeat(40);
 const NEWER = "b".repeat(40);
 const NUMBER = 7;
-// 読み方ごとの、区分とその名前。後ろの古い名前は、#640 の 3 本目で whyline route が出さなくなり、4 本目で消す。
-const TITLES: Record<"diff" | "summary" | "drift", Record<string, string>> = {
-  diff: { diff: "差分を読む", "read-all": "全部読む" },
-  summary: { summary: "要点を読む", "read-contract": "要求とテストの差分だけ読む" },
-  drift: { drift: "ずれだけ見る", "auto-merge": "読まずにマージ" },
-};
+const TITLES = { diff: "差分を読む", summary: "要点を読む", drift: "ずれだけ見る" };
 
 /** Publish what `whyline route` printed for COMMIT, and return what is left on the PR. */
 function publish(t: TestContext, output: string, labels: string[], head = COMMIT) {
@@ -42,17 +37,17 @@ test("PR のコミットに区分と理由のステータスが付き、PR の�
   const cases: [keyof typeof TITLES, string | undefined, Edits, string[]][] = [
     ["diff", "rules/x.rq", { "rules/x.rq": "b\n", "src/a.ts": "b\n" }, ["bug"]],
     // The reason alone is over GitHub's limit of 140 characters.
-    ["diff", "rules/xxx", { [long]: "b\n" }, ["review:read-all", "bug"]],
+    ["diff", "rules/xxx", { [long]: "b\n" }, ["review:diff", "bug"]],
     ["summary", "ledger/more.cue", { "ledger/more.cue": "package ledger\n" },
-      ["bug", "review:auto-merge"]],
+      ["bug", "review:drift"]],
     // 理由の文は区分の名前と一緒に変わるので、whyline route が出したものと比べる。
-    ["drift", undefined, { "src/a.ts": "b\n" }, ["review:read-all", "bug", "review:read-contract"]],
+    ["drift", undefined, { "src/a.ts": "b\n" }, ["review:diff", "bug", "review:summary"]],
   ];
   for (const [mode, reason, edits, before] of cases) {
     const [output] = (await route(edits)).lines;
     const { route: name, reasons } = JSON.parse(output) as { route: string; reasons: string[] };
-    const title = TITLES[mode][name];
-    assert.ok(title, `${mode} の区分にならない: ${output}`);
+    assert.equal(name, mode, output);
+    const title = TITLES[mode];
     const pr = publish(t, output, before);
     assert.equal(pr.state, "success");
     assert.ok(pr.description.includes(title), `説明に区分「${title}」がない: ${pr.description}`);
@@ -63,7 +58,7 @@ test("PR のコミットに区分と理由のステータスが付き、PR の�
 
   // With no class to show, an old label must not keep saying that nobody has to read the PR.
   for (const output of ["", "{}\n", `{"route":"merge-now","reasons":["x"]}\n`]) {
-    const pr = publish(t, output, ["bug", "review:auto-merge"]);
+    const pr = publish(t, output, ["bug", "review:drift"]);
     assert.equal(pr.state, "error", JSON.stringify(output));
     assert.deepEqual(pr.labels, ["bug"], JSON.stringify(output));
   }
@@ -71,6 +66,6 @@ test("PR のコミットに区分と理由のステータスが付き、PR の�
   // The label belongs to the newest commit. A run for an older one leaves it alone.
   const [output] = (await route({ "src/a.ts": "b\n" })).lines;
   for (const old of [output, ""]) {
-    assert.deepEqual(publish(t, old, ["bug", "review:read-all"], NEWER).labels, ["bug", "review:read-all"]);
+    assert.deepEqual(publish(t, old, ["bug", "review:diff"], NEWER).labels, ["bug", "review:diff"]);
   }
 });
