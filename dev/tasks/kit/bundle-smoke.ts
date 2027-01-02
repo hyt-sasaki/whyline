@@ -21,9 +21,9 @@ const commit = (message: string) => {
   git(".", "add", "-A");
   git(".", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", message);
 };
-const whyline = (args: string[], input = "") => {
+const whyline = (args: string[], input = "", expected = 0) => {
   const { status, stdout, stderr, error } = spawnSync(cli, args, { encoding: "utf8", input });
-  assert.equal(status, 0, `whyline ${args.join(" ")}: ${error?.message ?? ""}\n${stdout}${stderr}`);
+  assert.equal(status, expected, `whyline ${args.join(" ")}: ${error?.message ?? ""}\n${stdout}${stderr}`);
   console.log(`通った：whyline ${args.join(" ")}`);
   return stdout;
 };
@@ -59,3 +59,8 @@ commit("実装");
 assert.match(whyline(["check"]), /"violations":0/);
 const event = { cwd: process.cwd(), hook_event_name: "PreToolUse", tool_name: "Edit", tool_input: { file_path: resolve(test) } };
 assert.match(whyline(["guard"], JSON.stringify(event)), /"deny"/, "実装のブランチでは、受け入れテストの編集を止める");
+
+// 約束の文は、CLI のコードとは別のファイルとして配る。入れ忘れると、違反ではなく終了コード 2 になる。
+write("apm.lock.yaml", "dependencies:\n  - repo_url: hyt-sasaki/whyline\n    version: 0.0.0\n");
+write("AGENTS.md", "<!-- apm:start -->\n古い約束\n<!-- apm:end -->\n");
+assert.match(whyline(["check"], "", 1), /"rule":"REQ-j0fd"/, "配っている約束の文と、AGENTS.md の文を比べる");
