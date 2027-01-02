@@ -177,5 +177,5 @@ test("ワークフローは main のコードだけを取り出し、PR の番�
   assert.deepEqual(others, []);
   assert.match(String(checkout.uses), /^actions\/checkout@[0-9a-f]{40}$/);
   assert.deepEqual(checkout.with, { ref: "refs/heads/main", "persist-credentials": false });
-  assert.match(String(record(judge.with, "with").script), /^const \{ publish \} = await import\(`\$\{process\.env\.GITHUB_WORKSPACE\}\/dev\/tasks\/auto-merge\/cross-review\.ts`\);/);
+  assert.match(String(record(judge.with, "with").script), /^const \{ publish \} = await import\(`\$\{process\.env\.GITHUB_WORKSPACE\}\/dev\/merge\/cross-review\.ts`\);/);
 });
