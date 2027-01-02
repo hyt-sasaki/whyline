@@ -7,7 +7,8 @@ export type Change = { before?: string; after?: string };
 
 /** 見つけた 1 件。text は一覧に出す文、path はそのファイル。kept は、消したのではなく、いまも使われる場所に移したか、題名だけを変えたもの。 */
 export type Found = { text: string; path: string; kept?: boolean };
-export type Weakened = Record<keyof typeof headings, Found[]>;
+/** added は、中身を変えたファイルに増えたテスト。弱めた検査ではないので、headings に入れない。 */
+export type Weakened = Record<keyof typeof headings | "added", Found[]>;
 export const headings = {
   deletedFiles: "消したテストのファイル",
   deletedTests: "なくなったテスト",
@@ -90,11 +91,26 @@ function parse(path: string, source: string | undefined): Parsed {
   return { tests, imports, effects, rest: outside.filter(part => !/^[\s);]*$/.test(part)).join("\n") };
 }
 
+/** できなくなった検査の種類。 */
+export const lostKinds = ["deletedFiles", "deletedTests", "skipped", "ignored"] as const;
+
+/** できなくなった検査。「要点」の図を作る側と、書き漏らしを調べる側が、どちらもこの一覧を使う。 */
+export function lostChecks(changes: Map<string, Change>, found: Weakened) {
+  const lost = (key: typeof lostKinds[number]) => found[key].filter(({ kept }) => !kept);
+  // 消したファイルの中のテストは、ファイルの名前だけで表す。
+  const deleted = new Set(lost("deletedFiles").map(({ path }) => path));
+  return {
+    ...Object.fromEntries(lostKinds.map(key => [key, lost(key)])) as Record<typeof lostKinds[number], Found[]>,
+    deletedTests: lost("deletedTests").filter(({ path }) => !deleted.has(path)),
+    removed: [...changes].filter(([path, { after }]) => after === undefined && checkFile(path)).map(([path]): Found => ({ text: path, path })),
+  };
+}
+
 const lines = (text: string) => text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
 
 /** 差分から、検査を弱めた可能性のある所を並べる。弱めたかどうかは決めない。 */
 export function weakened(changes: Map<string, Change>): Weakened {
-  const result = Object.fromEntries(Object.keys(headings).map(key => [key, [] as Found[]])) as Weakened;
+  const result = Object.fromEntries([...Object.keys(headings), "added"].map(key => [key, [] as Found[]])) as Weakened;
   let added: { path: string; test: Test }[] = [];
   const gone: { path: string; test: Test }[] = [];
   const files = new Map<string, { old: Parsed; now: Parsed }>();
@@ -150,7 +166,12 @@ export function weakened(changes: Map<string, Change>): Weakened {
     added = added.filter(other => other !== renamed);
     skips(renamed.path, renamed.test, renamed.test.flags.difference(test.flags));
   }
-  for (const { path, test } of added) skips(path, test, test.flags);
+  for (const { path, test } of added) {
+    skips(path, test, test.flags);
+    // 中のテストは、外側のテストの名前だけで表す。
+    const inside = added.some(other => other.path === path && test.name.startsWith(`${other.test.name} > `));
+    if (changes.get(path)?.before !== undefined && !inside) result.added.push({ text: `${path}「${test.name}」`, path });
+  }
   for (const [from, to] of renames) outside(to, files.get(from)!.old, files.get(to)!.now, []);
   return result;
 

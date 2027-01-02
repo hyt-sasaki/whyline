@@ -117,31 +117,53 @@ svg text { font-family: inherit; fill: var(--ink); }
   dd { border-top: 0; padding-top: 2px; }
 }
 
-/* 要点の図：whyline を上から切った断面。触れた段だけが厚くなり、色が付く */
-.user { display: flex; align-items: flex-end; gap: 10px; margin: 18px 0 0 22px; font-size: 14.5px; }
-.user svg { width: 34px; height: 46px; flex: none; }
-.user span { padding-bottom: 8px; }
-.map { margin: 0 0 8px; }
-.level { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 4px 20px; padding: 9px 18px; margin-bottom: 4px; background: var(--soft); border-radius: 4px; color: var(--gray); font-size: 14.5px; }
-.level > b { font-size: 15.5px; }
-.level.touched { padding: 18px; border: 2.5px solid var(--blue); background: var(--blue-bg); color: var(--ink); }
-.level.touched > b { font-size: 19px; }
-.level.touched.hurt { border-color: var(--red); background: var(--red-bg); }
-.cells { display: flex; flex-wrap: wrap; gap: 3px; margin: 7px 0 12px; }
-.cells i { width: 11px; height: 11px; border-radius: 2px; background: var(--gray); opacity: .4; }
-.cells i.pr { background: var(--blue); opacity: 1; }
-.cells i.gone { background: none; border: 2px solid var(--red); opacity: 1; }
-.names { display: flex; flex-wrap: wrap; gap: 7px 8px; }
-.names span { display: inline-flex; align-items: center; gap: 7px; padding: 3px 11px; border: 1.5px solid var(--blue); border-radius: 4px; background: var(--bg); font-size: 14px; }
-.names span.new { border-color: var(--green); font-weight: 700; font-size: 16px; padding: 6px 13px; }
-.names span.gone { border: 1.5px dashed var(--red); text-decoration: line-through; }
-.names em { display: grid; place-items: center; flex: none; width: 21px; height: 21px; border-radius: 50%; background: var(--blue); color: var(--bg); font: 700 12.5px/1 sans-serif; }
+/* 要点の図：4 段を、なくなる、変わる、増えるの 3 列に分ける。変わらない段は灰色の 1 行 */
+.map { margin: 18px 0 8px; font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+.map small { color: var(--gray); font-size: 13px; line-height: 1.5; }
+.heads, .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.heads { margin-left: 154px; font-size: 16px; }
+.heads b { padding: 6px 12px; border-bottom: 4px solid; }
+.map .gone { --side: var(--red); --side-bg: var(--red-bg); }
+.map .changed, .map .gone.replaced { --side: var(--blue); --side-bg: var(--blue-bg); }
+.map .added { --side: var(--green); --side-bg: var(--green-bg); }
+.heads b, .side, .instead { color: var(--side); }
+.level { display: grid; grid-template-columns: 140px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 14px; margin-top: 8px; padding: 9px 0; background: var(--soft); border-radius: 4px; color: var(--gray); }
+.level > b { padding-left: 14px; }
+.level > div { grid-area: 1 / 2 / span 2; }
+.level.touched { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: inherit; }
+.level.touched > b, .level.touched > small { padding: 0; }
+.columns + .columns { margin-top: 12px; }
+.column > * + .item { margin-top: 8px; }
+.side { display: none; font-size: 14px; font-weight: 700; }
+.side + .item { margin-top: 0; }
+.item { border: 2px solid var(--side); border-radius: 6px; padding: 9px 12px; background: var(--side-bg); }
+.item b, .item small, .item small span { display: block; }
+.item small { margin-top: 4px; }
+.item em { display: inline-grid; place-items: center; width: 21px; height: 21px; margin-right: 6px; border-radius: 50%; background: var(--blue); color: var(--bg); font: 700 12.5px/1 sans-serif; }
+.item .by-hand { display: inline-block; margin-top: 6px; padding: 0 8px; border: 1.5px dashed var(--ink); border-radius: 4px; font-size: 13px; }
+.none { margin: 0; padding: 9px 12px; color: var(--gray); }
+/* なくなるものの代わりを指す矢印。「変わる」の列に置く */
+.instead { --side: var(--green); display: flex; align-items: center; margin: 0 -12px; font-weight: 700; }
+.instead::before { content: ""; flex: 1; height: 4px; margin-right: 10px; background: currentcolor; }
+.instead::after { content: ""; flex: 1; height: 18px; margin-left: 10px; background: currentcolor; clip-path: polygon(0 7px, calc(100% - 12px) 7px, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, calc(100% - 12px) 11px, 0 11px); }
+.rest { margin: 10px 0 0; max-width: none; color: var(--gray); font-size: 13.5px; }
 .next { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 12px; }
 .next > span { border: 1.5px dashed var(--gray); border-radius: 4px; padding: 3px 11px; }
 /* 前後の図 */
 .sides > div > svg { width: 100%; height: auto; display: block; margin-top: 10px; }
 .wide svg { width: 100%; max-width: 640px; height: auto; display: block; margin: 8px 0; }
-@media (max-width: 760px) { .level { grid-template-columns: minmax(0, 1fr); } .level.touched { padding: 14px; } }
+@media (max-width: 760px) {
+  .map > .heads, .level.touched > small { display: none; }
+  .level, .columns { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .level > div { grid-area: auto; padding-left: 14px; }
+  .level.touched > div { padding: 0; }
+  .side { display: block; margin-top: 6px; }
+  .column:has(> .side + .none:last-child) { display: flex; gap: 10px; align-items: baseline; }
+  .column .none { padding: 0; }
+  .instead { margin: 6px 0 0 16px; gap: 10px; }
+  .instead::before { flex: none; width: 18px; height: 30px; margin: 0; clip-path: polygon(7px 0, 11px 0, 11px 18px, 100% 18px, 50% 100%, 0 18px, 7px 18px); }
+  .instead::after { display: none; }
+}
 .screen > div { position: relative; width: 390px; max-width: 100%; margin-top: 10px; }
 .screen img { display: block; width: 100%; border: 1px solid var(--line); border-radius: 6px; }
 .screen span { position: absolute; left: -4px; right: -4px; border: 3px solid; border-radius: 8px; }

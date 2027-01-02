@@ -707,6 +707,16 @@ nodes: "DEC-w7xe": {
 	depends_on:    ["REQ-w4nc", "SPEC-g3wd", "DEC-n8vq"]
 }
 
+nodes: "DEC-g8qv": {
+	kind:          "Decision"
+	title:         "グループと決定は whyline query groups と whyline query decisions が出す"
+	status:        "agreed"
+	reversibility: "costly"
+	why:           "仕様の追加。要件を見せるアプリが、グループの題名と中身、決定の理由のために定義ファイルを読んでいて、書き方が変わると動かなくなる。requirements の行に足す案は、同じ決定が何行にも出て、要件につながらない決定が出ないので選ばない。定義ファイルをそのまま出す案は、書き方の変更が使う側に届くので選ばない。項目は、画面で使うものだけにする。見直す条件や戻しやすさは、使う場面がないので出さない。あとから足せるが、減らすと使う側が壊れるため"
+	revisit_if:    "使う側が、出していない項目のために、定義ファイルをもう一度読んだとき"
+	depends_on:    ["REQ-w4nc", "SPEC-g7rp", "SPEC-d5cn", "DEC-w7xe"]
+}
+
 nodes: "DEC-gdf6": {
 	kind:          "Decision"
 	title:         "PR の検査は mise run ci にまとめ、CI の設定はサービスごとにそれを呼ぶだけにする。付けなければ GitHub 用を置く"
