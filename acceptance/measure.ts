@@ -19,11 +19,10 @@ const hook = () => cost(["sh", "-c", command]);
 const broken = () => { writeFileSync(file, twice); try { return cost(["sh", "-c", command]); } finally { writeFileSync(file, now); } };
 const jobs = {
   hook, broken,
-  node: () => cost(["sh", "-c", "for i in 1 2 3 4 5 6 7 8 9 10; do node -e 0; done"]),
-  cue: () => cost(["sh", "-c", "cue export ./ledger -e nodes >/dev/null"]),
-  query: () => cost([process.execPath, "src/main.ts", "query", "requirements"]),
+  base: () => cost(["sh", "-c", "for i in 1 2 3 4 5; do cue export ./ledger -e nodes >/dev/null && node -e 0 && node -e 0 || exit 1; done"]),
 };
 const rows = Object.fromEntries(Object.keys(jobs).map(name => [name, [] as number[]]));
 for (let i = 0; i < 3; i++) for (const [name, run] of Object.entries(jobs)) rows[name].push(run());
-const least = Object.fromEntries(Object.entries(rows).map(([name, values]) => [name, Math.min(...values)]));
-console.log(JSON.stringify({ least, rows, ratio: Object.fromEntries(["node", "cue", "query"].map(b => [b, [least.hook / least[b], least.broken / least[b]].map(x => +x.toFixed(2))])) }));
+const least = (name: string, runs: number) => Math.min(...rows[name].slice(0, runs));
+const ratio = (name: string, runs: number) => +(least(name, runs) / least("base", runs)).toFixed(2);
+console.log(JSON.stringify({ rows, two: [ratio("hook", 2), ratio("broken", 2)], three: [ratio("hook", 3), ratio("broken", 3)] }));

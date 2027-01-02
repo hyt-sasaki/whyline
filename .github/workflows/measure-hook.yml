@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        machine: [1, 2, 3, 4]
+        machine: [1, 2, 3, 4, 5, 6]
     env:
       MISE_LOCKED: "1"
     steps:
@@ -31,3 +31,7 @@ jobs:
           for _ in $(seq 12); do timeout 120 sh -c 'while :; do :; done' & done
           mise exec -- node acceptance/measure.ts > "$RUNNER_TEMP/busy"
           echo "::notice title=busy::$(cat "$RUNNER_TEMP/busy")"
+      - run: |
+          sed -i 's/^  const { entries } = await check(\[\]);$/  await check([]);\n&/' src/edit-feedback.ts
+          git diff --stat
+          mise exec -- node acceptance/REQ-x7kd.edit-hook-cpu.test.ts > "$RUNNER_TEMP/broken" && echo "::notice title=broken::passed" || echo "::notice title=broken::failed $(grep -o -m1 '{"hookMs.*}' "$RUNNER_TEMP/broken") $(grep -o -m1 '測定値は[^。]*' "$RUNNER_TEMP/broken")"
