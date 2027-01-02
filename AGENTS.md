@@ -42,7 +42,7 @@ whyline 自身の開発では、スキルに出てくる `whyline` のコマン�
 
 ## 進め方
 
-計画した作業は 1 単位を 1 つの GitHub Issue にし、マイルストーンごとにまとめる。作業中に気づいた不具合と負債は、Issue にせずにすぐ直す。Issue にしてよい条件は [issue-writing](.apm/skills/issue-writing/SKILL.md#気づいたことをすぐ直すかissue-にするか) にある。 <!-- RULE-n5w2 -->
+計画した作業は 1 単位を 1 つの GitHub Issue にする。作業中に気づいた不具合と負債は、Issue にせずにすぐ直す。Issue にしてよい条件と、マイルストーンに入れる条件は [issue-writing](.apm/skills/issue-writing/SKILL.md#気づいたことをすぐ直すかissue-にするか) にある。 <!-- RULE-n5w2 -->
 仕様や計画の文書をリポジトリに一時的に置くときは、冒頭に正本は定義ファイルと Issue だと書き、消す作業を Issue にする。
 検査側（定義ファイル、規則、受け入れテスト、フィクスチャ）と実装側（`src/` など）は、別の担当が受け持つ。パスごとの分類は `ledger/paths.cue` にある。1 つの PR で両方の側を変えると、`whyline check` が違反にする。
 `dev/` は検査側に分類するが、書くのは実装の担当。`src/` の変更とは別の PR にする。

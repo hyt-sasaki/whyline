@@ -383,7 +383,7 @@ test("開発だけの変更は、決まった節の初めに取り込みの判�
     "~~~md\n" + section + "取り込む：#1\n~~~", section + "> 取り込まない：例", section + "`保留`：#2"]) {
     const result = await check(body);
     assert.equal(result.summary, "変更の種類: 開発");
-    assert.match(result.warning ?? "", /警告.*## 本機能への取り込み.*1 行.*取り込む：.*Issue.*M1〜M6.*取り込まない：理由.*保留：.*取り込み候補.*Issue/s);
+    assert.match(result.warning ?? "", /警告.*## 本機能への取り込み.*1 行.*取り込む：REQ の案を書いた Issue の番号\n.*取り込まない：理由.*保留：.*取り込み候補.*Issue/s);
   }
   for (const line of ["取り込む：#123", "取り込まない このリポジトリだけで使うため", "保留：#456"]) {
     assert.deepEqual(await check(section + line + "\n## 次の節"), { summary: "変更の種類: 開発" });

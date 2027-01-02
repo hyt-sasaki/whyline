@@ -238,7 +238,7 @@ export async function pullMessages(body: string, kinds: unknown) {
   const summary = `変更の種類: ${kinds.map(kind => kindNames.get(kind)).join("・") || "なし"}`;
   if (kinds.length !== 1 || kinds[0] !== "development" || await hasDecision(body)) return { summary };
   const warning = "警告: 開発だけの PR です。本文の「## 本機能への取り込み」に次のどれかを 1 行で書いてください。\n" +
-    "  取り込む：REQ の案を書いた Issue の番号（マイルストーン M1〜M6。M1.5 も含む）\n" +
+    "  取り込む：REQ の案を書いた Issue の番号\n" +
     "  取り込まない：理由\n" +
     "  保留：「取り込み候補」ラベルの付いた Issue の番号";
   return { summary, warning };

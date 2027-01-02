@@ -339,8 +339,10 @@ async function audit(args: string[]): Promise<void> {
   const history = join(gitDir, weeklyHistory);
   const dir = mkdtempSync(join(tmpdir(), "whyline-weekly-"));
   try {
+    // 要件の一覧だけが出せなくても、点検は続ける。
+    const requirements = 'mise exec -- node src/main.ts query requirements > "$WHYLINE_WEEKLY_DIR/requirements.jsonl" || true';
     // Stamp the actual worktree revision just after setup, before check starts.
-    const setup = `mise run setup && ${headCommand} > "$WHYLINE_WEEKLY_DIR/commit"`;
+    const setup = `mise run setup && { ${requirements}; } && ${headCommand} > "$WHYLINE_WEEKLY_DIR/commit"`;
     const { weeklyEnv } = await import("./weekly-reporter.ts");
     // macOS の一時フォルダーはリンクなので、Linux の点検でもリンクにして、macOS でだけ落ちるテストに気づけるようにする。
     mkdirSync(join(dir, "tmp"));
@@ -370,9 +372,10 @@ async function audit(args: string[]): Promise<void> {
       const { weeklyViewpoints } = await import("./weekly-viewpoints.ts");
       const { weeklyPriority } = await import("./weekly-priority.ts");
       const { weeklyIssues } = await import("./weekly-issues.ts");
+      const { weeklyMilestones } = await import("./weekly-milestones.ts");
       report = await recordWeekly(history, {
         version: 1, ref: "origin/main", commit, startedAt, checkMs, whylineCheckMs, tests,
-      }, result.status === 0, previous, weeklyPriority(end), weeklyIssues(end), weeklyViewpoints(commit), weeklyModelRules(commit));
+      }, result.status === 0, previous, weeklyPriority(end), weeklyIssues(end), weeklyMilestones(join(dir, "requirements.jsonl")), weeklyViewpoints(commit), weeklyModelRules(commit));
     } catch (error) {
       if (result.status === 0) throw error;
       // 検査が計測の途中で止まっても、次回と比べられないことを明記する。
