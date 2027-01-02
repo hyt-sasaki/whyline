@@ -173,6 +173,15 @@ nodes: "DEC-dxrg": {
 	depends_on:    ["SPEC-ed56"]
 }
 
+nodes: "DEC-t8rw": {
+	kind:          "Decision"
+	title:         "仮の決定には、見直す条件を必ず書く。なければ違反にする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "仮の決定は、見直す条件がないと whyline query roadmap の見直しの候補に出ず、仮のまま忘れられる。実際に 14 件のうち 10 件に条件がなく、どこにも出ていなかった。全部を合意させる案は、まだ試していないことまで決めさせるので選ばない。定義ファイルの形で必須にする案は、「合意したなら status を変える」という直し方を違反に書けないので、ルールにする"
+	depends_on:    ["SPEC-n3kx"]
+}
+
 nodes: "DEC-x7j4": {
 	kind:          "Decision"
 	title:         "置き換え済みの決定を見送りとして数えない"

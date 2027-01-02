@@ -3,7 +3,7 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "SPEC-ed56", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-cq9n", "SPEC-2r3z", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg", "SPEC-bst4", "REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31", "SPEC-3qxr", "SPEC-rjm1", "SPEC-k9q0", "SPEC-j6pf"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "SPEC-ed56", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-cq9n", "SPEC-2r3z", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg", "SPEC-bst4", "SPEC-n3kx", "REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31", "SPEC-3qxr", "SPEC-rjm1", "SPEC-k9q0", "SPEC-j6pf"]
 }
 
 nodes: "SPEC-t6kc": {
@@ -68,6 +68,14 @@ nodes: "SPEC-ed56": {
 	kind:      "Spec"
 	goal:      "GOAL-d61y"
 	statement: "決定の置き換えは、新しい決定の supersedes と古い決定の status（superseded）の両方に書く。片方だけなら違反にする。代わりの決定がなくやめるときも、やめた理由を書いた決定から supersedes で指す。supersedes で指した決定を、同じ決定の depends_on でも指すと違反にする"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "SPEC-n3kx": {
+	kind:      "Spec"
+	goal:      "GOAL-d61y"
+	statement: "status が provisional の Decision に、見直す条件（revisit_if）がないか、空か空白だけなら、その決定が違反になる。agreed と superseded の決定には求めない"
 	verify:    "test"
 	category:  "function"
 }
