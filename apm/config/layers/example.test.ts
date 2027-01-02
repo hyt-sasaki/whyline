@@ -15,7 +15,8 @@
 // tsconfig.json
 //   { "extends": "./apm_modules/hyt-sasaki/whyline/apm/config/tsconfig.json", "include": ["src"] }
 //   extends を使わない場合は、lib を es2025 以上にし、allowImportingTsExtensions を true にします。
-// apm_modules/ は Git に入りません。CI でも、検査の前に apm install を実行してください。
+// apm_modules/ は Git に入りません。CI でも、検査の前に mise exec -- apm install --target codex を実行してください。
+// Claude Code だけで使っているなら、--target codex は付けません。
 //
 // 設定で対象を狭めても、下の違反例が残ればテストは通ることがあります。
 // 設定を変える PR は人が読み、検査から外れる場所を確かめてください。
