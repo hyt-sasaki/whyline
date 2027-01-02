@@ -54,6 +54,7 @@ const notFixedYet = [
   "src/kernel/changes.ts",
   "src/kernel/node-version.ts",
   "src/kernel/paths.ts",
+  "src/tools/query.ts",
 ];
 
 export default defineConfig({

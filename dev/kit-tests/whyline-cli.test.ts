@@ -20,7 +20,7 @@ function run(cwd: string, ...args: string[]) {
   return { status, stdout, stderr };
 }
 
-test("each tool reports the same usage error directly and through a symlink", (t) => {
+test("引数を間違えると、各コマンドのファイルを直接動かしても、リンクから動かしても、同じ使い方を出して終了コード 2 で終わる", (t) => {
   const cwd = directory(t);
   for (const [name, arg] of [
     ["init", "extra"], ["query", "impact"], ["check", "--base"], ["test", "extra"], ["route", "--base"],
@@ -36,7 +36,7 @@ test("each tool reports the same usage error directly and through a symlink", (t
   }
 });
 
-test("the CLI prefixes usage and init failures but keeps the guard hook name", (t) => {
+test("CLI の使い方の誤りと init の失敗は「cannot evaluate:」で始まり、guard の失敗は「whyline guard:」で始まる", (t) => {
   const cwd = directory(t);
   const link = join(cwd, "whyline");
   symlinkSync(cli, link);
