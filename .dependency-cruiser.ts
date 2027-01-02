@@ -175,7 +175,7 @@ const ruleSet: IFlattenedRuleSet & Pick<IConfiguration, "options"> = {
     },
     {
       ...reexport,
-      comment: "そのまま再公開するのをやめ、src/ なら src/external/、dev/ なら dev/modules/external/ に用途に合った関数を作って公開する。",
+      comment: `そのまま再公開するのをやめ、${eitherExternal} に用途に合った関数を作って公開する。`,
       from: { pathNot: tests },
       to: { path: reexportTarget.source, dependencyTypes: ["export"], dependencyTypesNot: undeclared },
     },
