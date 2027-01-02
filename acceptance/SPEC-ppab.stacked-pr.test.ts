@@ -15,6 +15,8 @@ const UPPER_PR = { "src/upper.ts": "export {};\n" };
 // GitHub checks out a merge commit, and its first parent is what the PR merges into: here, the lower PR.
 const MERGED_INTO = "HEAD^1";
 
+const variables = (place: object) => (place as { env?: NodeJS.ProcessEnv }).env;
+
 test("PR を積んだとき、置かれた GitHub の設定は、下の PR の変更を検査にも区分にも数えない", async () => {
   // GIVEN: whyline init を済ませた main に、検査側だけを変える下の PR と、実装だけを変える上の PR を積み、GitHub と同じマージのコミットを取り出した
   const dir = makeRepo({ ".gitignore": "node_modules/\n" });
@@ -37,7 +39,7 @@ test("PR を積んだとき、置かれた GitHub の設定は、下の PR の�
   const summary = join(tempDir("summary"), "summary.md");
   const ci = spawnSync("bash", ["-e", "-c", step.run], {
     cwd: dir, encoding: "utf8", timeout: 120_000,
-    env: Object.assign(miseEnv(dir), workflow.env, job.env, step.env, { GITHUB_STEP_SUMMARY: summary }),
+    env: { ...miseEnv(dir), ...variables(workflow), ...variables(job), ...variables(step), GITHUB_STEP_SUMMARY: summary },
   });
 
   // THEN: 検査が通り、区分は上の PR だけを見たものになる
