@@ -668,6 +668,16 @@ nodes: "DEC-b5hx": {
 	depends_on:    ["REQ-t5kd", "SPEC-m3vy", "SPEC-h7cn", "DEC-a9pd"]
 }
 
+nodes: "DEC-n8vq": {
+	kind:          "Decision"
+	title:         "要件の状態は whyline query requirements が出し、テストは動かさない"
+	status:        "agreed"
+	reversibility: "costly"
+	why:           "仕様の追加。状態を出すコマンドがなく、アプリが定義ファイルを読んで数え方を書き直した。同じ数え方は whyline の公開ページにもあり、片方だけ変わると数が食い違う。done まで出すのは、仕様をたどる所がいちばん間違えやすいため。テストを動かす案は、問い合わせに時間がかかり、権限も要るので選ばない。合格したかは whyline test で分かる。roadmap に足す案は、作業の開始時に AI へ渡す量が増えるので選ばない"
+	revisit_if:    "使う側が、done や state から別の数え方をもう一度書いたとき"
+	depends_on:    ["REQ-w4nc", "SPEC-h9rd"]
+}
+
 nodes: "DEC-gdf6": {
 	kind:          "Decision"
 	title:         "PR の検査は mise run ci にまとめ、CI の設定はサービスごとにそれを呼ぶだけにする。付けなければ GitHub 用を置く"
