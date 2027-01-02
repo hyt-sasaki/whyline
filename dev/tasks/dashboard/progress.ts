@@ -117,8 +117,8 @@ export function requirements({ items, waiting }: Ledger, paths: string[], usage:
     const parent = items[goal];
     const entry = places.get(id)?.entry;
     const absent = entry !== undefined && entries.get(entry) === "cli" && !commands.includes(entry);
-    // 地図は、決まっていない仕様にもテストの有無を示す。テストがなければ、作り始めていないものを「未実装」とする。
-    const state = row.state === "pending" || row.state === "manual" || row.state === "confirmed" ? row.state : files.length ? "tested" :
+    // 地図は、決まっていない仕様にも確かめ方とテストの有無を示す。テストがなければ、作り始めていないものを「未実装」とする。
+    const state = row.state === "pending" || row.state === "confirmed" ? row.state : item.verify === "manual" ? "manual" : files.length ? "tested" :
       parent?.kind !== "Goal" || parent.status !== "active" || absent ? "planned" : "untested";
     const own = row.state === "pending" || row.state === "undecided" || row.state === "manual" || row.state === "untested";
     return [{ id, goal, statement, files, state, done, own, specs, serves: item.serves, mark: item.mark }];

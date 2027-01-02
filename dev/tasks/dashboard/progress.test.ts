@@ -237,9 +237,10 @@ test("印、手動、検査ファイル、目的と入口、未テストの順�
   const req = { kind: "Req", goal: "M2", statement: "例", verify: "test" } as const;
   const active = { ...req, goal: "M1" };
   const items = {
-    M1: { kind: "Goal", status: "active" }, M2: { kind: "Goal", status: "planned" },
+    M1: { kind: "Goal", status: "active", confirmed: ["undecided"] }, M2: { kind: "Goal", status: "planned" },
     waiting: { ...req, verify: "manual" }, manual: { ...req, verify: "manual" }, tested: req, planned: req,
     "SPEC-e3mf": active, "SPEC-gw3j": active, "SPEC-pjre": active, other: active,
+    undecided: { ...active, verify: "manual", mark: "undecided" },
   } as const;
   const ledger = { items, waiting: { waiting: true } };
   const files = ["waiting.test.ts", "manual.test.ts", "tested.test.ts"];
@@ -248,6 +249,8 @@ test("印、手動、検査ファイル、目的と入口、未テストの順�
   const result = requirements(ledger, files, usage, assignments);
   assert.deepEqual(result.map(r => r.state), [
     "pending", "manual", "tested", "planned", "untested", "planned", "untested", "untested",
+    // 決まっていなければ、前に確かめた記録があっても、もう一度確かめる。
+    "manual",
   ]);
   assert.equal(requirements(ledger, files, usage + " | whyline query roadmap", assignments)[5].state, "untested");
 });
