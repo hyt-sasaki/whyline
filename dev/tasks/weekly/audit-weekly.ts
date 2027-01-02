@@ -1,9 +1,9 @@
-import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { readCue } from "../../modules/external/cue.ts";
 import { gitOutput, headCommand } from "../../modules/external/git.ts";
+import { runAtMain } from "../../modules/external/mise.ts";
 import { sha } from "../../modules/github/responses.ts";
 import { jsonLine } from "./json-line.ts";
 import type { TestTime } from "./weekly-reporter.ts";
@@ -347,11 +347,8 @@ async function audit(args: string[]): Promise<void> {
     const link = join(dir, "tmp-link");
     symlinkSync("tmp", link);
     const started = new Date();
-    const result = spawnSync("mise", ["run", "--at", "origin/main", "--at-setup", setup, "--continue-on-error", "all-checks"], {
-      env: { ...weeklyEnv(dir), TMPDIR: link }, stdio: ["inherit", 2, 2],
-    });
+    const result = runAtMain(setup, ["--continue-on-error", "all-checks"], { env: { ...weeklyEnv(dir), TMPDIR: link }, stdio: ["inherit", 2, 2] });
     const end = Date.now();
-    if (result.error) throw result.error;
     if (result.status === null) throw new Error(`週次点検が中断されました: ${result.signal}`);
     process.exitCode = result.status;
     const stamp = join(dir, "commit");
@@ -372,9 +369,10 @@ async function audit(args: string[]): Promise<void> {
       const { weeklyIssues } = await import("./weekly-issues.ts");
       const { weeklyWords } = await import("./weekly-words.ts");
       const { weeklyMilestones } = await import("./weekly-milestones.ts");
+      const { weeklyEditHook } = await import("./weekly-edit-hook.ts");
       report = await recordWeekly(history, {
         version: 1, ref: "origin/main", commit, startedAt, checkMs, whylineCheckMs, tests,
-      }, result.status === 0, previous, weeklyPriority(end), weeklyIssues(end), weeklyWords(end, commit), weeklyMilestones(join(dir, "requirements.jsonl")), weeklyViewpoints(commit), weeklyModelRules(commit));
+      }, result.status === 0, previous, weeklyPriority(end), weeklyIssues(end), weeklyWords(end, commit), weeklyMilestones(join(dir, "requirements.jsonl")), weeklyViewpoints(commit), weeklyModelRules(commit), weeklyEditHook());
     } catch (error) {
       if (result.status === 0) throw error;
       // 検査が計測の途中で止まっても、次回と比べられないことを明記する。

@@ -96,9 +96,10 @@ run = "node .dependency-cruiser.ts"
 [tasks."check:ci"]
 description = "Checks that block merging a pull request"
 depends = ["check:skill-links", "check:ledger", "check:goal-completion", "check:types", "check:deps", "check:lint-suppressions", "scenarios", "check:skills", "check:workflows"]
-# Measure the edit hook alone: this runs after depends and, in `mise run check`, after the other checks too.
-wait_for = ["check:*"]
-run = "node --test acceptance/edit-hook-time.ts"
+
+[tasks."edit-hook:time"]
+description = "Measure how long the edit hook takes to answer (run it alone; audit:weekly reports it)"
+run = "node acceptance/edit-hook-time.ts"
 
 [tasks.all-checks]
 description = "Run every check now, even if this commit already passed"

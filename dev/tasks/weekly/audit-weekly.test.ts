@@ -471,6 +471,7 @@ esac
   const previous = await files(history, current, true);
   writeFileSync(mise, `#!/bin/sh
 set -eu
+case "$*" in *edit-hook:time) echo '{"value":2100,"limit":1800,"whenExceeded":"速くする"}'; exit ;; esac
 echo 'check passed'
 test -L "$TMPDIR"
 touch "$TMPDIR/writable"
@@ -487,6 +488,7 @@ echo '${JSON.stringify([timing("a", 1500)])}' > "$WHYLINE_WEEKLY_DIR/tests.jsonl
   assert.equal(readFileSync(join(next, "summary.md"), "utf8"), ok.stdout);
   assert.match(ok.stdout, /増えたテストは 1 件/);
   assert.match(ok.stdout, /レビューの項目の抜け 1 件/);
+  assert.match(ok.stdout, /フックが答えるまでの時間は 2100 ms/);
   const details = readFileSync(join(next, "details.md"), "utf8");
   assert.match(details, /共通の 1 件/);
   assert.match(details, /項目の抜け 1 件（#3）/);

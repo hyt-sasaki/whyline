@@ -104,7 +104,8 @@ type Answer = { status: number | null; stdout: string; stderr: string };
 function afterEdit({ settings, tool }: { settings: string; tool: string }, env: { PATH?: string } = {}): Answer {
   const [command] = hooksFor(settings, tool);
   assert.ok(command, `${settings} に ${tool} のあとのフックがない`);
-  return inTime(LATE, () => runHook(kit, command, tool, "ledger/broken.cue", env));
+  const { status, stdout, stderr } = inTime(LATE, () => runHook(kit, command, tool, "ledger/broken.cue", env));
+  return { status, stdout, stderr };
 }
 
 /** 止めずに知らせたことを確かめ、エージェントに届く文を返す。 */
