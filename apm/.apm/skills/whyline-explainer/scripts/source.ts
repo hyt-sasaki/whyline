@@ -56,13 +56,15 @@ export function readSource(path: string, source: string) {
       code += source.slice(at, until);
     };
     const flush = () => {
-      text += code.replace(/\s+/g, " ").replace(/\s+([,)\]}])|([([{])\s+/g, "$1$2");
+      text += code.replace(/\s+/g, " ").replace(/\s+([,;.)\]}])|([([{])\s+/g, "$1$2");
       code = "";
     };
     for (const { start, end, comment } of parts) {
       if (start < at || end > to) continue;
       take(start);
-      if (!comment) {
+      // 前後の語をつなげないように、空白に替える。
+      if (comment) code += " ";
+      else {
         flush();
         text += source.slice(start, end);
       }

@@ -69,7 +69,7 @@ function parse(path: string, source: string | undefined): Parsed {
   const tests = new Map<string, Test>();
   if (source === undefined || !script.test(path)) return { tests, imports: new Map(), effects: new Set(), rest: source ?? "", odd: false };
   const { program, imports, effects, plain, importsIn } = readSource(path, source);
-  const calls: { start: number; title: number; end: number; table?: Node; test: Test }[] = [];
+  const calls: { start: number; title: number; end: number; callee: string; table?: Node; test: Test }[] = [];
   const tables = new Set<Node>();
   let odd = false;
   const open: { start: number; test: Test }[] = [];
@@ -113,13 +113,16 @@ function parse(path: string, source: string | undefined): Parsed {
       const test = { name: key, top: open.length === 0, flags, lines: lines(text(node)), text: "", imports, odd: false };
       tests.set(key, test);
       open.push({ start: node.start, test });
-      calls.push({ start: node.start, title: first.end, end: node.end, table, test });
+      // 印は flags で比べるので、呼び出す名前から除く。
+      const called = callee.replace(/^[xf](?=(?:test|it|describe|suite)\b)/, "").split(".").filter(word => !marks.has(word)).join(".");
+      calls.push({ start: node.start, title: first.end, end: node.end, callee: called, table, test });
     },
     "CallExpression:exit": node => { if (open.at(-1)?.start === node.start) open.pop(); },
   }).visit(program);
-  for (const { title, end, table, test } of calls) {
-    test.text = (table ? plain(table.start, table.end).replace(/^[^(`]*/, "") : "") + plain(title, end);
-    test.imports = importsIn(test.text);
+  for (const { title, end, callee, table, test } of calls) {
+    const body = (table ? plain(table.start, table.end).replace(/^[^(`]*/, "") : "") + plain(title, end);
+    test.text = callee + body;
+    test.imports = importsIn(body);
   }
   const outside: string[] = [];
   let at = 0;

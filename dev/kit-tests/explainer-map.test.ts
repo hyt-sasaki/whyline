@@ -112,6 +112,10 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
     ["テストの中で、検査を止めるコメントを足す", edited(swap("  assert.equal(run(1), 2);", "  // @ts-expect-error\n  assert.equal(run(1), 2);")), { changed: here("足し算") }],
     ...["// @ts-nocheck", "/* eslint-disable */", "// oxlint-disable-next-line no-empty", "// biome-ignore lint: 理由", "/* v8 ignore next */"].map((text): [string, Record<string, string[]>, Record<string, string[]>] =>
       [`テストの外に ${text} を足す`, edited(`${text}\n${source}`), { shared: [file] }]),
+    ["呼び出す名前だけを、別のものに替える", edited(swap('test("足し算"', 'other.test("足し算"')), { changed: here("足し算") }],
+    ["コメントで語を切って、assert を動かなくする", found({ [file]: {
+      before: 'test("値", () => { returntrue; assert.equal(run(), 1); });\n', after: 'test("値", () => { return/* 止める */true; assert.equal(run(), 1); });\n',
+    } }), { changed: here("値") }],
     ["中の手順を変える", found({ [file]: { before: 'test("値", () => { test.step("手順", () => { a(); }); });\n', after: 'test("値", () => { test.step("手順", () => {}); });\n' } }), { changed: here("値") }],
     ["違反の例を消す", found({ "tests/data/bad.json": { before: "{}\n" } }), { deletedFiles: ["tests/data/bad.json（1 行）"] }],
     ["共通の準備を変える", found({ "acceptance/run.ts": { before: "a", after: "b" }, "spec/help.js": { before: "<a/>", after: "<b/>" } }),
@@ -137,7 +141,7 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
 });
 
 test("コメント、字下げ、足しただけのテスト、移しただけのテスト、テストではないコードは、弱めた検査に入れない", () => {
-  const tidy = swap("  assert.equal(run(1), 2);", "    // 説明\n    assert.equal(\n      run(1), 2);");
+  const tidy = swap("  assert.equal(run(1), 2);", "    // 説明\n    assert/* 比べる */.equal(\n      run(1) /* 値 */, 2 /* 答え */) /* 終わり */;");
   assert.deepEqual(edited(swap('"足し算", ()', '"足し算", { skip: false, todo: undefined }, ()')), { changed: here("足し算") });
   assert.deepEqual(found({ [file]: { before: 'run()\ntest("値", () => { run() })\n', after: 'run();\n\ntest("値", () => {\n  run();\n});\n' } }), {});
   const nested = "x(`${f(() => { return 1 })}`);";
