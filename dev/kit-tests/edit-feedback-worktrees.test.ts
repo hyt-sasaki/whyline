@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { GOAL, GROUP, KIT, REQ, ledger, makeRepo } from "../../test-support/run.ts";
-import { afterEditAnswer } from "../../src/external/agent-hook.ts";
+import { inTime } from "../../test-support/hook-in-time.ts";
+import { LATE, afterEditAnswer, runHook } from "../../src/external/agent-hook.ts";
 import { FEEDBACK_MS } from "../../src/kernel/edit-hook.ts";
 
 test("編集のあと、別の worktree のファイルなら、そこを調べる。調べられなければ、フックの制限時間の前に理由を知らせる", (t) => {
@@ -36,7 +37,13 @@ PATH=\${PATH#*:} exec git "$@"
     return { status, stderr, told: stdout && afterEditAnswer(stdout) };
   };
 
-  const both = feedback([root, broken, emptied]);
+  /** late が答えに出ないところまで動かし直す。1 か所だけが間に合わなかったことは、エージェントに届く文に出る。 */
+  const answered = (late: string, ...args: Parameters<typeof feedback>) => inTime(late, () => {
+    const answer = feedback(...args);
+    return { answer, stderr: answer.stderr + answer.told };
+  }).answer;
+
+  const both = answered(LATE, [root, broken, emptied]);
   assert.deepEqual([both.status, both.stderr], [0, ""]);
   const [there, here] = both.told.split(/(?=whyline check で違反が)/).slice(1);
   assert.ok(both.told.startsWith(`別の worktree（${broken}）の編集：whyline check`), both.told);
@@ -45,11 +52,11 @@ PATH=\${PATH#*:} exec git "$@"
   assert.match(both.told, new RegExp(`別の worktree（${RegExp.escape(emptied)}）で判定できません。\n.*ledger/ が見つかりません。`));
 
   // 作業フォルダーが読めないと、どこを編集したかは分からない。それでも、いまのフォルダーは調べる。
-  const unknown = feedback([root], { cwd: "" });
+  const unknown = answered(LATE, [root], { cwd: "" });
   assert.deepEqual([unknown.status, unknown.stderr], [0, ""]);
   assert.match(unknown.told, /^whyline check で違反が/);
 
-  const failed = feedback([emptied]);
+  const failed = answered(LATE, [emptied]);
   assert.deepEqual([failed.status, failed.told], [1, ""]);
   assert.match(failed.stderr, new RegExp(`^cannot evaluate: 別の worktree（${RegExp.escape(emptied)}）で判定できません。`));
 
@@ -59,11 +66,24 @@ PATH=\${PATH#*:} exec git "$@"
     const late = feedback([dir], { slow: [dir] });
     assert.deepEqual([late.status, late.told, late.stderr], [1, "", `cannot evaluate: ${name}で判定できません。\nフックの制限時間に間に合いませんでした。\n`]);
   }
-  const partly = feedback([root, broken], { slow: [root] });
+  // いまのフォルダーは必ず間に合わない。待たせていない別の worktree が間に合うまで動かし直す。
+  const partly = answered(`別の worktree（${broken}）で判定できません。`, [root, broken], { slow: [root] });
   assert.deepEqual([partly.status, partly.stderr], [0, ""]);
   assert.match(partly.told, new RegExp(`^別の worktree（${RegExp.escape(broken)}）の編集：whyline check で違反が[^]*\\n\\nいまのフォルダーで判定できません。\\nフックの制限時間に間に合いませんでした。$`));
   // 打ち切ったあとに、始めた git を残さない。
   const pids = readFileSync(join(slowBin, "git.pids"), "utf8").trim().split("\n");
   const { stdout } = spawnSync("ps", ["-o", "stat=", "-p", pids.join(",")], { encoding: "utf8" });
   assert.doesNotMatch(stdout, /^[^Z\s]/m, "git が動いたまま残っている");
+});
+
+test("打ち切る時刻に、フックがもう終わっていれば、その答えを返す", async (t) => {
+  const call = { cwd: KIT, hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: {} };
+  const gone = (code: string) => { throw Object.assign(new Error(`kill ${code}`), { code }); };
+  // 終わったプロセスを止めようとしたときの結果は、OS と、Node.js が終わりを受け取ったかどうかで変わる。
+  for (const result of ["成功する", "ESRCH", "EPERM"]) {
+    const kill = t.mock.method(process, "kill", () => result === "成功する" || gone(result));
+    assert.equal(await runHook(KIT, ["-e", "console.log('答え')"], call, { timeout: 1 }), "答え\n", result);
+    assert.equal(kill.mock.callCount(), 1, result);
+    kill.mock.restore();
+  }
 });

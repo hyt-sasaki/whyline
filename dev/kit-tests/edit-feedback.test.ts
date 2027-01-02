@@ -5,6 +5,8 @@ import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { GROUP, KIT, REQ, ledger, pathWithoutCue } from "../../test-support/run.ts";
+import { inTime } from "../../test-support/hook-in-time.ts";
+import { LATE } from "../../src/external/agent-hook.ts";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as check } from "../../src/tools/check.ts";
 import { hookAnswer, hookGroups } from "../external/agent-hooks.ts";
@@ -52,14 +54,16 @@ test("ledger/ に違反が残ったまま編集すると、導入した PostTool
         const hooks = commands(tool_name);
         assert.equal(hooks.length, 1, file + " " + tool_name);
         assert.equal(hooks[0].timeout, 2);
-        using input = openInput(JSON.stringify({ cwd: from, hook_event_name: "PostToolUse", tool_name, tool_input: {} }));
-        const { status, stdout, stderr, error } = spawnSync("sh", ["-c", hooks[0].command], {
-          cwd: from, encoding: "utf8", timeout: 10_000,
-          env: { ...process.env, PATH, MISE_TRUSTED_CONFIG_PATHS: root, CLAUDE_PROJECT_DIR, ...extra },
-          stdio: [input.fd, "pipe", "pipe"],
+        return inTime(LATE, () => {
+          using input = openInput(JSON.stringify({ cwd: from, hook_event_name: "PostToolUse", tool_name, tool_input: {} }));
+          const { status, stdout, stderr, error } = spawnSync("sh", ["-c", hooks[0].command], {
+            cwd: from, encoding: "utf8", timeout: 10_000,
+            env: { ...process.env, PATH, MISE_TRUSTED_CONFIG_PATHS: root, CLAUDE_PROJECT_DIR, ...extra },
+            stdio: [input.fd, "pipe", "pipe"],
+          });
+          assert.ifError(error);
+          return { status, stdout, stderr };
         });
-        assert.ifError(error);
-        return { status, stdout, stderr };
       }
       assert.deepEqual(run(), { status: 0, stdout: "", stderr: "" });
       assert.deepEqual(run(tools[0], nested, { NODE_OPTIONS }), {

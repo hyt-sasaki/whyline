@@ -87,21 +87,28 @@ export const afterEditAnswer = (output: string) => (JSON.parse(output) as { hook
 
 export const LATE = "フックの制限時間に間に合いませんでした。";
 
+/** 時間切れのフックを止めるシグナル。 */
+const STOP = "SIGTERM";
+
 /** 同じ呼び出しを渡して、フックを別のフォルダーで動かし、標準出力を返す。args は Node.js への引数。timeout（ミリ秒）を過ぎたら、フックが始めたコマンドも一緒に止める。 */
 export async function runHook(cwd: string, args: string[], call: Hook, { timeout, env }: { timeout?: number; env?: NodeJS.ProcessEnv } = {}) {
   // detached gives the hook its own process group, so that the commands it starts can be stopped with it.
   const hook = spawn(process.execPath, args, { cwd, env, detached: timeout !== undefined });
-  let late = false;
   const timer = timeout && setTimeout(() => {
-    late = true;
-    process.kill(-hook.pid!);
+    try {
+      process.kill(-hook.pid!, STOP);
+    } catch (error) {
+      // The hook has already ended by itself. Linux reports ESRCH, and macOS can report EPERM.
+      if (!["ESRCH", "EPERM"].includes((error as NodeJS.ErrnoException).code!)) throw error;
+    }
   }, timeout);
   // A hook that stops early leaves its input unread. Its exit status already says why.
   hook.stdin.on("error", () => {});
   hook.stdin.end(JSON.stringify(call));
   try {
-    const [stdout, stderr, [status]] = await Promise.all([text(hook.stdout), text(hook.stderr), once(hook, "exit") as Promise<[number | null]>]);
-    if (late) throw new Error(LATE);
+    const [stdout, stderr, [status, signal]] = await Promise.all([text(hook.stdout), text(hook.stderr), once(hook, "exit") as Promise<[number | null, NodeJS.Signals | null]>]);
+    // kill also succeeds on a hook that has just ended, so only the exit tells whether it was stopped.
+    if (signal === STOP) throw new Error(LATE);
     if (status !== 0) throw new Error(stderr.trim() || `フックが終了コード ${status} で止まりました。`);
     return stdout;
   } finally {
