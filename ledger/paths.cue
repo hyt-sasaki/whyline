@@ -47,8 +47,16 @@ paths: {
 	".gitignore": "free"
 }
 
-// 読み方（SPEC-pjre）。ここにない場所は「差分を読む」になる。
+// 読み方（SPEC-pjre、DEC-t8vn）。ここにない場所は「差分を読む」になる。
 reads: {
+	"src/":        "summary"
+	"apm/":        "summary"
+	"apm/apm.yml": "diff" // 利用者が使うバージョンを決める
+	// 次の 3 つは、検査と自動マージの合否に関わらない開発用ツール
+	"dev/tasks/dashboard/":     "summary"
+	"dev/tasks/roadmap-issue/": "summary"
+	"dev/tasks/weekly/":        "summary"
+
 	"docs/":     "drift"
 	"README.md": "drift"
 	"LICENSE":   "drift"

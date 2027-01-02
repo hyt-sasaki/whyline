@@ -49,7 +49,7 @@ test("main の CLI で区分を出し直し、文書だけの PR を候補にす
     { reads: unknown };
   git("switch", "main");
   assert.deepEqual(reads, {
-    diff: [".gitignore", "apm/notes", "dev/kit-tests/notes", "src/notes"], summary: [], drift: ["docs/notes"],
+    diff: [".gitignore", "dev/kit-tests/notes"], summary: ["apm/notes", "src/notes"], drift: ["docs/notes"],
   });
   const dir = tempDir("route-output");
   const ran = join(dir, "ran");
