@@ -119,7 +119,7 @@ test("掲載の処理に渡す赤い名前は、「要点」の図の「検査�
     `<h2 id="how">ほか</h2><span class="gone">d.test.ts</span>${heading}`, "--report", report);
   assert.equal(result.status, 0, result.stderr);
   const { gone } = JSON.parse(readFileSync(report, "utf8")) as { gone: string[] };
-  assert.deepEqual(gone, ["a.test.ts", "2 件：b.test.ts 「<題名>」", "b.test.ts 「<題名>」"]);
+  assert.deepEqual(gone, ["a.test.ts", "2 件：b.test.ts\n  「<題名>」", "b.test.ts\n  「<題名>」"]);
 });
 
 test("SVG の pointer-events は拒否し、style に移すと通る", () => {

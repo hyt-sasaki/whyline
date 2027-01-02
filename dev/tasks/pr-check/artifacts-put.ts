@@ -90,7 +90,9 @@ function checkDigest(pr: string, figure: ExplainerReport["figure"]): void {
 
 /** 管理者は「要点」の図を見て決める。できなくなった検査が図にないと、気づかないままマージされる。 */
 function checkLost(shown: string[], base: string, head: string): void {
-  const missing = lostNames(base, head).map(name => name.replace(/\s+/g, " ").trim()).filter(name => !shown.includes(name));
+  const tidy = (names: string[]) => names.map(name => name.replace(/\s+/g, " ").trim());
+  const inFigure = new Set(tidy(shown));
+  const missing = tidy(lostNames(base, head)).filter(name => !inFigure.has(name));
   if (!missing.length) return;
   throw new Error(`消した、飛ばした、隠した検査のうち、「要点」の図の「検査」の段に赤い名前がないものが ${missing.length} 件あるため、載せませんでした。\n` +
     `${missing.map(name => `- ${name}`).join("\n")}\n` +

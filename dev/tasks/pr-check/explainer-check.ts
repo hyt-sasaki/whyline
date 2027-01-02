@@ -105,7 +105,7 @@ function checkSections({ sample, levels }: { sample: string; levels: string[] })
       const copy = name.parentElement!.cloneNode(true) as Element;
       // 名前の横に付けた番号（①など）は、名前に入れない。
       for (const mark of copy.querySelectorAll("em")) if (/^\d+$/.test(text(mark))) mark.remove();
-      for (const red of copy.querySelectorAll(".gone, .gone *")) if (text(red)) gone.add(text(red).replace(/\s+/g, " "));
+      for (const red of copy.querySelectorAll(".gone, .gone *")) if (text(red)) gone.add(text(red));
     }
   }
   // 「差分を読む」場所だけを変えた PR では、検査の段だけでよい。

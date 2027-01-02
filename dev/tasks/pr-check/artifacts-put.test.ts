@@ -228,6 +228,6 @@ test("消した、飛ばした、隠した検査が「要点」の図になけ�
   assert.deepEqual(none.stderr.split("\n").filter(line => line.startsWith("- ")), names.map(name => `- ${name}`));
   assert.match(none.stderr, /5 件あるため、載せませんでした[^]*summary:diff[^]*class が gone/);
   assert.equal(existsSync(join(none.dir, "uploaded")), false);
-  const all = put(...names);
+  const all = put(...names.map(name => name.replace(" ", "\n  ")));
   assert.equal(all.status, 0, all.stderr);
 });

@@ -90,17 +90,17 @@ function parse(path: string, source: string | undefined): Parsed {
   return { tests, imports, effects, rest: outside.filter(part => !/^[\s);]*$/.test(part)).join("\n") };
 }
 
+/** できなくなった検査の種類。 */
+export const lostKinds = ["deletedFiles", "deletedTests", "skipped", "ignored"] as const;
+
 /** できなくなった検査。「要点」の図を作る側と、書き漏らしを調べる側が、どちらもこの一覧を使う。 */
 export function lostChecks(changes: Map<string, Change>, found: Weakened) {
-  const lost = (key: "deletedFiles" | "deletedTests" | "skipped" | "ignored") => found[key].filter(({ kept }) => !kept);
-  const deletedFiles = lost("deletedFiles");
+  const lost = (key: typeof lostKinds[number]) => found[key].filter(({ kept }) => !kept);
   // 消したファイルの中のテストは、ファイルの名前だけで表す。
-  const deleted = new Set(deletedFiles.map(({ path }) => path));
+  const deleted = new Set(lost("deletedFiles").map(({ path }) => path));
   return {
-    deletedFiles,
+    ...Object.fromEntries(lostKinds.map(key => [key, lost(key)])) as Record<typeof lostKinds[number], Found[]>,
     deletedTests: lost("deletedTests").filter(({ path }) => !deleted.has(path)),
-    skipped: lost("skipped"),
-    ignored: lost("ignored"),
     removed: [...changes].filter(([path, { after }]) => after === undefined && checkFile(path)).map(([path]): Found => ({ text: path, path })),
   };
 }

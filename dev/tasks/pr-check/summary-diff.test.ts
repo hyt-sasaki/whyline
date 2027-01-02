@@ -134,6 +134,14 @@ test("要点の図の枠は、消した、飛ばした、隠した検査の名�
   assert.match(html, /は 37。うち、消したのは 33、足したのは 2、中身を変えたのは 1</);
 });
 
+test("要点の図の枠は、ワークフローのテストからテストを消しても、中身を変えたファイルとしても名前を出す", () => {
+  const path = ".github/workflows/a.test.ts";
+  const changes = new Map<string, Change>([[path, { before: source, after: swap('test("足し算"', 'run("足し算"') }]]);
+  const html = checksLevel(changes, [path], weakened(changes)).body.join("\n");
+  assert.match(html, /<span class="gone">\.github\/workflows\/a\.test\.ts「足し算」/);
+  assert.match(html, /<p>変えたもの：1 件<\/p>\n<div class="names"><span>\.github\/workflows\/a\.test\.ts<\/span>/);
+});
+
 test("合否を決めるコードは、一覧に載せない表示と集計のコードを import しない", () => {
   const files = gitOutput(["ls-files", "--", "dev/*.ts", ".github/*.ts"]).split("\n").filter(path => path && !/\.test\.ts$|fixture/.test(path));
   const used = files.filter(path => !display.test(path)).flatMap(path => {

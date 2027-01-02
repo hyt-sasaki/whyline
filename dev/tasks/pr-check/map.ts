@@ -1,7 +1,7 @@
 import { escape } from "../../modules/github/markup.ts";
 import type { EntryDiff } from "./interface.ts";
 import { levelNames } from "./levels.ts";
-import { checkFile, headings, lostChecks, testFile, type Change, type Found, type Weakened } from "./weakened.ts";
+import { checkFile, headings, lostChecks, lostKinds, testFile, type Change, type Found, type Weakened } from "./weakened.ts";
 
 type Kind = "gone" | "new" | "";
 type Level = { body: string[]; touched?: boolean; hurt?: boolean };
@@ -46,16 +46,15 @@ export function checksLevel(changes: Map<string, Change>, all: string[], found: 
   const tests = paths.filter(testFile);
   const settings = paths.filter(checkFile);
   const { removed, ...lost } = lostChecks(changes, found);
-  const keys = ["deletedFiles", "deletedTests", "skipped", "ignored"] as const;
   const redFiles = new Set([removed, ...Object.values(lost)].flat().map(({ path }) => path));
   const hurt = redFiles.size > 0;
-  const moved = keys.flatMap(key => found[key].filter(({ kept }) => kept));
+  const moved = lostKinds.flatMap(key => found[key].filter(({ kept }) => kept));
   const added = tests.filter(path => changes.has(path) && changes.get(path)?.before === undefined);
   const touched = hurt || [...tests, ...settings].some(path => changes.has(path)) || found.pending.length > 0;
   if (!touched) return unchanged(`テストのファイル ${tests.length}、検査の設定とコード ${settings.length}`);
   return { touched, hurt, body: [
     ...cells("テストのファイル（テストが使うものも含む）は ", tests, changes, redFiles),
-    ...hurt ? keys.flatMap(key => row(headings[key], texts(lost[key]), "gone")) : ["<p>消した、飛ばした、隠したものはない</p>"],
+    ...hurt ? lostKinds.flatMap(key => row(headings[key], texts(lost[key]), "gone")) : ["<p>消した、飛ばした、隠したものはない</p>"],
     ...row("移したファイル、題名だけを変えたテスト", texts(moved)),
     ...row(headings.changed, texts(found.changed)),
     ...row(headings.shared, texts(found.shared)),
@@ -63,7 +62,7 @@ export function checksLevel(changes: Map<string, Change>, all: string[], found: 
     ...row(headings.pending, texts(found.pending)),
     ...cells("検査の設定とコードは ", settings, changes, redFiles),
     ...row("消したもの", texts(removed), "gone"),
-    ...row("変えたもの", texts(found.settings).filter(path => !redFiles.has(path))),
+    ...row("変えたもの", texts(found.settings).filter(path => changes.get(path)?.after !== undefined)),
   ] };
 }
 
