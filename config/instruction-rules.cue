@@ -140,6 +140,7 @@ rules: "RULE-f4m7": {
 	broken:    []
 }
 
+// 題名に日本語があるかは check:lint で検査する。「どんなとき、どうなるか」になっているかは人が読んで判断する。
 rules: "RULE-k2t7": {
 	category:  "書き方"
 	assumes:   "project"
