@@ -39,16 +39,17 @@ test("読めない設定のファイルを、git show に渡せる「版:パス�
   const readable = await Promise.all(["check", "route"].map((command) => stderrOf(command, {}, {})));
   for (const run of readable) assert.equal(run.status, 0, run.stderr); // 対：どの設定も読めれば止まらない
 
-  for (const [path, valid] of Object.entries(SETTINGS)) {
-    await Promise.all(["check", "route"].flatMap((command) => [true, false].map(async (atBase) => {
-      const run = await stderrOf(command, atBase ? { [path]: BROKEN } : {}, { [path]: atBase ? valid : BROKEN });
-      const label = `whyline ${command}, ${path} broken at ${atBase ? "the base" : "HEAD"}\n${run.stderr}`;
-      assert.equal(run.status, 2, label);
-      assert.deepEqual(run.lines, [], label);
-      // Every "version:path" of a setting in the message. The other files and the other version are readable.
-      const named = Object.keys(SETTINGS).flatMap((name) => [`${run.fork}:${name}`, `HEAD:${name}`])
-        .filter((name) => run.stderr.includes(name));
-      assert.deepEqual(named, [`${atBase ? run.fork : "HEAD"}:${path}`], label);
-    })));
-  }
+  // 設定 5 つと 2 つの版の 10 通りを、2 つのコマンドに交互に割り当てる。どちらのコマンドも、どの設定と、どちらの版も 1 回は通る。
+  // 設定を読んで場所を書く処理は 2 つのコマンドに共通なので、20 通りは動かさない。
+  await Promise.all(Object.entries(SETTINGS).flatMap(([path, valid], i) => [true, false].map(async (atBase) => {
+    const command = (i % 2 === 0) === atBase ? "check" : "route";
+    const run = await stderrOf(command, atBase ? { [path]: BROKEN } : {}, { [path]: atBase ? valid : BROKEN });
+    const label = `whyline ${command}, ${path} broken at ${atBase ? "the base" : "HEAD"}\n${run.stderr}`;
+    assert.equal(run.status, 2, label);
+    assert.deepEqual(run.lines, [], label);
+    // Every "version:path" of a setting in the message. The other files and the other version are readable.
+    const named = Object.keys(SETTINGS).flatMap((name) => [`${run.fork}:${name}`, `HEAD:${name}`])
+      .filter((name) => run.stderr.includes(name));
+    assert.deepEqual(named, [`${atBase ? run.fork : "HEAD"}:${path}`], label);
+  })));
 });
