@@ -74,7 +74,8 @@ run = "node dev/skill-commands.ts .apm/skills"
 [tasks."check:dev-tools"]
 description = "Run tests for development tools"
 # Same conditions here and on GitHub: these two variables change what apm and mise do inside the tests.
-run = "env -u CI -u MISE_LOCKED {{vars.node_test}} 'dev/**/*.test.ts' '.github/workflows/*.test.ts'"
+# CHECK_IN_CI keeps the value of CI for the page check, which must not be skipped on GitHub.
+run = "env -u CI -u MISE_LOCKED CHECK_IN_CI=$CI {{vars.node_test}} 'dev/**/*.test.ts' '.github/workflows/*.test.ts'"
 
 [tasks."check:typed"]
 description = "Reject JavaScript files and TypeScript files that tsc does not check"
