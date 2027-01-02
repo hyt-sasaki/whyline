@@ -7,8 +7,8 @@ export type SamePair = { files: [string, string]; values: string[] };
 
 // 生成した物と配置し直した物には、元のファイルと同じ値が必ずある。Markdown は値を説明するために書く。
 const skipped = /^(?:\.claude|\.codex|\.agents)\/|^\.yomiyasu|(?:^|[/.-])lock\b|\.(?:html|patch|md)$/;
-const testSide = /\.test\.|^(?:acceptance|fixtures|scenarios)\/|kit-tests\/|fixture/;
-const separate = /^(?:acceptance|fixtures|scenarios)\//;
+const testSide = /\.test\.|^(?:acceptance|test-support|fixtures|scenarios)\/|kit-tests\/|fixture/;
+const separate = /^(?:acceptance|test-support|fixtures|scenarios)\//;
 // 5 つ以上のファイルにある値は、ありふれた書き方とみなす。
 const maxFiles = 4;
 
