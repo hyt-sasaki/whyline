@@ -27,6 +27,7 @@ nodes: "GOAL-d61y": {
 	budget:    "始めてから 4 週間たったら、続けるかを見直す"
 	after:     ["GOAL-9bj3"]
 	done_when: ["REQ-at3w", "REQ-6v0f", "REQ-t5kd", "REQ-v6hr", "REQ-bet8", "REQ-38cs", "REQ-cq9n"]
+	confirmed: ["REQ-at3w"]
 }
 
 nodes: "GOAL-m483": {
