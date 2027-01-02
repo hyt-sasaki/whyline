@@ -1,4 +1,4 @@
-import { chromium, type Browser, type Page } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 
 /** 保護を切るのは、root で、はっきり許したときだけ。 */
 export function launchOptions(uid: number | undefined, env: NodeJS.ProcessEnv) {
@@ -14,6 +14,8 @@ async function launch(): Promise<Browser> {
   const options = launchOptions(process.getuid?.(), process.env);
   const executablePath = process.env.EXPLAINER_CHROMIUM;
   const reasons: string[] = [];
+  // 読み込みに時間がかかるので、ブラウザーを使わないコマンドでは読まない。
+  const { chromium } = await import("playwright-core");
   // 場所の指定がなければ Google Chrome を使い、なければ Playwright で入れた Chromium を使う。
   for (const choice of executablePath ? [{ executablePath }] : [{ channel: "chrome" }, {}]) {
     try {
