@@ -459,7 +459,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:ece5bd9dc26412adbef625037f9b2a3258dcf8024cc5fbb56b90fdf1dc55cc6a
+  content_hash: sha256:90a403f8733fb4019ccdfe64ef8c07a0730fe97c9ffb6efb68c61e4e0c88139b
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/issue-writing/references/common.md
@@ -513,7 +513,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:626080d666054fa828acbf74b5f1b2c46bb51bbba1eb5b37085e9c96061bddf6
+  content_hash: sha256:c48afd0fa84f780f0560b6490447f56685c49faad35f8e8529e3fb1eba6741af
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/release-notes
@@ -1305,7 +1305,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:ece5bd9dc26412adbef625037f9b2a3258dcf8024cc5fbb56b90fdf1dc55cc6a
+  content_hash: sha256:90a403f8733fb4019ccdfe64ef8c07a0730fe97c9ffb6efb68c61e4e0c88139b
 - kind: project-relative
   target: claude
   value: .claude/skills/issue-writing/references/common.md
@@ -1359,7 +1359,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:626080d666054fa828acbf74b5f1b2c46bb51bbba1eb5b37085e9c96061bddf6
+  content_hash: sha256:c48afd0fa84f780f0560b6490447f56685c49faad35f8e8529e3fb1eba6741af
 - kind: project-relative
   target: claude
   value: .claude/skills/release-notes
@@ -2073,9 +2073,9 @@ local_deployed_file_hashes:
   .agents/skills/issue-pr-artifacts/SKILL.md: sha256:aa69d59ee9d9e4fd1258abbee50a041c77581e605cf03489045dcaf76ac513b5
   .agents/skills/issue-pr-artifacts/references/before-after.html: sha256:79bfc2d3cdf14fc151d5fe4c3f29d95af516fdb711d02e1a2b25192767a8e4a6
   .agents/skills/issue-pr-artifacts/references/explainer.html: sha256:f22ce7f28f264b6c3f5bffb4c25cad5cec29b3815c3571e2438cc8b2d2d57c5b
-  .agents/skills/issue-writing/SKILL.md: sha256:ece5bd9dc26412adbef625037f9b2a3258dcf8024cc5fbb56b90fdf1dc55cc6a
+  .agents/skills/issue-writing/SKILL.md: sha256:90a403f8733fb4019ccdfe64ef8c07a0730fe97c9ffb6efb68c61e4e0c88139b
   .agents/skills/issue-writing/references/common.md: sha256:a21c128acfcaa84fff3c8cf83a515715b145f3cb118bd38bba20248a2234ccb6
-  .agents/skills/pr-writing/SKILL.md: sha256:626080d666054fa828acbf74b5f1b2c46bb51bbba1eb5b37085e9c96061bddf6
+  .agents/skills/pr-writing/SKILL.md: sha256:c48afd0fa84f780f0560b6490447f56685c49faad35f8e8529e3fb1eba6741af
   .agents/skills/release-notes/SKILL.md: sha256:d82958107cc16530e44d9a54a8807c40dcf833795e032019ac6b1533d92eba48
   .agents/skills/test-audit/SKILL.md: sha256:21db5fe338c421a9a15f44af67c038ba5533701a12edbdb02d9841c3506707c6
   .agents/skills/test-audit/references/examples.md: sha256:3a9a4339c9b62c98f94b331bafb0170a1e2dc0c621ed4a2247311e42d09745ba
@@ -2091,9 +2091,9 @@ local_deployed_file_hashes:
   .claude/skills/issue-pr-artifacts/SKILL.md: sha256:aa69d59ee9d9e4fd1258abbee50a041c77581e605cf03489045dcaf76ac513b5
   .claude/skills/issue-pr-artifacts/references/before-after.html: sha256:79bfc2d3cdf14fc151d5fe4c3f29d95af516fdb711d02e1a2b25192767a8e4a6
   .claude/skills/issue-pr-artifacts/references/explainer.html: sha256:f22ce7f28f264b6c3f5bffb4c25cad5cec29b3815c3571e2438cc8b2d2d57c5b
-  .claude/skills/issue-writing/SKILL.md: sha256:ece5bd9dc26412adbef625037f9b2a3258dcf8024cc5fbb56b90fdf1dc55cc6a
+  .claude/skills/issue-writing/SKILL.md: sha256:90a403f8733fb4019ccdfe64ef8c07a0730fe97c9ffb6efb68c61e4e0c88139b
   .claude/skills/issue-writing/references/common.md: sha256:a21c128acfcaa84fff3c8cf83a515715b145f3cb118bd38bba20248a2234ccb6
-  .claude/skills/pr-writing/SKILL.md: sha256:626080d666054fa828acbf74b5f1b2c46bb51bbba1eb5b37085e9c96061bddf6
+  .claude/skills/pr-writing/SKILL.md: sha256:c48afd0fa84f780f0560b6490447f56685c49faad35f8e8529e3fb1eba6741af
   .claude/skills/release-notes/SKILL.md: sha256:d82958107cc16530e44d9a54a8807c40dcf833795e032019ac6b1533d92eba48
   .claude/skills/test-audit/SKILL.md: sha256:21db5fe338c421a9a15f44af67c038ba5533701a12edbdb02d9841c3506707c6
   .claude/skills/test-audit/references/examples.md: sha256:3a9a4339c9b62c98f94b331bafb0170a1e2dc0c621ed4a2247311e42d09745ba
