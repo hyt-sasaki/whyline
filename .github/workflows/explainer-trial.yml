@@ -1,0 +1,27 @@
+name: 解説の部品を Linux と macOS で取って動かす（試し）
+
+# #856 の「PR 1 を出す前」の 1。main には入れない。
+on:
+  push:
+    branches: [claude/explainer-trial-mac-1798900581]
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: node
+          cache: false
+      - run: node dev/modules/external/explainer-trial/run.ts
