@@ -142,7 +142,7 @@ nodes: "SPEC-fxz3": {
 
 nodes: "SPEC-3qxr": {
 	kind:      "Spec"
-	goal:      "GOAL-m483"
+	goal:      "GOAL-d61y"
 	statement: "定義ファイルの誤り（REQ-gcs4）は、nodes と pending に書いた ID ごとに、1 件の違反にまとめる。書式に合わない ID も、書いたとおりに違反の id に出す。message にはその ID の誤りをすべて並べ、使えない項目はその名前、足りない項目はその名前、使えない値は項目と値を書く。型が違う値、2 か所で食い違う値、ID の先頭に合わない kind も、使えない値に数える。値の候補が決まっている項目は、fix に候補を並べる。ID が分からない誤り（paths など）は、場所ごとに 1 件にする"
 	verify:    "test"
 	category:  "function"
