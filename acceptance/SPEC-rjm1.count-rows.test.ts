@@ -23,7 +23,7 @@ test("whyline check は、実装待ち、違反、最後の行の順に出し、
   assert.deepEqual(verdicts(run), ["pending", "pending", "violation"]);
   const { rules, ...counts } = lastLine(run);
   assert.deepEqual(counts, { violations: 1, pending: 2 });
-  assert.ok(rules > 0);
+  assert.ok(Number.isInteger(rules) && rules > 0);
 });
 
 test("whyline test は、同じ順に出し、最後の行に、グループと飛ばしたテストを除いたテストの数を入れる", () => {
