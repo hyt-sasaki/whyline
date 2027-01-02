@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { withCheckPage } from "./check-browser.ts";
+import { withCheckPage } from "./external/check-browser.ts";
 import { insertCouplingRules, rulesMarker } from "./coupling-rules.ts";
 import type { DependencyDiff } from "./deps-diff.ts";
 

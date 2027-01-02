@@ -1,5 +1,5 @@
-import { sha } from "../dashboard/turn.ts";
-import { validId, type Repository } from "../github/responses.ts";
+import { sha, validId, type Repository } from "../github/responses.ts";
+import { webUrl } from "../github/web.ts";
 import { list, repo, type Api } from "../github/api.ts";
 
 // workflow_run に付く PR は、GitHubPull より項目が少ない。
@@ -65,7 +65,7 @@ export function mergeTarget(api: Api, event: Completion): Target | undefined {
         pr.base.ref !== "main" || !validTarget(target)) continue;
     const status = latest(api, target.head, "cross-review");
     if (status?.state === "success" && status.creator.login === "github-actions[bot]" &&
-        status.target_url === `https://github.com/${repo}/actions/runs/${run.id}`) matches.push(target);
+        status.target_url === `${webUrl}/actions/runs/${run.id}`) matches.push(target);
   }
   if (matches.length !== 1) return;
   const [match] = matches;

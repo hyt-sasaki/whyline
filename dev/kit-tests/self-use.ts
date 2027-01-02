@@ -25,7 +25,8 @@ export const shipped: Row[] = [
     { file: "src/tools/check.ts", name: 'endsWith(".rq")' },
   ] },
   { prefix: "rules/policy/shell.rego", use: [{ file: "policy/shell.rego", name: "import data.whyline.shell" }] },
-  { prefix: "config/dependency-cruiser.cjs", use: [{ file: ".dependency-cruiser.mjs", name: "./config/dependency-cruiser.cjs" }] },
+  // 拡張子は書かない。設定のファイル名は検査側の PR で変えるので、この一覧と一緒には直せない。
+  { prefix: "config/", files: "dependency-cruiser.*", use: [{ file: ".dependency-cruiser.mjs", name: "./config/dependency-cruiser." }] },
   { prefix: "config/tsconfig.json", use: [{ file: "tsconfig.json", name: "./config/tsconfig.json" }] },
   { prefix: "config/layers/", reason: "3 層の構成を選ぶ製品向けのサンプル。whyline 自身はこの構成を取らない（DEC-w4rn）。" },
   { prefix: "src/template/", reason: "新しいプロジェクトの初期化時にコピーする雛形。配布後の動作はシナリオで検査する。" },

@@ -2,12 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
 import type { Api } from "../github/api.ts";
-import { references } from "../issue-pr/body.ts";
+import { references } from "../modules/issue-pr/public.ts";
+import { turn } from "../modules/merge/public.ts";
 import { dashboard } from "./data.ts";
 import { december26, decemberFixture, fixture, inspectionFixture, mapFixture, now } from "./fixture.ts";
 import { html } from "./html.ts";
-import { snapshot } from "./state.ts";
-import { turn } from "./turn.ts";
 
 const { project: source } = mapFixture();
 const ids = (items: { number: number }[]) => items.map(i => i.number);
@@ -28,8 +27,8 @@ test("12/26 17:35 JST の管理者の対応待ちは判断 #194 とマージ #18
   assert.equal(d.slices[8].todo, 0);
   assert.equal(d.tree.nodes.get(40)?.ready, false);
   assert.ok(!d.ready.some(i => i.number === 65));
-  for (const id of [4, 5, 6, 7, 40]) assert.ok(!snapshot(d).ready.includes(id));
-  const page = html(d, null);
+  for (const id of [4, 5, 6, 7, 40]) assert.ok(!d.ready.some(i => i.number === id));
+  const page = html(d);
   assert.match(text(page), /管理者の対応待ち 2 件 マージ 1・判断 1/);
   const requests = waiting(page);
   assert.deepEqual([...requests.matchAll(/href="[^"]+\/(issues|pull)\/(\d+)"/g)].map(m => m.slice(1)), [["pull", "189"], ["issues", "194"]]);
@@ -75,7 +74,7 @@ test("マージ待ちの条件を一つずつ外すと件数と一覧の両方�
     const d = dashboard(f.api, december26, source);
     assert.deepEqual(ids(d.inPlace("管理者の対応待ち")), [], name);
     assert.match(d.pulls.find(p => p.number === 189)!.turn.label, expected, name);
-    const page = html(d, null);
+    const page = html(d);
     assert.match(text(page), /管理者の対応待ち 1 件 マージ 0・判断 1/, name);
     assert.doesNotMatch(waiting(page), /pull\/189"/, name);
   }
@@ -110,10 +109,10 @@ test("権限不足、読めない応答、取得途中の変更は該当 PR だ�
     assert.match(label, reason);
     assert.equal(d.active.has(151), true);
     assert.deepEqual(ids(d.inPlace("管理者の対応待ち")), []);
-    const page = html(d, null);
+    const page = html(d);
     assert.ok(page.includes(label));
     assert.ok(ids(d.inPlace("検査・レビュー中")).includes(189));
-    assert.doesNotMatch(page + JSON.stringify(snapshot(d)), /非公開の応答|<script>/);
+    assert.doesNotMatch(page, /非公開の応答|<script>/);
   }
 });
 
@@ -223,7 +222,7 @@ test("下書きは作業中のまま、下書きでないときと同じ理由�
     assert.ok(!d.ready.some(i => i.number === 151), name);
     assert.ok(!ids(d.inPlace("ほかの作業待ち")).includes(189), name);
     assert.deepEqual(ids(d.inPlace("管理者の対応待ち")), [], name);
-    const page = text(html(d, null));
+    const page = text(html(d));
     assert.ok(page.includes(turn.label), name);
     assert.match(page, /管理者の対応待ち 1 件 マージ 0・判断 1/, name);
     assert.doesNotMatch(page, /止まっている下書き/, name);
@@ -265,7 +264,7 @@ test("GraphQL を読めないときも PR ごとに理由を出し、週の集�
     return api(method, path, body);
   }, now, source);
   assert.deepEqual(data.inPlace("管理者の対応待ち"), []);
-  assert.match(text(html(data, null)), /確かめられない.*検査とレビュー.*HTTP 403/);
+  assert.match(text(html(data)), /確かめられない.*検査とレビュー.*HTTP 403/);
   assert.deepEqual(data.weekly.map(w => w.average), [null, null, null, null]);
   assert.deepEqual(data.weekly.map(w => w.samples), [2, 1, 2, 1]);
 });
@@ -283,7 +282,7 @@ test("Stacked PR は比較先が一つ下のブランチでも、main に入る 
   pr.stack = { id: 10, base: { ref: "main" }, position: 2, size: 3 };
   const d = dashboard(f.api, december26, source);
   assert.deepEqual(ids(d.inPlace("管理者の対応待ち")), [189]);
-  const page = html(d, null);
+  const page = html(d);
   assert.match(waiting(page), /pull\/189"/);
   assert.match(text(page), /マージ（Stacked PR の 2\/3。一番上からまとめてマージ）/);
 
@@ -331,7 +330,7 @@ test("検査の担当だけが書いた #216・#220 は指摘なしの要約で�
   };
   const data = dashboard(api, december26, source);
   assert.deepEqual(ids(data.inPlace("管理者の対応待ち")), [216, 220]);
-  assert.match(text(html(data, null)), /管理者の対応待ち 2 件 マージ 2・判断 0/);
+  assert.match(text(html(data)), /管理者の対応待ち 2 件 マージ 2・判断 0/);
   const e = f.evidence.get(216)!;
   e.reviews.push({ ...f.evidence.get(220)!.reviews[0], commit_id: f.pulls[0].head.sha });
   assert.equal(classify(f, 216).kind, "manager");
