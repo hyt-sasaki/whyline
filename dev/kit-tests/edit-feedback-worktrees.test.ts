@@ -77,9 +77,13 @@ PATH=\${PATH#*:} exec git "$@"
 });
 
 test("打ち切る時刻に、フックがもう終わっていれば、その答えを返す", async (t) => {
-  // 終わったプロセスを止めようとすると、ESRCH で失敗する。
-  const kill = t.mock.method(process, "kill", () => { throw Object.assign(new Error("kill ESRCH"), { code: "ESRCH" }); });
   const call = { cwd: KIT, hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: {} };
-  assert.equal(await runHook(KIT, ["-e", "console.log('答え')"], call, { timeout: 1 }), "答え\n");
-  assert.equal(kill.mock.callCount(), 1);
+  const gone = (code: string) => { throw Object.assign(new Error(`kill ${code}`), { code }); };
+  // 終わったプロセスを止めようとしたときの結果は、OS と、Node.js が終わりを受け取ったかどうかで変わる。
+  for (const result of ["成功する", "ESRCH", "EPERM"]) {
+    const kill = t.mock.method(process, "kill", () => result === "成功する" || gone(result));
+    assert.equal(await runHook(KIT, ["-e", "console.log('答え')"], call, { timeout: 1 }), "答え\n", result);
+    assert.equal(kill.mock.callCount(), 1, result);
+    kill.mock.restore();
+  }
 });
