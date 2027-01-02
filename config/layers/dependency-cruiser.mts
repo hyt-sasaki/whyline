@@ -1,9 +1,10 @@
-const { statSync } = require("node:fs");
-const { relative, sep } = require("node:path");
+import { statSync } from "node:fs";
+import { relative, sep } from "node:path";
+import type { IConfiguration, IForbiddenRuleType } from "dependency-cruiser";
 
-function rules(folder) {
+function rules(folder: string): IForbiddenRuleType[] {
   if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
-    throw new Error(`${folder} が見つかりません。.dependency-cruiser.cjs に指定したフォルダーを確認してください。`);
+    throw new Error(`${folder} が見つかりません。.dependency-cruiser.ts に指定したフォルダーを確認してください。`);
   }
   const path = relative(".", folder).split(sep).join("/");
   const root = `^${RegExp.escape(path)}/`;
@@ -41,10 +42,10 @@ function rules(folder) {
 }
 
 // 型だけの import を含めて読む設定と、TypeScript を解析できるかの確認を共有する。
-module.exports = async (folders) => {
+export default async function layers(folders: string[]): Promise<IConfiguration> {
   const forbidden = folders.flatMap(rules);
-  const { options } = await require("../dependency-cruiser.cjs").catch((cause) => {
+  const { default: { options } } = await import("../dependency-cruiser.mts").catch((cause: unknown) => {
     throw new Error("TypeScript を解析できません。製品で npm install -D --save-exact typescript@7.1.2 を実行してください。", { cause });
   });
   return { options, forbidden };
-};
+}
