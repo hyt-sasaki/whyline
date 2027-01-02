@@ -1,6 +1,6 @@
 import type { EntryDiff } from "./entries.ts";
 import { levels, type LevelKey } from "./levels.ts";
-import { headings, lostChecks, lostKinds, script, type Change, type Found, type Places, type Weakened } from "./weakened.ts";
+import { headings, lostChecks, lostKinds, pendingMarker, type Change, type Found, type Places, type Weakened } from "./weakened.ts";
 
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
@@ -9,17 +9,18 @@ type Side = keyof typeof sides;
 type Group = { title: string; names: string[] };
 /** 3 列の中身。文字列は、囲まずに出す 1 行。 */
 type Columns = Record<Side, (Group | string)[]>;
-/** 1 段の中身。shown は、この段に出したファイルで、残りは図の最後に並べる。 */
-export type Level = { line: string } | { columns: Columns; shown: string[] };
+/** 1 段の中身。shown は、この段に出したファイルで、残りは図の最後に並べる。unread は比べられなかったもので、1 つでもあれば「なし」とも「変わらない」とも書かない。 */
+export type Level = { line: string } | { columns: Columns; shown: string[]; unread: string[] };
 
 export const group = (title: string, names: string[]): Group[] => names.length ? [{ title, names }] : [];
 /** 名前が 1 つもなければ、変わらない段にする。 */
-export const level = (total: string, columns: Columns, shown: string[]): Level =>
-  Object.values(columns).some(groups => groups.some(found => typeof found !== "string")) ? { columns, shown } : { line: `変わらない（${total}）` };
+export const level = (total: string, columns: Columns, shown: string[], unread: string[]): Level =>
+  unread.length || Object.values(columns).some(groups => groups.some(found => typeof found !== "string")) ? { columns, shown, unread } : { line: `変わらない（${total}）` };
 
-function draw(columns: Columns) {
+function draw({ gone, changed, added }: Columns, unread: string[]) {
+  const columns: Columns = { gone, added, changed: [...changed, ...group("比べられないもの（差分で確かめる）", unread)] };
   const column = (side: Side) => {
-    const found = columns[side].length ? columns[side] : ["なし"];
+    const found = columns[side].length ? columns[side] : [unread.length ? "比べられた分では、なし" : "なし"];
     const items = found.map(item => typeof item === "string" ? `<p class="none">${item}</p>`
       : `<div class="item ${side}"><b>${item.title}：${item.names.length} 件</b><small>${item.names.map(name => `<span>${escape(name)}</span>`).join("")}</small></div>`);
     return `<div class="column"><span class="side ${side}">${sides[side]}</span>${items.join("\n")}</div>`;
@@ -37,13 +38,13 @@ export function checksLevel(changes: Map<string, Change>, all: string[], found: 
   const removed = (path: string) => changes.get(path)?.after === undefined;
   const lost = lostChecks(changes, found);
   const gone = lostKinds.flatMap(key => group(headings[key], texts(lost[key])));
-  // 飛ばしたかどうかを読めないものがあるときは、「なし」と書かない。
-  const unread = tests.filter(path => changes.has(path) && !removed(path) && places.runs(path) && !script.test(path));
+  const unread = texts(found.unread);
   const settings = found.settings.map(({ path }) => path);
   const columns: Columns = {
     gone: [
-      ...gone, ...!gone.length && !unread.length ? ["消した・飛ばした・隠したテスト：なし"] : [],
-      ...unread.length ? ["中のテストが減っていないか、飛ばしていないかは、差分で確かめる（JavaScript と TypeScript のほかは読めない）"] : [],
+      // 0 件と書くと、テストが変わっていないと読まれる。
+      ...!tests.length ? ['<b class="red">テストを見つけられない</b>。テストの場所を --tests で渡して、作り直す'] : [],
+      ...gone, ...tests.length && !gone.length && !unread.length ? ["消した・飛ばした・隠したテスト：なし"] : [],
       ...group("消した検査の設定とコード", texts(lost.settings)),
     ],
     changed: [
@@ -60,15 +61,16 @@ export function checksLevel(changes: Map<string, Change>, all: string[], found: 
     ],
   };
   const shown = [...Object.values(found).flat().map(({ path }) => path), ...tests.filter(added)];
-  // 0 件と書くと、テストが変わっていないと読まれる。
-  if (!tests.length) return { columns: { ...columns, gone: ['<b class="red">テストを見つけられない</b>。テストの場所を --tests で渡して、作り直す', ...columns.gone.slice(1)] }, shown };
-  return level(`テストのファイル ${tests.length}、検査の設定とコード ${paths.filter(places.setting).length}`, columns, shown);
+  if (!tests.length) return { columns, shown, unread };
+  return level(`テストのファイル ${tests.length}、検査の設定とコード ${paths.filter(places.setting).length}`, columns, shown, unread);
 }
 
 export const named = (entries: { name: string }[]) => entries.map(({ name }) => name);
 
 /** keys は「ID の 欄」の形。done は、実装待ちの印が外れた ID。 */
 export function decisionsLevel(diff: EntryDiff, before: string[], after: string[], done: string[], changes: Map<string, Change>): Level {
+  // ほかの場所の要件は読まない。
+  const unread = [...changes.keys()].filter(path => /^ledger\/.+\/.+\.cue$/.test(path) && !pendingMarker.test(path));
   const ids = (keys: string[]) => new Set(keys.map(key => key.split(" の ")[0]));
   const [old, now] = [ids(before), ids(after)];
   const changed = ids(named([...diff.added, ...diff.removed, ...diff.changed]));
@@ -77,11 +79,11 @@ export function decisionsLevel(diff: EntryDiff, before: string[], after: string[
     gone: group("消したもの", [...old.difference(now)]),
     changed: [...group("変えたもの", [...changed].filter(id => old.has(id) && now.has(id))), ...group("実装待ちの印が外れたもの", done)],
     added: group("足したもの", [...now.difference(old)]),
-  }, [...files.map(([path]) => path), ...done.map(id => `ledger/pending/${id}.cue`)]);
+  }, [...files.map(([path]) => path), ...done.map(id => `ledger/pending/${id}.cue`), ...unread], unread);
 }
 
 /** 差分を読んで書く段。 */
-const write = (): Level => ({ columns: { gone: [], changed: ["（差分を読んで、3 列を書く。変わらなければ、灰色の 1 行にする）"], added: [] }, shown: [] });
+const write = (): Level => ({ columns: { gone: ["（書く）"], changed: ["（差分を読んで、3 列を書く。変わらなければ、灰色の 1 行にする）"], added: ["（書く）"] }, shown: [], unread: [] });
 
 /** 「要点」の図の枠の HTML。渡さない段は、書く所だと示す。見た目はサンプルの CSS が決める。読めない段は「比べられない」とし、その理由を unread に入れる。 */
 export function figure(changed: Iterable<string>, readers: Partial<Record<LevelKey, () => Level>>): { html: string; unread: string[] } {
@@ -95,7 +97,7 @@ export function figure(changed: Iterable<string>, readers: Partial<Record<LevelK
       const found = (readers[key] ?? write)();
       if ("line" in found) [mark, text] = ["", found.line];
       else {
-        text = draw(found.columns);
+        text = draw(found.columns, found.unread);
         for (const path of found.shown) shown.add(path);
       }
     } catch (error) {

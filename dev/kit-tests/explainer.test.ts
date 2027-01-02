@@ -84,6 +84,20 @@ test("初めて動かすと部品をリポジトリの外に用意し、2 回目
   assert.deepEqual(filesIn(repo), before);
 });
 
+test("用意したフォルダーから部品やファイルが消えていれば用意し直し、XDG_CACHE_HOME が相対パスならリポジトリの中に作らない", (t) => {
+  const { dir, repo, explainer, cache } = repository(t);
+  const { output: { from } } = explainer();
+  for (const lost of ["node_modules", "commands.ts"]) {
+    rmSync(join(from, lost), { recursive: true });
+    assert.equal(explainer().output.from, from, lost);
+    assert.equal(readdirSync(cache).length, 1);
+  }
+  const before = filesIn(repo);
+  const { output } = explainer(".claude", { XDG_CACHE_HOME: "cache" });
+  assert.equal(dirname(output.from), join(dir, ".cache/whyline-explainer"));
+  assert.deepEqual(filesIn(repo), before);
+});
+
 test("同じバージョンの部品が手元にあれば写さずに動かす。違うバージョンなら npm に取りに行き、取れないと理由を出して終了コード 2 で止まり、作りかけを残さない", (t) => {
   const { dir, repo, source, explainer, cache } = repository(t, true);
   const part = join(repo, "node_modules/part");

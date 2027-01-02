@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const scripts = import.meta.dirname;
@@ -24,9 +24,14 @@ function prepare(): string {
   const files = readdirSync(scripts).filter(name => /\.(ts|json)$/.test(name)).sort();
   const hash = createHash("sha256");
   for (const name of files) hash.update(`${name}\0`).update(readFileSync(join(scripts, name))).update("\0");
-  const root = join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "whyline-explainer");
+  const cache = process.env.XDG_CACHE_HOME ?? "";
+  // 相対パスは、呼んだリポジトリの中を指してしまうので使わない。
+  const root = join(isAbsolute(cache) ? cache : join(homedir(), ".cache"), "whyline-explainer");
   const ready = join(root, hash.digest("hex"));
-  if (existsSync(ready)) return ready;
+  // キャッシュを掃除するツールは、フォルダーを残して中だけを消すことがある。
+  const complete = () => files.every(name => existsSync(join(ready, name))) &&
+    parts.every(([name]) => existsSync(join(ready, "node_modules", name, "package.json")));
+  if (complete()) return ready;
 
   mkdirSync(root, { recursive: true });
   const staging = mkdtempSync(join(root, "tmp-"));
@@ -40,9 +45,10 @@ function prepare(): string {
     }
     // 途中で止まったフォルダーを使わないよう、終わってから名前を付ける。同時に動いた別の処理が先に置いていれば、それを使う。
     try {
+      if (!complete()) rmSync(ready, { recursive: true, force: true });
       renameSync(staging, ready);
     } catch (error) {
-      if (!existsSync(ready)) throw error;
+      if (!complete()) throw error;
     }
   } finally {
     rmSync(staging, { recursive: true, force: true });
