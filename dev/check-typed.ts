@@ -1,10 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { relative } from "node:path";
-import { gitOutput } from "./external/git.ts";
+import { filesAt } from "./external/git.ts";
 
 // Skills placed by APM are not ours to edit. Everything else this repository runs has to have types.
-const files = gitOutput(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"]).split("\0")
-  .filter(file => !/^\.(?:agents|claude)\//.test(file));
+const files = filesAt({}).filter(file => !/^\.(?:agents|claude)\//.test(file));
 const checked = new Set(execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", ".", "--listFilesOnly"], { encoding: "utf8" })
   .split(/\r?\n/).map(file => relative(process.cwd(), file)));
 const errors = files.flatMap(file => {
