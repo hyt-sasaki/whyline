@@ -15,8 +15,11 @@
 // tsconfig.json
 //   { "extends": "./apm_modules/hyt-sasaki/whyline/apm/config/tsconfig.json", "include": ["src"] }
 //   extends を使わない場合は、lib を es2025 以上にし、allowImportingTsExtensions を true にします。
-// apm_modules/ は Git に入りません。CI でも、検査の前に mise exec -- apm install --target codex を実行してください。
+// apm_modules/ は Git に入りません。CI でも、検査の前に次の 2 つを順に実行してください。
+//   mise exec -- apm install --target codex
+//   mise exec -- apm compile
 // Claude Code だけで使っているなら、--target codex は付けません。
+// Claude Code と Codex の両方で使っているとき、2 つ目を抜くと、apm audit --ci が「.claude/rules/whyline.md がない」と報告して止まります。
 //
 // 設定で対象を狭めても、下の違反例が残ればテストは通ることがあります。
 // 設定を変える PR は人が読み、検査から外れる場所を確かめてください。
