@@ -571,6 +571,16 @@ nodes: "DEC-k9qm": {
 	depends_on:    ["SPEC-3xr7", "REQ-x7kd", "SPEC-tbfe", "DEC-c7qe"]
 }
 
+nodes: "DEC-h4wm": {
+	kind:          "Decision"
+	title:         "編集のあとのフックは、push のときは基準の処理の 3 倍までの CPU 時間、週次の点検では経過時間で見る"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "経過時間は、ほかの処理のせいで 4〜6 倍に伸びる。CPU 時間も、正常が 1,300〜2,480 ミリ秒、検査を 2 回動かす壊れ方が 2,380〜4,510 ミリ秒で重なる。whyline のコードを使わない処理（cue export 5 回と Node.js の起動 10 回）との比なら、1.7〜2.4 倍と 3.2〜4.4 倍に分かれる。Node.js の起動だけとの比は幅が広い。whyline query との比は、共通の処理が遅くなっても気づけない。待つだけの時間は CPU 時間に入らないので、週次の点検で、単独で測った経過時間を、フックが打ち切る 1,800 ミリ秒と比べる"
+	revisit_if:    "cue か Node.js のバージョンを上げて比が変わったときは、変更の前後で測り直して上限を決め直す。重くしていない変更で上限を超えたとき、経過時間で合否を決めるテストがほかに要るときは、見方を見直す"
+	depends_on:    ["REQ-x7kd", "DEC-c7qe", "DEC-k9qm"]
+}
+
 nodes: "DEC-ak7y": {
 	kind:          "Decision"
 	title:         "シェルのコマンドは whyline が読み解き、止めるかはプロジェクトが選んだ Rego の決まりで決める"
