@@ -2,10 +2,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FINISHED, UNFINISHED, completion } from "./completion.ts";
+import { decides } from "../test-support/run.ts";
 
 // The SPEC belongs to another GOAL: `serves` is what counts here, not its own goal.
 const spec = (verify: string, extra = 'serves: ["REQ-0001"]') =>
-  `nodes: "SPEC-0001": {kind: "Spec", goal: "GOAL-0002", statement: "s", verify: "${verify}", ${extra}}`;
+  `nodes: "SPEC-0001": {kind: "Spec", goal: "GOAL-0002", statement: "s", verify: "${verify}", ${extra}}\n${decides("SPEC-0001")}`;
 
 test("完了条件は、done_when の要件につながる仕様の実装待ちと手動の確かめも見る", () => {
   const cases: [name: string, given: Parameters<typeof completion>[0], expected: typeof FINISHED | typeof UNFINISHED][] = [

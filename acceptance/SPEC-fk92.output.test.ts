@@ -3,7 +3,7 @@
 // When check exits 2 is up to the REQs that state the conditions (SPEC-zdez), and their tests check it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, REQ, GROUP, check, ledger, makeRepo, violations, type Run } from "./run.ts";
+import { GOAL, REQ, GROUP, check, decides, ledger, makeRepo, violations, type Run } from "./run.ts";
 
 function assertSummary(run: Run, count: number) {
   // どの項目を持つかは SPEC-rjm1 のテストが確かめる。
@@ -24,6 +24,7 @@ test("同じルールの違反が 2 件あると、終了コードは 1 で、�
       GOAL, REQ, GROUP,
       `nodes: "REQ-0002": {kind: "Req", goal: "GOAL-zzzz", statement: "s", verify: "manual"}`,
       `nodes: "REQ-0003": {kind: "Req", goal: "GOAL-yyyy", statement: "s", verify: "manual"}`,
+      decides("REQ-0002", "REQ-0003"),
     ),
   });
   const run = check(repo);

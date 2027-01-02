@@ -22,8 +22,10 @@ function implementation(t: TestContext, requirements: string[] = []) {
 
 test("要件が 2,500 件増えて JSON-LD が 1 MiB を超えても、whyline check は違反なしで終わる", (t) => {
   const statement = "x".repeat(440);
-  const requirements = Array.from({ length: 2500 }, (_, i) =>
-    `nodes: "REQ-${1000 + i}": {kind: "Req", goal: "GOAL-0001", statement: "${statement}", verify: "manual"}`);
+  const ids = Array.from({ length: 2500 }, (_, i) => `REQ-${1000 + i}`);
+  const requirements = ids.map((id) =>
+    `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: "${statement}", verify: "manual"}`);
+  requirements.push(`nodes: "DEC-0002": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", depends_on: ${JSON.stringify(ids)}}`);
   assertClean(check(implementation(t, requirements)));
 });
 

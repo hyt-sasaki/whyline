@@ -2,9 +2,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FINISHED, UNFINISHED, completion } from "./completion.ts";
+import { decides } from "../test-support/run.ts";
 
 const undecided = (id: string, goal: string, issue: number, serves = "") =>
-  `nodes: "${id}": {kind: "Spec", goal: "${goal}", statement: "s", verify: "test", mark: "undecided", issue: ${issue}${serves && `, serves: ["${serves}"]`}}`;
+  `nodes: "${id}": {kind: "Spec", goal: "${goal}", statement: "s", verify: "test", mark: "undecided", issue: ${issue}${serves && `, serves: ["${serves}"]`}}\n${decides(id)}`;
 
 test("未決の仕様が残る GOAL は完了条件を満たさず、done にすると決める Issue の番号が出る", () => {
   for (const [name, lines, expected, issues] of [

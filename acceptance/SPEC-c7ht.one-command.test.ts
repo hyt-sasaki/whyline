@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { commit, whyline } from "./route.ts";
-import { GOAL, GROUP, KIT, ledger, makeRepo, mise, REQ } from "./run.ts";
+import { GOAL, GROUP, KIT, ledger, makeRepo, mise, REQ, req } from "./run.ts";
 
 test("mise run ci は検査を動かし、通ったときだけレビューの区分を標準出力に出す", async () => {
   const dir = makeRepo({ ".gitignore": "node_modules/\n" });
@@ -25,7 +25,7 @@ test("mise run ci は検査を動かし、通ったときだけレビューの�
   // In each change only one part fails, so running a part of `mise run check` is not enough.
   for (const [files, reason] of [
     [acceptance(3), "REQ-0001.sum.test.ts"],
-    [{ ...acceptance(2), "ledger/other.cue": ledger(REQ.replace("0001", "0009").replace("manual", "test")) }, "REQ-0009"],
+    [{ ...acceptance(2), "ledger/other.cue": ledger(req("REQ-0009", 'verify: "test"')) }, "REQ-0009"],
   ] as [Record<string, string>, string][]) {
     commit(dir, files);
     const failed = ci();

@@ -45,12 +45,13 @@ new file mode 100644
 index 0000000..153a67b
 --- /dev/null
 +++ b/ledger/uc16.cue
-@@ -0,0 +1,5 @@
+@@ -0,0 +1,6 @@
 +package ledger
 +
 +nodes: "GOAL-0016": {kind: "Goal", title: "料金の計算を画面なしで使えるようにする", status: "active", metric: "料金の計算を使う場所のうち、画面を読み込まずに済む数", budget: "1 日"}
 +nodes: "GROUP-0016": {kind: "Group", title: "料金の計算と画面", reqs: ["REQ-0016"]}
 +nodes: "REQ-0016": {kind: "Req", goal: "GOAL-0016", statement: "src/pricing のファイルは src/ui のファイルを import しない", verify: "test", category: "constraint"}
++nodes: "DEC-0016": {kind: "Decision", title: "料金の計算を画面から分ける", status: "agreed", reversibility: "easy", why: "画面を読み込まずに料金を計算したいため", depends_on: ["REQ-0016"]}
 diff --git a/package.json b/package.json
 new file mode 100644
 index 0000000..4f55f0f

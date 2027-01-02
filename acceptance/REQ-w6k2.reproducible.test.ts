@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { GOAL, KIT, GROUP, ledger, makeRepo } from "./run.ts";
+import { GOAL, KIT, GROUP, decides, ledger, makeRepo } from "./run.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trimEnd();
 
@@ -18,7 +18,7 @@ function checkRaw(repo: string, env: NodeJS.ProcessEnv = process.env) {
 }
 
 const req = (id: string, goal = "GOAL-0001") =>
-  `nodes: "${id}": {kind: "Req", goal: "${goal}", statement: "s", verify: "manual"}`;
+  `nodes: "${id}": {kind: "Req", goal: "${goal}", statement: "s", verify: "manual"}\n${decides(id)}`;
 
 for (const withViolations of [false, true]) {
   test(`${withViolations ? "違反がある" : "違反がない"}とき、リポジトリの場所、ファイルを作る順番、言語、時間帯を変えても、check の出力は 1 バイトも変わらない`, (t) => {

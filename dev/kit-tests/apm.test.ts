@@ -166,7 +166,7 @@ test("whyline-start の手順のとおりに導入すると ESM に切り替わ�
     execFileSync("cue", ["export", "ledger/project.cue", "ledger/paths.cue"], { cwd, encoding: "utf8" }),
   ) as { nodes: Record<string, { kind: string; verify?: string }>; paths: Record<string, string> };
   assert.equal(paths[".npmrc"], undefined, "no step creates .npmrc");
-  assert.deepEqual(Object.values(nodes).map((node) => node.kind).sort(), ["Goal", "Group", "Req"]);
+  assert.deepEqual(Object.values(nodes).map((node) => node.kind).sort(), ["Decision", "Goal", "Group", "Req"]);
 
   // Switch the example from manual verification to the acceptance test in step 11.
   const [req, node] = Object.entries(nodes).find(([, n]) => n.kind === "Req") ?? assert.fail("missing REQ");
