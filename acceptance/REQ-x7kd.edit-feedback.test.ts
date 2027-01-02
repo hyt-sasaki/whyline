@@ -10,6 +10,8 @@ import { test, type TestContext } from "node:test";
 import { hookAnswer } from "../dev/external/agent-hooks.ts";
 import { AGENTS, hooksFor, runHook } from "./edit-hook.ts";
 import { GOAL, check, decides, kitCopy, ledger, pathWithoutCue, violations } from "./run.ts";
+import { inTime } from "../test-support/hook-in-time.ts";
+import { LATE } from "../src/external/agent-hook.ts";
 
 // これより長いと、Claude Code は全文をファイルに移し、初めの部分だけをエージェントに見せる。
 const LIMIT_CHARS = 10_000;
@@ -102,7 +104,7 @@ type Answer = { status: number | null; stdout: string; stderr: string };
 function afterEdit({ settings, tool }: { settings: string; tool: string }, env: { PATH?: string } = {}): Answer {
   const [command] = hooksFor(settings, tool);
   assert.ok(command, `${settings} に ${tool} のあとのフックがない`);
-  return runHook(kit, command, tool, "ledger/broken.cue", env);
+  return inTime(LATE, () => runHook(kit, command, tool, "ledger/broken.cue", env));
 }
 
 /** 止めずに知らせたことを確かめ、エージェントに届く文を返す。 */
