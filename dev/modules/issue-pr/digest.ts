@@ -17,16 +17,6 @@ function digestItems(): string[] {
 const circled = (text: string) => [...new Set([...text.matchAll(/[①-⑳]/g)].map(([mark]) => mark.codePointAt(0)! - 0x245f))].sort((a, b) => a - b);
 const show = (numbers: number[]) => numbers.map(n => String.fromCodePoint(n + 0x245f)).join("、") || "なし";
 
-/** 説明ページの「要点」の図に付けた番号。見出しの文字は変わるので、節は id で見つける。文書だけの PR のページには「要点」がないので undefined。 */
-export function figureNumbers(html: string): number[] | undefined {
-  const body = html.replace(/<!--[^]*?-->/g, "");
-  const section = (id: string) =>
-    new RegExp(`<h2[^>]*\\sid=["']?${id}["'\\s>][^]*?(?=<h2|$)`).exec(body)?.[0];
-  const figure = section("digest") ?? "";
-  if (!figure && !section("health")) return;
-  return [...new Set([...figure.matchAll(/<em>(\d+)<\/em>/g)].map(([, n]) => Number(n)))].sort((a, b) => a - b);
-}
-
 /** PR の本文の「要点」に足りないものと、その直し方。figure は、説明ページの図の番号。 */
 export function digestProblems(markdown: string | null, figure?: number[]): string[] {
   const body = (markdown ?? "").replace(/\r\n?/g, "\n").replace(/<!--[^]*?-->/g, "");

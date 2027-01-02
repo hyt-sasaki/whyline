@@ -12,7 +12,7 @@ const head = "a".repeat(40);
 const base = "b".repeat(40);
 const cli = fileURLToPath(new URL("./artifacts-put.ts", import.meta.url));
 
-type Report = { fixes: string[]; pulls: Record<number, unknown> };
+type Report = { fixes: string[]; figure?: number[]; pulls: Record<number, unknown> };
 type Repo = { cwd: string; base: string; head: string };
 
 function run(t: TestContext, name: string, body: string, checkExit = "0", report?: Report, repo?: Repo) {
@@ -26,9 +26,9 @@ function run(t: TestContext, name: string, body: string, checkExit = "0", report
     writeFileSync(join(dir, "pull-" + number), JSON.stringify(pull));
   }
   stub("mise", `printf "%s" "$*" > "$TEST_DIR/check-call"
-test "$5" = --fixes
-printf "%s" "$TEST_FIXES" > "$6"
-if [ "$TEST_FIXES" != '[]' ]; then printf "<table>基準</table>" >> "$4"; fi
+test "$5" = --report
+printf "%s" "$TEST_REPORT" > "$6"
+if [ "$TEST_FIXES" != 0 ]; then printf "<table>基準</table>" >> "$4"; fi
 exit "$TEST_CHECK_EXIT"`);
   stub("gh", `echo "$*" >> "$TEST_DIR/gh-calls"
 if [ "$2" = --hostname ]; then
@@ -52,7 +52,8 @@ done`);
   const { status, stderr } = spawnSync(process.execPath, [cli, "1", name, file], {
     cwd: repo?.cwd, encoding: "utf8",
     env: { ...process.env, PATH: dir + ":" + process.env.PATH, TEST_DIR: dir,
-      TEST_HEAD: repo?.head ?? head, TEST_BASE: repo?.base ?? base, TEST_CHECK_EXIT: checkExit, TEST_FIXES: JSON.stringify(report?.fixes ?? []) },
+      TEST_HEAD: repo?.head ?? head, TEST_BASE: repo?.base ?? base, TEST_CHECK_EXIT: checkExit, TEST_FIXES: String(report?.fixes.length ?? 0),
+      TEST_REPORT: JSON.stringify({ fixes: report?.fixes ?? [], figure: report?.figure ?? null }) },
   });
   return { status, stderr, dir, file };
 }
@@ -76,9 +77,8 @@ test("載せるタスクは検査が失敗したら PUT せず、成功した本
 });
 
 test("PR の本文の「要点」が足りないか、番号が図と違えば、説明ページを載せない", t => {
-  const html = '<h2 id="digest">要点</h2><em>1</em><h2 id="health">コードの健康状態</h2>';
   const names = ["変わった動き", "弱めた検査", "インターフェース", "次に予定している変更", "AI が自分で決めたこと", "変わった要件と決定"];
-  const put = (body: string) => run(t, "explainer", html, "0", { fixes: [], pulls: { 1: { ...pull(1, "main", "open"), body } } });
+  const put = (body: string) => run(t, "explainer", "<p>要点</p>", "0", { fixes: [], figure: [1], pulls: { 1: { ...pull(1, "main", "open"), body } } });
   for (const [body, message] of [["## 動いた証拠\n", /「## 要点」を足して/], ["## 要点\n- **弱めた検査：** 0 件\n", /番号が、PR の本文（なし）と図（①）で違います/]] as const) {
     const { status, stderr, dir } = put(body);
     assert.equal(status, 1, stderr);

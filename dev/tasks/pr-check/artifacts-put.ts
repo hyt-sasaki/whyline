@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { answerGuide, formatPair, samePairs, unansweredPairs } from "./same-values.ts";
 import { gitOutput, mergeBase } from "../../modules/external/git.ts";
 import { github, pullShas, putArtifact, repo } from "../../modules/github/api.ts";
-import { digestProblems, figureNumbers } from "../../modules/issue-pr/public.ts";
+import { digestProblems } from "../../modules/issue-pr/public.ts";
+import type { ExplainerReport } from "./explainer-check.ts";
 import { readPull, sha, type GitHubPull } from "../../modules/github/responses.ts";
 
 const maxUrlBytes = 150;
@@ -56,9 +57,9 @@ function checkFixes(pr: string, fixes: string[]): void {
   }
 }
 
-function checkHtml(snapshot: string, base: string, head: string): string[] {
-  const fixes = snapshot + ".json";
-  const check = (...args: string[]) => spawnSync("mise", ["run", "explainer:check", "--", snapshot, "--fixes", fixes, ...args], {
+function checkHtml(snapshot: string, base: string, head: string): ExplainerReport {
+  const report = snapshot + ".json";
+  const check = (...args: string[]) => spawnSync("mise", ["run", "explainer:check", "--", snapshot, "--report", report, ...args], {
     encoding: "utf8", timeout: 120_000,
   });
   let result = check();
@@ -69,7 +70,7 @@ function checkHtml(snapshot: string, base: string, head: string): string[] {
   process.stderr.write(result.stderr ?? "");
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error("explainer の検査が通らなかったため、載せませんでした。");
-  return JSON.parse(readFileSync(fixes, "utf8"));
+  return JSON.parse(readFileSync(report, "utf8"));
 }
 
 function checkSameValues(html: string, base: string, head: string): void {
@@ -80,8 +81,7 @@ function checkSameValues(html: string, base: string, head: string): void {
 }
 
 /** 管理者は、PR の本文の「要点」とページの図を合わせて読む。片方が足りないページは載せない。 */
-function checkDigest(pr: string, html: string): void {
-  const figure = figureNumbers(html);
+function checkDigest(pr: string, figure: ExplainerReport["figure"]): void {
   if (!figure) return;
   const problems = digestProblems(readPull(github, pr).body, figure);
   if (problems.length) throw new Error(`${problems.join("\n")}\nPR の本文の「要点」が足りないため、載せませんでした。`);
@@ -104,8 +104,8 @@ function put([pr, name, file, ...extra]: string[]): void {
     writeFileSync(snapshot, body);
     if (explainer) {
       checkSameValues(body, base, head);
-      const fixes = checkHtml(snapshot, base, head);
-      checkDigest(pr, body);
+      const { fixes, figure } = checkHtml(snapshot, base, head);
+      checkDigest(pr, figure);
       const checked = readFileSync(snapshot, "utf8");
       if (checked !== body) checkUrls(checked);
       checkFixes(pr, fixes);

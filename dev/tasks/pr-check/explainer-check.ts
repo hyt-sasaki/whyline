@@ -7,6 +7,10 @@ import type { DependencyDiff } from "./deps-diff.ts";
 import { levelNames } from "./levels.ts";
 
 const widths = [360, 900];
+const sample = new URL("../../../.apm/skills/issue-pr-artifacts/references/explainer.html", import.meta.url);
+
+/** 掲載の処理に渡す、ページから読んだ番号。 */
+export type ExplainerReport = { fixes: string[]; figure: number[] | null };
 
 function markupViolations(html: string): string[] {
   // #327 で値を付けて GitHub に載せられた属性。SVG の viewBox なども小文字で照合する。
@@ -74,32 +78,34 @@ function recordViolations(): string[] {
   return errors;
 }
 
-/** どの節にも id があり、どこに触れたかを見せる「要点」の図に、4 段が決めた順に並んでいるか。 */
-function sectionViolations(levels: string[]): string[] {
+/** 節の id がサンプルにあるもので、「要点」の図に 4 段が決めた順に並んでいるか。figure は図に付けた番号で、文書だけの PR では null。 */
+function checkSections({ sample, levels }: { sample: string; levels: string[] }): { errors: string[]; figure: number[] | null } {
   const text = (element: Element) => element.textContent?.trim() ?? "";
   const quote = (names: string[]) => names.map((name) => `「${name}」`).join("");
   const sections = [...document.querySelectorAll("h2")];
-  // id のない見出しを見逃すと、その節の検査が黙って飛ばされる。
-  const errors = sections.filter(({ id }) => !id)
-    .map((section) => `h2 の見出し「${text(section)}」に id を付けてください。id は issue-pr-artifacts スキルのサンプルの見出しから写します`);
+  const ids = [...new DOMParser().parseFromString(sample, "text/html").querySelectorAll("h2")].map(({ id }) => id);
+  // id は画面に出ない。書き間違いを見逃すと、その節の検査が黙って飛ばされる。
+  const errors = sections.filter(({ id }, i) => !ids.includes(id) || sections.findIndex((section) => section.id === id) < i)
+    .map((section) => `h2 の見出し「${text(section)}」の id（いまは${section.id || "ない"}）を、${quote(ids)}のうち、ほかの見出しと重ならないものにしてください。id は issue-pr-artifacts スキルのサンプルの見出しから写します`);
   const digest = sections.find(({ id }) => id === "digest");
   if (!digest) {
     // 文書だけの PR には、健康状態の節も要点もない。
-    if (sections.some(({ id }) => id === "health")) {
-      errors.push("どこに触れたかを見せる、id が digest の見出しを最初の節に追加し、mise run summary:diff -- <base> <head> --map が作る図を置いてください。描き方は issue-pr-artifacts スキルにあります");
-    }
-    return errors;
+    if (!sections.some(({ id }) => id === "health")) return { errors, figure: null };
+    errors.push("どこに触れたかを見せる、id が digest の見出しを最初の節に追加し、mise run summary:diff -- <base> <head> --map が作る図を置いてください。描き方は issue-pr-artifacts スキルにあります");
+    return { errors, figure: [] };
   }
   if (digest !== sections[0]) errors.push("id が digest の見出しを、最初の節に移してください");
   const found: string[] = [];
+  const figure = new Set<number>();
   for (let next = digest.nextElementSibling; next && !next.matches("h2"); next = next.nextElementSibling) {
     found.push(...[...next.querySelectorAll(".level > b")].map(text));
+    for (const mark of next.querySelectorAll("em")) if (/^\d+$/.test(text(mark))) figure.add(Number(text(mark)));
   }
   // 「差分を読む」場所だけを変えた PR では、検査の段だけでよい。
   if (found.join() !== "検査" && found.join() !== levels.join()) {
     errors.push(`id が digest の節の図に、${quote(levels)}の段を、この順に、省かずに置いてください（いまは${quote(found) || "ない"}）。差分を読む場所だけを変えた PR では「検査」だけにします`);
   }
-  return errors;
+  return { errors, figure: [...figure].sort((a, b) => a - b) };
 }
 
 function checkCoupling(marker: string) {
@@ -268,12 +274,12 @@ function mapViolations(diff: DependencyDiff | null): string[] {
 
 async function main(): Promise<void> {
   const [file, ...args] = process.argv.slice(2);
-  const report = args[0] === "--fixes";
-  const fixesFile = report ? args[1] : undefined;
+  const report = args[0] === "--report";
+  const reportFile = report ? args[1] : undefined;
   const [flag, base, head, ...extra] = report ? args.slice(2) : args;
-  if (!file || (report && !fixesFile) ||
+  if (!file || (report && !reportFile) ||
       (flag !== undefined && (flag !== "--deps" || !base || !head || extra.length))) {
-    throw new Error("使い方: mise run explainer:check -- <file.html> [--fixes <file.json>] [--deps <base> <head>]");
+    throw new Error("使い方: mise run explainer:check -- <file.html> [--report <file.json>] [--deps <base> <head>]");
   }
   await withCheckPage(async page => {
     const original = await readFile(file, "utf8");
@@ -313,9 +319,10 @@ async function main(): Promise<void> {
       if (errors.length || wideTextErrors.length) process.exitCode = 1;
       else console.log(`${file}:${width}px: はみ出しなし`);
     }
-    // 結合の判定は画面の幅によらない。掲載にもここで読んだ番号を渡す。
+    // 結合の判定と節は画面の幅によらない。掲載の処理が HTML を読み直さなくて済むよう、ここで読んだ番号を渡す。
     const { errors, fixes } = await page.evaluate(checkCoupling, rulesMarker);
-    errors.push(...await page.evaluate(sectionViolations, [...levelNames]));
+    const sections = await page.evaluate(checkSections, { sample: await readFile(sample, "utf8"), levels: [...levelNames] });
+    errors.push(...sections.errors);
     for (const error of errors) console.error(`${file}: ${error}`);
     if (errors.length) process.exitCode = 1;
     if (process.exitCode) return;
@@ -323,7 +330,7 @@ async function main(): Promise<void> {
       await writeFile(file, html);
       console.log(`${file}: 結合の判定の基準を VIEW-8q3d から差し込みました`);
     }
-    if (fixesFile) await writeFile(fixesFile, JSON.stringify(fixes), { flag: "wx" });
+    if (reportFile) await writeFile(reportFile, JSON.stringify({ fixes, figure: sections.figure } satisfies ExplainerReport), { flag: "wx" });
   });
 }
 
