@@ -259,5 +259,5 @@ test("図と照らし合わせるときは、一覧に入れられなかった i
   for (const args of ["init -q", "add src", "-c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm x"]) execFileSync("git", args.split(" "));
   const log = t.mock.method(console, "log", () => {});
   assert.equal(await run(["check", "explainer.html", "--deps", "HEAD", "HEAD"]), 0);
-  assert.deepEqual(JSON.parse(String(log.mock.calls.at(-1)?.arguments[0])).unresolved, [{ from: "src/a.ts", import: "./gone.ts", change: "unchanged" }]);
+  assert.match(String(log.mock.calls.at(-1)?.arguments[0]), /"unresolved":\[\{"from":"src\/a\.ts","import":"\.\/gone\.ts","change":"unchanged"\}\]/);
 });
