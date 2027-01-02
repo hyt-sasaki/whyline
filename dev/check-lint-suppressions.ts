@@ -18,7 +18,6 @@ function total(source: string): number {
 
 // #401・#403 件数は実行環境によらない。手元の mise run check と CI の mise run check:ci のたびに、
 // 比較元のコミットと作業中の一覧で全規則の合計を比べる。移動は許し、増えたら検査を止める。
-// 直接 import する代わりに dev/github/ に用途の名前の関数を足して使う。
 // 0 件になったら一覧とこの検査を削除し、Oxlint の規則だけを残す。
 function check(): void {
   const cwd = process.cwd();
@@ -29,7 +28,7 @@ function check(): void {
   if (current <= before) return;
 
   console.error(`${file}: 例外が ${before} 件から ${current} 件に増えました。` +
-    "--suppress-all は使わず、増やした例外を戻してください。dev/github/ に用途の名前の関数を足し、それを import してください。");
+    "--suppress-all は使わず、増やした例外を戻し、mise run check:lint が示す直し方に従ってください。");
   process.exitCode = 1;
 }
 

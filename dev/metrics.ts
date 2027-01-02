@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { readPrevious, type WeeklyRun } from "./audit-weekly.ts";
+import { readPrevious, weeklyHistory, type WeeklyRun } from "./audit-weekly.ts";
 import { gitOutput } from "./external/git.ts";
-import { github, list, repo } from "./github/api.ts";
-import type { Issue } from "./github/responses.ts";
+import { github, list } from "./github/api.ts";
+import { sha, type Issue } from "./github/responses.ts";
+import { webUrl } from "./github/web.ts";
 
 type Timing = Pick<WeeklyRun, "commit" | "startedAt" | "checkMs" | "whylineCheckMs">;
 const week = 7 * 24 * 60 * 60 * 1000;
@@ -37,7 +38,7 @@ function checkLabels(): void {
   }
   if (missing.size) {
     throw new Error(`ラベル ${[...missing].join("、")} が未登録です。` +
-      `管理者は https://github.com/${repo}/labels で不足しているラベルを作成してください。`);
+      `管理者は ${webUrl}/labels で不足しているラベルを作成してください。`);
   }
 }
 
@@ -70,7 +71,7 @@ function* timings(files: string[]): Generator<Timing> {
   const dir = gitOutput(["rev-parse", "--git-common-dir"]).trim();
   let history: string;
   try {
-    history = readFileSync(join(dir, "whyline-weekly.jsonl"), "utf8");
+    history = readFileSync(join(dir, weeklyHistory), "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
     throw error;
@@ -84,7 +85,7 @@ function* timings(files: string[]): Generator<Timing> {
         throw new Error();
       }
     } catch {
-      throw new Error(`whyline-weekly.jsonl の ${index + 1} 行目が不正です。`);
+      throw new Error(`${weeklyHistory} の ${index + 1} 行目が不正です。`);
     }
     yield run;
   }
@@ -108,7 +109,7 @@ function durations(files: string[]) {
   const seen = new Map<string, string>();
   const weeks = new Map<number, { count: number; latest: string; cells: string }>();
   for (const { commit, startedAt, checkMs, whylineCheckMs } of timings(files)) {
-    if (typeof commit !== "string" || !/^[0-9a-f]{40}$/.test(commit) ||
+    if (typeof commit !== "string" || !sha.test(commit) ||
         ![checkMs, whylineCheckMs].every(ms => Number.isFinite(ms) && ms >= 0)) {
       throw new Error("週次点検の commit または所要時間が不正です。");
     }

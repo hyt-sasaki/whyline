@@ -3,8 +3,8 @@ import childProcess from "node:child_process";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { test, type TestContext } from "node:test";
-import { commit } from "../../acceptance/route.ts";
-import { GOAL, GROUP, REQ, check, ledger, makeRepo } from "../../acceptance/run.ts";
+import { commit } from "../../test-support/commit.ts";
+import { GOAL, GROUP, REQ, check, ledger, makeRepo } from "../../test-support/run.ts";
 import { git } from "../../src/external/git.ts";
 import { changedDefinition, reviewChanges } from "../../src/kernel/changes.ts";
 import { committedChanges } from "../../src/kernel/paths.ts";
@@ -12,7 +12,7 @@ import { committedChanges } from "../../src/kernel/paths.ts";
 function project(t: TestContext, files: Record<string, string>) {
   const original = process.cwd();
   const dir = makeRepo({
-    "ledger/project.cue": ledger(GOAL, REQ, GROUP, 'kinds: "data/": "product"'),
+    "ledger/project.cue": ledger(GOAL, REQ, GROUP, 'kinds: "data/": "product"\nreads: "data/": "drift"'),
     "ledger/paths.cue": ledger('paths: {"ledger/": "contract", "data/": "free", "acceptance/": "free"}'),
     ...files,
   });
@@ -25,7 +25,7 @@ function project(t: TestContext, files: Record<string, string>) {
   return dir;
 }
 
-test("route batches only tracked regular inputs, preserving paths, raw bytes and both snapshots", (t) => {
+test("変更を分類するときは、前後それぞれのコミットにある普通のファイルだけを 1 回の git でまとめて読み、特殊な文字のパスとバイト列をそのまま扱う", (t) => {
   const old = "acceptance/old.test.ts";
   const dir = project(t, {
     [old]: '"data/old";', "package.json": "", "data/module.js": "", "data/old": "",
@@ -53,13 +53,12 @@ test("route batches only tracked regular inputs, preserving paths, raw bytes and
   syncBuiltinESMExports();
   const diff = reviewChanges("origin/main")!;
   assert.deepEqual(diff.paths.filter(row => row.path.startsWith("data/")), [
-    { path: "data/free", classes: ["free", "free"] },
-    { path: "data/module.js", classes: ["check", "check"] },
-    { path: "data/old", classes: ["check", "check"] },
-    { path: "data/script.ts", classes: ["check", "check"] },
+    { path: "data/free", mode: "drift" },
+    { path: "data/module.js", mode: "diff" },
+    { path: "data/old", mode: "diff" },
+    { path: "data/script.ts", mode: "diff" },
   ]);
   assert.deepEqual(diff.kinds, ["product", "development"]);
-  assert.ok(diff.gitlinks.has("acceptance/sub.test.ts"));
   assert.deepEqual(read.mock.calls[1].result?.get(path), bytes);
   assert.deepEqual(read.mock.calls[1].result?.get(old), Buffer.alloc(0));
   const batches = spawn.mock.calls.filter(call => call.arguments[0] === "git");
@@ -71,7 +70,7 @@ test("route batches only tracked regular inputs, preserving paths, raw bytes and
   assert.equal(git("worktree", "list", "--porcelain").match(/^worktree /gm)?.length, 1);
 });
 
-test("missing, mismatched or incomplete batch results cannot silently remove a check", (t) => {
+test("まとめて読んだ結果が足りない、食い違う、途中で切れているときは、検査を黙って減らさず、読めなかったファイルを示して止まる", (t) => {
   const dir = project(t, { "mise.toml": "", "package.json": "{}" });
   commit(dir, { "data/one": "1" });
   const changes = committedChanges("origin/main");
@@ -97,7 +96,7 @@ test("missing, mismatched or incomplete batch results cannot silently remove a c
   assert.throws(scan, /failed to read blob/);
 });
 
-test("only a batch overflow can be retried, and each file must still fit", (t) => {
+test("まとめて読んだ結果が大きすぎたときだけ 1 件ずつ読み直し、1 件でも大きすぎるときと、ほかの失敗は、読み直さずに止まる", (t) => {
   const a = "a".repeat(64), b = "b".repeat(64);
   const overflow = Object.assign(new Error("too large"), { code: "ENOBUFS" });
   const broken = Object.assign(new Error("cannot start git"), { code: "ENOENT" });
@@ -119,11 +118,11 @@ test("only a batch overflow can be retried, and each file must still fit", (t) =
   assert.deepEqual(calls, [a + "\n" + b + "\n", a + "\n", b + "\n"]);
   assert.deepEqual([...result], [["x", Buffer.from("a")], ["y", Buffer.from("b")]]);
   assert.throws(() => git.readBlobs("HEAD", [["x", "d".repeat(64)]]), overflow);
-  assert.throws(() => git.readBlobs("HEAD", [["x", "c".repeat(64)], ["y", b]]), broken);
+  assert.throws(() => git.readBlobs("HEAD", [["x", "c".repeat(64)], ["y", b]]), { message: /^git が見つかりません/, cause: broken });
   assert.equal(calls.length, 5);
 });
 
-test("an empty tracked hook setting still fails with the correct version and path", (t) => {
+test("コミットしたフックの設定が空なら評価できないとして止まり、どのコミットのどのファイルかを示す", (t) => {
   const dir = project(t, {});
   const path = ".codex/hooks.json";
   commit(dir, { [path]: "" });
@@ -133,5 +132,5 @@ test("an empty tracked hook setting still fails with the correct version and pat
   assert.match(run.stderr, /^cannot evaluate: HEAD:\.codex\/hooks\.json Unexpected end of JSON input/);
   const fork = git("rev-parse", "HEAD").trim();
   commit(dir, { [path]: "{}" });
-  assert.throws(() => reviewChanges(fork), { message: fork + ":" + path + " Unexpected end of JSON input" });
+  assert.throws(() => reviewChanges(fork), new RegExp(`^Error: ${RegExp.escape(`${fork}:${path} Unexpected end of JSON input\n次にすること：${path} の`)}`));
 });

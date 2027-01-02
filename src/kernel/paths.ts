@@ -1,12 +1,15 @@
 import { readFileSync } from "node:fs";
 import { TESTED_ID } from "./id.ts";
 import { exportExpression, exportPaths, matchesPendingMarker } from "../external/cue.ts";
-import { git, nulList } from "../external/git.ts";
+import { changedSince, git } from "../external/git.ts";
 
 export type Side = "check" | "impl";
 type PathClass = Side | "hard" | "contract" | "free";
 export const PATH_TABLE = "ledger/paths.cue";
-export type PathTable = { paths: Record<string, PathClass>; kinds: Record<string, string> };
+/** PR をどこまで読むか。軽い順。 */
+export const readModes = ["drift", "summary", "diff"] as const;
+export type ReadMode = typeof readModes[number];
+export type PathTable = { paths: Record<string, PathClass>; kinds: Record<string, string>; reads: Record<string, ReadMode> };
 
 export function matchesPrefix(path: string, prefix: string) {
   return prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix;
@@ -17,9 +20,9 @@ export function losesPaths(before: Record<string, string>, after: Record<string,
   return Object.keys(before).length > 0 && Object.keys(after).length === 0;
 }
 
-export function pathMismatches(paths: Record<string, string>, kinds: Record<string, string>, head: string[]) {
+export function pathMismatches(paths: Record<string, string>, others: Record<string, string>, head: string[]) {
   const matches = (prefix: string) => head.some((path) => matchesPrefix(path, prefix));
-  const unmatchedPrefixes = Object.keys({ ...paths, ...kinds }).filter((prefix) => {
+  const unmatchedPrefixes = Object.keys({ ...paths, ...others }).filter((prefix) => {
     const slash = prefix.indexOf("/");
     return slash !== -1 && !matches(prefix) && matches(prefix.slice(0, slash + 1));
   });
@@ -54,18 +57,15 @@ export function isPendingMarker(path: string, ref?: string) {
 }
 
 export function committedChanges(base: string) {
-  const head = git("rev-parse", "HEAD").trim();
-  const fork = git("merge-base", base, head).trim();
-  const diff = nulList(git("diff", "--name-status", "--no-renames", "--ignore-submodules=none", "-z", fork, head, "--"));
+  const { fork, head, changes } = changedSince(base);
   // REQ-8nye permits implementation to remove a pending marker, but not add or edit it.
-  const paths = diff.filter((path, i) =>
-    i % 2 === 1 && !(diff[i - 1] === "D" && isPendingMarker(path, fork)));
+  const paths = changes.filter(({ path, deleted }) => !(deleted && isPendingMarker(path, fork))).map(({ path }) => path);
   return { fork, head, paths };
 }
 
 export function readTable(files: string[], cwd?: string): PathTable {
-  const [paths, kinds] = JSON.parse(exportExpression(files, "[paths, kinds]", { cwd }));
-  return { paths, kinds };
+  const [paths, kinds, reads] = JSON.parse(exportExpression(files, "[paths, kinds, reads]", { cwd }));
+  return { paths, kinds, reads };
 }
 
 export function readPrefixes(files: string[]) {

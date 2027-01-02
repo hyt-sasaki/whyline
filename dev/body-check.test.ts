@@ -7,7 +7,6 @@ import { test, type TestContext } from "node:test";
 import { matchesPrefix, prefixesOf, readTable } from "../src/kernel/paths.ts";
 import { bodyIds, definedIds, pullMessages, readWordRules, timeWarning, wordMatches } from "./body-check.ts";
 import { createRepo } from "./issue-pr/output-diff.ts";
-import { distribution } from "./kit/distribution.ts";
 
 test("日本語の隣にある ID も拾い、一部だけ合う文字列と重複は拾わない", async () => {
   const ids = await bodyIds("（SPEC-t6kc）とSPEC-t6kcの件。**DEC-y6f8**、[GROUP-0001](https://example.org)\n" +
@@ -227,6 +226,28 @@ test("実測も見積もりも +2 CPU 秒から、同じ行の短縮か管理者
   }
 });
 
+test("GitHub の検査を足す PR は、変わったテストが 0.0 でも検査の名前を求め、2 CPU 秒以上なら短縮か、先に終わる別のジョブの時間を確かめる", async () => {
+  const warn = (line: string, tasks = ["check:dev-tools"]) => timeWarning(line, jan10, tasks);
+  for (const line of ["", "検査の時間：0.0 CPU 秒（対象のテストに変更なし）。"]) {
+    assert.match(await warn(line) ?? "", /GitHub で動く検査が増えるか変わります（check:dev-tools）.*mise run tests:time/);
+  }
+  assert.equal(await warn("検査の時間：+0.8 CPU 秒（check:deps +0.8）。", ["check:deps"]), undefined);
+  const line = "検査の時間：+171.4 CPU 秒（check:dev-tools +171.4）。";
+  assert.match(await warn(line + "同じ分の短縮：") ?? "", /2 CPU 秒以上.*別のジョブの時間：.*check:dev-tools 80・82・79 秒/);
+  assert.equal(await warn(line + "同じ分の短縮：#9999（172）"), undefined);
+  const jobs = line + "別のジョブの時間：";
+  assert.equal(await warn(jobs + "check:dev-tools 80・82・79.5 秒、check:ci 103・110・99 秒"), undefined);
+  for (const text of ["check:dev-tools 80・82 秒、check:ci 103・110 秒", "check:dev-tools 80・82・79 秒",
+    "check:dev-tools 80・112・79 秒、check:ci 103・110・99 秒", "check:a 80・82・79 秒、check:ci 103・110・99 秒"]) {
+    assert.match(await warn(jobs + text) ?? "", /2 CPU 秒以上/, text);
+  }
+  const withTests = "検査の時間：+8.35 CPU 秒（dev/a.test.ts +7.94、check:dev-tools +0.41）。別のジョブの時間：";
+  assert.match(await warn(withTests + "check:dev-tools 1・1・1 秒、check:ci 103・110・99 秒") ?? "", /2 CPU 秒以上/,
+    "増えたテストの分は、別のジョブの時間では通さない");
+  assert.match(await timeWarning(jobs + "check:dev-tools 80・82・79 秒、check:ci 103・110・99 秒", jan10) ?? "", /2 CPU 秒以上/,
+    "テストだけが増えた PR は、別のジョブの時間では通さない");
+});
+
 test("#400（記録）の例外は日本時間の 2027-01-09 まで", async () => {
   const exception = measured + "#400（記録）";
   assert.equal(await timeWarning(exception, jan9), undefined);
@@ -292,40 +313,9 @@ test("PR ならその head、Issue なら main の定義を読み、読めない
   assert.match(invalid.warning, /確認できません/);
 });
 
-function repositoryKinds() {
-  const { kinds } = readTable(["ledger/schema.cue", "ledger/paths.cue"]);
-  const rows = prefixesOf(kinds);
-  const kindOf = (path: string) => rows.find(([prefix]) => matchesPrefix(path, prefix))?.[1] ?? "development";
-  return { kinds, kindOf };
-}
-
-test("ledger/schema.cue は product に、配らない .apm/ のスキルは development に分類する", () => {
-  const { kinds } = repositoryKinds();
-  assert.equal(kinds["ledger/"], "spec");
-  assert.equal(kinds["ledger/schema.cue"], "product");
-  assert.equal(kinds["apm/"], "product");
-  assert.equal(kinds[".apm/"], undefined);
-});
-
-test("product に分類する行は、package.json の files と、別に配る apm/ のスキルに一致する", () => {
-  const { kinds, kindOf } = repositoryKinds();
-  const { sources: shipped } = distribution();
-  // A shipped directory can already be covered by a parent, as src/template is by src/.
-  for (const path of shipped) assert.equal(kindOf(path), "product", path);
-  for (const [path, kind] of Object.entries(kinds)) {
-    if (kind === "product") assert.ok(shipped.has(path), `unexpected product row: ${path}`);
-  }
-});
-
-test("配布する JavaScript と JSON から、元のファイルが分かる", () => {
-  const { sources } = distribution([{ path: "dist/main.js" }, { path: "dist/kernel/permissions.json" }]);
-  assert.ok(sources.has("src/main.ts"));
-  assert.ok(sources.has("src/kernel/permissions.json"));
-});
-
 test("config/instruction-rules.cue だけを変えた PR でも、本機能への取り込みを決めるように警告する", async () => {
-  const { kindOf } = repositoryKinds();
-  const kind = kindOf("config/instruction-rules.cue");
+  const { kinds } = readTable(["ledger/schema.cue", "ledger/paths.cue"]);
+  const kind = prefixesOf(kinds).find(([prefix]) => matchesPrefix("config/instruction-rules.cue", prefix))?.[1] ?? "development";
   assert.equal(kind, "development");
   assert.match((await pullMessages("", [kind])).warning ?? "", /本機能への取り込み/);
 });
@@ -356,12 +346,16 @@ test("開発だけの変更は、決まった節の初めに取り込みの判�
   }
 });
 
-test("ID のない PR でも変更の種類を表示し、開発だけのときに限って警告する", (t) => {
-  const { run, pull } = checker(t);
-  const dev = run(["7"], pull(["development"], ""));
+test("ID のない PR でも変更の種類を表示し、開発だけのときに限って警告する。GitHub で動く検査が増えたら、その名前も知らせる", (t) => {
+  const added = '[tasks]\n"check:new" = "node new.ts"\n"check:ci" = { depends = ["check:new"] }\n';
+  const { run, pull, git } = checker(t, { "added.toml": added, "mise.toml": added.replace('["check:new"]', "[]"),
+    ".github/workflows/check.yml": "jobs: { checks: { steps: [{ run: mise run check:ci }] } }\n" });
+  git("update-index", "--cacheinfo", "100644," + git("rev-parse", "HEAD:added.toml") + ",mise.toml");
+  const dev = run(["7"], pull(["development"], "検査の時間：0.0 CPU 秒（対象のテストに変更なし）。", git("write-tree")));
   assert.deepEqual(dev.calls, [{ number: 7 }]);
   assert.equal(dev.output, "変更の種類: 開発\n");
   assert.match(dev.warning, /警告.*## 本機能への取り込み/);
+  assert.match(dev.warning, /警告.*GitHub で動く検査が増えるか変わります（check:new）/);
   assert.deepEqual(run(["7"], pull(["spec", "development"], "")), {
     calls: [{ number: 7 }], output: "変更の種類: 仕様・開発\n", warning: "",
   });

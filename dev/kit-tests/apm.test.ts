@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
-  appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync,
+  appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -13,7 +13,9 @@ import { promisify } from "node:util";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as guard } from "../../src/tools/guard.ts";
 import { exportCue } from "../external/cue.ts";
+import { copyForPack } from "../kit/pack-copy.ts";
 import { sandbox } from "../sandbox.ts";
+import { openInput } from "./hook-input.ts";
 
 const kit = join(import.meta.dirname, "../..");
 const source = join(kit, "apm");
@@ -23,6 +25,10 @@ const targets = [".claude/skills", ".agents/skills"];
 for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).trim().split("\n")) {
   delete process.env[name];
 }
+// 利用者の手元の手順を確かめるので、CI で動かしても手元と同じにする。
+// CI があると apm install はファイルを置き直さず、MISE_LOCKED があると mise は mise.lock にないツールを入れない。
+delete process.env.CI;
+delete process.env.MISE_LOCKED;
 
 function consumer(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), "whyline-apm-"));
@@ -54,7 +60,7 @@ function installSkills(cwd: string) {
   cpSync(installed, cwd, { recursive: true, filter: path => path !== join(installed, ".git") });
 }
 
-test("apm/ installs only whyline and its five skills for Claude Code and Codex", (t) => {
+test("apm/ を APM で入れると、Claude Code と Codex の両方に、whyline のスキル 5 つだけが、配る元と同じ中身で入る", (t) => {
   const cwd = consumer(t);
   installSkills(cwd);
 
@@ -116,7 +122,7 @@ test("導入手順 8 のとおりに動かすと、約束の文が AGENTS.md に
   assert.doesNotMatch(read("AGENTS.md"), /whyline route/);
 });
 
-test("whyline-start switches to ESM and runs a pending import.meta test after npm ci in a fresh clone", async (t) => {
+test("whyline-start の手順のとおりに導入すると ESM に切り替わり、新しく clone して npm ci したあとも、import.meta を使う実装待ちのテストまで検査が通る", async (t) => {
   const cwd = consumer(t);
   execFileSync("git", ["branch", "-m", "main"], { cwd });
   const dir = dirname(cwd);
@@ -156,7 +162,8 @@ test("whyline-start switches to ESM and runs a pending import.meta test after np
   }
 
   // Serve only the documented asset. Never execute Markdown or contact GitHub.
-  const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: kit, encoding: "utf8" });
+  using copy = copyForPack(kit);
+  const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: copy.path, encoding: "utf8" });
   const tarball = join(dir, packed.trim());
   const archive = readFileSync(tarball);
   const path = download.replace(placeholder, tag);
@@ -234,7 +241,7 @@ test("add a memo", () => {
   assert.match(check.stdout, new RegExp(`"verdict":"pending","id":"${req}".*add a memo`));
 });
 
-test("the packed kit guards edits before opt-in and only the chosen commands after opt-in", () => {
+test("配布物を入れただけのときは検査側と実装側が混ざる編集だけを止め、policy/ を置くと、選んだコマンドも止める", () => {
   sandbox((root) => {
     installSkills(root);
     appendFileSync(join(root, ".gitignore"), "\nnode_modules/\n");
@@ -286,11 +293,11 @@ exec "$REAL_NODE" "$@"
         const commands = matches.flatMap((group) => group.hooks);
         assert.equal(commands.length, 1, file + " " + tool_name);
         if (tool_name === "Bash") assert.equal(matches[0].matcher, "^Bash$");
-        const input = typeof tool_input === "string" ? tool_input
-          : JSON.stringify({ cwd: from, hook_event_name: "PreToolUse", tool_name, tool_input });
+        using input = openInput(typeof tool_input === "string" ? tool_input
+          : JSON.stringify({ cwd: from, hook_event_name: "PreToolUse", tool_name, tool_input }));
         const { stdout, stderr, status, error } = spawnSync("sh", ["-c", commands[0].command], {
           cwd: from, env: { ...env, CLAUDE_PROJECT_DIR, NODE_OPTIONS, PATH, REAL_NODE: process.execPath },
-          encoding: "utf8", timeout: 10_000, input,
+          encoding: "utf8", timeout: 10_000, stdio: [input.fd, "pipe", "pipe"],
         });
         assert.ifError(error);
         return { stdout, status, stderr };
@@ -360,10 +367,59 @@ exec "$REAL_NODE" "$@"
         assert.equal(run("Bash", { command: "git clean -fd" }, from), undefined);
       }
     }
+
+    // Claude Code keeps calling the original checkout's script after it enters a worktree.
+    // A project in a subfolder keeps its place. One worktree has no node_modules, and the other has its own.
+    const app = join(root, "app");
+    cpSync(join(root, ".claude/hooks"), join(app, ".claude/hooks"), { recursive: true });
+    for (const dir of [root, app]) {
+      mkdirSync(join(dir, "policy"), { recursive: true });
+      writeFileSync(join(dir, "policy/shell.rego"), rows(example).join("\n") + "\n");
+    }
+    git("add", "policy", "app");
+    commit();
+    symlinkSync(join(root, "node_modules"), join(app, "node_modules"));
+    const settings = JSON.parse(read(".claude/settings.json")).hooks;
+    function from(project: string, cwd: string, event: string, tool_name: string, tool_input: object) {
+      const group = settings[event].find(({ matcher }: { matcher: string }) => new RegExp(matcher).test(tool_name));
+      const { status, stdout, stderr, error } = spawnSync("sh", ["-c", group.hooks[0].command], {
+        cwd, env: { ...env, CLAUDE_PROJECT_DIR: project }, encoding: "utf8", timeout: 10_000,
+        input: JSON.stringify({ cwd, hook_event_name: event, tool_name, tool_input }),
+      });
+      assert.ifError(error);
+      assert.deepEqual({ status, stderr }, { status: 0, stderr: "" });
+      return stdout;
+    }
+    const bare = join(root, ".claude/worktrees/task");
+    const ready = root + "-task";
+    try {
+      for (const worktree of [bare, ready]) {
+        git("worktree", "add", "-q", "--detach", worktree);
+        mkdirSync(join(worktree, "src"));
+        writeFileSync(join(worktree, "src/work.ts"), "// implementation\n");
+      }
+      symlinkSync(join(root, "node_modules"), join(ready, "node_modules"));
+      const inner = join(bare, "vendor");
+      git("init", "-q", "--separate-git-dir", join(root, ".git", "inner"), inner);
+      const edited = /"deny".*rules\/example\.rego/;
+      assert.match(from(root, inner, "PreToolUse", "Edit", { file_path: "../rules/example.rego" }), edited);
+      assert.match(from(root, ready, "PreToolUse", "Edit", { file_path: "rules/example.rego" }), edited);
+      // An absolute path reaches another worktree from a session in the original checkout.
+      assert.match(from(root, cwd, "PreToolUse", "Edit", { file_path: join(ready, "rules/example.rego") }), edited);
+      const removed = /"deny".*rm -rf/;
+      assert.match(from(root, bare, "PreToolUse", "Bash", { command: `rm -rf ${cwd}` }), removed);
+      assert.equal(from(root, ready, "PreToolUse", "Bash", { command: "rm -rf ./src" }), "");
+      assert.match(from(app, join(bare, "app"), "PreToolUse", "Bash", { command: "rm -rf ../src" }), removed);
+      assert.equal(from(app, join(bare, "app"), "PreToolUse", "Bash", { command: "rm -rf ./src" }), "");
+      writeFileSync(join(bare, "ledger/project.cue"), "package ledger\nnodes: \"REQ-0001\": kind: \"Goal\"\n");
+      assert.match(from(root, bare, "PostToolUse", "Edit", {}), /whyline check で違反が/);
+    } finally {
+      rmSync(ready, { recursive: true, force: true });
+    }
   });
 });
 
-test("installed skills use only commands available after whyline init", (t) => {
+test("whyline init のあとに入れたスキルは、導入先で使えるコマンドだけを案内する", (t) => {
   const cwd = consumer(t);
   execFileSync(process.execPath, [join(kit, "src/main.ts"), "init"], { cwd });
   installSkills(cwd);

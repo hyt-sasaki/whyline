@@ -1,10 +1,20 @@
-import type { Pull } from "../roadmap/roadmap.ts";
-import type { readDecision } from "../issue-pr/body.ts";
-import { withDraft, type turn } from "./turn.ts";
+import type { GitHubPull } from "../github/responses.ts";
+import type { readDecision } from "../modules/issue-pr/public.ts";
+import type { Turn } from "../modules/merge/public.ts";
+import type { Pull } from "../roadmap/public.ts";
+import { localDate } from "../github/dates.ts";
 
 export type Place = "管理者の対応待ち" | "検査・レビュー中" | "作業中" | "ほかの作業待ち";
 type Placed = { place: Place; reason: string; related: Pull[] };
-type OpenPull = Pull & Omit<ReturnType<typeof readDecision>, "lines"> & { turn: ReturnType<typeof turn> };
+type OpenPull = Pull & Pick<ReturnType<typeof readDecision>, "merge" | "before"> & { turn: Turn };
+
+// 下書きなら、待っている理由を「準備中」と最終更新日で包む。
+export function withDraft(pr: GitHubPull, reason: string) {
+  if (pr.state === "closed" || pr.draft !== true) return reason;
+  const date = Date.parse(pr.updated_at);
+  const updated = Number.isFinite(date) ? localDate(date) + " JST" : "確かめられない";
+  return `準備中（${reason}、最終更新日 ${updated}）`;
+}
 
 // 開いている PR を、上から順に最初に当てはまった 1 か所に入れる。自動マージの理由は変えないよう、turn とは分ける。
 export function place(pulls: OpenPull[], all: Map<number, Pull>): Map<number, Placed> {

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { requiredSources } from "../../.github/workflows/required-checks.ts";
-import { fixture } from "../dashboard/fixture.ts";
 import { repo, type Api } from "../github/api.ts";
+import { pull as openPull, responses } from "../github/sample.ts";
 import { merge, select } from "./auto-merge.ts";
 import { mergeTarget, type Completion } from "./merge-target.ts";
 import { autoRoute } from "./review-route.ts";
@@ -15,9 +15,9 @@ const close = (number: number) => ["PATCH", `issues/${number}`, { state: "closed
 const after = [start("check.yml"), close(30), start("dashboard.yml"), start("roadmap.yml")];
 
 function ready() {
-  // 公開ページの「管理者の対応待ち」の例から始め、GitHub 上の 1 条件だけを変える。
-  const board = fixture();
-  const pr = board.pulls[1];
+  // 検査とレビューが済んだ PR から始め、GitHub 上の 1 条件だけを変える。
+  const pr = openPull(102, "レビュー資料を見直す", "Fixes #52");
+  const board = responses([], [pr]);
   const { number, head: { sha: head }, base: { sha: base } } = pr;
   const target = { number, head };
   const candidate = { ...target, main: base };
@@ -33,12 +33,12 @@ function ready() {
   facts.files[0].filename = "README.md";
   const pull = {
     ...pr, ...structuredClone(source), mergeable: true, mergeable_state: "clean", changed_files: 1,
-    labels: [{ name: "review:read-all" }],
+    labels: [{ name: "review:diff" }],
     body: "## 判断してほしいこと\n\n- マージしてよいか：よい\n- 先に入れる PR：#101 と #103\n" +
       "- 決めてほしいこと、後に回したこと：なし\n\n## 対象の Issue\nCloses #30",
   };
   const route = { context: "review-route", state: "success", creator: { login: "github-actions[bot]" },
-    description: "読まずにマージ：集計対象の差分は 0 行です。",
+    description: "ずれだけ見る：README.md",
     target_url: `https://github.com/${repo}/compare/main...${head}#main-pr-${number}` };
   const cross = { ...route, context: "cross-review", target_url: `https://github.com/${repo}/actions/runs/85` };
   const state = {
@@ -90,16 +90,17 @@ const apply: [string, (s: State) => void][] = [
   ["先に入れる 2 本目が open", s => { s.pending = 103; }],
   ["先に入れる 1 本目がマージされずに閉じた", s => { s.unmerged = 101; }],
   ["先に入れる 2 本目がマージされずに閉じた", s => { s.unmerged = 103; }],
-  ["ラベルだけ", s => { s.pull.labels[0].name = "review:auto-merge"; s.statuses.shift(); }],
+  ["ラベルだけ", s => { s.pull.labels[0].name = "review:drift"; s.statuses.shift(); }],
   ["古い成功", s => { s.statuses.unshift({ ...s.route, state: "error" }); }],
   ["判定の書き手違い", s => { s.route.creator.login = "other"; }],
   ["別の PR の判定", s => { s.route.target_url = s.route.target_url.replace("pr-102", "pr-101"); }],
   ["別の行き先での判定", s => { s.route.target_url = s.route.target_url.replace("main", "other"); }],
   ["別の head の判定", s => { s.route.target_url = s.route.target_url.replace(s.target.head, other); }],
   ["リンクのない判定", s => { s.route.target_url = ""; }],
-  ["理由なし", s => { s.route.description = "読まずにマージ："; }],
-  ["全部読む", s => { s.route.description = "全部読む：.github/"; }],
-  ["要求とテスト", s => { s.route.description = "要求とテストの差分だけ読む：ledger/"; }],
+  ["理由なし", s => { s.route.description = "ずれだけ見る："; }],
+  ["前に使っていた区分の名前", s => { s.route.description = "読まずにマージ：README.md"; }],
+  ["差分を読む", s => { s.route.description = "差分を読む：dev/kit-tests/"; }],
+  ["要点を読む", s => { s.route.description = "要点を読む：src/"; }],
   ["必須の check がない", s => { s.facts.node.statusCheckRollup.contexts.nodes.shift(); }],
   ["相互レビューがない", s => { s.facts.node.statusCheckRollup.contexts.nodes.pop(); }],
   ["check が失敗", s => { s.facts.node.statusCheckRollup.contexts.nodes[0].conclusion = "FAILURE"; }],
@@ -204,7 +205,7 @@ test("異なる workflow、失敗、fork、対象の欠落や重複を起動の�
 test("ステータスの次のページを読み、名前が同じ最新の失敗で止まる", () => {
   const { state: s } = ready();
   const api: Api = (_, path) => path.endsWith("page=1") ? Array(100).fill(s.cross) : s.statuses;
-  assert.equal(autoRoute(api, s.target), "auto-merge");
+  assert.equal(autoRoute(api, s.target), "candidate");
   s.statuses.unshift({ ...s.route, context: "REVIEW-ROUTE", state: "failure" });
   assert.equal(autoRoute(api, s.target), "stop");
 });

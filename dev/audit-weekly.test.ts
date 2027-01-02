@@ -472,6 +472,8 @@ esac
   writeFileSync(mise, `#!/bin/sh
 set -eu
 echo 'check passed'
+test -L "$TMPDIR"
+touch "$TMPDIR/writable"
 echo '${current.commit}' > "$WHYLINE_WEEKLY_DIR/commit"
 echo 1 > "$WHYLINE_WEEKLY_DIR/whyline-ms"
 echo '${JSON.stringify([timing("a", 1500)])}' > "$WHYLINE_WEEKLY_DIR/tests.jsonl"
@@ -511,14 +513,17 @@ describe("suite", () => {
   const env: NodeJS.ProcessEnv = weeklyEnv(cwd);
   delete env.NODE_TEST_CONTEXT;
   const node = (...args: string[]) => spawnSync(process.execPath, args, { cwd, env, encoding: "utf8" });
-  const direct = node("--test", "one.test.ts");
-  assert.equal(direct.status, 0, direct.stderr + direct.stdout);
-  assert.match(direct.stdout, /same/);
+  for (const display of [[], ["--test-reporter=spec", "--test-reporter-destination=stdout"]]) {
+    const direct = node("--test", ...display, "one.test.ts");
+    assert.equal(direct.status, 0, direct.stderr + direct.stdout);
+    assert.equal(direct.stdout.match(/same/g)?.length, 1, `表示の指定：${display.join(" ") || "なし"}`);
+  }
   const accepted = node("src/main.ts", "test");
   assert.equal(accepted.status, 0, accepted.stderr + accepted.stdout);
   assert.deepEqual(JSON.parse(accepted.stdout), { rules: 0, violations: 0 });
   const results: TestTime[] = readFileSync(join(cwd, "tests.jsonl"), "utf8").trim().split("\n").flatMap((line) => JSON.parse(line));
   assert.deepEqual(results.map(({ id }) => id), [
+    ["one.test.ts", ["same"], 1],
     ["one.test.ts", ["same"], 1],
     ["acceptance/two.test.ts", ["same"], 1],
     ["acceptance/two.test.ts", ["suite", "same"], 1],

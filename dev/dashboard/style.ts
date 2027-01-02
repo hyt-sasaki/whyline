@@ -87,6 +87,12 @@ summary { cursor:pointer; }
   color:var(--text-2); font-size:var(--type-note);
 }
 .rm-delta b { color:var(--text); }
+.rm-rest { font-size:var(--type-note); padding:0 var(--space-sm) var(--space-md) calc(var(--name-width) + var(--space-xl) + var(--space-sm) * 2); }
+.rm-rest summary { width:fit-content; color:var(--accent); font-weight:600; }
+.rm-rest li { padding:var(--space-md) 0; border-top:var(--rule); }
+.rm-rest summary + ul { margin-top:var(--space-xs); }
+.rm-rest p { color:var(--text-2); }
+.rm-rest li li { border:0; color:var(--text-2); padding:var(--space-xxs) 0 0 var(--inset); }
 .burnup {
   margin:0; padding:var(--space-xl) var(--gutter); border-top:var(--rule);
   color:var(--text-2); font-size:var(--type-note);
@@ -102,6 +108,12 @@ summary { cursor:pointer; }
 .burnup .deadline { color:var(--today); }
 .burnup .deadline line { stroke:currentColor; stroke-dasharray:5 3; stroke-width:var(--stroke); }
 .burnup strong { display:block; color:var(--warn); }
+.burnup .limit { color:var(--bad); stroke-dasharray:5 3; }
+#limits > div { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-xl); }
+.limit-trend { padding:var(--space-md) 0 0; border:0; }
+.deep > summary .bad { color:var(--bad); }
+.limit-trend polygon { shape-rendering:crispEdges; }
+.limit-trend figcaption { margin-bottom:var(--space-md); }
 .rm-right { display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:var(--space-xxs) var(--space-lg); padding-right:var(--space-xs); }
 .rm-due { color:var(--today); font-weight:600; }
 .rm-req.active { font-weight:700; color:var(--text); }
@@ -240,6 +252,7 @@ footer { gap:var(--space-md); margin-top:var(--block-end); }
   .rm-item:not(.planned) .rm-req { grid-area:1 / 3; }
   .rm-track { grid-column:1 / -1; }
   .rm-delta { grid-row:auto; padding-left:0; gap:var(--space-xxs) var(--space-md); }
+  .rm-rest { padding-left:var(--space-sm); }
   .rm-bar { display:block; position:static; min-width:100%; }
   .rm-iss-btn,.rm-zero { justify-self:start; white-space:nowrap; }
   .planned .rm-top { grid-template-columns:minmax(0,1fr) auto auto; }
@@ -247,6 +260,7 @@ footer { gap:var(--space-md); margin-top:var(--block-end); }
   .lane summary,.lane .empty { grid-template-columns:1fr auto 1em; gap:var(--space-xxs); }
   .lane summary .first { grid-column:1 / -1; font-size:var(--type-note); }
   .lane summary::after { grid-area:1 / 3; }
+  #limits > div { grid-template-columns:1fr; }
   .lanes { gap:var(--space-md); }
   .lane { padding:var(--space-md); }
   #slices summary,.slice-head { grid-template-columns:2em 3em minmax(0,1fr) repeat(3,3em) 1em; gap:var(--space-xxs); font-size:var(--type-label); }

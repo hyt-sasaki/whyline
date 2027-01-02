@@ -1,8 +1,9 @@
 import { join } from "node:path";
-import { CANNOT_EVALUATE, CANNOT_EVALUATE_PREFIX } from "../kernel/evaluability.ts";
+import { CannotEvaluate } from "../external/cannot-evaluate.ts";
+import { reportStop, unusableArgs } from "../kernel/evaluability.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
 
-export const meta = { name: "query", category: "query" } as const satisfies ToolMeta;
+export const meta = { name: "query", category: "query", usage: "whyline query impact <ID> | whyline query roadmap" } as const satisfies ToolMeta;
 
 const prefix = "PREFIX : <urn:harness:>\n";
 
@@ -25,7 +26,7 @@ function impact(from: string): string {
 }
 
 // Keep this next to the query it explains. Callers pass it on instead of repeating the kinds.
-const roadmapNote = "完了にできる GOAL、始められる GOAL、見直し条件のある決定を、1 行に 1 件で出します。完了条件を満たしていない進行中の GOAL と、実装待ちの要件は出ません。定義ファイル（ledger/）で確認してください。";
+export const roadmapNote = "開発の前提（next が context の行）に続けて、完了にできる GOAL、始められる GOAL、見直し条件のある決定を、1 行に 1 件で出します。前提は使われ方と、次に増えるもの・増やさないもので、confirmed がないものは人の確認を受けていません。完了条件を満たしていない進行中の GOAL は前提だけを出し、実装待ちの要件は出しません。定義ファイル（ledger/）で確認してください。";
 
 const roadmap = `
   SELECT ?next ?id WHERE {
@@ -45,25 +46,35 @@ const roadmap = `
     }
   } ORDER BY ?rank ?id`;
 
+// 作業を始める AI に渡す開発の前提。まだ始まっていない GOAL の使われ方と、終わった GOAL の方向は、いまの作業に関わらない。
+const contextFields: Record<string, string[]> = { active: ["need", "usage", "direction"], done: ["usage"], planned: ["direction"] };
+
+function contexts(nodes: Record<string, unknown>[]): object[] {
+  return nodes.filter(({ kind }) => kind === "Goal").sort((a, b) => String(a.id) < String(b.id) ? -1 : 1).flatMap((goal) => {
+    const fields = (contextFields[String(goal.status)] ?? []).filter((key) => key in goal).map((key) => [key, goal[key]]);
+    return fields.length > 0 ? [{ next: "context", id: goal.id, ...Object.fromEntries(fields) }] : [];
+  });
+}
+
 async function query(args: string[]): Promise<void> {
   const [name, from] = args;
   const isImpact = name === "impact" && args.length === 2 && from !== "";
   const isRoadmap = name === "roadmap" && args.length === 1;
   if (!isImpact && !isRoadmap) {
-    throw new Error("Usage: whyline query impact <ID> | whyline query roadmap");
+    throw unusableArgs(meta, args);
   }
   const { acceptanceTests, ledgerFiles, loadGraph, runRule } = await import("../kernel/graph.ts");
   const kit = join(import.meta.dirname, "../..");
   const schema = join(kit, "ledger/schema.cue");
   const graph = loadGraph(ledgerFiles(join(process.cwd(), "ledger"), schema));
-  if ("diagnostic" in graph) throw new Error(graph.diagnostic);
+  if ("diagnostic" in graph) throw new CannotEvaluate(`定義ファイル（ledger/）に誤りがあります。\n${graph.diagnostic}`, "上に出た場所を直し、whyline check で確かめてください。");
 
   let sparql = roadmap;
   if (isImpact) {
     const { literal, namedNode } = await import("oxigraph");
     // Only interpolate the ledger's RDF term, never the command-line argument.
     const [origin] = graph.store.match(null, namedNode("urn:harness:id"), literal(from));
-    if (!origin) throw new Error(`${from} は定義ファイルにありません`);
+    if (!origin) throw new CannotEvaluate(`${from} は定義ファイルにありません。`, "ledger/ に書いてある ID を付けて、whyline query impact <ID> を実行してください。");
     sparql = impact(origin.subject.toString());
   }
   const rows = graph.store.query(prefix + sparql);
@@ -80,7 +91,10 @@ async function query(args: string[]): Promise<void> {
     for (const { id } of runRule(graph.store, rule)) unfinished.add(id);
   }
   const shown = rows.filter((row) => !unfinished.has(row.get("id")!.value));
-  if (isRoadmap) console.error(roadmapNote + (shown.length === 0 ? "\n該当する項目は 0 件です。" : ""));
+  if (isRoadmap) {
+    console.error(roadmapNote + (shown.length === 0 ? "\n該当する項目は 0 件です。" : ""));
+    for (const context of contexts(graph.nodes)) console.log(JSON.stringify(context));
+  }
   const tests = isImpact ? Map.groupBy(acceptanceTests("."), (file) => file.req) : undefined;
   for (const row of shown) {
     const id = row.get("id")!.value;
@@ -94,7 +108,6 @@ if (import.meta.main) {
   try {
     await query(process.argv.slice(2));
   } catch (error) {
-    console.error(CANNOT_EVALUATE_PREFIX, error instanceof Error ? error.message : error);
-    process.exitCode = CANNOT_EVALUATE;
+    process.exitCode = reportStop(error);
   }
 }

@@ -1,95 +1,114 @@
-// SPEC-pjre: `whyline route` picks the heaviest review class that any changed path or the size of the diff
-// asks for. The size limits and how deletions count are DEC-km0x.
+// SPEC-pjre：whyline route は、変えたパスごとの読み方を ledger/paths.cue の reads で決め、いちばん重いものを PR の区分にする。
+// 防ぐ失敗：同じ PR で reads を軽く書き換えて、人が差分を読まずに済ませる。読み方の書き忘れが、軽いほうに倒れる。
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { repo } from "./path-rows.ts";
-import { ledger } from "./run.ts";
-import { lines, paths, route, whyline, type Edits } from "./route.ts";
+import { test, type TestContext } from "node:test";
+import { repo, table } from "./path-rows.ts";
+import { lines, type Edits } from "./route.ts";
+import { ledger, pendingMarker } from "./run.ts";
 
-const binary = new Uint8Array([0, 1, 2, 0]);
-const small = { "src/a.ts": "b\n" };
-type Case = [name: string, expected: "read-all" | "read-contract" | "auto-merge", edits: Edits, reasons?: string[]];
+const READS = { "docs/": "drift", "docs/spec/": "summary", "ledger/": "summary" };
 
-// Each read-all path must have its own reason. One winner must not hide a missing one.
-function readAll(also: Edits, files: Edits): Case {
-  const names = Object.keys(files);
-  return [names.join(", "), "read-all", { ...also, ...files }, names];
-}
+test("いちばん長く当たる先頭の読み方になり、どの先頭にも当たらなければ「差分を読む」になる", async (t) => {
+  const { reads } = await changed(t, {
+    "docs/note.md": "2\n",
+    "docs/spec/a.md": "2\n",
+    "src/a.ts": "2\n",
+    "lib/new.ts": "2\n",
+  });
 
-const byPath: Case[] = [
-  readAll(small, {
-    "rules/x.rq": "b\n", // check
-    "src/auth/x.ts": "b\n", // check in another ledger file
-    "mise.toml": "# b\n", // hard
-    "README.md": "b\n", // unclassified
-    "docs/expected.json": "[]\n", // free, but read by an acceptance test
-  }),
-  ["an impl file that an acceptance test imports", "auto-merge", { "src/used.ts": "b\n" }],
-  ["check beats contract", "read-all", { "rules/x.rq": "b\n", "ledger/more.cue": ledger() }],
-  ["contract", "read-contract", { ...small, "ledger/more.cue": ledger() }],
-  ["impl", "auto-merge", small],
-  ["impl next to free", "auto-merge", { ...small, "docs/note.md": lines(1000), "docs/image.png": binary }],
-
-  // What an implementation PR does to the pending marker (REQ-8nye).
-  ["the marker removed", "auto-merge", { ...small, "ledger/pending/REQ-0001.cue": null }],
-  ["the marker edited", "read-contract", { ...small, "ledger/pending/REQ-0001.cue": ledger() }],
-
-  // The diff cannot make itself lighter by editing paths.cue, but it can make itself heavier.
-  readAll({
-    "ledger/paths.cue": paths("free").replace('"docs/": "free"', '"docs/": "check"')
-      + 'paths: "README.md": "free"\npaths: "lib/": "impl"\n',
-  }, {
-    "rules/x.rq": "b\n", // check to free
-    "README.md": "b\n", // unclassified to free
-    "docs/note.md": "b\n", // free to check
-    "lib/a.ts": "b\n", // new implementation directory
-  }),
-];
-
-// Size is a total for the diff. Keep a separate result for each limit, deletion and move.
-const bySize: Case[] = [
-  ["400 added lines", "auto-merge", { "src/new.ts": lines(400) }],
-  ["401 added lines", "read-contract", { "src/new.ts": lines(401) }],
-  ["401 added lines in two files", "read-contract", { "src/new.ts": lines(200), "src/more.ts": lines(201) }],
-  ["one line within the byte limit", "auto-merge", { "src/new.ts": "a".repeat(31_000) + "\n" }],
-  ["one line over the byte limit", "read-contract", { "src/new.ts": "a".repeat(33_000) + "\n" }],
-  ["unknown line count", "read-contract", { "src/image.png": binary }],
-  ["a submodule", "read-contract", { "src/lib": { commit: "1".repeat(40) } }],
-  ["1000 deleted lines", "auto-merge", { "src/b.ts": null }],
-  ["5000 deleted lines", "read-contract", { "src/c.ts": null }],
-  ["a long line deleted", "auto-merge", { "src/d.ts": null }],
-  ["a move", "auto-merge", { "src/b.ts": null, "src/moved/b.ts": lines(1000) }],
-  ["a move out of check", "read-all", { "rules/x.rq": null, "src/x.rq": lines(1000) }],
-];
-
-async function checkRoute([name, expected, edits, reasons]: Case, r?: ReturnType<typeof repo>) {
-  try {
-    if (r) r.commit(edits);
-    const run = r ? await whyline(r.dir, "route") : await route(edits);
-    assert.equal(run.status, 0, run.stderr);
-    const result = JSON.parse(run.lines[0]) as { route: string; reasons: string[] };
-    assert.equal(result.route, expected, run.lines.join("\n"));
-    for (const path of reasons ?? []) {
-      // Adding a row also mentions its path in a reason starting with ledger/paths.cue.
-      assert.ok(result.reasons?.some((text) => text.startsWith(path + " ")), `missing reason for ${path}: ${run.lines[0]}`);
-    }
-    if (r) r.git("reset", "-q", "--hard", "origin/main");
-  } catch (error) {
-    throw new Error(`${name}: ${String(error)}`, { cause: error });
-  }
-}
-
-test("whyline route は、差分のパスと大きさから、いちばん重い区分を返す", async (t) => {
-  const paths = byPath.values();
-  const sizes = bySize.values();
-  await Promise.all(Array.from({ length: 4 }, async () => {
-    for (const item of paths) await checkRoute(item);
-
-    // Only the path cases need a test file whose imports and reads must be scanned.
-    const r = repo(t, {
-      "mise.toml": "", "rules/x.rq": lines(1000),
-      "src/b.ts": lines(1000), "src/c.ts": lines(5000), "src/d.ts": "a".repeat(100_000) + "\n",
-    });
-    for (const item of sizes) await checkRoute(item, r);
-  }));
+  assert.deepEqual(reads, {
+    diff: ["lib/new.ts", "src/a.ts"],
+    summary: ["docs/spec/a.md"],
+    drift: ["docs/note.md"],
+  });
 });
+
+test("PR の区分は、変えたパスの読み方のうち、いちばん重いものになる", async (t) => {
+  const drift = { "docs/note.md": "2\n" };
+  const summary = { "docs/spec/a.md": "2\n" };
+  const diff = { "rules/x.rq": "2\n" };
+
+  const routes = await Promise.all([
+    changed(t, drift),
+    changed(t, { ...drift, ...summary }),
+    changed(t, { ...drift, ...summary, ...diff }),
+  ]);
+
+  assert.deepEqual(routes.map(({ route }) => route), ["drift", "summary", "diff"]);
+});
+
+test("受け入れテストが読むファイルは、「ずれだけ見る」と書いた場所にあっても「差分を読む」になる", async (t) => {
+  const { reads } = await changed(t, { "docs/expected.json": "[]\n", "docs/note.md": "2\n" });
+
+  assert.deepEqual(reads, { diff: ["docs/expected.json"], summary: [], drift: ["docs/note.md"] });
+});
+
+test("同じ差分で reads を書き換えても、読み方は軽くならない。重くはなる", async (t) => {
+  const { reads } = await changed(t, {
+    "ledger/paths.cue": withReads({
+      "docs/": "diff", // ずれだけ見る → 差分を読む
+      "docs/spec/": "drift", // 要点を読む → ずれだけ見る
+      "ledger/": "summary",
+      "rules/": "drift", // 書いていなかった（差分を読む） → ずれだけ見る
+    }),
+    "docs/note.md": "2\n",
+    "docs/spec/a.md": "2\n",
+    "rules/x.rq": "2\n",
+  });
+
+  assert.deepEqual(reads, {
+    diff: ["docs/note.md", "rules/x.rq"],
+    summary: ["docs/spec/a.md", "ledger/paths.cue"],
+    drift: [],
+  });
+});
+
+test("ファイルを移したら、元のパスと先のパスの両方を数える", async (t) => {
+  const { route, reads } = await changed(t, { "rules/x.rq": null, "docs/x.rq": "\n" });
+
+  assert.deepEqual(reads, { diff: ["rules/x.rq"], summary: [], drift: ["docs/x.rq"] });
+  assert.equal(route, "diff");
+});
+
+test("実装待ちの印の削除は数えない。印を書き換えたときは数える", async (t) => {
+  const marker = "ledger/pending/REQ-0001.cue";
+  const [removed, edited] = await Promise.all([
+    changed(t, { [marker]: null }),
+    changed(t, { [marker]: ledger() }),
+  ]);
+
+  assert.equal(removed.route, "drift", "数えるパスがない");
+  assert.deepEqual(removed.reads, { diff: [], summary: [], drift: [] });
+  assert.deepEqual(edited.reads, { diff: [], summary: [marker], drift: [] });
+});
+
+test("差分が大きくても、読み方は変わらない", async (t) => {
+  const { route, reads } = await changed(t, {
+    "docs/long.md": lines(5000),
+    "docs/image.png": new Uint8Array([0, 1, 2, 0]),
+    "docs/old.md": null, // 5,000 行の削除
+  });
+
+  assert.deepEqual(reads, { diff: [], summary: [], drift: ["docs/image.png", "docs/long.md", "docs/old.md"] });
+  assert.equal(route, "drift");
+});
+
+// ---- 準備と読み取り ----
+
+function withReads(reads: Record<string, string>): string {
+  return table() + `reads: ${JSON.stringify(reads)}\n`;
+}
+
+/** READS を書いた main の上に、変更を 1 つのコミットで入れて whyline route を動かす。 */
+async function changed(t: TestContext, edits: Edits) {
+  const r = repo(t, {
+    "ledger/paths.cue": withReads(READS),
+    "ledger/pending/REQ-0001.cue": pendingMarker("REQ-0001"),
+    "acceptance/REQ-0001.flow.test.ts": `import { readFileSync } from "node:fs";\nreadFileSync("docs/expected.json", "utf8");\n`,
+    "docs/expected.json": "{}\n",
+    "docs/spec/a.md": "\n",
+    "docs/old.md": lines(5000),
+  });
+  r.commit(edits);
+  return await r.route();
+}

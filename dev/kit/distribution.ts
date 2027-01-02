@@ -16,10 +16,13 @@ export function distribution(packed?: { path: string }[]) {
   const apm = packed ? filesUnder("apm/.apm") : ["apm/"];
   const { rootDir, outDir }: { rootDir: string; outDir: string } = JSON.parse(readFileSync(project, "utf8")).compilerOptions;
   const source = join(dirname(project), rootDir), built = join(dirname(project), outDir);
-  const sources = new Set([...npm, ...apm].map(file => {
+  const sources = new Set([...npm, ...apm].flatMap(file => {
+    if (file === built) return [source + "/", "config/dependency-cruiser.mts", "config/layers/"];
     const inside = relative(built, file);
+    const config = /^config\/.+?(?=(?:\.d)?\.m[jt]s$)/.exec(inside)?.[0];
+    if (config) return [config + ".mts"];
     const path = inside.startsWith("..") ? file : join(source, inside).replace(/\.js$/, ".ts");
-    return !packed && !path.endsWith("/") && statSync(path).isDirectory() ? path + "/" : path;
+    return [!packed && !path.endsWith("/") && statSync(path).isDirectory() ? path + "/" : path];
   }));
   return { npm, apm, sources };
 }
