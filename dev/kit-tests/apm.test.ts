@@ -40,11 +40,11 @@ function consumer(t: TestContext) {
   return cwd;
 }
 
-function apm(cwd: string, args: string[]) {
+function apm(cwd: string, args: string[], env = {}) {
   const dir = dirname(cwd);
   const result = spawnSync("apm", args, {
     cwd, encoding: "utf8", timeout: 30_000,
-    env: { ...process.env, HOME: dir, APM_HOME: join(dir, "apm-home") },
+    env: { ...process.env, HOME: dir, APM_HOME: join(dir, "apm-home"), ...env },
   });
   assert.ifError(result.error);
   assert.equal(result.status, 0, `apm ${args.join(" ")} failed:\n${result.stdout}${result.stderr}`);
@@ -82,27 +82,35 @@ test("apm/ を APM で入れると、Claude Code と Codex の両方に、whylin
   }
 });
 
-test("導入手順 8 のとおりに動かすと、約束の文が AGENTS.md に入り、版を上げると替わり、利用者の文は残る", (t) => {
-  const cwd = consumer(t);
-  const promises = ".apm/instructions/whyline.instructions.md";
+// 導入手順 8 を動かすのも 1 回だけにする。
+const withPromises = join(base, "with-promises");
+function followStep8(cwd: string) {
   const step = readFileSync(join(source, ".apm/skills/whyline-start/SKILL.md"), "utf8").split("\n8. ")[1].split("\n9. ")[0];
   const block = (language: string) => step.match(new RegExp("^ {3}```" + language + "\\n([^]*?)^ {3}```$", "m"))?.[1].replace(/^ {3}/gm, "")
     ?? assert.fail(`手順 8 に ${language} の例がない`);
-  const markers = block("markdown");
   // 説明の文には頼らず、コードの書式で書かれた行、パス、コマンドだけを読む。
   const codes = [...step.matchAll(/`([^`\n]+)`/g)].map(m => m[1]);
   const importLine = codes.find(code => code.startsWith("@")) ?? assert.fail("手順 8 に CLAUDE.md へ足す行がない");
   const rule = codes.find(code => code.startsWith(".claude/")) ?? assert.fail("手順 8 に、なくなるはずのファイルがない");
   const [first, second, upgrade, ...others] = codes.flatMap(code => code.match(/^(?:mise exec -- )?apm (.+)$/)?.[1] ?? []);
   assert.deepEqual(others, [], "手順 8 に apm のコマンドが増えたら、ここでも動かす");
-  const read = (path: string) => readFileSync(join(cwd, path), "utf8");
+  if (!existsSync(withPromises)) {
+    installSkills(withPromises);
+    assert.ok(existsSync(join(withPromises, rule)), "APM が置く場所が変わったら、手順 8 のパスも直す");
+    appendFileSync(join(withPromises, "apm.yml"), block("yaml"));
+    writeFileSync(join(withPromises, "AGENTS.md"), `前の文\n${block("markdown")}後の文\n`);
+    writeFileSync(join(withPromises, "CLAUDE.md"), importLine + "\n");
+    for (const command of [first, second]) apm(withPromises, [command]);
+  }
+  cpSync(withPromises, cwd, { recursive: true });
+  return { importLine, rule, first, second, upgrade };
+}
 
-  installSkills(cwd);
-  assert.ok(existsSync(join(cwd, rule)), "APM が置く場所が変わったら、手順 8 のパスも直す");
-  appendFileSync(join(cwd, "apm.yml"), block("yaml"));
-  writeFileSync(join(cwd, "AGENTS.md"), `前の文\n${markers}後の文\n`);
-  writeFileSync(join(cwd, "CLAUDE.md"), importLine + "\n");
-  for (const command of [first, second]) apm(cwd, [command]);
+test("導入手順 8 のとおりに動かすと、約束の文が AGENTS.md に入り、版を上げると替わり、利用者の文は残る", (t) => {
+  const cwd = consumer(t);
+  const promises = ".apm/instructions/whyline.instructions.md";
+  const { importLine, rule, first, second, upgrade } = followStep8(cwd);
+  const read = (path: string) => readFileSync(join(cwd, path), "utf8");
   const check = (kit: string) => {
     const agents = read("AGENTS.md");
     assert.ok(agents.includes(readFileSync(join(kit, promises), "utf8").trim()));
@@ -122,6 +130,22 @@ test("導入手順 8 のとおりに動かすと、約束の文が AGENTS.md に
   for (const command of [upgrade, first, second]) apm(cwd, [command]);
   check(next);
   assert.doesNotMatch(read("AGENTS.md"), /whyline route/);
+});
+
+test("両方のエージェントに入れたリポジトリを CI でクローンし、サンプルのコメントにあるコマンドを動かすと、変わるファイルを残さずに配布物が入る", (t) => {
+  const cwd = consumer(t);
+  followStep8(cwd);
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "core.hooksPath=/dev/null", ...args], { cwd, encoding: "utf8" });
+  git(cwd, "add", "-A");
+  git(cwd, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "whyline");
+  const clone = join(dirname(cwd), "clone");
+  git(cwd, "clone", "-q", "--no-local", cwd, clone);
+
+  const sample = readFileSync(join(source, "config/layers/example.test.ts"), "utf8");
+  const command = sample.match(/^\/\/ .*CI でも、検査の前に (?:mise exec -- )?apm (.+) を実行/m)?.[1] ?? assert.fail("サンプルのコメントに、CI で動かすコマンドがない");
+  apm(clone, command.split(" "), { CI: "true" });
+  assert.ok(existsSync(join(clone, "apm_modules")));
+  assert.equal(git(clone, "status", "--porcelain"), "");
 });
 
 test("whyline-start の手順のとおりに導入すると ESM に切り替わり、新しく clone して npm ci したあとも、import.meta を使う実装待ちのテストまで検査が通る", async (t) => {
