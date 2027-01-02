@@ -3,8 +3,9 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { repo, table } from "./path-rows.ts";
-import { lines, type Edits } from "./route.ts";
-import { ledger, pendingMarker } from "./run.ts";
+import type { Edits } from "../test-support/commit.ts";
+import { lines } from "./route.ts";
+import { ledger, pendingMarker } from "../test-support/run.ts";
 
 const READS = { "docs/": "drift", "docs/spec/": "summary", "ledger/": "summary" };
 

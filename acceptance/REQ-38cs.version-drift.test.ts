@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { GOAL, GROUP, KIT, REQ, apmLock, assertClean, check, cliCopy, ledger, makeRepo, violations } from "./run.ts";
+import { GOAL, GROUP, KIT, REQ, apmLock, assertClean, check, cliCopy, ledger, makeRepo, violations } from "../test-support/run.ts";
 
 const CLI = "1.4.0";
 const OLDER = "1.3.2";

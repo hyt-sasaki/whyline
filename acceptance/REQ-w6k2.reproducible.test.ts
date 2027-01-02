@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { GOAL, KIT, GROUP, decides, ledger, makeRepo } from "./run.ts";
+import { GOAL, KIT, GROUP, decides, ledger, makeRepo } from "../test-support/run.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trimEnd();
 

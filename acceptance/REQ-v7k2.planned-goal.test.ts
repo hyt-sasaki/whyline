@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
+import { GOAL, assertClean, check, ledger, makeRepo, violations } from "../test-support/run.ts";
 
 const planned = (fields: string) =>
   `nodes: "GOAL-0002": {kind: "Goal", title: "次の段階", status: "planned", metric: "m", budget: "b"${fields}}`;

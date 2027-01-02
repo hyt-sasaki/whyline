@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { test } from "node:test";
-import { GOAL, REQ, GROUP, KIT, assertClean, check, ledger, makeRepo, req, spec, violations } from "./run.ts";
+import { GOAL, REQ, GROUP, KIT, assertClean, check, ledger, makeRepo, req, spec, violations } from "../test-support/run.ts";
 
 function run(...lines: string[]) {
   return check(makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, ...lines) }));

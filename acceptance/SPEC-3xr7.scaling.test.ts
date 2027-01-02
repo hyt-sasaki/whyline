@@ -6,7 +6,7 @@ import { cpSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fitness } from "./fitness.ts";
-import { KIT, tempDir } from "./run.ts";
+import { KIT, tempDir } from "../test-support/run.ts";
 
 test("要件が 2 倍に増えても、whyline check の CPU 時間は 2.5 倍までに収まる", (t) => {
   const ledger = ledgerCopy();

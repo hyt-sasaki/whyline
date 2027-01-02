@@ -1,7 +1,7 @@
 // SPEC-rjm1: pending rows, then violations, then the last line with their counts and the rules (check) or tests (test).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, GROUP, REQ, TESTED, check, decides, ledger, makeRepo, pendingMarker, req, runTests, violations, type Run } from "./run.ts";
+import { GOAL, GROUP, REQ, TESTED, check, decides, ledger, makeRepo, pendingMarker, req, runTests, violations, type Run } from "../test-support/run.ts";
 
 const lastLine = (run: Run) => JSON.parse(run.lines.at(-1) ?? "{}") as Record<string, number>;
 const verdicts = (run: Run) => violations(run).map(({ verdict }) => verdict);

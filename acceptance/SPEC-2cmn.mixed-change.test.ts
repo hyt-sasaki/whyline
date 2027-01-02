@@ -9,8 +9,9 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { test } from "node:test";
-import { commit, whyline } from "./route.ts";
-import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, pendingMarker, violations } from "./run.ts";
+import { commit } from "../test-support/commit.ts";
+import { whyline } from "./route.ts";
+import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, pendingMarker, violations } from "../test-support/run.ts";
 
 const PATHS = ledger(
   `paths: "rules/": "check"`,

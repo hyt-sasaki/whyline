@@ -3,7 +3,7 @@
 // When check exits 2 is up to the REQs that state the conditions (SPEC-zdez), and their tests check it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, REQ, GROUP, check, decides, ledger, makeRepo, violations, type Run } from "./run.ts";
+import { GOAL, REQ, GROUP, check, decides, ledger, makeRepo, violations, type Run } from "../test-support/run.ts";
 
 function assertSummary(run: Run, count: number) {
   // どの項目を持つかは SPEC-rjm1 のテストが確かめる。

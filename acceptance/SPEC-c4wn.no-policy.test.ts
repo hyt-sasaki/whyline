@@ -1,7 +1,7 @@
 // SPEC-c4wn: with no policy/, whyline check says on stderr that the project chose no command rules.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { check } from "./run.ts";
+import { check } from "../test-support/run.ts";
 import { product } from "./shell.ts";
 
 test("policy/ がないときだけ、whyline check がコマンドのルールを選んでいないと知らせる", (t) => {

@@ -4,8 +4,9 @@ import { execFileSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { commit, whyline } from "./route.ts";
-import { GOAL, REQ, GROUP, ledger, makeRepo, violations } from "./run.ts";
+import { commit } from "../test-support/commit.ts";
+import { whyline } from "./route.ts";
+import { GOAL, REQ, GROUP, ledger, makeRepo, violations } from "../test-support/run.ts";
 
 const PATHS = ledger(`paths: "ledger/": "contract"`, `paths: "config/": "check"`, `paths: "src/": "impl"`);
 

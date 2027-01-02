@@ -311,8 +311,9 @@ test("check:deps と Oxlint が、外部の読み込みと再公開、フォル�
     ["acceptance/task.test.ts", 'import "../dev/tasks/a/use.ts"', "ほかでも使う処理を、" + own],
     [".github/workflows/task.ts", 'import "../../dev/tasks/a/use.ts"', "ほかでも使う処理を、" + own],
     ["task.config.ts", 'import "./dev/tasks/a/use.ts"', "ほかでも使う処理を、" + own],
-    ["test-support/up.ts", 'import "../acceptance/run.ts"', only("test-support/", "同じ場所の中だけ")],
-    ["dev/tasks/a/weekly.ts", 'import "../../../acceptance/run.ts"', "acceptance/ は、dev/ のテストではないファイルから使わない。両方で使う処理は、どちらからも使える場所に移す。"],
+    ["test-support/up.ts", 'import "../acceptance/route.ts"', only("test-support/", "同じ場所の中だけ")],
+    ["dev/tasks/a/weekly.ts", 'import "../../../acceptance/route.ts"', only("dev/tasks/", " dev/modules/、src/kernel/、.github/workflows/")],
+    ["dev/kit-tests/route.test.ts", 'import "../../acceptance/route.ts"', only("dev/kit-tests/", " dev/modules/、dev/tasks/kit/、src/")],
     ["dev/tasks/a/daily.ts", 'import "../../../test-support/run.ts"', "test-support/ は、dev/ のテストではないファイルから使わない。両方で使う処理は、どちらからも使える場所に移す。"],
     ["dev/tasks/a/suite.ts", 'import "./ignored.test.ts"', "使う処理を、テストではないファイルに移す"],
     ["fixtures/suite.ts", 'import "../dev/tasks/a/ignored.test.ts"', "使う処理を、テストではないファイルに移す"],
@@ -339,15 +340,15 @@ test("check:deps と Oxlint が、外部の読み込みと再公開、フォル�
   put("src/kernel/graph.ts", 'import "oxigraph"');
   put("dev/modules/github/tool.ts", 'import "marked"; import "child_process";');
   put("apm/.apm/hooks/new.cjs", 'require("node:child_process")');
-  for (const file of ["acceptance/run.ts", "test-support/run.ts", ".agents/hook.mjs", ".claude/hook.cjs", "dev/tasks/a/ignored.test.ts"]) {
+  for (const file of ["acceptance/route.ts", "test-support/run.ts", ".agents/hook.mjs", ".claude/hook.cjs", "dev/tasks/a/ignored.test.ts"]) {
     put(file, 'import "node:https"; import "unbash"; import "node:child_process"; export * from "node:fs";');
   }
-  put("acceptance/use.test.ts", 'import "./run.ts"; import "../test-support/run.ts"; import "../dev/modules/external/use.ts"; import "../src/external/use.ts";');
+  put("acceptance/use.test.ts", 'import "./route.ts"; import "../test-support/run.ts"; import "../dev/modules/external/use.ts"; import "../src/external/use.ts";');
   put("dev/modules/roadmap/inner.ts", "export {};");
   put("dev/modules/roadmap/public.ts", 'export * from "./inner.ts"');
   put("dev/tasks/kit/use.ts", "export {};");
   put("dev/kit-tests/use.ts", 'import "../modules/github/tool.ts"; import "../modules/roadmap/public.ts"; import "../tasks/kit/use.ts"; import "../modules/external/use.ts"; import "../../src/external/use.ts";');
-  put("dev/kit-tests/run.test.ts", 'import "../../acceptance/run.ts"; import "../../test-support/run.ts"; import "../../root.ts";');
+  put("dev/kit-tests/run.test.ts", 'import "../../test-support/run.ts"; import "../../root.ts";');
   put("dev/tasks/a/use.ts", 'import "./same.ts"; import "../../modules/external/use.ts"; import "../../modules/roadmap/public.ts"; import "../../../src/kernel/graph.ts"; import "../../../.github/workflows/use.ts";');
   put("dev/tasks/a/same.ts", "export {};");
   put("fixtures/use.ts", 'import "../src/kernel/graph.ts"');

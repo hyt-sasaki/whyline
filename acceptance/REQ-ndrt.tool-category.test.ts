@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseSync, Visitor, type Node } from "oxc-parser";
 import { nodePermissions, type ToolMeta } from "../src/kernel/permissions.ts";
-import { KIT, makeRepo } from "./run.ts";
+import { KIT, makeRepo } from "../test-support/run.ts";
 
 const CATEGORIES = ["guard", "check", "derive", "generate", "query", "effect", "glue"];
 const TOOLS = join(KIT, "src/tools");

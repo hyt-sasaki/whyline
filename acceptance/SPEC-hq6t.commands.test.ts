@@ -7,7 +7,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { hookGroups } from "../dev/modules/external/agent-hooks.ts";
-import { KIT, kitCopy, pathWithoutCue } from "./run.ts";
+import { KIT, kitCopy, pathWithoutCue } from "../test-support/run.ts";
 import { guard, product, reason } from "./shell.ts";
 
 const deny = (program: string, message: string) => `package policy

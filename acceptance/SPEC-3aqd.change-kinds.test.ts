@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { TABLE, repo, table, type Rows } from "./path-rows.ts";
-import type { Edits } from "./route.ts";
-import { ledger, pendingMarker } from "./run.ts";
+import type { Edits } from "../test-support/commit.ts";
+import { ledger, pendingMarker } from "../test-support/run.ts";
 
 const KINDS: Rows = { "src/": "product", "src/spec/": "spec", "ledger/": "spec", "rules/x.rq": "product" };
 const kinds = (rows: Rows) => ({ [TABLE]: table({}, rows) });

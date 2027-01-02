@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { query, reqs } from "./query.ts";
-import { ledger, makeRepo } from "./run.ts";
+import { ledger, makeRepo } from "../test-support/run.ts";
 
 const goal = (id: string) => `nodes: "${id}": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"}`;
 const req = (id: string, statement = "s") =>

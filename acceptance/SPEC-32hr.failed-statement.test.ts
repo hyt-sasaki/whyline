@@ -1,7 +1,7 @@
 // SPEC-32hr: the violation of a failed acceptance test has the sentence of the REQ or SPEC it belongs to.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, GROUP, REQ, failing, ledger, makeRepo, runTests, violations } from "./run.ts";
+import { GOAL, GROUP, REQ, failing, ledger, makeRepo, runTests, violations } from "../test-support/run.ts";
 
 test("受け入れテストが失敗すると、message にその要件か仕様の文が入る", () => {
   const nodes = [

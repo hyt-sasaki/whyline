@@ -1,7 +1,7 @@
 // SPEC-4vjv: a file that only a workflow's run: line calls is on neither side; naming it check in ledger/paths.cue puts it on the check side.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assertClean, violations } from "./run.ts";
+import { assertClean, violations } from "../test-support/run.ts";
 import { TABLE, repo, table } from "./path-rows.ts";
 
 const BASE = {

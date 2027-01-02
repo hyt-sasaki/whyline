@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { KIT, tempDir } from "./run.ts";
+import { KIT, tempDir } from "../test-support/run.ts";
 import { product, runTest, type Changes } from "./product.ts";
 
 /** The sample's settings with one of its rules taken out. */

@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { before, test } from "node:test";
-import { KIT, cliCopy, makeRepo } from "./run.ts";
+import { KIT, cliCopy, makeRepo } from "../test-support/run.ts";
 
 // まだどこにも書かれていないバージョン。雛形に値を書き写していれば、ここで食い違う。
 const CLI = "1.4.0";

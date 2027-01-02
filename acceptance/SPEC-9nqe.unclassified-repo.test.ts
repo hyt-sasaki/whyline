@@ -5,7 +5,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { TABLE } from "./path-rows.ts";
-import { GOAL, GROUP, REQ, assertClean, check, ledger, makeRepo } from "./run.ts";
+import { GOAL, GROUP, REQ, assertClean, check, ledger, makeRepo } from "../test-support/run.ts";
 
 const CLASSES = [`paths: "ledger/": "contract"`, `paths: "src/": "impl"`];
 const KINDS = `kinds: "src/": "product"`;

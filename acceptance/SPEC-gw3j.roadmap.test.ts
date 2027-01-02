@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ledger, makeRepo, pendingMarker } from "./run.ts";
+import { ledger, makeRepo, pendingMarker } from "../test-support/run.ts";
 import { query } from "./query.ts";
 
 const goal = (id: string, status: string, extra = "") =>

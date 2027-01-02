@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { KIT, makeRepo } from "./run.ts";
+import { KIT, makeRepo } from "../test-support/run.ts";
 
 test("whyline init をもう一度実行すると、足りないファイルだけが戻り、ほかのファイルは変わらない", (t) => {
   const repo = makeRepo({ "README.md": "# product\n" });

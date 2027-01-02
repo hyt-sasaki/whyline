@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { GOAL, GROUP, KIT, REQ, apmLock, assertClean, check, ledger, makeRepo, violations } from "./run.ts";
+import { GOAL, GROUP, KIT, REQ, apmLock, assertClean, check, ledger, makeRepo, violations } from "../test-support/run.ts";
 
 const PROMISE_FILE = ".apm/instructions/whyline.instructions.md";
 const PROMISE = readFileSync(join(KIT, "apm", PROMISE_FILE), "utf8").trim();

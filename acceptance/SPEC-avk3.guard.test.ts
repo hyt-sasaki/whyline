@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { test } from "node:test";
 import { hookAnswer, hookGroups } from "../dev/modules/external/agent-hooks.ts";
-import { GOAL, GROUP, KIT, REQ, kitCopy, ledger, makeRepo, pathWithoutCue, pendingMarker } from "./run.ts";
+import { GOAL, GROUP, KIT, REQ, kitCopy, ledger, makeRepo, pathWithoutCue, pendingMarker } from "../test-support/run.ts";
 
 // 実装側（src/）の変更をコミットしたブランチ。状態を変えない場面は、これを使い回す。
 const implementation = newBranch();

@@ -6,9 +6,6 @@ import { join } from "node:path";
 import { GOAL, KIT, REQ, GROUP, ledger, makeRepo, pendingMarker, type Run } from "../test-support/run.ts";
 import { commit, git, type Edits } from "../test-support/commit.ts";
 
-// import を test-support/ に替えたら消す（#535 の作業 2）。
-export { commit, type Edits } from "../test-support/commit.ts";
-
 export const lines = (count: number) => "a\n".repeat(count);
 export const paths = (rules: string) => ledger(
   `paths: "rules/": "${rules}"`,

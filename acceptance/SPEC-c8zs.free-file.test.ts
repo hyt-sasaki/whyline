@@ -2,7 +2,7 @@
 // It happened with README.md: a test that writes a README.md in a temp directory made the repository's own one check side.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assertClean, violations } from "./run.ts";
+import { assertClean, violations } from "../test-support/run.ts";
 import { TABLE, repo, table } from "./path-rows.ts";
 
 const FREE = { "README.md": "free", "docs/guide.md": "free", "fmt.ts": "free" };

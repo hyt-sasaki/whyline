@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import type { TestContext } from "node:test";
-import { GOAL, REQ, GROUP, ledger, makeRepo } from "./run.ts";
-import { commit, whyline, type Edits } from "./route.ts";
+import { GOAL, REQ, GROUP, ledger, makeRepo } from "../test-support/run.ts";
+import { commit, type Edits } from "../test-support/commit.ts";
+import { whyline } from "./route.ts";
 
 export const TABLE = "ledger/paths.cue";
 export type Rows = Record<string, string>;

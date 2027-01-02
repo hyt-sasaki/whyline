@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { test } from "node:test";
-import { KIT } from "./run.ts";
+import { KIT } from "../test-support/run.ts";
 import { TABLE, repo, table } from "./path-rows.ts";
 
 test("ledger/paths.cue は、実装側を変えたあとでも編集でき、編集しても、どちらの側を変えたことにもならない", (t) => {

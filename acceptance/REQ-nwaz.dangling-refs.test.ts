@@ -2,7 +2,7 @@
 // both inside the ledger and from the filenames of acceptance tests.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, spec, violations, type Run } from "./run.ts";
+import { GOAL, REQ, GROUP, assertClean, check, ledger, makeRepo, spec, violations, type Run } from "../test-support/run.ts";
 
 /** The run has a REQ-nwaz violation that names the missing ID. */
 function reportsMissing(run: Run, missing: string) {

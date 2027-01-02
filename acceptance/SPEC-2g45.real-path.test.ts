@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { tempDir } from "./run.ts";
+import { tempDir } from "../test-support/run.ts";
 import { chosen, each, guard, product, reason } from "./shell.ts";
 
 test("rm -rf の行き先が外かを、リンクをたどった実体の場所で決める", async (t) => {

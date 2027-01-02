@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { TestContext } from "node:test";
-import { KIT, makeRepo } from "./run.ts";
+import { KIT, makeRepo } from "../test-support/run.ts";
 
 /** Where `apm install` puts the settings in a product. */
 export const SETTINGS = "apm_modules/hyt-sasaki/whyline/apm/config";

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { cli, makeRepo } from "./run.ts";
+import { cli, makeRepo } from "../test-support/run.ts";
 
 type Result = { created: string[]; kept: string[]; next_step: string };
 function init(repo: string): Result {

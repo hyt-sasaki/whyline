@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { hookAnswer } from "../dev/modules/external/agent-hooks.ts";
 import { AGENTS, hooksFor, runHook } from "./edit-hook.ts";
-import { GOAL, check, decides, kitCopy, ledger, pathWithoutCue, violations } from "./run.ts";
+import { GOAL, check, decides, kitCopy, ledger, pathWithoutCue, violations } from "../test-support/run.ts";
 import { inTime } from "../test-support/hook-in-time.ts";
 import { LATE } from "../src/external/agent-hook.ts";
 

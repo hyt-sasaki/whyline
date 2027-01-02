@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { commit, whyline } from "./route.ts";
-import { GOAL, GROUP, KIT, ledger, makeRepo, mise, REQ, req } from "./run.ts";
+import { commit } from "../test-support/commit.ts";
+import { whyline } from "./route.ts";
+import { GOAL, GROUP, KIT, ledger, makeRepo, mise, REQ, req } from "../test-support/run.ts";
 
 test("mise run ci は検査を動かし、通ったときだけレビューの区分を標準出力に出す", async () => {
   const dir = makeRepo({ ".gitignore": "node_modules/\n" });

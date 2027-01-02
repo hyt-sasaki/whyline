@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { KIT, decides, ledger, mise, pendingMarker } from "./run.ts";
+import { KIT, decides, ledger, mise, pendingMarker } from "../test-support/run.ts";
 
 test("受け入れテストが落ちるか、実装待ちの印を消し忘れていると、mise run check が止まる", (t) => {
   const sandbox = mise(KIT, "run", "sandbox", "--keep");

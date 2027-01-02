@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assertClean, check, ledger, makeRepo, violations } from "./run.ts";
+import { assertClean, check, ledger, makeRepo, violations } from "../test-support/run.ts";
 
 const run = (fields: string) => check(makeRepo({
   "ledger/goals.cue": ledger(`nodes: "GOAL-0001": {kind: "Goal", title: "g", status: "active", metric: "m", budget: "b"${fields}}`),

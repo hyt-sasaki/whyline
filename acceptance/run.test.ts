@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assertClean } from "./run.ts";
+import { assertClean } from "../test-support/run.ts";
 
 test("違反が表示されなくても、終了コードが 0 でなければ assertClean が落ちる", () => {
   const clean = { status: 0, lines: ['{"rules":1,"violations":0}'], stderr: "" };

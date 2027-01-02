@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { KIT, ledger, tempDir } from "./run.ts";
+import { KIT, ledger, tempDir } from "../test-support/run.ts";
 
 // A rule that reports every Goal titled "bad".
 const RULE = `PREFIX : <urn:harness:>
