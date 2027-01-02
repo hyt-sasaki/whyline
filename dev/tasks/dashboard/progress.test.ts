@@ -204,13 +204,15 @@ test("未接続の仕様は 1 件。未決なら検査があっても未完で�
   const files = ["a.test.ts", "single.test.ts", "shared.test.ts", "extra.test.ts"];
   for (const mark of ["undecided", "may"] as const) {
     const items = { a, single: spec, shared: { ...spec, mark, serves: ["a"] }, extra: { ...spec, mark } };
-    const reqs = requirements({ items, waiting: { shared: mark === "may" } }, files, "", assignments);
+    const reqs = requirements({ items, waiting: {} }, files, "", assignments);
     assert.deepEqual(count(reqs), mark === "may" ? { counted: 2, reqTotal: 2 } : { counted: 1, reqTotal: 3 });
     assert.equal(reqs.length, 4, "地図には仕様も残す");
+    const waiting = requirements({ items, waiting: { shared: true } }, files, "", assignments);
+    assert.deepEqual(count(waiting).counted, 1, "自由でも、作ると決めて実装待ちなら、つながる要件は終わらない");
   }
 });
 
-test("同じ GOAL で人が確かめた manual だけを分数、棒、地図に加える", () => {
+test("どれかの目的に人が確かめた記録がある manual だけを、分数、棒、地図に加える", () => {
   const f = mapFixture();
   const goal = "GOAL-9bj3";
   const manual = { kind: "Req", goal, statement: "例", verify: "manual" } as const;
@@ -222,13 +224,13 @@ test("同じ GOAL で人が確かめた manual だけを分数、棒、地図に
   } as const;
   f.project.requirements = requirements({ items, waiting: { waiting: true } }, ["rules/unchecked.rq"], "", f.project.assignments);
   assert.deepEqual(f.project.requirements.map(r => r.state),
-    ["confirmed", "manual", "manual", "pending", "untested", "untested"]);
+    ["confirmed", "manual", "confirmed", "pending", "untested", "untested"]);
   const page = html(dashboard(f.api, now, f.project));
   const m1 = page.match(/data-stage="M1">([^]*?)<\/article>/)![1];
-  assert.ok(m1.includes(">1 / 6 REQ<"));
-  assert.ok(m1.includes(`class="rm-fill" style="width:${1 / 6 * 100}%"`));
-  assert.match(page, /M1-confirmed cap-cell passed"><span><b>1 件<\/b> 人が確かめた/);
-  assert.match(page, /M1-manual cap-cell manual"><span><b>2 件<\/b> 手動確認/);
+  assert.ok(m1.includes(">2 / 6 REQ<"));
+  assert.ok(m1.includes(`class="rm-fill" style="width:${2 / 6 * 100}%"`));
+  assert.match(page, /M1-confirmed cap-cell passed"><span><b>2 件<\/b> 人が確かめた/);
+  assert.match(page, /M1-manual cap-cell manual"><span><b>1 件<\/b> 手動確認/);
 });
 
 test("印、手動、検査ファイル、目的と入口、未テストの順に決める。サブコマンドも区別する", () => {

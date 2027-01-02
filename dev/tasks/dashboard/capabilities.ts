@@ -66,7 +66,7 @@ export function capabilities({ board, requirements, assignments, head, check }: 
     const rows = reqs.map(r => {
       const [label, tone] = names[r.state];
       const evidence = r.files.map(file => `<code>${escape(file)}</code>`);
-      if (r.state === "confirmed") evidence.unshift(`<code>${escape(r.goal)}</code> の confirmed に記録`);
+      if (r.state === "confirmed") evidence.unshift("目的（GOAL）の <code>confirmed</code> に記録");
       return `<li class="cap-view ${filters(r).join(" ")}"><b>${escape(r.id)}</b> ・ ${escape(r.stage)}
         <span class="badge ${tone}">${label}</span><p>${escape(r.statement)}</p>
         <small>${evidence.join(" ") || "対応するテスト・規則のファイルなし"}</small></li>`;

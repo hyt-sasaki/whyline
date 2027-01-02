@@ -88,6 +88,7 @@ export function mapFixture() {
       id: `REQ-${stage}${String(i).padStart(3, "0")}`, goal, statement: `${goal} の要件 ${i + 1}`,
       state: i < tested ? "tested" : stage ? "planned" : "untested",
       files: i < tested ? [`acceptance/REQ-${stage}${String(i).padStart(3, "0")}.test.ts`] : [],
+      done: i < tested, own: i >= tested, specs: [],
     }))),
   };
   return { ...f, project };
@@ -101,7 +102,7 @@ export function capabilityFixture() {
     ({ kind: "Req", goal, statement, verify } as const);
   const items = {
     [active]: { kind: "Goal", status: "active", confirmed: ["REQ-bt3z", "REQ-qprx"] },
-    [planned]: { kind: "Goal", status: "planned", confirmed: ["REQ-amv5"] },
+    [planned]: { kind: "Goal", status: "planned" },
     [empty]: { kind: "Goal", status: "planned" },
     "GOAL-d61y": { kind: "Goal", status: "planned" },
     "SPEC-2cmn": req("同じ差分で両方のパスを変えたことを検出する"),
@@ -109,7 +110,7 @@ export function capabilityFixture() {
     "REQ-26ed": req("状態遷移を読み取る", planned),
     "REQ-f8py": req("テストのない要件を検出する", active, "rule"),
     "REQ-bt3z": req("初期化した状態を読む", active, "manual"),
-    "REQ-amv5": req("別の目的にだけ記録がある", active, "manual"),
+    "REQ-amv5": req("人が確かめる", active, "manual"),
     "REQ-vvf7": req("まだ記録がない", active, "manual"),
     "REQ-qprx": req("記録があっても実装待ち", active, "manual"),
     "REQ-w9qt": req("雛形に設定をコピーしない"),

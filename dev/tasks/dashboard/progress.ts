@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import { basename, join, normalize } from "node:path";
 import { ledgerFiles } from "../../../src/kernel/ledger-files.ts";
+import { requirementStates } from "../../../src/kernel/requirement-state.ts";
 import { readCue } from "../../modules/external/cue.ts";
 import { git } from "../../modules/external/git.ts";
 import { whylineUsage } from "../../modules/external/whyline-usage.ts";
@@ -17,6 +18,11 @@ export type Requirement = Spec & {
   statement: string;
   files: string[];
   state: "pending" | "manual" | "confirmed" | "tested" | "planned" | "untested";
+  /** 要件と、つながる仕様のすべてに、やることが残っていない。 */
+  done: boolean;
+  /** つながる仕様のほかに、要件自身にもやることが残っている。 */
+  own: boolean;
+  specs: string[];
 };
 export type Project = {
   // テストだけが渡す。省くと定義ファイルの状態を使う。
@@ -29,26 +35,12 @@ export type Project = {
   limits: LimitTrend[];
 };
 
-function verified(r: Requirement) {
-  return r.mark !== "undecided" && (r.state === "tested" || r.state === "confirmed");
-}
-
-// 分数と「残りの要件」の両方が、ここで求めた残りを使う。own は、要件自身が残っているかどうか。
+// 分数と「残りの要件」の両方が、ここで求めた残りを使う。
 function judge(reqs: Requirement[], goal?: string) {
-  // 別の目的の仕様や、複数の要件に共通する仕様もある。目的で絞る前に、要件ごとにまとめる。
-  const specs = new Map<string, Requirement[]>();
-  for (const spec of reqs) {
-    if (spec.mark === "may") continue;
-    for (const id of spec.serves ?? []) specs.set(id, [...specs.get(id) ?? [], spec]);
-  }
   const units = reqs.filter(r => (goal === undefined || r.goal === goal) && !r.serves?.length && r.mark !== "may");
-  const rest = units.flatMap(requirement => {
-    const linked = specs.get(requirement.id);
-    // 仕様で確かめる要件には専用の検査ファイルを求めない。自身の実装待ちや手動確認は残る。
-    const own = requirement.state === "pending" || requirement.state === "manual" || !linked && !verified(requirement);
-    const unfinished = (linked ?? []).filter(spec => !verified(spec));
-    return own || unfinished.length ? [{ requirement, own, specs: unfinished }] : [];
-  });
+  // 別の目的の仕様もつながるので、目的で絞る前の一覧から探す。
+  const rest = units.filter(r => !r.done).map(requirement =>
+    ({ requirement, own: requirement.own, specs: reqs.filter(spec => !spec.done && requirement.specs.includes(spec.id)) }));
   return { units, rest };
 }
 export const remaining = (reqs: Requirement[], goal: string) => judge(reqs, goal).rest;
@@ -111,21 +103,25 @@ type Ledger = {
 };
 
 export function requirements({ items, waiting }: Ledger, paths: string[], usage: string, { entries, places }: Assignments): Requirement[] {
-  const filesById = Map.groupBy(paths, path => basename(path).split(".")[0]);
+  // 過去の Spec は要件を束ねる見出しで、goal を持たない。
+  const nodes = Object.entries(items).flatMap(([id, item]) => item.kind === "Spec" && !("goal" in item) ? [] : [{ id, ...item }]);
+  const waitingIds = new Set(Object.keys(waiting).filter(id => waiting[id]));
+  const rows = new Map(requirementStates(nodes, waitingIds, paths.toSorted().map(path => ({ path, req: basename(path).split(".")[0] })))
+    .map(row => [row.id, row]));
   // 「whyline query impact」があっても「whyline query roadmap」があるとは限らない。
   const commands = [...usage.matchAll(/\bwhyline [\w-]+(?: [\w-]+)*/g)].map(match => match[0]);
-  return Object.entries(items).flatMap(([id, item]) => {
-    // 過去の Spec は要件を束ねる見出しで、goal を持たない。
-    if (!("goal" in item)) return [];
-    const { goal, statement, serves, mark } = item;
+  return nodes.flatMap(item => {
+    const row = rows.get(item.id);
+    if (!row || !("goal" in item)) return [];
+    const { id, goal, statement, done, specs, tests: files } = row;
     const parent = items[goal];
     const entry = places.get(id)?.entry;
     const absent = entry !== undefined && entries.get(entry) === "cli" && !commands.includes(entry);
-    const files = (filesById.get(id) ?? []).sort();
-    const manual = parent?.kind === "Goal" && parent.confirmed?.includes(id) ? "confirmed" : "manual";
-    const state = waiting[id] ? "pending" : item.verify === "manual" ? manual : files.length ? "tested" :
+    // 地図は、決まっていない仕様にもテストの有無を示す。テストがなければ、作り始めていないものを「未実装」とする。
+    const state = row.state === "pending" || row.state === "manual" || row.state === "confirmed" ? row.state : files.length ? "tested" :
       parent?.kind !== "Goal" || parent.status !== "active" || absent ? "planned" : "untested";
-    return [{ id, goal, statement, files, state, serves, mark }];
+    const own = row.state === "pending" || row.state === "undecided" || row.state === "manual" || row.state === "untested";
+    return [{ id, goal, statement, files, state, done, own, specs, serves: item.serves, mark: item.mark }];
   });
 }
 
