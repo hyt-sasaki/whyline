@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readCue } from "../../modules/external/cue.ts";
 import { changedFiles, extractArchive, gitOutput, mergeBase } from "../../modules/external/git.ts";
-import { compareEntries, interfaceOf, type Entries, type EntryDiff } from "./interface.ts";
-import { checksLevel, decisionsLevel, interfaceLevel, map } from "./map.ts";
+import { commands, compareEntries, declarations, interfaceOf, type Entries, type EntryDiff } from "./interface.ts";
+import { behaviorLevel, checksLevel, decisionsLevel, interfaceLevel, map } from "./map.ts";
 import { headings, lostChecks, pendingMarker, weakened, type Change } from "./weakened.ts";
 
 // 利用者に渡す文、ひな型、ルール、共有の設定。中身の意味は機械では読めないので、変えた量だけを出す。
@@ -72,24 +72,28 @@ export function summary(base: string, head: string, asMap = false): string {
   const from = mergeBase(base, head);
   using tmp = mkdtempDisposableSync(join(tmpdir(), "whyline-summary-"));
   const { before, after, changes } = readChanges(from, head, tmp.path);
-  const numbers = gitOutput(["diff", "--no-ext-diff", "--no-renames", "--numstat", from, head, "--", ...delivered]).trimEnd();
-  const sent = numbers.split("\n").filter(Boolean).map(line => {
+  const numbers = gitOutput(["diff", "--no-ext-diff", "--no-renames", "--numstat", "-z", from, head, "--", ...delivered]);
+  const sent = new Map(numbers.split("\0").filter(Boolean).map((line): [string, string] => {
     const [plus, minus, path] = line.split("\t");
-    return `${path}（+${plus} −${minus} 行）`;
-  });
+    return [path, `${path}（+${plus} −${minus} 行）`];
+  }));
   // 実装する PR は台帳の文を変えない。何を実装したかは、外した印の ID で見せる。
   const done = [...changes].flatMap(([path, change]) => change.after === undefined && pendingMarker.exec(path)?.[1] || []);
-  if (asMap) return map({
-    interface: () => {
-      const now = interfaceOf(after);
-      return interfaceLevel(compareEntries(interfaceOf(before), now), [...now.keys()], sent);
+  if (asMap) return map(changes.keys(), [
+    () => {
+      const now = commands(after);
+      return interfaceLevel(compareEntries(commands(before), now), [...now.keys()], sent, changes);
     },
-    checks: () => checksLevel(changes, gitOutput(["ls-tree", "-r", "-z", "--name-only", head]).split("\0").filter(Boolean), weakened(changes)),
-    decisions: () => {
+    () => {
+      const now = declarations(after);
+      return behaviorLevel(compareEntries(declarations(before), now), now.size);
+    },
+    () => checksLevel(changes, gitOutput(["ls-tree", "-r", "-z", "--name-only", head]).split("\0").filter(Boolean), weakened(changes)),
+    () => {
       const [old, now] = [nodes(before), nodes(after)];
-      return decisionsLevel(compareEntries(old, now), [...old.keys()], [...now.keys()], done);
+      return decisionsLevel(compareEntries(old, now), [...old.keys()], [...now.keys()], done, changes);
     },
-  });
+  ]);
   return [
     `比べたコミット：${from} → ${gitOutput(["rev-parse", head]).trim()}`,
     section("弱めた検査", () => {
@@ -99,7 +103,7 @@ export function summary(base: string, head: string, asMap = false): string {
     section("インターフェース", () => [
       ...pairs(compareEntries(interfaceOf(before), interfaceOf(after))),
       "",
-      ...list("利用者に渡す文、ひな型、ルール、設定の変更", sent),
+      ...list("利用者に渡す文、ひな型、ルール、設定の変更", [...sent.values()]),
       "",
       "出力の形は `mise run output:diff -- <base> <head>` で比べる。",
     ]),

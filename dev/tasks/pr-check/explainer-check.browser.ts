@@ -58,7 +58,9 @@ test("結合の基準をサンプルに差し込み、最後の判定の直す P
   const result = run(html, "--report", report);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.checked, /<th>強い側<\/th>/);
-  assert.deepEqual(JSON.parse(readFileSync(report, "utf8")), { fixes: ["12", "13"], figure: [1, 2], gone: [] });
+  const { gone, ...rest } = JSON.parse(readFileSync(report, "utf8")) as { gone: string[] };
+  assert.deepEqual(rest, { fixes: ["12", "13"], figure: [1, 2] });
+  assert.ok(gone.includes("tsconfig.json"), "代わりがあって青にしたものも、「なくなる」の名前に入れる");
 });
 
 // 過去の図を使うテストにも、今の資料に必要な件数と見出しを添える。昔の節は h3 に下げ、id を求められないようにする。
