@@ -1,0 +1,8 @@
+PREFIX : <urn:harness:>
+SELECT ?id ?message ?fix WHERE {
+  ?decision a :Decision ; :id ?id ; :status "provisional" .
+  FILTER NOT EXISTS { ?decision :revisit_if ?condition . FILTER(REGEX(?condition, "\\S")) }
+  BIND("仮の決定に、見直す条件がありません。" AS ?message)
+  BIND("合意したなら status を \"agreed\" に、まだ仮なら revisit_if に、見直すきっかけになる出来事を書いてください。" AS ?fix)
+}
+ORDER BY ?id
