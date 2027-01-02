@@ -10,8 +10,8 @@ const marker = "<!-- whyline:roadmap -->";
 function render(api: Api, issues: Issue[]): string {
   const { stages, progress, open } = roadmap(api, issues);
   const m1 = stages[0];
-  const rows = stages.map(({ id, number, goal, closed, total, due }) =>
-    `| [M${number}](${webUrl}/milestone/${number}) | ${goal.title}（${id}） | ${goal.status} | ${closed} / ${total} | ${due} |`);
+  const rows = stages.map(({ id, code, number, goal, closed, total, due }) =>
+    `| [${code}](${webUrl}/milestone/${number}) | ${goal.title}（${id}） | ${goal.status} | ${closed} / ${total} | ${due} |`);
   const children = progress.map(({ name, parent, completed, total }) =>
     `| ${name}（#${parent.number}） | ${completed} / ${total} |`);
   return [

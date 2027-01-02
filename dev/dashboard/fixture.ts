@@ -55,7 +55,7 @@ export function fixture() {
   return result;
 }
 
-// 管理者の対応待ちは判断 2 件とマージ 2 件。M2 は未完了と完了、M3 は完了のみ、M4 は Issue なし。
+// 管理者の対応待ちは判断 2 件とマージ 2 件。M2 は未完了と完了、M3 は完了のみ、M1.5 と M4 は Issue なし。
 export function mapFixture() {
   const f = fixture();
   f.evidence.get(101)!.node.statusCheckRollup.state = "SUCCESS";
@@ -69,14 +69,14 @@ export function mapFixture() {
   );
   f.pulls[0].title = "`check` で [差分](docs) を**検査**する";
   const counts: [string, number, number][] = [
-    ["GOAL-9bj3", 19, 39], ["GOAL-m483", 0, 16], ["GOAL-1vh3", 0, 11],
+    ["GOAL-9bj3", 19, 39], ["GOAL-d61y", 0, 2], ["GOAL-m483", 0, 16], ["GOAL-1vh3", 0, 11],
     ["GOAL-ajzv", 0, 11], ["GOAL-wcvg", 0, 3], ["GOAL-hnsk", 0, 8],
   ];
   const project: Project = {
     head: hash(205), commands: ["init", "check", "query", "test"],
     assignments: readAssignments(),
     // 実際の目的が完了しても、同じ例を使う。
-    goalStatus: { "GOAL-9bj3": "active", "GOAL-m483": "planned" },
+    goalStatus: { "GOAL-9bj3": "active", "GOAL-d61y": "planned", "GOAL-m483": "planned" },
     history: { date: "2026-12-22", past: [], truncated: false },
     limits: [
       { name: "AGENTS.md", points: [
@@ -85,7 +85,7 @@ export function mapFixture() {
         { date: "2026-12-18", value: 70 }, { date: "2026-12-20", value: 90, limit: 300 }, { date: "2026-12-22", value: 124, limit: 300 }] },
     ],
     requirements: counts.flatMap(([goal, tested, length], stage) => Array.from({ length }, (_, i): Requirement => ({
-      id: `REQ-${stage}${String(i).padStart(3, "0")}`, goal, statement: `M${stage + 1} の要件 ${i + 1}`,
+      id: `REQ-${stage}${String(i).padStart(3, "0")}`, goal, statement: `${goal} の要件 ${i + 1}`,
       state: i < tested ? "tested" : stage ? "planned" : "untested",
       files: i < tested ? [`acceptance/REQ-${stage}${String(i).padStart(3, "0")}.test.ts`] : [],
     }))),
@@ -103,6 +103,7 @@ export function capabilityFixture() {
     [active]: { kind: "Goal", status: "active", confirmed: ["REQ-bt3z", "REQ-qprx"] },
     [planned]: { kind: "Goal", status: "planned", confirmed: ["REQ-amv5"] },
     [empty]: { kind: "Goal", status: "planned" },
+    "GOAL-d61y": { kind: "Goal", status: "planned" },
     "SPEC-2cmn": req("同じ差分で両方のパスを変えたことを検出する"),
     "REQ-mmw4": req("循環を検出する", active, "rule"),
     "REQ-26ed": req("状態遷移を読み取る", planned),
@@ -113,6 +114,7 @@ export function capabilityFixture() {
     "REQ-qprx": req("記録があっても実装待ち", active, "manual"),
     "REQ-w9qt": req("雛形に設定をコピーしない"),
     "REQ-jv5k": req("手作業で確かめる", empty, "manual"),
+    "REQ-6v0f": req("出力だけで次にすることが分かる", "GOAL-d61y"),
     "REQ-zzzz": req("割り当てのない例 <script> & \"引用\""),
   } as const;
   f.project.requirements = requirements({ items, waiting: { "REQ-f8py": true, "REQ-qprx": true } }, [

@@ -77,7 +77,7 @@ export function responses(issues: ReturnType<typeof issue>[], pulls: ReturnType<
     if (path === "issues?state=all&sort=created&direction=asc&per_page=100&page=1") {
       return [...issues, ...pulls.map(p => ({ ...p, pull_request: {} }))];
     }
-    if (path === "milestones?state=all&per_page=100&page=1") return Array.from({ length: 7 }, (_, i) => milestone(i + 1));
+    if (path === "milestones?state=all&per_page=100&page=1") return Array.from({ length: 8 }, (_, i) => milestone(i + 1));
     if (path === "pulls?state=all&sort=created&direction=asc&per_page=100&page=1") return pulls;
     const id = Number(path.split("/")[1]);
     if (path === `issues/${id}/sub_issues?per_page=100&page=1`) return items(children[id] ?? []);
