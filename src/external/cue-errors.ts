@@ -19,8 +19,9 @@ export type LedgerError = { section: string; id?: string; fields: FieldError[] }
 type Place = { file: string; line: number; column: number; text: string };
 
 const STRING = String.raw`"(?:[^"\\]|\\.)*"`;
-const PATH = new RegExp(String.raw`^((?:${STRING}|[\w$#]+)(?:\.(?:${STRING}|[\w$#]+))*): (.*)$`);
-const NODE = new RegExp(String.raw`^(nodes|pending)\.(${STRING}|[\w$#]+)(?:\.(.*))?$`);
+const NAME = String.raw`(?:${STRING}|[\p{L}\p{Nd}_$#]+)`; // CUE の項目の名前は、日本語でも引用符なしで書ける。
+const PATH = new RegExp(String.raw`^(${NAME}(?:\.${NAME})*): (.*)$`, "u");
+const NODE = new RegExp(String.raw`^(nodes|pending)\.(${NAME})(?:\.(.*))?$`, "u");
 const CONFLICT = new RegExp(String.raw`^conflicting values (${STRING}|.+?) and (.+?)(?: \(mismatched types [^()]+\))?$`);
 const INVALID = /^invalid value (.+) \((?:out of bound|does not satisfy) (.+)\)$/;
 const SCALAR = new RegExp(String.raw`^(?:${STRING}|[^\s,{}[\]]+)`);

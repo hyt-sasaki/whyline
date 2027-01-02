@@ -10,6 +10,8 @@ test("項目の中の項目、リスト、2 か所に書いた同じ間違いも
     ["GOAL-0002", goal("GOAL-0002", 'status: "active", usage: [{text: 1, sauce: "x"}]'),
       "使えない項目 usage.0.sauce（@）。足りない項目 usage.0.source。usage.0.text に使えない値 1（@）。",
       "usage.0.sauce を消すか、正しい名前に直してください。usage.0.source を足してください。usage.0.text は文字列にしてください。"],
+    ["GOAL-0004", 'nodes: "GOAL-0004": {kind: "Goal", status: "active", metric: "m", budget: "b", 説明: "x"}',
+      "足りない項目 title。使えない項目 説明（@）。", "title を足してください。説明 を消すか、正しい名前に直してください。"],
     ["GOAL-0003", goal("GOAL-0003", 'status: "activ"') + `\nnodes: "GOAL-0003": status: "activ"`,
       'status に使えない値 "activ"（@）。', "status は active か done か dropped か planned にしてください。"],
     ["REQ-0002", REQ.replace("REQ-0001", "REQ-0002").replace(/verify: "\w+"/, 'verify: "rule"'),
