@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { CannotEvaluate } from "./cannot-evaluate.ts";
 import { readYaml } from "./cue.ts";
 
@@ -16,4 +16,13 @@ export async function lockedVersion(repo: string): Promise<string | undefined> {
     throw new CannotEvaluate(`${APM_LOCK} を読めません。\n${error instanceof Error ? error.message : String(error)}`,
       `${APM_LOCK} を Git で元に戻すか、消してから、mise exec -- apm install を実行してください。`, { cause: error });
   }
+}
+
+/** APM が、約束の文などを書き込むファイル。 */
+export const AGENTS = "AGENTS.md";
+
+/** AGENTS.md の、APM が書き込む範囲（2 つの目印の間）の文。目印がなければ undefined。 */
+export function managedSection(): string | undefined {
+  if (!existsSync(AGENTS)) return;
+  return /<!-- apm:start -->(.*)<!-- apm:end -->/s.exec(readFileSync(AGENTS, "utf8"))?.[1];
 }
