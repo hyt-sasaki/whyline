@@ -127,7 +127,7 @@ test("日本語のない題名は書き方ごとに直し方つきで落ち、�
   const { put, run } = project(t);
   const start = 'import { test } from "node:test";\nconst name = "x";\n';
   const bad = ['test("a", () => {});', "test(`a ${name}`, () => {});", 'test("a " + name, () => {});',
-    'test("b", (t) => t.test("c", () => {}));'];
+    'test("b", (t) => t.test("c", () => {}));', 'const body = () => {};\ntest("d", body);'];
   put("dev/title.test.ts", start + bad.join("\n"));
   const failed = run(oxlint, "--format=json");
   assert.equal(failed.status, 1, failed.stdout + failed.stderr);
