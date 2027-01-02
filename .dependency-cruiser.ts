@@ -4,8 +4,8 @@ import { cruise, format, type DependencyType, type ICruiseResult, type IConfigur
 import extractTSConfig from "dependency-cruiser/config-utl/extract-ts-config";
 import { parseSync } from "oxc-parser";
 import shared from "./apm/config/dependency-cruiser.mts";
-import { gitOutput } from "./dev/external/git.ts";
-import { eitherExternal, noNetwork, useExternal } from "./dev/external/partners.ts";
+import { gitOutput } from "./dev/modules/external/git.ts";
+import { eitherExternal, noNetwork, useExternal } from "./dev/modules/external/partners.ts";
 
 const { options: sharedOptions } = shared;
 // fixtures/project/ と scenarios/ は利用者のリポジトリのサンプルなので、whyline 自身の規則を当てない。
@@ -25,12 +25,12 @@ const exceptions = {
     "fixtures/id-body.test.ts", "fixtures/policy.test.ts", workflows + "required-checks.ts", workflows + "ruleset-apply.ts",
     workflows + "check-workflows.test.ts", workflows + "ruleset-apply.test.ts",
   ],
-  "node:module": ["dev/deps-diff.ts"],
+  "node:module": ["dev/tasks/pr-check/deps-diff.ts"],
   oxigraph: ["src/kernel/graph.ts", "src/tools/query.ts"],
-  "oxc-parser": ["src/kernel/source-paths.ts", "dev/check-lint-comments.ts", ".dependency-cruiser.ts"],
+  "oxc-parser": ["src/kernel/source-paths.ts", "dev/tasks/lint/check-lint-comments.ts", ".dependency-cruiser.ts"],
   "oxc-resolver": ["src/kernel/source-paths.ts"],
   marked: ["dev/"],
-  "playwright-core": ["dev/dashboard/"],
+  "playwright-core": ["dev/tasks/dashboard/"],
   oxlint: ["oxlint.config.ts", "apm/config/layers/oxlint.mts"],
   "dependency-cruiser": [".dependency-cruiser.ts", "apm/config/dependency-cruiser.mts", "apm/config/layers/dependency-cruiser.mts"],
 };
@@ -55,9 +55,9 @@ const directions: Record<string, string[]> = {
   "apm/config/": [],
   "apm/": [],
   [workflows]: [],
-  "dev/external/": [],
+  "dev/modules/external/": [],
   "dev/kit-tests/": ["dev/", "src/"],
-  "dev/": ["dev/external/", "src/kernel/", workflows],
+  "dev/": ["dev/modules/external/", "src/kernel/", workflows],
   "fixtures/": ["src/kernel/"],
   "acceptance/": ["test-support/", "dev/", "src/"],
   "test-support/": [],
@@ -79,7 +79,7 @@ const directionRules = Object.entries(directions).map(([place, allowed]): IRegul
 const unlisted = { name: "unlisted-place", severity: "error" } as const;
 // 外部の相手の規則は、受け入れテストと dev/ のテストには当てない。
 const tests = "^(?:acceptance/|test-support/|dev/.*" + testFile + ")";
-const external = "^(?:src|dev)/external/";
+const external = "^(?:src|dev/modules)/external/";
 const packages = "(?:^|/)node_modules/";
 const reexport = { name: "no-external-reexport", severity: "error" } as const;
 const nodeModule = (names: string[]) => "^(?:node:)?(?:" + names.join("|") + ")(?:/|$)";
@@ -175,7 +175,7 @@ const ruleSet: IFlattenedRuleSet & Pick<IConfiguration, "options"> = {
     },
     {
       ...reexport,
-      comment: "そのまま再公開するのをやめ、src/ なら src/external/、dev/ なら dev/external/ に用途に合った関数を作って公開する。",
+      comment: `そのまま再公開するのをやめ、${eitherExternal} に用途に合った関数を作って公開する。`,
       from: { pathNot: tests },
       to: { path: reexportTarget.source, dependencyTypes: ["export"], dependencyTypesNot: undeclared },
     },

@@ -1,35 +1,35 @@
 {
-  "dev/artifacts-put.ts": {
+  "dev/tasks/pr-check/artifacts-put.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "dev/autolinks-apply.ts": {
+  "dev/tasks/pr-check/autolinks-apply.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "dev/body-check.ts": {
+  "dev/tasks/pr-check/body-check.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "dev/dashboard/dashboard.ts": {
+  "dev/tasks/dashboard/dashboard.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "dev/dashboard/data.ts": {
+  "dev/tasks/dashboard/data.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "dev/dashboard/progress.ts": {
+  "dev/tasks/dashboard/progress.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "dev/metrics.ts": {
+  "dev/tasks/weekly/metrics.ts": {
     "no-restricted-imports": {
       "count": 1
     }
@@ -39,17 +39,17 @@
       "count": 1
     }
   },
-  "dev/roadmap/issue.ts": {
+  "dev/tasks/roadmap-issue/issue.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "dev/roadmap/roadmap.ts": {
+  "dev/modules/roadmap/roadmap.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "dev/weekly-viewpoints.ts": {
+  "dev/tasks/weekly/weekly-viewpoints.ts": {
     "no-restricted-imports": {
       "count": 1
     }

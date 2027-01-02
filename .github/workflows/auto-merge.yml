@@ -40,7 +40,7 @@ jobs:
           add_shims_to_path: false
           cache: false
       - id: target
-        run: node dev/merge/auto-merge.ts select
+        run: node dev/tasks/auto-merge/auto-merge.ts select
         env:
           GH_TOKEN: ${{ github.token }}
       # 待っている間に main が進んでも、最新の道具と同じコミットを比較元にする。
@@ -54,7 +54,7 @@ jobs:
         run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
       - id: route
         if: steps.target.outputs.target != ''
-        run: node dev/merge/merge-route.ts
+        run: node dev/tasks/auto-merge/merge-route.ts
         env:
           TARGET: ${{ steps.target.outputs.target }}
 
@@ -84,7 +84,7 @@ jobs:
           install_args: node cue
           github_token: ""
           cache: false
-      - run: node dev/merge/auto-merge.ts merge
+      - run: node dev/tasks/auto-merge/auto-merge.ts merge
         env:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE: ${{ needs.route.outputs.candidate }}

@@ -1,0 +1,63 @@
+import { posix } from "node:path";
+import { parseScript, visit } from "../../modules/external/script-ast.ts";
+
+/** 前後を比べるために、TypeScript のファイルを読む。文のそろえ方と import の読み方を、ここだけで決める。 */
+export function readSource(path: string, source: string) {
+  const ast = parseScript(path, source);
+  const parts = ast.comments.map(({ start, end }) => ({ start, end, comment: true }));
+  const literal = ({ start, end }: { start: number; end: number }) => { parts.push({ start, end, comment: false }); };
+  visit(ast, { Literal: literal, TemplateLiteral: literal, TSTemplateLiteralType: literal });
+  parts.sort((a, b) => a.start - b.start || b.end - a.end);
+
+  // 名前ごとの import の相手。同じ名前のまま別のものを import しても、使う側の文は変わらない。
+  const imports = new Map<string, string>();
+  // 名前を受け取らない import は、読み込むだけでテストの動きを変えられる。
+  const effects = new Set<string>();
+  for (const node of ast.program.body) {
+    if (node.type !== "ImportDeclaration") continue;
+    // 別のフォルダーに移しても同じ相手だと分かるように、リポジトリのパスにそろえる。
+    const from = /^\.\.?\//.test(node.source.value) ? posix.join(posix.dirname(path), node.source.value) : node.source.value;
+    if (!node.specifiers.length) effects.add(from);
+    for (const specifier of node.specifiers) {
+      const name = specifier.type === "ImportSpecifier" ? ` の ${source.slice(specifier.imported.start, specifier.imported.end)}` : "";
+      imports.set(specifier.local.name, from + name);
+    }
+  }
+
+  /** コメントと、文字列や正規表現の外の空白の違いを除く。中の空白は、比べる値の違いになるので残す。 */
+  function plain(from: number, to: number) {
+    let text = "";
+    let code = "";
+    let at = from;
+    const flush = () => {
+      text += code.replace(/\s+/g, " ").replace(/\s+([,)\]}])|([([{])\s+/g, "$1$2");
+      code = "";
+    };
+    for (const { start, end, comment } of parts) {
+      if (start < at || end > to) continue;
+      code += source.slice(at, start);
+      if (!comment) {
+        flush();
+        text += source.slice(start, end);
+      }
+      at = end;
+    }
+    code += source.slice(at, to);
+    flush();
+    return text.trim();
+  }
+
+  /** 文の中で使う名前と、その import の相手。 */
+  function importsIn(text: string) {
+    const words = new Set(text.match(/[\w$]+/g));
+    return new Map([...imports].filter(([name]) => words.has(name)));
+  }
+
+  return { ast, imports, effects, plain, importsIn };
+}
+
+/** 前後のどちらにもある名前のうち、import の相手が変わったもの。 */
+export function swapped(before: Map<string, string>, after: Map<string, string>) {
+  return [...before].filter(([name, from]) => after.has(name) && after.get(name) !== from)
+    .map(([name, from]) => `${name} の import の相手を ${from} から ${after.get(name)} に`);
+}

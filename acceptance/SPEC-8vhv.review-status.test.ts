@@ -1,11 +1,11 @@
 // REQ-w3ny: every commit of a PR gets the review class and its reason as a commit status, and the PR gets a label.
-// The command is `node dev/merge/review-route.ts <PR number> <commit> <file with the output of whyline route>`.
+// The command is `node dev/tasks/auto-merge/review-route.ts <PR number> <commit> <file with the output of whyline route>`.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { fakeGitHub } from "../dev/github/fake-github.ts";
+import { fakeGitHub } from "../dev/modules/github/fake-github.ts";
 import { route, type Edits } from "./route.ts";
 import { KIT } from "./run.ts";
 
@@ -19,7 +19,7 @@ function publish(t: TestContext, output: string, labels: string[], head = COMMIT
   const github = fakeGitHub(t, { number: NUMBER, head, labels, statuses: [] });
   const file = join(github.bin, "route.json");
   writeFileSync(file, output);
-  const run = spawnSync(process.execPath, [join(KIT, "dev/merge/review-route.ts"), String(NUMBER), COMMIT, file], {
+  const run = spawnSync(process.execPath, [join(KIT, "dev/tasks/auto-merge/review-route.ts"), String(NUMBER), COMMIT, file], {
     cwd: KIT, encoding: "utf8", timeout: 60_000,
     env: { ...process.env, PATH: [github.bin, process.env.PATH].join(delimiter) },
   });

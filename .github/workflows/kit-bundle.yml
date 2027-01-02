@@ -13,11 +13,11 @@ on:
   push:
     paths:
       - .github/workflows/kit-bundle.yml
-      - dev/kit/bundle.ts
-      - dev/kit/bundle-smoke.ts
-      - dev/kit/licenses.ts
-      - dev/kit/licenses/**
-      - dev/external/tar.ts
+      - dev/tasks/kit/bundle.ts
+      - dev/tasks/kit/bundle-smoke.ts
+      - dev/tasks/kit/licenses.ts
+      - dev/tasks/kit/licenses/**
+      - dev/modules/external/tar.ts
       - package-lock.json
 
 permissions:
@@ -42,7 +42,7 @@ jobs:
           install_args: node cue
           cache: false
       - run: npm ci --no-audit --no-fund
-      - run: node dev/kit/bundle.ts "$RUNNER_TEMP/kit"
+      - run: node dev/tasks/kit/bundle.ts "$RUNNER_TEMP/kit"
       - id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -79,9 +79,9 @@ jobs:
           digest-mismatch: error
       - run: tar -xf "$RUNNER_TEMP"/kit/* -C "$RUNNER_TEMP/kit" --strip-components=1
       - if: matrix.libc == ''
-        run: node dev/kit/bundle-smoke.ts "$RUNNER_TEMP/kit/bin/whyline"
+        run: node dev/tasks/kit/bundle-smoke.ts "$RUNNER_TEMP/kit/bin/whyline"
       # Alpine では arm64 の actions が動かないので、コンテナーは手で起動する。cue は C のライブラリに頼らないので、外のものを使う。
       - if: matrix.libc == 'musl'
         run: |
           docker run --rm -w /repo -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/kit:/kit:ro" -v "$(mise which cue):/usr/local/bin/cue:ro" \
-            node:24-alpine sh -c 'apk add --no-cache git && node dev/kit/bundle-smoke.ts /kit/bin/whyline'
+            node:24-alpine sh -c 'apk add --no-cache git && node dev/tasks/kit/bundle-smoke.ts /kit/bin/whyline'

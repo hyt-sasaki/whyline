@@ -1,6 +1,6 @@
 import type { requiredSources } from "../../../.github/workflows/required-checks.ts";
-import { list, repo, type Api } from "../../github/api.ts";
-import { readPull, sha, type GitHubPull, type PullDetail } from "../../github/responses.ts";
+import { list, repo, type Api } from "../github/api.ts";
+import { readPull, sha, type GitHubPull, type PullDetail } from "../github/responses.ts";
 import { neededArtifacts } from "../issue-pr/public.ts";
 
 // 別の AI がレビューするコミットの著者と、そのレビューの投稿者。
