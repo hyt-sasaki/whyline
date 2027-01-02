@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { figure } from "../../apm/.apm/skills/whyline-explainer/scripts/figure.ts";
 import { check } from "../../apm/.apm/skills/whyline-explainer/scripts/check.ts";
 import type { Edge } from "../../apm/.apm/skills/whyline-explainer/scripts/deps.ts";
 
@@ -19,6 +20,12 @@ const passes = async (html: string) => assert.deepEqual((await check(html)).viol
 
 test("サンプルは違反なしで通り、図に付けた番号を読める", async () => {
   assert.deepEqual(await check(sample), { violations: [], fixes: [], figure: [1, 2] });
+});
+
+test("map が作る枠をそのまま貼ると、4 段の順の検査に通る", async () => {
+  const level = () => ({ line: "変わらない" });
+  const { html } = figure(["<a>.ts"], { checks: level, decisions: level });
+  await passes(`${count}<h2 id="digest">要点</h2>${html}<h2 id="health">健康状態</h2>${heading}`);
 });
 
 test("結合ごとに最後の判定を読み、空欄、番号のない直す PR、2 つの答え、答えのない判定を違反にする", async () => {
