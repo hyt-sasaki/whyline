@@ -61,7 +61,9 @@ export function exportExpression(files: string[], expression: string, { input, c
 }
 
 /** CUE が、渡したファイルの誤りを知らせたか。cue がない、途中で止まったなどは含めない。 */
-export const isCueDiagnostic = (error: unknown) => error instanceof Error && "status" in error && error.status === 1;
+export const isCueDiagnostic = (error: unknown): error is Error & { stderr: string } =>
+  // 終了コードは、execFileSync では status、execFile では code に入る。
+  error instanceof Error && (("status" in error && error.status === 1) || ("code" in error && error.code === 1));
 
 export async function exportPaths(files: string[]): Promise<Record<string, string>> {
   const { stdout } = await run("cue", exportArgs(files, "paths"), output);
@@ -75,7 +77,7 @@ export function readToml(input: string): unknown {
 }
 
 export function readYaml(file: string): Promise<unknown> {
-  return run("cue", ["export", "yaml:", file, "--out", "json"], output).then(({ stdout }) => JSON.parse(stdout), (error) => {
+  return run("cue", ["export", "yaml:", file, "--out", "json"], output).then(({ stdout }) => JSON.parse(stdout) as unknown, (error: unknown) => {
     throw isCueDiagnostic(error) ? new Error(error.stderr.trim(), { cause: error }) : cannotStart("cue", error);
   });
 }

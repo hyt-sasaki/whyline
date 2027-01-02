@@ -73,13 +73,14 @@ function ledgerCopy() {
   };
 }
 
-/** 要件を順に写して、まだ使っていない ID を付ける。受け入れテストを求められないように、確かめ方は manual にする。 */
+/** 要件を順に写して、まだ使っていない ID を付ける。受け入れテストを求められないように、確かめ方は manual にし、理由の決定も 1 件足す。 */
 function copiesOf(reqs: Req[], count: number, taken: object): Record<string, object> {
   const copies: Record<string, object> = {};
   for (let serial = 0, made = 0; made < count; serial++) {
     const id = idAt(serial);
     if (!(id in taken)) copies[id] = { ...reqs[made++ % reqs.length], id, verify: "manual" };
   }
+  copies["DEC-zzzz"] = { kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", depends_on: Object.keys(copies) };
   return copies;
 }
 

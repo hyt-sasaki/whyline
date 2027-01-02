@@ -1,0 +1,9 @@
+PREFIX : <urn:harness:>
+# どの決定も depends_on で指していない要件と仕様を、1 件 1 行で返す。superseded の決定は数えない。
+SELECT ?id ?message ?fix WHERE {
+  VALUES (?kind ?name) { (:Req "要件") (:Spec "仕様") }
+  ?node a ?kind ; :id ?id .
+  MINUS { ?decision a :Decision ; :depends_on ?node ; :status ?status . FILTER(?status != "superseded") }
+  BIND(CONCAT(?name, " ", ?id, " を足す理由が、どの決定にもありません") AS ?message)
+  BIND(CONCAT("足す理由を決定に書き、その depends_on で ", ?id, " を指してください") AS ?fix)
+}

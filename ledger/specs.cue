@@ -3,7 +3,7 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "SPEC-ed56", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg", "SPEC-bst4", "REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31", "SPEC-3qxr", "SPEC-rjm1", "SPEC-k9q0"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "SPEC-ed56", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-cq9n", "SPEC-2r3z", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg", "SPEC-bst4", "REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31", "SPEC-3qxr", "SPEC-rjm1", "SPEC-k9q0"]
 }
 
 nodes: "SPEC-t6kc": {
@@ -1341,4 +1341,21 @@ nodes: "REQ-at3w": {
 	statement: "whyline とは別のリポジトリにある小さな新規アプリ 1 つで、whyline を使って PR を 10 件マージし、whyline を 2 回更新する。その間に困ったことは、1 件ずつ、直すか見送るかまで決まっている"
 	verify:    "manual"
 	category:  "function"
+}
+
+nodes: "REQ-cq9n": {
+	kind:      "Req"
+	goal:      "GOAL-d61y"
+	statement: "要件か仕様を、どの決定も depends_on で指していなければ違反になる。仕様は、serves で指す要件に決定があっても、仕様そのものを指す決定が要る。superseded の決定は数えない"
+	verify:    "test"
+	category:  "function"
+}
+
+nodes: "SPEC-2r3z": {
+	kind:      "Spec"
+	goal:      "GOAL-d61y"
+	statement: "REQ-cq9n の違反は、決定が指していない要件か仕様ごとに 1 件とし、rule に REQ-cq9n、id に要件か仕様の ID を入れ、fix で、足す理由を決定に書いて depends_on で指すよう案内する"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-cq9n"]
 }

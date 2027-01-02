@@ -5,13 +5,13 @@
 // `whyline check` handles the ledger and rules; `whyline test` runs the acceptance tests. CI and local call the same commands.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, GROUP, REQ, TESTED, check, failing, ledger, makeRepo, pendingMarker, runTests, violations, type Run } from "./run.ts";
+import { GOAL, GROUP, REQ, TESTED, check, decides, failing, ledger, makeRepo, pendingMarker, runTests, violations, type Run } from "./run.ts";
 
 // A violation needs a REQ whose rule exists in the kit. REQ-nwaz (dangling references) is used:
 // the product ledger names it, and a Group points to a missing REQ so that the rule fires.
 // Its GOAL is planned, so the REQ itself needs no test in the user's repository.
 const PLANNED = `nodes: "GOAL-0002": {kind: "Goal", title: "g2", status: "planned", metric: "m", budget: "b", after: ["GOAL-0001"], entry: "e"}`;
-const NWAZ = `nodes: "REQ-nwaz": {kind: "Req", goal: "GOAL-0002", statement: "s", verify: "test"}`;
+const NWAZ = `nodes: "REQ-nwaz": {kind: "Req", goal: "GOAL-0002", statement: "s", verify: "test"}\n${decides("REQ-nwaz")}`;
 const DANGLING = `nodes: "GROUP-0002": {kind: "Group", title: "s", reqs: ["REQ-zzzz"]}`;
 const base = ledger(GOAL, PLANNED, REQ, NWAZ, GROUP, DANGLING);
 

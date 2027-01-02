@@ -886,3 +886,29 @@ nodes: "DEC-3gmg": {
 	depends_on:    ["REQ-w9qt"]
 	supersedes:    ["DEC-p6zk"]
 }
+
+nodes: "DEC-pxt7": {
+	kind:          "Decision"
+	title:         "すべての要件と仕様に、足す理由の決定を求める。リポジトリごとの設定も、前からあるものの例外も作らない"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "設定で選ぶ形と、足したものだけを比べる形は、仕様が増え、何が調べられたかも分かりにくい。利用者はまだ管理者だけなので、いま厳しくしても困る人がいない。#222 では、決定を書かない導入先にも同じ進め方を強いるとして配らなかったが、分かりやすさを優先する。決定のない前からの要件は、初期要件という 1 つの決定でまとめて指す。後から 1 件ずつ理由を考えると、本当の理由ではなくなりやすい"
+	revisit_if:    "検査を通すためだけの決定が書かれたとき。または、管理者のほかに使う人が出たとき"
+	depends_on:    ["REQ-cq9n", "SPEC-2r3z"]
+}
+
+nodes: "DEC-2mfq": {
+	kind:          "Decision"
+	title:         "最初にまとめて決めた要件のうち、決定がなかった 40 件は、初期要件とする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "2026-12-14 に、最初の要件 82 件をまとめて定義ファイルに移した。この 40 件は、そのとき要件ごとの理由を決定に残していない。後から 1 件ずつ考えて書くと、本当の理由ではなくなりやすいので、最初に決めた要件であることだけを残す"
+	revisit_if:    "この中の要件の中身を変えるとき。変える理由は、別の決定に書く"
+	depends_on: [
+		"REQ-0tke", "REQ-1rkk", "REQ-2htc", "REQ-2sa6", "REQ-3qw6", "REQ-3rch", "REQ-4tqd", "REQ-5vp6",
+		"REQ-8z88", "REQ-92ng", "REQ-92z5", "REQ-9rsr", "REQ-awsp", "REQ-bjh4", "REQ-bpjm", "REQ-bt3z",
+		"REQ-drdf", "REQ-dzt8", "REQ-e3r2", "REQ-ezm9", "REQ-gkbh", "REQ-gvn8", "REQ-gzfh", "REQ-j8mc",
+		"REQ-jczd", "REQ-jv5k", "REQ-kdzf", "REQ-kjyt", "REQ-mmw4", "REQ-ne7m", "REQ-nq55", "REQ-pap6",
+		"REQ-qk5y", "REQ-qprx", "REQ-qqvf", "REQ-qw61", "REQ-rym2", "REQ-tv22", "REQ-v7k2", "REQ-vvf7",
+	]
+}

@@ -36,6 +36,7 @@ nodes: {
 	"GOAL-0001": {kind: "Goal", title: "memo", status: "active", metric: "m", budget: "1h"}
 	"GROUP-0002": {kind: "Group", title: "g", reqs: ["REQ-0003"]}
 	"REQ-0003": {kind: "Req", goal: "GOAL-0001", verify: "test", statement: "s"}
+	"DEC-0004": {kind: "Decision", title: "d", status: "agreed", reversibility: "easy", why: "w", depends_on: ["REQ-0003"]}
 }
 `);
 const test = "acceptance/REQ-0003.memo.test.ts";

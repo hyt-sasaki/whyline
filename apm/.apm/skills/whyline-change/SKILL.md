@@ -10,6 +10,8 @@ description: whyline を導入したプロジェクトの Issue を、検査の 
    手順 1 の `context` の行にある使われ方（`usage`）と合わない点があれば、作り始める前に利用者に聞く。
    次の方向（`direction`）は、同じ REQ を満たす 2 つの作り方から選ぶときだけに使い、機能を足す理由にしない。
 3. 検査の PR がなければ、対象の REQ とそれを確かめる受け入れテストを用意する。受け入れテストは `acceptance/<REQ の ID>.<確かめること>.test.ts` に `node:test` で書く。
+   まだないファイルをテストが `import` すると、実装待ちにならず、型の誤りの違反になる。コマンドを `node:child_process` で動かして結果を確かめれば、実装の前でもテストを書ける。
+   関数を `import` して確かめたいときは、例外を投げるだけの関数を実装側に置く PR を先に `main` に入れる。テストと同じ PR に入れると、検査側と実装側を同時に変えた違反になる。
 4. 未実装の REQ ごとに `ledger/pending/<REQ の ID>.cue` を作り、`package ledger` の次の行に実装待ちの印 `pending: "<REQ の ID>": true` を書く。
 5. `mise run check` が通ったら、対象の REQ と実装待ちの印を確認し、Issue にリンクして検査の PR を先に出す。
 6. 検査の PR がマージされたら、その変更を含む別のブランチで実装し、対象の REQ の印だけを外して `mise run check` を実行する。
