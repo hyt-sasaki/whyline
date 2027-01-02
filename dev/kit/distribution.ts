@@ -10,17 +10,15 @@ export function filesUnder(dir: string) {
     .map(entry => join(entry.parentPath, entry.name).split(sep).join("/")).sort();
 }
 
-// #122 は package.json の配布指定と apm/ を、#402 は npm pack と apm/.apm/ に含まれるファイルを調べる。
+// #122 は package.json の配布指定と apm/ を、#402 は npm pack と apm/.apm/、apm/config/ に含まれるファイルを調べる。
 export function distribution(packed?: { path: string }[]) {
   const npm: string[] = packed?.map(file => file.path) ?? JSON.parse(readFileSync("package.json", "utf8")).files;
-  const apm = packed ? filesUnder("apm/.apm") : ["apm/"];
+  const apm = packed ? ["apm/.apm", "apm/config"].flatMap(filesUnder) : ["apm/"];
   const { rootDir, outDir }: { rootDir: string; outDir: string } = JSON.parse(readFileSync(project, "utf8")).compilerOptions;
   const source = join(dirname(project), rootDir), built = join(dirname(project), outDir);
   const sources = new Set([...npm, ...apm].flatMap(file => {
-    if (file === built) return [source + "/", "config/dependency-cruiser.mts", "config/layers/"];
+    if (file === built) return [source + "/"];
     const inside = relative(built, file);
-    const config = /^config\/.+?(?=(?:\.d)?\.m[jt]s$)/.exec(inside)?.[0];
-    if (config) return [config + ".mts"];
     const path = inside.startsWith("..") ? file : join(source, inside).replace(/\.js$/, ".ts");
     return [!packed && !path.endsWith("/") && statSync(path).isDirectory() ? path + "/" : path];
   }));

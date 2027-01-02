@@ -1,4 +1,5 @@
 import { visit } from "../external/script-ast.ts";
+import { matchesPrefix } from "../../src/kernel/paths.ts";
 import { readSource, swapped } from "./source.ts";
 
 /** 1 つのファイルの前後の中身。なければ undefined。 */
@@ -21,8 +22,12 @@ export const headings = {
 // mise.toml と whyline test が動かす場所。画面のテストなど、手で動かすものも入れる。
 const runs = /^(?:acceptance|dev|fixtures|\.github\/workflows)\/(?:.*\/)?[^/]*(?:\.(?:test|browser)|-time)\.ts$/;
 const testSide = /^(?:acceptance|test-support|fixtures|scenarios|dev\/kit-tests)\/|\.(?:test|browser)\.ts$|fixture|\/fake-|\/sandbox\.ts$/;
-const settings = new RegExp("^(?:rules|policy|config|\\.github|\\.codex|\\.claude/settings)(?:/|\\.)|^ledger/(?:paths|schema)\\.cue$" +
-  "|^(?:mise\\.(?:toml|lock)|hk\\.pkl|oxlint.*|\\.dependency-cruiser\\.ts|tsconfig\\.json|package\\.json|\\.gitattributes)$");
+// 末尾が / なら配下も含む。名前を変えると一覧に出なくなるので、どれも今あることをテストで確かめる。
+export const settingPaths = [
+  "rules/", "policy/", "config/", "apm/config/", ".github/", ".codex/", ".claude/settings.json", "ledger/paths.cue", "ledger/schema.cue",
+  "mise.toml", "mise.lock", "hk.pkl", "oxlint.config.ts", "oxlint-suppressions.json", ".dependency-cruiser.ts", "tsconfig.json", "package.json",
+];
+const settings = { test: (path: string) => path === ".gitattributes" || settingPaths.some(prefix => matchesPrefix(path, prefix)) };
 // dev/ は、合否を決めるコードと見分けられないものを全部載せる。除くのは、合否に関わらない表示と集計だけ。
 // 自動マージの判断は dev/modules/ にあるので、ページのコードはすべて除ける。
 export const display = /^dev\/(?:dashboard\/|weekly-priority\.ts$)|\.md$/;

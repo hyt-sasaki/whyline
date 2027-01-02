@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync, symlinkSync } from "node:fs";
+import { cpSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
 import { basename, join } from "node:path";
 import { gitOutput } from "./external/git.ts";
 import { sandbox } from "./sandbox.ts";
@@ -65,6 +65,8 @@ for (const scenario of readdirSync(root, { withFileTypes: true }).sort((a, b) =>
       for (const name of ["typescript", "@types", "dependency-cruiser"]) {
         symlinkSync(join(import.meta.dirname, "../node_modules", name), join(dir, "node_modules", name), "dir");
       }
+      // `apm install` puts apm/ there as it is. The UC-16 rule loads its settings.
+      cpSync(join(import.meta.dirname, "../apm"), join(dir, "apm_modules/hyt-sasaki/whyline/apm"), { recursive: true });
     }
     const git = (...args: string[]) => gitOutput(["-c", "core.hooksPath=/dev/null", ...args], { cwd: dir });
     function run({ patch, expected }: Step) {

@@ -24,10 +24,11 @@ whyline のバージョンは [SemVer](https://semver.org/lang/ja/) に従いま
 - **自分で書くファイル**：`ledger/` と `policy/` の書き方と、`policy/` のルールに渡す値。
 - **`whyline init` が作ったファイル**：作ったあとに書き換えなくても動くこと。
 - **フック**：エージェントの側で設定し直さなくても動くこと。Codex でもう一度信頼する操作が要る変更も 1 行目に当たります。
-- **動作環境**：対応する Node.js と OS。
-- **スキーマの場所**：`node_modules/@whyline/kit/ledger/schema.cue`。
+- **動作環境**：対応する Node.js、mise、OS。
+- **スキーマの場所**：`mise where github:hyt-sasaki/whyline` が出すフォルダーの `ledger/schema.cue`。
+- **配る設定の場所と中身**：`apm_modules/hyt-sasaki/whyline/apm/config/` の lint・依存・型の設定。
 
-スキル、フック、CLI は同じタグで入れてください。違うタグの組み合わせは確認していません。
+スキル、フック、CLI は同じバージョンで入れてください。違うバージョンの組み合わせは `whyline check` の違反になります。
 
 ## 予告なしに変わるもの
 
@@ -35,7 +36,7 @@ whyline のバージョンは [SemVer](https://semver.org/lang/ja/) に従いま
 - 違反の数と並び順、`rule` に入る ID
 - `whyline route` がレビューの区分を選ぶ基準
 - スキルの文と手順
-- 上に挙げていない `node_modules/@whyline/kit/` の中のファイル
+- 上に挙げていない、配布ファイルの中身と `apm_modules/hyt-sasaki/whyline/` の中のファイル
 
 使い方に関わる変更は、番号にかかわらず、リリースの説明文に書きます。
 
@@ -59,7 +60,7 @@ whyline のバージョンは [SemVer](https://semver.org/lang/ja/) に従いま
 - 直すのは最新のバージョンだけです。古いバージョンには直しを入れません。
 - 公開したファイルとタグは差し替えません。使わないほうがよいバージョンは、Release の題名と説明文の先頭にそう書き、直したものを次のバージョンとして公開します。
 - 公開した Release は消しません。秘密の値のように公開し続けられないものが入ったときだけ消し、その番号は二度と使いません。
-- 更新してうまく動かないときは、`apm.yml` と `package.json` のタグを前のものに戻して入れ直せます。更新のときに直した所も元に戻してください。
+- 更新してうまく動かないときは、`apm.yml` のタグと `mise.toml` のバージョンを前のものに戻して入れ直せます。更新のときに直した所も元に戻してください。
 
 ## 1.0.0 を出す条件
 
