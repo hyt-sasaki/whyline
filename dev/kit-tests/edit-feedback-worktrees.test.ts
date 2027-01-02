@@ -8,7 +8,7 @@ import { GOAL, GROUP, KIT, REQ, ledger, makeRepo } from "../../test-support/run.
 import { afterEditAnswer } from "../../src/external/agent-hook.ts";
 import { FEEDBACK_MS } from "../../src/kernel/edit-hook.ts";
 
-test("編集のあと、別の worktree のファイルなら、そこを調べる。どのフォルダーでも、調べられなければ、フックの制限時間の前に理由を知らせる", (t) => {
+test("編集のあと、別の worktree のファイルなら、そこを調べる。調べられなければ、フックの制限時間の前に理由を知らせる", (t) => {
   const root = makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP) });
   const [broken, emptied] = ["broken", "emptied"].map((name) => `${root}-${name}`);
   const slowBin = mkdtempSync(join(tmpdir(), "whyline-slow-cue-"));
