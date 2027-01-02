@@ -5,7 +5,7 @@ import extractTSConfig from "dependency-cruiser/config-utl/extract-ts-config";
 import { parseSync } from "oxc-parser";
 import shared from "./apm/config/dependency-cruiser.mts";
 import { gitOutput } from "./dev/modules/external/git.ts";
-import { eitherExternal, noNetwork, useExternal } from "./dev/modules/external/partners.ts";
+import { eitherExternal, explainer, noNetwork, useExternal } from "./dev/modules/external/partners.ts";
 
 const { options: sharedOptions } = shared;
 // fixtures/project/ と scenarios/ は利用者のリポジトリのサンプルなので、whyline 自身の規則を当てない。
@@ -21,16 +21,16 @@ const options = {
 const workflows = ".github/workflows/";
 const exceptions = {
   "node:child_process": [
-    "src/main.ts", "src/kernel/changes.ts", "src/tools/test.ts", "dev/", "apm/.apm/hooks/", "apm/config/layers/",
+    "src/main.ts", "src/kernel/changes.ts", "src/tools/test.ts", "dev/", "apm/.apm/hooks/", explainer, "apm/config/layers/",
     "fixtures/id-body.test.ts", "fixtures/policy.test.ts", workflows + "required-checks.ts", workflows + "ruleset-apply.ts",
     workflows + "check-workflows.test.ts", workflows + "ruleset-apply.test.ts",
   ],
   "node:module": ["dev/tasks/pr-check/deps-diff.ts"],
   oxigraph: ["src/kernel/graph.ts", "src/tools/query.ts"],
-  "oxc-parser": ["src/kernel/source-paths.ts", "dev/tasks/lint/check-lint-comments.ts", ".dependency-cruiser.ts"],
-  "oxc-resolver": ["src/kernel/source-paths.ts"],
+  "oxc-parser": ["src/kernel/source-paths.ts", explainer, "dev/tasks/lint/check-lint-comments.ts", ".dependency-cruiser.ts"],
+  "oxc-resolver": ["src/kernel/source-paths.ts", explainer],
   marked: ["dev/"],
-  "playwright-core": ["dev/tasks/dashboard/"],
+  "playwright-core": ["dev/tasks/dashboard/", explainer],
   oxlint: ["oxlint.config.ts", "apm/config/layers/oxlint.mts"],
   "dependency-cruiser": [".dependency-cruiser.ts", "apm/config/dependency-cruiser.mts", "apm/config/layers/dependency-cruiser.mts"],
 };
@@ -54,11 +54,12 @@ const directions: Record<string, string[]> = {
   "src/": ["src/"],
   "apm/config/": [],
   "apm/": [],
+  [explainer]: [],
   [workflows]: [],
   "dev/modules/external/": [],
-  "dev/modules/": ["dev/modules/external/", "src/kernel/", workflows],
-  "dev/tasks/": ["dev/modules/", "src/kernel/", workflows],
-  "dev/kit-tests/": ["dev/modules/", "dev/tasks/kit/", "src/"],
+  "dev/modules/": ["dev/modules/external/", "src/kernel/", workflows, explainer + "public.ts"],
+  "dev/tasks/": ["dev/modules/", "src/kernel/", workflows, explainer + "public.ts"],
+  "dev/kit-tests/": ["dev/modules/", "dev/tasks/kit/", "src/", explainer],
   "fixtures/": ["src/kernel/"],
   "acceptance/": ["test-support/", "dev/modules/", "src/"],
   "test-support/": [],

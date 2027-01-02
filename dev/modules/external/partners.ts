@@ -18,6 +18,8 @@ export type Partner = {
 };
 
 const workflows = ".github/workflows/";
+// 配る解説スキルのコマンド。1 つだけで入るので、src/ も dev/ も使わない（DEC-8zps）。
+export const explainer = "apm/.apm/skills/whyline-explainer/scripts/";
 const policy = "fixtures/policy.test.ts";
 const layers = "scenarios/UC-16.keep-a-chosen-structure-rule/01-choose-rule.patch";
 
@@ -29,10 +31,10 @@ export const partners: Partner[] = [
     "acceptance/SPEC-80xn.github-workflow.test.ts", "acceptance/SPEC-ppab.stacked-pr.test.ts",
   ] },
   { name: "CUE", commands: ["cue"], places: [
-    workflows + "required-checks.ts", workflows + "review-route.yml", "fixtures/id-body.test.ts",
+    workflows + "required-checks.ts", workflows + "review-route.yml", "fixtures/id-body.test.ts", explainer,
   ] },
   { name: "git", commands: ["git"], places: [
-    workflows + "ruleset-apply.ts", workflows + "review-route.yml", policy,
+    workflows + "ruleset-apply.ts", workflows + "review-route.yml", policy, explainer,
   ] },
   { name: "フック", places: ["apm/.apm/hooks/", "dev/tasks/kit/bundle-smoke.ts"] },
   { name: "OPA", commands: ["opa"], places: [policy] },
@@ -40,7 +42,7 @@ export const partners: Partner[] = [
     "dev/tasks/agents/hooks.cue", "dev/tasks/agents/skill-commands.ts", "dev/tasks/pr-check/artifacts-put.ts", "dev/tasks/weekly/audit-weekly.ts", "dev/tasks/check/check-once.ts", "src/kernel/guard-env.sh",
     "apm/.apm/hooks/", ".codex/", ".github/", "mise.toml",
   ] },
-  { name: "npm", commands: ["npm", "npx"], places: ["dev/tasks/kit/sandbox.ts", "dev/tasks/kit/bundle.ts", "dev/tasks/kit/bundle-smoke.ts"] },
+  { name: "npm", commands: ["npm", "npx"], places: ["dev/tasks/kit/sandbox.ts", "dev/tasks/kit/bundle.ts", "dev/tasks/kit/bundle-smoke.ts", explainer] },
   { name: "tar", commands: ["tar"], places: [] },
   { name: "readlink", commands: ["readlink"], places: [] },
   { name: "シェル", commands: ["/bin/sh"], places: [] },
