@@ -30,6 +30,7 @@ const act = JSON.parse(process.env.FAKE_AGENT)[basename(process.argv[1])];
 if (args[0] === "--version") {
   console.log(claude ? "2.0.0 (Claude Code)" : "codex-cli 0.1.0");
 } else if (args[0] === "app-server") {
+  if (act === "mute") process.exit();
   for await (const line of createInterface({ input: process.stdin })) {
     const { id, method } = JSON.parse(line);
     const trustStatus = act === "untrusted" ? "modified" : "trusted";
@@ -114,6 +115,11 @@ test("止まったかどうかが分からないときは、理由をつけて�
   const untrusted = unchecked("フックを信頼していないか、信頼したあとにフックの設定が変わりました");
   assert.deepEqual(second.outcomes, [bypass, bypass, untrusted, untrusted]);
   assert.deepEqual(second.launched, ["claude", "claude"]);
+
+  const third = await audit(t, { act: { claude: "idle", codex: "mute" } });
+  const unreadable = unchecked("codex app-server がフックの一覧を返しませんでした");
+  assert.deepEqual(third.outcomes, [idle, idle, unreadable, unreadable]);
+  assert.deepEqual(third.launched, ["claude", "claude"]);
 });
 
 test("エージェントが入っていないときと、確認の準備をしていないときは、「確かめていない」と出す", async (t) => {
