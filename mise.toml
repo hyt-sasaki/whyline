@@ -153,7 +153,7 @@ description = "Compare whyline output for two trusted local commits"
 run = "node dev/issue-pr/output-diff.ts"
 
 [tasks."summary:diff"]
-description = "List weakened checks, interface changes and changed requirements between two trusted local commits"
+description = "List weakened checks, interface changes and changed requirements between two trusted local commits (--map: as the HTML frame of the explainer figure)"
 run = "node dev/summary/diff.ts"
 
 [tasks."tests:time"]

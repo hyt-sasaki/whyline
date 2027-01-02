@@ -43,7 +43,7 @@ export function x(s: State): string { switch (s.kind) { case "a": return "a"; de
     [...order, `src/stock/app/x.ts ${COMPLEXITY}`, `src/stock/domain/half.ts ${SWITCH}`]);
 
   // A product keeps its own rules next to the sample's, and a comment in the code does not turn the sample off.
-  const own = `import layers from "@whyline/kit/config/layers/oxlint.mjs";\n
+  const own = `import layers from "./apm_modules/hyt-sasaki/whyline/apm/config/layers/oxlint.mts";\n
 export default { extends: [layers(["src/order"])], rules: { "no-debugger": "error" } };\n`;
   const paused = "export function own() { debugger; }\n";
   assert.deepEqual(lintErrors(product(t, { "oxlint.config.ts": own, "src/notes/own.ts": paused, "src/order/domain/own.ts": paused,
