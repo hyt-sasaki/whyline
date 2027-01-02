@@ -31,8 +31,8 @@ const CASES: Case[] = [
     { rows: { "packages/old/": "impl", "packages/rules/": "check" }, files: { "packages/old/a.ts": "1\n", "packages/rules/r.rq": "1\n" } },
     { "packages/old/": null }, { "packages/old/a.ts": null, "packages/rules/r.rq": "2\n" }],
   ["中に実装のフォルダーがある検査側のフォルダーの削除と、分類を変える別の行",
-    { rows: { "dev/": "check", "dev/tasks/kit/": "impl" }, files: { "dev/a.ts": "1\n", "dev/tasks/kit/b.ts": "1\n" } },
-    { "dev/": null, "dev/tasks/kit/": null, "docs/": "contract" }, { "dev/a.ts": null, "dev/tasks/kit/b.ts": null }],
+    { rows: { "dev/": "check", "dev/kit/": "impl" }, files: { "dev/a.ts": "1\n", "dev/kit/b.ts": "1\n" } },
+    { "dev/": null, "dev/kit/": null, "docs/": "contract" }, { "dev/a.ts": null, "dev/kit/b.ts": null }],
   // A deleted file counts by its class before the change, so it goes before the row that makes the rest check side.
   ["検査側に変わる実装のフォルダーと、その中のファイルの削除",
     { rows: { "packages/": "impl" }, files: { "packages/a.ts": "1\n", "packages/b.ts": "1\n" } },
