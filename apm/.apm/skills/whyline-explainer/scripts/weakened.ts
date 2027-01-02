@@ -168,7 +168,7 @@ export function weakened(changes: Map<string, Change>, places: Places): Weakened
     if (/(?:^|\/)\.gitignore$/.test(path)) {
       const old = new Set(before?.split(/\r?\n/));
       const now = new Set(after?.split(/\r?\n/));
-      const hides = [...now].filter(line => line.trim() && !line.startsWith("#") && !old.has(line));
+      const hides = [...now].filter(line => line.trim() && !/^[#!]/.test(line) && !old.has(line));
       // 「!」の行を消すと、隠さない例外がなくなる。
       const shown = [...old].filter(line => line.startsWith("!") && !now.has(line)).map(line => `消した ${line}`);
       result.ignored.push(...[...hides, ...shown].map(line => ({ text: `${line}（${path}）`, path })));
