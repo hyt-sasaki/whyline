@@ -85,7 +85,7 @@ export function decisionsLevel(diff: EntryDiff, before: string[], after: string[
 /** 差分を読んで書く段。 */
 const write = (): Level => ({ columns: { gone: ["（書く）"], changed: ["（差分を読んで、3 列を書く。変わらなければ、灰色の 1 行にする）"], added: ["（書く）"] }, shown: [], unread: [] });
 
-/** 「要点」の図の枠の HTML。渡さない段は、書く所だと示す。見た目はサンプルの CSS が決める。読めない段は「比べられない」とし、その理由を unread に入れる。 */
+/** 「要点」の図の枠の HTML。渡さない段は、書く所だと示す。見た目はサンプルの CSS が決める。読めない段は「比べられない」とし、その理由を、比べられなかったものの名前と一緒に unread に入れる。 */
 export function figure(changed: Iterable<string>, readers: Partial<Record<LevelKey, () => Level>>): { html: string; unread: string[] } {
   const unread: string[] = [];
   const shown = new Set<string>();
@@ -98,6 +98,7 @@ export function figure(changed: Iterable<string>, readers: Partial<Record<LevelK
       if ("line" in found) [mark, text] = ["", found.line];
       else {
         text = draw(found.columns, found.unread);
+        unread.push(...found.unread.map(path => `${name}: ${path}`));
         for (const path of found.shown) shown.add(path);
       }
     } catch (error) {

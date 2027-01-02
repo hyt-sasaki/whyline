@@ -117,6 +117,7 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
       { ignored: ["acceptance/*.test.ts（.gitignore）"] }],
     [".gitignore の例外を消す", found({ ".gitignore": { before: "*.ts\n!dev/*.test.ts\n", after: "*.ts\n" } }),
       { ignored: ["消した !dev/*.test.ts（.gitignore）"] }],
+    [".gitignore に例外を足して見えるようにする", found({ ".gitignore": { before: "*.ts\n", after: "*.ts\n!dev/a.test.ts\n" } }), {}],
     ["題名を変えて飛ばす", edited(swap('test("足し算"', 'test.skip("たし算"')),
       { deletedTests: here("足し算", "（題名だけを「たし算」に変えた）"), skipped: here("たし算", "（skip、3 行）") }],
     ["同じ題名のテストを 2 つのファイルに足し、片方を飛ばす", found({
@@ -236,7 +237,9 @@ test("要件と決定は、足した、変えた、消した ID と、外れた�
   assert.match(html, /この図にないファイル：0</);
 
   commit({ "ledger/reqs/a.cue": "package ledger\n" });
-  const other = levelsOf(map("HEAD~", "HEAD").html)["要件と決定"];
+  const elsewhere = map("HEAD~", "HEAD");
+  assert.deepEqual(elsewhere.unread, ["要件と決定: ledger/reqs/a.cue"]);
+  const other = levelsOf(elsewhere.html)["要件と決定"];
   assert.deepEqual(side(other.body, "changed"), ["ledger/reqs/a.cue"]);
   assert.match(other.body, /比べられないもの/);
   assert.doesNotMatch(other.body, />なし<|変わらない/);
@@ -256,7 +259,8 @@ test("テストを見つけられなければ 0 件とせず、場所を渡す�
   assert.match(levelsOf(missing.html)["検査"].body, /テストを見つけられない.*--tests/);
   assert.doesNotMatch(missing.html, /テストのファイル 0|隠したテスト：なし/);
   assert.equal(levelsOf(missing.html)["要件と決定"].body, "書く場所がない");
-  const { html, checks } = map("HEAD~", "HEAD", ["checks"], ["./ci/"]);
+  const { html, checks, unread } = map("HEAD~", "HEAD", ["checks"], ["./ci/"]);
+  assert.deepEqual(unread, ["検査: checks/one.py（JavaScript と TypeScript のほかは読めない）"]);
   assert.deepEqual({ tests: checks.tests, settings: checks.settings }, { tests: 1, settings: 1 });
   const { body } = levelsOf(html)["検査"];
   assert.deepEqual(side(body, "changed"), ["ci/run.sh", "checks/one.py（JavaScript と TypeScript のほかは読めない）"]);
