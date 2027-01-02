@@ -38,7 +38,7 @@ test("生成した commit の検査が成功したときだけテストと規則
     assert.doesNotMatch(page, /確かめ済み|tested cap-cell passed/);
     assert.deepEqual([...page.matchAll(/badge passed">([^<]+)/g)].map(m => m[1]), ["人が確かめた"]);
     assert.match(page, /M1-confirmed cap-cell passed"><span><b>1 件<\/b> 人が確かめた/);
-    assert.match(page, /<code>GOAL-9bj3<\/code> の confirmed に記録/);
+    assert.match(page, /目的（GOAL）の <code>confirmed<\/code> に記録/);
     const failed = patch.conclusion === "failure";
     assert.ok(page.includes(failed ? "テストか規則あり・main の検査が失敗" : "テストか規則あり・結果待ち"));
     assert.ok(page.includes(failed ? "all-any cap-cell failed" : "all-any cap-cell waiting"));

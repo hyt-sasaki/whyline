@@ -246,7 +246,7 @@ export async function capabilityChecks(page: Page, status: "成功" | "失敗") 
   assert.equal(await cell.innerText(), "1 件 人が確かめた");
   await cell.click();
   assert.deepEqual(await ids(), ["REQ-bt3z"]);
-  assert.match(await detail.innerText(), /GOAL-9bj3 の confirmed に記録/);
+  assert.match(await detail.innerText(), /目的（GOAL）の confirmed に記録/);
   await detail.locator("a").click();
   await map.locator("#cap-manual + span").click();
   assert.equal(await cell.innerText(), "2 件 手動確認");
