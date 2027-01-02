@@ -8,25 +8,28 @@ import { GOAL, GROUP, REQ, failing, ledger, makeRepo, pendingMarker, runTests, v
 const IMPLEMENTED = "REQ-0003";
 const MARKED = "REQ-0004";
 const ADDED = "REQ-0005";
+const UNLOADABLE = "REQ-0006";
 const passing = `import { test } from "node:test";\ntest("passes", () => {});\n`;
 const file = (id: string) => `acceptance/${id}.total.test.ts`;
 const marker = (id: string) => `ledger/pending/${id}.cue`;
-const definitions = ledger(GOAL, REQ, GROUP, ...[IMPLEMENTED, MARKED, ADDED].map((id) =>
+const definitions = ledger(GOAL, REQ, GROUP, ...[IMPLEMENTED, MARKED, ADDED, UNLOADABLE].map((id) =>
   `nodes: "${id}": {kind: "Req", goal: "GOAL-0001", statement: "s", verify: "test"}`));
 
-test("実装済みのテストが失敗したときだけ、実装待ちの印を案内しない", () => {
+test("実装済みのテストと、印がもうあるテストが失敗したときは、実装待ちの印を案内しない", () => {
   const repo = makeRepo({
     "ledger/ledger.cue": definitions,
     [file(IMPLEMENTED)]: passing,
     [file(MARKED)]: failing, [marker(MARKED)]: pendingMarker(MARKED),
+    // 読み込めないテストは、印があっても違反になる。
+    [file(UNLOADABLE)]: 'import "./missing.ts";', [marker(UNLOADABLE)]: pendingMarker(UNLOADABLE),
   });
   writeFileSync(join(repo, file(IMPLEMENTED)), failing);
   rmSync(join(repo, marker(MARKED)));
   writeFileSync(join(repo, file(ADDED)), failing);
   const unknownBase = makeRepo({ "ledger/ledger.cue": definitions, [file(IMPLEMENTED)]: failing }, { git: false });
 
-  const hinted = (dir: string) => violations(runTests(dir)).filter(({ id, fix }) => fix.includes(marker(id))).map(({ id }) => id);
+  const hints = (dir: string) => [...new Set(violations(runTests(dir)).map(({ id, fix }) => `${id} ${fix.includes(marker(id)) ? "案内する" : "案内しない"}`))];
 
-  assert.deepEqual(hinted(repo), [MARKED, ADDED]);
-  assert.deepEqual(hinted(unknownBase), [IMPLEMENTED]);
+  assert.deepEqual(hints(repo), [`${IMPLEMENTED} 案内しない`, `${MARKED} 案内する`, `${ADDED} 案内する`, `${UNLOADABLE} 案内しない`]);
+  assert.deepEqual(hints(unknownBase), [`${IMPLEMENTED} 案内する`]);
 });
