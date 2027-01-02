@@ -35,7 +35,8 @@ const issue = "issues/" + pr.number + "/labels";
 const labels = () => pr.labels.map((name) => ({ name }));
 let answer;
 if (route === "GET pulls/" + pr.number) {
-  answer = { number: pr.number, state: "open", head: { sha: pr.head }, labels: labels() };
+  const own = { id: 1, full_name: ${JSON.stringify(repo)} };
+  answer = { number: pr.number, state: "open", head: { sha: pr.head, repo: own }, base: { ref: "main", repo: own }, labels: labels() };
 } else if (route === "GET " + issue) answer = labels();
 else if (route === "POST " + issue || route === "PUT " + issue) {
   pr.labels = [...new Set([...(method === "PUT" ? [] : pr.labels), ...body.labels])];
