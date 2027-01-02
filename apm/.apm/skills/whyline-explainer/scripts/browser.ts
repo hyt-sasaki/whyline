@@ -1,12 +1,17 @@
 import { chromium, type Browser, type Page } from "playwright-core";
 
-async function launch(): Promise<Browser> {
-  const root = process.getuid?.() === 0;
-  if (root && process.env.EXPLAINER_ALLOW_UNSANDBOXED !== "1") {
+/** 保護を切るのは、root で、はっきり許したときだけ。 */
+export function launchOptions(uid: number | undefined, env: NodeJS.ProcessEnv) {
+  const root = uid === 0;
+  if (root && env.EXPLAINER_ALLOW_UNSANDBOXED !== "1") {
     throw new Error("root ではブラウザーの保護が働かないので、root でないユーザーで動かし直してください。" +
       "隔離した環境で、信頼できる HTML を調べるときだけ、EXPLAINER_ALLOW_UNSANDBOXED=1 を付けると動きます");
   }
-  const options = { chromiumSandbox: !root, timeout: 15_000 };
+  return { chromiumSandbox: !root, timeout: 15_000 };
+}
+
+async function launch(): Promise<Browser> {
+  const options = launchOptions(process.getuid?.(), process.env);
   const executablePath = process.env.EXPLAINER_CHROMIUM;
   const reasons: string[] = [];
   // 場所の指定がなければ Google Chrome を使い、なければ Playwright で入れた Chromium を使う。
