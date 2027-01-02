@@ -19,7 +19,7 @@ test("編集のあと、別の worktree のファイルなら、そこを調べ�
     writeFileSync(join(dir, "ledger/wrong.cue"), ledger(...Array.from({ length: 5 }, (_, i) => `nodes: "${id.slice(0, -2)}${i}${id.at(-1)}": {kind: "Req", goal: 1}`)));
   }
   rmSync(join(emptied, "ledger"), { recursive: true });
-  writeFileSync(join(slowBin, "cue"), "#!/bin/sh\nexec sleep 30\n", { mode: 0o755 });
+  writeFileSync(join(slowBin, "cue"), '#!/bin/sh\necho $$ >> "$0.pids"\nexec sleep 30\n', { mode: 0o755 });
 
   /** dirs の中のファイルを 1 つのパッチで編集したあとと同じ形で、フックを動かす。 */
   const feedback = (dirs: string[], PATH = process.env.PATH) => {
@@ -48,4 +48,8 @@ test("編集のあと、別の worktree のファイルなら、そこを調べ�
   const late = feedback([broken], `${slowBin}:${process.env.PATH}`);
   assert.deepEqual([late.status, late.told], [1, ""]);
   assert.match(late.stderr, /制限時間に間に合いませんでした/);
+  // 打ち切ったあとに、始めた cue を残さない。
+  const pids = readFileSync(join(slowBin, "cue.pids"), "utf8").trim().split("\n");
+  const { stdout } = spawnSync("ps", ["-o", "stat=", "-p", pids.join(",")], { encoding: "utf8" });
+  assert.doesNotMatch(stdout, /^[^Z\s]/m, "cue が動いたまま残っている");
 });
