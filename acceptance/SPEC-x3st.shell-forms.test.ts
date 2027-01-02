@@ -53,7 +53,7 @@ before(async () => {
   dir = product({ after }, { "echo.rego": "package policy\n\ndeny contains json.marshal(input)\n" });
   // "true <scene>" marks where the lines of a scene start.
   const text = Object.entries(scenes).flatMap(([scene, lines]) => [`true ${scene}`, ...lines]).join("\n");
-  const { commands, problems } = JSON.parse(reason(await guard(dir, text), text) ?? assert.fail("not evaluated"));
+  const { commands, problems } = JSON.parse(reason(await guard(dir, text), text) ?? assert.fail("not evaluated")) as { commands: Command[]; problems: string[] };
   assert.deepEqual(problems, []);
   let scene = "";
   for (const command of commands) {

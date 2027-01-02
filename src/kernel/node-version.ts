@@ -5,7 +5,8 @@ function checkVersion(): string | undefined {
   const source = import.meta.url.endsWith(".ts");
   let range: unknown;
   try {
-    const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
+    const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as
+      { type?: unknown; name?: unknown; engines?: { node?: unknown } } | null;
     // A standalone source tree can have just a module scope, with no package or engine declaration.
     if (source && pkg?.type === "module" && pkg.name === undefined && pkg.engines === undefined) return;
     range = pkg?.engines?.node;

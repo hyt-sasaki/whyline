@@ -23,11 +23,11 @@ test("編集のあと、別の worktree のファイルなら、そこを調べ�
   writeFileSync(join(slowBin, "cue"), '#!/bin/sh\necho $$ >> "$0.pids"\nexec sleep 30\n', { mode: 0o755 });
 
   /** dirs の中のファイルを 1 つのパッチで編集したあとと同じ形で、フックを動かす。 */
-  const feedback = (dirs: string[], PATH = process.env.PATH) => {
+  const feedback = (dirs: string[], { PATH = process.env.PATH, cwd = root }: { PATH?: string; cwd?: string } = {}) => {
     const command = ["*** Begin Patch", ...dirs.flatMap((dir) => [`*** Update File: ${dir}/ledger/ledger.cue`, "@@", "-", "+x"]), "*** End Patch"].join("\n");
     const { status, stdout, stderr } = spawnSync(process.execPath, [join(KIT, "src/edit-feedback.ts")], {
       cwd: root, env: { ...process.env, PATH }, encoding: "utf8", timeout: 20_000,
-      input: JSON.stringify({ cwd: root, hook_event_name: "PostToolUse", tool_name: "apply_patch", tool_input: { command } }),
+      input: JSON.stringify({ cwd, hook_event_name: "PostToolUse", tool_name: "apply_patch", tool_input: { command } }),
     });
     return { status, stderr, told: stdout && afterEditAnswer(stdout) };
   };
@@ -40,13 +40,18 @@ test("編集のあと、別の worktree のファイルなら、そこを調べ�
   assert.ok(both.told.length <= 10_000, `${both.told.length} 文字ある`);
   assert.match(both.told, new RegExp(`別の worktree（${RegExp.escape(emptied)}）で判定できません。\n.*ledger/ が見つかりません。`));
 
+  // 作業フォルダーが読めないと、どこを編集したかは分からない。それでも、いまのフォルダーは調べる。
+  const unknown = feedback([root], { cwd: "" });
+  assert.deepEqual([unknown.status, unknown.stderr], [0, ""]);
+  assert.match(unknown.told, /^whyline check で違反が/);
+
   const failed = feedback([emptied]);
   assert.deepEqual([failed.status, failed.told], [1, ""]);
   assert.match(failed.stderr, new RegExp(`^cannot evaluate: 別の worktree（${RegExp.escape(emptied)}）で判定できません。`));
 
   const { hooks: { PostToolUse: [{ hooks: [{ timeout }] }] } } = JSON.parse(readFileSync(join(KIT, "apm/.apm/hooks/guard.json"), "utf8")) as { hooks: { PostToolUse: [{ hooks: [{ timeout: number }] }] } };
   assert.ok(FEEDBACK_MS < timeout * 1_000, "フックが止められる前に答える");
-  const late = feedback([broken], `${slowBin}:${process.env.PATH}`);
+  const late = feedback([broken], { PATH: `${slowBin}:${process.env.PATH}` });
   assert.deepEqual([late.status, late.told], [1, ""]);
   assert.match(late.stderr, /制限時間に間に合いませんでした/);
   // 打ち切ったあとに、始めた cue を残さない。

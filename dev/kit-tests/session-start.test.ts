@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempDisposableSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { roadmapNote } from "../../src/tools/query.ts";
+import { hookGroups } from "../external/agent-hooks.ts";
 import { openInput } from "./hook-input.ts";
 
 const kit = join(import.meta.dirname, "../..");
@@ -67,7 +68,7 @@ test("作業を始めると、導入した SessionStart のフックは、残り
   const cwd = join(root, "src");
   mkdirSync(cwd);
   const commands = [".claude/settings.json", ".codex/hooks.json"].map((file) => {
-    const groups = JSON.parse(readFileSync(join(root, file), "utf8")).hooks.SessionStart;
+    const groups = hookGroups(join(root, file), "SessionStart");
     assert.equal(groups.length, 1, file);
     assert.equal(groups[0].hooks.length, 1, file);
     const { command, timeout, type } = groups[0].hooks[0];

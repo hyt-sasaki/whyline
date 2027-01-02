@@ -59,7 +59,7 @@ test("サンプルの受け入れテストは、違反のないリポジトリ�
     env, encoding: "utf8", timeout: 60_000,
   });
   assert.ifError(r.error);
-  const failures = new Map<string, string>(r.stdout.split("\n").filter(Boolean).map((line) => JSON.parse(line)));
+  const failures = new Map(r.stdout.split("\n").filter(Boolean).map((line) => JSON.parse(line) as [string, string]));
   for (const { name, says, file } of cases) {
     const message = failures.get(file);
     assert.ok(message, `${name}: no test failure for ${file}\n${r.stderr}`);
