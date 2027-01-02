@@ -4,10 +4,10 @@ import { canStart } from "./kernel/check-node.ts";
 const LIMIT = 10_000;
 
 /** いまのフォルダーの違反を、limit 文字までにまとめる。なければ空文字。 */
-async function violationsHere(limit: number, signal?: AbortSignal) {
+async function violationsHere(limit: number) {
   const { tuneCueForHook } = await import("./external/cue.ts");
   const { check } = await import("./tools/check.ts");
-  tuneCueForHook(signal);
+  tuneCueForHook();
   const { entries } = await check([]);
   const violations = entries.filter(({ verdict }) => verdict === "violation");
   if (!violations.length) return "";
@@ -22,25 +22,14 @@ async function violationsHere(limit: number, signal?: AbortSignal) {
   return summary + (details || `\n全件は mise exec -- ${cli} check で確認してください。`);
 }
 
-/** violationsHere が timeout ミリ秒で終わらなければ、待っている cue を止めて、理由を知らせる。 */
-async function violationsInTime(limit: number, timeout: number) {
-  const { LATE } = await import("./external/agent-hook.ts");
-  const signal = AbortSignal.timeout(timeout);
-  try {
-    return await violationsHere(limit, signal);
-  } catch (error) {
-    throw signal.aborted ? new Error(`いまのフォルダーで判定できません。\n${LATE}`, { cause: error }) : error;
-  }
-}
-
 async function editFeedback() {
   const { afterEditAnswer, notifyAfterEdit, parseHook, readPostToolUse } = await import("./external/agent-hook.ts");
   const { disableLazyFetch, useHookProject } = await import("./external/git.ts");
-  const { FEEDBACK_MS, ONLY_HERE, hookTargets, runInWorktree } = await import("./kernel/edit-hook.ts");
+  const { FEEDBACK_MS, ONLY_HERE, hookTargets, runHere, runInWorktree } = await import("./kernel/edit-hook.ts");
   useHookProject();
   disableLazyFetch();
 
-  // 別の worktree から動かし直されたときは、そこだけを調べる。
+  // 下で動かし直されたときは、そのフォルダーだけを調べる。
   const [mode, limit] = process.argv.slice(2);
   if (mode === ONLY_HERE) {
     const found = await violationsHere(Number(limit));
@@ -67,7 +56,7 @@ async function editFeedback() {
       });
       return stdout && at + afterEditAnswer(stdout);
     }),
-    here ? violationsInTime(share, timeout) : "",
+    here ? runHere(import.meta.filename, String(share), timeout).then((stdout) => stdout && afterEditAnswer(stdout)) : "",
   ]);
   const found = answers.flatMap((answer) => answer.status === "fulfilled" && answer.value ? [answer.value] : []);
   const failed = answers.flatMap((answer) => answer.status === "rejected" ? [answer.reason as Error] : []);

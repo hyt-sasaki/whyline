@@ -11,7 +11,7 @@ import { FEEDBACK_MS } from "../../src/kernel/edit-hook.ts";
 test("編集のあと、別の worktree のファイルなら、そこを調べる。調べられなければ、フックの制限時間の前に理由を知らせる", (t) => {
   const root = makeRepo({ "ledger/ledger.cue": ledger(GOAL, REQ, GROUP) });
   const [broken, emptied] = ["broken", "emptied"].map((name) => `${root}-${name}`);
-  const slowBin = mkdtempSync(join(tmpdir(), "whyline-slow-cue-"));
+  const slowBin = mkdtempSync(join(tmpdir(), "whyline-slow-git-"));
   t.after(() => { for (const dir of [broken, emptied, slowBin]) rmSync(dir, { recursive: true, force: true }); });
   for (const dir of [broken, emptied]) execFileSync("git", ["worktree", "add", "-q", "--detach", dir], { cwd: root });
   // 元のフォルダーにも違反がある。別の worktree だけを編集したときは、知らせない。
@@ -20,9 +20,10 @@ test("編集のあと、別の worktree のファイルなら、そこを調べ�
     writeFileSync(join(dir, "ledger/wrong.cue"), ledger(...Array.from({ length: 5 }, (_, i) => `nodes: "${id.slice(0, -2)}${i}${id.at(-1)}": {kind: "Req", goal: 1}`)));
   }
   rmSync(join(emptied, "ledger"), { recursive: true });
-  writeFileSync(join(slowBin, "cue"), `#!/bin/sh
-case "$SLOW" in *"$PWD;"*) echo $$ >> "$0.pids"; exec sleep 30 ;; esac
-PATH=\${PATH#*:} exec cue "$@"
+  // 検査は git の答えを同期で待つ。その間は、検査のプロセスは自分の時間を計れない。
+  writeFileSync(join(slowBin, "git"), `#!/bin/sh
+case "$SLOW $1 $2" in *"$PWD;"*" rev-parse --verify") echo $$ >> "$0.pids"; exec sleep 30 ;; esac
+PATH=\${PATH#*:} exec git "$@"
 `, { mode: 0o755 });
 
   /** dirs の中のファイルを 1 つのパッチで編集したあとと同じ形で、フックを動かす。 */
@@ -61,8 +62,8 @@ PATH=\${PATH#*:} exec cue "$@"
   const partly = feedback([root, broken], { slow: [root] });
   assert.deepEqual([partly.status, partly.stderr], [0, ""]);
   assert.match(partly.told, new RegExp(`^別の worktree（${RegExp.escape(broken)}）の編集：whyline check で違反が[^]*\\n\\nいまのフォルダーで判定できません。\\nフックの制限時間に間に合いませんでした。$`));
-  // 打ち切ったあとに、始めた cue を残さない。
-  const pids = readFileSync(join(slowBin, "cue.pids"), "utf8").trim().split("\n");
+  // 打ち切ったあとに、始めた git を残さない。
+  const pids = readFileSync(join(slowBin, "git.pids"), "utf8").trim().split("\n");
   const { stdout } = spawnSync("ps", ["-o", "stat=", "-p", pids.join(",")], { encoding: "utf8" });
-  assert.doesNotMatch(stdout, /^[^Z\s]/m, "cue が動いたまま残っている");
+  assert.doesNotMatch(stdout, /^[^Z\s]/m, "git が動いたまま残っている");
 });

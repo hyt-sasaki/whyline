@@ -3,15 +3,11 @@ import { promisify } from "node:util";
 import { CannotEvaluate, cannotStart } from "./cannot-evaluate.ts";
 
 const output = { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 } as const;
-const start = promisify(execFile);
-let stop: AbortSignal | undefined;
-const run = (command: "cue", args: string[], options: typeof output) => start(command, args, { ...options, signal: stop });
+const run = promisify(execFile);
 const vetArgs = (files: string[]) => ["vet", "-c", ...files];
 const exportArgs = (files: string[], expression: string) => ["export", ...files, "-e", expression, "--out", "json"];
 
-/** フックから使う前に呼ぶ。signal が止まると、待っている cue も止める。 */
-export function tuneCueForHook(signal?: AbortSignal) {
-  stop = signal;
+export function tuneCueForHook() {
   // Reduce worker and garbage collection overhead in the short-lived CUE processes.
   process.env.GOMAXPROCS ??= "2";
   process.env.GOGC ??= "300";
