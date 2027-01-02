@@ -10,7 +10,7 @@ description: 作りたいものを GOAL・GROUP・REQ・SPEC と Decision に整
    要件の文から読み取れない使われ方（誰が、どんな環境で、何を見て使うか）を GOAL の `usage` に 4 件まで、次に増えるものと増やさないものを、それを作る予定の GOAL の `direction` に 3 件まで書く。
    案は定義ファイル、Issue、利用者の発言から作り、1 件ごとに出どころを `source` に書く。利用者には違う所だけを直してもらい、確認を受けたものにだけ `confirmed: true` を付ける。
    一緒に聞く質問は、答えによって設計が変わるものだけを 3 つまでにする。
-   設計上の特性（Characteristic）を記録するときは、`concerns` に関連する GOAL の ID を並べる。
+   速さと保守性のように、どの性質を優先するかで設計が変わるのに、特性（Characteristic）が定義ファイルにないときや、GOAL を変えたときは、[whyline-characteristics](../whyline-characteristics/SKILL.md) の手順で利用者と決める。
 3. 操作や入力、外から観測できる結果と確認方法を REQ に書き、REQ の `goal` に GOAL の ID を入れる。
    GROUP の `reqs` に、その見出しで束ねる REQ の ID を並べる。
 4. 要件の文だけでは決まらない場面ごとに、期待する結果を仕様（SPEC）に書き、`serves` に対象の REQ の ID を並べる。
