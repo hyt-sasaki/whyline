@@ -14,7 +14,7 @@ const settingFile = /^\.github\/workflows\/|(?:^|\/)(?:package\.json|tsconfig\.j
 export function places(tests: string[], checks: string[]): Places {
   const under = (folders: string[]) => {
     const names = folders.map(name => posix.join(name, ".").replace(/\/$/, ""));
-    return (path: string) => names.some(name => path === name || path.startsWith(name + "/"));
+    return (path: string) => names.some(name => name === "." || path === name || path.startsWith(name + "/"));
   };
   const [extraTest, extraSetting] = [under(tests), under(checks)];
   const test = (path: string) => testFile.test(path) || extraTest(path);

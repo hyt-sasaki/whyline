@@ -109,6 +109,9 @@ test("検査を弱める変更は、どの書き方でも、ファイルとテ�
     ["別のファイルに移して飛ばす", found({ "dev/a.test.ts": { before: 'test("値", f);\n', after: "" }, "dev/b.test.ts": { before: "", after: 'test.skip("値", f);\n' } }),
       { skipped: ["dev/b.test.ts「値」（skip、1 行）"] }],
     ["条件を付けて飛ばす", found({ [file]: { before: 'test("値", f);\n', after: 'test.skipIf(slow)("値", f);\n' } }), { skipped: here("値", "（skipIf、1 行）"), changed: here("値") }],
+    ["テストの中で、検査を止めるコメントを足す", edited(swap("  assert.equal(run(1), 2);", "  // @ts-expect-error\n  assert.equal(run(1), 2);")), { changed: here("足し算") }],
+    ...["// @ts-nocheck", "/* eslint-disable */", "// oxlint-disable-next-line no-empty", "// biome-ignore lint: 理由", "/* v8 ignore next */"].map((text): [string, Record<string, string[]>, Record<string, string[]>] =>
+      [`テストの外に ${text} を足す`, edited(`${text}\n${source}`), { shared: [file] }]),
     ["中の手順を変える", found({ [file]: { before: 'test("値", () => { test.step("手順", () => { a(); }); });\n', after: 'test("値", () => { test.step("手順", () => {}); });\n' } }), { changed: here("値") }],
     ["違反の例を消す", found({ "tests/data/bad.json": { before: "{}\n" } }), { deletedFiles: ["tests/data/bad.json（1 行）"] }],
     ["共通の準備を変える", found({ "acceptance/run.ts": { before: "a", after: "b" }, "spec/help.js": { before: "<a/>", after: "<b/>" } }),
@@ -273,4 +276,12 @@ test("テストと検査の設定を、よくある名前で見分ける", () =>
   for (const path of ["src/latest.ts", "contest/a.py", "src/test.ts", "attest_a.py"]) assert.ok(!isTest(path), path);
   for (const path of [".github/workflows/a.yml", "package.json", "a/tsconfig.json", "mise.toml", "pytest.ini", "pyproject.toml", "tox.ini", "setup.cfg", "web/vitest.config.ts", "vitest.workspace.ts", "jest.config.mjs", "playwright.config.ts", "cypress.config.js"]) assert.ok(setting(path), path);
   for (const path of ["tests/package.json", "src/my-package.json", "src/jest.config", "src/my-jest.config.ts", "src/vitest.ts"]) assert.ok(!setting(path), path);
+});
+
+test("渡した場所は、どの書き方でも、その下の全部のファイルに一致する", () => {
+  for (const folder of ["ci", "ci/", "./ci", "./ci/", ".", "./"]) {
+    assert.ok(places([folder], []).test("ci/a/run.sh"), folder);
+    assert.ok(places([], [folder]).setting("ci/a/run.sh"), folder);
+    assert.equal(places([], [folder]).setting("cinema/run.sh"), folder.startsWith(".") && !folder.includes("ci"), folder);
+  }
 });

@@ -9,10 +9,13 @@ export function parseScript(path: string, source: string) {
   return { program, comments };
 }
 
+/** 型、lint、計測の検査を止めるコメント。ほかのコメントと違い、足すと検査が弱くなる。 */
+const directive = /@ts-(?:nocheck|ignore|expect-error)\b|\b(?:eslint|oxlint)-disable|\b(?:biome|deno-lint)-ignore|\b(?:c8|v8|istanbul) ignore\b/;
+
 /** 前後を比べるために、TypeScript のファイルを読む。文のそろえ方と import の読み方を、ここだけで決める。 */
 export function readSource(path: string, source: string) {
   const { program, comments } = parseScript(path, source);
-  const parts = comments.map(({ start, end }) => ({ start, end, comment: true }));
+  const parts = comments.map(({ start, end, value }) => ({ start, end, comment: !directive.test(value) }));
   // セミコロンを省いた文は、改行の所で終わる。改行は空白にそろえるので、終わりを残す。
   const closed = ({ end }: { end: number }) => { if (source[end - 1] !== ";") ends.push(end); };
   const ends: number[] = [];
@@ -37,7 +40,7 @@ export function readSource(path: string, source: string) {
     }
   }
 
-  /** コメントと、文字列や正規表現の外の空白の違いを除く。中の空白は、比べる値の違いになるので残す。 */
+  /** 説明のコメントと、文字列や正規表現の外の空白の違いを除く。中の空白は、比べる値の違いになるので残す。 */
   function plain(from: number, to: number) {
     let text = "";
     let code = "";
