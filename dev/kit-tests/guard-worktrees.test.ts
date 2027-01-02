@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { GOAL, GROUP, KIT, REQ, ledger, makeRepo } from "../../acceptance/run.ts";
+import { GOAL, GROUP, KIT, REQ, ledger, makeRepo } from "../../test-support/run.ts";
 import { hookAnswer } from "../external/agent-hooks.ts";
 import { hookTargets } from "../../src/kernel/edit-hook.ts";
 

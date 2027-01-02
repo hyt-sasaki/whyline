@@ -66,7 +66,9 @@ export default defineConfig({
   options: { typeAware: true, respectEslintDisableDirectives: false },
   plugins: ["eslint", "typescript", "unicorn", "oxc", "import"],
   categories: { correctness: "error" },
+  jsPlugins: ["./dev/external/test-title-lint.ts"],
   rules: {
+    "whyline/japanese-test-title": "error",
     "typescript/no-explicit-any": "error",
     ...Object.fromEntries(unsafeAny.map(rule => [rule, "error"])),
     "import/no-commonjs": ["error", { allowConditionalRequire: false }],

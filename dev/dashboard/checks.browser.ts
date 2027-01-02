@@ -79,8 +79,8 @@ export async function tableLines(page: Page) {
     if (spacing) style.removeProperty("letter-spacing");
     return count;
   }), spacing);
-  assert.deepEqual(await lines("#weeks thead th"), [1, 2, 2, 2, 2], "週ごとの表の見出しが 2 行を超えています");
-  assert.equal(await page.locator("#weeks thead th:last-child").innerText(), "種の Issue\nマージ済み");
+  assert.deepEqual(await lines("#weeks thead th"), [1, 2, 2, 2], "週ごとの表の見出しが 2 行を超えています");
+  assert.equal(await page.locator("#weeks thead th:last-child").innerText(), "判断待ち\n最長（日）");
   const numbers = "#slices summary .muted";
   assert.deepEqual(await lines(numbers), Array(9).fill(1), "親 Issue の番号が折り返しています");
   // 文字幅の狭いフォントでは旧 2em の列でも収まるため、字間を広げた場合も確かめる。
