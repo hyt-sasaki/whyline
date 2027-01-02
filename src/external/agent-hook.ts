@@ -58,7 +58,9 @@ export function parseHook(call: Hook) {
   const { cwd, tool_name } = call;
   if (typeof tool_name !== "string" || !tool_name) throw new Error("tool_name がありません。");
   if (tool_name === "Bash") return { cwd, command: inputString(call, "command") };
-  return { cwd, edits: edits(call) };
+  const targets = edits(call);
+  if (targets.length) workingFolder(cwd);
+  return { cwd, edits: targets };
 }
 
 export function deny(permissionDecisionReason: string) {
