@@ -10,7 +10,7 @@ const registry = ".github/autolinks.json";
 type Link = { key_prefix: string; url_template: string; is_alphanumeric: boolean };
 export type Api = (method: "GET" | "POST" | "DELETE", path: string, body?: Link) => unknown;
 
-export function configuredLinks(config: Record<string, unknown> = JSON.parse(readFileSync(registry, "utf8"))): Link[] {
+export function configuredLinks(config = JSON.parse(readFileSync(registry, "utf8")) as Record<string, unknown>): Link[] {
   const { prefixes } = idFormat();
   const missing = prefixes.filter((key) => !Object.hasOwn(config, key));
   const extra = Object.keys(config).filter((key) => !prefixes.includes(key));
@@ -34,14 +34,15 @@ function currentLinks(api: Api) {
   if (!Array.isArray(links)) throw new Error("自動リンクの一覧を取得できません。");
   const current = new Map<string, Link & { id: number }>();
   const ids = new Set<number>();
-  for (const link of links) {
-    if (!Number.isSafeInteger(link?.id) || link.id <= 0 || ids.has(link.id) ||
-        typeof link.key_prefix !== "string" || !link.key_prefix || current.has(link.key_prefix) ||
-        typeof link.url_template !== "string" || typeof link.is_alphanumeric !== "boolean") {
+  for (const link of links as (Partial<Record<keyof Link | "id", unknown>> | null)[]) {
+    const { id, key_prefix, url_template, is_alphanumeric } = link ?? {};
+    if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0 || ids.has(id) ||
+        typeof key_prefix !== "string" || !key_prefix || current.has(key_prefix) ||
+        typeof url_template !== "string" || typeof is_alphanumeric !== "boolean") {
       throw new Error("GitHub の自動リンクに不正な値か重複があります。");
     }
-    current.set(link.key_prefix, link);
-    ids.add(link.id);
+    current.set(key_prefix, { id, key_prefix, url_template, is_alphanumeric });
+    ids.add(id);
   }
   return current;
 }

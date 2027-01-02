@@ -33,14 +33,14 @@ function rules(base?: string): Rules | undefined {
   if (base && !git(root, "ls-tree", base, "--", config)) {
     // 移行する PR の基点には、まだ JSON の一覧がある。
     if (!git(root, "ls-tree", base, "--", legacyConfig)) return;
-    const rows: (Rule & { id: string })[] = JSON.parse(git(root, "show", base + ":" + legacyConfig));
+    const rows = JSON.parse(git(root, "show", base + ":" + legacyConfig)) as (Rule & { id: string })[];
     return Object.fromEntries(rows.map((row) => [row.id, row]));
   }
 
   const result = tryExportCue([...(base ? ["cue:", "-"] : [config]), "-e", "rules"], root,
     base ? git(root, "show", base + ":" + config) : undefined);
   if (result.error) throw result.error;
-  if (result.status === 0) return JSON.parse(result.stdout);
+  if (result.status === 0) return JSON.parse(result.stdout) as Rules;
   if (base || result.status !== 1 || !result.stderr.trim()) {
     throw new Error(`${base ? "基点の " : ""}${config}: cue export: ${result.signal ?? result.status} ${result.stderr.trim()}`);
   }

@@ -213,8 +213,8 @@ test("Claude Code と Codex の設定のコマンドが記録のない編集を�
     [".claude/settings.json", "Write", { file_path: join(cwd, "a.ts"), content: "" }],
     [".codex/hooks.json", "apply_patch", { command: "*** Begin Patch\n*** Add File: a.ts\n+a\n*** End Patch" }],
   ] as const) {
-    const groups: { matcher: string; hooks: { command: string }[] }[] =
-      JSON.parse(readFileSync(join(import.meta.dirname, "../../..", file), "utf8")).hooks.PreToolUse;
+    const { hooks: { PreToolUse: groups } } = JSON.parse(readFileSync(join(import.meta.dirname, "../../..", file), "utf8")) as
+      { hooks: { PreToolUse: { matcher: string; hooks: { command: string }[] }[] } };
     const commands = groups.filter(({ matcher }) => new RegExp(matcher).test(tool))
       .flatMap(({ hooks }) => hooks.map(({ command }) => command)).filter(command => command.includes("require-start"));
     assert.equal(commands.length, 1, file);
@@ -223,7 +223,8 @@ test("Claude Code と Codex の設定のコマンドが記録のない編集を�
       input: JSON.stringify({ cwd, hook_event_name: "PreToolUse", tool_name: tool, tool_input: input }),
     });
     assert.equal(result.status, 0, result.stderr);
-    const { permissionDecision, permissionDecisionReason } = JSON.parse(result.stdout).hookSpecificOutput;
+    const { hookSpecificOutput: { permissionDecision, permissionDecisionReason } } = JSON.parse(result.stdout) as
+      { hookSpecificOutput: { permissionDecision: string; permissionDecisionReason: string } };
     assert.equal(permissionDecision, "deny");
     assert.match(permissionDecisionReason, stopsBranch);
   }

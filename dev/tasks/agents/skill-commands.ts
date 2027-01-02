@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { devNull, homedir } from "node:os";
 import { delimiter, join } from "node:path";
-import { marked } from "marked";
+import { marked, type MarkedToken } from "marked";
 
 // Let mise decide whether a placeholder is part of a task name or just an
 // argument. A fresh token cannot be mistaken for literal text in the skill.
@@ -75,7 +75,7 @@ function knownPlainTask(args: string[], where: string): boolean {
         ...miseOptions, encoding: "utf8",
       });
       type Task = { name: string; file: string | null; usage: string; depends: unknown[]; depends_post: unknown[] };
-      const tasks: Task[] = JSON.parse(list);
+      const tasks = JSON.parse(list) as Task[];
       plainTasks = new Set(tasks
         .filter((task) => !task.file && !task.usage && task.depends?.length === 0 && task.depends_post?.length === 0)
         .map((task) => task.name));
@@ -146,7 +146,8 @@ async function checkFile(file: string, usage: Promise<Usage>): Promise<void> {
   const source = readFileSync(file, "utf8").replaceAll("\0", "\uFFFD").split(/\r\n?|\n/)
     .map((line, i) => line.replace(/(?<![\w.:-])(?:whyline|mise)(?=\s|$)/g, `$&\0${i + 1}`)).join("\n");
   const snippets: string[] = [];
-  void marked.walkTokens(marked.lexer(source), (token) => {
+  void marked.walkTokens(marked.lexer(source), (leaf) => {
+    const token = leaf as MarkedToken;
     if (token.type === "code" || token.type === "codespan") snippets.push(token.text);
   });
   for (const text of snippets) {

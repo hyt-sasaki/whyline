@@ -234,7 +234,7 @@ test("全ページからマージ日時順に 20 件を選び、未マージ、�
     if (path.endsWith("page=2")) return [review(1, inside, outside + kind), review(2, inside, outside + kind)];
     reads.push(number);
     if (number !== 103) return [];
-    return [review(1, inside, outside + kind), ...Array(99).fill({ user: null })];
+    return [review(1, inside, outside + kind), ...Array.from({ length: 99 }, () => ({ user: null }))];
   });
   assert.deepEqual([...methods], ["GET"]);
   assert.deepEqual(reads, [103, ...Array.from({ length: 19 }, (_, i) => 100 - i)]);

@@ -36,7 +36,7 @@ export const github: Api = (method, path, body, timeout = 20_000) => {
 export function graphql(query: string, variables: Record<string, string | number>, timeout: number) {
   return JSON.parse(runGh(["api", "graphql", "--hostname", "github.com", "--input", "-"], {
     input: JSON.stringify({ query, variables }), timeout, stdio: ["pipe", "pipe", "pipe"],
-  }));
+  })) as { data?: { repository?: unknown } | null; errors?: unknown[] };
 }
 
 const replyUrl = new RegExp(`^https://github\\.com/${RegExp.escape(repo)}/(?:issues|pull)/\\d+(?:/files)?` +

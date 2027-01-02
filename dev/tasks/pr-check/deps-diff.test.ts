@@ -181,7 +181,7 @@ test("コミットどうしの依存を型の import も含めて比べ、1 つ�
   assert.match(result.stdout, /src\/neighbor\.ts/);
   const json = diff(dir, "HEAD~1", "HEAD", KIT, "--json");
   assert.equal(json.status, 0, json.stderr);
-  const actual = JSON.parse(json.stdout);
+  const actual = JSON.parse(json.stdout) as { nodes: { id: string }[] };
   const external = actual.nodes[1].id;
   assert.match(external, /^oxigraph\//);
   assert.deepEqual(actual, {
@@ -313,7 +313,7 @@ test("パッケージの置き場所が違っても同じ名前で示し、図�
 test("同じパッケージの別のファイルに変わったとき、JSON では 2 つを分けて示す", () => {
   const graph = (name: string): Edge[] => [["src/source.ts", "node_modules/fixture-pkg/" + name + ".js"]];
   const json = formatDiff(graph("old"), graph("new"), "--json");
-  assert.deepEqual(JSON.parse(json).edges, [
+  assert.deepEqual((JSON.parse(json) as { edges: unknown }).edges, [
     { from: "src/source.ts", to: "fixture-pkg/new.js", change: "added" },
     { from: "src/source.ts", to: "fixture-pkg/old.js", change: "removed" },
   ]);

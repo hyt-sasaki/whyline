@@ -28,7 +28,7 @@ function verify(dir: string, label: string, command: "check" | "test", expected:
   const actual = { rules: new Set<string>(), pending: new Set<string>() };
   if (expected.rules !== undefined || expected.pending !== undefined) {
     for (const line of stdout.trim().split("\n").filter(Boolean)) {
-      const row = JSON.parse(line);
+      const row = JSON.parse(line) as { verdict?: string; rule: string; id: string };
       if (row.verdict === "violation") actual.rules.add(row.rule);
       if (row.verdict === "pending") actual.pending.add(row.id);
     }
@@ -48,7 +48,7 @@ for (const scenario of readdirSync(root, { withFileTypes: true }).sort((a, b) =>
   const folder = join(root, scenario.name);
   const files = readdirSync(folder).sort();
   const read = (patch: string, name: string): Step => ({
-    patch, expected: JSON.parse(readFileSync(join(folder, `${name}.expect.json`), "utf8")),
+    patch, expected: JSON.parse(readFileSync(join(folder, `${name}.expect.json`), "utf8")) as Step["expected"],
   });
   const steps = files.filter((file) => /^\d{2}-.+\.patch$/.test(file))
     .map((patch) => read(patch, patch.slice(0, 2)));
@@ -79,7 +79,7 @@ for (const scenario of readdirSync(root, { withFileTypes: true }).sort((a, b) =>
       if (expected.test !== undefined) verify(dir, `${label} (whyline test)`, "test", expected.test);
       if (expected.route !== undefined) {
         const routeLabel = `${label} (whyline route)`;
-        const { route } = JSON.parse(invoke(dir, routeLabel, "route", 0));
+        const { route } = JSON.parse(invoke(dir, routeLabel, "route", 0)) as { route: string };
         assert.equal(route, expected.route, routeLabel);
         console.log(`${routeLabel}: ${route}`);
       }

@@ -164,7 +164,7 @@ test("中身が返らないファイルは ID で比べ、300 件以上の差分
   assert.equal(twice(1), twice(5), "離れた 2 か所の行番号がずれた");
   const { state, missing } = pull();
   state.comments.push(summary(before));
-  state.files = { [before]: Array(300).fill(change), [after]: Array(300).fill(change) };
+  state.files = { [before]: Array.from({ length: 300 }, () => change), [after]: Array.from({ length: 300 }, () => change) };
   assert.notEqual(missing(), "");
 });
 

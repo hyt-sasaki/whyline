@@ -12,9 +12,10 @@ export function filesUnder(dir: string) {
 
 // #122 は package.json の配布指定と apm/ を、#402 は npm pack と apm/.apm/、apm/config/ に含まれるファイルを調べる。
 export function distribution(packed?: { path: string }[]) {
-  const npm: string[] = packed?.map(file => file.path) ?? JSON.parse(readFileSync("package.json", "utf8")).files;
+  const npm = packed?.map(file => file.path) ?? (JSON.parse(readFileSync("package.json", "utf8")) as { files: string[] }).files;
   const apm = packed ? ["apm/.apm", "apm/config"].flatMap(filesUnder) : ["apm/"];
-  const { rootDir, outDir }: { rootDir: string; outDir: string } = JSON.parse(readFileSync(project, "utf8")).compilerOptions;
+  const { compilerOptions: { rootDir, outDir } } = JSON.parse(readFileSync(project, "utf8")) as
+    { compilerOptions: { rootDir: string; outDir: string } };
   const source = join(dirname(project), rootDir), built = join(dirname(project), outDir);
   const sources = new Set([...npm, ...apm].flatMap(file => {
     if (file === built) return [source + "/"];
