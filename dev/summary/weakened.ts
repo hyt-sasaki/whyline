@@ -4,7 +4,9 @@ import { readSource, swapped } from "./source.ts";
 /** 1 つのファイルの前後の中身。なければ undefined。 */
 export type Change = { before?: string; after?: string };
 
-export type Weakened = Record<keyof typeof headings, string[]>;
+/** 見つけた 1 件。text は一覧に出す文、path はそのファイル。kept は、消したのではなく、移したか、題名だけを変えたもの。 */
+export type Found = { text: string; path: string; kept?: boolean };
+export type Weakened = Record<keyof typeof headings, Found[]>;
 export const headings = {
   deletedFiles: "消したテストのファイル",
   deletedTests: "なくなったテスト",
@@ -27,8 +29,6 @@ export const display = /^dev\/(?:dashboard\/|weekly-priority\.ts$)|\.md$/;
 const checkCode = (path: string) => path.startsWith("dev/") && !display.test(path) && !testSide.test(path);
 export const testFile = (path: string) => testSide.test(path);
 export const checkFile = (path: string) => settings.test(path) || checkCode(path);
-/** 移しただけのファイルと、題名だけを変えたテスト。消したものと同じ一覧に、行き先を添えて載せる。 */
-export const kept = (item: string) => /（(?:.+ に移した|題名だけを「.+」に変えた)）$/s.test(item);
 export const pendingMarker = /^ledger\/pending\/(.+)\.cue$/;
 const script = /\.[cm]?[jt]s$/;
 
@@ -89,29 +89,29 @@ const lines = (text: string) => text.split("\n").length - (text.endsWith("\n") ?
 
 /** 差分から、検査を弱めた可能性のある所を並べる。弱めたかどうかは決めない。 */
 export function weakened(changes: Map<string, Change>): Weakened {
-  const result = Object.fromEntries(Object.keys(headings).map(key => [key, [] as string[]])) as Weakened;
+  const result = Object.fromEntries(Object.keys(headings).map(key => [key, [] as Found[]])) as Weakened;
   let added: { path: string; test: Test }[] = [];
   const gone: { path: string; test: Test }[] = [];
   const files = new Map<string, { old: Parsed; now: Parsed }>();
   for (const [path, { before, after }] of changes) {
     const marker = pendingMarker.exec(path);
-    if (marker && before === undefined) result.pending.push(marker[1]);
-    if (checkFile(path)) result.settings.push(path);
+    if (marker && before === undefined) result.pending.push({ text: marker[1], path });
+    if (checkFile(path)) result.settings.push({ text: path, path });
     if (/(?:^|\/)\.gitignore$/.test(path)) {
       const old = new Set(before?.split("\n"));
       const now = new Set(after?.split("\n"));
       const hides = [...now].filter(line => line.trim() && !line.startsWith("#") && !old.has(line));
       // 「!」の行を消すと、隠さない例外がなくなる。
       const shown = [...old].filter(line => line.startsWith("!") && !now.has(line)).map(line => `消した ${line}`);
-      result.ignored.push(...[...hides, ...shown].map(line => `${line}（${path}）`));
+      result.ignored.push(...[...hides, ...shown].map(line => ({ text: `${line}（${path}）`, path })));
     }
     if (!testSide.test(path)) continue;
     if (after === undefined) {
       const moved = [...changes].find(([, other]) => other.before === undefined && other.after === before)?.[0];
-      result.deletedFiles.push(`${path}（${moved ? `${moved} に移した` : `${lines(before ?? "")} 行`}）`);
+      result.deletedFiles.push({ text: `${path}（${moved ? `${moved} に移した` : `${lines(before ?? "")} 行`}）`, path, kept: Boolean(moved) });
     }
     if (!runs.test(path)) {
-      if (before !== undefined && after !== undefined) result.shared.push(path);
+      if (before !== undefined && after !== undefined) result.shared.push({ text: path, path });
       continue;
     }
     const old = parse(path, before);
@@ -140,7 +140,7 @@ export function weakened(changes: Map<string, Change>): Weakened {
       continue;
     }
     const renamed = added.find(other => other.test.text === test.text && !swapped(test.imports, other.test.imports).length);
-    result.deletedTests.push(`${path}「${test.name}」（${renamed ? `題名だけを「${renamed.test.name}」に変えた` : `${test.lines} 行`}）`);
+    result.deletedTests.push({ text: `${path}「${test.name}」（${renamed ? `題名だけを「${renamed.test.name}」に変えた` : `${test.lines} 行`}）`, path, kept: Boolean(renamed) });
     if (!renamed) continue;
     added = added.filter(other => other !== renamed);
     skips(renamed.path, renamed.test, renamed.test.flags.difference(test.flags));
@@ -156,14 +156,14 @@ export function weakened(changes: Map<string, Change>): Weakened {
       ...[...now.effects.difference(old.effects)].map(from => `import "${from}" を足した`),
       ...[...old.effects.difference(now.effects)].map(from => `import "${from}" を消した`),
     ];
-    if (old.rest !== now.rest || notes.length) result.shared.push(path + (notes.length ? `（${notes.join("、")}）` : ""));
+    if (old.rest !== now.rest || notes.length) result.shared.push({ text: path + (notes.length ? `（${notes.join("、")}）` : ""), path });
   }
   function compare(path: string, was: Test, test: Test, swaps: string[] = []) {
     skips(path, test, test.flags.difference(was.flags));
     // 中のテストを変えると外側のテストも変わるので、外側だけを数える。
-    if (test.top && (was.text !== test.text || swaps.length)) result.changed.push(`${path}「${test.name}」${swaps.length ? `（${swaps.join("、")}）` : ""}`);
+    if (test.top && (was.text !== test.text || swaps.length)) result.changed.push({ text: `${path}「${test.name}」${swaps.length ? `（${swaps.join("、")}）` : ""}`, path });
   }
   function skips(path: string, test: Test, flags: Set<string>) {
-    if (flags.size) result.skipped.push(`${path}「${test.name}」（${[...flags].join("、")}、${test.lines} 行）`);
+    if (flags.size) result.skipped.push({ text: `${path}「${test.name}」（${[...flags].join("、")}、${test.lines} 行）`, path });
   }
 }

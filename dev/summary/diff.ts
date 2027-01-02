@@ -24,8 +24,9 @@ function nodes(dir: string): Entries {
 }
 
 const list = (title: string, items: string[]) => [`- ${title}：${items.length} 件`, ...items.map(item => "  - " + item)];
+const entry = ({ name, text }: { name: string; text: string }) => `${name}：\`${text}\``;
 const pairs = ({ added, removed, changed }: EntryDiff) => [
-  ...list("なくなったもの", removed), ...list("増えたもの", added), ...list("変わったもの", changed.map(({ name }) => name)),
+  ...list("なくなったもの", removed.map(entry)), ...list("増えたもの", added.map(entry)), ...list("変わったもの", changed.map(({ name }) => name)),
   ...changed.flatMap(({ name, before, after }) => ["", `${name}`, "", "```diff", "- " + before.replaceAll("\n", "\n- "), "+ " + after.replaceAll("\n", "\n+ "), "```"]),
 ];
 
@@ -79,7 +80,7 @@ export function summary(base: string, head: string, asMap = false): string {
     `比べたコミット：${from} → ${gitOutput(["rev-parse", head]).trim()}`,
     section("弱めた検査", () => {
       const found = weakened(changes);
-      return Object.entries(headings).flatMap(([key, title]) => list(title, found[key as keyof typeof headings]));
+      return Object.entries(headings).flatMap(([key, title]) => list(title, found[key as keyof typeof headings].map(({ text }) => text)));
     }),
     section("インターフェース", () => [
       ...pairs(compareEntries(interfaceOf(before), interfaceOf(after))),

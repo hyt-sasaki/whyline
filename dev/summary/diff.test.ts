@@ -28,13 +28,13 @@ const swap = (from: string, to: string) => {
   return source.replace(from, to);
 };
 const found = (changes: Record<string, Change>) =>
-  Object.fromEntries(Object.entries(weakened(new Map(Object.entries(changes)))).filter(([, items]) => items.length));
+  Object.fromEntries(Object.entries(weakened(new Map(Object.entries(changes)))).filter(([, items]) => items.length).map(([key, items]) => [key, items.map(({ text }) => text)]));
 const edited = (after: string) => found({ [file]: { before: source, after } });
 const all = [["足し算", 3], ["外側", 3], ["外側 > 内側", 1], ["`例 ${name}`", 1]].map(([name, lines]) => `${file}「${name}」（${lines} 行）`);
 const here = (name: string, flag = "") => [`${file}「${name}」${flag}`];
 
 test("検査を弱める変更は、どの書き方でも、ファイルとテストの名前を省かずに並べる", async t => {
-  const cases: [string, Record<string, string[]>, Partial<Weakened>][] = [
+  const cases: [string, Record<string, string[]>, Partial<Record<keyof Weakened, string[]>>][] = [
     ["test.skip にする", edited(swap('test("足し算"', 'test.skip("足し算"')), { skipped: here("足し算", "（skip、3 行）") }],
     ["オプションで飛ばす", edited(swap('"足し算", ()', '"足し算", { skip: true }, ()')),
       { skipped: here("足し算", "（skip、3 行）"), changed: here("足し算") }],
