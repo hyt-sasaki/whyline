@@ -7,8 +7,9 @@ import { test } from "node:test";
 import { gitOutput } from "../../modules/external/git.ts";
 import { createRepo } from "./output-diff.ts";
 import { readSource } from "./source.ts";
-import { checksLevel } from "./map.ts";
-import { display, weakened, type Change, type Weakened } from "./weakened.ts";
+import { compareEntries, type Entries } from "./interface.ts";
+import { behaviorLevel, checksLevel, decisionsLevel, interfaceLevel, map } from "./map.ts";
+import { display, headings, weakened, type Change, type Weakened } from "./weakened.ts";
 
 const file = "dev/a.test.ts";
 const source = `import assert from "node:assert/strict";
@@ -28,7 +29,15 @@ const swap = (from: string, to: string) => {
   return source.replace(from, to);
 };
 const found = (changes: Record<string, Change>) =>
-  Object.fromEntries(Object.entries(weakened(new Map(Object.entries(changes)))).filter(([, items]) => items.length).map(([key, items]) => [key, items.map(({ text }) => text)]));
+  Object.fromEntries(Object.entries(weakened(new Map(Object.entries(changes)))).filter(([key, items]) => key in headings && items.length).map(([key, items]) => [key, items.map(({ text }) => text)]));
+/** 図の HTML と、列ごとの名前。渡さない段は、変わらない段にする。 */
+function columns(changes: Map<string, Change>, readers: Partial<Parameters<typeof map>[1]>) {
+  const none = () => ({ unchanged: "0 件" });
+  const html = map(changes.keys(), { interface: none, behavior: none, checks: none, decisions: none, ...readers });
+  const side = (name: string) => [...html.matchAll(new RegExp(`<div class="item ${name}"><b>.*?</small>`, "g"))].flatMap(([item]) => [...item.matchAll(/<span>(.*?)<\/span>/g)].map(([, text]) => text));
+  return { html, gone: side("gone"), changed: side("changed"), added: side("added") };
+}
+const checks = (changes: Map<string, Change>) => columns(changes, { checks: () => checksLevel(changes, [], weakened(changes)) });
 const edited = (after: string) => found({ [file]: { before: source, after } });
 const all = [["足し算", 3], ["外側", 3], ["外側 > 内側", 1], ["`例 ${name}`", 1]].map(([name, lines]) => `${file}「${name}」（${lines} 行）`);
 const here = (name: string, flag = "") => [`${file}「${name}」${flag}`];
@@ -111,7 +120,7 @@ test("コメント、字下げ、足しただけのテスト、移しただけ�
   assert.deepEqual(found({ "src/a.ts": { before: "a", after: "b" }, "dev/tasks/dashboard/html.ts": { before: "a", after: "b" }, "ledger/pending/SPEC-0001.cue": { before: "" } }), {});
 });
 
-test("要点の図の枠は、消した、飛ばした、隠した検査の名前を赤で全部並べ、移しただけのものは赤にしない", () => {
+test("要点の図の枠は、消した、飛ばした、隠した検査の名前を「なくなる」に全部並べ、移しただけのものは「変わる」に入れる", () => {
   const gone = Array.from({ length: 30 }, (_, i) => `dev/kit-tests/gone${i}.test.ts`);
   const changes = new Map<string, Change>([
     ...gone.map((path, i): [string, Change] => [path, { before: `test("題名 ${i}", () => {});\n` }]),
@@ -123,23 +132,53 @@ test("要点の図の枠は、消した、飛ばした、隠した検査の名�
   // 動かない場所に移したテストは、消したのと同じ。
   const unused = [["dev/kit-tests/away.test.ts", "docs/away.test.ts"], ["fixtures/a/fail.cue", "docs/fail.cue"]];
   for (const [from, to] of unused) changes.set(from, { before: `// ${from}\n` }).set(to, { after: `// ${from}\n` });
-  const { body, hurt } = checksLevel(changes, [file, "dev/new.test.ts", "dev/same.test.ts"], weakened(changes));
-  const html = body.join("\n");
-  const red = [...html.matchAll(/<span class="gone">(.*?)<\/span>/g)].map(([, text]) => text);
-  assert.deepEqual(red.sort(), [...gone.map(path => `${path}（1 行）`), `${file}「足し算」（skip、3 行）`, "acceptance/&lt;a&gt;.test.ts（.gitignore）", "rules/a.rq",
+  const found = checks(changes);
+  assert.deepEqual(found.gone.sort(), [...gone.map(path => `${path}（1 行）`), `${file}「足し算」（skip、3 行）`, "acceptance/&lt;a&gt;.test.ts（.gitignore）", "rules/a.rq",
     ...unused.map(([from, to]) => `${from}（${to} に移した）`)].sort());
-  assert.equal(hurt, true);
-  assert.equal(html.match(/<i class="gone">/g)?.length, gone.length + unused.length + 2, "消したファイルと、飛ばしたテストのあるファイルのマスが赤い");
-  assert.match(html, /移したファイル、題名だけを変えたテスト：3 件/);
-  assert.match(html, /は 37。うち、消したのは 33、足したのは 2、中身を変えたのは 1</);
+  assert.match(found.html, /移したファイル、題名だけを変えたテスト：3 件/);
+  assert.doesNotMatch(found.html, /消した・飛ばした・隠したテスト：なし/);
+  assert.match(found.html, /この図にないファイル：1（docs\/fail\.cue）</);
 });
 
-test("要点の図の枠は、ワークフローのテストからテストを消しても、中身を変えたファイルとしても名前を出す", () => {
+test("要点の図の枠は、足したテスト、中身を変えたテスト、消した設定を別の列に分け、どの段にも入らないファイルを最後に並べる", () => {
   const path = ".github/workflows/a.test.ts";
-  const changes = new Map<string, Change>([[path, { before: source, after: swap('test("足し算"', 'run("足し算"') }]]);
-  const html = checksLevel(changes, [path], weakened(changes)).body.join("\n");
-  assert.match(html, /<span class="gone">\.github\/workflows\/a\.test\.ts「足し算」/);
-  assert.match(html, /<p>変えたもの：1 件<\/p>\n<div class="names"><span>\.github\/workflows\/a\.test\.ts<\/span>/);
+  const found = checks(new Map<string, Change>([
+    [path, { before: source, after: swap('test("足し算"', 'run("足し算"').replace("/^x$/", "/^y$/") + 'test("引き算", async t => { await t.test("中", () => {}); });\n' }],
+    ["dev/b.test.ts", { after: 'test("新しい", () => {});\n' }], ["dev/c.test.ts", { before: "// 前\n", after: "// 後\n" }],
+    ["dev/a.ts", { before: "a", after: "b" }], ["dev/new.ts", { after: "a" }], ["ledger/pending/REQ-0001.cue", { after: "" }], ["docs/<a>.md", { before: "a", after: "b" }],
+  ]));
+  assert.deepEqual([found.gone, found.changed, found.added], [
+    [`${path}「足し算」（3 行）`],
+    [`${path}「外側」`, path, "REQ-0001", path, "dev/a.ts"],
+    ["dev/b.test.ts", `${path}「引き算」`, "dev/new.ts"],
+  ]);
+  assert.match(found.html, /この図にないファイル：2（dev\/c\.test\.ts、docs\/&lt;a&gt;\.md）</);
+  const settings = checks(new Map<string, Change>([["rules/a.rq", { before: "a" }]]));
+  assert.match(settings.html, /消した・飛ばした・隠したテスト：なし<.*\n<div class="item gone"><b>消した検査の設定とコード：1 件/);
+  assert.match(settings.html, /この図にないファイル：0</);
+});
+
+test("要点の図の枠は、コマンド、利用者に渡すファイル、要件と決定を、なくなる、変わる、増えるに分けて名前を出す", () => {
+  const entries = (items: Record<string, string>): Entries => new Map(Object.entries(items));
+  const all = (found: ReturnType<typeof columns>) => [found.gone, found.changed, found.added];
+  const change = new Map<string, Change>([["rules/gone.rq", { before: "a" }], ["rules/kept.rq", { before: "a", after: "b" }], ["rules/new.rq", { after: "a" }]]);
+  const sent = new Map([...change.keys()].map(path => [path, `${path}（1 行）`]));
+  const tasks = compareEntries(entries({ "コマンド a": "1", "コマンド b": "1" }), entries({ "コマンド b": "2", "コマンド c": "1" }));
+  const found = columns(change, { interface: () => interfaceLevel(tasks, ["コマンド b", "コマンド c"], sent, change) });
+  assert.deepEqual(all(found), [["コマンド a", "rules/gone.rq（1 行）"], ["コマンド b", "rules/kept.rq（1 行）"], ["コマンド c", "rules/new.rq（1 行）"]]);
+  assert.match(found.html, /この図にないファイル：0</);
+
+  const ledger = new Map<string, Change>([["ledger/reqs.cue", { before: "REQ-0001 REQ-0002", after: "REQ-0002 DEC-0003" }], ["ledger/goals.cue", { before: "a", after: "b" }], ["ledger/pending/SPEC-0004.cue", { before: "" }]]);
+  const [before, after] = [entries({ "REQ-0001 の statement": "消す", "REQ-0002 の statement": "前" }), entries({ "REQ-0002 の statement": "後", "DEC-0003 の text": "足す" })];
+  const nodes = columns(ledger, { decisions: () => decisionsLevel(compareEntries(before, after), [...before.keys()], [...after.keys()], ["SPEC-0004"], ledger) });
+  assert.deepEqual(all(nodes), [["REQ-0001"], ["REQ-0002", "SPEC-0004"], ["DEC-0003"]]);
+  assert.match(nodes.html, /この図にないファイル：1（ledger\/goals\.cue）</);
+
+  const types = compareEntries(entries({ "src/a.ts の x": "1", "src/a.ts の y": "1" }), entries({ "src/a.ts の y": "2", "src/b.ts の z": "1", "src/b.ts の w": "1" }));
+  const src = new Map<string, Change>(["src/a.ts", "src/b.ts", "src/c.ts"].map(path => [path, { before: "a", after: "b" }]));
+  const { html } = columns(src, { behavior: () => behaviorLevel(types, 3) });
+  assert.deepEqual([...html.matchAll(/<span class="side (\w+)">.*?src\/ の関数と型：(\d) 件/g)].map(([, side, count]) => side + count), ["gone1", "changed1", "added2"]);
+  assert.match(html, /この図にないファイル：1（src\/c\.ts）</);
 });
 
 test("合否を決めるコードは、一覧に載せない表示と集計のコードを import しない", () => {
@@ -194,10 +233,12 @@ test("summary:diff は、公開する形、コマンド、要件の前後を出�
   assert.doesNotMatch(stdout, /kept|比べられない/);
   const figure = run("origin/main", "HEAD", "--map").stdout;
   assert.deepEqual([...figure.matchAll(/<div class="level([^"]*)"><b>(.*?)<\/b>/g)].map(([, mark, name]) => name + mark),
-    ["インターフェース touched hurt", "動き", "検査", "要件と決定 touched"]);
-  assert.match(figure, /<span class="gone">src\/a\.ts の gone<\/span>/);
+    ["インターフェース touched", "動き touched", "検査", "要件と決定 touched"]);
+  assert.deepEqual([...figure.matchAll(/src\/ の関数と型：\d+ 件/g)].map(([text]) => text), ["src/ の関数と型：1 件", "src/ の関数と型：3 件"]);
+  assert.doesNotMatch(figure, /src\/a\.ts/);
+  assert.match(figure, /この図にないファイル：1（src\/main\.ts）</);
   assert.match(figure, /変わらない（テストのファイル 0、検査の設定とコード 0）/);
-  assert.match(figure, /実装待ちの印が外れたもの：1 件<\/p>\n<div class="names"><span class="new">REQ-0001<\/span>/);
+  assert.match(figure, /実装待ちの印が外れたもの：1 件<\/b><small><span>REQ-0001<\/span>/);
   writeFileSync(join(root, "src/main.ts"), main("使い方を出さない"));
   gitOutput([...author, "commit", "-qam", "fixture"], { cwd: root });
   const unreadable = run("HEAD", "HEAD");
@@ -206,5 +247,5 @@ test("summary:diff は、公開する形、コマンド、要件の前後を出�
   assert.match(unreadable.stdout, /## 変わった要件と決定\n\n- 実装待ちの印が外れた要件と仕様：0 件/);
   const broken = run("HEAD", "HEAD", "--map");
   assert.equal(broken.status, 1, broken.stdout);
-  assert.match(broken.stdout, /インターフェース<\/b><div><b class="red">比べられない<\/b>：whyline の使い方を読めません/);
+  assert.match(broken.stdout, /インターフェース<\/b><small>使う人が触れる所<\/small><div><b class="red">比べられない<\/b>：whyline の使い方を読めません/);
 });

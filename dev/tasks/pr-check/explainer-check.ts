@@ -328,7 +328,7 @@ async function main(): Promise<void> {
     }
     // 結合の判定と節は画面の幅によらない。掲載の処理が HTML を読み直さなくて済むよう、ここで読んだ番号を渡す。
     const { errors, fixes } = await page.evaluate(checkCoupling, rulesMarker);
-    const sections = await page.evaluate(checkSections, { sample: await readFile(sample, "utf8"), levels: [...levelNames] });
+    const sections = await page.evaluate(checkSections, { sample: await readFile(sample, "utf8"), levels: levelNames });
     errors.push(...sections.errors);
     for (const error of errors) console.error(`${file}: ${error}`);
     if (errors.length) process.exitCode = 1;

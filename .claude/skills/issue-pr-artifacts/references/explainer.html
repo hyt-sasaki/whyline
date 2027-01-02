@@ -124,31 +124,53 @@ svg text { font-family: inherit; fill: var(--ink); }
   dt { padding-bottom: 0; }
   dd { border-top: 0; padding-top: 2px; }
 }
-/* 要点の図：whyline を上から切った断面。触れた段だけが厚くなり、色が付く */
-.user { display: flex; align-items: flex-end; gap: 10px; margin: 18px 0 0 22px; font-size: 14.5px; }
-.user svg { width: 34px; height: 46px; flex: none; }
-.user span { padding-bottom: 8px; }
-.map { margin: 0 0 8px; }
-.level { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 4px 20px; padding: 9px 18px; margin-bottom: 4px; background: var(--soft); border-radius: 4px; color: var(--gray); font-size: 14.5px; }
-.level > b { font-size: 15.5px; }
-.level.touched { padding: 18px; border: 2.5px solid var(--blue); background: var(--blue-bg); color: var(--ink); }
-.level.touched > b { font-size: 19px; }
-.level.touched.hurt { border-color: var(--red); background: var(--red-bg); }
-.cells { display: flex; flex-wrap: wrap; gap: 3px; margin: 7px 0 12px; }
-.cells i { width: 11px; height: 11px; border-radius: 2px; background: var(--gray); opacity: .4; }
-.cells i.pr { background: var(--blue); opacity: 1; }
-.cells i.gone { background: none; border: 2px solid var(--red); opacity: 1; }
-.names { display: flex; flex-wrap: wrap; gap: 7px 8px; }
-.names span { display: inline-flex; align-items: center; gap: 7px; padding: 3px 11px; border: 1.5px solid var(--blue); border-radius: 4px; background: var(--bg); font-size: 14px; }
-.names span.new { border-color: var(--green); font-weight: 700; font-size: 16px; padding: 6px 13px; }
-.names span.gone { border: 1.5px dashed var(--red); text-decoration: line-through; }
-.names em { display: grid; place-items: center; flex: none; width: 21px; height: 21px; border-radius: 50%; background: var(--blue); color: var(--bg); font: 700 12.5px/1 sans-serif; }
+/* 要点の図：4 段を、なくなる、変わる、増えるの 3 列に分ける。変わらない段は灰色の 1 行 */
+.map { margin: 18px 0 8px; font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+.map small { color: var(--gray); font-size: 13px; line-height: 1.5; }
+.heads, .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.heads { margin-left: 154px; font-size: 16px; }
+.heads b { padding: 6px 12px; border-bottom: 4px solid; }
+.map .gone { --side: var(--red); --side-bg: var(--red-bg); }
+.map .changed, .map .gone.replaced { --side: var(--blue); --side-bg: var(--blue-bg); }
+.map .added { --side: var(--green); --side-bg: var(--green-bg); }
+.heads b, .side, .instead { color: var(--side); }
+.level { display: grid; grid-template-columns: 140px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 14px; margin-top: 8px; padding: 9px 0; background: var(--soft); border-radius: 4px; color: var(--gray); }
+.level > b { padding-left: 14px; }
+.level > div { grid-area: 1 / 2 / span 2; }
+.level.touched { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: inherit; }
+.level.touched > b, .level.touched > small { padding: 0; }
+.columns + .columns { margin-top: 12px; }
+.column > * + .item { margin-top: 8px; }
+.side { display: none; font-size: 14px; font-weight: 700; }
+.side + .item { margin-top: 0; }
+.item { border: 2px solid var(--side); border-radius: 6px; padding: 9px 12px; background: var(--side-bg); }
+.item b, .item small, .item small span { display: block; }
+.item small { margin-top: 4px; }
+.item em { display: inline-grid; place-items: center; width: 21px; height: 21px; margin-right: 6px; border-radius: 50%; background: var(--blue); color: var(--bg); font: 700 12.5px/1 sans-serif; }
+.item .by-hand { display: inline-block; margin-top: 6px; padding: 0 8px; border: 1.5px dashed var(--ink); border-radius: 4px; font-size: 13px; }
+.none { margin: 0; padding: 9px 12px; color: var(--gray); }
+/* なくなるものの代わりを指す矢印。「変わる」の列に置く */
+.instead { --side: var(--green); display: flex; align-items: center; margin: 0 -12px; font-weight: 700; }
+.instead::before { content: ""; flex: 1; height: 4px; margin-right: 10px; background: currentcolor; }
+.instead::after { content: ""; flex: 1; height: 18px; margin-left: 10px; background: currentcolor; clip-path: polygon(0 7px, calc(100% - 12px) 7px, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, calc(100% - 12px) 11px, 0 11px); }
+.rest { margin: 10px 0 0; max-width: none; color: var(--gray); font-size: 13.5px; }
 .next { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 12px; }
 .next > span { border: 1.5px dashed var(--gray); border-radius: 4px; padding: 3px 11px; }
 /* 前後の図 */
 .sides > div > svg { width: 100%; height: auto; display: block; margin-top: 10px; }
 .wide svg { width: 100%; max-width: 640px; height: auto; display: block; margin: 8px 0; }
-@media (max-width: 760px) { .level { grid-template-columns: minmax(0, 1fr); } .level.touched { padding: 14px; } }
+@media (max-width: 760px) {
+  .map > .heads, .level.touched > small { display: none; }
+  .level, .columns { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .level > div { grid-area: auto; padding-left: 14px; }
+  .level.touched > div { padding: 0; }
+  .side { display: block; margin-top: 6px; }
+  .column:has(> .side + .none:last-child) { display: flex; gap: 10px; align-items: baseline; }
+  .column .none { padding: 0; }
+  .instead { margin: 6px 0 0 16px; gap: 10px; }
+  .instead::before { flex: none; width: 18px; height: 30px; margin: 0; clip-path: polygon(7px 0, 11px 0, 11px 18px, 100% 18px, 50% 100%, 0 18px, 7px 18px); }
+  .instead::after { display: none; }
+}
 .screen > div { position: relative; width: 390px; max-width: 100%; margin-top: 10px; }
 .screen img { display: block; width: 100%; border: 1px solid var(--line); border-radius: 6px; }
 .screen span { position: absolute; left: -4px; right: -4px; border: 3px solid; border-radius: 8px; }
@@ -165,15 +187,31 @@ svg text { font-family: inherit; fill: var(--ink); }
 </div></header>
 <main>
 
-<!-- 要点：この PR がどこに触れたかを見せる図。マスは mise run summary:diff -- <base> <head> --map が作る。文は PR の本文の「要点」に書き、ここには写さない。 -->
+<!-- 要点：何がなくなり、何が変わり、何が増えるかを見せる図。枠と名前は mise run summary:diff -- <base> <head> --map が作り、文は自分で書く。本文の「要点」の文は、ここには写さない。 -->
 <h2 id="digest">要点</h2>
 <p><b>変わるのは、whyline 自身の検査だけです。</b>利用者に見える段は変わりません。</p>
-<div class="user"><svg viewBox="0 0 34 46" aria-hidden="true"><g fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"><circle cx="17" cy="9" r="7"/><path d="M4 44V31a13 11 0 0 1 26 0v13"/></g></svg><span>利用者が触れるのは、いちばん上の段</span></div>
 <div class="map">
-<div class="level"><b>インターフェース</b><div>変わらない（コマンド 7、関数と型 87、タスクと設定の項目 55）</div></div>
-<div class="level touched"><b>動き</b><div><div class="names"><span class="new">配ったファイル 1 つずつから、元のファイルをたどれる</span></div><div class="next"><b class="green">次の変更がしやすくなる →</b><span>配った物を、whyline 自身でも使っているかを調べる検査（#402）</span></div></div></div>
-<div class="level touched"><b>検査</b><div>テストのファイル 100 のうち、中身を変えたのは 2 つ。消した、飛ばしたものはない<div class="cells"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="pr"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="pr"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="names"><span>body-check.test.ts</span><span>lint.test.ts</span></div><div style="margin-top:16px">検査の設定とコード 87 のうち、変えたのは 3 つ</div><div class="cells"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="pr"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="pr"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="pr"></i></div><div class="names"><span><em>1</em>deps-diff.ts</span><span><em>2</em>kit/distribution.ts</span><span>tsconfig.json</span></div></div></div>
-<div class="level"><b>要件と決定</b><div>変わらない（190 件）</div></div>
+<div class="heads"><b class="gone">なくなる</b><b class="changed">変わる</b><b class="added">増える</b></div>
+<div class="level"><b>インターフェース</b><div>変わらない（コマンド 7、タスクと設定の項目 55）</div></div>
+<div class="level"><b>動き</b><div>変わらない（関数と型 87）</div></div>
+<div class="level touched"><b>検査</b><small>自動の検査と、人の点検</small><div>
+<!-- 代わりがあるものは、行を分けて矢印でつなぐ。代わりが前と同じか、前より広い範囲を見るときだけ、replaced を付けて青にする -->
+<div class="columns">
+<div class="column"><span class="side gone">なくなる</span><div class="item gone replaced"><b>開発用の型検査の設定に、配布用と同じ 6 項目を書くこと</b><small><span>tsconfig.json</span></small><span class="by-hand">自動では見つからない</span></div></div>
+<div class="instead">代わり</div>
+<div class="column"><span class="side added">増える</span><div class="item added"><b>配布用の設定から、同じ 6 項目を受け継ぐ</b><small><span>config/tsconfig.json は変えない</span></small><span class="by-hand">自動では見つからない</span></div></div>
+</div>
+<div class="columns">
+<div class="column"><span class="side gone">なくなる</span><p class="none">消した・飛ばした・隠したテスト：なし</p></div>
+<div class="column"><span class="side changed">変わる</span><div class="item changed"><b><em>1</em>依存の比較が、配布用の設定も一緒に取り出す</b><small><span>dev/tasks/pr-check/deps-diff.ts</span></small></div>
+<div class="item changed"><b>前からあるテスト 2 件を、移した処理と、受け継ぐ設定に合わせる。合格の条件は変えない</b><small><span>body-check.test.ts、lint.test.ts</span></small></div></div>
+<div class="column"><span class="side added">増える</span><div class="item added"><b><em>2</em>配ったファイル 1 つずつから、元のファイルをたどる処理</b><small><span>dev/tasks/kit/distribution.ts</span></small></div>
+<div class="item added"><b>その処理と、受け継いだ設定の比較を確かめるテスト 2 件</b><small><span>body-check.test.ts、deps-diff.test.ts</span></small></div></div>
+</div>
+<div class="next"><b class="green">次の変更がしやすくなる →</b><span>配った物を、whyline 自身でも使っているかを調べる検査（#402）</span></div>
+</div></div>
+<div class="level"><b>要件と決定</b><div>変わらない（199 件）</div></div>
+<p class="rest">変更したのに、この図にないファイル：0</p>
 </div>
 <p class="note">①、② は AI が自分で決めたことです。中身と理由は、PR の本文の「要点」にあります。</p>
 
