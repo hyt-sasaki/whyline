@@ -114,6 +114,7 @@ capabilityMap: {
 		{id: "SPEC-h6pv", entry: "whyline test", condition: "拒否・エラー"},
 		{id: "SPEC-32hr", entry: "whyline test", condition: "出力・終了"},
 		{id: "SPEC-k9q0", entry: "whyline test", condition: "出力・終了"},
+		{id: "SPEC-j6pf", entry: "whyline test", condition: "出力・終了"},
 		{id: "SPEC-sp31", entry: "whyline test", condition: "境界・状態"},
 		{id: "REQ-8nye", entry: "whyline test", condition: "境界・状態"},
 		{id: "REQ-ndrt", entry: "whyline test", condition: "出力・終了"},
