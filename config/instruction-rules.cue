@@ -107,28 +107,28 @@ rules: "RULE-q2j8": {
 	broken:    []
 }
 
+// 動かすコマンド、必須の登録、continue-on-error は check:workflows で検査する。CI に置くだけの理由があるかは人が読んで判断する。
 rules: "RULE-w3f6": {
 	category:  "安全"
 	assumes:   "project"
-	why_prose: "検査をまだ書いていない"
-	next:      "check:workflows が守る部分と、レビューでしか確かめられない部分に分ける。"
+	why_prose: "機械では決められない"
 	broken:    []
 }
 
+// 配置先の書き換えは apm audit --ci、足したファイルは check で検査する。どの配布元を直すかは、落ちたときの文とこの規則で知らせる。
 rules: "RULE-u6v3": {
 	category:  "道具"
 	assumes:   "project"
-	why_prose: "検査をまだ書いていない"
-	next:      "スキルの配置先に追加されたファイルを落とす検査を書く。"
+	why_prose: "機械では決められない"
 	broken:    []
 }
 
+// Issue と PR の本文で避ける言葉は body:check で検査する。文のつながりと、意味が変わっていないかは人が読んで判断する。
 rules: "RULE-h3s5": {
 	category:  "書き方"
 	assumes:   "model"
 	tested_on: []
-	why_prose: "検査をまだ書いていない"
-	next:      "変更された .md に yomiyasu の lint を CI でかける。"
+	why_prose: "機械では決められない"
 	broken:    []
 }
 
@@ -155,11 +155,11 @@ rules: "RULE-p8w2": {
 	broken:    []
 }
 
+// 禁止する名前の一覧をリポジトリに置くと、伏せたい名前がそこから分かる。経緯かどうかは人が読んで判断する。
 rules: "RULE-e6n9": {
 	category:  "書き方"
 	assumes:   "project"
-	why_prose: "検査をまだ書いていない"
-	next:      "公開する文面の固定の禁止表記だけ、差分やPR本文の検査にできるか試す。"
+	why_prose: "機械では決められない"
 	broken:    []
 }
 
@@ -219,11 +219,11 @@ rules: "RULE-g8q2": {
 	broken:    []
 }
 
+// テストのファイル名にある ID が定義ファイルにあるかは whyline check で検査する。中身がその REQ の振る舞いかどうかは人が読んで判断する。
 rules: "RULE-j5n7": {
 	category:  "正本"
 	assumes:   "project"
-	why_prose: "検査をまだ書いていない"
-	next:      "受け入れテストの置き場を、ファイル名の REQ ID と照合できるか試す。"
+	why_prose: "機械では決められない"
 	broken:    []
 }
 
