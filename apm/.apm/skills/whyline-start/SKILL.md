@@ -8,7 +8,7 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 1. 誰のために何を実現したいか、達成の目安、予算（かけてよい時間や費用）、制約と譲れない点を利用者に聞く。最初に確かめる振る舞いを決める。
 2. 公開する場合は[公開リポジトリで使うときの手引き](https://github.com/hyt-sasaki/whyline/blob/9516b328ef05309c8aae3730ba9d509d5493cfd6/docs/public-repositories.md)を利用者と確認する。
 3. 新しいプロジェクトのルートで作業し、まだ Git リポジトリでなければ `git init -b main` を実行する。
-   手順 4 以降は `mise` コマンドが必要になる。なければ[公式の手順](https://mise.jdx.dev/getting-started.html)で入れる。
+   手順 4 以降は `mise` の 2026.12.3 以上が必要になる。なければ[公式の手順](https://mise.jdx.dev/getting-started.html)で入れる。`mise --version` が 2026.12.3 より古ければ、`mise` を新しくする。
    APM は mise が用意するので、別に入れる必要はない。
 4. 新しいプロジェクトの `apm.yml` に `hyt-sasaki/whyline/apm#<タグ>` があり、そのタグのスキルとフックをすでに入れていれば、手順 5 に進む。
    まだなら、whyline の GitHub Release から使うタグを選び、`<タグ>` を先頭の `v` を含むタグ名に置き換える。
@@ -21,26 +21,24 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 
    `Hook script not found for package 'apm'` が 2 行出ても、`apm install` が成功していれば手順 5 に進んでよい。
    同じ 2 行は `mise run check` でも出るが、検査が通っていれば直さなくてよい。
-5. CLI を入れる前に、プロジェクトのルートにある `.npmrc` を開く。
-   `.npmrc` がなければ作成する。
-   既存の行はそのまま残し、次の行がなければ末尾に追加する。
+5. 受け入れテストの型を調べるために、TypeScript を npm で入れる。
+   GitHub で `hyt-sasaki/whyline` の同じタグを開き、`src/template/mise.toml` の `node` の値を確認する。`@types/node` は Node.js と同じメジャーバージョンを選ぶ。
+   例えば Node.js 24 なら、`mise exec node@24 -- npm install --save-dev typescript @types/node@24` を実行する。
+6. 受け入れテストで `import.meta` を使えるように、`mise exec node@24 -- npm pkg set type=module` を実行する。
+   `package.json` に `"type": "commonjs"` があっても、このコマンドで `"type": "module"` に書き換わる。
+7. CLI で雛形を置く。`<バージョン>` を、手順 4 のタグから先頭の `v` を除いたものに置き換え、次の 1 行を実行する。
+   GitHub Actions 用の設定を作らない場合は、末尾に `--ci none` を付ける。
 
-   ```ini
-   allow-remote=root
+   ```sh
+   mise exec node@24 "github:hyt-sasaki/whyline[attestations_since=0.4.0]@<バージョン>" -- whyline init
    ```
 
-   この設定で、npm 12 でも `package.json` に直接指定した URL から CLI を取得できる。
-   URL の `<タグ>` には、新しいプロジェクトの `apm.yml` で `hyt-sasaki/whyline/apm#` の後にあるタグ名をそのまま使う。
-   GitHub で `hyt-sasaki/whyline` の同じタグを開き、`src/template/mise.toml` の `node` の値を確認する。`@types/node` は Node.js と同じメジャーバージョンを選ぶ。
-   例えば Node.js 24 と npm が PATH にあれば、`npm install --save-dev "https://github.com/hyt-sasaki/whyline/releases/download/<タグ>/whyline-kit.tgz" typescript @types/node@24` で `@whyline/kit` の CLI と型検査に必要なパッケージを入れる。
-   `node` か `npm` が見つからないか、`node --version` が先ほど確認したメジャーバージョンより古い場合は、上の `npm install`、手順 6 の `npm pkg set`、手順 7 の `./node_modules/.bin/whyline init` の前に `mise exec "node@<Node.js のバージョン>" --` を付ける。
-   `<Node.js のバージョン>` には先ほど確認した `node` の値を引用符なしで使う。
-   古い npm では、`allow-remote` が不明な設定だという警告が出ることがある。
-   `npm install` が成功したら、この警告が出ても手順 6 に進んでよい。
-6. 受け入れテストで `import.meta` を使えるように、インストール後に `npm pkg set type=module` を実行する。
-   `package.json` に `"type": "commonjs"` があっても、このコマンドで `"type": "module"` に書き換わる。
-7. GitHub Actions 用の設定を作る場合は `./node_modules/.bin/whyline init` を、作らない場合は `./node_modules/.bin/whyline init --ci none` を実行する。
-   `whyline init` は質問しない。生成された `mise.toml` の内容を確認してから `mise trust` を実行する。
+   初めて入れるときは、配布ファイルに GitHub の証明があるかを確かめるために `tuf-repo.github.com` に接続する。接続先を絞った環境では、このホストを許可する。
+   証明を確かめられないと、mise は whyline を入れずに止まる。`attestations_since` を外して入れ直さない。
+
+   出力の `kept` に `mise.toml` があれば、前からあるファイルは書き換えていない。同じタグの `src/template/mise.toml` から、足りない `min_version`、`[tools]`、`[settings]`、`[tasks]` の行を写し、whyline の `version` は上の `<バージョン>` と同じ値にする。
+   `whyline init` は質問しない。生成された `mise.toml` の内容を確認してから `mise trust` を、続けて `mise install` を実行する。
+   `mise install` は、入れたファイルのハッシュを `mise.lock` に書く。複製した先や CI では、このハッシュで同じファイルかを確かめる。
 
    `--ci` を省くか `--ci github` を指定すると、`.github/workflows/check.yml` がなければ作成する。作成したファイルには、GitHub Actions で PR ごとに `mise run ci` を実行する設定が入っている。
    `--ci none` ではこのファイルを作成せず、すでにあればそのまま残す。自分の CI から `mise run ci` を呼ぶ。
@@ -96,24 +94,23 @@ description: 新しいプロジェクトで目的と制約を聞き取り、whyl
 
    `mise exec -- apm compile`、`mise exec -- apm install` の順に実行する。`AGENTS.md` の2行の間に約束が入り、`.claude/rules/whyline.md` がないことを確かめる。
 
-   whyline のタグを上げたときは、`apm install` のあとに、この2つをもう一度実行する。実行しないと、`AGENTS.md` の約束が古いまま残る。
+   whyline のバージョンを上げるときは、`apm.yml` のタグと `mise.toml` のバージョンを同じものにし、`mise install` と `mise exec -- apm install` を実行する。そのあとに、上の2つをもう一度実行する。実行しないと、`AGENTS.md` の約束が古いまま残る。
 
    すでにコミットがあれば、比較元の `origin/main` または `main` を確認する。
    `whyline guard` は `origin/main`（なければ `main`）の `policy/` を読むので、止めたい操作を選んだ場合は `policy/shell.rego`（分類は `check`）も最初のコミットに含める。
    最初のコミットを作る前に、`git status --short --untracked-files=all` でファイルの一覧を確認する。
-   `AGENTS.md`、`CLAUDE.md`、`apm.yml`、`apm.lock.yaml`、`.npmrc`、`package.json`、`package-lock.json` が一覧にあることを確認する。
-   `.npmrc` は `allow-remote=root` があり、認証情報が入っていないことを確かめて、最初のコミットに含める。
-   この設定がないと、複製先で npm 12 の `npm ci` が `EALLOWREMOTE` で止まる。
+   `AGENTS.md`、`CLAUDE.md`、`apm.yml`、`apm.lock.yaml`、`mise.toml`、`mise.lock`、`package.json`、`package-lock.json` が一覧にあることを確認する。
+   `mise.lock` に `github:hyt-sasaki/whyline` があることを確かめる。ないと、GitHub Actions の `mise install --locked` が止まる。
    手順 7 で `.github/workflows/check.yml` を作成した場合は、このファイルが一覧にあることを確認する。コミットに含めないと、GitHub Actions で PR ごとの検査が実行されない。
    一覧に出たすべてのファイルを `main` の最初のコミットに含める。
-   コミットしたら `mise exec -- ./node_modules/.bin/whyline check` を実行し、分類のないファイルが報告されたら `fix` に従って `ledger/paths.cue` を直す。
+   コミットしたら `mise exec -- whyline check` を実行し、分類のないファイルが報告されたら `fix` に従って `ledger/paths.cue` を直す。
 
    Claude Code と Codex の `PreToolUse` フックは、コマンドのルール（`policy/`）を選ばなくても、`src/` だけを変えたブランチで `policy/` を編集しようとすると止める。
    Codex ではプロジェクトを信頼して開き直し、`/hooks` で `.codex/hooks.json` の `Bash` と `apply_patch` の起動コマンドを確認してから、それぞれを信頼する。
    Codex は信頼していないフックを実行しないので、更新で内容が変わったらもう一度確認する。
    どちらのエージェントもフックの起動に失敗するとコマンドを止められず、OPA がないときやルールを評価できないときも `whyline guard` は理由を知らせるだけで実行を止めない。
 
-9. `node_modules/@whyline/kit/ledger/schema.cue` の `#ID` に従い、種類名に `-` と 4 文字を続けて各 ID を自分で決める。
+9. `mise where github:hyt-sasaki/whyline` が出すフォルダーの `ledger/schema.cue` の `#ID` に従い、種類名に `-` と 4 文字を続けて各 ID を自分で決める。
    `ledger/project.cue` の `nodes` に最初の目的（GOAL）、要求の見出し（GROUP）、要求（REQ）を手順 10 の例のように書く。
 10. コマンドの形やデータの保存先が決まっていなければ、REQ を書く前に利用者に確かめる。
     REQ に確認する操作と期待する結果、確かめ方を書き、`goal` で GOAL を指す。
