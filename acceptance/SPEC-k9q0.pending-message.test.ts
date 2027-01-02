@@ -1,7 +1,7 @@
 // SPEC-k9q0: a pending row names its test in full and cuts the reason at 200 characters, without line breaks.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GOAL, GROUP, REQ, TESTED, ledger, makeRepo, pendingMarker, runTests, violations } from "./run.ts";
+import { GOAL, GROUP, REQ, TESTED, ledger, makeRepo, pendingMarker, req, runTests, violations } from "./run.ts";
 
 const waiting = "REQ-0003";
 const done = "REQ-0002";
@@ -15,7 +15,7 @@ const fails = (...tests: { name: string; reason: string }[]) => ['import { test 
 
 // どの test も、この 1 回の結果を読む。
 const rows = violations(runTests(makeRepo({
-  "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, TESTED, TESTED.replace(waiting, done)),
+  "ledger/ledger.cue": ledger(GOAL, REQ, GROUP, TESTED, req(done, 'verify: "test"')),
   [`ledger/pending/${waiting}.cue`]: pendingMarker(waiting),
   [`acceptance/${waiting}.a.test.ts`]: fails({ name: fits, reason: reason(limit) }, { name: long, reason: reason(limit + 1) }),
   [`acceptance/${done}.b.test.ts`]: fails({ name: "実装済み", reason: reason(limit + 1) }),
