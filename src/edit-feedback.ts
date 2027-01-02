@@ -25,11 +25,11 @@ async function violationsHere(limit: number) {
 async function editFeedback() {
   const { afterEditAnswer, notifyAfterEdit, parseHook, readPostToolUse } = await import("./external/agent-hook.ts");
   const { disableLazyFetch, useHookProject } = await import("./external/git.ts");
-  const { FEEDBACK_MS, ONLY_HERE, hookTargets, runInWorktree } = await import("./kernel/edit-hook.ts");
+  const { FEEDBACK_MS, ONLY_HERE, hookTargets, runHere, runInWorktree } = await import("./kernel/edit-hook.ts");
   useHookProject();
   disableLazyFetch();
 
-  // 別の worktree から動かし直されたときは、そこだけを調べる。
+  // 下で動かし直されたときは、そのフォルダーだけを調べる。
   const [mode, limit] = process.argv.slice(2);
   if (mode === ONLY_HERE) {
     const found = await violationsHere(Number(limit));
@@ -48,14 +48,15 @@ async function editFeedback() {
   const here = edits.length > 0 || !elsewhere.length;
   // 2 か所以上を調べるときは、worktree の場所と、調べられなかった理由の分を空けておく。
   const share = elsewhere.length ? Math.floor(LIMIT / (elsewhere.length + Number(here))) - 500 : LIMIT;
+  const timeout = Math.max(1, Math.round(FEEDBACK_MS - performance.now()));
   const answers = await Promise.allSettled([
     ...elsewhere.map(async (root) => {
       const { at, stdout } = await runInWorktree(root, import.meta.filename, call!, {
-        args: [String(share - root.length)], timeout: Math.max(1, Math.round(FEEDBACK_MS - performance.now())),
+        args: [String(share - root.length)], timeout,
       });
       return stdout && at + afterEditAnswer(stdout);
     }),
-    here ? violationsHere(share) : "",
+    here ? runHere(import.meta.filename, String(share), timeout).then((stdout) => stdout && afterEditAnswer(stdout)) : "",
   ]);
   const found = answers.flatMap((answer) => answer.status === "fulfilled" && answer.value ? [answer.value] : []);
   const failed = answers.flatMap((answer) => answer.status === "rejected" ? [answer.reason as Error] : []);
