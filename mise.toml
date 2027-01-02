@@ -129,16 +129,16 @@ run = "node dev/tasks/kit/scenarios.ts"
 # may opt in with EXPLAINER_ALLOW_UNSANDBOXED=1.
 [tasks."explainer:check"]
 description = "Check explainer SVG and page overflow at 360px and 900px"
-run = "node dev/tasks/pr-check/explainer-check.ts"
+run = "node apm/.apm/skills/whyline-explainer/scripts/explainer.ts check"
 
 # Run separately: measuring SVG glyphs and page layout requires an installed Chromium.
 [tasks."explainer:check:test"]
 description = "Test explainer overflow checks in installed Chromium"
-run = "node --test dev/tasks/pr-check/explainer-check.browser.ts"
+run = "node --test dev/kit-tests/explainer-check.browser.ts"
 
 [tasks."deps:diff"]
 description = "Compare src import dependencies in two commits"
-run = "node dev/tasks/pr-check/deps-diff.ts"
+run = "node apm/.apm/skills/whyline-explainer/scripts/explainer.ts deps"
 
 [tasks."same-values"]
 description = "List values that a change copied into two files"

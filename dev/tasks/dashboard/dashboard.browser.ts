@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { withCheckPage } from "../../modules/external/check-browser.ts";
+import { withCheckPage } from "../../../apm/.apm/skills/whyline-explainer/scripts/public.ts";
 import { generate } from "./dashboard.ts";
 import { burnupFixture, burnupTime, capabilityFixture, december26, decemberFixture, fixture, mapFixture, now } from "./fixture.ts";
 import { axis, burnupChecks, capabilityChecks, compactRows, keyboard, readability, tableLines } from "./checks.browser.ts";

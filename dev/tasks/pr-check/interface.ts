@@ -3,26 +3,9 @@ import { existsSync, readdirSync, readFileSync, symlinkSync, writeFileSync } fro
 import { join } from "node:path";
 import { readCue } from "../../modules/external/cue.ts";
 import { whylineUsage } from "../../modules/external/whyline-usage.ts";
-import { readSource } from "./source.ts";
+import { readSource, type Entries } from "../../../apm/.apm/skills/whyline-explainer/scripts/public.ts";
 
 const root = join(import.meta.dirname, "../../..");
-
-/** 名前ごとの、いまの形。前後で比べて、増減と変更を出す。 */
-export type Entries = Map<string, string>;
-type Entry = { name: string; text: string };
-export type EntryDiff = { added: Entry[]; removed: Entry[]; changed: { name: string; before: string; after: string }[] };
-
-export function compareEntries(before: Entries, after: Entries): EntryDiff {
-  const missing = (from: Entries, entries: Entries) => [...from].filter(([name]) => !entries.has(name)).map(([name, text]) => ({ name, text }));
-  return {
-    added: missing(after, before),
-    removed: missing(before, after),
-    changed: [...before].flatMap(([name, text]) => {
-      const now = after.get(name);
-      return now === undefined || now === text ? [] : [{ name, before: text, after: now }];
-    }),
-  };
-}
 
 /** TypeScript と依存のパッケージを、取り出したコミットからも使えるようにする。 */
 function linkModules(dir: string) {
@@ -48,8 +31,8 @@ export function declarations(dir: string): Entries {
   for (const file of files) {
     const source = readFileSync(join(out, file), "utf8");
     const path = `src/${file.replace(/\.d\.ts$/, ".ts")}`;
-    const { ast, plain, importsIn } = readSource(path, source);
-    for (const node of ast.program.body) {
+    const { program, plain, importsIn } = readSource(path, source);
+    for (const node of program.body) {
       if (node.type === "ImportDeclaration") continue;
       const text = plain(node.start, node.end);
       const name = /^(?:export )?(?:default )?(?:declare )?(?:async )?(?:abstract )?(?:function|const|let|class|interface|type|enum|namespace) ([\w$]+)/.exec(text)?.[1];

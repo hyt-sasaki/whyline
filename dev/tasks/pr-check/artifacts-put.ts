@@ -6,8 +6,8 @@ import { answerGuide, formatPair, samePairs, unansweredPairs } from "./same-valu
 import { lostNames } from "./summary-diff.ts";
 import { gitOutput, mergeBase } from "../../modules/external/git.ts";
 import { github, pullShas, putArtifact, repo } from "../../modules/github/api.ts";
+import type { Report } from "../../../apm/.apm/skills/whyline-explainer/scripts/public.ts";
 import { digestProblems } from "../../modules/issue-pr/public.ts";
-import type { ExplainerReport } from "./explainer-check.ts";
 import { readPull, sha, type GitHubPull } from "../../modules/github/responses.ts";
 
 const maxUrlBytes = 150;
@@ -58,20 +58,15 @@ function checkFixes(pr: string, fixes: string[]): void {
   }
 }
 
-function checkHtml(snapshot: string, base: string, head: string): ExplainerReport {
-  const report = snapshot + ".json";
-  const check = (...args: string[]) => spawnSync("mise", ["run", "explainer:check", "--", snapshot, "--report", report, ...args], {
-    encoding: "utf8", timeout: 120_000,
-  });
-  let result = check();
-  if (result.status === 1 && result.stderr.includes("依存の地図を照合するには --deps <base> <head> を指定してください")) {
-    result = check("--deps", mergeBase(base, head), head);
-  }
+function checkHtml(snapshot: string, html: string, base: string, head: string): Report {
+  // 結合の図に照らし合わせる線があれば、依存の一覧も渡す。
+  const range = html.includes("data-deps-map") ? ["--deps", mergeBase(base, head), head] : [];
+  const result = spawnSync("mise", ["run", "explainer:check", "--", snapshot, ...range], { encoding: "utf8", timeout: 120_000 });
   process.stdout.write(result.stdout ?? "");
   process.stderr.write(result.stderr ?? "");
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error("explainer の検査が通らなかったため、載せませんでした。");
-  return JSON.parse(readFileSync(report, "utf8")) as ExplainerReport;
+  return JSON.parse(result.stdout.trim().split("\n").at(-1)!) as Report;
 }
 
 function checkSameValues(html: string, base: string, head: string): void {
@@ -82,7 +77,7 @@ function checkSameValues(html: string, base: string, head: string): void {
 }
 
 /** 管理者は、PR の本文の「要点」とページの図を合わせて読む。片方が足りないページは載せない。 */
-function checkDigest(pr: string, figure: ExplainerReport["figure"]): void {
+function checkDigest(pr: string, figure: Report["figure"]): void {
   if (!figure) return;
   const problems = digestProblems(readPull(github, pr).body, figure);
   if (problems.length) throw new Error(`${problems.join("\n")}\nPR の本文の「要点」が足りないため、載せませんでした。`);
@@ -116,13 +111,11 @@ function put([pr, name, file, ...extra]: string[]): void {
     writeFileSync(snapshot, body);
     if (explainer) {
       checkSameValues(body, base, head);
-      const { fixes, figure, gone } = checkHtml(snapshot, base, head);
+      const { fixes, figure, gone } = checkHtml(snapshot, body, base, head);
       checkLost(gone, base, head);
       checkDigest(pr, figure);
-      const checked = readFileSync(snapshot, "utf8");
-      if (checked !== body) checkUrls(checked);
       checkFixes(pr, fixes);
-      writeFileSync(snapshot, `${checked}\n<!-- explainer-check: ok ${head} -->\n`);
+      writeFileSync(snapshot, `${body}\n<!-- explainer-check: ok ${head} -->\n`);
     }
 
     const current = pullRef(endpoint);
