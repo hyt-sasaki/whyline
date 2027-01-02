@@ -17,7 +17,7 @@ const TEST_FILE = "acceptance/REQ-0003.upper.test.ts";
 const fallsWithUpper = `import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
-test("t", () => { assert.ok(!existsSync("src/upper.ts")); });
+test("src/upper.ts がないあいだは通る", () => { assert.ok(!existsSync("src/upper.ts")); });
 `;
 const denies = (program: string) => `package policy
 
