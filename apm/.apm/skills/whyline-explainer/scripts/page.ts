@@ -210,3 +210,59 @@ export function overflows(): string[] {
   }
   return errors;
 }
+
+/** 結合の図の線が、依存の一覧と合っているか。一覧がなければ、照らし合わせる線があることだけを違反にする。 */
+export function checkMap(edges: { from: string; to: string; change: string }[] | null): string[] {
+  const marked = [...document.querySelectorAll("svg :is([data-from], [data-to], [data-change])")];
+  if (!edges) {
+    return marked.length || document.querySelector("svg[data-deps-map]")
+      ? ["結合の図の線を依存の一覧と照らし合わせるため、--deps <変更前> <変更後> を付けて、もう一度調べてください"] : [];
+  }
+  const key = (from: string, to: string) => JSON.stringify([from, to]);
+  const expected = new Map(edges.map((edge) => [key(edge.from, edge.to), edge.change]));
+  const drawn = new Set<string>();
+  const errors: string[] = [];
+  // 長さのある線でも、透明なら見えない。色の書き方によらないよう、ブラウザーに 1 点を塗らせて調べる。
+  const pixel = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  function painted(line: SVGGeometryElement): boolean {
+    const style = getComputedStyle(line);
+    if (!pixel || !CSS.supports("color", style.stroke) ||
+        !(parseFloat(style.strokeWidth) > 0 && parseFloat(style.strokeOpacity) > 0)) return false;
+    for (let element: Element | null = line; element; element = element.parentElement) {
+      if (parseFloat(getComputedStyle(element).opacity) === 0) return false;
+    }
+    pixel.clearRect(0, 0, 1, 1);
+    pixel.fillStyle = style.stroke;
+    pixel.fillRect(0, 0, 1, 1);
+    return pixel.getImageData(0, 0, 1, 1).data[3] > 0;
+  }
+  for (const line of marked) {
+    // 1 本にまとめた線には、まとめたファイルを改行で区切って書く。
+    const froms = (line.getAttribute("data-from") ?? "").split("\n").map((from) => from.trim()).filter(Boolean);
+    const to = line.getAttribute("data-to");
+    const change = line.getAttribute("data-change");
+    const name = `${froms.join("、") || "?"} → ${to ?? "?"}`;
+    if (!(line instanceof SVGGeometryElement) || !line.ownerSVGElement?.hasAttribute("data-deps-map") ||
+        !line.matches("line, path, polyline") || !line.getClientRects().length ||
+        getComputedStyle(line).visibility !== "visible" || line.getTotalLength() === 0 || !painted(line)) {
+      errors.push(`${name}（svg[data-deps-map] の中の、色と太さのある見える線に付けてください）`);
+      continue;
+    }
+    if (!froms.length || !to || !change) {
+      errors.push(`${name}（data-from、data-to、data-change をすべて付けてください）`);
+      continue;
+    }
+    for (const from of froms) {
+      const id = key(from, to);
+      const wanted = expected.get(id);
+      if (!wanted) errors.push(`${from} → ${to}（依存の一覧にない線です）`);
+      else if (wanted !== change) errors.push(`${from} → ${to}（一覧では ${wanted} ですが、図の data-change は ${change} です）`);
+      if (drawn.has(id)) errors.push(`${from} → ${to}（同じ線が 2 本あります）`);
+      drawn.add(id);
+    }
+  }
+  for (const { from, to, change } of edges) {
+    if (change !== "unchanged" && !drawn.has(key(from, to))) errors.push(`${from} → ${to}（一覧では ${change} ですが、図に線がありません）`);
+  }
+  return errors.map((error) => `結合の図: ${error}`);
+}

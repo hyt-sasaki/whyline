@@ -1,8 +1,13 @@
 // ブラウザーが要るので、check には入れない。node --test dev/kit-tests/explainer-check.browser.ts で動かす。
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { check } from "../../apm/.apm/skills/whyline-explainer/scripts/check.ts";
+import { gitOutput } from "../modules/external/git.ts";
+import { run } from "../../apm/.apm/skills/whyline-explainer/scripts/commands.ts";
+import type { Edge } from "../../apm/.apm/skills/whyline-explainer/scripts/deps.ts";
 
 const count = "<p>未検証 0 件</p>";
 const heading = '<h2 id="checked">確かめたこと</h2>';
@@ -184,4 +189,59 @@ test("いまは収まる文字も、1 割大きくするとはみ出すなら、
   assert.equal(errors.length, 2, errors.join("\n"));
   for (const error of errors) assert.match(error, /幅 \d+px で文字を 1 割大きくすると: SVG .*図形 #box からはみ出/);
   await passes(svg(180));
+});
+
+const edge = (from: string, to: string, change: Edge["change"]): Edge => ({ from, to, kind: "file", change });
+const edges = [
+  edge("src/a.ts", "src/new.ts", "added"), edge("src/b.ts", "src/new.ts", "added"),
+  edge("src/a.ts", "src/old.ts", "removed"), edge("src/c.ts", "src/new.ts", "unchanged"),
+];
+const line = (from: string, to: string, change: string, style = "") =>
+  `<line data-from="${from}" data-to="${to}" data-change="${change}" x1="5" y1="5" x2="90" y2="30" stroke="red" style="${style}"/>`;
+const map = (...lines: string[]) => `${count}${heading}<svg data-deps-map viewBox="0 0 100 40" width="100">${lines.join("")}</svg>`;
+const merged = line("src/a.ts\nsrc/b.ts", "src/new.ts", "added");
+const removed = line("src/a.ts", "src/old.ts", "removed");
+
+test("結合の図の線が、1 本にまとめた線も含めて依存の一覧と合えば通る。変わらない依存は、描いても省いてもよい", async () => {
+  assert.deepEqual((await check(map(merged, removed), edges)).violations, []);
+  assert.deepEqual((await check(map(merged, removed, line("src/c.ts", "src/new.ts", "unchanged")), edges)).violations, []);
+  assert.deepEqual((await check(count + heading, [])).violations, []);
+});
+
+test("一覧を渡さないとき、線が足りない、余分、重なる、変わり方や向きが違うときを、線ごとに示す", async () => {
+  const errorsWith = async (...lines: string[]) => (await check(map(...lines), edges)).violations;
+  assert.match(await errorsOf(map(merged, removed)), /--deps <変更前> <変更後>/);
+  const missing = (from: string, to: string, change: string) => `結合の図: ${from} → ${to}（一覧では ${change} ですが、図に線がありません）`;
+  assert.deepEqual(await errorsWith(line("src/a.ts", "src/new.ts", "added"), removed), [missing("src/b.ts", "src/new.ts", "added")]);
+  assert.deepEqual(await errorsWith(merged, removed, line("src/a.ts", "src/x.ts", "added")), ["結合の図: src/a.ts → src/x.ts（依存の一覧にない線です）"]);
+  assert.deepEqual(await errorsWith(merged, removed, removed), ["結合の図: src/a.ts → src/old.ts（同じ線が 2 本あります）"]);
+  assert.deepEqual(await errorsWith(merged, line("src/a.ts", "src/old.ts", "added")), ["結合の図: src/a.ts → src/old.ts（一覧では removed ですが、図の data-change は added です）"]);
+  assert.deepEqual(await errorsWith(merged, line("src/old.ts", "src/a.ts", "removed")),
+    ["結合の図: src/old.ts → src/a.ts（依存の一覧にない線です）", missing("src/a.ts", "src/old.ts", "removed")]);
+});
+
+test("見えない線は、描いたことにしない", async () => {
+  for (const hidden of [
+    line("src/a.ts", "src/old.ts", "removed", "stroke:none"), `<g opacity="0">${removed}</g>`,
+    ...["stroke:rgb(0 100 0 / 0)", "opacity:0", "stroke-opacity:0", "visibility:hidden", "display:none"].map(style => line("src/a.ts", "src/old.ts", "removed", style)),
+  ]) {
+    const { violations } = await check(map(merged, hidden), edges);
+    assert.equal(violations.length, 2, hidden + violations.join("\n"));
+    assert.match(violations[0], /見える線/);
+    assert.match(violations[1], /図に線がありません/);
+  }
+});
+
+test("図と照らし合わせるときは、一覧に入れられなかった import も出す", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "whyline-explainer-check-"));
+  const cwd = process.cwd();
+  t.after(() => { process.chdir(cwd); rmSync(dir, { recursive: true, force: true }); });
+  process.chdir(dir);
+  mkdirSync("src");
+  writeFileSync("src/a.ts", 'import "./gone.ts";');
+  writeFileSync("explainer.html", count + heading);
+  for (const args of ["init -q", "add src", "-c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm x"]) gitOutput(args.split(" "));
+  const log = t.mock.method(console, "log", () => {});
+  assert.equal(await run(["check", "explainer.html", "--deps", "HEAD", "HEAD"]), 0);
+  assert.match(String(log.mock.calls.at(-1)?.arguments[0]), /"unresolved":\[\{"from":"src\/a\.ts","import":"\.\/gone\.ts","change":"unchanged"\}\]/);
 });
