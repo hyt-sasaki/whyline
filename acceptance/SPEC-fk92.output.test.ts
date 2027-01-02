@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { GOAL, REQ, GROUP, check, ledger, makeRepo, violations, type Run } from "./run.ts";
 
 function assertSummary(run: Run, count: number) {
-  const summary = JSON.parse(run.lines[run.lines.length - 1]);
+  const summary = JSON.parse(run.lines[run.lines.length - 1]) as { rules: number; violations: number };
   assert.deepEqual(Object.keys(summary).sort(), ["rules", "violations"]);
   assert.ok(Number.isInteger(summary.rules));
   assert.equal(summary.violations, count);

@@ -6,26 +6,6 @@ const unsafeAny = ["argument", "assignment", "call", "member-access", "return"].
 // まだ直していないファイル。行を足さない。直したら消し、空になったら一覧も消す（#572）。
 const notFixedYet = [
   ".github/workflows/check-workflows.ts",
-  "acceptance/REQ-2vgv.hook-files.test.ts",
-  "acceptance/REQ-38cs.version-drift.test.ts",
-  "acceptance/REQ-bet8.init-mise-toml.test.ts",
-  "acceptance/REQ-w9qt.example-test.test.ts",
-  "acceptance/REQ-x7kd.edit-feedback.test.ts",
-  "acceptance/SPEC-46rd.old-node.test.ts",
-  "acceptance/SPEC-7dhv.unjudged-edit.test.ts",
-  "acceptance/SPEC-avk3.guard.test.ts",
-  "acceptance/SPEC-fk92.output.test.ts",
-  "acceptance/SPEC-gw3j.roadmap.test.ts",
-  "acceptance/SPEC-h7cn.goal-context.test.ts",
-  "acceptance/SPEC-hq6t.commands.test.ts",
-  "acceptance/SPEC-k602.input.test.ts",
-  "acceptance/SPEC-n2qg.query-output.test.ts",
-  "acceptance/SPEC-p8th.unavailable.test.ts",
-  "acceptance/SPEC-x3st.shell-forms.test.ts",
-  "acceptance/edit-hook.ts",
-  "acceptance/fitness.test.ts",
-  "acceptance/shell.ts",
-  "acceptance/workflow.ts",
   "dev/artifacts-put.ts",
   "dev/audit-weekly.test.ts",
   "dev/audit-weekly.ts",
@@ -64,7 +44,6 @@ const notFixedYet = [
   "dev/metrics.ts",
   "dev/modules/merge/turn.ts",
   "dev/scenarios.ts",
-  "dev/session-start.test.ts",
   "dev/skill-commands.ts",
   "dev/start.test.ts",
   "dev/tests-time.test.ts",
@@ -79,7 +58,6 @@ const notFixedYet = [
   "src/kernel/node-version.ts",
   "src/kernel/paths.ts",
   "src/tools/query.ts",
-  "test-support/run.ts",
 ];
 
 export default defineConfig({

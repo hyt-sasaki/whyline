@@ -24,7 +24,8 @@ test("ルールに渡す input は、読み解いたコマンドを決めた項�
     ]],
     ["git $c --hard", [command(["git", "$c", "--hard"], { dynamic: [1], git: { subcommand: "$c", args: ["--hard"] } })]],
   ];
-  const input = async (text: string, from = cwd) => JSON.parse(reason(await guard(from, text), text) ?? assert.fail(`not evaluated: ${text}`));
+  const input = async (text: string, from = cwd) =>
+    JSON.parse(reason(await guard(from, text), text) ?? assert.fail(`not evaluated: ${text}`)) as { commands: unknown; problems: unknown[] };
   await each(cases, async ([text, commands]) => {
     assert.deepEqual(await input(text), { version: 1, tool: "shell", text, commands, problems: [] });
   });
@@ -41,5 +42,5 @@ test("ルールに渡す input は、読み解いたコマンドを決めた項�
     version: 1, tool: "shell", text,
     commands: [command(["true"]), command(["git", "status"], { git: { subcommand: "status", args: [] } })],
   });
-  assert.ok(problems.length > 0 && problems.every((problem: unknown) => typeof problem === "string" && problem !== ""), JSON.stringify(problems));
+  assert.ok(problems.length > 0 && problems.every((problem) => typeof problem === "string" && problem !== ""), JSON.stringify(problems));
 });

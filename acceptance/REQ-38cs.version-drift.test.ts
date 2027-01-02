@@ -46,7 +46,7 @@ test("apm.lock.yaml を読めなければ、評価できないを返し、ファ
 function kitOfVersion(version: string): string {
   const copy = cliCopy();
   cpSync(join(KIT, "rules"), join(copy, "rules"), { recursive: true });
-  const manifest = JSON.parse(readFileSync(join(KIT, "package.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(join(KIT, "package.json"), "utf8")) as object;
   writeFileSync(join(copy, "package.json"), JSON.stringify({ ...manifest, version }));
   return copy;
 }

@@ -34,7 +34,7 @@ test("上限を超えると、測定値を出してから、次にすること�
     message: "CPU 時間の倍率（SPEC-3xr7）の測定値は 2.6 倍、限度は 2.5 倍。件数ごとの CPU 時間を比べてください。",
   });
   assert.equal(lines.length, 1);
-  assert.equal(JSON.parse(lines[0]).value, 2.6);
+  assert.equal((JSON.parse(lines[0]) as { value: number }).value, 2.6);
 });
 
 test("推移は超えても落ちず、禁止は 0 だけが通り、減る一方は増えると落ちる", () => {
