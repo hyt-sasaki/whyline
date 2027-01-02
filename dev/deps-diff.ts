@@ -2,12 +2,12 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { extractArchive, gitOutput } from "./external/git.ts";
 
 const kit = join(import.meta.dirname, "..");
 const cli = join(kit, "node_modules/dependency-cruiser/bin/dependency-cruiser.mjs");
-const config = join(kit, "config/dependency-cruiser.mts");
+const config = join(kit, "apm/config/dependency-cruiser.mts");
 export type Edge = readonly [from: string, to: string];
 export type DependencyDiff = {
   nodes: { id: string; label: string; group: string }[];
@@ -21,11 +21,9 @@ function inspect(ref: string): Edge[] {
   const commit = gitOutput(["rev-parse", "--verify", "--end-of-options", ref + "^{commit}"]).trim();
   const dir = mkdtempSync(join(tmpdir(), "whyline-deps-"));
   try {
-    const paths = ["src", "tsconfig.json", "package.json"];
-    // 配布設定がなかったコミットも比較できるようにする。
-    const shared = "config/tsconfig.json";
-    if (gitOutput(["ls-tree", "--name-only", commit, "--", shared]).trim()) paths.push(shared);
-    extractArchive(commit, paths, dir);
+    // tsconfig.json の継承元の場所はコミットで違うので、リポジトリにあるものをすべて取り出す。
+    const tsconfigs = gitOutput(["ls-tree", "-r", "--name-only", commit]).split("\n").filter((path) => basename(path) === "tsconfig.json");
+    extractArchive(commit, ["src", "package.json", ...tsconfigs], dir);
     symlinkSync(join(kit, "node_modules"), join(dir, "node_modules"), "dir");
     const result = JSON.parse(execFileSync(process.execPath,
       [cli, "--config", config, "--output-type", "json", "src"], {

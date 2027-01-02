@@ -67,6 +67,22 @@ function example(name: string) {
   return html.replace("</html>", `${count}${heading}</html>`);
 }
 
+test("「要点」の図を、コードの健康状態がある資料の最初に求め、4 つの段の抜けと順番の違いを拒む", () => {
+  const all = ["インターフェース", "動き", "検査", "要件と決定"];
+  const health = "<h2>コードの健康状態<small>3d6ffdf と比べた値</small></h2>";
+  const digest = (...names: string[]) => `<h2>要点</h2><div class="map">${names.map((name) => `<div class="level"><b>${name}</b><div>変わらない</div></div>`).join("")}</div>`;
+  const errorsOf = (body: string) => run(count + body + heading).stderr.split("\n").filter((line) => line.includes("要点"));
+
+  assert.match(errorsOf(health).join(), /見出し「要点」を最初の節に追加し、mise run summary:diff/);
+  assert.match(errorsOf(health + digest(...all)).join(), /最初の節に移して/);
+  for (const wrong of [[], all.toReversed(), all.toSpliced(1, 1), ["動き"]]) {
+    assert.match(errorsOf(digest(...wrong) + health).join(), /この順に、省かずに/, wrong.join());
+  }
+  for (const right of [digest(...all) + health, digest("検査") + health, ""]) {
+    assert.deepEqual(errorsOf(right), [], right);
+  }
+});
+
 test("SVG の pointer-events は拒否し、style に移すと通る", () => {
   const html = count + heading + '<svg viewBox="0 0 16 16"><path pointer-events="none" d="M0 0H16"/></svg>';
   const result = run(html);

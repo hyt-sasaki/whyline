@@ -1,9 +1,9 @@
 {
-  "extends": "./config/tsconfig.json",
+  "extends": "./apm/config/tsconfig.json",
   "compilerOptions": {
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["src", "dev", "config", "fixtures", "acceptance", "test-support", "apm/.apm/hooks", ".github/workflows", ".dependency-cruiser.ts", "oxlint.config.ts"]
+  "include": ["src", "dev", "apm/config", "fixtures", "acceptance", "test-support", "apm/.apm/hooks", ".github/workflows", ".dependency-cruiser.ts", "oxlint.config.ts"]
 }

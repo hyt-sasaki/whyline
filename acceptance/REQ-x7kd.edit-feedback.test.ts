@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { hookAnswer } from "../dev/external/agent-hooks.ts";
 import { AGENTS, hooksFor, runHook } from "./edit-hook.ts";
 import { GOAL, check, decides, kitCopy, ledger, pathWithoutCue, violations } from "./run.ts";
 
@@ -108,9 +109,9 @@ function afterEdit({ settings, tool }: { settings: string; tool: string }, env: 
 function assertTold({ status, stdout, stderr }: Answer): string {
   assert.deepEqual({ status, stderr }, { status: 0, stderr: "" });
   assert.notEqual(stdout, "", "違反を知らせるはず");
-  const { hookSpecificOutput: { additionalContext, ...inner }, ...outer } = JSON.parse(stdout);
+  const { hookSpecificOutput: { additionalContext, ...inner }, ...outer } = hookAnswer(stdout);
   assert.deepEqual({ inner, outer }, { inner: { hookEventName: "PostToolUse" }, outer: {} }, "知らせるほかに、何も指示しない");
-  assert.ok(additionalContext.length <= LIMIT_CHARS, `${additionalContext.length} 文字ある`);
+  assert.ok(additionalContext !== undefined && additionalContext.length <= LIMIT_CHARS, `${additionalContext?.length} 文字ある`);
   return additionalContext;
 }
 

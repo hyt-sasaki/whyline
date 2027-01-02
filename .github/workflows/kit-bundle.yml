@@ -1,9 +1,15 @@
 name: npm なしで入れる配布ファイルを 6 つの環境で動かす
 
-# #633。公開はしない。手元には Linux x64 しかなく、ほかの環境のネイティブのファイルが動かないまま公開するのを防ぐ。
-# PR の必須の検査にはせず、配布ファイルの中身が変わる push だけで動かす。
+# #633。手元には Linux x64 しかなく、ほかの環境のネイティブのファイルが動かないまま公開するのを防ぐ。
+# release.yml が公開の前に呼び、ここで動いたファイルをそのまま公開する。
+# PR の必須の検査にはせず、配布ファイルの中身が変わる push でも動かす。
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref: { description: 配布ファイルにするコミット, type: string, required: true }
+    outputs:
+      artifact_id: { description: 動かして確かめた配布ファイル, value: "${{ jobs.build.outputs.artifact_id }}" }
   push:
     paths:
       - .github/workflows/kit-bundle.yml
@@ -24,9 +30,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
@@ -34,9 +43,11 @@ jobs:
           cache: false
       - run: npm ci --no-audit --no-fund
       - run: node dev/kit/bundle.ts "$RUNNER_TEMP/kit"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: whyline-kit
+          # やり直したときに、前の回と同じ名前だとアップロードが止まる。
+          name: whyline-kit-${{ github.run_attempt }}
           path: ${{ runner.temp }}/kit/
           if-no-files-found: error
 
@@ -55,6 +66,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
@@ -62,7 +74,7 @@ jobs:
           cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: whyline-kit
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
           path: ${{ runner.temp }}/kit
           digest-mismatch: error
       - run: tar -xf "$RUNNER_TEMP"/kit/* -C "$RUNNER_TEMP/kit" --strip-components=1

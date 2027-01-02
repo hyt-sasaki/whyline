@@ -486,6 +486,15 @@ nodes: "DEC-eh3s": {
 	depends_on:    ["REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-3qxr", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31"]
 }
 
+nodes: "DEC-j6wt": {
+	kind:          "Decision"
+	title:         "実装待ちの件数を最後の 1 行に入れ、違反の行をそのすぐ前にまとめる"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "実装待ちのテストがあっても、whyline test の最後の 1 行は違反 0 件としか言わず、残っていることに気づけない。違反と実装待ちの行は番号の順に混ざり、実際の CI のログでは、違反 1 件が実装待ち 9 件の間に埋もれていた（#446）。最後の 1 行を変えずに、件数を標準エラーに文で出す案は、標準エラーを捨てると件数も消えるので採らない"
+	depends_on:    ["SPEC-fk92", "SPEC-rjm1", "SPEC-k9q0"]
+}
+
 nodes: "DEC-54cd": {
 	kind:          "Decision"
 	title:         "whyline check は、変更の検査がどのコミットの範囲を見たかを毎回出す"

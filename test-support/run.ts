@@ -154,7 +154,7 @@ export function assertClean(run: Run, context = "whyline check"): void {
   const output = [`${context} (exit ${run.status})`, run.stderr, ...run.lines].filter(Boolean).join("\n");
   assert.equal(run.status, 0, output);
   assert.equal(run.lines.length, 1, `expected only the summary:\n${output}`);
-  assert.equal(JSON.parse(run.lines[0]).violations, 0, output);
+  assert.equal((JSON.parse(run.lines[0]) as { violations: number }).violations, 0, output);
 }
 
 /** Run `whyline <args>` with the repository as the working directory. */
@@ -211,6 +211,6 @@ export function reported(rule: string, name: string): string[] {
   const example = readFileSync(join(KIT, "fixtures", rule, `${name}.cue`), "utf8");
   const run = check(makeRepo({ "ledger/ledger.cue": example }));
   // No rule runs on a ledger with a broken shape, so "nothing reported" would mean nothing.
-  assert.ok(JSON.parse(run.lines.at(-1) ?? "{}").rules > 0, [run.stderr, ...run.lines].join("\n"));
+  assert.ok((JSON.parse(run.lines.at(-1) ?? "{}") as { rules: number }).rules > 0, [run.stderr, ...run.lines].join("\n"));
   return violations(run).filter((v) => v.rule === rule).map((v) => v.id).sort();
 }

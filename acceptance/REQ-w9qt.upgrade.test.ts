@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { badDependencies, lintErrors, product, typeCheck } from "./product.ts";
+import { badDependencies, lintErrors, product, SETTINGS, typeCheck } from "./product.ts";
 
 test("キットを新しいバージョンに替えると、増えたルールが利用者のコードにも効く", (t) => {
   const dir = product(t, {
@@ -13,13 +13,13 @@ test("キットを新しいバージョンに替えると、増えたルール�
   assert.deepEqual([badDependencies(dir), lintErrors(dir), typeCheck(dir).status], [[], [], 0]);
 
   const newVersion = {
-    "dist/config/layers/dependency-cruiser.mjs": `export default () => ({ options: { tsPreCompilationDeps: true }, forbidden: [
+    "layers/dependency-cruiser.mts": `export default () => ({ options: { tsPreCompilationDeps: true }, forbidden: [
   { name: "new-rule", severity: "error", comment: "fix", from: { path: "^src/notes/first" }, to: {} }] });\n`,
-    "dist/config/layers/oxlint.mjs": `export default () => ({ rules: { "no-console": "error" } });\n`,
-    "config/tsconfig.json": `{ "compilerOptions": { "target": "esnext", "module": "nodenext", "noEmit": true, "strict": true,
+    "layers/oxlint.mts": `export default () => ({ rules: { "no-console": "error" } });\n`,
+    "tsconfig.json": `{ "compilerOptions": { "target": "esnext", "module": "nodenext", "noEmit": true, "strict": true,
   "allowImportingTsExtensions": true, "types": ["node"], "noUncheckedIndexedAccess": true } }\n`,
   };
-  for (const [file, body] of Object.entries(newVersion)) writeFileSync(join(dir, "node_modules/@whyline/kit", file), body);
+  for (const [file, body] of Object.entries(newVersion)) writeFileSync(join(dir, SETTINGS, file), body);
 
   assert.deepEqual(badDependencies(dir), ["src/notes/first.ts -> src/notes/title.ts"]);
   assert.ok(lintErrors(dir).includes("src/notes/first.ts eslint(no-console)"));

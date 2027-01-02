@@ -3,7 +3,7 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "SPEC-ed56", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-cq9n", "SPEC-2r3z", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg", "REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31", "SPEC-3qxr"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "SPEC-ed56", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "REQ-cq9n", "SPEC-2r3z", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg", "REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31", "SPEC-3qxr", "SPEC-rjm1", "SPEC-k9q0"]
 }
 
 nodes: "SPEC-t6kc": {
@@ -108,7 +108,7 @@ nodes: "SPEC-46rd": {
 nodes: "SPEC-fk92": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "違反は 1 件を JSON 1 行（rule・verdict・id・message・fix）で出し、verdict は violation とする。終了コードが 0 か 1 のときは、最後に、評価した規則の数（rules）と違反の件数（violations）だけを持つ JSON 1 行を出す。終了コードは 0（見つからず）・1（違反）・2（評価できない）のほかは返さない"
+	statement: "違反は 1 件を JSON 1 行（rule・verdict・id・message・fix）で出し、verdict は violation とする。終了コードが 0 か 1 のときは、最後に、件数をまとめた JSON 1 行を出す（中身は SPEC-rjm1）。終了コードが 2 のときは、この行を出さない。終了コードは 0（見つからず）・1（違反）・2（評価できない）のほかは返さない"
 	verify:    "test"
 	category:  "interface"
 	serves:    ["REQ-m6vq"]
@@ -180,6 +180,24 @@ nodes: "SPEC-sp31": {
 	kind:      "Spec"
 	goal:      "GOAL-d61y"
 	statement: "比べる元のコミットに、同じ ID のテストがあり、実装待ちの印がなければ、そのテストは実装済みとみなす。実装済みのテストが失敗したときは、fix に実装待ちの印の案内を出さない。実装済みでないときと、比べる元が分からないときは、fix に、まだ実装していなければ実装待ちの印を置くことを書く。ただし、印がもうあるときは書かない"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-6v0f"]
+}
+
+nodes: "SPEC-rjm1": {
+	kind:      "Spec"
+	goal:      "GOAL-d61y"
+	statement: "whyline check と whyline test は、実装待ちの行、違反の行、件数をまとめた最後の 1 行（SPEC-fk92）の順に出す。最後の 1 行は、違反の行の数（violations）と、実装待ちの行の数（pending）を持つ。ほかに持つのは、whyline check では評価したルールの数（rules）、whyline test では結果が出たテストの数（tests）だけにする。数が 0 でも項目は出す。テストをまとめるグループと、飛ばしたテストは、tests に数えない"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-6v0f"]
+}
+
+nodes: "SPEC-k9q0": {
+	kind:      "Spec"
+	goal:      "GOAL-d61y"
+	statement: "whyline test が出す実装待ちの行は、message にテストの名前と失敗の理由を書く。どちらも改行を空白に変え、理由は 200 字を超える分を切る。テストの名前は切らない。違反の行では、理由を切らない"
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-6v0f"]

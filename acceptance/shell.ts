@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { hookAnswer } from "../dev/external/agent-hooks.ts";
 import { GOAL, KIT, REQ, GROUP, ledger, makeRepo } from "./run.ts";
 
 /** policy/ that chooses recommended rules by name, one line each. */
@@ -42,7 +43,7 @@ export async function guard(cwd: string, command: string, env: { PATH?: string }
 export function reason({ status, stdout, stderr }: Answer, label: string): string | undefined {
   assert.equal(status, 0, `${label}\n${stderr}`);
   if (stdout === "") return;
-  const { hookEventName, permissionDecision, permissionDecisionReason, ...rest } = JSON.parse(stdout).hookSpecificOutput;
+  const { hookEventName, permissionDecision, permissionDecisionReason, ...rest } = hookAnswer(stdout).hookSpecificOutput;
   assert.deepEqual({ hookEventName, permissionDecision, rest }, { hookEventName: "PreToolUse", permissionDecision: "deny", rest: {} }, `${label}\n${stdout}`);
   assert.notEqual(permissionDecisionReason, "", label);
   return permissionDecisionReason;

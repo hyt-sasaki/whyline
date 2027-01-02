@@ -46,12 +46,11 @@ EOF_BINS
   PATH=$prefix$PATH
 fi
 
-# Git does not copy node_modules to a new worktree.
-modules=$PWD/node_modules
-[ -d "$modules/@whyline/kit" ] || modules=$home/node_modules
-kit=$(cd "$modules/@whyline/kit" && pwd -P) || exit 1
-modules=$(cd "$modules" && pwd -P)
-dist=$kit/dist
+# A mise shim is also called whyline, but it is not the CLI.
+cli=$(command -v whyline) && cli=$(readlink -f "$cli") && dist=${cli%/*} && [ -f "$dist/kernel/permissions.json" ] || {
+  echo "whyline が見つかりません。プロジェクトのルートで mise install を実行してください。" >&2
+  exit 1
+}
 # Keep stdin for the hook. Both checks use the CLI's read-only options.
 read_options() {
   cue export "$dist/kernel/permissions.json" --out text \
@@ -65,16 +64,13 @@ if [ "$hook" = edit-feedback ]; then
   }
 else
   # The CLI can still guard commands if CUE is unavailable.
-  options=$(read_options 2>/dev/null) || exec node "$modules/.bin/whyline" guard
+  options=$(read_options 2>/dev/null) || exec whyline guard
 fi
 set --
 while IFS= read -r option; do
   case "$option" in
     *'{project}') option=${option%'{project}'}$PWD ;;
-    *'{kit}')
-      # The kit loads its dependencies from the same node_modules.
-      case "$modules" in "$PWD"/*) ;; *) set -- "$@" "${option%'{kit}'}$modules" ;; esac
-      option=${option%'{kit}'}$kit ;;
+    *'{kit}') option=${option%'{kit}'}${dist%/*} ;;
   esac
   set -- "$@" "$option"
 done <<EOF_OPTIONS

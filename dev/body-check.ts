@@ -3,10 +3,11 @@ import { mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { offlineCue } from "./external/cue.ts";
-import { gitOutput, localGit, mergeBase, noGitPrompt } from "./external/git.ts";
+import { changedFiles, gitOutput, localGit, mergeBase, noGitPrompt } from "./external/git.ts";
 import { graphql, isReplyUrl } from "./github/api.ts";
 import { sha } from "./github/responses.ts";
 import { idFormat } from "./id-format.ts";
+import { digestProblems } from "./modules/issue-pr/public.ts";
 import { changedChecks, savingsLabel, savingsThreshold, separateJobLabel, timeLabel } from "./tests-time.ts";
 
 const bodyQuery = `query($number: Int!) {
@@ -290,9 +291,9 @@ async function check([number, ...extra]: string[]): Promise<void> {
   }
   const { issueOrPullRequest: item } = query<{ issueOrPullRequest: Item }>(bodyQuery, { number: Number(number) });
   const ref = item.__typename === "Issue" ? "refs/heads/main" : item.headRefOid;
+  let base: string | undefined;
   if (item.__typename === "PullRequest") {
     if (!sha.test(ref)) throw new Error("PR の head を取得できません。");
-    let base: string | undefined;
     try {
       base = pullBase(item);
       const { summary, warning } = await pullMessages(item.body, changeKinds(item));
@@ -309,6 +310,10 @@ async function check([number, ...extra]: string[]): Promise<void> {
       console.warn(`検査の時間を確認できませんでした。${error instanceof Error ? error.message + "\n" : ""}`
         + "PR の両コミットを取得し、mise run tests:time で対象のテストを確認してください。");
     }
+  }
+  // 文書だけの PR では「要点」を求めない。番号の突き合わせは、explainer を載せるときに行う。
+  if (base && [...changedFiles({}, base, ref).keys()].some(path => !path.endsWith(".md"))) {
+    for (const problem of digestProblems(item.body)) console.warn(`警告: ${problem}`);
   }
   const { rules, warnings } = readWordRules();
   for (const warning of warnings) console.warn(`警告: ${warning}`);

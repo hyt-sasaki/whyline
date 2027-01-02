@@ -4,7 +4,7 @@ index 0000000..4cecff2
 --- /dev/null
 +++ b/.dependency-cruiser.ts
 @@ -0,0 +1,6 @@
-+import kit from "@whyline/kit/config/dependency-cruiser.mjs";
++import kit from "./apm_modules/hyt-sasaki/whyline/apm/config/dependency-cruiser.mts";
 +
 +export default {
 +  options: kit.options,
@@ -65,4 +65,4 @@ index 0000000..aec5662
 --- /dev/null
 +++ b/tsconfig.json
 @@ -0,0 +1 @@
-+{ "extends": "@whyline/kit/config/tsconfig.json", "include": ["src"] }
++{ "extends": "./apm_modules/hyt-sasaki/whyline/apm/config/tsconfig.json", "include": ["src"] }

@@ -20,7 +20,7 @@ async function findOpa() {
 }
 
 // Read both the base and the working folder as an OPA bundle, so check never accepts a file that guard ignores.
-function run(opa: string, args: string[], snapshot?: Snapshot) {
+function run(opa: string, args: string[], snapshot?: Snapshot): unknown {
   const command = [opa, ...args, "-d", recommended];
   const result = snapshot
     ? runWithArchive(snapshot.base, "policy", [...command, "--stdin-input", "-b"], JSON.stringify(snapshot.input))
@@ -30,11 +30,13 @@ function run(opa: string, args: string[], snapshot?: Snapshot) {
   return result.stdout.trim() ? JSON.parse(result.stdout) : undefined;
 }
 
+const areReasons = (values: unknown): values is string[] =>
+  Array.isArray(values) && values.every((value: unknown) => typeof value === "string" && value.trim());
+
 function reasons(opa: string, snapshot?: Snapshot): string[] {
   // JSON alone cannot distinguish a Rego set from an array.
   const result = run(opa, ["eval", "-f", "values", "--strict-builtin-errors", `type_name(${deny}); ${deny}`], snapshot);
-  if (!Array.isArray(result) || result[0] !== "set" || !Array.isArray(result[1])
-    || !result[1].every((value: unknown) => typeof value === "string" && value.trim())) {
+  if (!Array.isArray(result) || result[0] !== "set" || !areReasons(result[1])) {
     throw new CannotEvaluate("policy/ のルールが、拒否の理由を文字列の集合で返しません。", "policy/ の package policy に、拒否の理由を文字列の集合で返す deny を書いてください。");
   }
   return result[1];
@@ -60,7 +62,7 @@ export async function checkPolicy(files: string[]) {
   const unread = files.filter((path) => /\.(?:json|ya?ml)$/.test(path) && !/(?:^|\/)data\.(?:json|ya?ml)$/.test(path));
   // An unknown recommendation or value silently evaluates to undefined. OPA lists both as external data.
   // A rule may depend on a missing value (not data.x), so complain only when a file here could have held it.
-  const deps: { base?: { value: string }[][] } = run(opa, ["deps", "-f", "json", deny]);
+  const deps = run(opa, ["deps", "-f", "json", deny]) as { base?: { value: string }[][] };
   const names = (deps.base ?? []).map((path) => path.map(({ value }) => value))
     .filter(([root, name]) => root === "data" && (name === "whyline" || unread.length)).map(([, ...name]) => name);
   const missing = names.find((name) => {

@@ -1,7 +1,7 @@
 // The hooks that run after an agent edits a file (REQ-x7kd), shared by the acceptance test and the time check.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { hookGroups } from "../dev/external/agent-hooks.ts";
 import { KIT } from "./run.ts";
 
 /** The tools of each agent that edit files, and some that do not. */
@@ -11,9 +11,8 @@ export const AGENTS = [
 ];
 
 export function hooksFor(settings: string, tool: string): string[] {
-  const groups: { matcher?: string; hooks: { command: string }[] }[] =
-    JSON.parse(readFileSync(join(KIT, settings), "utf8")).hooks.PostToolUse ?? [];
-  return groups.filter(({ matcher }) => !matcher || matcher === "*" || new RegExp(`^(?:${matcher})$`).test(tool))
+  return hookGroups(join(KIT, settings), "PostToolUse")
+    .filter(({ matcher }) => !matcher || matcher === "*" || new RegExp(`^(?:${matcher})$`).test(tool))
     .flatMap((group) => group.hooks.map(({ command }) => command));
 }
 

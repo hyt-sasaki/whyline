@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { cruise, format, type DependencyType, type ICruiseResult, type IConfiguration, type IFlattenedRuleSet, type IRegularForbiddenRuleType } from "dependency-cruiser";
 import extractTSConfig from "dependency-cruiser/config-utl/extract-ts-config";
 import { parseSync } from "oxc-parser";
-import shared from "./config/dependency-cruiser.mts";
+import shared from "./apm/config/dependency-cruiser.mts";
 import { gitOutput } from "./dev/external/git.ts";
 import { eitherExternal, noNetwork, useExternal } from "./dev/external/partners.ts";
 
@@ -21,7 +21,7 @@ const options = {
 const workflows = ".github/workflows/";
 const exceptions = {
   "node:child_process": [
-    "src/main.ts", "src/kernel/changes.ts", "src/tools/test.ts", "dev/", "apm/.apm/hooks/", "config/layers/",
+    "src/main.ts", "src/kernel/changes.ts", "src/tools/test.ts", "dev/", "apm/.apm/hooks/", "apm/config/layers/",
     "fixtures/id-body.test.ts", "fixtures/policy.test.ts", workflows + "required-checks.ts", workflows + "ruleset-apply.ts",
     workflows + "check-workflows.test.ts", workflows + "ruleset-apply.test.ts",
   ],
@@ -31,8 +31,8 @@ const exceptions = {
   "oxc-resolver": ["src/kernel/source-paths.ts"],
   marked: ["dev/"],
   "playwright-core": ["dev/dashboard/"],
-  oxlint: ["oxlint.config.ts", "config/layers/oxlint.mts"],
-  "dependency-cruiser": [".dependency-cruiser.ts", "config/dependency-cruiser.mts", "config/layers/dependency-cruiser.mts"],
+  oxlint: ["oxlint.config.ts", "apm/config/layers/oxlint.mts"],
+  "dependency-cruiser": [".dependency-cruiser.ts", "apm/config/dependency-cruiser.mts", "apm/config/layers/dependency-cruiser.mts"],
 };
 // src/ で Node.js の機能を使う場所を増やさない（#131）。src/external/ の中では使ってよい。
 const nodeExceptions = {
@@ -52,7 +52,7 @@ const directions: Record<string, string[]> = {
   "src/kernel/": ["src/external/"],
   "src/tools/": ["src/kernel/", "src/external/"],
   "src/": ["src/"],
-  "config/": [],
+  "apm/config/": [],
   "apm/": [],
   [workflows]: [],
   "dev/external/": [],

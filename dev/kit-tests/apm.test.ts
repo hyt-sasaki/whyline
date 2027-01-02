@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { execFile, execFileSync, spawnSync } from "node:child_process";
-import { once } from "node:events";
 import {
-  appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync,
+  appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync,
 } from "node:fs";
-import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { after, test, type TestContext } from "node:test";
@@ -12,10 +10,10 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as guard } from "../../src/tools/guard.ts";
-import { exportCue } from "../external/cue.ts";
-import { copyForPack } from "../kit/pack-copy.ts";
+import { hookAnswer, hookGroups } from "../external/agent-hooks.ts";
 import { sandbox } from "../sandbox.ts";
 import { openInput } from "./hook-input.ts";
+import { moveToMise } from "./mise-kit.ts";
 
 const kit = join(import.meta.dirname, "../..");
 const source = join(kit, "apm");
@@ -31,6 +29,8 @@ for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], { enco
 delete process.env.CI;
 delete process.env.CHECK_BASE;
 delete process.env.MISE_LOCKED;
+// 雛形の mise.toml は、まだ公開していないバージョンを指す。mise に取りに行かせず、PATH に置いた whyline を使う。
+process.env.MISE_DISABLE_TOOLS = "github:hyt-sasaki/whyline";
 
 function consumer(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), "whyline-apm-"));
@@ -138,72 +138,34 @@ test("whyline-start の手順のとおりに導入すると ESM に切り替わ�
   const skill = readFileSync(join(cwd, ".agents/skills/whyline-start/SKILL.md"), "utf8");
   const step = (n: number) => skill.split(`\n${n}. `)[1]?.split(`\n${n + 1}. `)[0] ?? assert.fail(`missing step ${n}`);
 
-  // A local APM install records the package version instead of a GitHub tag.
-  const [, placeholder] = step(4).match(
-    /^ *mise exec "github:microsoft\/apm@<バージョン>" -- apm install "hyt-sasaki\/whyline\/apm#(<[^<>\s]+>)" --target claude,codex$/m,
-  ) ?? assert.fail("missing mise exec command for apm install in step 4");
-  const tag = "v" + execFileSync("cue", ["export", "apm.lock.yaml", "-e", "dependencies[0].version", "--out", "text"],
-    { cwd, encoding: "utf8" }).trim();
-  const setup = step(5);
-  const [install, file, types] = setup.match(/`npm install --save-dev "([^"]+\.tgz)" typescript (@types\/node@\d+)`/)
-    ?? assert.fail("missing npm install example in step 5");
-  const [line, config] = setup.match(/^[ \t]*(allow-remote=root)$/m)
-    ?? assert.fail("missing allow-remote=root line in step 5");
-  const npmrc = setup.indexOf("`.npmrc`");
-  const allow = setup.indexOf(line);
-  assert.ok(npmrc >= 0 && npmrc < allow && allow < setup.indexOf(install),
-    "configure .npmrc before installing the CLI");
-  appendFileSync(join(cwd, ".npmrc"), config + "\n");
+  // 手順 5 と 6 の npm は、書いてあるとおりに動かす。
+  const npm = (cwd: string, args: string) => promisify(execFile)("npm", [...args.split(" "), "--no-audit", "--no-fund"], { cwd, timeout: 90_000 });
+  const documented = (text: string) => text.match(/`mise exec node@24 -- npm ([^`<]+)`/)?.[1] ?? assert.fail("missing npm command: " + text);
+  await npm(cwd, documented(step(5)));
+  await npm(cwd, documented(step(6)));
+  assert.equal((JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")) as { type?: string }).type, "module");
 
-  const asset = exportCue([join(kit, ".github/workflows/release.yml"), "-e", "env.ASSET_NAME", "--out", "text"]).trimEnd();
-  const download = `/hyt-sasaki/whyline/releases/download/${placeholder}/${asset}`;
-  // Let the old example install too, so restoring it fails at npm ci in the clone.
-  const local = "<配布物のパス>.tgz";
-  if (file !== local) {
-    assert.equal(file, `https://github.com${download}`, "step 5 must use the tag from step 4 and ASSET_NAME from release.yml");
-  }
-
-  // Serve only the documented asset. Never execute Markdown or contact GitHub.
-  using copy = copyForPack(kit);
-  const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", dir], { cwd: copy.path, encoding: "utf8" });
-  const tarball = join(dir, packed.trim());
-  const archive = readFileSync(tarball);
-  const path = download.replace(placeholder, tag);
-  let downloads = 0;
-  await using server = createServer((request, response) => {
-    if (request.url !== path) return response.writeHead(404).end();
-    downloads++;
-    response.end(archive);
-  });
-  await once(server.listen(0, "127.0.0.1"), "listening");
-  const address = server.address();
-  assert.ok(address && typeof address === "object");
-  const origin = "http://127.0.0.1:" + address.port;
-  const spec = file === local ? tarball : file.replace("https://github.com", origin).replace(placeholder, tag);
-  const npm = (cwd: string, ...args: string[]) => promisify(execFile)("npm", [...args, "--no-audit", "--no-fund"], {
-    cwd, timeout: 90_000,
-  });
-  await npm(cwd, "install", "--save-dev", spec, "typescript", types);
-  if (step(6).includes("`npm pkg set type=module`")) {
-    execFileSync("npm", ["pkg", "set", "type=module"], { cwd });
-  }
-  assert.equal(JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")).type, "module");
-
-  execFileSync("./node_modules/.bin/whyline", ["init"], { cwd });
+  // 手順 7 の入れ方は、雛形の mise.toml と同じ指定でなければならない。公開したファイルの代わりに、手元の CLI を使う。
+  const template = readFileSync(join(kit, "src/template/mise.toml"), "utf8");
+  const since = template.match(/^"github:hyt-sasaki\/whyline" = .*attestations_since = "([^"]+)"/m)?.[1];
+  assert.ok(step(7).includes(`mise exec node@24 "github:hyt-sasaki/whyline[attestations_since=${since}]@<バージョン>" -- whyline init\n`), step(7));
+  const bin = mkdtempSync(join(dir, "bin-"));
+  writeFileSync(join(bin, "whyline"), `#!/bin/sh\nexec "${process.execPath}" "${join(kit, "src/main.ts")}" "$@"\n`, { mode: 0o755 });
+  execFileSync(join(bin, "whyline"), ["init"], { cwd });
   appendFileSync(join(cwd, ".gitignore"), "\nnode_modules/\n");
   commit("whyline init");
 
   const example = step(10).match(/```cue\n([\s\S]+?)```/)?.[1] ?? assert.fail("missing CUE example in step 10");
   const project = join(cwd, "ledger/project.cue");
   writeFileSync(project, example);
-  const report = spawnSync("./node_modules/.bin/whyline", ["check"], { cwd, encoding: "utf8" });
+  const report = spawnSync(join(bin, "whyline"), ["check"], { cwd, encoding: "utf8" });
   assert.ifError(report.error);
   assert.equal(report.status, 0, report.stdout + report.stderr);
-  assert.equal(JSON.parse(report.stdout).violations, 0);
-  const { nodes, paths }: { nodes: Record<string, { kind: string; verify?: string }>; paths: Record<string, string> } = JSON.parse(
+  assert.equal((JSON.parse(report.stdout) as { violations: number }).violations, 0);
+  const { nodes, paths } = JSON.parse(
     execFileSync("cue", ["export", "ledger/project.cue", "ledger/paths.cue"], { cwd, encoding: "utf8" }),
-  );
-  assert.equal(paths[".npmrc"], paths["package.json"] ?? assert.fail("missing package.json classification"));
+  ) as { nodes: Record<string, { kind: string; verify?: string }>; paths: Record<string, string> };
+  assert.equal(paths[".npmrc"], undefined, "no step creates .npmrc");
   assert.deepEqual(Object.values(nodes).map((node) => node.kind).sort(), ["Decision", "Goal", "Group", "Req"]);
 
   // Switch the example from manual verification to the acceptance test in step 11.
@@ -227,16 +189,11 @@ test("add a memo", () => {
 `);
   commit("example");
 
-  unlinkSync(tarball);
   const clone = join(dir, "elsewhere/clone");
   execFileSync("git", ["clone", "-q", "--no-local", cwd, clone]);
-  assert.match(readFileSync(join(clone, ".npmrc"), "utf8"), /^allow-remote=root$/m);
-  const before = downloads;
-  await npm(clone, "ci", "--cache", mkdtempSync(join(dir, "npm-cache-")));
-  assert.ok(downloads > before, "npm ci must download the kit again");
-  assert.ok(existsSync(join(clone, "node_modules/.bin/whyline")));
+  await npm(clone, "ci --prefer-offline");
   const check = spawnSync("mise", ["run", "check"], {
-    cwd: clone, env: { ...process.env, MISE_TRUSTED_CONFIG_PATHS: clone }, timeout: 60_000, encoding: "utf8",
+    cwd: clone, env: { ...process.env, PATH: [bin, process.env.PATH].join(delimiter), MISE_TRUSTED_CONFIG_PATHS: clone }, timeout: 60_000, encoding: "utf8",
   });
   assert.ifError(check.error);
   assert.equal(check.status, 0, check.stdout + check.stderr);
@@ -245,6 +202,7 @@ test("add a memo", () => {
 
 test("配布物を入れただけのときは検査側と実装側が混ざる編集だけを止め、policy/ を置くと、選んだコマンドも止める", () => {
   sandbox((root) => {
+    using cli = moveToMise(root);
     installSkills(root);
     appendFileSync(join(root, ".gitignore"), "\nnode_modules/\n");
     const git = (...args: string[]) => execFileSync("git", ["-c", "core.hooksPath=/dev/null", ...args], { cwd: root });
@@ -252,7 +210,7 @@ test("配布物を入れただけのときは検査側と実装側が混ざる�
     git("add", "-A");
     commit();
     const read = (file: string) => readFileSync(join(root, file), "utf8");
-    const env = { ...process.env, MISE_TRUSTED_CONFIG_PATHS: root };
+    const env = { ...process.env, PATH: [cli.bin, process.env.PATH].join(delimiter), MISE_TRUSTED_CONFIG_PATHS: root };
     assert.equal(existsSync(join(root, "policy")), false);
     for (const file of ["mise.toml", "mise.lock"]) assert.doesNotMatch(read(file), /open-policy-agent/);
     function check() {
@@ -270,7 +228,7 @@ test("配布物を入れただけのときは検査側と実装側が混ざる�
     // Each Node process reports once. The installed hooks must start just the restricted guard.
     const spy = join(root, ".git", "guard-argv.mjs");
     writeFileSync(spy, "console.error(JSON.stringify(process.execArgv));\n");
-    const flags = nodePermissions(guard.category, [realpathSync(root), realpathSync(join(root, "node_modules/@whyline/kit"))]);
+    const flags = nodePermissions(guard.category, [realpathSync(root), realpathSync(cli.root)]);
     const report = JSON.stringify(flags) + "\n";
     const NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ""} --import=${pathToFileURL(spy).href}`;
     // A system Node earlier on PATH may not understand the project's permission flags.
@@ -280,18 +238,17 @@ test("配布物を入れただけのときは検査側と実装側が混ざる�
 for arg do [ "$arg" != --permission ] || exit 9; done
 exec "$REAL_NODE" "$@"
 `, { mode: 0o755 });
-    const PATH = [system, process.env.PATH].join(delimiter);
+    const PATH = [system, env.PATH].join(delimiter);
     const patch = (file: string) => ({ command: `*** Begin Patch\n*** Add File: ${file}\n+x\n*** End Patch` });
     function hook(file: string) {
       const script = join(root, dirname(file), "hooks/apm/guard.sh");
       const CLAUDE_PROJECT_DIR = file.startsWith(".claude/") ? root : undefined;
       // Copying the flags would also pass the runtime check until a category changes.
       assert.doesNotMatch(read(file) + readFileSync(script, "utf8"), /--permission|--allow-/);
-      const { hooks } = JSON.parse(read(file));
-      assert.equal(hooks.SessionStart.length, 1, file);
-      const groups: { matcher: string; hooks: { command: string }[] }[] = hooks.PreToolUse;
+      assert.equal(hookGroups(join(root, file), "SessionStart").length, 1, file);
+      const groups = hookGroups(join(root, file), "PreToolUse");
       function run(tool_name: string, tool_input: Record<string, string> | string, from = cwd) {
-        const matches = groups.filter(({ matcher }) => new RegExp(matcher).test(tool_name));
+        const matches = groups.filter(({ matcher = "" }) => new RegExp(matcher).test(tool_name));
         const commands = matches.flatMap((group) => group.hooks);
         assert.equal(commands.length, 1, file + " " + tool_name);
         if (tool_name === "Bash") assert.equal(matches[0].matcher, "^Bash$");
@@ -321,22 +278,22 @@ exec "$REAL_NODE" "$@"
         const { stdout, status, stderr } = run(tool_name, tool_input, from);
         assert.equal(status, 0, stderr);
         assert.equal(stderr, report, file + " " + tool_name);
-        if (!stdout) return;
-        const output = JSON.parse(stdout).hookSpecificOutput;
+        if (!stdout) return "";
+        const output = hookAnswer(stdout).hookSpecificOutput;
         assert.equal(output.hookEventName, "PreToolUse", stdout);
         assert.equal(output.permissionDecision, "deny", stdout);
-        return output.permissionDecisionReason;
+        return output.permissionDecisionReason || assert.fail(stdout);
       };
     }
     const claude = hook(".claude/settings.json");
     const codex = hook(".codex/hooks.json");
     const path = "../policy/shell.rego";
-    assert.equal(claude("Write", { file_path: "more.ts" }), undefined);
+    assert.equal(claude("Write", { file_path: "more.ts" }), "");
     for (const name of ["Edit", "Write"]) assert.match(claude(name, { file_path: path }), /policy\/shell.rego/);
     assert.match(claude("NotebookEdit", { notebook_path: path }), /policy\/shell.rego/);
     assert.match(codex("apply_patch", patch(path)), /policy\/shell.rego/);
     const reset = { command: "git reset --hard HEAD~1" };
-    for (const run of [claude, codex]) assert.equal(run("Bash", reset), undefined);
+    for (const run of [claude, codex]) assert.equal(run("Bash", reset), "");
 
     const skill = read(".agents/skills/whyline-start/SKILL.md");
     const example = skill.match(/```rego\n([\s\S]+?)```/)?.[1] ?? assert.fail("missing Rego example");
@@ -345,6 +302,8 @@ exec "$REAL_NODE" "$@"
     // Use the already installed patch version so the test doesn't need to fetch releases.
     const opa = "aqua:open-policy-agent/opa";
     const version = execFileSync("mise", ["current", opa], { cwd: kit, encoding: "utf8" }).trim();
+    // mise use は mise.lock に全部のツールの行を書くので、公開していないバージョンの whyline があると止まる。
+    writeFileSync(join(root, "mise.toml"), read("mise.toml").replace(/^"github:hyt-sasaki\/whyline" = .*\n/m, ""));
     execFileSync("mise", ["use", "--path", "mise.toml", `${opa}@${version}`], {
       cwd: root, env: { ...env, MISE_OFFLINE: "true" }, stdio: "pipe", timeout: 30_000,
     });
@@ -361,17 +320,17 @@ exec "$REAL_NODE" "$@"
     git("init", "-q", "--separate-git-dir", join(root, ".git", "vendor"), nested);
     assert.match(claude("Edit", { file_path: "../rules/example.rego" }, nested), /rules\/example.rego/);
     assert.match(codex("apply_patch", patch("../rules/example.rego"), nested), /rules\/example.rego/);
-    assert.equal(claude("Edit", { file_path: "../src/more.ts" }, nested), undefined);
-    assert.equal(codex("apply_patch", patch("../src/more.ts"), nested), undefined);
+    assert.equal(claude("Edit", { file_path: "../src/more.ts" }, nested), "");
+    assert.equal(codex("apply_patch", patch("../src/more.ts"), nested), "");
     for (const run of [claude, codex]) {
       for (const from of [cwd, nested]) {
         assert.match(run("Bash", reset, from), /git reset --hard/);
-        assert.equal(run("Bash", { command: "git clean -fd" }, from), undefined);
+        assert.equal(run("Bash", { command: "git clean -fd" }, from), "");
       }
     }
 
     // Claude Code keeps calling the original checkout's script after it enters a worktree.
-    // A project in a subfolder keeps its place. One worktree has no node_modules, and the other has its own.
+    // A project in a subfolder keeps its place. One worktree is inside the project, and the other is next to it.
     const app = join(root, "app");
     cpSync(join(root, ".claude/hooks"), join(app, ".claude/hooks"), { recursive: true });
     for (const dir of [root, app]) {
@@ -380,10 +339,9 @@ exec "$REAL_NODE" "$@"
     }
     git("add", "policy", "app");
     commit();
-    symlinkSync(join(root, "node_modules"), join(app, "node_modules"));
-    const settings = JSON.parse(read(".claude/settings.json")).hooks;
-    function from(project: string, cwd: string, event: string, tool_name: string, tool_input: object) {
-      const group = settings[event].find(({ matcher }: { matcher: string }) => new RegExp(matcher).test(tool_name));
+    function from(project: string, cwd: string, event: "PreToolUse" | "PostToolUse", tool_name: string, tool_input: object) {
+      const group = hookGroups(join(root, ".claude/settings.json"), event).find(({ matcher = "" }) => new RegExp(matcher).test(tool_name));
+      assert.ok(group, event + " " + tool_name);
       const { status, stdout, stderr, error } = spawnSync("sh", ["-c", group.hooks[0].command], {
         cwd, env: { ...env, CLAUDE_PROJECT_DIR: project }, encoding: "utf8", timeout: 10_000,
         input: JSON.stringify({ cwd, hook_event_name: event, tool_name, tool_input }),
@@ -400,7 +358,6 @@ exec "$REAL_NODE" "$@"
         mkdirSync(join(worktree, "src"));
         writeFileSync(join(worktree, "src/work.ts"), "// implementation\n");
       }
-      symlinkSync(join(root, "node_modules"), join(ready, "node_modules"));
       const inner = join(bare, "vendor");
       git("init", "-q", "--separate-git-dir", join(root, ".git", "inner"), inner);
       const edited = /"deny".*rules\/example\.rego/;

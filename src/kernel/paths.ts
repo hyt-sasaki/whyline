@@ -64,7 +64,8 @@ export function committedChanges(base: string) {
 }
 
 export function readTable(files: string[], cwd?: string): PathTable {
-  const [paths, kinds, reads] = JSON.parse(exportExpression(files, "[paths, kinds, reads]", { cwd }));
+  const [paths, kinds, reads] = JSON.parse(exportExpression(files, "[paths, kinds, reads]", { cwd })) as
+    [PathTable["paths"], PathTable["kinds"], PathTable["reads"]];
   return { paths, kinds, reads };
 }
 

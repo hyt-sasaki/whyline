@@ -1,7 +1,11 @@
+min_version = "2026.12.3"
+
 [tools]
 node = "24"
 cue = "0.18"
 "github:microsoft/apm" = "0.39"
+# whyline init writes its own version here. attestations_since refuses a file that GitHub cannot attest.
+"github:hyt-sasaki/whyline" = { version = "<whyline のバージョン>", attestations_since = "0.4.0" }
 
 [settings]
 lockfile = true
@@ -15,12 +19,12 @@ run = [
     apm audit --ci
   fi
   """,
-  "./node_modules/.bin/whyline check ${CHECK_BASE:+--base \"$CHECK_BASE\"}",
-  "./node_modules/.bin/whyline test",
+  "whyline check ${CHECK_BASE:+--base \"$CHECK_BASE\"}",
+  "whyline test",
 ]
 
 [tasks.ci]
-run = ["mise run check >&2", "./node_modules/.bin/whyline route ${CHECK_BASE:+--base \"$CHECK_BASE\"} --text"]
+run = ["mise run check >&2", "whyline route ${CHECK_BASE:+--base \"$CHECK_BASE\"} --text"]
 
 [tasks."whyline:session-start"]
 # APM gives Codex a project-relative script path, even in a nested session.
