@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { workingFolder } from "../../src/external/agent-hook.ts";
 import { checkPolicy } from "../../src/external/opa.ts";
-import { hookAnswer } from "../external/agent-hooks.ts";
+import { hookAnswer } from "../modules/external/agent-hooks.ts";
 
 const tools = join(import.meta.dirname, "../../src/tools");
 

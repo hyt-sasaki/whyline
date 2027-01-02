@@ -9,8 +9,8 @@ import { inTime } from "../../test-support/hook-in-time.ts";
 import { LATE } from "../../src/external/agent-hook.ts";
 import { nodePermissions } from "../../src/kernel/permissions.ts";
 import { meta as check } from "../../src/tools/check.ts";
-import { hookAnswer, hookGroups } from "../external/agent-hooks.ts";
-import { sandbox } from "../sandbox.ts";
+import { hookAnswer, hookGroups } from "../modules/external/agent-hooks.ts";
+import { sandbox } from "../tasks/kit/sandbox.ts";
 import { openInput } from "./hook-input.ts";
 import { moveToMise } from "./mise-kit.ts";
 

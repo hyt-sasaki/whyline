@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { roadmapNote } from "../../src/tools/query.ts";
-import { hookGroups } from "../external/agent-hooks.ts";
+import { hookGroups } from "../modules/external/agent-hooks.ts";
 import { openInput } from "./hook-input.ts";
 
 const kit = join(import.meta.dirname, "../..");
