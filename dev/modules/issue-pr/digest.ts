@@ -17,14 +17,6 @@ function digestItems(): string[] {
 const circled = (text: string) => [...new Set([...text.matchAll(/[①-⑳]/g)].map(([mark]) => mark.codePointAt(0)! - 0x245f))].sort((a, b) => a - b);
 const show = (numbers: number[]) => numbers.map(n => String.fromCodePoint(n + 0x245f)).join("、") || "なし";
 
-/** 説明ページの「要点」の図に付けた番号。文書だけの PR のページには「要点」がないので undefined。 */
-export function figureNumbers(html: string): number[] | undefined {
-  const body = html.replace(/<!--[^]*?-->/g, "");
-  if (!/<h2[^>]*>\s*(?:要点|コードの健康状態)/.test(body)) return;
-  const figure = /<h2[^>]*>\s*要点\s*<\/h2>([^]*?)(?=<h2|$)/.exec(body)?.[1] ?? "";
-  return [...new Set([...figure.matchAll(/<em>(\d+)<\/em>/g)].map(([, n]) => Number(n)))].sort((a, b) => a - b);
-}
-
 /** PR の本文の「要点」に足りないものと、その直し方。figure は、説明ページの図の番号。 */
 export function digestProblems(markdown: string | null, figure?: number[]): string[] {
   const body = (markdown ?? "").replace(/\r\n?/g, "\n").replace(/<!--[^]*?-->/g, "");

@@ -158,7 +158,7 @@ svg text { font-family: inherit; fill: var(--ink); }
 <body>
 <!-- 何のための変更か：PR のタイトル、困っていたこと（2〜3 文）、未検証の件数と中身、色の意味 -->
 <header><div>
-<h1>whyline 自身の検査が、配っている JSON を「配っていない」と判定してしまうため、配った JSON も元のファイルに対応付ける</h1>
+<h1 id="why">whyline 自身の検査が、配っている JSON を「配っていない」と判定してしまうため、配った JSON も元のファイルに対応付ける</h1>
 <p>配っているファイルを調べる処理は、フォルダーの名前を読み替えるだけで、1 ファイルずつの元をたどれませんでした。このまま次の検査を作ると、配っている JSON を「配っていない」と判定します。あわせて、2 か所に書いていた TypeScript の設定を 1 か所にまとめます。</p>
 <p class="unverified"><b>未検証 0 件</b>。全検査のとき、この PR と関係のない編集フックの検査（REQ-x7kd）が上限の 2 秒を超えたことがあります。最後の全検査では、上限に収まりました。</p>
 <div class="colors"><span><i style="background:var(--blue)"></i>この PR が変えた所</span><span><i style="background:var(--red)"></i>悪い結果</span><span><i style="background:var(--green)"></i>良い結果</span><span><i style="background:var(--gray)"></i>変わらない所</span></div>
@@ -166,7 +166,7 @@ svg text { font-family: inherit; fill: var(--ink); }
 <main>
 
 <!-- 要点：この PR がどこに触れたかを見せる図。マスは mise run summary:diff -- <base> <head> --map が作る。文は PR の本文の「要点」に書き、ここには写さない。 -->
-<h2>要点</h2>
+<h2 id="digest">要点</h2>
 <p><b>変わるのは、whyline 自身の検査だけです。</b>利用者に見える段は変わりません。</p>
 <div class="user"><svg viewBox="0 0 34 46" aria-hidden="true"><g fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"><circle cx="17" cy="9" r="7"/><path d="M4 44V31a13 11 0 0 1 26 0v13"/></g></svg><span>利用者が触れるのは、いちばん上の段</span></div>
 <div class="map">
@@ -177,7 +177,7 @@ svg text { font-family: inherit; fill: var(--ink); }
 </div>
 <p class="note">①、② は AI が自分で決めたことです。中身と理由は、PR の本文の「要点」にあります。</p>
 
-<h2>先に知っておくこと</h2>
+<h2 id="background">先に知っておくこと</h2>
 <dl>
 <dt>dist/ と src/</dt><dd><code>src/</code> が元のコード、<code>dist/</code> が配るために変換したもの。TypeScript（<code>.ts</code>）は JavaScript（<code>.js</code>）になり、JSON はそのままコピーされます。</dd>
 <dt>tsconfig.json</dt><dd>TypeScript の設定。利用者に配る <code>config/tsconfig.json</code> と、whyline 自身の開発で使うものがあります。</dd>
@@ -186,7 +186,7 @@ svg text { font-family: inherit; fill: var(--ink); }
 <dt>CPU 秒</dt><dd>テストが使った計算の量です。並行して動かすので、待ち時間の秒数とは違います。1 つの PR で増やしてよいのは +2 未満です。それ以上増えるときは、同じ分を短くした PR を示します。</dd>
 </dl>
 
-<h2>どんな工夫をしたか</h2>
+<h2 id="how">どんな工夫をしたか</h2>
 <div class="figure">
 <h3>いまの実装から、どこをどう変えるか</h3>
 <p>配った 2 つのファイルから、元のファイルをたどります。<code>permissions.json</code> は、#464 で配るようになる JSON です。</p>
@@ -246,7 +246,7 @@ svg text { font-family: inherit; fill: var(--ink); }
 <p style="margin-top:14px"><b>この方法の弱い所（この PR でできたもの）：</b>配布用の設定を変えると、whyline 自身の型検査にもすぐ影響します。</p>
 </div>
 
-<h2>コードの健康状態<small>3d6ffdf と比べた値</small></h2>
+<h2 id="health">コードの健康状態<small>3d6ffdf と比べた値</small></h2>
 <h3><span class="kind">事実：測った値</span>この PR のあとの健康状態</h3>
 <div class="table"><table>
 <tr><th>見るもの</th><th>前 → この PR のあと</th><th>目安と結果</th></tr>
@@ -337,7 +337,7 @@ svg text { font-family: inherit; fill: var(--ink); }
 </ul></details>
 <p class="note">回数は、12/15 から 12/29 までに main へ入った PR のうち、そのファイルを変えたものの数です。線は import、呼び出し、差分から拾いました。強さは、差分を読んだ見立てです。</p>
 
-<h2>確かめたこと</h2>
+<h2 id="checked">確かめたこと</h2>
 <p>確かめたコミットは <code>9bec56419ce191e6a84cf634a55f2cd2708043cf</code> です。</p>
 <div class="check"><h3>設定をまとめても、値は変わっていないか</h3><dl>
 <dt>自動の検査で足りない理由</dt><dd>型検査が通るだけでは、使っていない設定の違いは分かりません。</dd>
