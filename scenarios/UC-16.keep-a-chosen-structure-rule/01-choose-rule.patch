@@ -1,13 +1,15 @@
-diff --git a/.dependency-cruiser.cjs b/.dependency-cruiser.cjs
+diff --git a/.dependency-cruiser.ts b/.dependency-cruiser.ts
 new file mode 100644
 index 0000000..4cecff2
 --- /dev/null
-+++ b/.dependency-cruiser.cjs
-@@ -0,0 +1,4 @@
-+module.exports = require("@whyline/kit/config/dependency-cruiser.cjs").then(({ options }) => ({
-+  options,
++++ b/.dependency-cruiser.ts
+@@ -0,0 +1,6 @@
++import kit from "@whyline/kit/config/dependency-cruiser.mjs";
++
++export default {
++  options: kit.options,
 +  forbidden: [{ name: "pricing-without-ui", severity: "error", from: { path: "^src/pricing/" }, to: { path: "^src/ui/" } }],
-+}));
++};
 diff --git a/acceptance/REQ-0016.pricing-without-ui.test.ts b/acceptance/REQ-0016.pricing-without-ui.test.ts
 new file mode 100644
 index 0000000..1245c5e

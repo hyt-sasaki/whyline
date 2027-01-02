@@ -20,3 +20,5 @@ jobs:
           cache: false
       - run: npm ci
       - run: mise run ci >> "$GITHUB_STEP_SUMMARY"
+        env:
+          CHECK_BASE: HEAD^1

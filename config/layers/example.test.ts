@@ -1,8 +1,9 @@
 // このファイルを製品の acceptance/REQ-xxxx.layers.test.ts にコピーし、xxxx は製品の REQ の ID に合わせます。
 // 製品で使う道具を入れ、次の 3 ファイルと下の target を製品に合わせてください。
 // npm install -D --save-exact dependency-cruiser@18.9.1 oxlint@1.99.0 oxlint-tsgolint@7.1.2000 typescript@7.1.2 @types/node@24
-// .dependency-cruiser.cjs
-//   module.exports = require("@whyline/kit/config/layers/dependency-cruiser.cjs")(["src/order"]);
+// .dependency-cruiser.ts
+//   import layers from "@whyline/kit/config/layers/dependency-cruiser.mjs";
+//   export default await layers(["src/order"]);
 // oxlint.config.ts
 //   import layers from "@whyline/kit/config/layers/oxlint.mjs";
 //   export default layers(["src/order"]);
@@ -15,7 +16,7 @@
 // 設定で対象を狭めても、下の違反例が残ればテストは通ることがあります。
 // 設定を変える PR は人が読み、検査から外れる場所を確かめてください。
 // respectEslintDisableDirectives が効くのは eslint-disable だけです。
-// oxlint-disable コメントで規則を無効にできるので、その追加も人が確認してください。
+// コメントで oxlint-disable と書くと規則を無効にできるので、その追加も人が確認してください。
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, lstatSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -56,7 +57,7 @@ test("3 層の規則が違反例を見つけ、製品のコードが規則を守
   const dir = mkdtempSync(join(tmpdir(), "whyline-layers-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   symlinkSync(resolve("node_modules"), join(dir, "node_modules"), "junction");
-  for (const file of ["package.json", "tsconfig.json", ".dependency-cruiser.cjs", "oxlint.config.ts"]) {
+  for (const file of ["package.json", "tsconfig.json", ".dependency-cruiser.ts", "oxlint.config.ts"]) {
     copyFileSync(file, join(dir, file));
   }
   // ほかにも設定に指定したフォルダーがあれば、その名前だけを残す。

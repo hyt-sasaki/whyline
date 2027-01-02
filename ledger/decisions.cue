@@ -483,7 +483,7 @@ nodes: "DEC-eh3s": {
 	reversibility: "easy"
 	why:           "空のリポジトリから立ち上げた 4 つのエージェントは、init が何も出さないので、4 つとも、何ができたかを別のコマンドで調べた。最初のコミットの前の check は、英語の内部の名前だけで止まった（#446）。うまくいったときや違反が出たときにも、次にすることを標準エラーに文で出す案は、標準エラーを捨てると手順も消え、2 つを混ぜて受け取る道具では JSON を読めなくなるので採らない"
 	revisit_if:    "人が出力を直接読む場面で、JSON では読みにくくて困った例が出たとき"
-	depends_on:    ["REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31"]
+	depends_on:    ["REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-3qxr", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31"]
 }
 
 nodes: "DEC-j6wt": {
@@ -666,7 +666,7 @@ nodes: "DEC-gdf6": {
 	reversibility: "easy"
 	why:           "利用者が GitHub を使うとは限らないので、検査と区分の処理を特定のサービスに縛らない（DEC-m3kv と同じ考え）。mise.toml のタスクに置けば、どの CI でも手元でも同じに動き、受け入れテストも CI なしで確かめられる。サービスを足すときは、呼ぶだけの設定と、その仕様とテストを足す。拡張の仕組みは作らない。既定は、広く使われている GitHub にする。区分は変えた場所だけで決まり、落ちた変更も「ずれだけ見る」になりうるので、検査が通ったときだけ出す。共有ワークフローを呼ぶ形は、バージョンを 2 か所で上げるので選ばない"
 	revisit_if:    "GitHub 以外のサービスの設定を配るとき、または、置いたファイルをキットの更新のたびに直すことになったとき"
-	depends_on:    ["REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-n6vc", "SPEC-92k8", "DEC-m3kv"]
+	depends_on:    ["REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-ppab", "SPEC-n6vc", "SPEC-92k8", "DEC-m3kv"]
 }
 
 nodes: "DEC-r7wk": {
@@ -803,6 +803,16 @@ nodes: "DEC-q9tx": {
 	reversibility: "easy"
 	why:           "GOAL を始めると、その要件と仕様のすべてに受け入れテストが要る（REQ-f8py）。GOAL-m483 はまだ 14 件にテストがなく、細かい仕様はこれから決める（DEC-h2vq）。GOAL-ajzv と GOAL-hnsk は、始める条件に当たる出来事があっても、同時に進めると手が分かれるので GOAL-m483 のあとに回す。準備が済むまで M1 を進行中のままにすると、M1 の残りと次の準備を見分けられない"
 	revisit_if:    "GOAL-m483 の要件と仕様に、受け入れテストがそろったとき"
+}
+
+nodes: "DEC-p6sd": {
+	kind:          "Decision"
+	title:         "性質を確認するテストを、レビューの区分の判定とコマンドの読み取りで先に始める"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "実装だけの PR 48 本で見つかった動きの誤り 10 件のうち 6 件（#316、#337、#494）は、受け入れテストの例に書いていない組み合わせで起きた。「ファイルを足しても区分は軽くならない」のような性質を、機械の作った多数の入力で確認する。6 件を止められるというのは見立てなので、直す前のコードに同じテストを当てて、止まった数を記録する。要件ごとに検証の厚さを選ぶ仕組み（REQ-ne7m）は、GOAL-hnsk のまま動かさない。テストを足すだけなら、定義ファイルの形も利用者の使い方も変わらないため"
+	revisit_if:    "直す前のコードで止まった誤りが、6 件のうち 3 件に届かなかったとき"
+	depends_on:    ["SPEC-pjre", "SPEC-2cmn"]
 }
 
 nodes: "DEC-d5nj": {

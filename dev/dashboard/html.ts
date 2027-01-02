@@ -63,12 +63,13 @@ function requests(d: Dashboard) {
       .find(p => !/^#{1,6}\s+[^\n]+$/.test(p));
     return `<li class="turn-row">${link(i, "title")}<span class="why">判断：${inline(first || "本文なし")}（#${i.number}）</span></li>`;
   });
-  const merge = d.inPlace("管理者の対応待ち").map(p => {
+  const merge = d.queue.map(p => {
+    const waits = p.waits.map(n => link(d.byId.get(n) ?? d.pulls.find(q => q.number === n)!, "number") + (p.targets.includes(n) ? " の続き" : "")).join("、");
     const targets = p.targets.map(id => {
       const stage = d.board.stages.find(s => s.number === d.byId.get(id)?.milestone?.number);
       return `${stage ? stage.code + "。" : ""}#${id}${p.closes.includes(id) ? " が閉じる" : " が進む"}`;
     });
-    return `<li class="turn-row">${link(p, "title")}<span class="why">マージ${stackPosition(p)}：${targets.join("、") || "main に反映"}（#${p.number}）</span></li>`;
+    return `<li class="turn-row">${link(p, "title")}<span class="why">マージ${stackPosition(p)}：${targets.join("、") || "main に反映"}${waits ? `。${waits}${waits.endsWith("き") ? "" : " "}が待っている` : ""}（#${p.number}）</span></li>`;
   });
   const items = [...merge, ...decision];
   return `<section id="requests">
@@ -220,7 +221,7 @@ function since({ changes, now }: Dashboard) {
     ${laneRow("始められるようになった Issue", changes.ready, "件")}</section>`;
 }
 
-function dependencies({ tree, active }: Dashboard) {
+function dependencies({ tree, active, pulls, pullsAhead }: Dashboard) {
   const { path, nodes, bottlenecks } = tree;
   const number = (id: number) => link(nodes.get(id)!.issue, "number");
   const longest = path.map(number).join(" → ") || "該当なし";
@@ -233,7 +234,9 @@ function dependencies({ tree, active }: Dashboard) {
     const tags = (Object.keys(flags) as (keyof typeof flags)[]).filter(k => flags[k]);
     const labels = tags.map(k => `<span class="badge ${k}">${legend[k]}${k === "bottleneck" ? ` ・ この Issue の先で待っている Issue ${n.descendants} 件` : ""}</span>`);
     if (active.has(id)) labels.push('<span class="badge blue">作業中</span>');
-    const parents = n.blockedBy.length ? `<small>${n.blockedBy.map(number).join("、")} の完了待ち</small>` : "";
+    const merges = pullsAhead(n.issue).map(ahead => link(pulls.find(p => p.number === ahead)!, "number"));
+    const waits = [n.blockedBy.length ? `${n.blockedBy.map(number).join("、")} の完了待ち` : "", merges.length ? `${merges.join("、")} のマージ待ち` : ""];
+    const parents = waits.some(Boolean) ? `<small>${waits.filter(Boolean).join("、")}</small>` : "";
     return `<li class="${tags.join(" ")}" data-issue="${id}" style="--level:${Math.min(depth, 6)}">
       <div>${link(n.issue)} ${labels.join(" ")}${parents}</div></li>`;
   });
@@ -250,13 +253,11 @@ function health(d: Dashboard) {
   const rows = d.weekly.map(w => `<tr><th scope="row">${w.start.slice(5).replace("-", "/")}<small>〜${w.end.slice(5).replace("-", "/")}</small></th>
     <td>${measure(w.days)}<small>${w.samples} 件</small></td>
     <td>${measure(w.average)}<small>${w.pulls} PR</small></td>
-    <td>${measure(w.oldest)}</td>
-    <td>${w.seeds ? `${Math.round(w.converted / w.seeds * 100)}%<small>${w.converted} / ${w.seeds} 件</small>` : "—"}</td></tr>`);
+    <td>${measure(w.oldest)}</td></tr>`);
   return `<section id="weeks"><h2>週ごとの開発状況</h2>
     <p>日本時間で月曜から日曜までの 4 週です。今週は生成時刻までを集計します。</p>
-    <table><thead><tr><th>週</th><th>マージまで<br>中央値（日）</th><th>レビュー<br>平均（回）</th><th>判断待ち<br>最長（日）</th><th>種の Issue<br>マージ済み</th></tr></thead>
+    <table><thead><tr><th>週</th><th>マージまで<br>中央値（日）</th><th>レビュー<br>平均（回）</th><th>判断待ち<br>最長（日）</th></tr></thead>
     <tbody>${rows.join("")}</tbody></table>
-    <p>「種の Issue」の列は、その週に作られた種の Issue がマージまで進んだ割合です。</p>
     <p class="muted">「—」は対象なし、または計測に必要な情報がありません。実測の 0 と区別しています。</p>
     </section>`;
 }
@@ -298,25 +299,24 @@ function premises(d: Dashboard, hasMarker: boolean) {
     <p>テストか規則がある要件や仕様の色と文言は、ページを作った <code>main</code> のコミットの <code>check</code> の結果で決めます。main の検査が失敗しても、どの要件や仕様で失敗したかは分かりません。検査ファイルがない test と rule は、目的が進行中でないかコマンドがなければ未実装、それ以外は未テストです。</p>
     <p>状態が混じるマスでは、未テスト、実装待ち、手動確認、テストか規則あり、人が確かめた、未実装の順に優先し、その状態の件数を合計に添えます。</p>
     <h2>開いている PR の分け方</h2>
-    <p>開いている PR を、「管理者の対応待ち」「検査・レビュー中」「作業中」「ほかの作業待ち」のどれか 1 つに入れます。「管理者の対応待ち」には、管理者がいまマージできる PR と、判断が要る Issue だけが入ります。マージを判断より上に並べます。</p>
+    <p>開いている PR を、「管理者の対応待ち」「検査・レビュー中」「作業中」「ほかの作業待ち」のどれか 1 つに入れます。「管理者の対応待ち」には、管理者がいまマージできる PR と、判断が要る Issue だけが入ります。マージを判断より上に並べます。マージは、対象の Issue が進行中のマイルストーンにあるもの、ほかの M1〜M6 にあるもの、それ以外の順に並べます。その中では、優先の印（priority:high）があるもの、マージを待っている作業が多いもの、番号の小さいものを先にします。待っている作業は、その PR か、その PR が閉じる Issue を待っている Issue と、「先に入れる PR」にその PR を挙げた PR です。Stacked PR はまとめて 1 本として並べます。</p>
     <p>修正待ち、検査の失敗、競合、資料の不足があるものと、本文の「マージしてよいか」が「よい」でないものは「作業中」です。検査やレビューの結果を待つものと、状態を確かめられないものは「検査・レビュー中」です。本文の「先に入れる PR」が開いているものと、一緒にマージする Stacked PR の準備がまだのものは「ほかの作業待ち」です。</p>
     <p>下書きは、まだマージできない PR なので「準備中」と表示します。条件がそろっていれば「作業中」に「下書きを外せる」と出します。前の PR をマージしたあと、次の PR が「管理者の対応待ち」に移るのは、ページを作り直したあとです。</p>
     <h2>依存と着手の数え方</h2>
     <p>開いている Issue のうち固定 Issue を除き、GitHub の blocked_by と本文の「Blocked by #番号」の行を合わせます。複数の親を持つ Issue は一度だけ表示し、待っている相手をすべて示します。</p>
     <p>この Issue の先で待っている Issue は、同じものを一度だけ数え、3 件以上の上位 5 件をボトルネックとします。同数なら番号の小さい順です。循環を除いた経路のうち、出口 #43 までの${legend.path}を 1 本示します。「いちばん長い」は順番に含まれる Issue の数で決め、日数は使いません。ほかの Issue が待っておらず M1 に属さないものは後回しにできます。</p>
-    <p>開いている PR の「対象の Issue」に Closes や Refs で挙がる Issue を作業中とします。次は依存先がすべて閉じた Issue で、作業中・判断待ち・先送り・子のあるスライスを除き、進行中のマイルストーン、優先の印（priority:high）があるもの、番号の小さい順に並べます。進行中のマイルストーンは、目的（GOAL）の status が active のものです。待ちは作業中を除く依存先の完了待ちです。</p>
+    <p>開いている PR の「対象の Issue」に Closes や Refs で挙がる Issue を作業中とします。次は依存先がすべて閉じた Issue で、作業中・判断待ち・先送り・子のあるスライスを除き、進行中のマイルストーン、優先の印（priority:high）があるもの、番号の小さい順に並べます。進行中のマイルストーンは、目的（GOAL）の status が active のものです。待ちは作業中を除く依存先の完了待ちです。「Blocked by #番号」に書いた PR が開いている間も、次から外して待ちに入れます。</p>
     <h2>適応度関数の推移</h2>
     <p>適応度関数は、コードが決めた状態から外れていないかを数で確かめる検査です。ここには、行数の上限（SPEC-tbfe）を載せます。AGENTS.md は全部の行を、L1 は空行とコメントを除いた行を数えます。L1 はマージを止めるコードで、入口の <code>src/main.ts</code> と、分類が <code>check</code> か <code>guard</code> のツールです。</p>
     <p>要件の推移と同じ日のコミットに、最新のコミットを加えて数えます。値はどの日もいまの数え方で数え、上限はその日の受け入れテストから読みます。読めなかった日には点を置かず、前後の線をつなぎません。</p>
     <h2>24 時間の変化</h2>
     <p>集計の 24 時間前から集計までを、GitHub に記録された時刻で調べます。閉じた Issue は閉じた時刻、マージした PR はマージした時刻を使います。</p>
     <p>始められるようになった Issue は、「次に始める Issue」の「次」に並ぶもののうち、この 24 時間に作られたか、待っていた Issue がこの 24 時間に閉じたものです。ラベルを外しただけで始められるようになった Issue（判断が済んだものなど）は、時刻が GitHub の一覧にないため数えません。</p>
-    <h2>週ごとの 4 指標とペースの数え方</h2>
+    <h2>週ごとの 3 指標とペースの数え方</h2>
       <p>PR 本文の「対象の Issue」にある Closes・Fixes・Resolves・Refs で指定した同じリポジトリの Issue を関連付けます。Issue の作成から最初のマージまでの経過日数を、マージした週に 1 件ずつ数えます。</p>
       <p>その週にマージした PR ごとに、マージまでに承認・コメント・変更要求のレビューが付いたコミットを 1 往復ずつ数えます。レビューがない PR は 0 回です。コミットや提出時刻が不明なら、その週の平均は欠測です。</p>
       <p>「管理者の対応待ち」の判断と週ごとの判断待ちには kind:decision の付いた Issue を数えます。kind:deferred（先送り）も付いている場合は除きます。</p>
       <p>「判断待ち 最長」は各週末に判断を待っていた最も古い Issue の作成からの経過日数です。現在のラベルと作成・終了時刻を使うため、ラベルの変更や再開前の期間は再現できません。</p>
-      <p>「種の Issue」は <a href="${webUrl}/issues/126">#126</a> による昇格の印 from:seed を持つ Issue を作成週に数え、そのうち生成時までに関連 PR がマージされた割合を示します。印のない週は未計測です。</p>
       <p>経過日数は 24 時間を 1 日とします。M1 のスライスのペースは開いている親の件数を今日から期日までの日付の差で割り、小数第 1 位に切り上げます。</p>
     </details>`;
 }

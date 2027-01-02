@@ -3,7 +3,7 @@ package ledger
 nodes: "GROUP-ynxh": {
 	kind:  "Group"
 	title: "定義ファイルと整合性検査"
-	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "SPEC-ed56", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg", "REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31", "SPEC-rjm1", "SPEC-k9q0"]
+	reqs:  ["REQ-gcs4", "REQ-mmw4", "SPEC-zs6k", "SPEC-ed56", "REQ-s4mk", "REQ-nwaz", "REQ-f8py", "SPEC-xwdv", "REQ-m6vq", "SPEC-9nqe", "SPEC-5tdj", "SPEC-zdez", "SPEC-46rd", "SPEC-fk92", "SPEC-8wxb", "REQ-h2vc", "SPEC-e3mf", "SPEC-n2qg", "SPEC-4wd7", "REQ-wfs3", "REQ-29tc", "SPEC-v6tn", "SPEC-3xr7", "REQ-w6k2", "SPEC-t6kc", "SPEC-eqx7", "SPEC-v8wg", "REQ-6v0f", "SPEC-7y50", "SPEC-fxz3", "SPEC-fg0f", "SPEC-h6pv", "SPEC-32hr", "SPEC-sp31", "SPEC-3qxr", "SPEC-rjm1", "SPEC-k9q0"]
 }
 
 nodes: "SPEC-t6kc": {
@@ -140,6 +140,15 @@ nodes: "SPEC-fxz3": {
 	serves:    ["REQ-6v0f"]
 }
 
+nodes: "SPEC-3qxr": {
+	kind:      "Spec"
+	goal:      "GOAL-d61y"
+	statement: "定義ファイルの誤り（REQ-gcs4）は、nodes と pending に書いた ID ごとに、1 件の違反にまとめる。書式に合わない ID も、書いたとおりに違反の id に出す。message にはその ID の誤りをすべて並べ、使えない項目はその名前、足りない項目はその名前、使えない値は項目と値を書く。型が違う値、2 か所で食い違う値、ID の先頭に合わない kind も、使えない値に数える。値の候補が決まっている項目は、fix に候補を並べる。ID が分からない誤り（paths など）は、場所ごとに 1 件にする"
+	verify:    "test"
+	category:  "function"
+	serves:    ["REQ-6v0f"]
+}
+
 nodes: "SPEC-fg0f": {
 	kind:      "Spec"
 	goal:      "GOAL-d61y"
@@ -170,7 +179,7 @@ nodes: "SPEC-32hr": {
 nodes: "SPEC-sp31": {
 	kind:      "Spec"
 	goal:      "GOAL-d61y"
-	statement: "比べる元のコミットに、同じ ID のテストがあり、実装待ちの印がなければ、そのテストは実装済みとみなす。実装済みのテストが失敗したときは、fix に実装待ちの印の案内を出さない。実装済みでないときと、比べる元が分からないときは、fix に、まだ実装していなければ実装待ちの印を置くことを書く"
+	statement: "比べる元のコミットに、同じ ID のテストがあり、実装待ちの印がなければ、そのテストは実装済みとみなす。実装済みのテストが失敗したときは、fix に実装待ちの印の案内を出さない。実装済みでないときと、比べる元が分からないときは、fix に、まだ実装していなければ実装待ちの印を置くことを書く。ただし、印がもうあるときは書かない"
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-6v0f"]
@@ -299,7 +308,7 @@ nodes: "SPEC-pjre": {
 	statement: "whyline route は、基点から HEAD までの差分のパスだけから、パスごとの読み方と、レビューの区分を 1 つ決める。読み方は重い順に「差分を読む」「要点を読む」「ずれだけ見る」で、paths.cue の reads に書いた先頭のうち、いちばん長く当たるものの値にする。どの先頭にも当たらないパスは「差分を読む」にする。SPEC-2cmn で検査側に加えるファイルは、「ずれだけ見る」に当たっても「差分を読む」にする。基点と HEAD の両方の reads で調べて重いほうを採り、移動は元と先の両方のパスを数える。レビューの区分は、パスごとの読み方のうちいちばん重いものにする。REQ-8nye で実装の PR に許す実装待ちの印の削除は数えない。数えるパスがなければ「ずれだけ見る」にする。差分の大きさでは変えない"
 	verify:    "test"
 	category:  "function"
-	serves:    ["REQ-v6hr"]
+	serves:    ["REQ-w3ny", "REQ-kkd8", "REQ-v6hr"]
 }
 
 nodes: "SPEC-6edn": {
@@ -308,7 +317,7 @@ nodes: "SPEC-6edn": {
 	statement: "whyline route は、区分を route、理由の一覧を reasons、読み方ごとのパスを reads に入れた JSON 1 行だけを出し、終了コード 0 で終わる。区分は「差分を読む」を diff、「要点を読む」を summary、「ずれだけ見る」を drift とする。reads は diff、summary、drift の 3 つの配列を持ち、数えたパスを、その読み方の配列に 1 回ずつパスの順に入れる。理由は、その区分になったもとのパスを含む文にする。基点は whyline check と同じく --base で指定でき、見つからなければ評価できない（終了コード 2）"
 	verify:    "test"
 	category:  "interface"
-	serves:    ["REQ-v6hr"]
+	serves:    ["REQ-w3ny", "REQ-v6hr"]
 }
 
 nodes: "SPEC-92k8": {
@@ -317,7 +326,7 @@ nodes: "SPEC-92k8": {
 	statement: "whyline route に --text を付けると、SPEC-6edn の JSON の代わりに、レビューの区分の名前（「差分を読む」「要点を読む」「ずれだけ見る」のどれか 1 つ）と、JSON の reasons にある理由のすべてを、人が読む文で標準出力に出す。--base と一緒に使え、終了コードと、評価できないときの振る舞いは変わらない"
 	verify:    "test"
 	category:  "interface"
-	serves:    ["REQ-v6hr"]
+	serves:    ["REQ-d5fk", "REQ-v6hr"]
 }
 
 nodes: "REQ-w3ny": {
@@ -609,7 +618,7 @@ nodes: "REQ-vvf7": {
 nodes: "GROUP-m6nf": {
 	kind:  "Group"
 	title: "雛形とスキル"
-	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-n6vc", "REQ-pap6", "REQ-w9qt", "SPEC-5wnr", "REQ-tv22", "REQ-bt3z"]
+	reqs:  ["REQ-mvyg", "REQ-csb2", "REQ-d5fk", "SPEC-c7ht", "SPEC-80xn", "SPEC-ppab", "SPEC-n6vc", "REQ-pap6", "REQ-w9qt", "SPEC-5wnr", "REQ-tv22", "REQ-bt3z"]
 }
 
 nodes: "REQ-mvyg": {
@@ -652,6 +661,15 @@ nodes: "SPEC-80xn": {
 	verify:    "test"
 	category:  "interface"
 	serves:    ["REQ-d5fk"]
+}
+
+nodes: "SPEC-ppab": {
+	kind:      "Spec"
+	goal:      "GOAL-d61y"
+	statement: "whyline init を実行したリポジトリの mise run check と mise run ci は、環境変数 CHECK_BASE にコミットがあれば、それと比べた差分で検査と区分を決める。なければ、main との共通の祖先と比べる。whyline init が GitHub 用に置く設定は、PR をマージする先のコミットを CHECK_BASE に渡す。PR を積んでも、下の PR の変更を数えないためである"
+	verify:    "test"
+	category:  "interface"
+	serves:    ["REQ-at3w"]
 }
 
 nodes: "SPEC-n6vc": {
@@ -729,7 +747,7 @@ nodes: "REQ-7rj7": {
 nodes: "SPEC-gw3j": {
 	kind:      "Spec"
 	goal:      "GOAL-9bj3"
-	statement: "whyline query roadmap が、完了条件を満たした active の GOAL、先行する GOAL の status がすべて done の planned の GOAL、見直し条件（revisit_if）を持つ決定を一覧する。完了条件を満たしたとは、GOAL の done_when に並ぶ REQ のどれにも実装待ちの印がなく、そのうち verify が manual の REQ がすべて同じ GOAL の confirmed にあることをいう。done_when のない GOAL は完了条件を満たさない。1 行に 1 件の JSON {\"next\": \"finish\" | \"start\" | \"revisit\", \"id\": ID} を、finish、start、revisit の順、同じ next の中は ID の順に出し、終了コード 0 で終わる"
+	statement: "whyline query roadmap が、完了条件を満たした active の GOAL、先行する GOAL の status がすべて done の planned の GOAL、見直し条件（revisit_if）を持ち、置き換え済み（superseded）でない決定を一覧する。完了条件を満たしたとは、GOAL の done_when に並ぶ REQ のどれにも実装待ちの印がなく、そのうち verify が manual の REQ がすべて同じ GOAL の confirmed にあることをいう。done_when のない GOAL は完了条件を満たさない。1 行に 1 件の JSON {\"next\": \"finish\" | \"start\" | \"revisit\", \"id\": ID} を、finish、start、revisit の順、同じ next の中は ID の順に出し、終了コード 0 で終わる"
 	verify:    "test"
 	category:  "function"
 	serves:    ["REQ-qprx"]
@@ -792,7 +810,7 @@ nodes: "SPEC-h7cn": {
 	statement: "whyline query roadmap は、SPEC-gw3j の一覧の前に、開発の前提を 1 行に 1 件の JSON で出す。next を \"context\"、id を GOAL の ID とし、active の GOAL は need・usage・direction、done の GOAL は usage、planned の GOAL は direction を、定義ファイルに書いた形のまま入れる。書いていないフィールドは省き、入れるものがない GOAL の行は出さない。行は ID の順に並べる"
 	verify:    "test"
 	category:  "function"
-	serves:    ["REQ-t5kd"]
+	serves:    ["REQ-t5kd", "REQ-qprx"]
 }
 
 nodes: "REQ-qprx": {
