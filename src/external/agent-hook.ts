@@ -93,8 +93,13 @@ export async function runHook(cwd: string, args: string[], call: Hook, { timeout
   const hook = spawn(process.execPath, args, { cwd, env, detached: timeout !== undefined });
   let late = false;
   const timer = timeout && setTimeout(() => {
-    late = true;
-    process.kill(-hook.pid!);
+    try {
+      process.kill(-hook.pid!);
+      late = true;
+    } catch (error) {
+      // The hook has already ended by itself, so its answer is used.
+      if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+    }
   }, timeout);
   // A hook that stops early leaves its input unread. Its exit status already says why.
   hook.stdin.on("error", () => {});
