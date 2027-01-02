@@ -2,8 +2,9 @@ import { join } from "node:path";
 import { CannotEvaluate } from "../external/cannot-evaluate.ts";
 import { reportStop, unusableArgs } from "../kernel/evaluability.ts";
 import type { ToolMeta } from "../kernel/permissions.ts";
+import { requirementStates } from "../kernel/requirement-state.ts";
 
-export const meta = { name: "query", category: "query", usage: "whyline query impact <ID> | whyline query roadmap" } as const satisfies ToolMeta;
+export const meta = { name: "query", category: "query", usage: "whyline query impact <ID> | whyline query roadmap | whyline query requirements" } as const satisfies ToolMeta;
 
 const prefix = "PREFIX : <urn:harness:>\n";
 
@@ -61,14 +62,21 @@ async function query(args: string[]): Promise<void> {
   const [name, from] = args;
   const isImpact = name === "impact" && args.length === 2 && from !== "";
   const isRoadmap = name === "roadmap" && args.length === 1;
-  if (!isImpact && !isRoadmap) {
+  const isRequirements = name === "requirements" && args.length === 1;
+  if (!isImpact && !isRoadmap && !isRequirements) {
     throw unusableArgs(meta, args);
   }
-  const { acceptanceTests, ledgerFiles, loadGraph, runRule } = await import("../kernel/graph.ts");
+  const { acceptanceTests, ledgerFiles, loadGraph, pendingRules, runRule } = await import("../kernel/graph.ts");
   const kit = join(import.meta.dirname, "../..");
   const schema = join(kit, "ledger/schema.cue");
   const graph = loadGraph(ledgerFiles(join(process.cwd(), "ledger"), schema));
   if ("diagnostic" in graph) throw new CannotEvaluate(`定義ファイル（ledger/）に誤りがあります。\n${graph.diagnostic}`, "上に出た場所を直し、whyline check で確かめてください。");
+
+  if (isRequirements) {
+    console.error("done は、テストの合格を表しません。合格したかは whyline test で確かめてください。");
+    for (const row of requirementStates(graph.nodes, pendingRules(graph.store), acceptanceTests("."))) console.log(JSON.stringify(row));
+    return;
+  }
 
   let sparql = roadmap;
   if (isImpact) {
