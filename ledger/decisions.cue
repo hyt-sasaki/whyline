@@ -790,10 +790,41 @@ nodes: "DEC-2z62": {
 nodes: "DEC-q9tx": {
 	kind:          "Decision"
 	title:         "M1（GOAL-9bj3）の次は GOAL-m483 を始める。その要件と仕様に受け入れテストがそろうまで、GOAL-ajzv と GOAL-hnsk も含めて計画中のままにする"
-	status:        "agreed"
+	status:        "superseded"
 	reversibility: "easy"
 	why:           "GOAL を始めると、その要件と仕様のすべてに受け入れテストが要る（REQ-f8py）。GOAL-m483 はまだ 14 件にテストがなく、細かい仕様はこれから決める（DEC-h2vq）。GOAL-ajzv と GOAL-hnsk は、始める条件に当たる出来事があっても、同時に進めると手が分かれるので GOAL-m483 のあとに回す。準備が済むまで M1 を進行中のままにすると、M1 の残りと次の準備を見分けられない"
 	revisit_if:    "GOAL-m483 の要件と仕様に、受け入れテストがそろったとき"
+}
+
+nodes: "DEC-d5nj": {
+	kind:          "Decision"
+	title:         "M1（GOAL-9bj3）の次は GOAL-d61y を始め、GOAL-m483 はそのあとにする。GOAL-ajzv と GOAL-hnsk も、計画中のままにする"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "GOAL-m483 の要件と仕様には、状態遷移でも例外でもないものが 12 件混ざり、いつ終わるかが分かりにくい。ほかのリポジトリで使い始めるのも GOAL-m483 の終わり近くになる。先に使えば、分かった問題を状態遷移の仕様を決める前に生かせる。1 週間で区切る案は、確かめ終わらなくても次へ進むので選ばない。既存のコードへの導入（GOAL-wcvg）を先にする案は、例外と定期的な見直しが先に要り、使い始めるまでが長いので選ばない。GOAL-ajzv と GOAL-hnsk は、同時に進めると手が分かれるので、あとに回す"
+	revisit_if:    "使うアプリの開発をやめたとき。または、そこで困ったことの半分以上が、状態遷移の検査がないことによるとき"
+	depends_on:    ["GOAL-9bj3", "GOAL-d61y", "GOAL-m483", "GOAL-wcvg"]
+	supersedes:    ["DEC-q9tx"]
+}
+
+nodes: "DEC-1eds": {
+	kind:          "Decision"
+	title:         "ほかのリポジトリで試す量は、PR のマージ 10 件と whyline の更新 2 回にする"
+	status:        "provisional"
+	reversibility: "easy"
+	why:           "更新の 2 回は 1.0.0 を出す条件（docs/versioning.md）に合わせた。マージの 10 件は GOAL-1vh3 を始める条件の 20 件の半分で、使った結果から決めた数ではない。日数では決めない。使わない日が続いても過ぎてしまい、確かめたことにならないため"
+	revisit_if:    "マージが 5 件たまり、1 件ごとに困ったことがいくつ出るかが分かったとき"
+	depends_on:    ["REQ-at3w"]
+}
+
+nodes: "DEC-4van": {
+	kind:          "Decision"
+	title:         "自動マージと、AI どうしのレビューが済んだかの判定は、GOAL-d61y を終えるまでほかのリポジトリに配らない。whyline 自身では使い続ける"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "どちらも人が判断するのを助けるより、人が見ずに済む範囲を広げる仕組みになる。自動マージを配るには、導入先に書き込みの権限を求める。#640 で読み方を場所で決めるようにすると、導入先の PR は「差分を読む」から始まるので、軽く読んでよい場所を人が書くまで、自動マージの対象がない。AI どうしのレビューの判定は、whyline で使う AI の組み合わせに合わせて作ってあり、そのままでは使えない。先に、どこを見ればよいかが分かる仕組みを配る"
+	revisit_if:    "GOAL-d61y の REQ がすべて合格したとき"
+	depends_on:    ["GOAL-d61y", "REQ-kkd8"]
 }
 
 nodes: "DEC-vey2": {

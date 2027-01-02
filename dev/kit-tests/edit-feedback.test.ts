@@ -10,7 +10,7 @@ import { meta as check } from "../../src/tools/check.ts";
 import { sandbox } from "../sandbox.ts";
 import { openInput } from "./hook-input.ts";
 
-test("the installed PostToolUse hooks return fixes without blocking edits", () => {
+test("ledger/ に違反が残ったまま編集すると、導入した PostToolUse のフックは、編集を止めずに直し方を返す", () => {
   for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).trim().split("\n")) {
     delete process.env[name];
   }
@@ -97,7 +97,7 @@ test("the installed PostToolUse hooks return fixes without blocking edits", () =
   });
 });
 
-test("the packed CLI and both hooks report an unsupported Node.js even if it rejects the hook options", () => {
+test("対応していない Node.js で動かすと、フックのオプションを受け付けないバージョンでも、CLI と 2 つのフックが必要なバージョンを知らせる", () => {
   sandbox((root) => {
     const manifest = join(root, "node_modules/@whyline/kit/package.json");
     const pkg = JSON.parse(readFileSync(manifest, "utf8"));
