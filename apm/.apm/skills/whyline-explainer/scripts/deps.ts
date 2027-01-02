@@ -1,7 +1,7 @@
 // JavaScript と TypeScript の import を、2 つのコミットで比べる。
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, posix, relative } from "node:path";
+import { basename, dirname, join, posix, relative } from "node:path";
 import { Visitor, type Node } from "oxc-parser";
 import { ResolverFactory } from "oxc-resolver";
 import { commits, extract, filesOf } from "./git.ts";
@@ -50,12 +50,15 @@ function extended(file: string): string[] {
   return found.map(name => name.startsWith(".") ? join(dirname(file), name) : name);
 }
 
+/** 画像や CSS は、「a.css?inline」のように書けるので、ファイルを探すときは「?」から後ろを除く。 */
+const withoutQuery = (name: string) => name.replace(/(?!^)\?.*$/, "");
+
 function resolverFor(dir: string, files: Set<string>) {
   const resolver = new ResolverFactory({
     tsconfig: "auto", builtinModules: true, conditionNames: ["types", "import", "require", "node", "default"],
-    extensions: [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".json"],
+    extensions: [".ts", ".tsx", ".d.ts", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".json"],
     // TypeScript では、変換したあとの名前で import を書ける。
-    extensionAlias: { ".js": [".ts", ".tsx", ".js", ".jsx"], ".jsx": [".tsx", ".jsx"], ".mjs": [".mts", ".mjs"], ".cjs": [".cts", ".cjs"] },
+    extensionAlias: { ".js": [".ts", ".tsx", ".d.ts", ".js", ".jsx"], ".jsx": [".tsx", ".d.ts", ".jsx"], ".mjs": [".mts", ".d.mts", ".mjs"], ".cjs": [".cts", ".d.cts", ".cjs"] },
   });
   const checked = new Set<string>();
 
@@ -83,16 +86,11 @@ function resolverFor(dir: string, files: Set<string>) {
   return (from: string, name: string): Target | undefined => {
     const file = join(dir, from);
     const names = aliases(file);
-    const { path, builtin } = resolver.resolveFileSync(file, name);
+    const { path, builtin } = resolver.resolveFileSync(file, withoutQuery(name));
     if (builtin) return { to: builtin.resolved, kind: "node" };
     const inside = path && relative(dir, path);
     if (inside && files.has(inside)) return { to: inside, kind: "file" };
-    if (name.startsWith(".")) {
-      // 画像や CSS は取り出していないので、コミットの一覧から探す。
-      const asset = posix.join(posix.dirname(from), name.replace(/\?.*$/, ""));
-      return files.has(asset) ? { to: asset, kind: "file" } : undefined;
-    }
-    if (names.some(alias => alias === name || (alias.endsWith("*") && name.startsWith(alias.slice(0, -1))))) return;
+    if (name.startsWith(".") || names.some(alias => alias === name || (alias.endsWith("*") && name.startsWith(alias.slice(0, -1))))) return;
     const packageName = name.includes(":") ? name : /^(@[^/]+\/)?[^/@~#][^/]*/.exec(name)?.[0];
     return packageName ? { to: packageName, kind: "package" } : undefined;
   };
@@ -108,17 +106,23 @@ function inspect(root: string, commit: string, place: string): Found | undefined
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "whyline-explainer-")));
   try {
     extract(root, commit, files.filter(path => code.test(path) || path.endsWith(".json")), dir);
+    const imports = sources.flatMap(from => importsOf(from, readFileSync(join(dir, from), "utf8")).map(name => ({ from, name })));
+    // import で使う画像や CSS は、中身を読まないので、空のファイルを置く。別名で書いても見つかる。
+    const used = new Set(imports.map(({ name }) => basename(withoutQuery(name))));
+    for (const path of files) {
+      if (!used.has(basename(path)) || existsSync(join(dir, path))) continue;
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), "");
+    }
     // tsconfig.json は、入れたパッケージの設定を受け継ぐことがある。
     for (const name of ["node_modules", "apm_modules"]) {
       if (existsSync(join(root, name)) && !existsSync(join(dir, name))) symlinkSync(join(root, name), join(dir, name), "dir");
     }
     const resolve = resolverFor(dir, new Set(files));
     const found: Found = new Map();
-    for (const from of sources) {
-      for (const name of importsOf(from, readFileSync(join(dir, from), "utf8"))) {
-        const target = resolve(from, name);
-        found.set(JSON.stringify([from, target ? target.to : name, !target]), { from, import: name, target });
-      }
+    for (const { from, name } of imports) {
+      const target = resolve(from, name);
+      found.set(JSON.stringify([from, target ? target.to : name, !target]), { from, import: name, target });
     }
     return found;
   } finally {

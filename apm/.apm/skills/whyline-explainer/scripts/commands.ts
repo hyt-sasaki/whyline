@@ -35,9 +35,11 @@ export async function run([command, ...args]: string[]): Promise<number> {
   const { options, rest: [file, ...extra] } = parse(args, { "--deps": 2, "--in": 1 });
   const { "--deps": range, "--in": place } = options;
   if (command !== "check" || !file || extra.length || (place && !range)) throw new Error(usage);
-  const edges = range ? deps(range[0], range[1], place?.[0]).edges : null;
-  const { violations, ...found } = await check(await readFile(file, "utf8"), edges);
+  const list = range && deps(range[0], range[1], place?.[0]);
+  // 場所の書き間違いで、何とも照らし合わせずに通さない。
+  if (list?.reason) throw new Error(`結合の図と照らし合わせる依存がありません。${list.reason}。JavaScript も TypeScript も使わないリポジトリでは、--deps を付けずに動かしてください`);
+  const { violations, ...found } = await check(await readFile(file, "utf8"), list?.edges);
   for (const violation of violations) console.log(`${file}: ${violation}`);
-  console.log(JSON.stringify({ violations: violations.length, ...found }));
+  console.log(JSON.stringify({ violations: violations.length, ...found, unresolved: list?.unresolved }));
   return violations.length ? 1 : 0;
 }

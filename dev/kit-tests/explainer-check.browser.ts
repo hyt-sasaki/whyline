@@ -1,8 +1,12 @@
 // ブラウザーが要るので、check には入れない。node --test dev/kit-tests/explainer-check.browser.ts で動かす。
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { check } from "../../apm/.apm/skills/whyline-explainer/scripts/check.ts";
+import { run } from "../../apm/.apm/skills/whyline-explainer/scripts/commands.ts";
 import type { Edge } from "../../apm/.apm/skills/whyline-explainer/scripts/deps.ts";
 
 const count = "<p>未検証 0 件</p>";
@@ -226,4 +230,18 @@ test("見えない線は、描いたことにしない", async () => {
     assert.match(violations[0], /見える線/);
     assert.match(violations[1], /図に線がありません/);
   }
+});
+
+test("図と照らし合わせるときは、一覧に入れられなかった import も出す", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "whyline-explainer-check-"));
+  const cwd = process.cwd();
+  t.after(() => { process.chdir(cwd); rmSync(dir, { recursive: true, force: true }); });
+  process.chdir(dir);
+  mkdirSync("src");
+  writeFileSync("src/a.ts", 'import "./gone.ts";');
+  writeFileSync("explainer.html", count + heading);
+  for (const args of ["init -q", "add src", "-c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm x"]) execFileSync("git", args.split(" "));
+  const log = t.mock.method(console, "log", () => {});
+  assert.equal(await run(["check", "explainer.html", "--deps", "HEAD", "HEAD"]), 0);
+  assert.deepEqual(JSON.parse(String(log.mock.calls.at(-1)?.arguments[0])).unresolved, [{ from: "src/a.ts", import: "./gone.ts", change: "unchanged" }]);
 });
