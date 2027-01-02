@@ -1,11 +1,12 @@
 // SPEC-3xr7：要件が増えても、whyline check の時間が件数にほぼ比例して増えるだけで済むようにする。
 // 防ぐ失敗：要件どうしを総当たりで比べる処理が入り、件数が倍になると時間が 4 倍になる。
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { cpSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fitness } from "./fitness.ts";
+import { spawnTimed } from "../test-support/cpu-time.ts";
 import { KIT, tempDir } from "../test-support/run.ts";
 
 test("要件が 2 倍に増えても、whyline check の CPU 時間は 2.5 倍までに収まる", (t) => {
@@ -89,29 +90,14 @@ function idAt(serial: number): string {
   return "REQ-" + [15, 10, 5, 0].map((shift) => alphabet[serial >> shift & 31]).join("");
 }
 
-/**
- * whyline check を動かし、CPU 時間と、結果に出た ID を返す。
- * 経過時間はほかのテストの負荷で伸びる（1.2 倍のはずの所が 3.7 倍になったことがある）ので、CPU 時間を測る。
- */
+/** whyline check を動かし、CPU 時間と、結果に出た ID を返す。 */
 function measuredCheck(root: string): { cpuMs: number; ids: string[] } {
-  // sh の times は、最後の行に、whyline とそこから呼んだコマンドの CPU 時間を出す。
-  const { error, status, stdout, stderr } = spawnSync("sh", [
-    "-c", '"$@"; status=$?; times >&2; exit $status', "sh",
-    process.execPath, join(KIT, "src/main.ts"), "check", "--base", "HEAD",
-  ], {
-    cwd: root, encoding: "utf8", maxBuffer: 8 * 1024 * 1024,
+  const { status, stdout, stderr, cpuMs } = spawnTimed([process.execPath, join(KIT, "src/main.ts"), "check", "--base", "HEAD"], {
+    cwd: root, maxBuffer: 8 * 1024 * 1024,
     timeout: 120_000, // 止まったときのため。遅い環境では、いちばん大きい件数に 30 秒以上かかる。
   });
-  assert.ifError(error);
   assert.equal(status, 0, stderr + stdout.slice(0, 1000));
-
-  const spent = /(\d+)m([\d.]+)s (\d+)m([\d.]+)s\n$/.exec(stderr);
-  assert.ok(spent, stderr);
-  const [userMin, userSec, systemMin, systemSec] = spent.slice(1).map(Number);
-  return {
-    cpuMs: Math.round(((userMin + systemMin) * 60 + userSec + systemSec) * 1000),
-    ids: stdout.trimEnd().split("\n").flatMap((line) => (JSON.parse(line) as { id?: string }).id ?? []),
-  };
+  return { cpuMs, ids: stdout.trimEnd().split("\n").flatMap((line) => (JSON.parse(line) as { id?: string }).id ?? []) };
 }
 
 const median = (three: number[]) => three.toSorted((a, b) => a - b)[1];
