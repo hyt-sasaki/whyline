@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, unlinkSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { git } from "../../modules/external/git.ts";
 
 const dirs = [".claude/skills", ".agents/skills"];
 const source = "apm/.apm/skills";
@@ -11,6 +12,14 @@ const source = "apm/.apm/skills";
 function fixture(t: TestContext) {
   const cwd = mkdtempSync(join(tmpdir(), "whyline-skill-links-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  git(cwd, "init", "-q");
+  writeFileSync(join(cwd, "apm.lock.yaml"), `dependencies:
+- deployed_files:
+  - .claude/skills/outside
+  - .claude/skills/outside/SKILL.md
+local_deployed_files:
+- .agents/skills/own/SKILL.md
+`);
   for (const dir of dirs) mkdirSync(join(cwd, dir), { recursive: true });
   for (const name of ["whyline-upstream", "whyline-change", "whyline-inconsistency"]) {
     mkdirSync(join(cwd, source, name), { recursive: true });
@@ -103,4 +112,26 @@ test("配布元にフォルダーだけ残っても、空の本文に置き換�
   assert.equal(result.status, 1);
   assert.equal(result.stderr.match(/SKILL.md を読めません/g)?.length, 4);
   assert.match(result.stdout, /SKILL.md を 2 件/);
+});
+
+test("Git に入れたファイルのうち、apm.lock.yaml にないものだけを、置き直し方と一緒に示して落とす", t => {
+  const { cwd, check } = fixture(t);
+  const put = (path: string) => {
+    mkdirSync(join(cwd, path, ".."), { recursive: true });
+    writeFileSync(join(cwd, path), "text");
+  };
+  for (const path of [".claude/skills/outside/SKILL.md", ".agents/skills/own/SKILL.md", ".claude/settings.json"]) put(path);
+  git(cwd, "add", "-A");
+  put(".claude/skills/outside/__pycache__/a.pyc");
+  const clean = check();
+  assert.equal(clean.status, 0, clean.stderr);
+
+  const extra = [".agents/skills/own/memo.md", ".claude/rules/note.md", ".claude/skills/linked", ".claude/skills/new/SKILL.md"];
+  for (const path of extra) if (path !== ".claude/skills/linked") put(path);
+  symlinkSync("../../apm", join(cwd, ".claude/skills/linked"));
+  git(cwd, "add", ...extra);
+  const result = check();
+  assert.equal(result.status, 1);
+  assert.deepEqual(result.stderr.match(/^\S+(?= は apm\.lock\.yaml にありません)/gm), extra);
+  assert.match(result.stderr, /\.apm\/skills\/ に.*apm\.yml に.*apm install/);
 });

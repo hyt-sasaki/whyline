@@ -60,7 +60,7 @@ description = "Check that the Claude Code and Codex hooks match dev/tasks/agents
 run = "node dev/tasks/agents/hooks.ts --check"
 
 [tasks."check:skill-links"]
-description = "Check skill links and read the shared skills through both agent directories"
+description = "Check skill links, read the shared skills through both agent directories and reject files missing from apm.lock.yaml"
 run = "node dev/tasks/agents/check-skill-links.ts"
 
 [tasks."check:skill-commands"]
