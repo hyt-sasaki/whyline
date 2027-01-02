@@ -504,6 +504,16 @@ nodes: "DEC-j6wt": {
 	depends_on:    ["SPEC-fk92", "SPEC-rjm1", "SPEC-k9q0"]
 }
 
+nodes: "DEC-f5xm": {
+	kind:          "Decision"
+	title:         "同じ理由で失敗した実装待ちは、ファイルごとに 1 行にまとめる"
+	status:        "agreed"
+	reversibility: "easy"
+	why:           "仕様の追加。アプリがまだない段階では、どのテストも同じ理由で落ち、49 行が並んだ。1 行の長さを切るだけでは 49 行のまま残る。違反をまとめないのは、直すテストを 1 件ずつ示すため。ファイルをまたいでまとめないのは、どの要件の話か分からなくなるため"
+	revisit_if:    "まとめた行のせいで、別の原因の失敗を見落としたとき"
+	depends_on:    ["SPEC-j6pf", "SPEC-k9q0", "SPEC-rjm1"]
+}
+
 nodes: "DEC-54cd": {
 	kind:          "Decision"
 	title:         "whyline check は、変更の検査がどのコミットの範囲を見たかを毎回出す"
